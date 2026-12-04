@@ -15,7 +15,7 @@
     "candidates": "workflows"
   },
   "workflows-no-bot-commits": {
-    "statement": "No workflow commits or pushes to the repository, nor publishes a release, a package or an image: a formatting gap or a generated file out of date fails its job, and the developer fixes it locally with the task of the repository (`mise web:format`, `mise format:shell`, `mise api:openapi`); images are built with `push: false` to prove that they build.",
+    "statement": "No workflow commits or pushes to the repository: a formatting gap or a generated file out of date fails its job, and the developer fixes it locally with the task of the repository (`mise web:format`, `mise format:shell`, `mise api:openapi`). No workflow publishes a release, a package or an image either, the CI images are built with `push: false` to prove that they build, except the Release workflow, `release.yml`, which the owner starts by hand: it creates the tag and the GitHub release of a version, attaches the signed APK, pushes the images to GHCR, and commits nothing.",
     "scope": [
       ".github/**"
     ],

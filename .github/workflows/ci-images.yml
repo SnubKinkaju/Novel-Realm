@@ -1,6 +1,6 @@
-# Image gates, called by ci.yml: the production images of docker-compose.yml build. Nothing is pushed: the stack is
-# deployed by `mise stack:prod`, which builds on the server. A Dockerfile whose COPY lost its source, or a build stage
-# broken by a dependency change, fails here rather than on the server.
+# Image gates, called by ci.yml: the production images of docker-compose.yml build. Nothing is pushed: release.yml
+# pushes the images of a release. A Dockerfile whose COPY lost its source, or a build stage broken by a dependency
+# change, fails here rather than in a release.
 
 name: CI Images
 

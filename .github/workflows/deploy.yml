@@ -1,0 +1,59 @@
+# Deploys a release on the server through its self-hosted runner, labelled `novelrealm`, which tools/server/setup.sh
+# registers. Called by release.yml after each release; run by hand to deploy a release again, or an earlier one to go
+# back (Actions, Deploy, Run workflow, with its tag). tools/server/deploy.sh backs up, migrates, starts the stack, and
+# starts the previous release again when the new one does not answer (docs/DEPLOYMENT.md).
+
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release to deploy, such as v1.3.0'
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release to deploy, such as v1.3.0'
+        type: string
+        required: true
+
+permissions: {}
+
+# `shell: bash` runs every step with `-eo pipefail`; the implicit default has no pipefail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.tag }} on the server
+    runs-on: [self-hosted, novelrealm]
+    timeout-minutes: 20
+    environment: production
+    # One deployment at a time on the server, never cancelled half-way.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      # The images of a public repository need no login; this one keeps the deployment working if the packages turn
+      # private. The action logs out at the end of the job.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Deploy
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash tools/server/deploy.sh "$TAG"
