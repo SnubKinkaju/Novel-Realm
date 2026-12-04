@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Run the diff checks of Weaver (naming, folders, comments, English, test counts, guides...) on a range of commits"
+#USAGE flag "--base <commit>" default="HEAD" help="The commit the change is compared with"
+#USAGE flag "--head <commit>" help="The end of the change; the working tree when omitted"
+# The commands and their options are read from .weaver/project/checks.json: only the checks whose files the change
+# touches run, as at the end of an agent's task. CI runs it on the range of the pull request.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+main() {
+  local range=(--base "${usage_base:-HEAD}")
+
+  if [[ -n ${usage_head:-} ]]; then
+    range+=(--head "$usage_head")
+  fi
+
+  cd "$ROOT"
+  node tools/tasks/_lib/diff-checks.mjs "${range[@]}"
+}
+
+main "$@"

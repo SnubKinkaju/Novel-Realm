@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Format the sources and tests of the web client with Prettier"
+#USAGE flag "--check" help="Fail on a file Prettier would change, without writing it"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool prettier
+cd "$ROOT/apps/web"
+
+if [[ ${usage_check:-false} == true ]]; then
+  npm run --silent format:check
+else
+  npm run --silent format
+fi

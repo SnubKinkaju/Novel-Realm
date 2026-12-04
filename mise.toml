@@ -3,6 +3,22 @@
 java = "temurin-21"
 node = "24"
 
+# Lists the breaking changes of the OpenAPI description of the API (mise api:breaking).
+"github:oasdiff/oasdiff" = "1.41.0"
+
+# The shell scripts (the `shell` check of .weaver/project/checks.json): ShellCheck 0.12 brings require-double-equals and SC2337, both used by
+# .shellcheckrc; shfmt formats with the options of .editorconfig (mise lint:shell, mise format:shell).
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+
+# The test framework of the shell scripts, run by mise tools:test on tools/tasks/_test.
+bats = "1.14.0"
+
+# The workflows of .github/ (mise lint:workflows): jactionlint, the maintained fork of actionlint, which accepts the
+# self-repository syntax `uses: $/...`; zizmor audits their security.
+jactionlint = "2.7.0"
+zizmor = "1.33.1"
+
 [task_config]
 # One file per command, in a folder per subject: tools/tasks/db/backup is `mise db:backup`.
 includes = ["tools/tasks"]

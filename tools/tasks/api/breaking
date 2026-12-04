@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="List the breaking changes of apps/api/openapi.json since a commit, with oasdiff"
+#USAGE flag "--base <commit>" default="HEAD" help="The commit whose openapi.json is the reference"
+# A breaking change (a path, an operation, a parameter, a response property or an enum value removed, a request field
+# made required) breaks the installed apps that cannot be updated: the owner decides whether it ships. Exits 1 when
+# there is one.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+base=${usage_base:-HEAD}
+spec=apps/api/openapi.json
+
+command -v oasdiff > /dev/null || fail "oasdiff is missing: mise install installs it (mise.toml pins it)."
+[[ -f "$ROOT/$spec" ]] || fail "$spec is missing: mise api:openapi writes it."
+
+if ! git -C "$ROOT" cat-file -e "$base:$spec" 2> /dev/null; then
+  echo "$base has no $spec: nothing to compare with."
+  exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+git -C "$ROOT" show "$base:$spec" > "$work/base.json"
+
+oasdiff breaking "$work/base.json" "$ROOT/$spec" --fail-on ERR

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Run the unit tests of the web client with their coverage"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool vitest
+cd "$ROOT/apps/web"
+
+npm run --silent test:coverage

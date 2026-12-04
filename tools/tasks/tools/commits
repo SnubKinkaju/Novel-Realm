@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Run the per-commit checks over every commit of a range, as CI does for a pull request"
+#USAGE flag "--base <commit>" default="origin/main" help="The commit the range starts after"
+#USAGE flag "--head <commit>" default="HEAD" help="The last commit of the range"
+# Writes the report to the job summary in CI, to the terminal otherwise. Never fails on a commit: it lists them.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+readonly REPORT=tools/ci/commits/pr-commits.sh
+
+[[ -f "$ROOT/$REPORT" ]] || fail "$REPORT is missing: the owner installs it (docs/CI.md, What the owner sets)."
+
+bash "$ROOT/$REPORT" "${usage_base:-origin/main}" "${usage_head:-HEAD}"

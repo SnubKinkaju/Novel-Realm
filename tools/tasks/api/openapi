@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Rewrite apps/api/openapi.json, the OpenAPI description the clients are generated from"
+# OpenApiContractGateTest boots the API on the PostgreSQL container of the tests (Docker must run) and writes what
+# /v3/api-docs answers. Without -PwriteOpenApi, the same test fails when the file is not what the controllers produce.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$ROOT/apps/api" && ./gradlew test --tests com.novelrealm.OpenApiContractGateTest -PwriteOpenApi --console=plain
+echo "apps/api/openapi.json rewritten: its diff is the change of the contract."

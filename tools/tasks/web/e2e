@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Run the Playwright tests of the web client against the running development stack"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool playwright
+cd "$ROOT/apps/web"
+
+# Read whole before grep: `compose ps | grep -q` under pipefail fails when grep stops reading first.
+services=$(compose_dev ps --status running --services 2> /dev/null) || services=''
+grep -qx web <<< "$services" || fail "The web client does not run: mise stack:up first."
+
+npm run --silent e2e -- "$@"

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Generate the TypeScript types of the web client from the API contract, apps/api/openapi.json; --check only tells whether they are current"
+#USAGE flag "--check" help="Fail when the generated types are stale, without writing them"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool openapi-typescript
+cd "$ROOT/apps/web"
+
+if [[ ${usage_check:-false} == true ]]; then
+  npm run --silent api:check
+else
+  npm run --silent api:types
+fi

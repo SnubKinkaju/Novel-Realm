@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Wait until the API of the stack answers, after mise stack:up"
+#USAGE flag "--timeout <seconds>" default="600" help="How long the API is given: the development image compiles at start"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# The OpenAPI description is served without a session in the dev profile: it answers once the API is up.
+readonly PROBE_URL=http://localhost:8080/v3/api-docs
+
+main() {
+  local timeout_seconds=${usage_timeout:-600}
+  local deadline=$((SECONDS + timeout_seconds))
+
+  until curl --silent --fail --output /dev/null "$PROBE_URL"; do
+    if ((SECONDS >= deadline)); then
+      fail "The API does not answer after ${timeout_seconds}s: see mise stack:logs api."
+    fi
+
+    sleep 5
+  done
+
+  echo "API ready."
+}
+
+main "$@"

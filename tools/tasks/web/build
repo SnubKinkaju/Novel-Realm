@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Build the web client after checking its API types against the contract, then check the bundle budget"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool vite
+cd "$ROOT/apps/web"
+
+npm run --silent api:check
+npm run --silent build
+npm run --silent bundle:check

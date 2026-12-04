@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Lint the web client: types, ESLint and its rule tests, the ast-grep rules, the folder and naming checks of the change, import cycles and unused code"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool eslint
+cd "$ROOT/apps/web"
+
+npm run --silent typecheck
+npm run --silent lint
+npm run --silent lint:rules
+npm run --silent lint:structure
+npm run --silent lint:deps
+npm run --silent lint:unused

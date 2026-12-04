@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Compile the API and run all its tests, the contract gate included (Docker must run)"
+# The database tests start PostgreSQL with Testcontainers. OpenApiContractGateTest fails when apps/api/openapi.json is
+# not what the controllers produce: mise api:openapi rewrites it.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$ROOT/apps/api"
+./gradlew test --console=plain
