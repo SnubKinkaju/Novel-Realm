@@ -2,10 +2,12 @@ package com.novelrealm.mobile.ui.notifications
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.NotificationDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.remote.dto.discussion.NotificationDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.dataOrNull
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.discussion.NotificationRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +18,6 @@ data class NotificationsUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
     val notifications: List<NotificationDto> = emptyList(),
-    /** N'afficher que les non-lues (filtre de l'en-tête). */
     val unreadOnly: Boolean = false,
     val isLoadingMore: Boolean = false,
     val endReached: Boolean = false,
@@ -24,45 +25,36 @@ data class NotificationsUiState(
 )
 
 /**
- * La cloche (issue #45, §3) : liste paginée, filtre non-lues, marquage lu.
- *
- * Ouvrir une notification la marque comme lue **localement d'abord** : le point
- * s'éteint sous le doigt, le serveur suit. Un échec silencieux laisse au pire un
- * point rallumé au prochain chargement — moins grave qu'une liste qui attend le
- * réseau pour réagir.
+ * The notifications received, page by page, with the unread filter. Opening one marks it read here first and on the
+ * server next: the dot goes out under the finger, and a silent failure at worst lights it again on the next load.
  */
-class NotificationsViewModel : ViewModel() {
-
-    private val notificationRepo = ServiceLocator.notificationRepository
+class NotificationsViewModel(private val notificationRepository: NotificationRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = _state.asStateFlow()
 
     private var nextPage = 0
 
+    /** The page request in flight, which a reload cancels so that the answer to an older filter never lands. */
+    private var pageJob: Job? = null
+
     init {
         load()
     }
 
     fun load() {
-        _state.update { it.copy(isLoading = true, error = null, endReached = false) }
+        _state.update { it.copy(isLoading = true, isLoadingMore = false, error = null, endReached = false) }
         nextPage = 0
-        viewModelScope.launch {
-            val unreadOnly = _state.value.unreadOnly
-            when (val page = notificationRepo.list(unreadOnly, page = 0)) {
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            when (val page = notificationRepository.list(_state.value.unreadOnly, page = 0)) {
                 is ApiResult.Success -> {
                     nextPage = 1
                     _state.update {
-                        it.copy(
-                            isLoading = false,
-                            notifications = page.data.content,
-                            endReached = page.data.page >= page.data.totalPages - 1,
-                        )
+                        it.copy(isLoading = false, notifications = page.data.content, endReached = page.data.isLastPage)
                     }
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isLoading = false, error = page.userMessage())
-                }
+                is ApiResult.Error -> _state.update { it.copy(isLoading = false, error = page.userMessage()) }
             }
             refreshUnreadCount()
         }
@@ -72,16 +64,15 @@ class NotificationsViewModel : ViewModel() {
         val current = _state.value
         if (current.isLoading || current.isLoadingMore || current.endReached) return
         _state.update { it.copy(isLoadingMore = true) }
-        viewModelScope.launch {
-            when (val page = notificationRepo.list(current.unreadOnly, page = nextPage)) {
+        pageJob = viewModelScope.launch {
+            when (val page = notificationRepository.list(current.unreadOnly, page = nextPage)) {
                 is ApiResult.Success -> {
                     nextPage += 1
                     _state.update {
                         it.copy(
                             isLoadingMore = false,
-                            notifications = (it.notifications + page.data.content)
-                                .distinctBy { n -> n.id },
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            notifications = (it.notifications + page.data.content).distinctBy { item -> item.id },
+                            endReached = page.data.isLastPage,
                         )
                     }
                 }
@@ -96,34 +87,26 @@ class NotificationsViewModel : ViewModel() {
         load()
     }
 
-    /** Éteint UNE notification — localement tout de suite, serveur ensuite. */
     fun markRead(notification: NotificationDto) {
         if (notification.read) return
         _state.update { state ->
             state.copy(
-                notifications = state.notifications.map {
-                    if (it.id == notification.id) it.copy(read = true) else it
-                },
+                notifications = state.notifications.map { if (it.id == notification.id) it.copy(read = true) else it },
                 unreadCount = (state.unreadCount - 1).coerceAtLeast(0),
             )
         }
-        viewModelScope.launch { notificationRepo.markRead(notification.id) }
+        viewModelScope.launch { notificationRepository.markRead(notification.id) }
     }
 
-    /** Éteint toute la cloche. */
     fun markAllRead() {
         _state.update { state ->
-            state.copy(
-                notifications = state.notifications.map { it.copy(read = true) },
-                unreadCount = 0,
-            )
+            state.copy(notifications = state.notifications.map { it.copy(read = true) }, unreadCount = 0)
         }
-        viewModelScope.launch { notificationRepo.markAllRead() }
+        viewModelScope.launch { notificationRepository.markAllRead() }
     }
 
     private suspend fun refreshUnreadCount() {
-        (notificationRepo.unreadCount() as? ApiResult.Success)?.let { result ->
-            _state.update { it.copy(unreadCount = result.data) }
-        }
+        val count = notificationRepository.unreadCount().dataOrNull() ?: return
+        _state.update { it.copy(unreadCount = count) }
     }
 }
