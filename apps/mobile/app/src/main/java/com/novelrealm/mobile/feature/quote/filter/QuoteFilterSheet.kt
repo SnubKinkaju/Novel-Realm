@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.filter
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,8 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.passage.NovelQuoteCountDto
-import com.novelrealm.mobile.ui.sheet.SheetScrim
+import com.novelrealm.client.model.NovelQuoteCountResponse
+import com.novelrealm.mobile.core.designsystem.sheet.SheetScrim
+import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesUiState
 
 private const val HANDLE_ALPHA = 0.35f
 private const val GROUP_TITLE_ALPHA = 0.7f
@@ -53,7 +54,7 @@ private val MAX_OPTIONS_HEIGHT = 420.dp
 @Composable
 internal fun QuoteFilterSheet(
     visible: Boolean,
-    state: MyQuotesUiState,
+    uiState: MyQuotesUiState,
     onFiltersChange: (QuoteFilters) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -73,14 +74,14 @@ internal fun QuoteFilterSheet(
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            FilterPanel(state = state, onFiltersChange = onFiltersChange, onClose = onClose)
+            FilterPanel(uiState = uiState, onFiltersChange = onFiltersChange, onClose = onClose)
         }
     }
 }
 
 @Composable
-private fun FilterPanel(state: MyQuotesUiState, onFiltersChange: (QuoteFilters) -> Unit, onClose: () -> Unit) {
-    val filters = state.filters
+private fun FilterPanel(uiState: MyQuotesUiState, onFiltersChange: (QuoteFilters) -> Unit, onClose: () -> Unit) {
+    val filters = uiState.filters
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -110,7 +111,7 @@ private fun FilterPanel(state: MyQuotesUiState, onFiltersChange: (QuoteFilters) 
                     .verticalScroll(rememberScrollState()),
             ) {
                 NovelGroup(
-                    counts = state.counts,
+                    counts = uiState.counts,
                     selectedNovelId = filters.novelId,
                     onSelect = { novelId -> onFiltersChange(filters.copy(novelId = novelId)) },
                 )
@@ -196,7 +197,7 @@ private fun SheetHeader(canReset: Boolean, onReset: () -> Unit, onClose: () -> U
 }
 
 @Composable
-private fun NovelGroup(counts: List<NovelQuoteCountDto>, selectedNovelId: Long?, onSelect: (Long?) -> Unit) {
+private fun NovelGroup(counts: List<NovelQuoteCountResponse>, selectedNovelId: Long?, onSelect: (Long?) -> Unit) {
     FilterGroup(title = "Roman") {
         FilterOption(
             label = "Tous les romans",

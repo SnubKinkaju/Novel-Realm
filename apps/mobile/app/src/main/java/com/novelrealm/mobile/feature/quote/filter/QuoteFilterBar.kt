@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.filter
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -22,12 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesUiState
 
 private const val ACTIVE_BUTTON_ALPHA = 0.16f
 private const val IDLE_BUTTON_ALPHA = 0.6f
 
 @Composable
-internal fun QuoteFilterBar(state: MyQuotesUiState, onOpen: () -> Unit) {
+internal fun QuoteFilterBar(uiState: MyQuotesUiState, onOpen: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -35,10 +36,10 @@ internal fun QuoteFilterBar(state: MyQuotesUiState, onOpen: () -> Unit) {
             .padding(horizontal = 16.dp)
             .padding(bottom = 10.dp),
     ) {
-        QuoteTotal(total = state.total, summary = state.filterSummary, modifier = Modifier.weight(1f))
+        QuoteTotal(total = uiState.total, summary = uiState.filterSummary, modifier = Modifier.weight(1f))
 
         Spacer(Modifier.width(12.dp))
-        FilterButton(activeCount = state.filters.activeCount, onClick = onOpen)
+        FilterButton(activeCount = uiState.filters.activeCount, onClick = onOpen)
     }
 }
 

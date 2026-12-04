@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.myquotes
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -15,7 +15,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,12 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
-import com.novelrealm.mobile.ui.settings.SettingsScaffold
-import com.novelrealm.mobile.ui.settings.SettingsTopBar
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
+import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
+import com.novelrealm.mobile.feature.quote.filter.QuoteFilterBar
+import com.novelrealm.mobile.feature.quote.filter.QuoteFilterSheet
 import kotlinx.coroutines.delay
 
 private const val ACTION_BANNER_MILLISECONDS = 3500L
@@ -37,70 +38,85 @@ private const val EMPTY_COLLECTION_MESSAGE = "Ta collection est vide.\n\n" +
 
 @Composable
 fun MyQuotesScreen(
-    onBack: () -> Unit,
-    onOpenPassage: (novelId: Long, chapterId: Long, blockIndex: Int) -> Unit,
+    navigation: MyQuotesNavigation,
     modifier: Modifier = Modifier,
-    viewModel: MyQuotesViewModel = viewModel { MyQuotesViewModel(ServiceLocator.quoteRepository) },
+    viewModel: MyQuotesViewModel = viewModel(factory = MyQuotesViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    var filtersOpen by rememberSaveable { mutableStateOf(false) }
-    val currentOnOpenPassage by rememberUpdatedState(onOpenPassage)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentNavigation by rememberUpdatedState(navigation)
 
-    val target = state.navigateTo
+    val target = uiState.navigateTo
     LaunchedEffect(target) {
         if (target != null) {
-            currentOnOpenPassage(target.novelId, target.chapterId, target.blockIndex)
-            viewModel.navigationHandled()
+            currentNavigation.onOpenPassage(target.novelId, target.chapterId, target.blockIndex)
+            viewModel.onAction(MyQuotesAction.NavigationHandled)
         }
     }
+
+    MyQuotesContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == MyQuotesAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun MyQuotesContent(
+    uiState: MyQuotesUiState,
+    onAction: (MyQuotesAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
 
     // The system back closes the panel first: leaving the screen when only the filters were open would lose the place.
     BackHandler(enabled = filtersOpen) { filtersOpen = false }
 
     Box(modifier = modifier.fillMaxSize()) {
-        SettingsScaffold(topBar = SettingsTopBar(title = "Mes citations", onBack = onBack)) {
-            SearchField(value = state.search, onValueChange = viewModel::setSearch)
+        SettingsScaffold(topBar = SettingsTopBar(title = "Mes citations", onBack = { onAction(MyQuotesAction.Back) })) {
+            SearchField(value = uiState.search, onValueChange = { onAction(MyQuotesAction.Search(it)) })
 
-            QuoteFilterBar(state = state, onOpen = { filtersOpen = true })
+            QuoteFilterBar(uiState = uiState, onOpen = { filtersOpen = true })
 
-            state.actionError?.let { message ->
-                ActionBanner(message = message, onDismiss = viewModel::actionErrorShown)
+            uiState.actionError?.let { message ->
+                ActionBanner(message = message, onDismiss = { onAction(MyQuotesAction.ActionErrorShown) })
             }
 
             Box(modifier = Modifier.weight(1f)) {
-                when {
-                    state.isLoading -> LoadingScreen()
-
-                    state.error != null -> EmptyScreen(
-                        message = state.error.orEmpty(),
-                        actionLabel = "Réessayer",
-                        onAction = viewModel::load,
-                    )
-
-                    state.quotes.isEmpty() && state.isFiltered -> EmptyScreen(
-                        message = "Aucune citation ne correspond.",
-                        actionLabel = "Tout afficher",
-                        onAction = viewModel::clearAll,
-                    )
-
-                    state.quotes.isEmpty() -> EmptyScreen(message = EMPTY_COLLECTION_MESSAGE)
-
-                    else -> QuoteList(
-                        state = state,
-                        onOpenPassage = viewModel::openPassage,
-                        onDelete = viewModel::delete,
-                        onLoadMore = viewModel::loadMore,
-                    )
-                }
+                QuotesBody(uiState = uiState, onAction = onAction)
             }
         }
 
         QuoteFilterSheet(
             visible = filtersOpen,
-            state = state,
-            onFiltersChange = viewModel::setFilters,
+            uiState = uiState,
+            onFiltersChange = { onAction(MyQuotesAction.ChangeFilters(it)) },
             onClose = { filtersOpen = false },
         )
+    }
+}
+
+@Composable
+private fun QuotesBody(uiState: MyQuotesUiState, onAction: (MyQuotesAction) -> Unit) {
+    when {
+        uiState.isLoading -> LoadingScreen()
+
+        uiState.error != null -> EmptyScreen(
+            message = uiState.error,
+            actionLabel = "Réessayer",
+            onAction = { onAction(MyQuotesAction.Retry) },
+        )
+
+        uiState.quotes.isEmpty() && uiState.isFiltered -> EmptyScreen(
+            message = "Aucune citation ne correspond.",
+            actionLabel = "Tout afficher",
+            onAction = { onAction(MyQuotesAction.ClearAll) },
+        )
+
+        uiState.quotes.isEmpty() -> EmptyScreen(message = EMPTY_COLLECTION_MESSAGE)
+
+        else -> QuoteList(uiState = uiState, onAction = onAction)
     }
 }
 

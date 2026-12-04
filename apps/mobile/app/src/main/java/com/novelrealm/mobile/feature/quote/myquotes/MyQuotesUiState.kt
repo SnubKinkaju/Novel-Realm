@@ -1,37 +1,22 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.myquotes
 
-import com.novelrealm.mobile.data.remote.dto.paging.PageDto
-import com.novelrealm.mobile.data.remote.dto.passage.NovelQuoteCountDto
-import com.novelrealm.mobile.data.remote.dto.passage.QuoteAnchorDto
-import com.novelrealm.mobile.data.remote.dto.passage.QuoteDto
-import com.novelrealm.mobile.data.remote.dto.passage.QuoteFiltersDto
-import com.novelrealm.mobile.data.remote.http.ApiResult
-import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.client.model.NovelQuoteCountResponse
+import com.novelrealm.client.model.PageResponseQuoteResponse
+import com.novelrealm.client.model.QuoteAnchorResponse
+import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.data.passage.QuoteFilter
+import com.novelrealm.mobile.core.data.passage.isLastPage
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.feature.quote.filter.QuoteFilters
+import com.novelrealm.mobile.feature.quote.filter.QuotePeriod
+import com.novelrealm.mobile.feature.quote.filter.QuoteSort
 
-private const val DAYS_IN_WEEK = 7
-private const val DAYS_IN_MONTH = 30
-private const val DAYS_IN_YEAR = 365
 private const val SUMMARY_SEPARATOR = " · "
 
 internal const val FIRST_PAGE = 0
 
 internal const val DEAD_PASSAGE_MESSAGE = "Ce passage n'existe plus dans le chapitre — la citation, elle, reste ici."
-
-enum class QuoteSort(val apiValue: String, val label: String) {
-    Recent(QuoteFiltersDto.SORT_RECENT, "Plus récentes d'abord"),
-    Oldest(QuoteFiltersDto.SORT_OLDEST, "Plus anciennes d'abord"),
-}
-
-/**
- * Rolling days rather than calendar months: "this month" means nothing on the first of the month and would depend on
- * the time zone of the device, where a number of days is computed the same everywhere.
- */
-enum class QuotePeriod(val days: Int, val label: String) {
-    All(QuoteFiltersDto.ALL_TIME, "Depuis toujours"),
-    Week(DAYS_IN_WEEK, "7 derniers jours"),
-    Month(DAYS_IN_MONTH, "30 derniers jours"),
-    Year(DAYS_IN_YEAR, "12 derniers mois"),
-}
 
 data class PassageTarget(
     val novelId: Long,
@@ -39,23 +24,12 @@ data class PassageTarget(
     val blockIndex: Int,
 )
 
-/** The criteria of the filter panel. The search is not one of them: it has its own field, always visible. */
-data class QuoteFilters(
-    val novelId: Long? = null,
-    val sort: QuoteSort = QuoteSort.Recent,
-    val period: QuotePeriod = QuotePeriod.All,
-) {
-
-    val activeCount: Int
-        get() = listOf(novelId != null, sort != QuoteSort.Recent, period != QuotePeriod.All).count { it }
-}
-
-/** [navigateTo] is the passage the screen opens once, then hands back with `navigationHandled`. */
+/** [navigateTo] is the passage the screen opens once, then hands back with [MyQuotesAction.NavigationHandled]. */
 data class MyQuotesUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
-    val quotes: List<QuoteDto> = emptyList(),
-    val counts: List<NovelQuoteCountDto> = emptyList(),
+    val quotes: List<QuoteResponse> = emptyList(),
+    val counts: List<NovelQuoteCountResponse> = emptyList(),
     val filters: QuoteFilters = QuoteFilters(),
     val search: String = "",
     val isLoadingMore: Boolean = false,
@@ -69,7 +43,7 @@ data class MyQuotesUiState(
     /** Whether an empty list may come from the criteria rather than from an empty collection. */
     val isFiltered: Boolean get() = filters.activeCount > 0 || search.isNotBlank()
 
-    val selectedNovel: NovelQuoteCountDto? get() = counts.firstOrNull { it.novelId == filters.novelId }
+    val selectedNovel: NovelQuoteCountResponse? get() = counts.firstOrNull { it.novelId == filters.novelId }
 
     /** Spelled out under the total: a filter left on and forgotten makes the collection look empty or incomplete. */
     val filterSummary: String?
@@ -81,15 +55,15 @@ data class MyQuotesUiState(
             if (filters.period != QuotePeriod.All) add(filters.period.label)
         }.takeIf { it.isNotEmpty() }?.joinToString(SUMMARY_SEPARATOR)
 
-    fun toFiltersDto(): QuoteFiltersDto =
-        QuoteFiltersDto(
+    fun toFilter(): QuoteFilter =
+        QuoteFilter(
             novelId = filters.novelId,
             query = search,
             sort = filters.sort.apiValue,
             days = filters.period.days,
         )
 
-    fun withFirstPage(page: PageDto<QuoteDto>): MyQuotesUiState =
+    fun withFirstPage(page: PageResponseQuoteResponse): MyQuotesUiState =
         copy(
             isLoading = false,
             quotes = page.content,
@@ -98,7 +72,7 @@ data class MyQuotesUiState(
             nextPage = FIRST_PAGE + 1,
         )
 
-    fun withNextPage(page: PageDto<QuoteDto>): MyQuotesUiState =
+    fun withNextPage(page: PageResponseQuoteResponse): MyQuotesUiState =
         copy(
             isLoadingMore = false,
             quotes = (quotes + page.content).distinctBy { it.id },
@@ -113,7 +87,7 @@ data class MyQuotesUiState(
         )
 
     /** A passage whose block left the chapter is reported rather than opened anywhere in the reader. */
-    fun withAnchor(result: ApiResult<QuoteAnchorDto>): MyQuotesUiState = when (result) {
+    fun withAnchor(result: ApiResult<QuoteAnchorResponse>): MyQuotesUiState = when (result) {
         is ApiResult.Error -> copy(actionError = result.userMessage())
         is ApiResult.Success -> result.data.let { anchor ->
             if (anchor.alive) {
