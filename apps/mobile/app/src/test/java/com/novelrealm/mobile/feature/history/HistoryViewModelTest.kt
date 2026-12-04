@@ -1,10 +1,12 @@
-package com.novelrealm.mobile.ui.history
+package com.novelrealm.mobile.feature.history
 
 import app.cash.turbine.test
-import com.novelrealm.mobile.data.remote.api.library.FakeHistoryApi
-import com.novelrealm.mobile.data.remote.dto.library.HistoryEntryDto
-import com.novelrealm.mobile.data.remote.dto.paging.PageDto
-import com.novelrealm.mobile.data.repository.library.HistoryRepository
+import com.novelrealm.client.model.HistoryEntryResponse
+import com.novelrealm.client.model.PageResponseHistoryEntryResponse
+import com.novelrealm.mobile.core.data.reading.FakeHistoryApi
+import com.novelrealm.mobile.core.data.reading.HistoryRepository
+import com.novelrealm.mobile.core.data.reading.historyEntry
+import com.novelrealm.mobile.core.data.reading.historyPage
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -25,14 +27,14 @@ class HistoryViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val pages = mutableMapOf<Int, PageDto<HistoryEntryDto>>()
-    private var pending: CompletableDeferred<PageDto<HistoryEntryDto>>? = null
+    private val pages = mutableMapOf<Int, PageResponseHistoryEntryResponse>()
+    private var pending: CompletableDeferred<PageResponseHistoryEntryResponse>? = null
     private var failing = false
     private val requestedPages = mutableListOf<Int>()
     private val clearedNovels = mutableListOf<Long>()
 
     private val historyApi = FakeHistoryApi().apply {
-        onGetHistory = { page ->
+        onList = { page ->
             requestedPages += page
             failIfOffline()
             pending?.await() ?: pages.getValue(page)
@@ -51,10 +53,10 @@ class HistoryViewModelTest {
     fun refreshingShowsTheFirstPage() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
 
-        viewModel.state.test {
+        viewModel.uiState.test {
             assertEquals(HistoryUiState(), awaitItem())
 
-            viewModel.refresh()
+            viewModel.onAction(HistoryAction.Refresh)
 
             val loaded = HistoryUiState(isLoading = false, entries = listOf(entry(DUNE_ID, chapterId = 10)))
             assertEquals(loaded, awaitItem())
@@ -64,45 +66,45 @@ class HistoryViewModelTest {
     @Test
     fun theEntriesShownStayWhileTheyReload() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        val reload = CompletableDeferred<PageDto<HistoryEntryDto>>()
+        val reload = CompletableDeferred<PageResponseHistoryEntryResponse>()
         pending = reload
 
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        assertFalse(viewModel.state.value.isLoading)
-        assertEquals(listOf(entry(DUNE_ID, chapterId = 10)), viewModel.state.value.entries)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(listOf(entry(DUNE_ID, chapterId = 10)), viewModel.uiState.value.entries)
         reload.complete(page(entry(HYPERION_ID, chapterId = 20), number = 0))
-        assertEquals(listOf(entry(HYPERION_ID, chapterId = 20)), viewModel.state.value.entries)
+        assertEquals(listOf(entry(HYPERION_ID, chapterId = 20)), viewModel.uiState.value.entries)
     }
 
     @Test
     fun aFailedRefreshSaysWhy() = runTest {
         failing = true
 
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        assertEquals(UNREACHABLE_SERVER, viewModel.state.value.error)
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(UNREACHABLE_SERVER, viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
     fun theNextPageFollowsTheFirstUntilTheLast() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
         pages[1] = page(entry(HYPERION_ID, chapterId = 20), number = 1)
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        viewModel.loadMore()
-        viewModel.loadMore()
+        viewModel.onAction(HistoryAction.LoadMore)
+        viewModel.onAction(HistoryAction.LoadMore)
 
         assertEquals(listOf(0, 1), requestedPages)
         assertEquals(
             listOf(entry(DUNE_ID, chapterId = 10), entry(HYPERION_ID, chapterId = 20)),
-            viewModel.state.value.entries,
+            viewModel.uiState.value.entries,
         )
 
-        assertTrue(viewModel.state.value.endReached)
+        assertTrue(viewModel.uiState.value.endReached)
     }
 
     @Test
@@ -114,35 +116,35 @@ class HistoryViewModelTest {
             number = 0,
         )
 
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        viewModel.clearNovel(DUNE_ID)
+        viewModel.onAction(HistoryAction.ClearNovel(DUNE_ID))
 
         assertEquals(listOf(DUNE_ID), clearedNovels)
-        assertEquals(listOf(entry(HYPERION_ID, chapterId = 20)), viewModel.state.value.entries)
+        assertEquals(listOf(entry(HYPERION_ID, chapterId = 20)), viewModel.uiState.value.entries)
     }
 
     @Test
     fun aFailedClearKeepsTheHistory() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
         failing = true
 
-        viewModel.clearAll()
-        viewModel.clearNovel(DUNE_ID)
+        viewModel.onAction(HistoryAction.ClearAll)
+        viewModel.onAction(HistoryAction.ClearNovel(DUNE_ID))
 
-        assertEquals(listOf(entry(DUNE_ID, chapterId = 10)), viewModel.state.value.entries)
+        assertEquals(listOf(entry(DUNE_ID, chapterId = 10)), viewModel.uiState.value.entries)
     }
 
     @Test
     fun clearingEverythingEmptiesTheHistoryAndStopsThePages() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.refresh()
+        viewModel.onAction(HistoryAction.Refresh)
 
-        viewModel.clearAll()
-        viewModel.loadMore()
+        viewModel.onAction(HistoryAction.ClearAll)
+        viewModel.onAction(HistoryAction.LoadMore)
 
-        assertEquals(emptyList<HistoryEntryDto>(), viewModel.state.value.entries)
+        assertEquals(emptyList<HistoryEntryResponse>(), viewModel.uiState.value.entries)
         assertEquals(listOf(0), requestedPages)
     }
 
@@ -150,9 +152,8 @@ class HistoryViewModelTest {
         if (failing) throw IOException("timeout")
     }
 
-    private fun entry(novelId: Long, chapterId: Long) =
-        HistoryEntryDto(chapterId = chapterId, chapterNumber = 1, novelId = novelId, novelTitle = "Roman $novelId")
+    private fun entry(novelId: Long, chapterId: Long) = historyEntry(chapterId = chapterId, novelId = novelId)
 
-    private fun page(vararg entries: HistoryEntryDto, number: Int) =
-        PageDto(content = entries.toList(), page = number, totalPages = TWO_PAGES)
+    private fun page(vararg entries: HistoryEntryResponse, number: Int) =
+        historyPage(entries.toList(), number = number, totalPages = TWO_PAGES)
 }

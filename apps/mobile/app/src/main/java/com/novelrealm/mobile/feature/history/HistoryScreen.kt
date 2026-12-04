@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.history
+package com.novelrealm.mobile.feature.history
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,41 +25,53 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.remote.dto.library.HistoryEntryDto
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
+import com.novelrealm.client.model.HistoryEntryResponse
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 
 @Composable
 fun HistoryScreen(
-    onOpenReader: (novelId: Long, chapterId: Long) -> Unit,
+    navigation: HistoryNavigation,
     modifier: Modifier = Modifier,
-    viewModel: HistoryViewModel = viewModel { HistoryViewModel(ServiceLocator.historyRepository) },
+    viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    var confirmingClearAll by remember { mutableStateOf(false) }
-    var pendingClearNovel by remember { mutableStateOf<HistoryEntryDto?>(null) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { viewModel.onAction(HistoryAction.Refresh) }
+
+    HistoryContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action is HistoryAction.OpenReader) {
+                navigation.onOpenReader(action.novelId, action.chapterId)
+            } else {
+                viewModel.onAction(action)
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun HistoryContent(
+    uiState: HistoryUiState,
+    onAction: (HistoryAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var confirmingClearAll by remember { mutableStateOf(false) }
+    var pendingClearNovel by remember { mutableStateOf<HistoryEntryResponse?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        HistoryTitleBar(showClearAll = state.entries.isNotEmpty(), onClearAll = { confirmingClearAll = true })
-        HistoryBody(
-            state = state,
-            actions = HistoryActions(
-                onOpenReader = onOpenReader,
-                onDelete = { pendingClearNovel = it },
-                onRetry = viewModel::refresh,
-                onLoadMore = viewModel::loadMore,
-            ),
-        )
+        HistoryTitleBar(showClearAll = uiState.entries.isNotEmpty(), onClearAll = { confirmingClearAll = true })
+        HistoryBody(uiState = uiState, onAction = onAction, onDelete = { pendingClearNovel = it })
     }
 
     if (confirmingClearAll) {
         ClearAllDialog(
             onConfirm = {
-                viewModel.clearAll()
+                onAction(HistoryAction.ClearAll)
                 confirmingClearAll = false
             },
             onDismiss = { confirmingClearAll = false },
@@ -71,7 +82,7 @@ fun HistoryScreen(
         ClearNovelDialog(
             novelTitle = entry.novelTitle,
             onConfirm = {
-                viewModel.clearNovel(entry.novelId)
+                onAction(HistoryAction.ClearNovel(entry.novelId))
                 pendingClearNovel = null
             },
             onDismiss = { pendingClearNovel = null },
@@ -107,22 +118,27 @@ private fun HistoryTitleBar(showClearAll: Boolean, onClearAll: () -> Unit) {
 }
 
 @Composable
-private fun HistoryBody(state: HistoryUiState, actions: HistoryActions) {
+private fun HistoryBody(
+    uiState: HistoryUiState,
+    onAction: (HistoryAction) -> Unit,
+    onDelete: (HistoryEntryResponse) -> Unit,
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            state.isLoading -> LoadingScreen()
-            state.error != null && state.entries.isEmpty() -> EmptyScreen(
-                message = state.error,
+            uiState.isLoading -> LoadingScreen()
+            uiState.error != null && uiState.entries.isEmpty() -> EmptyScreen(
+                message = uiState.error,
                 actionLabel = "Réessayer",
-                onAction = actions.onRetry,
+                onAction = { onAction(HistoryAction.Refresh) },
             )
-            state.entries.isEmpty() -> EmptyScreen(
+            uiState.entries.isEmpty() -> EmptyScreen(
                 message = "Rien dans l'historique pour l'instant.\nCommence un chapitre pour le voir ici !",
             )
             else -> HistoryList(
-                entries = state.entries,
-                isLoadingMore = state.isLoadingMore,
-                actions = actions,
+                entries = uiState.entries,
+                isLoadingMore = uiState.isLoadingMore,
+                onAction = onAction,
+                onDelete = onDelete,
             )
         }
     }

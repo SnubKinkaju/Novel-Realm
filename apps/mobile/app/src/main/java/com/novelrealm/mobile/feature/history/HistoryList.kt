@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.history
+package com.novelrealm.mobile.feature.history
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -24,27 +24,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.library.HistoryEntryDto
-import com.novelrealm.mobile.ui.date.relativeDayLabel
-import com.novelrealm.mobile.ui.date.timeLabel
-import com.novelrealm.mobile.ui.novel.COVER_RATIO_SQUARE
-import com.novelrealm.mobile.ui.novel.CoverFrame
-import com.novelrealm.mobile.ui.novel.NovelCover
-import com.novelrealm.mobile.ui.paging.LoadMoreNearEnd
+import com.novelrealm.client.model.HistoryEntryResponse
+import com.novelrealm.mobile.core.ui.date.relativeDayLabel
+import com.novelrealm.mobile.core.ui.date.timeLabel
+import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_SQUARE
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 
 private const val TITLE_LINES = 2
 private const val DETAILS_SEPARATOR = " • "
 
 private val PARTLY_READ = 1..99
 
-data class HistoryActions(
-    val onOpenReader: (novelId: Long, chapterId: Long) -> Unit,
-    val onDelete: (HistoryEntryDto) -> Unit,
-    val onRetry: () -> Unit,
-    val onLoadMore: () -> Unit,
-)
-
-internal fun historyDetails(entry: HistoryEntryDto): String = buildList {
+internal fun historyDetails(entry: HistoryEntryResponse): String = buildList {
     add("Chapitre ${entry.chapterNumber}")
 
     val time = timeLabel(entry.readAt)
@@ -54,14 +47,16 @@ internal fun historyDetails(entry: HistoryEntryDto): String = buildList {
     if (!entry.read && entry.scrollPosition in PARTLY_READ) add("${entry.scrollPosition} %")
 }.joinToString(DETAILS_SEPARATOR)
 
+/** [onDelete] asks to clear the novel of an entry from the history. */
 @Composable
 internal fun HistoryList(
-    entries: List<HistoryEntryDto>,
+    entries: List<HistoryEntryResponse>,
     isLoadingMore: Boolean,
-    actions: HistoryActions,
+    onAction: (HistoryAction) -> Unit,
+    onDelete: (HistoryEntryResponse) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    LoadMoreNearEnd(listState = listState, onLoadMore = actions.onLoadMore)
+    LoadMoreEffect(listState = listState, onLoadMore = { onAction(HistoryAction.LoadMore) })
 
     val entriesByDay = entries.groupBy { relativeDayLabel(it.readAt) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -71,8 +66,8 @@ internal fun HistoryList(
                 item {
                     HistoryRow(
                         entry = entry,
-                        onClick = { actions.onOpenReader(entry.novelId, entry.chapterId) },
-                        onDelete = { actions.onDelete(entry) },
+                        onClick = { onAction(HistoryAction.OpenReader(entry.novelId, entry.chapterId)) },
+                        onDelete = { onDelete(entry) },
                     )
                 }
             }
@@ -104,7 +99,7 @@ private fun DayHeader(dayLabel: String) {
 
 @Composable
 private fun HistoryRow(
-    entry: HistoryEntryDto,
+    entry: HistoryEntryResponse,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
