@@ -1,9 +1,9 @@
-package com.novelrealm.mobile.ui.reader.comment.discussion
+package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.data.remote.api.account.FakeUserApi
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.data.repository.account.UserRepository
-import java.io.IOException
+import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.mobile.core.data.account.FakeUserApi
+import com.novelrealm.mobile.core.data.account.mentionCandidate
+import com.novelrealm.mobile.core.data.account.userRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -11,12 +11,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 
-private val Carole = UserSearchDto(id = 3, pseudo = "Carole")
-private val Participants = listOf(UserSearchDto(id = 2, pseudo = "Bob"))
+private val Carole = mentionCandidate(id = 3, pseudo = "Carole")
+private val Participants = listOf(mentionCandidate(id = 2, pseudo = "Bob"))
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MentionAutocompleteTest {
+class ChapterCommentsViewModelMentionTest {
 
     private val queries = mutableListOf<String>()
     private val userApi = FakeUserApi().apply {
@@ -26,7 +27,7 @@ class MentionAutocompleteTest {
         }
     }
 
-    private val received = mutableListOf<List<UserSearchDto>>()
+    private val received = mutableListOf<List<UserSearchResponse>>()
 
     @Test
     fun aBareAtOffersTheParticipantsWithoutAnyRequest() = runTest {
@@ -40,7 +41,7 @@ class MentionAutocompleteTest {
     fun aDraftWithoutAnAtTokenClearsTheSuggestions() = runTest {
         autocomplete().suggest("Salut") { Participants }
 
-        assertEquals(listOf(emptyList<UserSearchDto>()), received)
+        assertEquals(listOf(emptyList<UserSearchResponse>()), received)
     }
 
     @Test
@@ -60,12 +61,12 @@ class MentionAutocompleteTest {
     @Test
     fun aFailedSearchSuggestsNobody() = runTest {
         val failingApi = FakeUserApi().apply { onSearch = { throw IOException("offline") } }
-        val autocomplete = MentionAutocomplete(UserRepository(failingApi), this) { received += it }
+        val autocomplete = MentionAutocomplete(userRepository(userApi = failingApi), this) { received += it }
 
         autocomplete.suggest("@Car") { Participants }
         advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS + 1)
 
-        assertEquals(listOf(emptyList<UserSearchDto>()), received)
+        assertEquals(listOf(emptyList<UserSearchResponse>()), received)
     }
 
     @Test
@@ -76,7 +77,7 @@ class MentionAutocompleteTest {
         autocomplete.cancelSearch()
         advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS + 1)
 
-        assertEquals(emptyList<List<UserSearchDto>>(), received)
+        assertEquals(emptyList<List<UserSearchResponse>>(), received)
     }
 
     @Test
@@ -93,5 +94,6 @@ class MentionAutocompleteTest {
         assertEquals(emptyList<Long>(), autocomplete.mentionedUserIds("Merci @Carole"))
     }
 
-    private fun TestScope.autocomplete() = MentionAutocomplete(UserRepository(userApi), this) { received += it }
+    private fun TestScope.autocomplete() =
+        MentionAutocomplete(userRepository(userApi = userApi), this) { received += it }
 }
