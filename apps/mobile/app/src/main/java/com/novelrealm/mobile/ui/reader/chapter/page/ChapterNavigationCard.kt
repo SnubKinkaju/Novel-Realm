@@ -71,6 +71,7 @@ internal fun ColumnScope.ChapterNavigation(
     val previous = content.previous
     val next = content.next
     val foreground = content.display.style.foreground
+
     if (previous == null && next == null) return
 
     Spacer(Modifier.height(22.dp))
@@ -78,7 +79,9 @@ internal fun ColumnScope.ChapterNavigation(
         if (previous != null) {
             ChapterNavigationCard(previous, ChapterDirection.PREVIOUS, foreground, actions.onOpenPrevious)
         }
+
         if (previous != null && next != null) Spacer(Modifier.height(10.dp))
+
         if (next != null) {
             ChapterNavigationCard(next, ChapterDirection.NEXT, foreground, actions.onOpenNext)
         }
@@ -163,6 +166,7 @@ private fun CardTitle(
             letterSpacing = 1.sp,
             color = color.copy(alpha = 0.7f),
         )
+
         Spacer(Modifier.height(3.dp))
         Text(
             text = chapter.displayTitle,

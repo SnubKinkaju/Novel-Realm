@@ -28,16 +28,20 @@ class AuthInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val token = readToken()?.takeIf { it.isNotBlank() }
+
         if (token == null || request.isAuthEndpoint()) return chain.proceed(request)
 
         val response = chain.proceed(request.withBearer(token))
+
         if (response.code == HTTP_UNAUTHORIZED) onUnauthorized()
         adoptRefreshedToken(response, token)
+
         return response
     }
 
     private fun adoptRefreshedToken(response: Response, currentToken: String) {
         val refreshed = response.header(REFRESHED_TOKEN_HEADER)
+
         if (!refreshed.isNullOrBlank() && refreshed != currentToken) adoptToken(refreshed)
     }
 

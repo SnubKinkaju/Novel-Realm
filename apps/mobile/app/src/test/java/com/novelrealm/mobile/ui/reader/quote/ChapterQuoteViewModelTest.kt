@@ -39,6 +39,7 @@ class ChapterQuoteViewModelTest {
             QuoteDto(id = 1L, novelId = 1L, chapterId = chapterId)
         }
     }
+
     private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi))
 
     @Test
@@ -62,6 +63,7 @@ class ChapterQuoteViewModelTest {
             viewModel.save(startOffset = 0, endOffset = BLOCK_TEXT.length)
             expectNoEvents()
         }
+
         assertEquals(emptyList<CreateQuoteRequestDto>(), requests)
     }
 

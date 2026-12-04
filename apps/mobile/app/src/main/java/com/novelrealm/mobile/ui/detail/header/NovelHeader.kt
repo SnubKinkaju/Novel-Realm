@@ -62,6 +62,7 @@ fun NovelHeader(novel: NovelDetailDto, chapterCount: Int, modifier: Modifier = M
                     .width(CoverWidth)
                     .shadow(elevation = CoverElevation, shape = CoverShape, clip = false),
             )
+
             Spacer(Modifier.width(18.dp))
             NovelSummary(novel = novel, chapterCount = chapterCount, modifier = Modifier.padding(bottom = 4.dp))
         }
@@ -80,6 +81,7 @@ private fun BannerBackground(coverImageUrl: String?, modifier: Modifier = Modifi
                 .blur(BannerBlur)
                 .alpha(BANNER_ALPHA),
         )
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -91,6 +93,7 @@ private fun BannerBackground(coverImageUrl: String?, modifier: Modifier = Modifi
                     ),
                 ),
         )
+
         Box(
             modifier = Modifier
                 .fillMaxSize()

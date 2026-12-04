@@ -96,11 +96,13 @@ internal fun ChapterParagraph(
         if (reactions.emojiPickerBlock == index) {
             ParagraphEmojiPicker(reactions = reactions, onReact = onReact)
         }
+
         // The quick reaction bar comes on top of the marks without replacing them: the reactions already given stay
         // in sight while the reader picks one.
         if (reactions.reactionBarBlock == index) {
             ParagraphReactionBar(index = index, reactions = reactions, onReact = onReact)
         }
+
         paragraph.activity?.let { activity ->
             BlockMark(
                 mark = BlockMarkState(

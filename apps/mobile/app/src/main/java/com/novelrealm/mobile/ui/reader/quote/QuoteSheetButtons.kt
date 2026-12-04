@@ -42,6 +42,7 @@ internal fun QuoteActions(canConfirm: Boolean, saving: Boolean, onConfirm: () ->
             onClick = onDismiss,
             modifier = Modifier.weight(1f),
         )
+
         SheetButton(
             look = SheetButtonLook(label = QUOTE_LABEL, filled = true, enabled = canConfirm, loading = saving),
             onClick = onConfirm,

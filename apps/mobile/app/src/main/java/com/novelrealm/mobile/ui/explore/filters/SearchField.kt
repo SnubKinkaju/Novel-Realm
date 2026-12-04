@@ -51,6 +51,7 @@ internal fun SearchField(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
+
         Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
@@ -60,6 +61,7 @@ internal fun SearchField(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA),
                 )
             }
+
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -69,6 +71,7 @@ internal fun SearchField(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
         if (query.isNotEmpty()) {
             ClearQueryButton(onClear = { onQueryChange("") })
         }

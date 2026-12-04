@@ -64,10 +64,12 @@ fun splitSentences(text: String): List<Sentence> {
             }
 
             val end = sentenceEnd(text, index)
+
             if (end - start >= MIN_SENTENCE_LENGTH) {
                 add(Sentence(start, end))
                 start = end
             }
+
             index = end
         }
 
@@ -83,6 +85,7 @@ private fun sentenceEnd(text: String, punctuation: Int): Int {
 
 private fun skipWhile(text: String, from: Int, predicate: (Char) -> Boolean): Int {
     var index = from
+
     while (index < text.length && predicate(text[index])) index++
 
     return index

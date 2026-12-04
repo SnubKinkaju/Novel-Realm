@@ -97,6 +97,7 @@ fun ChapterRow(row: ChapterRowState, actions: ChapterRowActions, modifier: Modif
             Spacer(Modifier.height(2.dp))
             ChapterDetailsLine(row = row)
         }
+
         // Compose serves the pointer to the children first: a tap on the menu does not toggle the row as well.
         ChapterRowMenu(row = row, actions = actions)
     }
@@ -127,8 +128,10 @@ private fun ChapterTitleLine(row: ChapterRowState) {
                 modifier = Modifier.size(14.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
+
             Spacer(Modifier.width(4.dp))
         }
+
         Text(
             text = row.chapter.displayTitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -148,6 +151,7 @@ private fun ChapterDetailsLine(row: ChapterRowState) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (row.read) READ_NUMBER_ALPHA else 1f),
         )
+
         row.startedPercent?.let { percent ->
             Text(
                 text = " · commencé ($percent %)",
@@ -155,6 +159,7 @@ private fun ChapterDetailsLine(row: ChapterRowState) {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+
         // A chapter nobody commented on shows nothing: a "0" on every row would say nothing.
         if (row.commentCount > 0) CommentCount(count = row.commentCount)
     }
@@ -171,6 +176,7 @@ private fun CommentCount(count: Long) {
             modifier = Modifier.size(13.dp),
             tint = tint,
         )
+
         Spacer(Modifier.width(3.dp))
         Text(text = "$count", style = MaterialTheme.typography.bodySmall, color = tint)
     }

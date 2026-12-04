@@ -37,12 +37,14 @@ class HistoryViewModelTest {
             failIfOffline()
             pending?.await() ?: pages.getValue(page)
         }
+
         onClearAll = { failIfOffline() }
         onClearNovel = { novelId ->
             failIfOffline()
             clearedNovels += novelId
         }
     }
+
     private val viewModel = HistoryViewModel(HistoryRepository(historyApi))
 
     @Test
@@ -63,6 +65,7 @@ class HistoryViewModelTest {
     fun theEntriesShownStayWhileTheyReload() = runTest {
         pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
         viewModel.refresh()
+
         val reload = CompletableDeferred<PageDto<HistoryEntryDto>>()
         pending = reload
 
@@ -98,6 +101,7 @@ class HistoryViewModelTest {
             listOf(entry(DUNE_ID, chapterId = 10), entry(HYPERION_ID, chapterId = 20)),
             viewModel.state.value.entries,
         )
+
         assertTrue(viewModel.state.value.endReached)
     }
 
@@ -109,6 +113,7 @@ class HistoryViewModelTest {
             entry(DUNE_ID, chapterId = 11),
             number = 0,
         )
+
         viewModel.refresh()
 
         viewModel.clearNovel(DUNE_ID)

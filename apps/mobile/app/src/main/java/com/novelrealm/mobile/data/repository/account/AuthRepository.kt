@@ -18,6 +18,7 @@ class AuthRepository(
 
     suspend fun login(email: String, password: String): ApiResult<Unit> {
         val request = LoginRequestDto(email = email.trim(), password = password)
+
         return when (val result = safeApiCall { authApi.login(request) }) {
             is ApiResult.Success -> {
                 session.onAuthenticated(result.data.token, result.data.pseudo)
@@ -30,6 +31,7 @@ class AuthRepository(
     /** Registration returns no token, so a login with the same credentials follows it to open the session. */
     suspend fun register(pseudo: String, email: String, password: String): ApiResult<Unit> {
         val request = RegisterRequestDto(pseudo = pseudo.trim(), email = email.trim(), password = password)
+
         return when (val registration = safeApiCall { authApi.register(request) }) {
             is ApiResult.Error -> registration
             is ApiResult.Success -> login(email, password)

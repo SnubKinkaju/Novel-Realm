@@ -47,6 +47,7 @@ internal fun FavoritesHeader(count: Int, onBack: () -> Unit) {
                 .padding(6.dp)
                 .size(20.dp),
         )
+
         Spacer(Modifier.width(6.dp))
         Text(
             text = "Favoris",
@@ -54,6 +55,7 @@ internal fun FavoritesHeader(count: Int, onBack: () -> Unit) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
+
         if (count > 0) {
             Text(
                 text = "· $count",
@@ -93,6 +95,7 @@ internal fun GifSearchField(query: String, onQueryChange: (String) -> Unit) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
+
             Spacer(Modifier.width(8.dp))
             QueryInput(
                 query = query,
@@ -100,6 +103,7 @@ internal fun GifSearchField(query: String, onQueryChange: (String) -> Unit) {
                 focusRequester = focusRequester,
                 modifier = Modifier.weight(1f),
             )
+
             if (query.isNotEmpty()) {
                 Icon(
                     imageVector = Icons.Filled.Close,
@@ -131,6 +135,7 @@ private fun QueryInput(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLACEHOLDER_ALPHA),
             )
         }
+
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,

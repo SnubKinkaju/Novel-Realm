@@ -74,6 +74,7 @@ fun EmojiRain(emoji: String, onDone: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 private fun FallingEmoji(emoji: String, drop: RainDrop, rainProgress: Float, area: DpSize) {
     val fall = dropProgress(rainProgress, drop.delay)
+
     if (fall <= 0f) return
 
     Text(

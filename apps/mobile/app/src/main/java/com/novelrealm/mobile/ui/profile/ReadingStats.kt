@@ -69,6 +69,7 @@ private fun Figure(value: Long, label: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
+
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,
@@ -122,12 +123,14 @@ private fun StreakRow(currentStreak: Long) {
             tint = tint,
             modifier = Modifier.size(18.dp),
         )
+
         Spacer(Modifier.width(10.dp))
         Text(
             text = "Série en cours",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
+
         Text(
             text = if (alive) dayCount(currentStreak) else NO_STREAK,
             style = MaterialTheme.typography.bodyMedium,
@@ -151,6 +154,7 @@ private fun StatRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,

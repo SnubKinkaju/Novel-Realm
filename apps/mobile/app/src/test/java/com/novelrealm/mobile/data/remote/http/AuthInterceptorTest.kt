@@ -24,6 +24,7 @@ class AuthInterceptorTest {
     @Test
     fun authenticatedCallCarriesTheBearerToken() {
         session.token = TOKEN
+
         val server = ServerStub()
 
         call(NOVELS_URL, server)
@@ -43,6 +44,7 @@ class AuthInterceptorTest {
     @Test
     fun authEndpointNeverCarriesTheToken() {
         session.token = TOKEN
+
         val server = ServerStub()
 
         call(LOGIN_URL, server)
@@ -94,6 +96,7 @@ class AuthInterceptorTest {
             adoptToken = { session.adoptedTokens = session.adoptedTokens + it },
             onUnauthorized = { session.unauthorizedCount += 1 },
         )
+
         val client = OkHttpClient.Builder().addInterceptor(interceptor).addInterceptor(server).build()
         client.newCall(Request.Builder().url(url).build()).execute().close()
     }
@@ -113,6 +116,7 @@ private class ServerStub(private val code: Int = OK, private val refreshedToken:
 
     override fun intercept(chain: Interceptor.Chain): Response {
         received = chain.request()
+
         val response = Response.Builder()
             .request(chain.request())
             .protocol(Protocol.HTTP_1_1)
@@ -120,6 +124,7 @@ private class ServerStub(private val code: Int = OK, private val refreshedToken:
             .message("stub")
             .body("".toResponseBody())
         refreshedToken?.let { response.header(AuthInterceptor.REFRESHED_TOKEN_HEADER, it) }
+
         return response.build()
     }
 }

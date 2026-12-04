@@ -50,6 +50,7 @@ internal fun ThreadSheetHeader(
                 .clip(RoundedCornerShape(PILL_CORNER_PERCENT))
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = HANDLE_ALPHA)),
         )
+
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
@@ -59,6 +60,7 @@ internal fun ThreadSheetHeader(
                 .align(Alignment.Center)
                 .padding(top = 12.dp),
         )
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -71,6 +73,7 @@ internal fun ThreadSheetHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = actions.onQuote,
             )
+
             HeaderIcon(
                 icon = Icons.Filled.Close,
                 description = CLOSE_DESCRIPTION,

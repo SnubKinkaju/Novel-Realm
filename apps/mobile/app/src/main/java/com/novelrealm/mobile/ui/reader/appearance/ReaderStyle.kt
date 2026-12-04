@@ -115,6 +115,7 @@ fun ReaderPreview(prefs: ReaderPreferences, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.labelMedium,
                 color = style.foreground.copy(alpha = 0.55f),
             )
+
             Spacer(Modifier.height(10.dp))
             Text(text = PREVIEW_TEXT, style = style.textStyle, color = style.foreground)
             Spacer(Modifier.height(style.paragraphSpacing))

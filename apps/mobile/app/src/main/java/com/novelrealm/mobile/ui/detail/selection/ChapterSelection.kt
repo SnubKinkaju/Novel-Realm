@@ -53,6 +53,7 @@ data class ChapterSelection(
     private fun extendedTo(chapterId: Long, chapters: List<ChapterDto>): ChapterSelection {
         val from = chapters.indexOfFirst { it.id == anchorId }
         val to = chapters.indexOfFirst { it.id == chapterId }
+
         if (!isActive || from < 0 || to < 0) return toggled(chapterId)
 
         val range = chapters.subList(minOf(from, to), maxOf(from, to) + 1).map { it.id }

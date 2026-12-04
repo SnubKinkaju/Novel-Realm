@@ -114,6 +114,7 @@ private fun ThreadSheetContent(
             actions = actions,
             sheet = sheet,
         )
+
         Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier

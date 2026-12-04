@@ -43,6 +43,7 @@ class GifPickerViewModelTest {
         onSearch = { query, cursor -> page(query, cursor) }
         onFeatured = { cursor -> page(FEATURED, cursor) }
     }
+
     private val preferences = InMemorySharedPreferences()
     private lateinit var viewModel: GifPickerViewModel
 
@@ -141,7 +142,9 @@ class GifPickerViewModelTest {
 
     private fun page(query: String, position: String?): GifPageDto {
         queries += query
+
         if (failing) throw IOException()
+
         return pages[query to position] ?: GifPageDto()
     }
 }

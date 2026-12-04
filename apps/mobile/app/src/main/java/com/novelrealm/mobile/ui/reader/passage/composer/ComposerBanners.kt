@@ -60,6 +60,7 @@ internal fun ReplyBanner(pseudo: String?, onCancel: () -> Unit, modifier: Modifi
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = CANCEL_REPLY_DESCRIPTION,

@@ -96,12 +96,15 @@ fun MainScreen(
                     bell = LibraryBell(unreadCount = unreadNotifications, onOpen = navigation.onOpenNotifications),
                 )
             }
+
             composable(TopLevelDestination.Explore.route) {
                 ExploreScreen(onNovelClick = navigation.onNovelClick)
             }
+
             composable(TopLevelDestination.History.route) {
                 HistoryScreen(onOpenReader = navigation.onOpenReader)
             }
+
             composable(TopLevelDestination.Profile.route) {
                 ProfileScreen(
                     navigation = ProfileNavigation(
@@ -120,6 +123,7 @@ private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
         popUpTo(graph.findStartDestination().id) {
             saveState = true
         }
+
         launchSingleTop = true
         restoreState = true
     }
@@ -160,6 +164,7 @@ private fun ShellNavigationBar(
 private fun TabIcon(destination: TopLevelDestination, badge: Long) {
     Box {
         Icon(destination.icon, contentDescription = destination.label)
+
         if (badge > 0) {
             Box(
                 contentAlignment = Alignment.Center,

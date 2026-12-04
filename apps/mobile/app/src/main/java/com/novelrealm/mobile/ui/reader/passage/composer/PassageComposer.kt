@@ -86,6 +86,7 @@ internal fun PassageComposer(
                 pseudo = state.myPseudo,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
+
             Spacer(Modifier.width(10.dp))
             ComposerField(state = state, actions = actions, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))

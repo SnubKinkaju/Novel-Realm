@@ -39,6 +39,7 @@ fun SettingsSwitchRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
+
             label.subtitle?.let { subtitle ->
                 Text(
                     text = subtitle,
@@ -47,6 +48,7 @@ fun SettingsSwitchRow(
                 )
             }
         }
+
         Spacer(Modifier.width(8.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

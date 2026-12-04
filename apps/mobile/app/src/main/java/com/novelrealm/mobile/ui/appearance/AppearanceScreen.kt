@@ -63,6 +63,7 @@ fun AppearanceScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
+
             Spacer(Modifier.height(32.dp))
             Spacer(Modifier.navigationBarsPadding())
         }
@@ -116,8 +117,10 @@ private fun AccentGrid(selected: AccentId, onSelect: (AccentId) -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+
             repeat(ACCENTS_PER_ROW - rowAccents.size) { Spacer(Modifier.weight(1f)) }
         }
+
         Spacer(Modifier.height(12.dp))
     }
 }

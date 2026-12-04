@@ -102,6 +102,7 @@ private fun SheetTitle(resetEnabled: Boolean, onReset: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
+
         TextButton(onClick = onReset, enabled = resetEnabled) {
             Text("Réinitialiser", style = MaterialTheme.typography.labelLarge)
         }
@@ -126,6 +127,7 @@ private fun SortOptions(selected: ExploreSort, onSortSelect: (ExploreSort) -> Un
                         modifier = Modifier.weight(1f),
                     )
                 }
+
                 if (sorts.size < SORTS_PER_ROW) Spacer(Modifier.weight(1f))
             }
         }
@@ -159,8 +161,10 @@ private fun SortOption(
                     tint = style.content,
                     modifier = Modifier.size(16.dp),
                 )
+
                 Spacer(Modifier.width(6.dp))
             }
+
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,

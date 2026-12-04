@@ -29,6 +29,7 @@ fun ChapterSwipeArea(
         animationSpec = if (state.isDragging) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "swipeOffset",
     )
+
     val hasPrevious = swipe.previous != null
     val hasNext = swipe.next != null
 

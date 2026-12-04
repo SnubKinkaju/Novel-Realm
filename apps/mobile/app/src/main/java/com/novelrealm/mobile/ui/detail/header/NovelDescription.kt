@@ -47,6 +47,7 @@ fun NovelDescription(novel: NovelDetailDto, modifier: Modifier = Modifier) {
             .animateContentSize(),
     ) {
         if (!novel.description.isNullOrBlank()) ExpandableText(text = novel.description)
+
         if (novel.genres.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             GenreRow(genres = novel.genres)
@@ -66,6 +67,7 @@ private fun ExpandableText(text: String) {
             maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
         )
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -75,6 +77,7 @@ private fun ExpandableText(text: String) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
+
             Icon(
                 imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                 contentDescription = null,

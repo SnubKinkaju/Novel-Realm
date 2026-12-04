@@ -82,11 +82,13 @@ private fun NovelRowCard(
                 frame = CoverFrame(ratio = COVER_RATIO_BOOK, shape = shape),
                 modifier = Modifier.fillMaxWidth(),
             )
+
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(Brush.verticalGradient(VEIL_START to Color.Transparent, VEIL_END to Color(VEIL_ARGB))),
             )
+
             HeartButton(
                 inLibrary = inLibrary,
                 onToggle = onToggleLibrary,
@@ -96,6 +98,7 @@ private fun NovelRowCard(
                     .padding(5.dp),
             )
         }
+
         Spacer(Modifier.height(8.dp))
         Text(
             text = novel.title,
@@ -107,6 +110,7 @@ private fun NovelRowCard(
             lineHeight = 16.sp,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
+
         novel.author?.takeIf { it.isNotBlank() }?.let { author ->
             Spacer(Modifier.height(2.dp))
             Text(

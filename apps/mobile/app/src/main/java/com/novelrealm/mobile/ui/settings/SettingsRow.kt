@@ -71,9 +71,11 @@ fun SettingsRow(
         IconTile(icon = label.icon, tint = rowAccent(options))
         Spacer(Modifier.width(16.dp))
         RowTexts(label = label, options = options, modifier = Modifier.weight(1f))
+
         if (options.badge > 0) {
             CountBadge(options.badge)
         }
+
         if (options.showChevron) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -102,6 +104,7 @@ private fun RowTexts(label: SettingsLabel, options: SettingsRowOptions, modifier
             fontWeight = FontWeight.Medium,
             color = if (options.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+
         label.subtitle?.let { subtitle ->
             Text(
                 text = subtitle,

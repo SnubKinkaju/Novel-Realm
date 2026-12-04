@@ -83,6 +83,7 @@ internal fun HeroSlide(
                 .fillMaxWidth()
                 .graphicsLayer { translationX = offset * size.width * COVER_PARALLAX },
         )
+
         Box(modifier = Modifier.matchParentSize().background(heroScrim()))
         HeartButton(
             inLibrary = inLibrary,
@@ -92,6 +93,7 @@ internal fun HeroSlide(
                 .align(Alignment.TopEnd)
                 .padding(12.dp),
         )
+
         HeroCaption(
             novel = novel,
             onDiscover = openNovel,
@@ -124,6 +126,7 @@ private fun HeroCaption(novel: NovelDto, onDiscover: () -> Unit, modifier: Modif
                     .clip(CircleShape)
                     .background(accent),
             )
+
             Spacer(Modifier.width(7.dp))
             Text(
                 text = "À LA UNE",
@@ -133,6 +136,7 @@ private fun HeroCaption(novel: NovelDto, onDiscover: () -> Unit, modifier: Modif
                 color = accent,
             )
         }
+
         Spacer(Modifier.height(8.dp))
         Text(
             text = novel.title,
@@ -142,6 +146,7 @@ private fun HeroCaption(novel: NovelDto, onDiscover: () -> Unit, modifier: Modif
             maxLines = TITLE_LINES,
             overflow = TextOverflow.Ellipsis,
         )
+
         Spacer(Modifier.height(7.dp))
         HeroByline(author = novel.author?.takeIf { it.isNotBlank() }, status = novelStatusLabel(novel.status))
         Spacer(Modifier.height(16.dp))
@@ -162,12 +167,14 @@ private fun HeroByline(author: String?, status: String?) {
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
+
         if (status != null) {
             if (author != null) {
                 Spacer(Modifier.width(8.dp))
                 BylineSeparator()
                 Spacer(Modifier.width(8.dp))
             }
+
             StatusBadge(label = status)
         }
     }

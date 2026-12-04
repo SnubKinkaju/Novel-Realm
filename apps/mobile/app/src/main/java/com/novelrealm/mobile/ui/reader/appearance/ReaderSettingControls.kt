@@ -67,6 +67,7 @@ internal fun PreferenceSlider(
                 fontWeight = FontWeight.Medium.takeUnless { compact },
                 modifier = Modifier.weight(1f),
             )
+
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
                 Text(
                     text = setting.valueLabel,
@@ -77,6 +78,7 @@ internal fun PreferenceSlider(
                 )
             }
         }
+
         Slider(
             value = slider.read(prefs).coerceIn(slider.range),
             onValueChange = { value -> onUpdate { slider.write(it, value) } },
@@ -134,6 +136,7 @@ private fun RowScope.ThemeSwatch(
         ) {
             SwatchCenter(selected = selected, size = size, foreground = foreground)
         }
+
         Spacer(Modifier.height(size.labelGap))
         Text(
             text = theme.label,
@@ -150,8 +153,10 @@ private fun RowScope.ThemeSwatch(
 private fun SwatchCenter(selected: Boolean, size: SwatchSize, foreground: Color) {
     if (selected) {
         SelectedMark(size = size.markSize)
+
         return
     }
+
     val typography = MaterialTheme.typography
 
     Text(

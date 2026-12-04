@@ -73,6 +73,7 @@ fun EmojiPickerSheet(
         Spacer(Modifier.height(14.dp))
 
         val category = EmojiCatalog.CATEGORIES[categoryIndex]
+
         if (searching && results.isEmpty()) {
             NoEmojiFound(query)
         } else {
@@ -127,6 +128,7 @@ private fun PickerSurface(modifier: Modifier = Modifier, content: @Composable Co
                     .clip(RoundedCornerShape(PILL_CORNER_PERCENT))
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = HANDLE_ALPHA)),
             )
+
             Spacer(Modifier.height(16.dp))
             content()
         }
@@ -146,6 +148,7 @@ private fun PickerHeader(onClose: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -189,6 +192,7 @@ private fun CategoryFooter(selected: Int, onSelect: (Int) -> Unit) {
                 .height(1.dp)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = SEPARATOR_ALPHA)),
         )
+
         Spacer(Modifier.height(8.dp))
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,

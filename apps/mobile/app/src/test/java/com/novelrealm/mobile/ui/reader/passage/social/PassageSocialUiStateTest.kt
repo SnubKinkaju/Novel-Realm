@@ -50,6 +50,7 @@ class PassageSocialUiStateTest {
             activity = mapOf(BLOCK to BlockActivityDto(BLOCK, commentCount = 1)),
             myPseudo = "Zoé",
         )
+
         assertEquals(expected, sent)
     }
 

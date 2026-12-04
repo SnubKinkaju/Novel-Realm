@@ -114,6 +114,7 @@ internal fun AccountContent(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         val user = state.user
+
         when {
             state.isLoading -> LoadingScreen()
             user == null -> EmptyScreen(
@@ -172,15 +173,18 @@ private fun OwnProfileHero(user: UserDto) {
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
+
         Spacer(Modifier.height(2.dp))
         Text(
             text = user.email,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
         if (!user.bio.isNullOrBlank()) {
             ProfileBio(bio = user.bio, modifier = Modifier.padding(top = 12.dp))
         }
+
         Spacer(Modifier.height(12.dp))
         ProfileChip(text = if (user.isGoogleAccount) "Compte Google" else "Compte NovelRealm")
     }
@@ -207,6 +211,7 @@ private fun ProfileFooter() {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FOOTER_ALPHA),
         )
+
         Spacer(Modifier.height(FOOTER_GAP))
     }
 }
@@ -218,6 +223,7 @@ private fun AccountSection(onOpenSettings: (String) -> Unit) {
             label = SettingsLabel(Icons.Filled.Person, "Modifier le profil", "Pseudo, bio, photo et bannière"),
             onClick = { onOpenSettings(SettingsRoutes.EDIT_PROFILE) },
         )
+
         SettingsDivider()
         SettingsRow(
             label = SettingsLabel(Icons.Filled.Lock, "Sécurité", "Mot de passe et suppression du compte"),
@@ -233,6 +239,7 @@ private fun CollectionSection(unreadNotifications: Long, onOpenSettings: (String
             label = SettingsLabel(Icons.Filled.FormatQuote, "Mes citations", "Les passages que tu as gardés"),
             onClick = { onOpenSettings(SettingsRoutes.MY_QUOTES) },
         )
+
         SettingsDivider()
         SettingsRow(
             label = SettingsLabel(
@@ -260,6 +267,7 @@ private fun PersonalizationSection(preferences: AppPreferences, onOpenSettings: 
             onClick = { onOpenSettings(SettingsRoutes.APPEARANCE) },
             options = SettingsRowOptions(tint = preferences.accent.palette.base),
         )
+
         SettingsDivider()
         SettingsRow(
             label = SettingsLabel(

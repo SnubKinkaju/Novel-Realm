@@ -63,6 +63,7 @@ internal fun CommentAuthorLine(
                 tint = foreground.copy(alpha = REPLY_ARROW_ALPHA),
                 modifier = Modifier.size(16.dp),
             )
+
             Text(
                 text = replyTo,
                 style = MaterialTheme.typography.labelMedium,

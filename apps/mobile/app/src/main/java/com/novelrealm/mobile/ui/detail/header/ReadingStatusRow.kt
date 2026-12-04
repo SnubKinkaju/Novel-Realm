@@ -39,6 +39,7 @@ fun ReadingStatusRow(current: String?, onSelect: (String) -> Unit, modifier: Mod
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
         )
+
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

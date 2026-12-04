@@ -98,6 +98,7 @@ internal fun InboxAlerts(
                 if (state.unreadCount > 0) ToolbarAction(label = "Tout lire", onClick = actions.onMarkAllRead)
             },
         )
+
         InboxFeed(
             page = FeedPage(
                 items = state.notifications,
@@ -127,6 +128,7 @@ private fun AlertCard(notification: NotificationDto, onClick: () -> Unit) {
             ActorBadge(notification = notification)
             Spacer(Modifier.width(12.dp))
             AlertText(notification = notification, modifier = Modifier.weight(1f))
+
             if (!notification.read) {
                 Spacer(Modifier.width(10.dp))
                 UnreadDot()
@@ -141,6 +143,7 @@ private fun AlertText(notification: NotificationDto, modifier: Modifier = Modifi
         Headline(notification = notification)
 
         val excerpt = notification.excerpt
+
         if (!excerpt.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             QuoteRail(text = excerpt)
@@ -178,6 +181,7 @@ private fun Headline(notification: NotificationDto) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
+
         Text(
             text = AlertKind.of(notification.type).verb,
             style = MaterialTheme.typography.bodyMedium,
@@ -197,6 +201,7 @@ private fun ActorBadge(notification: NotificationDto) {
 @Composable
 private fun ActorAvatar(avatarUrl: String?, pseudo: String?) {
     val avatar = resolveImageUrl(avatarUrl)
+
     if (avatar != null) {
         AsyncImage(
             model = avatar,

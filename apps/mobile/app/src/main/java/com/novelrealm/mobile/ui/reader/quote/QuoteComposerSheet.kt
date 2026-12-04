@@ -96,7 +96,9 @@ fun QuoteComposerSheet(
                 wholeBlock = selection.isWholeBlock(blockText.length),
                 onSelectWholeBlock = { selection = QuoteSelection.wholeBlock(blockText.length) },
             )
+
             state.error?.let { message -> QuoteMessage(message) }
+
             if (tooLong) QuoteMessage(TOO_LONG_MESSAGE)
 
             Spacer(Modifier.height(14.dp))
@@ -130,6 +132,7 @@ private fun QuoteSheetIntro(hint: String) {
             letterSpacing = 2.sp,
             color = MaterialTheme.colorScheme.primary,
         )
+
         Spacer(Modifier.height(6.dp))
         Text(
             text = hint,

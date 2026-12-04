@@ -90,6 +90,7 @@ internal fun CardCaption(card: NovelGridCard, modifier: Modifier = Modifier) {
             StatusPill(label)
             Spacer(Modifier.height(6.dp))
         }
+
         CardTitle(card.title)
         card.author?.takeIf { it.isNotBlank() }?.let { name ->
             Spacer(Modifier.height(2.dp))

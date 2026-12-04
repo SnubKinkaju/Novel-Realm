@@ -106,6 +106,7 @@ internal fun InboxMyComments(
                 )
             },
         )
+
         state.actionError?.let { message -> ActionErrorBanner(message = message) }
         InboxFeed(
             page = FeedPage(
@@ -158,10 +159,12 @@ private fun MyCommentCard(comment: MyCommentDto, onOpen: () -> Unit, onDelete: (
     InboxCard(onClick = onOpen) {
         CommentPlace(comment = comment, onDelete = { confirmDelete = true })
         CommentPills(comment = comment)
+
         if (comment.isPassage) {
             Spacer(Modifier.height(10.dp))
             QuoteRail(text = comment.passageExcerpt ?: "Passage introuvable (chapitre modifié)", italic = true)
         }
+
         CommentMessage(comment = comment)
     }
 
@@ -190,9 +193,11 @@ private fun CommentPlace(comment: MyCommentDto, onDelete: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
             Spacer(Modifier.height(3.dp))
             MetaLine(text = metaText("Chap. ${comment.chapterNumber}", relativeTimeLabel(comment.createdAt)))
         }
+
         // The rare action stays within reach but fades: a rare action that shouts ends up touched by mistake.
         Icon(
             imageVector = Icons.Outlined.Delete,
@@ -228,6 +233,7 @@ private fun CommentPills(comment: MyCommentDto) {
             TinyPill(label = "Réponse", icon = Icons.AutoMirrored.Filled.Reply)
             Spacer(Modifier.width(6.dp))
         }
+
         if (comment.isPassage) TinyPill(label = "Passage", icon = Icons.Outlined.FormatQuote)
     }
 }
@@ -246,6 +252,7 @@ private fun CommentMessage(comment: MyCommentDto) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+
         comment.gifUrl?.let { gif ->
             Spacer(Modifier.height(10.dp))
             CommentGif(gifUrl = gif, previewUrl = comment.gifPreviewUrl)

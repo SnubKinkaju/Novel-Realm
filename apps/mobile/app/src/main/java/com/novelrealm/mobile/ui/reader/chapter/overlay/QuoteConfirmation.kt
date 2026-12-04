@@ -51,6 +51,7 @@ fun BoxScope.QuoteConfirmation(
             )
         }
     }
+
     LaunchedEffect(message) {
         if (message != null) {
             delay(CONFIRMATION_MILLIS)

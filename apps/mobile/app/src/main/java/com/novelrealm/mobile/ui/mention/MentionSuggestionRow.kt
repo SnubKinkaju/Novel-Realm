@@ -86,6 +86,7 @@ private fun SuggestionChip(user: UserSearchDto, onClick: () -> Unit) {
 @Composable
 private fun SuggestionAvatar(user: UserSearchDto) {
     val avatar = resolveImageUrl(user.avatarUrl)
+
     if (avatar != null) {
         AsyncImage(
             model = avatar,

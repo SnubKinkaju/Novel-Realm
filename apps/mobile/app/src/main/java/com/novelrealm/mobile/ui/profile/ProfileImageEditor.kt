@@ -60,6 +60,7 @@ internal fun ProfileImageEditor(
             onPick = { onPick(ImageKind.BANNER) },
             onRemove = { onRemove(ImageKind.BANNER) },
         )
+
         AvatarEditor(
             user = user,
             isUploading = uploading == ImageKind.AVATAR,
@@ -102,6 +103,7 @@ private fun BannerEditor(bannerUrl: String?, isUploading: Boolean, onPick: () ->
                     .padding(12.dp),
             ) {
                 CircleAction(Icons.Filled.PhotoCamera, "Changer la bannière", onPick)
+
                 if (bannerUrl != null) {
                     CircleAction(Icons.Filled.Delete, "Retirer la bannière", onRemove)
                 }
@@ -136,6 +138,7 @@ private fun AvatarEditor(user: UserDto, isUploading: Boolean, onPick: () -> Unit
                 }
             }
         }
+
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier

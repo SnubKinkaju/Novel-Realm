@@ -54,6 +54,7 @@ private fun annotateMentions(
                     styles = TextLinkStyles(style = mentionStyle),
                     linkInteractionListener = { onMentionClick(span.userId) },
                 )
+
                 addLink(link, span.start, span.end)
             }
         }

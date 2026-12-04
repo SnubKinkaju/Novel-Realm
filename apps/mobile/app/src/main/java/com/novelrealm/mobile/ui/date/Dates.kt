@@ -33,6 +33,7 @@ fun relativeDayLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): St
 
     val date = instant.atZone(clock.zone).toLocalDate()
     val today = LocalDate.now(clock)
+
     return when (date) {
         today -> TODAY_LABEL
         today.minusDays(1) -> YESTERDAY_LABEL
@@ -53,6 +54,7 @@ fun relativeTimeLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): S
     val instant = parseInstant(iso) ?: return ""
 
     val minutes = Duration.between(instant, clock.instant()).toMinutes()
+
     return when {
         minutes < 1 -> JUST_NOW_LABEL
         minutes < MINUTES_PER_HOUR -> "il y a $minutes min"

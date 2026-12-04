@@ -22,11 +22,13 @@ class UserRepositoryTest {
             lastUpload = image to file
             USER
         }
+
         onDeleteImage = { image ->
             lastDeletion = image
             USER
         }
     }
+
     private val repository = UserRepository(userApi)
 
     @Test
@@ -34,6 +36,7 @@ class UserRepositoryTest {
         val result = repository.uploadImage(ImageKind.BANNER, ByteArray(IMAGE_SIZE), mimeType = null)
 
         assertEquals(ApiResult.Success(USER), result)
+
         val (route, part) = requireNotNull(lastUpload)
         assertEquals("banner", route)
         assertEquals("""form-data; name="file"; filename="upload"""", part.headers?.get("Content-Disposition"))

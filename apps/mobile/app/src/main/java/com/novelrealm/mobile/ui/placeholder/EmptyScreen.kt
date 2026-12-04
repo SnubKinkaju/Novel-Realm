@@ -36,6 +36,7 @@ fun EmptyScreen(
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
         Spacer(Modifier.height(16.dp))
         Text(
             text = message,
@@ -43,6 +44,7 @@ fun EmptyScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(20.dp))
             OutlinedButton(onClick = onAction) {

@@ -174,6 +174,7 @@ private fun TextSettings(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUp
                 onSelect = { font -> onUpdate { it.copy(font = font) } },
             )
         }
+
         SettingsDivider()
         SettingsSwitchRow(
             label = SettingsLabel(
@@ -198,6 +199,7 @@ private fun AmbianceSettings(prefs: ReaderPreferences, onUpdate: ReaderPreferenc
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             Spacer(Modifier.height(12.dp))
             ThemeSwatches(
                 selected = prefs.theme,
@@ -220,6 +222,7 @@ private fun ComfortSettings(prefs: ReaderPreferences, onUpdate: ReaderPreference
             checked = prefs.keepScreenOn,
             onCheckedChange = { checked -> onUpdate { it.copy(keepScreenOn = checked) } },
         )
+
         SettingsDivider()
         SettingsSwitchRow(
             label = SettingsLabel(
@@ -247,6 +250,7 @@ private fun DiscussionSettings(prefs: ReaderPreferences, onUpdate: ReaderPrefere
             checked = prefs.inTextComments,
             onCheckedChange = { checked -> onUpdate { it.copy(inTextComments = checked) } },
         )
+
         SettingsSwitchRow(
             label = SettingsLabel(
                 icon = Icons.Outlined.EmojiEmotions,

@@ -212,6 +212,7 @@ internal fun CommentFooter(
             color = foreground.copy(alpha = INACTIVE_ALPHA),
             maxLines = 1,
         )
+
         Spacer(Modifier.weight(1f))
         VoteThumb(VoteDirection.Up, comment, foreground, onVote)
         Spacer(Modifier.width(14.dp))

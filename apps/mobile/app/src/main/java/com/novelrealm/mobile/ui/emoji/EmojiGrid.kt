@@ -55,6 +55,7 @@ internal fun EmojiGrid(
                 )
             }
         }
+
         items(emojis, key = { it }) { emoji ->
             EmojiCell(emoji = emoji, onClick = { onPick(emoji) })
         }

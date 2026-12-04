@@ -46,6 +46,7 @@ internal class MentionAutocomplete(
      */
     fun suggest(draft: String, participants: () -> List<UserSearchDto>) {
         cancelSearch()
+
         val query = activeMentionQuery(draft)
 
         when {

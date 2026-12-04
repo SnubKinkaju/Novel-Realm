@@ -44,6 +44,7 @@ internal fun NovelHeroCarousel(
 ) {
     val pagerState = rememberPagerState(pageCount = { novels.size })
     val several = novels.size > 1
+
     if (several) AutoAdvance(pagerState, pageCount = novels.size)
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -61,6 +62,7 @@ internal fun NovelHeroCarousel(
                 actions = actions,
             )
         }
+
         if (several) {
             HeroDots(
                 count = novels.size,
@@ -78,8 +80,10 @@ private fun AutoAdvance(pagerState: PagerState, pageCount: Int) {
     val dragged by pagerState.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(pagerState, dragged) {
         if (dragged) return@LaunchedEffect
+
         while (true) {
             delay(AUTO_ADVANCE_MILLIS)
+
             if (!pagerState.isScrollInProgress) {
                 pagerState.animateScrollToPage((pagerState.currentPage + 1) % pageCount)
             }
@@ -105,6 +109,7 @@ private fun HeroDots(count: Int, current: Int, modifier: Modifier = Modifier) {
                 ),
                 label = "dotWidth",
             )
+
             Box(
                 modifier = Modifier
                     .height(6.dp)

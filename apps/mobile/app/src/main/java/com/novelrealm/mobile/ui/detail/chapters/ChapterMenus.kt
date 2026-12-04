@@ -47,11 +47,13 @@ internal fun ChapterRowMenu(row: ChapterRowState, actions: ChapterRowActions) {
             icon = if (row.read) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle,
             onClick = { choose { actions.onToggleRead(chapterId, !row.read) } },
         )
+
         MenuEntry(
             label = if (row.bookmarked) REMOVE_BOOKMARK_LABEL else ADD_BOOKMARK_LABEL,
             icon = if (row.bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
             onClick = { choose { actions.onToggleBookmark(chapterId) } },
         )
+
         HorizontalDivider()
         MenuEntry(
             label = MARK_UP_TO_HERE_LABEL,
@@ -75,6 +77,7 @@ fun OverflowMenu(
         IconButton(onClick = { menuOpen = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = contentDescription, tint = iconTint)
         }
+
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             content { action ->
                 menuOpen = false

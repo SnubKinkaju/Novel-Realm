@@ -89,6 +89,7 @@ internal fun QuoteList(
                 onDelete = { onDelete(quote) },
             )
         }
+
         if (state.isLoadingMore) {
             item(key = LOADING_MORE_KEY) {
                 Box(
@@ -121,6 +122,7 @@ private fun QuoteCard(quote: QuoteDto, onOpenPassage: () -> Unit, onDelete: () -
                 color = MaterialTheme.colorScheme.primary.copy(alpha = QUOTE_MARK_ALPHA),
                 modifier = Modifier.height(28.dp),
             )
+
             Spacer(Modifier.height(6.dp))
             Text(
                 text = quote.quotedText,
@@ -150,6 +152,7 @@ private fun QuoteCard(quote: QuoteDto, onOpenPassage: () -> Unit, onDelete: () -
 private fun QuoteFooter(quote: QuoteDto, onOpenPassage: () -> Unit, onDeleteRequest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val cover = resolveImageUrl(quote.novelCoverUrl)
+
         if (cover != null) {
             AsyncImage(
                 model = cover,
@@ -159,8 +162,10 @@ private fun QuoteFooter(quote: QuoteDto, onOpenPassage: () -> Unit, onDeleteRequ
                     .size(width = 28.dp, height = 40.dp)
                     .clip(RoundedCornerShape(4.dp)),
             )
+
             Spacer(Modifier.width(10.dp))
         }
+
         QuoteReference(
             quote = quote,
             modifier = Modifier
@@ -169,6 +174,7 @@ private fun QuoteFooter(quote: QuoteDto, onOpenPassage: () -> Unit, onDeleteRequ
                 .clickable(onClick = onOpenPassage)
                 .padding(vertical = 2.dp),
         )
+
         Icon(
             Icons.Outlined.Delete,
             contentDescription = "Supprimer la citation",
@@ -193,6 +199,7 @@ private fun QuoteReference(quote: QuoteDto, modifier: Modifier = Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+
         Spacer(Modifier.height(2.dp))
         Text(
             text = chapterLabel(quote),

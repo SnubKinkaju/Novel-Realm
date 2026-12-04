@@ -28,6 +28,7 @@ private const val TAG_ALPHA = 0.14f
 internal fun ActiveFilterRow(filters: ExploreFilters, actions: FilterActions) {
     val sortActive = filters.sort != ExploreSort.DEFAULT
     val statusActive = filters.status != ExploreStatus.ALL
+
     if (!sortActive && !statusActive) return
 
     Row(
@@ -40,6 +41,7 @@ internal fun ActiveFilterRow(filters: ExploreFilters, actions: FilterActions) {
         if (sortActive) {
             RemovableTag(label = filters.sort.label, onRemove = { actions.onSortSelect(ExploreSort.DEFAULT) })
         }
+
         if (statusActive) {
             RemovableTag(label = filters.status.label, onRemove = { actions.onStatusSelect(ExploreStatus.ALL) })
         }
@@ -64,6 +66,7 @@ private fun RemovableTag(label: String, onRemove: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
+
             Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.Filled.Close,

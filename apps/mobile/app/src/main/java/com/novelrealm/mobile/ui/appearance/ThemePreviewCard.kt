@@ -51,11 +51,13 @@ fun ThemePreviewCard(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
+
                 Text(
                     text = "Voici le rendu de l'application.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
                 Spacer(Modifier.height(10.dp))
                 PreviewActions()
             }
@@ -92,6 +94,7 @@ private fun PreviewActions() {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
             )
         }
+
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
             shape = RoundedCornerShape(PILL_CORNER_PERCENT),

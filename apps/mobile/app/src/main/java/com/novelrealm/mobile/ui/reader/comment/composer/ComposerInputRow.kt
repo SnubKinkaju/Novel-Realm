@@ -70,6 +70,7 @@ internal fun ComposerInputRow(
             focusRequester = focusRequester,
             modifier = Modifier.weight(1f),
         )
+
         Spacer(Modifier.width(10.dp))
         SendButton(enabled = state.canSend, sending = state.isSending, onClick = actions.onSend)
     }
@@ -146,6 +147,7 @@ private fun SendButton(enabled: Boolean, sending: Boolean, onClick: () -> Unit) 
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
     }
+
     val content = if (active) {
         MaterialTheme.colorScheme.onPrimary
     } else {

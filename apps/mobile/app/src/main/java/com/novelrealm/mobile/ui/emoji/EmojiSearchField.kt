@@ -51,6 +51,7 @@ internal fun EmojiSearchField(query: String, onQueryChange: (String) -> Unit) {
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = SEARCH_ICON_ALPHA),
             modifier = Modifier.size(18.dp),
         )
+
         Spacer(Modifier.width(9.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
@@ -60,6 +61,7 @@ internal fun EmojiSearchField(query: String, onQueryChange: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = PLACEHOLDER_ALPHA),
                 )
             }
+
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -69,6 +71,7 @@ internal fun EmojiSearchField(query: String, onQueryChange: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
         if (query.isNotEmpty()) {
             ClearQueryButton(onClear = { onQueryChange("") })
         }

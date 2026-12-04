@@ -39,6 +39,7 @@ fun ReviewSummaryBlock(summary: ReviewSummaryDto, modifier: Modifier = Modifier)
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )
+
             RatingStars(rating = summary.average.roundToInt(), size = SummaryStarSize)
             Text(
                 text = "${summary.count} avis",
@@ -46,6 +47,7 @@ fun ReviewSummaryBlock(summary: ReviewSummaryDto, modifier: Modifier = Modifier)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
         Spacer(Modifier.width(24.dp))
         Column(modifier = Modifier.weight(1f)) {
             for (star in RatingRange.reversed()) {
@@ -55,6 +57,7 @@ fun ReviewSummaryBlock(summary: ReviewSummaryDto, modifier: Modifier = Modifier)
                     count = count,
                     fraction = if (summary.count > 0) count.toFloat() / summary.count else 0f,
                 )
+
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -79,6 +82,7 @@ private fun DistributionBar(star: Int, count: Long, fraction: Float) {
                     .background(MaterialTheme.colorScheme.primary),
             )
         }
+
         Spacer(Modifier.width(8.dp))
         Text(
             text = "$count",

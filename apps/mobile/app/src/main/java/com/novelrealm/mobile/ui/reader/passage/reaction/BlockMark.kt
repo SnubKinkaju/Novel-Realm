@@ -58,6 +58,7 @@ fun BlockMark(
 ) {
     val comments = if (mark.showComments) mark.activity.commentCount else 0L
     val reactions = if (mark.showReactions) mark.activity.reactions else emptyList()
+
     if (reactions.isEmpty() && comments == 0L) return
 
     val myReactions = mark.activity.myReactions.toSet()
@@ -136,6 +137,7 @@ private fun CommentCountMark(count: Long, foreground: Color, onClick: () -> Unit
             tint = ink,
             modifier = Modifier.size(11.dp),
         )
+
         Spacer(Modifier.width(3.dp))
         Text(
             text = "$count",

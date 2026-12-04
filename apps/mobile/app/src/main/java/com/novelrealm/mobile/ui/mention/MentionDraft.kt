@@ -16,10 +16,12 @@ fun activeMentionQuery(draft: String): String? {
     val opensWord = triggerIndex == 0 || (triggerIndex > 0 && draft[triggerIndex - 1].isWhitespace())
 
     val token = draft.substring(triggerIndex + 1)
+
     return token.takeIf { opensWord && token.length <= MAX_QUERY_LENGTH && '\n' !in token }
 }
 
 fun applyMention(draft: String, pseudo: String): String {
     val triggerIndex = draft.lastIndexOf(MENTION_TRIGGER)
+
     return if (triggerIndex == -1) draft else draft.substring(0, triggerIndex) + MENTION_TRIGGER + pseudo + " "
 }

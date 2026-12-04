@@ -64,6 +64,7 @@ class ApiResultTest {
             "Impossible de joindre le serveur. Vérifie ta connexion.",
             ApiResult.Error(null, "timeout").userMessage(),
         )
+
         assertEquals("Session expirée — reconnecte-toi.", ApiResult.Error(UNAUTHORIZED, SERVER_MESSAGE).userMessage())
         assertEquals(SERVER_MESSAGE, ApiResult.Error(NOT_FOUND, SERVER_MESSAGE).userMessage())
         assertEquals("Une erreur est survenue (500).", ApiResult.Error(SERVER_ERROR, " ").userMessage())

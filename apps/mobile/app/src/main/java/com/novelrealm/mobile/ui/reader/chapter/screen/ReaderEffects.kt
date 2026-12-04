@@ -47,6 +47,7 @@ fun ReaderEffects(
         fullscreen = input.preferences.fullscreen,
         showBars = screen.chrome.barsVisible || input.layers.coversPage,
     )
+
     ReadingPositionEffect(input = input, screen = screen, onScrollPercent = onScrollPercent)
     OpenCommentsEffect(input = input, screen = screen)
     HighlightPassageEffect(input = input, screen = screen)
@@ -54,6 +55,7 @@ fun ReaderEffects(
 
 suspend fun ScrollState.scrollToFraction(fraction: Float) {
     val max = maxValue
+
     if (max in 1 until Int.MAX_VALUE) scrollTo((fraction * max).toInt())
 }
 
@@ -75,11 +77,13 @@ private fun SystemBarsEffect(fullscreen: Boolean, showBars: Boolean) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
         if (fullscreen && !showBars) {
             controller?.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
+
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
@@ -98,6 +102,7 @@ private fun ReadingPositionEffect(
 
         screen.swipe.reset()
         screen.scroll.scrollTo(0)
+
         // Coming from a quote, the resume position must not take the place of the passage the reader came for.
         val target = if (input.route.highlightBlock >= 0) 0 else reading.initialPercent
         screen.scroll.restorePercent(target)
@@ -121,6 +126,7 @@ private fun OpenCommentsEffect(input: ReaderEffectsInput, screen: ReaderScreenSt
 
     LaunchedEffect(reading.chapter?.id, reading.isLoading) {
         val namedChapterShown = !reading.isLoading && reading.chapter?.id == input.route.chapterId
+
         if (!input.route.openComments || !namedChapterShown) return@LaunchedEffect
 
         val max = screen.scroll.awaitMeasuredMax(LAYOUT_TIMEOUT_MILLIS) ?: return@LaunchedEffect

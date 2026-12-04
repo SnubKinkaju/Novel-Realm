@@ -43,12 +43,14 @@ fun RegisterScreen(
             field = AuthField(value = pseudo, label = "Pseudo (3 à 30 caractères)", enabled = !form.isSubmitting),
             onValueChange = { pseudo = it },
         )
+
         Spacer(Modifier.height(16.dp))
         AuthTextField(
             field = AuthField(value = email, label = "Email", enabled = !form.isSubmitting),
             onValueChange = { email = it },
             keyboardType = KeyboardType.Email,
         )
+
         Spacer(Modifier.height(16.dp))
         PasswordField(
             field = AuthField(

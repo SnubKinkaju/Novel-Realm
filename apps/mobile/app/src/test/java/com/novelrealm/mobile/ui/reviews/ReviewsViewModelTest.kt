@@ -42,12 +42,14 @@ class ReviewsViewModelTest {
             requestedPages += page
             PageDto(content = if (page == 0) FirstPage else SecondPage, page = page, totalPages = 2)
         }
+
         onGetSummary = { ReviewSummaryDto(count = 3) }
         onGetMyReview = { mine ?: throw HttpException(Response.error<Any>(HTTP_NOT_FOUND, "".toResponseBody())) }
         onUpsert = { body ->
             upserted = body
             ReviewDto(id = 9L, userId = USER_ID, rating = body.rating, body = body.body).also { mine = it }
         }
+
         onDeleteMine = { mine = null }
     }
 
@@ -111,6 +113,7 @@ class ReviewsViewModelTest {
     @Test
     fun deletingEmptiesTheForm() = runTest {
         mine = ReviewDto(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
+
         val viewModel = viewModel()
 
         viewModel.deleteMyReview()

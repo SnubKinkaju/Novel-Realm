@@ -45,6 +45,7 @@ fun ReviewRow(review: ReviewDto, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
+
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = dateLabel(review.createdAt),
@@ -52,8 +53,10 @@ fun ReviewRow(review: ReviewDto, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
             Spacer(Modifier.height(4.dp))
             RatingStars(rating = review.rating, size = ReviewStarSize)
+
             if (!review.body.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(

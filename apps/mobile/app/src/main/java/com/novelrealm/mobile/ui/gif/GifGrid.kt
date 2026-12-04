@@ -69,6 +69,7 @@ internal fun GifGrid(state: GifPickerState, actions: GifPickerActions) {
                 FavoritesTile(count = state.favorites.size, onClick = { actions.onFavoritesViewChange(true) })
             }
         }
+
         items(state.shownGifs, key = { it.id }) { gif ->
             GifCell(
                 gif = gif,
@@ -77,6 +78,7 @@ internal fun GifGrid(state: GifPickerState, actions: GifPickerActions) {
                 onToggleFavorite = { actions.onToggleFavorite(gif) },
             )
         }
+
         if (state.canLoadMore) {
             item(span = { GridItemSpan(GRID_COLUMNS) }) {
                 LoadMoreFooter(loadingMore = state.loadingMore, onLoadMore = actions.onLoadMore)
@@ -105,6 +107,7 @@ private fun FavoritesTile(count: Int, onClick: () -> Unit) {
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(26.dp),
             )
+
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Favoris",
@@ -112,6 +115,7 @@ private fun FavoritesTile(count: Int, onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimary,
             )
+
             if (count > 0) {
                 Text(
                     text = "$count",

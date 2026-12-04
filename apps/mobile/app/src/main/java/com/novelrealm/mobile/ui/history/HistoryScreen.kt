@@ -66,6 +66,7 @@ fun HistoryScreen(
             onDismiss = { confirmingClearAll = false },
         )
     }
+
     pendingClearNovel?.let { entry ->
         ClearNovelDialog(
             novelTitle = entry.novelTitle,
@@ -92,6 +93,7 @@ private fun HistoryTitleBar(showClearAll: Boolean, onClearAll: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
+
         if (showClearAll) {
             IconButton(onClick = onClearAll) {
                 Icon(

@@ -62,6 +62,7 @@ internal fun BoxScope.AnimatedGif(gifUrl: String, stillUrl: String, stillDescrip
         contentScale = ContentScale.Crop,
         modifier = Modifier.matchParentSize(),
     )
+
     AsyncImage(
         model = gifUrl,
         contentDescription = null,

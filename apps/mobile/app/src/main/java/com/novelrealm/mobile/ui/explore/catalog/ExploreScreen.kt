@@ -62,6 +62,7 @@ fun ExploreScreen(
         onStatusSelect = viewModel::onStatusSelected,
         onClear = viewModel::clearFilters,
     )
+
     val actions = ExploreActions(
         filters = filterActions,
         novels = NovelCardActions(onNovelClick = onNovelClick, onToggleLibrary = viewModel.followedNovels::toggle),
@@ -80,6 +81,7 @@ fun ExploreScreen(
         ) {
             SheetScrim(onDismiss = { filtersOpen = false }, modifier = Modifier.fillMaxSize())
         }
+
         AnimatedVisibility(
             visible = filtersOpen,
             enter = fadeIn() + slideInVertically { it },
@@ -102,8 +104,10 @@ fun ExploreScreen(
 private fun ExploreBody(state: ExploreUiState, followedNovelIds: Set<Long>, actions: ExploreActions) {
     val waitingFirstPage = state.isLoading && state.novels.isEmpty() && !state.showEditorial
     val failedFirstPage = state.error != null && state.novels.isEmpty()
+
     if (!waitingFirstPage && !failedFirstPage) {
         ExploreGrid(state = state, followedNovelIds = followedNovelIds, actions = actions)
+
         return
     }
 
@@ -114,6 +118,7 @@ private fun ExploreBody(state: ExploreUiState, followedNovelIds: Set<Long>, acti
             filtersActive = state.filters.isActive,
             onOpenFilters = actions.onOpenFilters,
         )
+
         if (waitingFirstPage) {
             LoadingScreen()
         } else {
@@ -142,6 +147,7 @@ internal fun ExploreHeader(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
+
             Text(
                 text = when {
                     !showTotal -> "Ta prochaine lecture t'attend"
@@ -153,6 +159,7 @@ internal fun ExploreHeader(
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
         FiltersButton(filtersActive = filtersActive, onClick = onOpenFilters)
     }
 }

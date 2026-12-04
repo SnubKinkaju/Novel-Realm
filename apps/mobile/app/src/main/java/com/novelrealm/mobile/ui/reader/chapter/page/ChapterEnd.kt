@@ -43,6 +43,7 @@ internal fun ColumnScope.ChapterEnd(
     ChapterNavigation(content = content, actions = actions, inset = buttonInset)
 
     Spacer(Modifier.height(34.dp))
+
     // The orphaned messages sit right before the discussion: they are messages, and they can no longer sit in the
     // text, which is precisely what they lost.
     if (content.orphanedComments > 0) {
@@ -51,6 +52,7 @@ internal fun ColumnScope.ChapterEnd(
             foreground = foreground,
             modifier = Modifier.padding(horizontal = buttonInset),
         )
+
         Spacer(Modifier.height(18.dp))
     }
 
@@ -76,6 +78,7 @@ private fun EndOfChapterLabel(foreground: Color) {
             color = foreground.copy(alpha = 0.45f),
             modifier = Modifier.padding(horizontal = 12.dp),
         )
+
         DividerLine(color = foreground.copy(alpha = 0.18f), modifier = Modifier.weight(1f))
     }
 }
@@ -107,6 +110,7 @@ private fun OrphanedCommentsNote(
             // The padding comes before the size: the other way round would crop the icon instead of shifting it.
             modifier = Modifier.padding(top = 1.dp).size(15.dp),
         )
+
         Spacer(Modifier.width(9.dp))
         Column {
             Text(
@@ -114,6 +118,7 @@ private fun OrphanedCommentsNote(
                 style = MaterialTheme.typography.bodySmall,
                 color = foreground.copy(alpha = 0.5f),
             )
+
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "Le texte qu'ils commentaient n'est plus dans ce chapitre.",

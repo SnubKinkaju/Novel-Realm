@@ -76,11 +76,13 @@ fun GifPickerSheet(
         ) {
             SheetTopBar(onClose = actions.onClose)
             Spacer(Modifier.height(12.dp))
+
             if (state.showingFavorites) {
                 FavoritesHeader(count = state.favorites.size, onBack = { actions.onFavoritesViewChange(false) })
             } else {
                 GifSearchField(query = state.query, onQueryChange = actions.onQueryChange)
             }
+
             Spacer(Modifier.height(10.dp))
             GifPickerBody(state = state, actions = actions)
             Spacer(Modifier.height(6.dp))
@@ -104,6 +106,7 @@ private fun SheetTopBar(onClose: () -> Unit) {
                 .clip(RoundedCornerShape(PILL_CORNER_PERCENT))
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = HANDLE_ALPHA)),
         )
+
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = "Fermer",

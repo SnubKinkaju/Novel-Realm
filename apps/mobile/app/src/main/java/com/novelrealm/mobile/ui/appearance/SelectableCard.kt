@@ -63,6 +63,7 @@ fun ThemeModeCard(
                 tint = if (selected) colors.primary else colors.onSurfaceVariant,
                 modifier = Modifier.size(26.dp),
             )
+
             Spacer(Modifier.height(8.dp))
             Text(
                 text = mode.label,
@@ -109,6 +110,7 @@ fun AccentSwatch(
                     )
                 }
             }
+
             Spacer(Modifier.height(8.dp))
             Text(
                 text = accent.label,

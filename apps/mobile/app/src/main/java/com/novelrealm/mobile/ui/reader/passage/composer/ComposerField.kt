@@ -62,6 +62,7 @@ internal fun ComposerField(
                 if (state.gifAvailable && state.attachedGif == null) {
                     ComposerIcon(Icons.Outlined.GifBox, ADD_GIF_DESCRIPTION, actions.onOpenGifPicker)
                 }
+
                 ComposerIcon(Icons.Outlined.AlternateEmail, MENTION_DESCRIPTION, actions.onInsertMention)
             }
         }

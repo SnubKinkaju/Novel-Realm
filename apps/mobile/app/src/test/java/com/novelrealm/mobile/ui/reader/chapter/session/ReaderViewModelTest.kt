@@ -45,6 +45,7 @@ class ReaderViewModelTest {
             if (listFails) throw IOException("offline")
             chapters
         }
+
         onGetChapter = { id ->
             val chapter = chapters.firstOrNull { it.id == id } ?: throw IOException("offline")
             ChapterDetailDto(
@@ -66,6 +67,7 @@ class ReaderViewModelTest {
             markedRead += chapterId
             ChapterProgressDto(chapterId = chapterId, read = body.read)
         }
+
         onSavePosition = { chapterId, body ->
             savedPositions += chapterId to body.percent
             ChapterProgressDto(chapterId = chapterId, scrollPosition = body.percent)
@@ -82,6 +84,7 @@ class ReaderViewModelTest {
             added += chapterId
             ChapterFavoriteDto(chapterId = chapterId, novelId = NOVEL_ID)
         }
+
         onRemove = { chapterId -> removed += chapterId }
     }
 
@@ -145,6 +148,7 @@ class ReaderViewModelTest {
 
             viewModel.openNext()
             assertTrue(awaitItem().isLoading)
+
             val loaded = awaitItem()
             assertEquals(Second.id, loaded.chapter?.id)
             assertEquals(First, loaded.previousChapter)

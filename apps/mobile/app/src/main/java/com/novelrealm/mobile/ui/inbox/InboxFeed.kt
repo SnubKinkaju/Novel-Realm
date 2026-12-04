@@ -82,6 +82,7 @@ internal fun <T> InboxFeed(
             modifier = Modifier.fillMaxSize(),
         ) {
             dayGroupedItems(items = page.items, spec = spec, itemContent = itemContent)
+
             if (!page.endReached) loadMoreItem(isLoading = page.isLoadingMore, onClick = spec.onLoadMore)
         }
     }
@@ -99,10 +100,12 @@ private fun <T> LazyListScope.dayGroupedItems(
     var currentDay: String? = null
     items.forEach { entry ->
         val day = relativeDayLabel(spec.dateOf(entry))
+
         if (day != currentDay) {
             currentDay = day
             item(key = "day-$day", contentType = "day") { DayHeader(day) }
         }
+
         item(key = spec.key(entry), contentType = "card") {
             itemContent(entry)
             Spacer(Modifier.height(10.dp))
@@ -162,6 +165,7 @@ private fun InboxEmpty(text: EmptyFeedText) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = EMPTY_ICON_ALPHA),
             modifier = Modifier.size(EmptyIconSize),
         )
+
         Spacer(Modifier.height(14.dp))
         Text(
             text = text.title,
@@ -170,6 +174,7 @@ private fun InboxEmpty(text: EmptyFeedText) {
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = EMPTY_TITLE_ALPHA),
             textAlign = TextAlign.Center,
         )
+
         Spacer(Modifier.height(4.dp))
         Text(
             text = text.subtitle,

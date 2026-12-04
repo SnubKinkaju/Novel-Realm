@@ -97,6 +97,7 @@ fun ChapterCommentsSection(
 
             else -> DiscussionThreads(state, foreground, actions)
         }
+
         state.actionError?.let { message ->
             Text(
                 text = message,
@@ -131,6 +132,7 @@ private fun SectionHeading(total: Long, foreground: Color) {
                 )
             }
         }
+
         Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier
@@ -169,6 +171,7 @@ private fun WriteButton(onClick: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
             )
+
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "Écrire un commentaire",
@@ -188,6 +191,7 @@ private fun DiscussionError(message: String, foreground: Color, onRetry: () -> U
             style = MaterialTheme.typography.bodySmall,
             color = foreground.copy(alpha = ERROR_ALPHA),
         )
+
         Spacer(Modifier.height(6.dp))
         TextAction(label = "Réessayer", onClick = onRetry)
     }

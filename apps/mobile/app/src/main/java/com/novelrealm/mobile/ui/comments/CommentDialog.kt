@@ -118,6 +118,7 @@ private fun MenuRow(
             tint = tint,
             modifier = Modifier.size(20.dp),
         )
+
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,

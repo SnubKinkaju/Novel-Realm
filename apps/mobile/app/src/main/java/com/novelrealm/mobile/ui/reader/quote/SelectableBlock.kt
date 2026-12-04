@@ -97,6 +97,7 @@ internal fun SelectableBlock(
                     offset = selection.start,
                     onOffsetChange = { offset -> currentOnSelectionChange(currentSelection.withStart(offset)) },
                 )
+
                 SelectionHandle(
                     layout = result,
                     offset = selection.end,

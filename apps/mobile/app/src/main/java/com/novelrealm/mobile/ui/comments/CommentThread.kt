@@ -136,6 +136,7 @@ private fun ThreadReplies(
                 foreground = foreground,
                 modifier = Modifier.padding(start = groupInset, end = contentInset),
             )
+
             Spacer(Modifier.height(12.dp))
         }
 
@@ -213,6 +214,7 @@ private fun RepliesToggle(
                 .clip(RoundedCornerShape(PILL_PERCENT))
                 .background(foreground.copy(alpha = TOGGLE_LINE_ALPHA)),
         )
+
         Spacer(Modifier.width(12.dp))
         Text(
             text = repliesToggleLabel(count, expanded),
@@ -220,6 +222,7 @@ private fun RepliesToggle(
             fontWeight = FontWeight.SemiBold,
             color = foreground.copy(alpha = TOGGLE_LABEL_ALPHA),
         )
+
         Spacer(Modifier.width(3.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

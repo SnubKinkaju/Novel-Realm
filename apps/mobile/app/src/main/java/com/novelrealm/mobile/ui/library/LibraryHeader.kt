@@ -80,6 +80,7 @@ internal fun LibraryHeader(
 /** The active filter is recalled under the title: a filtered library otherwise looks empty for no visible reason. */
 internal fun followedSummary(total: Int, activeStatus: ReadingStatus?): String = buildString {
     append(if (total <= 1) "$total roman suivi" else "$total romans suivis")
+
     if (activeStatus != null) append(" · ${activeStatus.label}")
 }
 
@@ -91,6 +92,7 @@ private fun HeaderTitle(total: Int, activeStatus: ReadingStatus?, modifier: Modi
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
+
         Text(
             text = followedSummary(total, activeStatus),
             style = MaterialTheme.typography.bodySmall,
@@ -116,6 +118,7 @@ private fun BellAction(bell: LibraryBell) {
             filled = false,
             onClick = bell.onOpen,
         )
+
         if (bell.unreadCount > 0) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -156,6 +159,7 @@ private fun StatusFilterButton(filter: StatusFilter) {
             filled = filter.selected != null,
             onClick = { menuOpen = true },
         )
+
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             StatusFilterItem(
                 label = "Tous les statuts",
@@ -163,6 +167,7 @@ private fun StatusFilterButton(filter: StatusFilter) {
                 selected = filter.selected == null,
                 onClick = { select(null) },
             )
+
             HorizontalDivider()
             ReadingStatus.entries.forEach { status ->
                 val active = status.id == filter.selected

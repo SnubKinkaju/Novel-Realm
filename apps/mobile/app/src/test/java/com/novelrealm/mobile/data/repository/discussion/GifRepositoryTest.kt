@@ -22,6 +22,7 @@ class GifRepositoryTest {
             GifAvailabilityDto(available)
         }
     }
+
     private val repository = GifRepository(gifApi)
 
     @Test

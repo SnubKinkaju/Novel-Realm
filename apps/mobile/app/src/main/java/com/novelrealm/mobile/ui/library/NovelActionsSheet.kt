@@ -92,6 +92,7 @@ internal fun NovelActionsSheet(sheet: NovelSheet, actions: NovelSheetActions, mo
                     .clip(RoundedCornerShape(PILL_PERCENT))
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = HANDLE_ALPHA)),
             )
+
             SheetHeader(novel = novel, unreadCount = sheet.unreadCount)
             ShelfChips(
                 novelId = novel.id,
@@ -99,6 +100,7 @@ internal fun NovelActionsSheet(sheet: NovelSheet, actions: NovelSheetActions, mo
                 onToggle = { shelfId -> actions.onToggleShelf(novel, shelfId) },
                 onCreate = { actions.onCreateShelf(novel) },
             )
+
             Spacer(Modifier.height(20.dp))
             NovelActionTiles(novel = novel, actions = actions)
         }
@@ -126,6 +128,7 @@ private fun SheetHeader(novel: NovelDto, unreadCount: Long) {
             modifier = Modifier.width(CoverWidth),
             frame = CoverFrame(shape = RoundedCornerShape(8.dp)),
         )
+
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -135,6 +138,7 @@ private fun SheetHeader(novel: NovelDto, unreadCount: Long) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+
             Spacer(Modifier.height(3.dp))
             Text(
                 text = novelSubtitle(novel, unreadCount),
@@ -164,6 +168,7 @@ private fun ShelfChips(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 22.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
         )
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
@@ -177,6 +182,7 @@ private fun ShelfChips(
                     onClick = { onToggle(shelf.id) },
                 )
             }
+
             ShelfChip(label = "Nouvelle", active = false, onClick = onCreate, isNew = true)
         }
     }
@@ -196,6 +202,7 @@ private fun ShelfChip(
         active -> Icons.Filled.Folder
         else -> Icons.Outlined.Folder
     }
+
     Surface(color = style.container, shape = shape, modifier = Modifier.border(1.dp, style.border, shape)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -240,17 +247,20 @@ private fun NovelActionTiles(novel: NovelDto, actions: NovelSheetActions) {
                 onClick = { actions.onMarkAllRead(novel) },
                 modifier = Modifier.weight(1f),
             )
+
             ActionTile(
                 tile = SheetTile(Icons.AutoMirrored.Filled.OpenInNew, "Fiche"),
                 onClick = { actions.onOpen(novel) },
                 modifier = Modifier.weight(1f),
             )
+
             ActionTile(
                 tile = removeTile,
                 onClick = { if (confirmRemove) actions.onRemove(novel) else confirmRemove = true },
                 modifier = Modifier.weight(1f),
             )
         }
+
         if (confirmRemove) {
             Text(
                 text = "Le roman quittera aussi ses étagères.",
@@ -271,6 +281,7 @@ private fun ActionTile(tile: SheetTile, onClick: () -> Unit, modifier: Modifier 
         TileTone.DESTRUCTIVE -> colors.error
         TileTone.PLAIN -> colors.onSurfaceVariant
     }
+
     Surface(color = container, shape = RoundedCornerShape(12.dp), modifier = modifier) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

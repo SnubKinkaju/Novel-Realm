@@ -141,6 +141,7 @@ private fun ChapterHeading(
             letterSpacing = 2.sp,
             color = MaterialTheme.colorScheme.primary,
         )
+
         Spacer(Modifier.height(8.dp))
         Text(
             text = chapter.displayTitle,

@@ -61,6 +61,7 @@ internal fun SwipeHint(
     val goingNext = offset < 0f
     val target = (if (goingNext) swipe.next else swipe.previous) ?: return
     val progress = (abs(offset) / thresholdPx).coerceIn(0f, 1f)
+
     if (progress < HINT_VISIBLE_PROGRESS) return
 
     val look = swipeHintLook(armed = progress >= 1f, foreground = swipe.foreground)
@@ -86,6 +87,7 @@ internal fun SwipeHint(
 @Composable
 private fun swipeHintLook(armed: Boolean, foreground: Color): SwipeHintLook {
     val accent = MaterialTheme.colorScheme.primary
+
     return SwipeHintLook(
         fill = if (armed) accent else foreground.copy(alpha = 0.10f),
         content = if (armed) MaterialTheme.colorScheme.onPrimary else foreground.copy(alpha = 0.8f),
@@ -135,6 +137,7 @@ private fun SwipeHintLabel(chapterNumber: Int, goingNext: Boolean, color: Color)
             tint = color,
             modifier = Modifier.size(20.dp),
         )
+
         Text(
             text = "$chapterNumber",
             style = MaterialTheme.typography.labelSmall,

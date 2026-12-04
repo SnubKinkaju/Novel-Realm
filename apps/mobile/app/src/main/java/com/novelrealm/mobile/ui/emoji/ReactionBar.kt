@@ -57,6 +57,7 @@ fun ReactionBarInline(
                 Text(text = emoji, fontSize = EMOJI_SIZE)
             }
         }
+
         MoreEmojisButton(onMore)
     }
 }

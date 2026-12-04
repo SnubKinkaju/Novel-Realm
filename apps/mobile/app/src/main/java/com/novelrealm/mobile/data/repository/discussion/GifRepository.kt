@@ -16,6 +16,7 @@ class GifRepository(private val gifApi: GifApi) {
      */
     suspend fun isAvailable(): Boolean {
         cachedAvailability?.let { return it }
+
         return when (val result = safeApiCall { gifApi.availability() }) {
             is ApiResult.Success -> result.data.available.also { cachedAvailability = it }
             is ApiResult.Error -> false

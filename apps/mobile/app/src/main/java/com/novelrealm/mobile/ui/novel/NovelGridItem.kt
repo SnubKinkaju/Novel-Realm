@@ -76,6 +76,7 @@ fun NovelGridItem(
             modifier = Modifier.fillMaxWidth(),
             frame = CoverFrame(shape = shape),
         )
+
         CaptionShade(Modifier.matchParentSize())
         CardCaption(card, Modifier.align(Alignment.BottomStart))
         UnreadBadge(card.unreadCount, Modifier.align(Alignment.TopEnd))

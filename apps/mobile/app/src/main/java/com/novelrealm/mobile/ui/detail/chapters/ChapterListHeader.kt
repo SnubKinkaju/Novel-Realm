@@ -51,6 +51,7 @@ fun ChapterListHeader(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
+
         IconButton(onClick = actions.onToggleOrder) {
             Icon(
                 Icons.Filled.SwapVert,
@@ -58,6 +59,7 @@ fun ChapterListHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
         ChapterListMenu(actions = actions)
     }
 }
@@ -73,11 +75,13 @@ private fun ChapterListMenu(actions: ChapterListActions) {
             icon = Icons.Filled.DoneAll,
             onClick = { choose { actions.onMarkAllRead(true) } },
         )
+
         MenuEntry(
             label = MARK_ALL_UNREAD_LABEL,
             icon = Icons.Filled.RemoveDone,
             onClick = { choose { actions.onMarkAllRead(false) } },
         )
+
         HorizontalDivider()
         MenuEntry(SELECT_ALL_LABEL, Icons.Filled.SelectAll, onClick = { choose(actions.onSelectAll) })
     }

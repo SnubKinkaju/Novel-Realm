@@ -70,6 +70,7 @@ private fun SettingsTitleBar(topBar: SettingsTopBar) {
             IconButton(onClick = topBar.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
             }
+
             Text(
                 text = topBar.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -78,6 +79,7 @@ private fun SettingsTitleBar(topBar: SettingsTopBar) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+
             topBar.actions?.let { actions ->
                 actions()
                 Spacer(Modifier.width(4.dp))

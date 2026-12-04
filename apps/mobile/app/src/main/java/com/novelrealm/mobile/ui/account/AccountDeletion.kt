@@ -47,6 +47,7 @@ internal fun DangerZone(isDeleting: Boolean, error: String?, onDeleteRequest: ()
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
         )
+
         Surface(
             color = MaterialTheme.colorScheme.errorContainer.copy(alpha = DANGER_ZONE_ALPHA),
             shape = RoundedCornerShape(20.dp),
@@ -56,10 +57,12 @@ internal fun DangerZone(isDeleting: Boolean, error: String?, onDeleteRequest: ()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 DeletionWarning()
+
                 if (error != null) {
                     Spacer(Modifier.height(12.dp))
                     ErrorBanner(error)
                 }
+
                 Spacer(Modifier.height(16.dp))
                 DeleteAccountButton(isDeleting = isDeleting, onClick = onDeleteRequest)
             }
@@ -79,6 +82,7 @@ private fun DeletionWarning() {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error,
             )
+
             Text(
                 text = "Définitif : profil, bibliothèque, historique et avis seront effacés.",
                 style = MaterialTheme.typography.bodySmall,
@@ -152,12 +156,14 @@ private fun DeleteAccountPrompt(pseudo: String, typed: String, confirmed: Boolea
                 "bibliothèque, progression, signets, avis et historique.",
             style = MaterialTheme.typography.bodyMedium,
         )
+
         Spacer(Modifier.height(16.dp))
         Text(
             text = "Pour confirmer, saisis ton pseudo : $pseudo",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = typed,

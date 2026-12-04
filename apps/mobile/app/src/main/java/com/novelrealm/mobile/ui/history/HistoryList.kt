@@ -46,8 +46,11 @@ data class HistoryActions(
 
 internal fun historyDetails(entry: HistoryEntryDto): String = buildList {
     add("Chapitre ${entry.chapterNumber}")
+
     val time = timeLabel(entry.readAt)
+
     if (time.isNotBlank()) add(time)
+
     if (!entry.read && entry.scrollPosition in PARTLY_READ) add("${entry.scrollPosition} %")
 }.joinToString(DETAILS_SEPARATOR)
 
@@ -74,6 +77,7 @@ internal fun HistoryList(
                 }
             }
         }
+
         if (isLoadingMore) {
             item {
                 Box(
@@ -117,6 +121,7 @@ private fun HistoryRow(
             frame = CoverFrame(ratio = COVER_RATIO_SQUARE),
             modifier = Modifier.width(52.dp),
         )
+
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -126,12 +131,14 @@ private fun HistoryRow(
                 maxLines = TITLE_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
+
             Text(
                 text = historyDetails(entry),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
         IconButton(onClick = onDelete) {
             Icon(
                 Icons.Filled.Delete,

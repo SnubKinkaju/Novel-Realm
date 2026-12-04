@@ -75,7 +75,9 @@ data class MyQuotesUiState(
     val filterSummary: String?
         get() = buildList {
             selectedNovel?.let { add(it.novelTitle) }
+
             if (filters.sort != QuoteSort.Recent) add(filters.sort.label)
+
             if (filters.period != QuotePeriod.All) add(filters.period.label)
         }.takeIf { it.isNotEmpty() }?.joinToString(SUMMARY_SEPARATOR)
 

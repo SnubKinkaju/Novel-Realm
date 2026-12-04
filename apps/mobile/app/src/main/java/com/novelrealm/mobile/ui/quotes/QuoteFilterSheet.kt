@@ -66,6 +66,7 @@ internal fun QuoteFilterSheet(
         ) {
             SheetScrim(onDismiss = onClose, modifier = Modifier.fillMaxSize())
         }
+
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn() + slideInVertically { it },
@@ -113,6 +114,7 @@ private fun FilterPanel(state: MyQuotesUiState, onFiltersChange: (QuoteFilters) 
                     selectedNovelId = filters.novelId,
                     onSelect = { novelId -> onFiltersChange(filters.copy(novelId = novelId)) },
                 )
+
                 FilterGroup(title = "Trier par") {
                     QuoteSort.entries.forEach { option ->
                         FilterOption(
@@ -122,6 +124,7 @@ private fun FilterPanel(state: MyQuotesUiState, onFiltersChange: (QuoteFilters) 
                         )
                     }
                 }
+
                 FilterGroup(title = "Période") {
                     QuotePeriod.entries.forEach { option ->
                         FilterOption(
@@ -165,6 +168,7 @@ private fun SheetHeader(canReset: Boolean, onReset: () -> Unit, onClose: () -> U
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
+
         if (canReset) {
             Text(
                 text = "Réinitialiser",
@@ -177,6 +181,7 @@ private fun SheetHeader(canReset: Boolean, onReset: () -> Unit, onClose: () -> U
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
+
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = "Fermer les filtres",
@@ -199,6 +204,7 @@ private fun NovelGroup(counts: List<NovelQuoteCountDto>, selectedNovelId: Long?,
             selected = selectedNovelId == null,
             onClick = { onSelect(null) },
         )
+
         counts.forEach { entry ->
             FilterOption(
                 label = entry.novelTitle,
@@ -221,6 +227,7 @@ private fun FilterGroup(title: String, content: @Composable ColumnScope.() -> Un
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = GROUP_TITLE_ALPHA),
             modifier = Modifier.padding(start = 20.dp, bottom = 4.dp),
         )
+
         content()
     }
 }
@@ -249,14 +256,17 @@ private fun FilterOption(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+
         if (count != null) {
             Text(
                 text = "$count",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             Spacer(Modifier.width(10.dp))
         }
+
         Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
             if (selected) {
                 Icon(

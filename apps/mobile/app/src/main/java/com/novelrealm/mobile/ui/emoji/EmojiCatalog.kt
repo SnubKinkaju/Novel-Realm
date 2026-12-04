@@ -131,9 +131,11 @@ object EmojiCatalog {
      */
     fun search(rawQuery: String): List<String> {
         val query = normalize(rawQuery)
+
         if (query.isBlank()) return emptyList()
 
         val glyph = rawQuery.trim()
+
         return allEmojis.filter { emoji ->
             emoji == glyph || keywords[emoji].orEmpty().any { keyword -> normalize(keyword).contains(query) }
         }
@@ -141,6 +143,7 @@ object EmojiCatalog {
 
     private fun normalize(text: String): String {
         val decomposed = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD)
+
         return decomposed.replace(combiningMarks, "")
     }
 }

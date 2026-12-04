@@ -61,6 +61,7 @@ fun MyReviewCard(form: MyReviewForm, actions: MyReviewActions, modifier: Modifie
                 minLines = BODY_MIN_LINES,
                 modifier = Modifier.fillMaxWidth(),
             )
+
             Spacer(Modifier.height(12.dp))
             ReviewButtons(form = form, actions = actions)
         }
@@ -71,12 +72,15 @@ fun MyReviewCard(form: MyReviewForm, actions: MyReviewActions, modifier: Modifie
 private fun ReviewButtons(form: MyReviewForm, actions: MyReviewActions) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.weight(1f))
+
         if (form.published) {
             TextButton(onClick = actions.onDelete) {
                 Text(DELETE_LABEL, color = MaterialTheme.colorScheme.error)
             }
+
             Spacer(Modifier.width(8.dp))
         }
+
         Button(onClick = actions.onSave, enabled = form.canSave) {
             Text(if (form.published) UPDATE_LABEL else PUBLISH_LABEL)
         }

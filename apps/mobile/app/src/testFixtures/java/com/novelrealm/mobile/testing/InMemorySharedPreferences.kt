@@ -59,6 +59,7 @@ class InMemorySharedPreferences : SharedPreferences {
         override fun commit(): Boolean {
             if (clearFirst) values.clear()
             changes.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+
             return true
         }
 

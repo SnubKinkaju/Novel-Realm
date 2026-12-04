@@ -90,6 +90,7 @@ fun EditProfileScreen(
                     },
                     onRemove = viewModel::deleteImage,
                 )
+
                 ProfileForm(state = state, onDraftChange = viewModel::editDraft, onSave = viewModel::saveProfile)
             }
         }
@@ -112,6 +113,7 @@ private fun ProfileForm(state: ProfileUiState, onDraftChange: (ProfileDraft) -> 
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
+
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
@@ -129,6 +131,7 @@ private fun ProfileForm(state: ProfileUiState, onDraftChange: (ProfileDraft) -> 
             shape = FIELD_SHAPE,
             modifier = Modifier.fillMaxWidth(),
         )
+
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = draft.bio,

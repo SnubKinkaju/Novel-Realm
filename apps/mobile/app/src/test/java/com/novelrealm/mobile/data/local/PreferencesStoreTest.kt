@@ -92,6 +92,7 @@ class PreferencesStoreTest {
     @Test
     fun aRefusedSendKeepsTheDeviceChoiceFirstAndTheNextChangeSendsItAgain() = runTest {
         failSends = true
+
         val store = newStore()
         store.setAccent(AccentId.VIOLET)
         passTheDebounce()

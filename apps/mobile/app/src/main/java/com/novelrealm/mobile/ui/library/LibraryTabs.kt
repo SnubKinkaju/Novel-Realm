@@ -60,6 +60,7 @@ internal data class LibraryTab(
  */
 internal fun libraryTabs(state: LibraryUiState, statusFilter: String?): List<LibraryTab> {
     val statusByNovel = state.entries.associate { it.novel.id to it.status }
+
     fun List<NovelDto>.filtered(): List<NovelDto> =
         if (statusFilter == null) this else filter { statusByNovel[it.id] == statusFilter }
 
@@ -67,6 +68,7 @@ internal fun libraryTabs(state: LibraryUiState, statusFilter: String?): List<Lib
     val shelves = state.categories.map { shelf ->
         LibraryTab(label = shelf.name, novels = shelf.novels.distinctBy { it.id }.filtered(), shelf = shelf)
     }
+
     return listOf(all) + shelves
 }
 
@@ -76,6 +78,7 @@ internal fun libraryTabs(state: LibraryUiState, statusFilter: String?): List<Lib
  */
 internal fun emptyTabMessage(tab: LibraryTab, libraryEmpty: Boolean, statusFilter: String?): String {
     val status = ReadingStatus.fromId(statusFilter)
+
     return when {
         status != null ->
             "Aucun roman en « ${status.label} » ici.\nAppuie longuement sur une couverture pour changer son statut."
@@ -114,6 +117,7 @@ internal fun LibraryTabBar(
                 )
             }
         }
+
         HorizontalDivider(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA),
@@ -130,6 +134,7 @@ internal fun LibraryTabBar(
 @Composable
 private fun GlidingTabIndicator(tabPositions: List<TabPosition>, pagerState: PagerState) {
     if (tabPositions.isEmpty()) return
+
     val position = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, tabPositions.lastIndex.toFloat())
     val fromIndex = position.toInt().coerceIn(0, tabPositions.lastIndex)
@@ -161,6 +166,7 @@ private fun TabLabel(label: String, count: Int, selected: Boolean) {
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
+
         if (count > 0) {
             Spacer(Modifier.width(6.dp))
             TabCount(count = count, selected = selected)
@@ -200,6 +206,7 @@ private fun ShelfBar(shelf: CategoryDto, onOpenDialog: (LibraryDialog) -> Unit) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+
         IconButton(onClick = { onOpenDialog(LibraryDialog.RenameShelf(shelf)) }) {
             Icon(
                 Icons.Filled.DriveFileRenameOutline,
@@ -207,6 +214,7 @@ private fun ShelfBar(shelf: CategoryDto, onOpenDialog: (LibraryDialog) -> Unit) 
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
         IconButton(onClick = { onOpenDialog(LibraryDialog.DeleteShelf(shelf)) }) {
             Icon(
                 Icons.Filled.Delete,

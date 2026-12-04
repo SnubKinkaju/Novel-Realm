@@ -40,6 +40,7 @@ internal fun GenreStrip(
                 onClick = { onGenreSelect(null) },
             )
         }
+
         items(items = genres.distinctBy { it.id }, key = { it.id }) { genre ->
             GenrePill(
                 label = genre.name,

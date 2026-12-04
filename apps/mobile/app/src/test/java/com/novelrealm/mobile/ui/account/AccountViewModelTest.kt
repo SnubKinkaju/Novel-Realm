@@ -45,8 +45,10 @@ class AccountViewModelTest {
             lastPasswordChange = body
             passwordFailure?.let { throw it }
         }
+
         onDeleteAccount = { deletionFailure?.let { throw it } }
     }
+
     private val sessionStore = SessionStore(TokenStorage { InMemorySharedPreferences() }).apply {
         onAuthenticated(token = "jeton", pseudo = ACCOUNT.pseudo)
     }
@@ -81,6 +83,7 @@ class AccountViewModelTest {
     @Test
     fun anUnauthorizedAnswerMeansAWrongCurrentPasswordAndKeepsTheForm() = runTest {
         passwordFailure = httpError(HTTP_UNAUTHORIZED)
+
         val viewModel = createViewModel()
         viewModel.editPasswordForm(FILLED_FORM)
 
@@ -94,6 +97,7 @@ class AccountViewModelTest {
     @Test
     fun aConflictWithoutMessageExplainsThatGoogleHoldsThePassword() = runTest {
         passwordFailure = httpError(HTTP_CONFLICT)
+
         val viewModel = createViewModel()
         viewModel.editPasswordForm(FILLED_FORM)
 
@@ -118,6 +122,7 @@ class AccountViewModelTest {
     @Test
     fun aFailedDeletionSaysWhyAndKeepsTheSession() = runTest {
         deletionFailure = IOException("timeout")
+
         val viewModel = createViewModel()
 
         viewModel.deleteAccount()

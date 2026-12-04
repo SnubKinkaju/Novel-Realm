@@ -25,6 +25,7 @@ class MentionAutocompleteTest {
             listOf(Carole)
         }
     }
+
     private val received = mutableListOf<List<UserSearchDto>>()
 
     @Test

@@ -51,13 +51,16 @@ class ChapterCommentsViewModelTest {
                 PageDto(content = pages.getOrElse(page) { emptyList() }, page = page, totalPages = pages.size)
             }
         }
+
         onGetCount = { CommentCountDto(count) }
         onReact = { commentId, body ->
             answer { CommentReactionsDto(commentId, listOf(EmojiTallyDto(body.emoji, 1)), listOf(body.emoji)) }
         }
+
         onVote = { commentId, body ->
             answer { CommentVotesDto(commentId, likes = 0, dislikes = 1, myVote = body.value) }
         }
+
         onDelete = { answer {} }
     }
 
@@ -88,6 +91,7 @@ class ChapterCommentsViewModelTest {
     @Test
     fun aFailedLoadShowsWhyAndARetryLoadsAgain() = runTest {
         failure = IOException("offline")
+
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -106,10 +110,12 @@ class ChapterCommentsViewModelTest {
     @Test
     fun seeingMoreAddsTheNextPageOnceAndStopsAtTheEnd() = runTest {
         pages = listOf(listOf(MyRoot, AnsweredRoot), listOf(AnsweredRoot, LaterRoot))
+
         val viewModel = viewModel()
 
         viewModel.state.test {
             viewModel.loadMore()
+
             val state = expectMostRecentItem()
             assertEquals(listOf(MyRoot, AnsweredRoot, LaterRoot), state.threads)
             assertTrue(state.endReached)
@@ -123,6 +129,7 @@ class ChapterCommentsViewModelTest {
     fun deletingAnAnsweredRootLeavesATombstoneAndCountsOneLess() = runTest {
         pages = listOf(listOf(AnsweredRoot))
         count = 2
+
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -138,6 +145,7 @@ class ChapterCommentsViewModelTest {
     @Test
     fun reactionsAndVotesShowWhatTheServerReturns() = runTest {
         pages = listOf(listOf(AnsweredRoot))
+
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -155,6 +163,7 @@ class ChapterCommentsViewModelTest {
     @Test
     fun aFailedActionLeavesTheThreadsAndShowsWhy() = runTest {
         pages = listOf(listOf(AnsweredRoot))
+
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -170,6 +179,7 @@ class ChapterCommentsViewModelTest {
     @Test
     fun aFailedActionOnTheListIsNotTheComposersAndTheNextActionClearsIt() = runTest {
         pages = listOf(listOf(AnsweredRoot))
+
         val viewModel = viewModel()
         failure = IOException("offline")
         viewModel.vote(commentId = 2, value = 1)
@@ -192,6 +202,7 @@ class ChapterCommentsViewModelTest {
 
     private fun <T> answer(result: () -> T): T {
         failure?.let { throw it }
+
         return result()
     }
 }

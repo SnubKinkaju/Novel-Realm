@@ -59,7 +59,9 @@ class ChapterSwipeState(val thresholdPx: Float, private val maxTravelPx: Float) 
             target >= thresholdPx && hasPrevious -> SwipeDirection.PREVIOUS
             else -> null
         }
+
         reset()
+
         return direction
     }
 
@@ -72,6 +74,7 @@ class ChapterSwipeState(val thresholdPx: Float, private val maxTravelPx: Float) 
 @Composable
 fun rememberChapterSwipeState(): ChapterSwipeState {
     val density = LocalDensity.current
+
     return remember(density) {
         with(density) { ChapterSwipeState(SwipeThreshold.toPx(), SwipeMaxTravel.toPx()) }
     }

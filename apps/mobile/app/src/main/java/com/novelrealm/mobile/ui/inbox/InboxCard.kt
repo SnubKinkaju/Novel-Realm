@@ -63,6 +63,7 @@ internal fun InboxCard(
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = BORDER_ALPHA)
     }
+
     Surface(
         color = if (highlighted) accent.copy(alpha = HIGHLIGHT_FILL_ALPHA) else MaterialTheme.colorScheme.surface,
         shape = CardShape,
@@ -90,6 +91,7 @@ internal fun QuoteRail(text: String, modifier: Modifier = Modifier, italic: Bool
                 .clip(RoundedCornerShape(PILL_PERCENT))
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = QUOTE_RAIL_ALPHA)),
         )
+
         Spacer(Modifier.width(10.dp))
         Text(
             text = text,
@@ -134,6 +136,7 @@ internal fun TinyPill(label: String, icon: ImageVector, modifier: Modifier = Mod
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(PillIconSize),
         )
+
         Spacer(Modifier.width(4.dp))
         Text(
             text = label,

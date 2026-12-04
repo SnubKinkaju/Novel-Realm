@@ -64,6 +64,7 @@ fun ReviewsScreen(
             .imePadding(),
     ) {
         ReviewsTopBar(onBack = onBack)
+
         when {
             state.isLoading -> LoadingScreen()
             state.error != null && state.reviews.isEmpty() -> EmptyScreen(
@@ -98,6 +99,7 @@ private fun ReviewsTopBar(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = BACK_LABEL)
             }
+
             Text(text = TITLE, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -109,7 +111,9 @@ private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions:
         item(key = "summary") {
             state.summary?.let { ReviewSummaryBlock(summary = it) }
         }
+
         item(key = "mine") { MyReviewCard(form = state.myReviewForm, actions = actions) }
+
         if (state.reviews.isEmpty()) {
             item {
                 Text(
@@ -120,6 +124,7 @@ private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions:
                 )
             }
         }
+
         items(items = state.reviews, key = { it.id }) { review ->
             ReviewRow(review = review)
             HorizontalDivider(
@@ -127,6 +132,7 @@ private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions:
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA),
             )
         }
+
         if (state.isLoadingMore) {
             item {
                 Box(

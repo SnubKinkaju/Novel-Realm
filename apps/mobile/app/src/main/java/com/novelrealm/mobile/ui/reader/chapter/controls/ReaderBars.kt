@@ -95,6 +95,7 @@ fun ReaderTopBar(
                     IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
                     }
+
                     TopBarTitle(content = content, modifier = Modifier.weight(1f))
                     IconButton(onClick = actions.onToggleSettings) {
                         Icon(
@@ -103,8 +104,10 @@ fun ReaderTopBar(
                             tint = tint(content.settingsOpen),
                         )
                     }
+
                     BookmarkButton(isFavorite = content.isFavorite, onClick = actions.onToggleFavorite)
                 }
+
                 ProgressHairline(percent = content.percent)
             }
         }
@@ -138,15 +141,18 @@ fun ReaderBottomBar(
                     IconButton(onClick = actions.onOpenPrevious, enabled = content.hasPrevious) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Chapitre précédent")
                     }
+
                     Slider(
                         value = percentFraction(content.percent),
                         onValueChange = actions.onSeek,
                         modifier = Modifier.weight(1f),
                     )
+
                     IconButton(onClick = actions.onOpenNext, enabled = content.hasNext) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Chapitre suivant")
                     }
                 }
+
                 Text(
                     text = "${content.percent.coerceAtLeast(0)} %",
                     style = MaterialTheme.typography.labelSmall,
@@ -168,6 +174,7 @@ private fun TopBarTitle(content: ReaderBarsContent, modifier: Modifier = Modifie
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+
         Text(
             text = content.subtitle,
             style = MaterialTheme.typography.bodySmall,

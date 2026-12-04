@@ -38,6 +38,7 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
                 label = "Mot de passe actuel",
                 onValueChange = { onFormChange(form.copy(currentPassword = it)) },
             )
+
             Spacer(Modifier.height(12.dp))
             PasswordField(
                 value = form.newPassword,
@@ -48,6 +49,7 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
                     isError = form.isNewPasswordTooShort,
                 ),
             )
+
             Spacer(Modifier.height(12.dp))
             PasswordField(
                 value = form.confirmation,
@@ -75,6 +77,7 @@ private fun PasswordFeedback(success: Boolean, error: String?) {
             InfoBanner("Mot de passe modifié avec succès.")
             Spacer(Modifier.height(16.dp))
         }
+
         if (error != null) {
             ErrorBanner(error)
             Spacer(Modifier.height(16.dp))

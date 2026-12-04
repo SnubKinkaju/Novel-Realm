@@ -94,6 +94,7 @@ private fun ColumnScope.SheetHeader(isDefault: Boolean, onReset: () -> Unit) {
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
     )
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -106,6 +107,7 @@ private fun ColumnScope.SheetHeader(isDefault: Boolean, onReset: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
+
         TextButton(onClick = onReset, enabled = !isDefault) {
             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -165,11 +167,13 @@ private fun ColumnScope.ComfortToggles(prefs: ReaderPreferences, onUpdate: Reade
             onClick = { onUpdate { it.copy(justify = !it.justify) } },
             modifier = Modifier.weight(1f),
         )
+
         ToggleChip(
             option = ToggleOption(Icons.Filled.Visibility, "Écran allumé", prefs.keepScreenOn),
             onClick = { onUpdate { it.copy(keepScreenOn = !it.keepScreenOn) } },
             modifier = Modifier.weight(1f),
         )
+
         ToggleChip(
             option = ToggleOption(Icons.Filled.Fullscreen, "Plein écran", prefs.fullscreen),
             onClick = { onUpdate { it.copy(fullscreen = !it.fullscreen) } },
@@ -200,6 +204,7 @@ private fun ColumnScope.DiscussionToggles(prefs: ReaderPreferences, onUpdate: Re
             onClick = { onUpdate { it.copy(inTextComments = !it.inTextComments) } },
             modifier = Modifier.weight(1f),
         )
+
         ToggleChip(
             option = ToggleOption(
                 icon = Icons.Outlined.EmojiEmotions,

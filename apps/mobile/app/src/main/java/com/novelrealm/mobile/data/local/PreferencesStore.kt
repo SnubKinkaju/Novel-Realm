@@ -80,6 +80,7 @@ class PreferencesStore internal constructor(
         val remoteObject = remote as? JsonObject ?: return
 
         lastRemote = remoteObject
+
         if (!hasUnsyncedLocalChange) applyRemote(remoteObject)
     }
 

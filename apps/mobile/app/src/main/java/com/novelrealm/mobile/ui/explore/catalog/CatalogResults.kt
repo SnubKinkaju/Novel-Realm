@@ -59,10 +59,12 @@ internal fun LazyGridScope.resultItems(state: ExploreUiState, followedNovelIds: 
             }
         }
     }
+
     if (state.isLoadingMore) fullSpan(LOADING_MORE_KEY) { LoadingMore() }
     state.pageError?.let { message ->
         fullSpan(PAGE_ERROR_KEY) { PageError(message = message, onRetry = actions.onLoadMore) }
     }
+
     if (state.endReached && state.pageError == null && state.novels.isNotEmpty()) {
         fullSpan(END_KEY) { EndOfCatalogue() }
     }
@@ -97,6 +99,7 @@ private fun StaggeredCard(index: Int, content: @Composable () -> Unit) {
             ),
         )
     }
+
     Box(
         modifier = Modifier.graphicsLayer {
             alpha = progress.value
@@ -133,6 +136,7 @@ private fun PageError(message: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
         )
+
         TextButton(onClick = onRetry) {
             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -172,6 +176,7 @@ private fun EmptyResults(filtersActive: Boolean, onClear: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+
         if (filtersActive) {
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = onClear) { Text("Réinitialiser les filtres") }

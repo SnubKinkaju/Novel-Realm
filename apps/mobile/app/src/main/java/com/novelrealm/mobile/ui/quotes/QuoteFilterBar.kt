@@ -53,6 +53,7 @@ private fun QuoteTotal(total: Long, summary: String?, modifier: Modifier = Modif
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
         if (summary != null) {
             Spacer(Modifier.height(2.dp))
             Text(
@@ -89,6 +90,7 @@ private fun FilterButton(activeCount: Int, onClick: () -> Unit) {
                 tint = tint,
                 modifier = Modifier.size(16.dp),
             )
+
             Spacer(Modifier.width(6.dp))
             Text(
                 text = if (active) "Filtres · $activeCount" else "Filtrer",

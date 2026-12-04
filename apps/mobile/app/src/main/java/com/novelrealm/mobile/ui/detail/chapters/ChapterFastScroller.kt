@@ -63,6 +63,7 @@ fun ChapterFastScroller(
     modifier: Modifier = Modifier,
 ) {
     val layoutInfo = listState.layoutInfo
+
     if (layoutInfo.visibleItemsInfo.isEmpty() || layoutInfo.totalItemsCount == 0) return
 
     var trackArea by remember { mutableFloatStateOf(0f) }
@@ -72,6 +73,7 @@ fun ChapterFastScroller(
         trackArea = trackArea,
         thumbLength = with(LocalDensity.current) { ThumbLength.toPx() },
     )
+
     var isDragging by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val listOffset = geometry.thumbOffsetFor(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
@@ -82,10 +84,12 @@ fun ChapterFastScroller(
         dragOffset = (dragOffset + delta).coerceIn(0f, currentGeometry.trackLength)
         currentGeometry.scrollTargetFor(dragOffset)?.let { listState.requestScrollToItem(it.index, it.offset) }
     }
+
     val alpha = rememberThumbAlpha(
         allowed = layoutInfo.showsThumb(isChapterKey),
         active = listState.isScrollInProgress || isDragging,
     )
+
     val visible = alpha.value > 0f
 
     Box(
@@ -157,5 +161,6 @@ private fun rememberThumbAlpha(allowed: Boolean, active: Boolean): Animatable<Fl
             }
         }
     }
+
     return alpha
 }

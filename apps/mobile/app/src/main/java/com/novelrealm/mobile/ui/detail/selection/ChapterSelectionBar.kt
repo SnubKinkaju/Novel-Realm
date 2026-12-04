@@ -80,6 +80,7 @@ fun ChapterSelectionChrome(
     val requestMarkRead = { read: Boolean ->
         if (summary.count > BULK_CONFIRM_THRESHOLD) pendingRead = read else actions.onMarkRead(read)
     }
+
     SelectionBar(summary, actions.copy(onMarkRead = requestMarkRead), modifier)
 
     pendingRead?.let { read ->
@@ -117,6 +118,7 @@ private fun SelectionBar(
             IconButton(onClick = actions.onClose) {
                 Icon(Icons.Filled.Close, contentDescription = CLOSE_LABEL)
             }
+
             SelectionCounter(summary = summary, modifier = Modifier.weight(1f))
             IconButton(onClick = { actions.onMarkRead(true) }) {
                 Icon(
@@ -125,9 +127,11 @@ private fun SelectionBar(
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
+
             IconButton(onClick = { actions.onMarkRead(false) }) {
                 Icon(Icons.Filled.RemoveDone, contentDescription = MARK_UNREAD_LABEL)
             }
+
             BookmarkButton(allBookmarked = summary.allBookmarked, onSetBookmark = actions.onSetBookmark)
             SelectionOverflowMenu(actions = actions)
         }
@@ -142,6 +146,7 @@ private fun SelectionCounter(summary: SelectionSummary, modifier: Modifier = Mod
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+
         // The range gesture is announced nowhere else: the hint shows when it becomes useful, one chapter checked.
         if (summary.count == 1) {
             Text(

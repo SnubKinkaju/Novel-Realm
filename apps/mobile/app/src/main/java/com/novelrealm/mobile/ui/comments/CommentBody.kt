@@ -104,6 +104,7 @@ private fun DeletedComment(appearance: CommentAppearance) {
                 .clip(CircleShape)
                 .background(appearance.foreground.copy(alpha = TOMBSTONE_AVATAR_ALPHA)),
         )
+
         Spacer(Modifier.width(10.dp))
         Text(
             text = "Message supprimé",
@@ -181,11 +182,13 @@ private fun PressableRow(
         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
         label = "commentPressScale",
     )
+
     val highlightAlpha by animateFloatAsState(
         targetValue = if (pressed) PRESSED_HIGHLIGHT_ALPHA else 0f,
         animationSpec = tween(durationMillis = PRESS_HIGHLIGHT_MILLIS),
         label = "commentPressBg",
     )
+
     val currentGestures by rememberUpdatedState(gestures)
     val gestureModifier = if (gestures == null) {
         Modifier
@@ -256,6 +259,7 @@ private fun SpoilerVeil(foreground: Color, onReveal: () -> Unit, modifier: Modif
             tint = foreground.copy(alpha = VEIL_CONTENT_ALPHA),
             modifier = Modifier.size(14.dp),
         )
+
         Spacer(Modifier.width(8.dp))
         Text(
             text = "Spoiler — toucher pour révéler",

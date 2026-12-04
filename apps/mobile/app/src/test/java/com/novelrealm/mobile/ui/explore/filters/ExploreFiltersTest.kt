@@ -48,6 +48,7 @@ class ExploreFiltersTest {
             NovelFiltersDto(query = "dune", genreId = FANTASY_ID, status = "COMPLETED", sort = "popularity"),
             filters.toRequest(),
         )
+
         assertNull(ExploreFilters().toRequest().status)
     }
 }

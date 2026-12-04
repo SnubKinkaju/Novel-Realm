@@ -36,6 +36,7 @@ class LoginScreenTest {
                 onAcknowledgeExpiry = { acknowledgedExpiries++ },
             ),
         )
+
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsNotEnabled()
 
         composeRule.onNodeWithText("Email").performTextInput(EMAIL)

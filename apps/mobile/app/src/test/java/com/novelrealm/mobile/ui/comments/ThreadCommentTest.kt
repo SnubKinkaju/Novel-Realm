@@ -40,6 +40,7 @@ class ThreadCommentTest {
             listOf(ThreadReaction("🔥", 3, mine = false), ThreadReaction("😂", 1, mine = true)),
             thread.reactions,
         )
+
         assertEquals(4L, thread.likeCount)
         assertEquals(1L, thread.dislikeCount)
         assertEquals(-1, thread.myVote)

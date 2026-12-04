@@ -107,6 +107,7 @@ fun CommentComposerSheet(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
+
             MentionSuggestionRow(suggestions = state.mentionSuggestions, onPick = actions.onPickMention)
             ComposerInputRow(state, actions, focusRequester)
 
@@ -134,6 +135,7 @@ fun AttachedGifPreview(previewUrl: String, onRemove: () -> Unit, modifier: Modif
                 modifier = Modifier.matchParentSize(),
             )
         }
+
         Spacer(Modifier.width(10.dp))
         Text(
             text = "GIF joint",
@@ -142,6 +144,7 @@ fun AttachedGifPreview(previewUrl: String, onRemove: () -> Unit, modifier: Modif
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
+
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = "Retirer le GIF",
@@ -182,6 +185,7 @@ private fun ComposerHeader(target: ComposerTarget, onClose: () -> Unit) {
                 .weight(1f)
                 .padding(start = 6.dp),
         )
+
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = "Fermer",

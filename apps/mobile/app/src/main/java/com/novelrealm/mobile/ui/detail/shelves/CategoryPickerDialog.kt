@@ -119,13 +119,17 @@ private fun CategoryList(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             Spacer(Modifier.height(12.dp))
         }
+
         picker.categories.forEach { category ->
             CategoryCheckRow(name = category.name, checked = category.id in selectedIds) { onToggle(category.id) }
         }
+
         Spacer(Modifier.height(8.dp))
         NewCategoryField(onCreate = actions.onCreateCategory)
+
         if (picker.inLibrary) {
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
@@ -162,6 +166,7 @@ private fun NewCategoryField(onCreate: (name: String) -> Unit) {
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.weight(1f),
         )
+
         TextButton(
             onClick = {
                 onCreate(name)
@@ -188,6 +193,7 @@ private fun RemoveFromLibraryRow(onRemove: () -> Unit) {
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp),
         )
+
         Spacer(Modifier.width(12.dp))
         Text(
             text = REMOVE_FROM_LIBRARY_LABEL,
