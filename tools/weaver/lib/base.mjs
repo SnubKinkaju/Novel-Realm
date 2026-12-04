@@ -13,11 +13,13 @@ import { git } from './unit.mjs'
 
 // What a project needs that git does not hold: installed packages, and the Android SDK path of this machine.
 const LINKED = ['node_modules', 'local.properties']
+// What a project's commands read outside its folder: the web client generates its API types from the contract.
+const ALSO = { 'apps/web': ['apps/api/openapi.json'] }
 const MAX_ARCHIVE = 1024 * 1024 * 1024
 
 function extract(unit, root) {
   const project = relative(unit.top, process.cwd())
-  const paths = git(unit, ['ls-tree', '--name-only', unit.base, '--', project || '.'])
+  const paths = git(unit, ['ls-tree', '--name-only', unit.base, '--', project || '.', ...(ALSO[project] ?? [])])
     .split('\n')
     .filter(Boolean)
 
