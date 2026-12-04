@@ -1,0 +1,103 @@
+package com.novelrealm.module.discussion.thread;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
+import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.reaction.CommentReactionService;
+import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.vote.CommentVoteService;
+
+class ChapterThreadServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final long READER_ID = 3L;
+    private static final long WRITER_ID = 8L;
+    private static final long CHAPTER_ID = 4L;
+    private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
+
+    private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentReactionService reactions = mock(CommentReactionService.class);
+    private final ChapterThreadService service = new ChapterThreadService(
+            commentRepository, mock(ChapterCatalogService.class), userDirectory,
+            new ChapterCommentResponseService(
+                    userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class)));
+
+    @Test
+    void showsADeletedRootAsATombstoneWhoseRepliesStayReadable() {
+        ChapterCommentEntity tombstone = comment(10L, WRITER_ID, null);
+        tombstone.softDelete();
+        ChapterCommentEntity reply = comment(11L, READER_ID, tombstone);
+        ReflectionTestUtils.setField(reply, "updatedAt", WRITTEN_AT.plusSeconds(60));
+        when(commentRepository.findRootsDiscussed(CHAPTER_ID, PageRequest.of(0, 10))).thenReturn(page(tombstone));
+        when(commentRepository.findRepliesOf(List.of(10L))).thenReturn(List.of(reply));
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        when(userDirectory.cardsByIds(anyCollection()))
+                .thenReturn(Map.of(READER_ID, new UserCardProjection(READER_ID, "reader", null)));
+        when(reactions.summarize(any(), anyCollection(), any()))
+                .thenReturn(Map.of(10L, new CommentReactionsResponse(10L, List.of(), List.of("🔥"))));
+
+        Page<ChapterCommentResponse> threads =
+                service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", null, null));
+
+        ChapterCommentResponse root = threads.getContent().getFirst();
+        assertThat(root.deleted()).isTrue();
+        assertThat(root.pseudo()).isNull();
+        assertThat(root.body()).isNull();
+        assertThat(root.myReactions()).isEmpty();
+        assertThat(root.replies()).singleElement().satisfies(replyResponse -> {
+            assertThat(replyResponse.mine()).isTrue();
+            assertThat(replyResponse.edited()).isTrue();
+            assertThat(replyResponse.pseudo()).isEqualTo("reader");
+        });
+    }
+
+    @Test
+    void marksNoMessageAsMineForAnAnonymousReader() {
+        when(commentRepository.findRootsRecent(CHAPTER_ID, PageRequest.of(0, 50)))
+                .thenReturn(page(comment(10L, READER_ID, null)));
+
+        Page<ChapterCommentResponse> threads =
+                service.listThreads(null, CHAPTER_ID, new ThreadPageRequest(null, -1, 500));
+
+        assertThat(threads.getContent()).singleElement().satisfies(root -> {
+            assertThat(root.mine()).isFalse();
+            assertThat(root.edited()).isFalse();
+        });
+        verify(userDirectory, never()).requireIdByEmail(any());
+    }
+
+    private static Page<ChapterCommentEntity> page(ChapterCommentEntity root) {
+        return new PageImpl<>(List.of(root));
+    }
+
+    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+        ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
+        ReflectionTestUtils.setField(comment, "id", id);
+        ReflectionTestUtils.setField(comment, "createdAt", WRITTEN_AT);
+        ReflectionTestUtils.setField(comment, "updatedAt", WRITTEN_AT);
+        return comment;
+    }
+}

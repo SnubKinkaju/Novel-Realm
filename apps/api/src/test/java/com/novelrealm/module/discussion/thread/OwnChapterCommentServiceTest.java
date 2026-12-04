@@ -1,0 +1,110 @@
+package com.novelrealm.module.discussion.thread;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
+import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.discussion.reaction.CommentReactionService;
+import com.novelrealm.module.discussion.vote.CommentVoteService;
+
+class OwnChapterCommentServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final long AUTHOR_ID = 3L;
+    private static final long CHAPTER_ID = 4L;
+
+    private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final MentionService mentions = mock(MentionService.class);
+    private final CommentReactionService reactions = mock(CommentReactionService.class);
+    private final CommentVoteService votes = mock(CommentVoteService.class);
+    private final OwnChapterCommentService service = new OwnChapterCommentService(
+            commentRepository,
+            userDirectory,
+            new ChapterCommentResponseService(userDirectory, mentions, reactions, votes),
+            new ChapterCommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)));
+
+    @BeforeEach
+    void signIn() {
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR_ID);
+    }
+
+    @Test
+    void replacesTheTextOfTheAuthorsMessageAndShowsItWithItsReplies() {
+        ChapterCommentEntity root = comment(10L, AUTHOR_ID, null);
+        ChapterCommentEntity reply = comment(11L, 8L, root);
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
+        when(commentRepository.findRepliesOf(List.of(10L))).thenReturn(List.of(reply));
+
+        ChapterCommentResponse response = service.update(EMAIL, 10L, "  New text  ");
+
+        assertThat(root.getBody()).isEqualTo("New text");
+        assertThat(response.body()).isEqualTo("New text");
+        assertThat(response.mine()).isTrue();
+        assertThat(response.replies()).extracting(ChapterCommentResponse::id).containsExactly(11L);
+    }
+
+    @Test
+    void forbidsEditingTheMessageOfAnotherUser() {
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(comment(10L, 8L, null)));
+
+        assertThatThrownBy(() -> service.update(EMAIL, 10L, "Text"))
+                .isInstanceOf(CommentNotOwnedException.class)
+                .hasMessage("Vous ne pouvez modifier que vos propres commentaires");
+    }
+
+    @Test
+    void answersMissingForADeletedMessage() {
+        ChapterCommentEntity deleted = comment(10L, AUTHOR_ID, null);
+        deleted.softDelete();
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> service.delete(EMAIL, 10L)).isInstanceOf(ChapterCommentNotFoundException.class);
+        verify(commentRepository, never()).delete(any());
+    }
+
+    @Test
+    void deletesAThreadWithWhatTheDiscussionKeepsOfItsReplies() {
+        ChapterCommentEntity root = comment(10L, AUTHOR_ID, null);
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
+        when(commentRepository.findLiveReplyIdsOf(10L)).thenReturn(List.of(11L, 12L));
+
+        service.delete(EMAIL, 10L);
+
+        List<Long> deletedIds = List.of(10L, 11L, 12L);
+        verify(mentions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
+        verify(reactions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
+        verify(votes).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
+        verify(commentRepository).delete(root);
+        verify(commentRepository, never()).findRepliesOf(any());
+    }
+
+    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+        ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
+        ReflectionTestUtils.setField(comment, "id", id);
+        ReflectionTestUtils.setField(comment, "createdAt", Instant.EPOCH);
+        ReflectionTestUtils.setField(comment, "updatedAt", Instant.EPOCH);
+        return comment;
+    }
+}

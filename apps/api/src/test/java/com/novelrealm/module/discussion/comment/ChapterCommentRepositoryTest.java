@@ -1,0 +1,159 @@
+package com.novelrealm.module.discussion.comment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
+
+@DataJpaTest
+@Import(PostgresContainerConfiguration.class)
+class ChapterCommentRepositoryTest {
+
+    private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
+
+    @Autowired
+    private TestEntityManager entities;
+
+    @Autowired
+    private ChapterCommentRepository comments;
+
+    private long reader;
+    private long chapter;
+    private long otherChapter;
+
+    @BeforeEach
+    void seed() {
+        reader = user();
+        long novel = novel();
+        chapter = chapter(novel, 1);
+        otherChapter = chapter(novel, 2);
+    }
+
+    @Test
+    void listsTheThreadsNewestFirstKeepingADeletedRootOnlyWhileItHasLiveReplies() {
+        ChapterCommentEntity oldest = comment(chapter, null, "2026-12-01T00:00:00Z");
+        ChapterCommentEntity tombstone = deleted(comment(chapter, null, "2026-12-01T01:00:00Z"));
+        comment(chapter, tombstone, "2026-12-01T02:00:00Z");
+        deleted(comment(chapter, null, "2026-12-01T03:00:00Z"));
+        comment(otherChapter, null, "2026-12-01T04:00:00Z");
+
+        Page<ChapterCommentEntity> roots = comments.findRootsRecent(chapter, FIRST_PAGE);
+
+        assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(tombstone.getId(), oldest.getId());
+        assertThat(roots.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void listsTheThreadsWithTheMostLiveRepliesFirst() {
+        ChapterCommentEntity quiet = comment(chapter, null, "2026-12-01T05:00:00Z");
+        ChapterCommentEntity busy = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(chapter, busy, "2026-12-01T01:00:00Z");
+        comment(chapter, busy, "2026-12-01T02:00:00Z");
+        deleted(comment(chapter, quiet, "2026-12-01T06:00:00Z"));
+
+        Page<ChapterCommentEntity> roots = comments.findRootsDiscussed(chapter, FIRST_PAGE);
+
+        assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(busy.getId(), quiet.getId());
+    }
+
+    @Test
+    void loadsTheLiveRepliesOfSeveralThreadsOldestFirst() {
+        ChapterCommentEntity first = comment(chapter, null, "2026-12-01T00:00:00Z");
+        ChapterCommentEntity second = comment(chapter, null, "2026-12-01T00:00:01Z");
+        ChapterCommentEntity late = comment(chapter, first, "2026-12-01T03:00:00Z");
+        ChapterCommentEntity early = comment(chapter, second, "2026-12-01T02:00:00Z");
+        deleted(comment(chapter, first, "2026-12-01T04:00:00Z"));
+
+        List<ChapterCommentEntity> replies = comments.findRepliesOf(List.of(first.getId(), second.getId()));
+
+        assertThat(replies).extracting(ChapterCommentEntity::getId).containsExactly(early.getId(), late.getId());
+    }
+
+    @Test
+    void readsTheLiveReplyIdsOfAThreadSoThatDeletingItsRootTakesThemAlong() {
+        ChapterCommentEntity root = comment(chapter, null, "2026-12-01T00:00:00Z");
+        ChapterCommentEntity reply = comment(chapter, root, "2026-12-01T01:00:00Z");
+        ChapterCommentEntity removed = deleted(comment(chapter, root, "2026-12-01T02:00:00Z"));
+        entities.clear();
+
+        List<Long> replyIds = comments.findLiveReplyIdsOf(root.getId());
+        comments.delete(comments.findById(root.getId()).orElseThrow());
+        entities.flush();
+        entities.clear();
+
+        assertThat(replyIds).containsExactly(reply.getId());
+        assertThat(comments.findAllById(List.of(root.getId(), reply.getId(), removed.getId()))).isEmpty();
+    }
+
+    @Test
+    void countsTheLiveMessagesOfEachChapter() {
+        ChapterCommentEntity root = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(chapter, root, "2026-12-01T01:00:00Z");
+        deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
+        comment(otherChapter, null, "2026-12-01T03:00:00Z");
+
+        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter, otherChapter));
+
+        assertThat(counts).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
+                .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L));
+    }
+
+    private ChapterCommentEntity comment(long chapterId, ChapterCommentEntity parent, String createdAt) {
+        ChapterCommentEntity comment =
+                entities.persistAndFlush(new ChapterCommentEntity(chapterId, reader, parent, "Text"));
+        entities.getEntityManager()
+                .createNativeQuery("UPDATE chapter_comment SET created_at = :createdAt WHERE id = :id")
+                .setParameter("createdAt", Instant.parse(createdAt))
+                .setParameter("id", comment.getId())
+                .executeUpdate();
+        return comment;
+    }
+
+    private ChapterCommentEntity deleted(ChapterCommentEntity comment) {
+        comment.softDelete();
+        return entities.persistAndFlush(comment);
+    }
+
+    private long user() {
+        return insert("""
+                INSERT INTO users (pseudo, email, provider, created_at, updated_at)
+                VALUES ('reader', 'reader@example.com', 'LOCAL', now(), now()) RETURNING id
+                """);
+    }
+
+    private long novel() {
+        return insert("""
+                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                """);
+    }
+
+    private long chapter(long novelId, int number) {
+        return ((Number) entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
+                        VALUES (:novelId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                        """)
+                .setParameter("novelId", novelId)
+                .setParameter("number", number)
+                .getSingleResult()).longValue();
+    }
+
+    private long insert(String sql) {
+        return ((Number) entities.getEntityManager().createNativeQuery(sql).getSingleResult()).longValue();
+    }
+}

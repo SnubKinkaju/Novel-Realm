@@ -1,0 +1,142 @@
+package com.novelrealm.module.discussion.thread;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Service;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.discussion.reaction.CommentReactionService;
+import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.vote.CommentVoteService;
+import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+
+/**
+ * Turns the messages under a chapter into their responses, with their authors, mentions, reactions and votes loaded in
+ * one batch per kind for a whole page of threads, never one query per message.
+ */
+@Service
+class ChapterCommentResponseService {
+
+    /** The two timestamps are set apart by the clock, not to the nanosecond: an edit is later than this. */
+    private static final long EDIT_TOLERANCE_SECONDS = 1;
+
+    private final UserDirectoryService userDirectory;
+    private final MentionService mentions;
+    private final CommentReactionService reactions;
+    private final CommentVoteService votes;
+
+    ChapterCommentResponseService(
+            UserDirectoryService userDirectory,
+            MentionService mentions,
+            CommentReactionService reactions,
+            CommentVoteService votes) {
+        this.userDirectory = userDirectory;
+        this.mentions = mentions;
+        this.reactions = reactions;
+        this.votes = votes;
+    }
+
+    /**
+     * The threads opened by these roots, each with its replies of {@code repliesByRoot}.
+     *
+     * @param readerId the reader whose messages, reactions and votes are marked, or null for an anonymous reader
+     */
+    List<ChapterCommentResponse> threads(
+            List<ChapterCommentEntity> roots, Map<Long, List<ChapterCommentEntity>> repliesByRoot, Long readerId) {
+        List<ChapterCommentEntity> messages = Stream.concat(
+                roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
+        Feedback feedback = load(messages, readerId);
+        return roots.stream()
+                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
+                .toList();
+    }
+
+    /** A message just posted by {@code author}, which carries no reply, reaction nor vote yet. */
+    static ChapterCommentResponse posted(
+            ChapterCommentEntity comment, UserCardProjection author, List<MentionResponse> kept) {
+        Feedback feedback = new Feedback(
+                author.id(), Map.of(author.id(), author), Map.of(comment.getId(), kept), Map.of(), Map.of());
+        return toResponse(comment, List.of(), feedback);
+    }
+
+    private Feedback load(List<ChapterCommentEntity> messages, Long readerId) {
+        List<Long> ids = messages.stream().map(ChapterCommentEntity::getId).toList();
+        List<Long> authorIds = messages.stream().map(ChapterCommentEntity::getUserId).distinct().toList();
+        return new Feedback(
+                readerId,
+                userDirectory.cardsByIds(authorIds),
+                mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids),
+                reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId),
+                votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId));
+    }
+
+    private static ChapterCommentResponse toResponse(
+            ChapterCommentEntity comment, List<ChapterCommentEntity> replies, Feedback feedback) {
+        List<ChapterCommentResponse> replyResponses = replies.stream()
+                .map(reply -> toResponse(reply, List.of(), feedback))
+                .toList();
+        return comment.isDeleted()
+                ? tombstone(comment, replyResponses)
+                : liveResponse(comment, replyResponses, feedback);
+    }
+
+    private static ChapterCommentResponse liveResponse(
+            ChapterCommentEntity comment, List<ChapterCommentResponse> replies, Feedback feedback) {
+        Long id = comment.getId();
+        UserCardProjection author = feedback.authorOf(comment);
+        CommentReactionsResponse reactionSummary =
+                feedback.reactions().getOrDefault(id, CommentReactionsResponse.none(id));
+        CommentVotesResponse voteSummary = feedback.votes().getOrDefault(id, CommentVotesResponse.none(id));
+        boolean edited = comment.getUpdatedAt().isAfter(comment.getCreatedAt().plusSeconds(EDIT_TOLERANCE_SECONDS));
+
+        return new ChapterCommentResponse(
+                id,
+                author.id(),
+                author.pseudo(),
+                author.avatarUrl(),
+                comment.getBody(),
+                false,
+                author.id().equals(feedback.readerId()),
+                edited,
+                comment.getCreatedAt(),
+                comment.getUpdatedAt(),
+                feedback.mentions().getOrDefault(id, List.of()),
+                comment.getGifUrl(),
+                comment.getGifPreviewUrl(),
+                reactionSummary.reactions(),
+                reactionSummary.myReactions(),
+                voteSummary.likes(),
+                voteSummary.dislikes(),
+                voteSummary.myVote(),
+                replies);
+    }
+
+    private static ChapterCommentResponse tombstone(
+            ChapterCommentEntity comment, List<ChapterCommentResponse> replies) {
+        return new ChapterCommentResponse(
+                comment.getId(), null, null, null, null, true, false, false,
+                comment.getCreatedAt(), comment.getUpdatedAt(),
+                List.of(), null, null, List.of(), List.of(), 0L, 0L, 0, replies);
+    }
+
+    private record Feedback(
+            Long readerId,
+            Map<Long, UserCardProjection> authors,
+            Map<Long, List<MentionResponse>> mentions,
+            Map<Long, CommentReactionsResponse> reactions,
+            Map<Long, CommentVotesResponse> votes) {
+
+        /** The card of the author, blank for an author deleted between the two reads. */
+        UserCardProjection authorOf(ChapterCommentEntity comment) {
+            return authors.getOrDefault(comment.getUserId(), new UserCardProjection(comment.getUserId(), null, null));
+        }
+    }
+}

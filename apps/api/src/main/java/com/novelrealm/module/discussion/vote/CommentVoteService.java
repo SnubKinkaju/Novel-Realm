@@ -1,0 +1,97 @@
+package com.novelrealm.module.discussion.vote;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.SourceKind;
+
+/**
+ * The votes on the discussion messages, one per reader and message. The module that owns the message checks that it
+ * exists before calling.
+ */
+@Service
+public class CommentVoteService {
+
+    private final CommentVoteRepository voteRepository;
+
+    CommentVoteService(CommentVoteRepository voteRepository) {
+        this.voteRepository = voteRepository;
+    }
+
+    /**
+     * Votes on the message, removes the vote when the user votes the same way again, switches it otherwise, and
+     * returns the votes after it.
+     *
+     * @throws InvalidCommentException when the value is neither 1 nor -1
+     */
+    @Transactional
+    public CommentVotesResponse vote(SourceKind kind, Long messageId, Long userId, int value) {
+        VoteType type = VoteType.of(value)
+                .orElseThrow(() -> new InvalidCommentException("Un vote vaut +1 ou -1"));
+
+        voteRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
+                .ifPresentOrElse(
+                        existing -> revote(existing, type),
+                        () -> voteRepository.save(new CommentVoteEntity(kind, messageId, userId, type.value())));
+        voteRepository.flush();
+
+        return summarize(kind, List.of(messageId), userId)
+                .getOrDefault(messageId, CommentVotesResponse.none(messageId));
+    }
+
+    /**
+     * The votes of these messages, by message id: a message without vote has no entry.
+     *
+     * @param currentUserId the reader whose own vote is returned, or null for an anonymous reader
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, CommentVotesResponse> summarize(SourceKind kind, Collection<Long> messageIds, Long currentUserId) {
+        if (messageIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, List<CommentVoteEntity>> votesByMessage =
+                voteRepository.findBySourceKindAndSourceIdIn(kind, messageIds).stream()
+                        .collect(Collectors.groupingBy(
+                                CommentVoteEntity::getSourceId, LinkedHashMap::new, Collectors.toList()));
+
+        Map<Long, CommentVotesResponse> summaries = new LinkedHashMap<>();
+        votesByMessage.forEach((messageId, votes) ->
+                summaries.put(messageId, summaryOf(messageId, votes, currentUserId)));
+        return summaries;
+    }
+
+    /** Deletes the votes of messages being deleted: no foreign key ties them to the message. */
+    @Transactional
+    public void deleteFor(SourceKind kind, Collection<Long> messageIds) {
+        if (!messageIds.isEmpty()) {
+            voteRepository.deleteBySourceKindAndSourceIdIn(kind, messageIds);
+        }
+    }
+
+    private void revote(CommentVoteEntity existing, VoteType type) {
+        if (existing.getValue() == type.value()) {
+            voteRepository.delete(existing);
+        } else {
+            existing.setValue(type.value());
+        }
+    }
+
+    private static CommentVotesResponse summaryOf(Long messageId, List<CommentVoteEntity> votes, Long currentUserId) {
+        long likes = votes.stream()
+                .filter(vote -> vote.getValue() == VoteType.FOR.value())
+                .count();
+        int myVote = votes.stream()
+                .filter(vote -> vote.getUserId().equals(currentUserId))
+                .findFirst()
+                .map(vote -> (int) vote.getValue())
+                .orElse(0);
+        return new CommentVotesResponse(messageId, likes, votes.size() - likes, myVote);
+    }
+}

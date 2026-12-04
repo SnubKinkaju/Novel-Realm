@@ -1,9 +1,6 @@
-package com.novelrealm.exception.comment;
+package com.novelrealm.module.discussion.comment;
 
-/**
- * Levée quand un commentaire de chapitre n'existe pas (ou a déjà été supprimé).
- * → 404.
- */
+/** The message under a chapter does not exist, or was deleted. */
 public class ChapterCommentNotFoundException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;

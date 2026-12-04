@@ -1,0 +1,107 @@
+package com.novelrealm.module.discussion.reaction;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.SourceKind;
+
+@DataJpaTest
+@Import({PostgresContainerConfiguration.class, CommentReactionService.class})
+class CommentReactionServiceTest {
+
+    private static final long MESSAGE_ID = 7L;
+    private static final long OTHER_MESSAGE_ID = 8L;
+    private static final String FIRE = "🔥";
+    private static final String HEART = "❤️";
+
+    @Autowired
+    private TestEntityManager entities;
+
+    @Autowired
+    private CommentReactionService reactions;
+
+    @Test
+    void aSecondTouchOfTheSameEmojiRemovesIt() {
+        long alice = reader("alice");
+
+        CommentReactionsResponse put = reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+        CommentReactionsResponse removed = reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+
+        assertThat(put).isEqualTo(new CommentReactionsResponse(
+                MESSAGE_ID, List.of(new EmojiTallyResponse(FIRE, 1)), List.of(FIRE)));
+        assertThat(removed).isEqualTo(new CommentReactionsResponse(MESSAGE_ID, List.of(), List.of()));
+    }
+
+    @Test
+    void sortsTheEmojiByCountAndMarksTheReaderOwn() {
+        long alice = reader("alice");
+        long bob = reader("bob");
+        reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, alice, HEART);
+        reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, alice, FIRE);
+        reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, bob, FIRE);
+
+        Map<Long, CommentReactionsResponse> summaries =
+                reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID, OTHER_MESSAGE_ID), bob);
+
+        assertThat(summaries).containsOnlyKeys(MESSAGE_ID);
+        assertThat(summaries.get(MESSAGE_ID).reactions())
+                .containsExactly(new EmojiTallyResponse(FIRE, 2), new EmojiTallyResponse(HEART, 1));
+        assertThat(summaries.get(MESSAGE_ID).myReactions()).containsExactly(FIRE);
+    }
+
+    @Test
+    void anAnonymousReaderOwnsNoReaction() {
+        long alice = reader("alice");
+        reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+
+        CommentReactionsResponse summary = reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null)
+                .get(MESSAGE_ID);
+
+        assertThat(summary.myReactions()).isEmpty();
+        assertThat(summary.reactions()).containsExactly(new EmojiTallyResponse(FIRE, 1));
+    }
+
+    @Test
+    void refusesAStringThatIsNotAnEmoji() {
+        long alice = reader("alice");
+
+        assertThatThrownBy(() -> reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, "lol"))
+                .isInstanceOf(InvalidCommentException.class)
+                .hasMessage("Ce n'est pas un emoji valide");
+    }
+
+    @Test
+    void deletesTheReactionsOfDeletedMessagesOfThatKindOnly() {
+        long alice = reader("alice");
+        reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+        reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, alice, FIRE);
+
+        reactions.deleteFor(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID));
+
+        assertThat(reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice)).isEmpty();
+        assertThat(reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID), alice))
+                .containsOnlyKeys(MESSAGE_ID);
+    }
+
+    private long reader(String pseudo) {
+        return ((Number) entities.getEntityManager()
+                .createNativeQuery("""
+                        INSERT INTO users (pseudo, email, provider, created_at, updated_at)
+                        VALUES (:pseudo, :email, 'LOCAL', now(), now()) RETURNING id
+                        """)
+                .setParameter("pseudo", pseudo)
+                .setParameter("email", pseudo + "@example.com")
+                .getSingleResult()).longValue();
+    }
+}
