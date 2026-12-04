@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.header
+package com.novelrealm.mobile.feature.novel.library
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,15 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.ui.novel.ReadingStatus
-import com.novelrealm.mobile.ui.selection.selectionStyle
+import com.novelrealm.mobile.core.designsystem.selection.selectionStyle
+import com.novelrealm.mobile.core.ui.novel.ReadingStatus
 
 private const val SECTION_TITLE = "STATUT DE LECTURE"
 
 private val ChipShape = RoundedCornerShape(12.dp)
 
 @Composable
-fun ReadingStatusRow(current: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun ReadingStatusRow(current: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(top = 4.dp, bottom = 20.dp)) {
         Text(
             text = SECTION_TITLE,

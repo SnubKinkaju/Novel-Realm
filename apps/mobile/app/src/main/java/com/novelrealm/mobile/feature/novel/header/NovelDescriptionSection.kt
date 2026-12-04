@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.header
+package com.novelrealm.mobile.feature.novel.header
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -29,8 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.GenreDto
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDetailDto
+import com.novelrealm.client.model.GenreResponse
+import com.novelrealm.client.model.NovelDetailResponse
 
 private const val COLLAPSE_LABEL = "Réduire"
 private const val EXPAND_LABEL = "Lire la suite"
@@ -39,14 +39,14 @@ private const val COLLAPSED_MAX_LINES = 4
 private const val DESCRIPTION_ALPHA = 0.82f
 
 @Composable
-fun NovelDescription(novel: NovelDetailDto, modifier: Modifier = Modifier) {
+fun NovelDescriptionSection(novel: NovelDetailResponse, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .animateContentSize(),
     ) {
-        if (!novel.description.isNullOrBlank()) ExpandableText(text = novel.description)
+        if (novel.description.isNotBlank()) ExpandableText(text = novel.description)
 
         if (novel.genres.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -93,7 +93,7 @@ private fun ExpandableText(text: String) {
  * are deduplicated: a join that returns a genre twice would crash the row on a key used twice.
  */
 @Composable
-private fun GenreRow(genres: List<GenreDto>) {
+private fun GenreRow(genres: List<GenreResponse>) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(items = genres.distinctBy { it.id }, key = { it.id }) { genre ->
             Surface(

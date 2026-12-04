@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.header
+package com.novelrealm.mobile.feature.novel.header
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column

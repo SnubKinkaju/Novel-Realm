@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.shelves
+package com.novelrealm.mobile.feature.novel.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.CategoryDto
 
 private const val TITLE = "Définir la catégorie"
 private const val CONFIRM_LABEL = "Valider"
@@ -48,19 +47,6 @@ private const val REMOVE_FROM_LIBRARY_LABEL = "Retirer de ma bibliothèque"
 private val ListMaxHeight = 380.dp
 private val RowShape = RoundedCornerShape(10.dp)
 
-data class CategoryPickerState(
-    val categories: List<CategoryDto>,
-    /** The categories that hold the novel on the server. */
-    val shelvedIds: Set<Long>,
-    val inLibrary: Boolean,
-)
-
-data class CategoryPickerActions(
-    val onConfirm: (selectedIds: Set<Long>) -> Unit,
-    val onCreateCategory: (name: String) -> Unit,
-    val onRemoveFromLibrary: () -> Unit,
-)
-
 /**
  * Nothing reaches the server before the confirmation, so that cancelling leaves everything in place.
  *
@@ -68,15 +54,15 @@ data class CategoryPickerActions(
  * from this dialog receives the novel there, and appears checked.
  */
 @Composable
-fun CategoryPickerDialog(
-    picker: CategoryPickerState,
-    actions: CategoryPickerActions,
+internal fun CategoryPickerDialog(
+    uiState: NovelLibraryUiState,
+    onAction: (NovelLibraryAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var choices by remember { mutableStateOf(emptyMap<Long, Boolean>()) }
-    val selectedIds = picker.categories
+    val selectedIds = uiState.categories
         .map { it.id }
-        .filter { id -> choices[id] ?: (id in picker.shelvedIds) }
+        .filter { id -> choices[id] ?: (id in uiState.shelvedIds) }
         .toSet()
 
     AlertDialog(
@@ -84,14 +70,14 @@ fun CategoryPickerDialog(
         title = { Text(TITLE) },
         text = {
             CategoryList(
-                picker = picker,
+                uiState = uiState,
                 selectedIds = selectedIds,
                 onToggle = { id -> choices = choices + (id to (id !in selectedIds)) },
-                actions = actions,
+                onAction = onAction,
             )
         },
         confirmButton = {
-            TextButton(onClick = { actions.onConfirm(selectedIds) }) {
+            TextButton(onClick = { onAction(NovelLibraryAction.ApplyShelves(selectedIds)) }) {
                 Text(CONFIRM_LABEL, fontWeight = FontWeight.Bold)
             }
         },
@@ -103,17 +89,17 @@ fun CategoryPickerDialog(
 
 @Composable
 private fun CategoryList(
-    picker: CategoryPickerState,
+    uiState: NovelLibraryUiState,
     selectedIds: Set<Long>,
     onToggle: (categoryId: Long) -> Unit,
-    actions: CategoryPickerActions,
+    onAction: (NovelLibraryAction) -> Unit,
 ) {
     Column(
         modifier = Modifier
             .heightIn(max = ListMaxHeight)
             .verticalScroll(rememberScrollState()),
     ) {
-        if (picker.categories.isEmpty()) {
+        if (uiState.categories.isEmpty()) {
             Text(
                 text = NO_CATEGORY_HINT,
                 style = MaterialTheme.typography.bodySmall,
@@ -123,17 +109,17 @@ private fun CategoryList(
             Spacer(Modifier.height(12.dp))
         }
 
-        picker.categories.forEach { category ->
+        uiState.categories.forEach { category ->
             CategoryCheckRow(name = category.name, checked = category.id in selectedIds) { onToggle(category.id) }
         }
 
         Spacer(Modifier.height(8.dp))
-        NewCategoryField(onCreate = actions.onCreateCategory)
+        NewCategoryField(onCreate = { onAction(NovelLibraryAction.CreateShelf(it)) })
 
-        if (picker.inLibrary) {
+        if (uiState.inLibrary) {
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
-            RemoveFromLibraryRow(onRemove = actions.onRemoveFromLibrary)
+            RemoveFromLibraryRow(onRemove = { onAction(NovelLibraryAction.RemoveFromLibrary) })
         }
     }
 }
