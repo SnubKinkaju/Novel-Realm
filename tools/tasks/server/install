@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#MISE description="Set a server up over SSH, or bring its setup up to date: the clone, the .env, the release runner and the daily backup"
+#USAGE arg "<host>" help="The SSH host of the server, such as my-server from ~/.ssh/config"
+#USAGE flag "--env-from <file>" help="A .env on the server to start from, such as that of a former clone"
+#USAGE flag "--dir <dir>" help="The clone on the server (default ~/novelrealm)"
+# The account of gh must administer the repository: it fetches the token that registers the runner, which reaches the
+# server through SSH's standard input, never through a command line. tools/server/setup.sh does the rest on the server.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# Runs on the server: reads the token, clones the repository unless the clone exists, then runs its setup.
+# shellcheck disable=SC2016 # expanded by the shell of the server.
+readonly REMOTE='set -euo pipefail
+read -r RUNNER_TOKEN
+export RUNNER_TOKEN REPOSITORY_URL=https://github.com/$2
+dir=${1:-$HOME/novelrealm}
+if [[ ! -d $dir/.git ]]; then git clone --quiet "$REPOSITORY_URL" "$dir"; fi
+bash "$dir/tools/server/setup.sh" "${@:3}"'
+
+registration_token() {
+  local repository=$1
+
+  gh api -X POST "repos/$repository/actions/runners/registration-token" --jq .token \
+    || fail "No runner token: the account of gh must administer $repository (gh auth switch)."
+}
+
+main() {
+  local host=${usage_host:?}
+  local arguments=()
+  local repository token remote_command
+
+  if [[ -n ${usage_env_from:-} ]]; then
+    arguments=(--env-from "$usage_env_from")
+  fi
+
+  repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || fail "gh is not logged in: gh auth login."
+  token=$(registration_token "$repository")
+  remote_command=$(printf 'bash -c %q install %q %q' "$REMOTE" "${usage_dir:-}" "$repository")
+  if ((${#arguments[@]})); then
+    remote_command+=$(printf ' %q' "${arguments[@]}")
+  fi
+
+  # shellcheck disable=SC2029 # the command is quoted above for the shell of the server.
+  ssh "$host" "$remote_command" <<< "$token"
+}
+
+main "$@"

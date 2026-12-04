@@ -42,4 +42,6 @@ local.properties
 mihon 
 # Database backups (mise db:backup): large, and full of user data.
 db/backups/
+# The release a server runs, which tools/server/deploy.sh records in its clone.
+.deployed
 Idée
