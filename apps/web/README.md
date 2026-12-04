@@ -1,5 +1,8 @@
 # React + TypeScript + Vite
 
+> [!IMPORTANT]
+> This web client of Novel Realm is being retired in favour of the Android app in `apps/mobile`, and it is not extended: it receives no new feature. It still runs in the stack, where it serves the admin page of the ingestion.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -1,11 +1,8 @@
--- Empreinte lisible du schéma courant, utilisée par « make check-schema ».
+-- A readable fingerprint of the schema, for `mise db:check-schema`: one sorted line per object, so two identical
+-- schemas give identical outputs and `diff` shows what differs.
 --
--- Sortie triée, une ligne par objet : deux bases identiques donnent deux
--- fichiers identiques, et « diff » suffit à dire ce qui manque et où.
---
--- Les valeurs par défaut des colonnes BIGSERIAL sont volontairement ignorées :
--- elles contiennent le nom de la séquence, qui varie d'une base à l'autre sans
--- que le schéma diffère pour autant.
+-- Column defaults are left out on purpose: those of BIGSERIAL columns name their sequence, which can differ between
+-- two databases of the same schema.
 SELECT 'colonne  ' || table_name || '.' || column_name
        || ' ' || data_type
        || COALESCE('(' || character_maximum_length || ')', '')
@@ -21,8 +18,7 @@ SELECT 'index    ' || tablename || '.' || indexname
 
 UNION ALL
 
--- contype est de type "char" (un octet), pas text : sans le cast explicite,
--- PostgreSQL ne sait pas quel opérateur || choisir et refuse la requête.
+-- contype is "char", not text: without the cast, PostgreSQL cannot choose an || operator and rejects the query.
 SELECT 'contrainte ' || rel.relname || '.' || con.conname || ' ' || con.contype::text
   FROM pg_constraint con
   JOIN pg_class rel ON rel.oid = con.conrelid

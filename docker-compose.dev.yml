@@ -1,45 +1,38 @@
-# =====================================================================
-#  Surcharge de DÉVELOPPEMENT (hot-reload).
-#  S'utilise EN PLUS du fichier de base :
-#     docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
-#  (le Makefile le fait pour toi avec `make dev`).
-#
-#  Ce qui change vs la base :
-#   - on construit avec les Dockerfile.dev (serveurs de dev, pas les images
-#     de prod) ;
-#   - on monte le code source en VOLUME → toute modif est visible dans le
-#     conteneur sans reconstruire l'image.
-# =====================================================================
+# Development override of docker-compose.yml, which `mise stack:up` applies: the services run from the mounted sources
+# with the development servers, so a change needs no image rebuild.
 services:
   api:
     build:
       dockerfile: Dockerfile.dev
     environment:
-      # Active le profil Spring "dev" : réservé aux réglages spécifiques au
-      # développement (ex. un futur seed de données de test).
+      # No configuration reads this profile yet: it only shows in the startup log of the API.
       SPRING_PROFILES_ACTIVE: dev
+    # Opens the JDWP port the IDE attaches to (.vscode/launch.json, "API: attach (stack)"). Published on 127.0.0.1
+    # only: a debugger runs arbitrary code.
+    command: ["./gradlew", "bootRun", "--no-daemon", "-PdebugPort=5005"]
+    ports:
+      - "127.0.0.1:5005:5005"
     volumes:
-      - ./apps/api:/app           # le code source (modifs visibles direct)
-      # En prod, /app/uploads est un volume Docker (les fichiers doivent survivre
-      # au conteneur). En dev on veut l'inverse : les voir dans apps/api/uploads/
-      # sur la machine, pour pouvoir les ouvrir et les supprimer à la main. Cette
-      # ligne écrase donc le volume déclaré dans le fichier de base.
+      - ./apps/api:/app
+      # Replaces the uploads volume of the base file, so the files show on the host in apps/api/uploads/ (owned by root
+      # on Linux, since the container runs as root). This folder survives `mise stack:clean`.
       - ./apps/api/uploads:/app/uploads
-      - gradle_cache:/root/.gradle # cache des dépendances Gradle (sinon re-téléchargé à chaque fois)
-      # Cache PROJET Gradle propre au conteneur : évite que son bootRun et le
-      # Gradle de l'IDE hôte se disputent le verrou de ./apps/api/.gradle
-      # ("Timeout waiting to lock ... another Gradle instance").
-      # (build/ reste partagé pour le hot-reload.)
+      - gradle_cache:/root/.gradle
+      # .gradle/ and build/ stay inside the container: shared with the host, the container's Gradle held the lock of
+      # the IDE's ("Timeout waiting to lock"), and on Linux its root-owned build/ kept the host from recompiling.
       - /app/.gradle
+      - /app/build
 
   web:
     build:
       dockerfile: Dockerfile.dev
     environment:
-      - VITE_USE_POLLING=true     # active la détection de fichiers en polling (Docker/WSL2)
+      # File events do not always cross a mounted folder: Vite polls the files instead, for hot reload.
+      - VITE_USE_POLLING=true
     volumes:
-      - ./apps/web:/app           # le code source (HMR)
-      - /app/node_modules         # garde le node_modules de l'IMAGE (pas celui de l'hôte)
+      - ./apps/web:/app
+      # Keeps the node_modules installed in the image, not the host's.
+      - /app/node_modules
 
 volumes:
   gradle_cache:

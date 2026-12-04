@@ -1,36 +1,23 @@
-# =====================================================================
-#  Fichier de base = mode PRODUCTION (images construites, figées).
-#  Décrit les 3 services : base de données + API + front.
-#  Le mode DEV (hot-reload) ajoute par-dessus docker-compose.dev.yml.
-#
-#  Version "2.4" choisie volontairement : elle est pleinement supportée
-#  par docker-compose v1 (installé sur cette machine) ET gère la
-#  condition "service_healthy" dans depends_on (l'API n'attaque la base
-#  qu'une fois qu'elle répond vraiment).
-# =====================================================================
+# The stack in production mode, from built images: `mise stack:prod`.
+# `mise stack:up` adds docker-compose.dev.yml on top for development. Values in ${...} come from .env (.env.example).
 
 services:
-  # ── Base de données PostgreSQL ─────────────────────────────────
   postgres:
-    image: postgres:16            # version figée = environnement reproductible
+    # The major version is pinned: a data volume only opens with the major version that created it.
+    image: postgres:16
     container_name: novelrealm-postgres
     environment:
       POSTGRES_DB: novelrealm
       POSTGRES_USER: novelrealm
-      # ⚠️ POSTGRES_PASSWORD n'est lu QU'À LA CRÉATION du volume. Le changer
-      # ensuite ne change PAS le mot de passe réel de la base — il faut un
-      # « ALTER USER novelrealm PASSWORD '…' ». À définir dans .env AVANT le
-      # tout premier démarrage sur le serveur ; le défaut ne sert qu'au dev.
+      # Read only when the volume is created: changing it later takes an ALTER USER in psql.
       POSTGRES_PASSWORD: ${DB_PASSWORD:-novelrealm}
     ports:
-      # Publication réglable, pour ne pas exposer la base hors de la machine
-      # en production. Défaut = dev (joignable depuis l'hôte, port 5433) ;
-      # sur le serveur, mettre DB_PUBLISH=127.0.0.1:5433 dans .env pour la
-      # réserver à la machine elle-même. L'API, elle, passe par le réseau
-      # interne Docker et n'a jamais besoin de ce port.
+      # The API reaches the database over the Docker network and never needs this port.
+      # On a server, DB_PUBLISH=127.0.0.1:5433 keeps it off the network.
       - "${DB_PUBLISH:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Run once, when the volume is created; an existing database gets db/migrations/ through `mise db:migrate`.
       - ./db/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U novelrealm -d novelrealm"]
@@ -39,112 +26,67 @@ services:
       retries: 5
       start_period: 30s
 
-  # ── API Spring Boot ────────────────────────────────────────────
   api:
     build:
       context: ./apps/api
-      dockerfile: Dockerfile      # prod (le mode dev surcharge par Dockerfile.dev)
+      dockerfile: Dockerfile
     container_name: novelrealm-api
     depends_on:
       postgres:
-        condition: service_healthy  # attend que la base soit prête
+        condition: service_healthy
     environment:
-      # À l'intérieur du réseau Docker, l'API joint la base via le NOM du
-      # service ("postgres") sur son port interne 5432 (pas 5433 ni localhost).
+      # The service name and its internal port, not the port published on the host.
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: novelrealm
       DB_PASSWORD: ${DB_PASSWORD:-novelrealm}
-      # ── Identifiants SMTP (lus depuis le fichier .env, non commité) ──
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
-      # ── Identifiants Google OAuth2 (idem, depuis .env) ───────────────
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
-      # ── Secret de signature JWT (≥ 32 octets, depuis .env) ───────────
       JWT_SECRET: ${JWT_SECRET}
-      # ── Emails administrateurs (depuis .env) — accès à la page /admin ─
-      # Séparés par des virgules ; vide = personne n'est admin (fail-closed).
+      # Comma-separated emails allowed on the admin endpoints; empty means nobody.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
-      # ── Ingestion chikari — déclenchement MANUEL uniquement ──────────
-      # Le miroir n'est PAS automatique : on met le coupe-circuit à false,
-      # donc le job planifié (3h) ne fait rien. Les novels se récupèrent
-      # à la main via la page /admin (POST /api/admin/ingestion/...).
-      # Passer à true réactive le sync quotidien. Voir docs/INGESTION_V2.md.
+      # The scheduled ingestion run is off in the stack: novels are imported by hand through the admin endpoints.
+      # true turns the daily run back on. See docs/INGESTION.md.
       INGESTION_ENABLED: ${INGESTION_ENABLED:-false}
-      # ── Clé KLIPY (GIF dans les commentaires) — FACULTATIVE ──────────
-      # Vide = fonctionnalité désactivée proprement, l'app masque le bouton.
+      # Optional: empty turns the GIF picker off.
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
-      # Adresse PUBLIQUE du site — celle que voient les utilisateurs. Elle sert
-      # aux liens des e-mails et à la redirection après connexion Google. Le
-      # défaut convient au dev ; sur le serveur, mettre http://<ip-du-serveur>
-      # dans .env, sinon les mails enverront vos lecteurs sur leur propre PC.
+      # The public address of the web client, which the welcome email links to and Google sign-in redirects to.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     volumes:
-      # Les fichiers téléversés (avatars, bannières) sont écrits sur le DISQUE
-      # du conteneur. Sans ce volume, ils disparaissaient à chaque `make prod` :
-      # un redéploiement détruit et recrée le conteneur, donc son disque. Le
-      # volume, lui, survit — exactement comme celui de la base.
+      # The uploaded avatars and banners, kept across redeployments that recreate the container. `mise db:backup` saves them.
       - uploads_data:/app/uploads
     ports:
-      # Même logique que pour la base : en production, l'API n'a pas besoin
-      # d'être jointe directement — nginx la relaie depuis le réseau interne.
-      # Mettre API_PUBLISH=127.0.0.1:8080 dans .env sur le serveur.
+      # On a server, API_PUBLISH=127.0.0.1:8080: nginx (web) and the tunnel reach the API over the Docker network.
       - "${API_PUBLISH:-8080}:8080"
 
-  # ── Tunnel Cloudflare (accès à l'API depuis l'extérieur) ───────
-  #
-  # Ne démarre QUE si on le demande : `make tunnel`. Le profil "tunnel" rend ce
-  # service invisible pour `make prod`, qui continue donc à lancer une stack
-  # strictement locale, exactement comme avant.
-  #
-  # Le principe est à l'envers de ce qu'on imagine : ce conteneur ouvre une
-  # connexion SORTANTE vers Cloudflare et la garde ouverte ; le trafic public
-  # redescend dedans. Rien à ouvrir sur la box, aucune redirection de port,
-  # aucune IP publique fixe à connaître — et le certificat HTTPS vient de
-  # Cloudflare. L'app mobile tape https://novel-api.iap.software/api/… depuis
-  # n'importe où, exactement comme sur le Wi-Fi de la maison.
-  #
-  # Vers QUOI le tunnel envoie le trafic (http://api:8080, joint par son nom de
-  # service sur le réseau interne Docker) se règle dans le tableau de bord
-  # Cloudflare — Zero Trust > Networks > Tunnels > Public hostname — et pas ici.
+  # Makes the API reachable from outside: cloudflared holds an outbound connection to Cloudflare, so no port is opened
+  # on the router. The public hostname and its target (http://api:8080) are set in the Cloudflare dashboard
+  # (Zero Trust > Networks > Tunnels > Public hostname). Started only by `mise stack:tunnel`, through its profile.
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: novelrealm-tunnel
     depends_on:
       - api
     profiles: ["tunnel"]
-    # Le tunnel doit survivre aux coupures réseau et aux redémarrages de la
-    # machine : sans ça, l'app mobile perd l'accès jusqu'au prochain `make`.
     restart: unless-stopped
-    # Le jeton porte l'identité du tunnel ET ses clés : il vaut un mot de passe,
-    # d'où sa place dans .env (jamais versionné) et pas dans ce fichier.
-    # --no-autoupdate : l'image est figée comme les autres ; on met à jour en
-    # tirant une nouvelle image, pas par une auto-mise-à-jour silencieuse.
-    # Valeur par défaut vide, et NON la forme « :? » qui exigerait la variable :
-    # Compose remplace les ${…} AVANT de filtrer les profils, donc un jeton
-    # obligatoire ici ferait échouer `make prod`, qui ne lance pourtant pas le
-    # tunnel. C'est la cible `make tunnel` qui vérifie sa présence.
+    # The token defaults to empty rather than `:?`: Compose interpolates every service before it filters the profiles,
+    # so a required token would break `mise stack:prod`. `mise stack:tunnel` checks the token instead.
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
-  # ── Front (servi par nginx en prod) ────────────────────────────
+  # The React web client, being retired. nginx serves it and relays /api and /uploads to the API.
   web:
     build:
       context: ./apps/web
-      dockerfile: Dockerfile      # prod (le mode dev surcharge par Dockerfile.dev)
+      dockerfile: Dockerfile
     container_name: novelrealm-web
     depends_on:
       - api
     ports:
-      # C'est LE point d'entrée : nginx sert le front ET relaie /api vers l'API.
-      # Défaut 5173 pour le dev (le port 80 de l'hôte est souvent déjà pris) ;
-      # sur le serveur, WEB_PUBLISH=80 dans .env donne une adresse sans port :
-      # http://192.168.1.x/ au lieu de http://192.168.1.x:5173/
+      # On a server, WEB_PUBLISH=80 serves the site without a port in its address.
       - "${WEB_PUBLISH:-5173}:80"
 
 volumes:
   postgres_data:
-  # Fichiers téléversés par les utilisateurs (avatars, bannières). Séparé de la
-  # base : ce sont des fichiers, pas des lignes — mais tout aussi définitif à
-  # perdre. `make backup` sauvegarde les deux (dump SQL + archive des fichiers).
   uploads_data:

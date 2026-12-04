@@ -1,37 +1,45 @@
-# ───────────────────────────────────────────────────────────
 # Secrets & local environment
-# ───────────────────────────────────────────────────────────
 .env
 .env.local
 *.local
 
-# ───────────────────────────────────────────────────────────
-# Backend — Java / Maven (apps/api)
-# ───────────────────────────────────────────────────────────
+# Java: Maven outputs (the API builds with Gradle: apps/api/.gitignore), classes, logs
 target/
 !.mvn/wrapper/maven-wrapper.jar
 *.class
 *.log
 
-# ───────────────────────────────────────────────────────────
-# Frontend — Node / Vite (apps/web)
-# ───────────────────────────────────────────────────────────
+# Web client: Node / Vite (apps/web)
 node_modules/
 dist/
 dist-ssr/
 *.tsbuildinfo
 
-# ───────────────────────────────────────────────────────────
 # IDEs & editors
-# ───────────────────────────────────────────────────────────
 .idea/
 *.iml
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+# Kotlin 2 session files of the Gradle builds.
+.kotlin/
 .DS_Store
 
-.claude
+# Claude Code: local state stays ignored; the project settings and skills are versioned.
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+# Codex: the hooks `weaver install` writes name paths of this machine.
+.codex/hooks.json
+# Plans, probes and scripts of the agents (AGENTS.md).
+.cache/
+# Personal overrides of mise.toml.
+mise.local.toml
+# Android SDK path and signing keys of this machine.
+local.properties
 mihon 
-# Sauvegardes de la base : volumineuses, et contiennent des données utilisateur.
+# Database backups (mise db:backup): large, and full of user data.
 db/backups/
 Idée
