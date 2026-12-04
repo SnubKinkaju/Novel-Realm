@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.main
+package com.novelrealm.mobile.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CollectionsBookmark
@@ -7,10 +7,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.graphics.vector.ImageVector
 
-// Les 4 onglets de la barre de navigation du bas (#34), inspirés de Mihon
-// (Library / Browse / History / More) adaptés à NovelRealm. L'ordre est celui de
-// l'affichage, et le PREMIER sert de destination de départ. `route` sert de clé
-// au NavHost.
 enum class TopLevelDestination(
     val route: String,
     val label: String,
