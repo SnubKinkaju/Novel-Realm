@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { missingBlankLines, withBlankLines } from '../check-spacing.mjs'
 import { scan } from '../lexer.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -162,6 +163,40 @@ describe('check-naming', () => {
 
     assert.deepEqual(run.failures, [`N3 ${api}/NovelHelper.java`, `N3 ${api}/Service.java`])
     assert.match(run.result.failures[0].message, /NovelHelper\.java .*Controller, Service, Id/)
+  })
+
+  test('holds each project to the role list of its own pair when the pairs repeat', () => {
+    const api = 'apps/api/src/main/java/com/novelrealm/module/catalog'
+    const app = 'apps/mobile/app/src/main/java/com/novelrealm/mobile'
+    const run = check(
+      'check-naming.mjs',
+      {},
+      {
+        [`${api}/NovelController.java`]: 'class NovelController {}\n',
+        [`${api}/NovelScreen.java`]: 'class NovelScreen {}\n',
+        [`${app}/feature/novel/NovelDetailScreen.kt`]: 'fun NovelDetailScreen() = Unit\n',
+        [`${app}/feature/novel/NovelController.kt`]: 'class NovelController\n',
+        [`${app}/feature/novel/NovelDates.kt`]: 'val a = 1\n',
+        'apps/web/src/main/java/com/novelrealm/web/Whatever.kt': 'val a = 1\n',
+      },
+      ['--role-suffixes', 'Controller', '--role-path', 'apps/api', '--role-suffixes', 'Screen', '--role-path', 'apps/mobile'],
+    )
+
+    assert.deepEqual(run.failures, [`N3 ${api}/NovelScreen.java`, `N3 ${app}/feature/novel/NovelController.kt`, `N3 ${app}/feature/novel/NovelDates.kt`].sort())
+    assert.match(run.result.failures.find(({ file }) => file.endsWith('NovelDates.kt')).message, /one of Screen$/)
+  })
+
+  test('refuses a role path that follows no role list', () => {
+    const refusal = (() => {
+      try {
+        execFileSync(process.execPath, [join(HERE, '..', 'check-naming.mjs'), '--role-path', 'apps/api', '--base', 'HEAD'], { stdio: 'pipe' })
+        return 0
+      } catch (error) {
+        return error.status
+      }
+    })()
+
+    assert.equal(refusal, 2)
   })
 })
 
@@ -367,5 +402,88 @@ describe('check-assertions', () => {
 
     assert.equal(run.code, 0)
     assert.deepEqual(run.review, [`T6 ${MAIN}/A.kt:2`, `T6 ${MAIN}/A.kt:3`])
+  })
+})
+
+describe('check-spacing', () => {
+  const kotlin = (...body) => ['package com.novelrealm.mobile', '', 'import a.B', '', 'fun render() {', ...body.map((line) => `    ${line}`), '}', ''].join('\n')
+
+  test('asks for a blank line after a block, before a control step or a return, and before a group of val', () => {
+    const source = kotlin('val a = 1', 'if (a > 0) {', '    show(a)', '}', 'show(a)', 'val b = a', 'return')
+
+    assert.deepEqual(
+      missingBlankLines(source, 'A.kt').map(({ above }) => above + 1),
+      [7, 10, 11, 12],
+    )
+  })
+
+  test('leaves continuations, branches, lambdas, argument lists and the comments of a step together', () => {
+    const source = kotlin(
+      'val label = when (kind) {',
+      '    Kind.A -> "a"',
+      '    else -> "b"',
+      '}',
+      '    ?: "none"',
+      '',
+      'items.map { item -> item.name }',
+      'Box(',
+      '    modifier = Modifier,',
+      ')',
+      '',
+      '// Explains the step.',
+      '@Suppress("unused")',
+      'if (label.isEmpty()) return',
+      'try {',
+      '    run()',
+      '} catch (error: Exception) {',
+      '    fail()',
+      '}',
+    )
+
+    assert.deepEqual(missingBlankLines(source, 'A.kt').map(({ above }) => above + 1), [20])
+    assert.equal(withBlankLines(source, 'A.kt').split('\n')[19], '')
+  })
+
+  test('reads no step inside a string, and puts a blank line between the package, the imports and the code', () => {
+    const source = ['package a', 'import b.C', 'val text = """', '}', 'return', '"""', ''].join('\n')
+
+    assert.deepEqual(missingBlankLines(source, 'A.kt').map(({ above }) => above + 1), [2, 3])
+  })
+
+  test('reads the when of Mockito and the typed declarations of Java as plain statements, and switch as a block', () => {
+    const source = [
+      'class ATest {',
+      '    void stubs() {',
+      '        when(a.b()).thenReturn(1);',
+      '        when(a.c()).thenReturn(2);',
+      '        var d = a.d();',
+      '        switch (d) {',
+      '            case 1 -> run();',
+      '            default -> stop();',
+      '        }',
+      '    }',
+      '}',
+      '',
+    ].join('\n')
+
+    assert.deepEqual(missingBlankLines(source, 'ATest.java').map(({ above }) => above + 1), [6])
+  })
+
+  test('adds every missing blank line once: a second pass finds none', () => {
+    const source = kotlin('val a = 1', 'if (a > 0) {', '    show(a)', '}', 'show(a)', 'return')
+    const fixed = withBlankLines(source, 'A.kt')
+
+    assert.deepEqual(missingBlankLines(fixed, 'A.kt'), [])
+    assert.equal(withBlankLines(fixed, 'A.kt'), fixed)
+  })
+
+  test('fails a missing blank line next to a line the change adds, and leaves the older ones to the debt', () => {
+    const before = ['class A {', '    fun a() {', '        if (x) {', '            y()', '        }', '        z()', '    }', '}', ''].join('\n')
+    const after = before.replace('        z()\n', '        z()\n        if (w) {\n            v()\n        }\n        u()\n')
+
+    assert.deepEqual(check('check-spacing.mjs', { [`${MAIN}/A.kt`]: before }, { [`${MAIN}/A.kt`]: after }).failures, [
+      `B1 ${MAIN}/A.kt:10`,
+      `B1 ${MAIN}/A.kt:7`,
+    ])
   })
 })

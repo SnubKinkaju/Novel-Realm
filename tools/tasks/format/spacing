@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#MISE description="Add the blank lines between the steps of the Kotlin and Java code, as the jvm-spacing check asks"
+# The rule: the `jvm-spacing` check of .weaver/project/checks.json. The web client gets the same from ESLint's
+# padding-line-between-statements, which mise web:lint judges and `eslint --fix` applies.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# Prints the Kotlin and Java files of the working tree, the new ones not yet added included and the deleted ones left
+# out, one per line.
+jvm_sources() {
+  local listing path
+  local paths=()
+
+  listing=$(git ls-files --cached --others --exclude-standard -- 'apps/*.kt' 'apps/*.java')
+  mapfile -t paths <<< "$listing"
+
+  for path in "${paths[@]}"; do
+    if [[ -f $path ]]; then
+      echo "$path"
+    fi
+  done
+}
+
+main() {
+  local listing
+  local sources=()
+
+  cd "$ROOT"
+  listing=$(jvm_sources)
+  mapfile -t sources <<< "$listing"
+
+  node tools/ci/linters/jvm/check-spacing.mjs --fix "${sources[@]}"
+  echo "${#sources[@]} Kotlin and Java files spaced."
+}
+
+main "$@"

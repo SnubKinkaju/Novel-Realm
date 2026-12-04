@@ -7,15 +7,17 @@
  * - N2 — the files of a role folder, and of the subject packages below it, carry the suffix of their role: `remote/api/*Api`, `remote/dto/*Dto(s)`,
  *   `repository/*Repository`, `controller/*Controller`, `exception/*Exception`.
  * - N3 — with `--role-suffixes <Suffix,...>`, a main source file ends with one of these role words after a subject that
- *   names what it is about (`NovelController`, `LibraryEntryId`); `--role-path <folder>` limits the rule to the files
- *   under that folder (`apps/api`), so one run can hold a project to it and leave another alone. A `package-info` is
- *   exempt, and tests keep Q1.
+ *   names what it is about (`NovelController`, `LibraryEntryId`); `--role-path <folder>` limits that list to the files
+ *   under that folder (`apps/api`). The pair repeats, one per project, so that one run holds each project to its own
+ *   list (`--role-suffixes <api roles> --role-path apps/api --role-suffixes <app roles> --role-path apps/mobile`): a file
+ *   is judged by the first pair whose folder holds it, and by none when no pair does. A `package-info` is exempt, and
+ *   tests keep Q1.
  * - Q1 — a test mirrors an existing source file of its package, in the main set: `FooTest` tests `Foo`, and
  *   `FooRecoveryTest` a scenario of `Foo`. A cross-cutting test that covers no single source file is named `*GateTest`.
  *
  * Usage, from the project or the repository:
  *
- *   node ../../tools/ci/linters/jvm/check-naming.mjs [--role-suffixes <Suffix,...> [--role-path <folder>]] --base <rev>
+ *   node ../../tools/ci/linters/jvm/check-naming.mjs [--role-suffixes <Suffix,...> [--role-path <folder>]]... --base <rev>
  *     [--head <rev>] [--json]
  */
 import { changeSet, listFiles, parseArgs, report, SOURCE_FILE, sourceLocation } from './change-set.mjs'
@@ -62,27 +64,40 @@ function suffixProblem(location) {
   return suffix.test(stemOf(location.name)) ? null : `${location.packagePath}/${location.name} is not named ${expected}`
 }
 
+const holds = (folder, path) => folder === null || path === folder || path.startsWith(`${folder}/`)
+
 function roleProblem(path, location, roles) {
-  if (roles.suffixes.length === 0 || location.set !== 'main' || PACKAGE_INFO.test(location.name)) return null
-  if (roles.path !== null && path !== roles.path && !path.startsWith(`${roles.path}/`)) return null
+  if (location.set !== 'main' || PACKAGE_INFO.test(location.name)) return null
+
+  const pair = roles.pairs.find(({ folder }) => holds(folder, path))
+
+  if (pair === undefined || pair.suffixes.length === 0) return null
 
   const stem = stemOf(location.name)
 
-  if (roles.suffixes.some((suffix) => stem.length > suffix.length && stem.endsWith(suffix))) return null
+  if (pair.suffixes.some((suffix) => stem.length > suffix.length && stem.endsWith(suffix))) return null
 
-  return `${location.name} ends with no role word after its subject: name it <Subject><Role>, the role one of ${roles.suffixes.join(', ')}`
+  return `${location.name} ends with no role word after its subject: name it <Subject><Role>, the role one of ${pair.suffixes.join(', ')}`
 }
 
-/** The role options, `--role-suffixes` and `--role-path`, and the other arguments. */
+/** The role pairs, each `--role-suffixes` starting one and the `--role-path` after it closing it, and the other arguments. */
 function roleOptions(argv) {
-  const roles = { suffixes: [], path: null, rest: [] }
+  const roles = { pairs: [], rest: [] }
 
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
 
-    if (flag === '--role-suffixes') roles.suffixes = argv[index + 1].split(',').filter(Boolean)
-    else if (flag === '--role-path') roles.path = argv[index + 1].replace(/\/+$/, '')
-    else {
+    if (flag === '--role-suffixes') roles.pairs.push({ suffixes: argv[index + 1].split(',').filter(Boolean), folder: null })
+    else if (flag === '--role-path') {
+      const pair = roles.pairs.at(-1)
+
+      if (pair === undefined || pair.folder !== null) {
+        console.error('usage: --role-path follows the --role-suffixes it limits, once per pair')
+        process.exit(2)
+      }
+
+      pair.folder = argv[index + 1].replace(/\/+$/, '')
+    } else {
       roles.rest.push(flag)
       continue
     }
