@@ -22,6 +22,7 @@ import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
 import com.novelrealm.client.api.UserApi
 import com.novelrealm.client.api.UserStatsApi
@@ -43,6 +44,8 @@ import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.data.release.ReleaseRepository
+import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
@@ -56,8 +59,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.io.File
 
 private const val JSON_MEDIA_TYPE = "application/json"
+private const val UPDATES_FOLDER = "updates"
 
 /**
  * The object graph of the app, built lazily by hand: the HTTP client, the APIs, the repositories and the stores.
@@ -109,6 +114,10 @@ class AppContainer(context: Context) {
             .build()
     }
 
+    // The APK of an update comes from GitHub: a client without the authentication interceptor, so that the session
+    // token never leaves for another host than the API.
+    private val downloadClient: OkHttpClient by lazy { OkHttpClient.Builder().build() }
+
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
@@ -141,6 +150,7 @@ class AppContainer(context: Context) {
     private val notificationApi: NotificationApi by lazy { retrofit.create(NotificationApi::class.java) }
     private val gifApi: GifApi by lazy { retrofit.create(GifApi::class.java) }
     private val myCommentsApi: MyCommentsApi by lazy { retrofit.create(MyCommentsApi::class.java) }
+    private val releaseApi: ReleaseApi by lazy { retrofit.create(ReleaseApi::class.java) }
 
     val authRepository: AuthRepository by lazy { AuthRepository(authApi, sessionStore) }
     val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi) }
@@ -161,6 +171,19 @@ class AppContainer(context: Context) {
     val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi) }
     val gifRepository: GifRepository by lazy { GifRepository(gifApi) }
     val myCommentRepository: MyCommentRepository by lazy { MyCommentRepository(myCommentsApi) }
+
+    // The folder matches the cache-path of res/xml/update_files.xml, which the FileProvider shares with the installer.
+    val releaseRepository: ReleaseRepository by lazy {
+        ReleaseRepository(
+            releaseApi = releaseApi,
+            downloadClient = downloadClient,
+            downloadDirectory = File(appContext.cacheDir, UPDATES_FOLDER),
+            ioDispatcher = Dispatchers.IO,
+            installedVersion = BuildConfig.VERSION_NAME,
+        )
+    }
+
+    val releaseStore: ReleaseStore by lazy { ReleaseStore(appContext) }
 
     private fun loggingLevel(): HttpLoggingInterceptor.Level =
         if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE

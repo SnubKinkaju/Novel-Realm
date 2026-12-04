@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder of the APK an update downloads (ReleaseRepository), which the FileProvider of the manifest shares with
+     the installer of Android. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

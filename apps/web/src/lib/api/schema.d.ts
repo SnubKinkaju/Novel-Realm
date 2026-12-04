@@ -898,6 +898,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/releases/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Release_latest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -1277,6 +1293,12 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "CHAPTER" | "PASSAGE";
+        LatestReleaseResponse: {
+            apkUrl: string | null;
+            minimumVersion: string | null;
+            notesUrl: string | null;
+            version: string | null;
+        };
         LibraryEntryResponse: {
             /** Format: date-time */
             addedAt: string;
@@ -1701,6 +1723,7 @@ export type HistoryEntryResponse = components['schemas']['HistoryEntryResponse']
 export type IngestionJobResponse = components['schemas']['IngestionJobResponse'];
 export type IngestionStatusResponse = components['schemas']['IngestionStatusResponse'];
 export type Kind = components['schemas']['Kind'];
+export type LatestReleaseResponse = components['schemas']['LatestReleaseResponse'];
 export type LibraryEntryResponse = components['schemas']['LibraryEntryResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
@@ -4485,6 +4508,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteAnchorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Release_latest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestReleaseResponse"];
                 };
             };
             /** @description Not authenticated */

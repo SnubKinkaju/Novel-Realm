@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Free the memory the builds hold once they are done: the Gradle and Kotlin daemons, and the emulator with --emulator"
+#USAGE flag "--emulator" help="Also stop the Android emulator"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/android.sh
+source "$ROOT/tools/tasks/_lib/android.sh"
+
+# A Gradle daemon outlives its build to make the next one faster, and holds several gigabytes meanwhile; the Kotlin
+# daemon of the app stops with it. `--stop` stops every daemon of the wrapper's Gradle version, an editor's included,
+# which starts a new one when it needs it.
+for project in apps/mobile apps/api; do
+  echo "Stopping the Gradle daemons of $project."
+  (cd "$ROOT/$project" && sh gradlew --stop --quiet)
+done
+
+if [[ ${usage_emulator:-false} == true ]]; then
+  if booted; then
+    echo "Stopping the emulator."
+    "$ADB" emu kill > /dev/null
+  else
+    echo "No emulator runs."
+  fi
+fi

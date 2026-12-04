@@ -18,6 +18,7 @@ The client with every feature, in `apps/mobile` (Kotlin, Jetpack Compose, Materi
 - **Reader.** Four reading themes, three font families, size, line height, paragraph spacing, margins, justification, full screen. Progress and scroll position are saved per chapter, and the history lists what was read. Favourite chapters and saved quotes.
 - **Discussion.** Comments at the end of a chapter, with one level of replies, mentions, emoji reactions, votes and GIFs; comments and reactions on a single paragraph, shown in the margin of the text. Notifications of replies and mentions.
 - **Appearance.** Light, dark or system theme, and six accent colours. The settings are stored with the account, so they follow the user.
+- **Updates.** When the server runs a newer release, the app offers it, downloads its APK and hands it to the installer of Android.
 
 ### The API
 
@@ -35,9 +36,10 @@ The client with every feature, in `apps/mobile` (Kotlin, Jetpack Compose, Materi
 | `/api/chapters/{chapterId}/quotes`, `/api/me/quotes`, `/api/quotes` | Saved quotes. |
 | `/api/notifications` | Notifications and their unread count. |
 | `/api/gifs` | A proxy to KLIPY, so that its key never leaves the server; off when no key is set. |
+| `/api/releases/latest` | The release of the app the server runs and the address of its APK, for the update prompt of the app; open without a session. |
 | `/api/admin/ingestion` | Admin endpoints of the ingestion. |
 
-Every route but `/api/auth/**` requires a session token; a request without one gets `401`. Uploaded images are served under `/uploads/`.
+Every route but `/api/auth/**` and `/api/releases/latest` requires a session token; a request without one gets `401`. Uploaded images are served under `/uploads/`.
 
 ### Novel ingestion
 
@@ -176,6 +178,7 @@ Every command is a mise task, written as one script under [tools/tasks/](tools/t
 | This machine | `mise dev:setup` | Set up this clone: each step is recommended, and asked for first. |
 | | `mise dev:doctor` | Tell what this machine lacks to run the stack, the app and the checks. |
 | | `mise dev:hooks` | Point git at the versioned commit hooks of this clone. |
+| | `mise dev:free` | Free the memory the builds hold once they are done: the Gradle and Kotlin daemons, and the emulator with `--emulator`. |
 | | `mise tools:test` | Run the tests of the repository tooling: Weaver checks, linters, commit checks, tasks. |
 | The checks | `mise tools:lint` | Run the diff checks of Weaver on a range of commits (`--base`, `--head`), as CI does. |
 | | `mise tools:commits` | Run the per-commit checks over every commit of a range, as CI does for a pull request. |

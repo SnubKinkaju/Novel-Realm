@@ -52,6 +52,8 @@ services:
       INGESTION_ENABLED: ${INGESTION_ENABLED:-false}
       # Optional: empty turns the GIF picker off.
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
+      # Optional: the oldest version of the app the server still serves; an older app must update first.
+      APP_MINIMUM_VERSION: ${APP_MINIMUM_VERSION:-}
       # The public address of the web client, which the welcome email links to and Google sign-in redirects to.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     volumes:
