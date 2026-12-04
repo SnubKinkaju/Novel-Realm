@@ -30,6 +30,7 @@ class PublicProfileViewModelTest {
     private val userApi = FakeUserApi().apply {
         onGetPublicProfile = { userId ->
             requestedIds += userId
+
             if (missing) throw notFound()
             READER
         }
@@ -47,6 +48,7 @@ class PublicProfileViewModelTest {
     @Test
     fun anUnknownReaderShowsTheMessageOfTheServerAndCanBeRetried() = runTest {
         missing = true
+
         val viewModel = PublicProfileViewModel(READER_ID, UserRepository(userApi))
 
         assertNull(viewModel.state.value.user)
@@ -62,5 +64,6 @@ class PublicProfileViewModelTest {
 
 private fun notFound(): HttpException {
     val body = """{"message":"Utilisateur introuvable"}""".toResponseBody("application/json".toMediaType())
+
     return HttpException(Response.error<PublicUserDto>(HTTP_NOT_FOUND, body))
 }

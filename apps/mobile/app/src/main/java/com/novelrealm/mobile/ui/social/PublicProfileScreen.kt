@@ -58,6 +58,7 @@ fun PublicProfileScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val user = state.user
+
         when {
             state.isLoading -> LoadingScreen()
 
@@ -88,9 +89,11 @@ private fun PublicProfileContent(user: PublicUserDto) {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
+
             if (!user.bio.isNullOrBlank()) {
                 ProfileBio(bio = user.bio, modifier = Modifier.padding(top = 12.dp))
             }
+
             if (!user.createdAt.isNullOrBlank()) {
                 Spacer(Modifier.height(14.dp))
                 ProfileChip(text = "Lecteur depuis le ${dateLabel(user.createdAt)}")
