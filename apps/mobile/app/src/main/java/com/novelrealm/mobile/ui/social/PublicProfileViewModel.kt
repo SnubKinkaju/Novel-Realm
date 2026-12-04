@@ -2,10 +2,10 @@ package com.novelrealm.mobile.ui.social
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.PublicUserDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.remote.dto.account.PublicUserDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.account.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,26 +18,24 @@ data class PublicProfileUiState(
     val error: String? = null,
 )
 
-/** Charge le profil public d'un lecteur (issue #45, §2) — lecture seule. */
-class PublicProfileViewModel(private val userId: Long) : ViewModel() {
+class PublicProfileViewModel(
+    private val userId: Long,
+    private val userRepository: UserRepository,
+) : ViewModel() {
 
-    private val userRepo = ServiceLocator.userRepository
-
-    private val _state = MutableStateFlow(PublicProfileUiState())
-    val state: StateFlow<PublicProfileUiState> = _state.asStateFlow()
+    private val mutableState = MutableStateFlow(PublicProfileUiState())
+    val state: StateFlow<PublicProfileUiState> = mutableState.asStateFlow()
 
     init {
         load()
     }
 
     fun load() {
-        _state.update { it.copy(isLoading = true, error = null) }
+        mutableState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            when (val result = userRepo.getPublicProfile(userId)) {
-                is ApiResult.Success ->
-                    _state.update { it.copy(isLoading = false, user = result.data) }
-                is ApiResult.Error ->
-                    _state.update { it.copy(isLoading = false, error = result.userMessage()) }
+            when (val result = userRepository.getPublicProfile(userId)) {
+                is ApiResult.Success -> mutableState.update { it.copy(isLoading = false, user = result.data) }
+                is ApiResult.Error -> mutableState.update { it.copy(isLoading = false, error = result.userMessage()) }
             }
         }
     }
