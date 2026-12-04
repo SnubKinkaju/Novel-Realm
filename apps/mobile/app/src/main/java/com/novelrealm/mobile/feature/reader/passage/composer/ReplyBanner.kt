@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.composer
+package com.novelrealm.mobile.feature.reader.passage.composer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,7 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.repository.passage.PassageRepository
+import com.novelrealm.mobile.core.data.passage.PassageRepository
 
 private const val REPLY_PREFIX = "Réponse à"
 private const val UNKNOWN_AUTHOR = "ce message"

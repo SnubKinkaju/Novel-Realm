@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.composer
+package com.novelrealm.mobile.feature.reader.passage.composer
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -24,8 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.repository.passage.PassageRepository
-import com.novelrealm.mobile.ui.reader.passage.social.PassageSocialUiState
+import com.novelrealm.mobile.core.data.passage.PassageRepository
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
 
 private const val REPLY_PLACEHOLDER = "Ta réponse…"
 private const val COMMENT_PLACEHOLDER = "Ajouter un commentaire…"
@@ -37,9 +38,9 @@ private const val PLACEHOLDER_ALPHA = 0.7f
 private const val MAX_VISIBLE_LINES = 4
 
 @Composable
-internal fun ComposerField(
-    state: PassageSocialUiState,
-    actions: PassageComposerActions,
+internal fun PassageDraftField(
+    uiState: PassageSocialUiState,
+    onAction: (PassageSocialAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -49,9 +50,9 @@ internal fun ComposerField(
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             DraftTextField(
-                draft = state.draft,
-                placeholder = if (state.replyTo != null) REPLY_PLACEHOLDER else COMMENT_PLACEHOLDER,
-                onDraftChange = actions.onDraftChange,
+                draft = uiState.draft,
+                placeholder = if (uiState.replyTo != null) REPLY_PLACEHOLDER else COMMENT_PLACEHOLDER,
+                onDraftChange = { draft -> onAction(PassageSocialAction.ChangeDraft(draft)) },
                 modifier = Modifier.weight(1f),
             )
 
@@ -59,11 +60,15 @@ internal fun ComposerField(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(end = 8.dp, bottom = 11.dp),
             ) {
-                if (state.gifAvailable && state.attachedGif == null) {
-                    ComposerIcon(Icons.Outlined.GifBox, ADD_GIF_DESCRIPTION, actions.onOpenGifPicker)
+                if (uiState.gifAvailable && uiState.attachedGif == null) {
+                    ComposerIcon(Icons.Outlined.GifBox, ADD_GIF_DESCRIPTION) {
+                        onAction(PassageSocialAction.OpenGifPicker)
+                    }
                 }
 
-                ComposerIcon(Icons.Outlined.AlternateEmail, MENTION_DESCRIPTION, actions.onInsertMention)
+                ComposerIcon(Icons.Outlined.AlternateEmail, MENTION_DESCRIPTION) {
+                    onAction(PassageSocialAction.InsertMentionTrigger)
+                }
             }
         }
     }

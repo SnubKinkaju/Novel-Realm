@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.composer
+package com.novelrealm.mobile.feature.reader.passage.composer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,11 +25,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
-import com.novelrealm.mobile.ui.mention.MentionSuggestionRow
-import com.novelrealm.mobile.ui.reader.comment.composer.AttachedGifPreview
-import com.novelrealm.mobile.ui.reader.passage.social.PassageSocialUiState
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.mention.MentionSuggestionRow
+import com.novelrealm.mobile.feature.reader.comment.composer.AttachedGifRow
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
 
 private const val UNKNOWN_INITIAL = "?"
 private const val INITIAL_BACKGROUND_ALPHA = 0.1f
@@ -42,17 +42,6 @@ private const val DISABLED_ICON_ALPHA = 0.38f
 private val AvatarSize = 34.dp
 private val SendIconSize = 20.dp
 
-data class PassageComposerActions(
-    val onDraftChange: (String) -> Unit,
-    val onToggleSpoiler: () -> Unit,
-    val onSend: () -> Unit,
-    val onCancelReply: () -> Unit,
-    val onPickMention: (UserSearchDto) -> Unit,
-    val onInsertMention: () -> Unit,
-    val onOpenGifPicker: () -> Unit,
-    val onRemoveGif: () -> Unit,
-)
-
 /**
  * The input of a passage comment, the same bubble as the composer of the end-of-chapter discussion.
  *
@@ -60,37 +49,54 @@ data class PassageComposerActions(
  * it. It appears when the field is touched, once the reader decides to write.
  */
 @Composable
-internal fun PassageComposer(
-    state: PassageSocialUiState,
-    actions: PassageComposerActions,
+internal fun PassageComposerSection(
+    uiState: PassageSocialUiState,
+    onAction: (PassageSocialAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.padding(horizontal = 16.dp)) {
-        state.attachedGif?.let { gif ->
-            AttachedGifPreview(previewUrl = gif.previewUrl.ifBlank { gif.url }, onRemove = actions.onRemoveGif)
+        uiState.attachedGif?.let { gif ->
+            AttachedGifRow(
+                previewUrl = gif.previewUrl.ifBlank { gif.url },
+                onRemove = { onAction(PassageSocialAction.RemoveGif) },
+            )
+
             Spacer(Modifier.height(8.dp))
         }
 
-        MentionSuggestionRow(suggestions = state.mentionSuggestions, onPick = actions.onPickMention)
+        MentionSuggestionRow(
+            suggestions = uiState.mentionSuggestions,
+            onPick = { user -> onAction(PassageSocialAction.PickMention(user)) },
+        )
 
-        state.replyTo?.let { target -> ReplyBanner(pseudo = target.pseudo, onCancel = actions.onCancelReply) }
+        uiState.replyTo?.let { target ->
+            ReplyBanner(pseudo = target.pseudo, onCancel = { onAction(PassageSocialAction.CancelReply) })
+        }
 
         // The spoiler chip appears once the reader writes: it is while writing that one notices saying too much.
-        if (state.draft.isNotEmpty()) {
-            SpoilerRow(draftLength = state.draft.length, spoiler = state.spoiler, onToggle = actions.onToggleSpoiler)
+        if (uiState.draft.isNotEmpty()) {
+            SpoilerRow(
+                draftLength = uiState.draft.length,
+                spoiler = uiState.spoiler,
+                onToggle = { onAction(PassageSocialAction.ToggleSpoiler) },
+            )
         }
 
         Row(verticalAlignment = Alignment.Bottom) {
             ComposerAvatar(
-                avatarUrl = state.myAvatarUrl,
-                pseudo = state.myPseudo,
+                avatarUrl = uiState.myAvatarUrl,
+                pseudo = uiState.myPseudo,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
 
             Spacer(Modifier.width(10.dp))
-            ComposerField(state = state, actions = actions, modifier = Modifier.weight(1f))
+            PassageDraftField(uiState = uiState, onAction = onAction, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
-            SendButton(enabled = state.canSend, sending = state.isSending, onClick = actions.onSend)
+            SendButton(
+                enabled = uiState.canSend,
+                sending = uiState.isSending,
+                onClick = { onAction(PassageSocialAction.Send) },
+            )
         }
     }
 }
