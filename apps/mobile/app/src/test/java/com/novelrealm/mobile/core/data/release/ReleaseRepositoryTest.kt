@@ -2,7 +2,8 @@ package com.novelrealm.mobile.core.data.release
 
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.ServerStub
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -47,11 +48,11 @@ class ReleaseRepositoryTest {
         assertEquals(emptyList<String>(), directory.list()?.toList())
     }
 
-    private fun repository(server: Interceptor, directory: java.io.File) = ReleaseRepository(
+    private fun TestScope.repository(server: Interceptor, directory: java.io.File) = ReleaseRepository(
         releaseApi = FakeReleaseApi(),
         downloadClient = OkHttpClient.Builder().addInterceptor(server).build(),
         downloadDirectory = directory,
-        ioDispatcher = Dispatchers.IO,
+        ioDispatcher = StandardTestDispatcher(testScheduler),
         installedVersion = "1.3.0",
     )
 }

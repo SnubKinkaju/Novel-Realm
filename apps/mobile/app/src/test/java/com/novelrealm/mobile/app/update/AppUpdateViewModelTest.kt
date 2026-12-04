@@ -8,7 +8,6 @@ import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ServerStub
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -59,7 +58,7 @@ class AppUpdateViewModelTest {
             releaseApi = releaseApi,
             downloadClient = OkHttpClient.Builder().addInterceptor(ServerStub("apk bytes")).build(),
             downloadDirectory = folder.root.resolve("updates"),
-            ioDispatcher = Dispatchers.IO,
+            ioDispatcher = mainDispatcherRule.dispatcher,
             installedVersion = installedVersion,
         ),
         releaseStore = ReleaseStore(preferences),
