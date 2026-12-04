@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Print the version of the next release, from the Conventional Commits since the last tag"
+#USAGE flag "--bump <bump>" default="auto" help="auto, patch, minor or major: auto reads the commits (feat: minor, a breaking change: major)"
+#USAGE flag "--notes <file>" help="Write the notes of the release there, in Markdown"
+# The rules of the version and the notes are in tools/tasks/_lib/release.mjs. The Release workflow calls this task.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+main() {
+  local arguments=(--bump "${usage_bump:-auto}")
+
+  if [[ -n ${usage_notes:-} ]]; then
+    arguments+=(--notes "$usage_notes")
+  fi
+
+  cd "$ROOT"
+  node tools/tasks/_lib/release.mjs "${arguments[@]}"
+}
+
+main "$@"

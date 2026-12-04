@@ -7,6 +7,6 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 cd "$ROOT"
 
 # Every linter of tools/ci/linters/ has its tests in its test/ folder: a new linter is tested without editing this task.
-node --test tools/weaver/test/*.test.mjs tools/ci/linters/*/test/*.test.mjs
+node --test tools/weaver/test/*.test.mjs tools/ci/linters/*/test/*.test.mjs tools/tasks/_test/*.test.mjs
 bash tools/ci/commits/test/run.sh
 bats tools/tasks/_test
