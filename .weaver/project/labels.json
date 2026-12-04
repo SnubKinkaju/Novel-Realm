@@ -16,7 +16,7 @@
   "area": {
     "api": "Spring Boot API and its services",
     "mobile": "Android app (Kotlin, Jetpack Compose)",
-    "web": "React web client, being retired",
+    "web": "React web client",
     "database": "Schema, migrations, SQL",
     "ingestion": "Source adapters and the scheduled sync of novels and chapters",
     "infra": "Docker Compose, Cloudflare tunnel, mise tasks",

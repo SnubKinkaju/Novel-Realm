@@ -22,12 +22,20 @@
       "apps/api/src/main/java/com/novelrealm/module/**/*Repository.java",
       "apps/api/src/main/java/com/novelrealm/module/ingestion/**",
       "apps/api/src/main/resources/**",
-      "apps/mobile/app/src/main/java/com/novelrealm/mobile/data/**",
       "apps/mobile/app/src/main/java/com/novelrealm/mobile/di/**",
       "apps/mobile/app/src/main/AndroidManifest.xml",
       "apps/mobile/app/proguard-rules.pro",
       "tools/ci/**",
-      "tools/weaver/**"
+      "tools/weaver/**",
+      "apps/web/src/lib/api/**",
+      "apps/web/src/lib/queries/**",
+      "apps/web/src/modules/session/**",
+      "apps/web/src/modules/login/**",
+      "apps/web/src/app/router/**",
+      "apps/web/**/*.mutations.ts",
+      "apps/web/nginx.conf",
+      "apps/mobile/app/src/main/java/com/novelrealm/mobile/core/data/**",
+      "apps/mobile/app/src/main/java/com/novelrealm/mobile/core/network/**"
     ],
     "lines": 200
   },

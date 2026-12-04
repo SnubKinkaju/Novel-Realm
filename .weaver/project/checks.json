@@ -21,7 +21,8 @@
       "apps/mobile/gradle.properties",
       "apps/mobile/app/src/**/res/**",
       "apps/mobile/app/src/**/AndroidManifest.xml",
-      "apps/mobile/app/proguard-rules.pro"
+      "apps/mobile/app/proguard-rules.pro",
+      "apps/api/openapi.json"
     ],
     "reads": "findings",
     "timeoutSeconds": 1500,
@@ -45,11 +46,13 @@
       ":app:detekt"
     ],
     "cwd": "apps/mobile",
+    "after": "mobile-gradle",
     "when": [
       "apps/mobile/**/*.kt",
       "apps/mobile/**/*.kts",
       "apps/mobile/gradle/libs.versions.toml",
-      "apps/mobile/config/detekt/**"
+      "apps/mobile/config/detekt/**",
+      "apps/api/openapi.json"
     ],
     "reads": "findings",
     "timeoutSeconds": 600,
@@ -90,6 +93,64 @@
       }
     }
   },
+  "api-contract": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/gradle.mjs",
+      "--rule",
+      "api-contract-current",
+      "--missing",
+      "api-contract-toolchain-flagged",
+      "--",
+      "test",
+      "--tests",
+      "com.novelrealm.OpenApiContractGateTest"
+    ],
+    "cwd": "apps/api",
+    "after": "api-gradle",
+    "when": [
+      "apps/api/src/main/**",
+      "apps/api/build.gradle",
+      "apps/api/openapi.json"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 900,
+    "rules": {
+      "api-contract-current": "The committed `apps/api/openapi.json` is the OpenAPI description the controllers produce (`OpenApiContractGateTest`): every route of a controller is described, each operationId is a unique `<Tag>_<method>`, and a change of the API regenerates the file in the same change (`mise api:openapi`).",
+      "api-contract-toolchain-flagged": {
+        "statement": "When this machine has no JDK, the contract of the API was not checked: the owner is told.",
+        "level": "human"
+      }
+    }
+  },
+  "api-breaking": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/openapi-breaking.mjs",
+      "--rule",
+      "api-breaking-changes-flagged",
+      "--missing",
+      "api-breaking-tool-flagged",
+      "--spec",
+      "apps/api/openapi.json"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/api/openapi.json"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 120,
+    "rules": {
+      "api-breaking-changes-flagged": {
+        "statement": "A breaking change of the API contract, as oasdiff `breaking` reports it at level ERR (a path, an operation, a parameter, a response property or an enum value removed, a request field made required, a response enum widened), is listed for the owner: installed apps cannot be forced to update, so the owner decides whether it ships. `mise api:breaking` shows the same list by hand.",
+        "level": "human"
+      },
+      "api-breaking-tool-flagged": {
+        "statement": "When oasdiff is not installed (`mise install`), the contract was not compared with its base: the owner is told.",
+        "level": "human"
+      }
+    }
+  },
   "mobile-folders": {
     "warn": [
       "node",
@@ -102,6 +163,7 @@
       "A12=layers-hold-what-they-name",
       "A14=six-files-per-folder",
       "A15=files-or-folders-not-both",
+      "A16=no-layer-folder",
       "N7=no-bucket-folder",
       "--",
       "node",
@@ -109,13 +171,23 @@
       "--root-package",
       "com/novelrealm/mobile",
       "--layers",
-      "data,di,ui",
+      "app,core,di,feature",
       "--entries",
       "MainActivity.kt,NovelRealmApp.kt",
       "--forbid",
-      "ui:retrofit2,okhttp3,com.novelrealm.mobile.data.remote.api",
+      "feature:retrofit2,okhttp3,com.novelrealm.client.api,com.novelrealm.client.infrastructure,com.novelrealm.mobile.app",
       "--forbid",
-      "data:androidx.compose,com.novelrealm.mobile.ui"
+      "app:retrofit2,okhttp3,com.novelrealm.client.api,com.novelrealm.client.infrastructure",
+      "--forbid",
+      "core:com.novelrealm.mobile.feature,com.novelrealm.mobile.app,com.novelrealm.mobile.di",
+      "--forbid",
+      "di:androidx.compose,com.novelrealm.mobile.feature,com.novelrealm.mobile.app",
+      "--max-files",
+      "6",
+      "--forbid-names",
+      "feature:ui,data,domain,model,models,presentation,viewmodel,screen,screens,component,components,state,navigation,api,dto,repository,remote,local,impl,internal",
+      "--forbid-names",
+      "core:domain,model,models,presentation,viewmodel,screen,screens,component,components,state,api,dto,repository,remote,local,impl,internal"
     ],
     "judge": [
       "node",
@@ -124,6 +196,7 @@
       "A12=layers-hold-what-they-name",
       "A14=six-files-per-folder",
       "A15=files-or-folders-not-both",
+      "A16=no-layer-folder",
       "N7=no-bucket-folder",
       "--",
       "node",
@@ -131,13 +204,23 @@
       "--root-package",
       "com/novelrealm/mobile",
       "--layers",
-      "data,di,ui",
+      "app,core,di,feature",
       "--entries",
       "MainActivity.kt,NovelRealmApp.kt",
       "--forbid",
-      "ui:retrofit2,okhttp3,com.novelrealm.mobile.data.remote.api",
+      "feature:retrofit2,okhttp3,com.novelrealm.client.api,com.novelrealm.client.infrastructure,com.novelrealm.mobile.app",
       "--forbid",
-      "data:androidx.compose,com.novelrealm.mobile.ui"
+      "app:retrofit2,okhttp3,com.novelrealm.client.api,com.novelrealm.client.infrastructure",
+      "--forbid",
+      "core:com.novelrealm.mobile.feature,com.novelrealm.mobile.app,com.novelrealm.mobile.di",
+      "--forbid",
+      "di:androidx.compose,com.novelrealm.mobile.feature,com.novelrealm.mobile.app",
+      "--max-files",
+      "6",
+      "--forbid-names",
+      "feature:ui,data,domain,model,models,presentation,viewmodel,screen,screens,component,components,state,navigation,api,dto,repository,remote,local,impl,internal",
+      "--forbid-names",
+      "core:domain,model,models,presentation,viewmodel,screen,screens,component,components,state,api,dto,repository,remote,local,impl,internal"
     ],
     "cwd": "apps/mobile",
     "when": [
@@ -146,10 +229,11 @@
     "reads": "findings",
     "timeoutSeconds": 300,
     "rules": {
-      "closed-layer-list": "The layers under `com.novelrealm.mobile` are a closed list: `data`, `di` and `ui`. The files at its root are the entry points the manifest names, `MainActivity.kt` and `NovelRealmApp.kt`. Adding a layer is the owner's decision.",
-      "layers-hold-what-they-name": "Each layer holds what its name says: `ui/` reads data through the repositories and never imports Retrofit, OkHttp or the API interfaces of `data/remote/api`; `data/` holds no Compose and never imports `ui/`.",
+      "closed-layer-list": "The layers under `com.novelrealm.mobile` are a closed list: `app`, the shell (the root, the NavHosts, the tab bar); `feature`, one package per product capability; `core`, what several features share, in the concerns `network`, `data`, `designsystem` and `ui`; and `di`, the container. The files at its root are the entry points the manifest names, `MainActivity.kt` and `NovelRealmApp.kt`. Adding a layer is the owner's decision.",
+      "layers-hold-what-they-name": "Each layer holds what its name says, and imports only what lies below it: `feature/` never imports Retrofit, OkHttp, the generated APIs (`com.novelrealm.client.api`, `.infrastructure`) or the shell `app/`; `app/` never imports Retrofit, OkHttp or the generated APIs; `core/` never imports `feature/`, `app/` or `di/`; `di/` holds no Compose and never imports `feature/` or `app/`.",
       "six-files-per-folder": "A package holds at most six source files. Past that, its files group into subject packages. A long list of subpackages is fine.",
       "files-or-folders-not-both": "A package holds source files or subpackages, not both.",
+      "no-layer-folder": "No layer folder: no package under `feature/` is named `ui`, `data`, `domain`, `model(s)`, `presentation`, `viewmodel`, `screen(s)`, `component(s)`, `state`, `navigation`, `api`, `dto`, `repository`, `remote`, `local`, `impl` or `internal`, and none under `core/` takes these names but `data` and `ui`, the names of two of its concerns. A package that grows splits by subject (`novel/chapters`, `reader/passage`), never by layer.",
       "no-bucket-folder": "No bucket package: `util`, `utils`, `helper`, `helpers`, `common`, `misc` or `shared` name no subject."
     }
   },
@@ -299,6 +383,32 @@
       "no-comment-banners": "No decorative comment or section separator. A file that needs sections is split."
     }
   },
+  "jvm-spacing": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "B1=jvm-steps-apart",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-spacing.mjs"
+    ],
+    "repair": [
+      "node",
+      "tools/ci/linters/jvm/check-spacing.mjs",
+      "--fix",
+      "{files}"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/**/*.kt",
+      "apps/**/*.java"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "jvm-steps-apart": "A blank line separates two steps of the Kotlin and Java code: after a block, before a step that opens a block or leaves (if, for, while, when or switch, try, return, throw), before a Kotlin function and a group of val or var, and between the package, the imports and the code. The end of a task adds the missing ones the task brought (check-spacing.mjs --fix), so an agent has no spacing to do."
+    }
+  },
   "jvm-english": {
     "judge": [
       "node",
@@ -368,6 +478,594 @@
     "timeoutSeconds": 300,
     "rules": {}
   },
+  "shell": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "SC=shell-shellcheck-clean",
+      "F1=shell-formatted",
+      "S1=shell-header-comment",
+      "review:S1=shell-header-comment-listed",
+      "S2=shell-main-function",
+      "review:S2=shell-main-function-listed",
+      "S3=shell-short-functions",
+      "S4=shell-blank-line-after-blocks",
+      "S5=shell-one-command-per-line",
+      "S6=shell-line-length",
+      "S7=shell-strict-mode",
+      "review:S7=shell-strict-mode-listed",
+      "S8=shell-no-comment-banners",
+      "S9=shell-naming",
+      "review:S10=shell-locals-reviewed",
+      "S11=shell-short-paragraphs",
+      "S12=shell-own-variables",
+      "review:T0=shell-tools-flagged",
+      "--",
+      "node",
+      "tools/ci/linters/shell/check-shell.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "**/*.sh",
+      "**/*.bash",
+      "**/*.bats",
+      "tools/tasks/**",
+      "tools/ci/commits/git-hooks/**",
+      ".github/scripts/**",
+      ".shellcheckrc",
+      ".editorconfig"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 120,
+    "rules": {
+      "shell-shellcheck-clean": "ShellCheck, with the optional checks `.shellcheckrc` enables, reports nothing on the lines a change adds to a shell script: every expansion quoted, braces only where an expansion needs them, `[[ ]]` with `==` and `(( ))` for arithmetic, a `*)` branch in every `case`, no failure masked by `local x=$(cmd)` or by a pipeline into `grep -q`.",
+      "shell-formatted": "A changed shell script is as shfmt formats it with the options of `.editorconfig`: two spaces, indented `case` items, `&&`, `||` and `|` starting the continuation line, a space after redirections (`mise format:shell`).",
+      "shell-header-comment": "A new script starts with what it does: a `#MISE description` for a task, a comment right after the shebang for a script, the first line for a library.",
+      "shell-header-comment-listed": {
+        "statement": "A modified script without a header comment is listed for the owner.",
+        "level": "human"
+      },
+      "shell-main-function": "A new script that defines functions defines `main` and its last line is `main \"$@\"`: the steps read top-down in `main`, and no command hides between the functions. A bats test file is exempt.",
+      "shell-main-function-listed": {
+        "statement": "A modified script with functions and no `main` is listed for the owner.",
+        "level": "human"
+      },
+      "shell-short-functions": "A shell function has at most 40 lines, braces included.",
+      "shell-blank-line-after-blocks": "A blank line follows each `fi`, `done`, `esac` and `}` that closes a block, unless another closer, `else`, `elif` or `;;` follows, and a blank line precedes each function and its comment.",
+      "shell-one-command-per-line": "One command per line: no `a; b`. `; then` and `; do` stay on the line of their `if`, `for` or `while`.",
+      "shell-line-length": "A line of a shell script has at most 120 columns, the `#MISE` and `#USAGE` lines and the lines holding a URL excepted.",
+      "shell-strict-mode": "A new script's first command is `set -euo pipefail`, or `set -uo pipefail` with a comment on the same line saying why errexit is off; a library has no shebang and is not executable. A bats test file is exempt: bats provides both.",
+      "shell-strict-mode-listed": {
+        "statement": "A modified script without strict mode, or an executable library, is listed for the owner.",
+        "level": "human"
+      },
+      "shell-no-comment-banners": "No comment banner (`# ----`, `# ====`): a blank line and a plain comment separate the parts of a script.",
+      "shell-naming": "Functions and variables are lower_snake_case; UPPER_SNAKE_CASE names a constant declared `readonly` or an exported or environment variable.",
+      "shell-locals-reviewed": {
+        "statement": "A variable a function sets without `local` is listed: the reviewer checks it is a global on purpose, declared at the top of the script.",
+        "level": "human"
+      },
+      "shell-short-paragraphs": "No more than 15 lines of code follow each other without a blank line; comment lines and embedded programs do not count.",
+      "shell-own-variables": "A script reads only the lowercase variables it sets itself, besides the flags mise passes (`usage_*`) and the variables of a bats `run`: a value a sourced library provides is a readonly UPPER_SNAKE_CASE constant, so the reader knows where it comes from.",
+      "shell-tools-flagged": {
+        "statement": "When ShellCheck or shfmt is not installed, the scripts were not checked by it: the owner is told.",
+        "level": "human"
+      }
+    }
+  },
+  "web-format": {
+    "judge": [
+      "node_modules/.bin/prettier",
+      "--check",
+      "--ignore-unknown",
+      "{files}"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/**"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 120,
+    "repair": [
+      "node_modules/.bin/prettier",
+      "--write",
+      "--ignore-unknown",
+      "{files}"
+    ],
+    "rules": {
+      "web-prettier-formats": "Prettier decides the formatting of the web client (`.prettierrc`): no semicolons, single quotes, 140 columns, trailing commas. The end of a task formats the files of `apps/web` the task changed, so an agent has no formatting to do."
+    }
+  },
+  "web-types": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/whole-project.mjs",
+      "--each",
+      "app,test,node",
+      "--",
+      "node_modules/.bin/tsc",
+      "-p",
+      "tsconfig.{each}.json",
+      "--noEmit",
+      "--incremental",
+      "--tsBuildInfoFile",
+      "{scratch}/{each}.tsbuildinfo",
+      "--pretty",
+      "false"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/**/*.ts",
+      "apps/web/**/*.tsx",
+      "apps/web/**/*.json"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "web-strict-typescript": "`strict`, `erasableSyntaxOnly` (no enums, namespaces or parameter properties), `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedSideEffectImports` and `verbatimModuleSyntax`, in `tsconfig.app.json`, `tsconfig.test.json` and `tsconfig.node.json`; `paths` without `baseUrl`, which TypeScript 6 deprecates.",
+      "web-strict-typescript-flags": "`noImplicitOverride`, `noImplicitReturns` and `noUncheckedIndexedAccess` are on: an indexed read is `T | undefined` until checked.",
+      "web-exact-optional-properties": "`exactOptionalPropertyTypes` is on: forwarded optional props are declared `?: T | undefined`, and objects passed to library options use conditional spreads."
+    }
+  },
+  "web-lint": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/web-lint.mjs",
+      "{files}"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/whole-project.mjs",
+      "--",
+      "node_modules/.bin/eslint",
+      ".",
+      "--max-warnings",
+      "0"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/**/*.ts",
+      "apps/web/**/*.tsx",
+      "apps/web/eslint/**",
+      "apps/web/eslint.config.js"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "repair": [
+      "node_modules/.bin/eslint",
+      "--fix",
+      "{files}"
+    ],
+    "rules": {
+      "web-suppressions-name-their-rule": "A suppression comment (`eslint-disable`, `ast-grep-ignore`) names the rule it disables and gives a reason after `--`. A blanket suppression without a rule name is rejected.",
+      "web-no-any": "No `any`, explicit or propagated from an untyped value.",
+      "web-no-non-null-assertion": "No non-null assertion `!`.",
+      "web-no-object-literal-assertion": "No type assertion on an object literal.",
+      "web-strict-boolean-conditions": "Conditions are strictly boolean: no `if (name)` or `{count && <List />}` on strings and numbers.",
+      "web-exhaustive-switch": "A `switch` over a union is exhaustive.",
+      "web-no-floating-promises": "No floating or misused promises.",
+      "web-stylistic-type-checked": "`stylisticTypeChecked` runs on top of `strictTypeChecked`, with `projectService`, without `non-nullable-type-assertion-style`, whose fix produces the `!` that `web-no-non-null-assertion` forbids.",
+      "web-no-cross-domain-imports": "A feature or page never imports another domain's feature tree. The domains are the business modules of the API (`DOMAINS` in `eslint.config.js`): `account`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `activity`, `notification`, `ingestion`.",
+      "web-shared-layers-import-no-feature": "Shared layers never import features: `app`, `components`, `hooks`, `lib` and `modules`, through the `@/` alias or a relative path.",
+      "web-modules-imported-by-their-entry": "Code outside a module that has an entry point (`index-location`) imports it only through that `index.ts`, by its `@/` alias, never a file inside it nor by a relative path. Internal modules use relative imports.",
+      "web-no-default-export": "No default export. Pages export `Component` from their lazy route module; the tool configs (`*.config.ts`) are exempt.",
+      "web-module-boundaries": "A module, under `src/modules/<subject>/`, is a subject no domain owns that reads data or holds state which several domains or the shell need, or which serves a page outside every domain: `session` (the current user, sign-out, the `admin` flag), `login` (the login and register pages), `preferences` (accent, theme, reader settings). It is shaped like a feature and opened through its `index.ts`. Everything may import it; it never imports a feature, and `components/`, `hooks/` and `lib/` never import it.",
+      "web-app-imported-by-main-only": "`app/` assembles the other layers, so nothing outside it imports it but `main.tsx`. What another layer needs from it, such as the route paths in `lib/routing/`, lives in a lower layer or a module, or comes in as a prop.",
+      "web-layers-read-what-they-name": "`components/` and `hooks/` read no data: no value import from TanStack Query, `@/lib/queries` or the transport `@/lib/api` (its error classes apart). `lib/` imports no value from React. Types cross every layer.",
+      "web-query-keys-beside-fetchers": "A query key is declared in a `*.queries.ts` beside its fetcher, never at a call site; the TanStack Query lint rules apply.",
+      "web-url-state-through-nuqs": "URL state goes through nuqs, never `useSearchParams`.",
+      "web-no-handwritten-try-catch": "Pages, features and modules do not hand-write `try/catch`. A justified local surface uses a suppression with a reason.",
+      "web-only-errors-thrown": "Only `Error` subclasses are thrown, except `Response` for router redirects in `src/app`.",
+      "web-dedicated-error-classes": "A new error case gets a dedicated `Error` subclass instead of `throw new Error(...)`. A check for a state that cannot happen, such as a missing root element or provider, throws the single shared `InvariantError`.",
+      "web-rethrow-keeps-cause": "An error rethrown from a `catch` passes the original error as `cause`; the local rule `preserve-cause` covers the subclasses of the web client, which `preserve-caught-error` does not.",
+      "web-dates-through-lib-dates": "No browser-locale date formatter. Dates are parsed and rendered through `@/lib/dates`.",
+      "web-function-length": "A function has at most 50 lines, excluding blank lines and comments. A React component (a capitalized function that returns JSX) is exempt: its markup is not logic, and `web-max-statements`, `web-sonarjs-recommended` and `web-declaration-runs` still bound it. Hooks, helpers and handlers keep the limit.",
+      "web-max-statements": "A function has at most 15 statements. `web-function-length` and `web-max-statements` are off under `__tests__/`, where a `describe` body counts as one function.",
+      "web-max-file-lines": "A file has at most 300 lines.",
+      "web-max-nesting-depth": "Nesting depth is at most 3.",
+      "web-max-parameters": "A function takes at most 4 parameters. Beyond that, it takes an object.",
+      "web-sonarjs-recommended": "The SonarJS recommended set runs in lint, minus the duplicates of rules already active and the rules written for AWS CDK, for libraries no package here depends on or for the code of a Node server, with cognitive complexity at most 12. A report is fixed, not silenced.",
+      "web-padding-lines": "A blank line follows a run of declarations and a block, and precedes a `return`. The rule fixes itself.",
+      "web-declaration-runs": "No more than 5 declarations in a row without a blank line. The usual answer is to extract what they compute, not to insert a blank line in the middle.",
+      "web-class-member-spacing": "Class members are separated by a blank line, except after a single-line member.",
+      "web-braces-on-multi-line": "A multi-line branch carries braces; a one-line early return does not.",
+      "web-one-idea-per-line": "One idea per line: one binding per declaration, no nested ternary, no ternary used as a statement, no assignment inside a condition.",
+      "web-return-early": "Return early: no `else` after a `return`.",
+      "web-no-param-reassign": "No parameter reassignment.",
+      "web-no-console": "No `console`.",
+      "web-identifier-case": "PascalCase for types, interfaces and components; camelCase for functions and variables; UPPER_CASE for module constants such as `LIVE_POLL_MS`. No `I` prefix on interfaces.",
+      "web-no-vague-names": "Vague identifiers are banned: `info`, `manager`, `tmp`, `temp`, `obj`, `val`, `stuff`, `thing`, `foo`. `data` stays allowed because TanStack Query returns it.",
+      "web-full-word-names": "Names are full words: `resolveEnvironment`, not `resEnv`. No single-letter name but `_`.",
+      "web-no-commented-out-code": "No commented-out code (`sonarjs/no-commented-code`); it misses one-line comments, which `comments-explain-difficulty` then covers.",
+      "web-no-todo-comments": "No `TODO`, `FIXME`, `HACK` or `XXX` in code. Deferred work becomes a flag.",
+      "web-rules-of-hooks": "The rules of hooks and the other rules of `eslint-plugin-react-hooks`.",
+      "web-components-only-exports": "Component modules export only components, for fast refresh; the shadcn primitives, which co-export their `*Variants`, are exempt.",
+      "web-accessibility": "The strict jsx-a11y accessibility rules apply.",
+      "web-no-index-key": "No array index as `key` (placeholder lists that ignore their item are exempt).",
+      "web-no-focused-or-empty-tests": "No `.only`, `.skip` or `.todo`. Each test has at least one `expect`, never inside a condition.",
+      "web-tests-query-by-role": "Tests query through `screen` by role or label, never through direct DOM access, and use `userEvent` rather than `fireEvent`."
+    }
+  },
+  "web-lint-rules": {
+    "judge": [
+      "npm",
+      "run",
+      "--silent",
+      "lint:rules"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/eslint/**",
+      "apps/web/eslint.config.js",
+      "apps/web/ast-grep/**"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-lint-rules-tested": "The local ESLint rules (`eslint/test/`) and the ast-grep rules (`ast-grep/rule-tests/`) pass their tests, and every path `eslint.config.js` names still matches a file."
+    }
+  },
+  "web-unused": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/whole-project.mjs",
+      "--",
+      "node_modules/.bin/knip",
+      "--no-progress"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**",
+      "apps/web/scripts/**",
+      "apps/web/package.json",
+      "apps/web/knip.jsonc"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "web-no-unused-code": "No unused file, export or dependency in the web client. An export without a consumer carries `@public` and a reason."
+    }
+  },
+  "web-cycles": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/whole-project.mjs",
+      "--",
+      "node_modules/.bin/depcruise",
+      "src",
+      "--config",
+      ".dependency-cruiser.cjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**/*.ts",
+      "apps/web/src/**/*.tsx"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "web-no-import-cycle": "No circular import in the web client."
+    }
+  },
+  "web-tests": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/web-tests.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/**/*.ts",
+      "apps/web/**/*.tsx"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "web-related-tests-pass": "The tests of the web client related to the changed code pass, all of them when the change deletes code."
+    }
+  },
+  "web-coverage": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/web-coverage.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**/*.ts",
+      "apps/web/src/**/*.tsx"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 60,
+    "after": "web-tests",
+    "rules": {
+      "web-changed-lines-covered": "Changed lines and branches of the web client are at least 80% covered, within the coverage scope of `vitest.config.ts`."
+    }
+  },
+  "web-api-types": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/whole-project.mjs",
+      "--",
+      "node",
+      "scripts/generate-api-types.mjs",
+      "--check"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/api/openapi.json",
+      "apps/web/src/lib/api/schema.d.ts",
+      "apps/web/scripts/generate-api-types.mjs"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 300,
+    "repair": [
+      "node",
+      "scripts/generate-api-types.mjs"
+    ],
+    "rules": {
+      "web-api-types-current": "The generated API types `src/lib/api/schema.d.ts` match the contract `apps/api/openapi.json`: `npm run api:check` passes. The API's gate test owns the staleness of the contract itself."
+    }
+  },
+  "web-build": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/web-build.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/index.html",
+      "apps/web/vite.config.ts",
+      "apps/web/package.json",
+      "apps/web/package-lock.json",
+      "apps/web/bundle-budget.json"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "bundle-within-budget": "The initial, largest-chunk and total bundle sizes of the web client stay within `bundle-budget.json`: crossing a budget fails.",
+      "bundle-growth-flagged": {
+        "statement": "When a bundle budget was already exceeded before the change, further growth does not block: it is listed for the owner.",
+        "level": "human"
+      },
+      "web-builds": "The web client builds (`vite build`), and the check of its bundle runs to its end."
+    }
+  },
+  "web-ast-grep": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/as-unit.mjs",
+      "--",
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-ast-grep.mjs"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-ast-grep.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/ast-grep/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "class-shape": "A class is either an Error subclass or holds private state (#field or private member). Write a function, hook or component instead.",
+      "helpers-first": "Reading order puts private helpers first and exported declarations after them.",
+      "index-location": "An index.ts exists only at a feature or module root, or in a shared module listed in the rule (none yet; adding one is the owner's decision).",
+      "mutation-retry-optimistic": {
+        "statement": "A mutation with automatic retry or an optimistic update (onMutate) is listed for the owner, with the concrete need it answers.",
+        "level": "human"
+      },
+      "no-boolean-flag-parameter": "A boolean flag parameter that selects a branch means the function does two things. Split it, or pass a named variant.",
+      "no-dangerous-html": "No raw HTML injection (`dangerouslySetInnerHTML`, `innerHTML`): chapter content is rendered as React elements from the paragraphs the API returns.",
+      "no-decorative-comment": "No decorative comment or section separator. A file that needs sections is split.",
+      "no-export-star": "`export *` hides what a module exposes. Name each export.",
+      "no-forwarding": "A re-export is allowed only in a module entry index.ts (see index-location). Import from the defining module instead.",
+      "no-nested-component": "A component defined inside another component (or a hook) gets a new identity on every render and resets its state. Move it to module level and pass what it needs as props.",
+      "no-raw-color": "Styling uses the semantic design tokens of `src/styles/index.css` (`bg-primary`, `text-muted-foreground`, `bg-surface-2`, `text-gold`, `bg-destructive`). No raw color, arbitrary color value or default Tailwind palette class.",
+      "poll-constant": "Polling uses LIVE_POLL_MS or SLOW_POLL_MS from @/lib/config/polling.constants, never a numeric refetchInterval."
+    }
+  },
+  "web-naming": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/as-unit.mjs",
+      "--created",
+      "--",
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "N1=web-kebab-case-file-names",
+      "N2=web-file-suffix-table",
+      "Q1=web-unit-test-mirrors-source",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-naming.mjs"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "N1=web-kebab-case-file-names",
+      "N2=web-file-suffix-table",
+      "Q1=web-unit-test-mirrors-source",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-naming.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-kebab-case-file-names": "File and folder names of the web client are kebab-case (`novel-hero.tsx`, `use-novel.queries.ts`).",
+      "web-file-suffix-table": "Feature, module and component files follow the suffix table: `hooks/use-*.ts`, `*.queries.ts` or `*.mutations.ts`; `lib/*.helpers.ts`, `*.mappers.ts`, `*.formatters.ts`, `*.schema.ts` or `*.service.ts`; `types/*.types.ts`; `constants/*.constants.ts`; `state/*.context.ts`, `*.provider.tsx` or `*.storage.ts`. A route module is a `pages/**/*.page.tsx`.",
+      "web-unit-test-mirrors-source": "A unit test lives under `__tests__/unit/` at the path that mirrors an existing source file. A cross-cutting test that covers no single source file uses the `*.gate.test.ts` suffix."
+    }
+  },
+  "web-folders": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/as-unit.mjs",
+      "--created",
+      "--",
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A4=web-index-only-as-module-entry",
+      "A11=web-closed-layer-list",
+      "A12=web-layers-hold-what-they-name",
+      "N7=web-no-bucket-folder",
+      "A14=web-six-files-per-folder",
+      "A15=web-files-or-folders-not-both",
+      "A17=web-one-name-per-folder-kind",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-folders.mjs"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A4=web-index-only-as-module-entry",
+      "A11=web-closed-layer-list",
+      "A12=web-layers-hold-what-they-name",
+      "N7=web-no-bucket-folder",
+      "A14=web-six-files-per-folder",
+      "A15=web-files-or-folders-not-both",
+      "A17=web-one-name-per-folder-kind",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-folders.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-index-only-as-module-entry": "An `index.ts` exists only as the single public entry of a module with internal parts: a feature root, a module root under `src/modules/`, or a shared module listed in `eslint/gates.js` and the ast-grep rules (none yet; adding one is the owner's decision). It holds named exports only, only what has consumers, and has no side effect at load.",
+      "web-closed-layer-list": "The layers under `src/` are a closed list: `app`, `pages`, `features`, `modules`, `components`, `hooks` and `lib`, plus `assets` and `styles`, which follow their tool's layout. The one file at the root of `src/` is `main.tsx`, the entry `index.html` loads. Adding a layer is the owner's decision.",
+      "web-layers-hold-what-they-name": "`pages/` holds route modules only (`*.page.tsx`), and `lib/` holds no `.tsx`.",
+      "web-six-files-per-folder": "A folder holds at most six source files besides its `index.ts`. Past that, its files group into subject folders. The shadcn primitives of `components/primitives/` follow the layout of the shadcn CLI and are exempt.",
+      "web-files-or-folders-not-both": "A folder holds source files or subfolders, not both. The one file beside subfolders is the module's `index.ts`.",
+      "web-one-name-per-folder-kind": "Each kind of folder has one name, everywhere but `lib/`: `ui/` for components and `state/` for contexts, providers and storage, never `components/`, `contexts/`, `providers/` or `storage/`, nor their singular forms. Inside a feature, a module or a component, the kinds are a closed list (`ui`, `hooks`, `lib`, `types`, `constants`, `state`), a kind folder holds files only, and a level holds kinds or subjects, never both. Inside a feature or a module, every file but the `index.ts` at its root sits in a kind folder.",
+      "web-no-bucket-folder": "No bucket folder: `utils`, `helpers`, `common`, `misc` or `shared`, nor `util` or `helper`, name no subject."
+    }
+  },
+  "web-test-counts": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "H8=web-test-counts-kept",
+      "review:H8=web-moved-tests-flagged",
+      "H9=web-deleted-tests-flagged",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-test-counts.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-test-counts-kept": "In a modified test file of the web client, the number of test cases and `expect` calls does not decrease.",
+      "web-deleted-tests-flagged": {
+        "statement": "A deleted test file or an updated snapshot of the web client is listed for the owner.",
+        "level": "human"
+      },
+      "web-moved-tests-flagged": {
+        "statement": "A decrease of test cases or `expect` calls in a modified test file is listed for the owner instead of blocking when the tests moved to another file of the same change, which keeps the total, or when the same change deletes or shrinks the sources those tests cover.",
+        "level": "human"
+      }
+    }
+  },
+  "web-comments": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "C4=web-no-comment-banners",
+      "C1=web-comments-explain-difficulty",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-comments.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-no-comment-banners": "No decorative comment or section separator in the web client. A file that needs sections is split."
+    }
+  },
+  "web-english": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "L1=web-comments-and-test-names-in-english",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-english.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "web-comments-and-test-names-in-english": "The comments and test names a change adds to the web client are in English. JSX text and string literals are product copy and keep their language."
+    }
+  },
+  "web-assertions": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "T6=web-external-data-parsed",
+      "--",
+      "node",
+      "../../tools/ci/linters/web/check-assertions.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**",
+      "apps/web/__tests__/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {}
+  },
+  "web-duplication": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/web-duplication.mjs"
+    ],
+    "cwd": "apps/web",
+    "when": [
+      "apps/web/src/**/*.ts",
+      "apps/web/src/**/*.tsx"
+    ],
+    "reads": "exit",
+    "timeoutSeconds": 1200,
+    "rules": {
+      "web-no-new-duplication": "No new duplicated block of 40 tokens and 4 lines or more in the web client, within the change or against existing code."
+    }
+  },
   "markdown": {
     "judge": [
       "node",
@@ -392,6 +1090,53 @@
       "no-glyphs-in-markdown": "No emoji, Unicode icon or text-art diagram in Markdown.",
       "one-line-per-paragraph": "Each prose paragraph and simple list item is a single source line.",
       "guide-commands-exist": "Every command a guide names exists: a mise task of `tools/tasks/`, a script of `apps/web/package.json`; `make` names nothing, the repository having no Makefile. Audits and decision records are out of scope."
+    }
+  },
+  "workflows": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "A=workflows-jactionlint-clean",
+      "review:A=workflows-jactionlint-warnings-listed",
+      "Z=workflows-zizmor-clean",
+      "W1=workflows-permissions-empty-by-default",
+      "W2=workflows-run-steps-in-bash",
+      "W3=workflows-no-pull-request-target",
+      "W4=workflows-actions-pinned-to-sha",
+      "W5=workflows-local-actions-self-repository",
+      "W6=workflows-pull-request-concurrency",
+      "W7=workflows-main-runs-not-cancelled",
+      "W8=workflows-expressions-through-env",
+      "review:T0=workflows-tools-flagged",
+      "--",
+      "node",
+      "tools/ci/linters/workflows/check-workflows.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      ".github/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 120,
+    "rules": {
+      "workflows-jactionlint-clean": "jactionlint, the maintained fork of actionlint that accepts `uses: $/...`, reports no error that the change adds in the GitHub Actions files of `.github/`, run with its default profile, offline, and with ShellCheck on the `run:` blocks: the syntax, the expressions and their types, the calls between workflows and actions, the timeouts and the concurrency of the jobs, the untrusted values in scripts.",
+      "workflows-jactionlint-warnings-listed": {
+        "statement": "A warning or a note below the level error that jactionlint reports and that the change adds in `.github/` is listed for the owner.",
+        "level": "human"
+      },
+      "workflows-zizmor-clean": "zizmor, offline and with the configuration `.github/zizmor.yml`, reports nothing that the change adds in the workflows and composite actions of `.github/`: template injection, a checkout that keeps its credentials, excessive permissions, dangerous triggers, an action not pinned to a commit SHA.",
+      "workflows-permissions-empty-by-default": "Every workflow of `.github/workflows/` sets `permissions: {}` at its top level, so that no job inherits the default permissions of the `GITHUB_TOKEN`; each job grants what it needs under its own `permissions`.",
+      "workflows-run-steps-in-bash": "Every `run:` step runs under bash, which GitHub starts with `-eo pipefail`: a workflow sets `defaults.run.shell: bash` at its top level, or a job in its own `defaults`, and each `run:` step of a composite action sets `shell: bash`.",
+      "workflows-no-pull-request-target": "No workflow is triggered by `pull_request_target`, which runs with the token and the secrets of the repository on pull requests from forks: pull requests are checked on `pull_request`.",
+      "workflows-actions-pinned-to-sha": "Every action and reusable workflow of another repository, those of `actions/` included, is pinned to a full 40-character commit SHA followed by its version as a comment, such as `uses: actions/checkout@<sha> # v7.0.1`, which Dependabot keeps current; a Docker image is pinned to its digest `@sha256:`.",
+      "workflows-local-actions-self-repository": "A local action or reusable workflow is called through the self-repository syntax `uses: $/.github/...`, which resolves to the commit being run, never through a relative path `./`.",
+      "workflows-pull-request-concurrency": "A workflow triggered by `pull_request` declares a top-level `concurrency` group keyed on the pull request, such as `ci-${{ github.event.pull_request.number || github.ref }}`, so that a new push to a pull request cancels its previous run.",
+      "workflows-main-runs-not-cancelled": "A workflow triggered by `push` never sets `cancel-in-progress: true`, at its top level or on a job, so that no run on main is cancelled: the cancellation is limited to pull requests with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`.",
+      "workflows-expressions-through-env": "No `${{ }}` expression is written inside a script, the `run:` of a step or the `script` of `actions/github-script`, where GitHub expands it into the code before it runs: the value is passed through the `env:` of the step and the script reads the variable.",
+      "workflows-tools-flagged": {
+        "statement": "When jactionlint, zizmor or ShellCheck is not installed, or gives no result that can be read, the files of `.github/` were not checked by it: the owner is told.",
+        "level": "human"
+      }
     }
   },
   "change-scan": {

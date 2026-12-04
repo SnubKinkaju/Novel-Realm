@@ -1,14 +1,49 @@
 {
   "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/rules.schema.json",
+  "workflows-least-privilege": {
+    "statement": "Each job of a workflow grants only the permissions its steps use: `contents: read` to check out the repository, and a write permission only for the job whose step writes, such as `pull-requests: write` for the job that comments on the pull request. A call to a reusable workflow grants no more than the jobs it calls need, and no job uses a token other than the `GITHUB_TOKEN`.",
+    "scope": [
+      ".github/**"
+    ],
+    "candidates": "workflows"
+  },
+  "workflows-untrusted-values-as-data": {
+    "statement": "A value that someone outside the repository controls, such as the title, body or branch name of a pull request, a comment, or a file of a fork, is handled as data: it reaches a script only through `env:`, is quoted wherever the script expands it, and is never written to `$GITHUB_ENV`, `$GITHUB_PATH` or a command that runs it.",
+    "scope": [
+      ".github/**"
+    ],
+    "candidates": "workflows"
+  },
+  "workflows-no-bot-commits": {
+    "statement": "No workflow commits or pushes to the repository, nor publishes a release, a package or an image: a formatting gap or a generated file out of date fails its job, and the developer fixes it locally with the task of the repository (`mise web:format`, `mise format:shell`, `mise api:openapi`); images are built with `push: false` to prove that they build.",
+    "scope": [
+      ".github/**"
+    ],
+    "candidates": "workflows"
+  },
+  "workflows-main-writes-caches": {
+    "statement": "The caches every pull request reads are written by the runs on main: a workflow whose jobs restore a cache (the tools of mise by `jdx/mise-action`, Gradle by `gradle/actions/setup-gradle`, npm by `actions/cache`, Docker layers by the GitHub Actions cache) also runs on push to main, and each cache key names what invalidates it, such as the set of tools or the hash of a lock file.",
+    "scope": [
+      ".github/**"
+    ],
+    "candidates": "workflows"
+  },
+  "workflows-call-mise-tasks": {
+    "statement": "A job reaches the commands of the repository through their mise tasks (`mise run <task>`), with the tools of `mise.toml` installed by the setup actions of `.github/actions/`, as a developer does: a `run:` block passes the range of the change and reports the result, and holds no build, test or lint logic of its own; logic that grows moves to a task of `tools/tasks/` or a script.",
+    "scope": [
+      ".github/**"
+    ],
+    "candidates": "workflows"
+  },
   "external-data-parsed": {
-    "statement": "External data is decoded into the kotlinx.serialization DTOs of `data/remote/dto`, never forced into a type. A new non-null assertion `!!` or unchecked cast `as` is reported when it hides a type error or forces external data into a type: API responses, stored preferences, navigation arguments, intents.",
+    "statement": "External data is decoded into the kotlinx.serialization models of the generated client (`com.novelrealm.client.model`), never forced into a type. A new non-null assertion `!!` or unchecked cast `as` is reported when it hides a type error or forces external data into a type: API responses, stored preferences, navigation arguments, intents.",
     "scope": [
       "apps/mobile/**"
     ],
     "candidates": "mobile-assertions"
   },
   "folders-name-a-subject": {
-    "statement": "A package names a subject, such as `reader/` or `library/`, never a share of a count (`part1/`) nor a kind of thing. Code moves up to a subject-named package under `ui/` (`ui/banner/`, `ui/paging/`) or to `data/` when a second screen or the shell needs it, and not before.",
+    "statement": "A package names a subject, such as `feature/reader/passage/` or `core/ui/comment/`, never a share of a count (`part1/`), a kind of thing (`components/`, `screens/`) or a layer (`ui/`, `data/`, `viewmodel/` inside a feature). Code moves up to `core/ui/<subject>` or `core/designsystem/<subject>` when a second feature or the shell needs it, and to `core/data/<subject>` when it reads or stores data, and not before.",
     "scope": [
       "apps/mobile/**"
     ]
@@ -29,53 +64,74 @@
     "statement": "Each function stays at one level of abstraction.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "apps/web/**",
+      "tools/tasks/**",
+      "tools/ci/**",
+      "**/*.sh",
+      ".github/scripts/**"
     ]
   },
   "blank-lines-separate-ideas": {
     "statement": "Blank lines separate ideas. The tools see where the blank lines are, not where one idea ends: five unrelated declarations pass them as well as five related ones.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "apps/web/**",
+      "tools/tasks/**",
+      "tools/ci/**",
+      "**/*.sh",
+      ".github/scripts/**"
     ]
   },
   "named-constants": {
     "statement": "A number or string that carries meaning gets a named constant.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "apps/web/**"
     ]
   },
   "names-reveal-intent": {
     "statement": "Names reveal intent: a reader understands what a function does without reading its body. Names are full words (`resolveEnvironment`, not `resEnv`), and vague ones (`info`, `manager`, `tmp`, `obj`, `stuff`, `thing`) are banned.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "apps/web/**",
+      "tools/tasks/**",
+      "tools/ci/**",
+      "**/*.sh",
+      ".github/scripts/**"
     ]
   },
   "size-and-complexity": {
-    "statement": "A function has at most 50 lines and 15 statements, a file at most 300 lines, nesting is at most 3 deep, a function takes at most 4 parameters (beyond that, a data class), and cognitive complexity stays at most 12. A composable is exempt from the line limit, its layout not being logic, and keeps the others. In the app, detekt enforces the lines, the nesting, the parameters and the complexity (the check mobile-detekt): the reviewer reports what it leaves, the 15 statements and the 300 lines of a file there, and every limit in the API.",
+    "statement": "A function has at most 50 lines and 15 statements, a file at most 300 lines, nesting is at most 3 deep, a function takes at most 4 parameters (beyond that, a data class), and cognitive complexity stays at most 12. A composable is exempt from the line limit, its layout not being logic, and keeps the others. In the app, detekt enforces the lines, the nesting, the parameters and the complexity (the check mobile-detekt): the reviewer reports what it leaves, the 15 statements and the 300 lines of a file there, and every limit in the API. In the web client, ESLint enforces every limit (the check web-lint), a React component being exempt from the line limit as a composable is: the reviewer reports only a split that dodges a limit without separating ideas.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "apps/web/**"
     ]
   },
   "comments-explain-difficulty": {
     "statement": "A new comment stays only if it explains a real difficulty or a special case. One that restates the code, narrates the change, or should have been a better name is reported: the code is rewritten so that it needs none, or the reason moves to a decision record under `docs/decisions/`. A `TODO`, `FIXME` or commented-out code is reported too: deferred work becomes a flag. Tool directives are not comments.",
     "scope": [
       "apps/mobile/**",
-      "apps/api/**"
+      "apps/api/**",
+      "tools/tasks/**",
+      "tools/ci/**",
+      "**/*.sh",
+      ".github/scripts/**"
     ],
     "candidates": "jvm-comments"
   },
   "effects-only-synchronize": {
-    "statement": "`LaunchedEffect`, `DisposableEffect` and `SideEffect` only synchronize with something outside composition. They never derive state, which `remember`, `derivedStateOf` or the ViewModel compute, nor handle a user event, which its callback handles.",
+    "statement": "`LaunchedEffect`, `DisposableEffect` and `SideEffect` only synchronize with something outside composition, or react to a field of the UiState to navigate or show a message once. They never derive state, which `remember`, `derivedStateOf` or the ViewModel compute, nor handle a user event, which its callback handles. Refreshing on return uses `LifecycleResumeEffect` or `LifecycleStartEffect`, not `LaunchedEffect(Unit)` with a flag kept in the ViewModel.",
     "scope": [
       "apps/mobile/**"
     ]
   },
   "state-hoisted-to-screens": {
-    "statement": "A screen takes its state and its events from its ViewModel and passes plain values and callbacks down: a ViewModel, a repository or the session never reaches a composable below the screen.",
+    "statement": "A Screen or a Panel is the only composable that sees a ViewModel: it collects the UiState and passes plain values, the `onAction` callback and plain lambdas down. A ViewModel, a repository, a store or the container never reaches a composable below it, and no composable receives a `MutableState` or `MutableStateFlow` to write into.",
     "scope": [
       "apps/mobile/**"
     ]
@@ -90,6 +146,62 @@
     "statement": "A test checks meaningful behaviour, not a one-line wrapper. Permissions and session come from what the code under test actually consumes.",
     "scope": [
       "apps/mobile/**"
+    ]
+  },
+  "web-comments-explain-difficulty": {
+    "statement": "A new comment stays only if it explains a real difficulty or a special case. One that restates the code, narrates the change, or should have been a better name is reported: the code is rewritten so that it needs none, or the reason moves to a decision record under `docs/decisions/`. A `TODO`, `FIXME` or commented-out code is reported too: deferred work becomes a flag. Tool directives are not comments.",
+    "scope": [
+      "apps/web/**"
+    ],
+    "candidates": "web-comments"
+  },
+  "web-external-data-parsed": {
+    "statement": "External data is typed from the generated OpenAPI schema (`@/lib/api/schema`) or parsed with zod, never cast. A new type assertion other than `as const` is reported when it hides a type error or casts external data: API responses, `localStorage`, the URL, `unknown` input.",
+    "scope": [
+      "apps/web/**"
+    ],
+    "candidates": "web-assertions"
+  },
+  "web-api-from-contract": {
+    "statement": "The web client reaches the API through the generated contract: request and response types come from `src/lib/api/schema.d.ts`, generated from `apps/api/openapi.json`, and calls go through the transport of `src/lib/api`. A hand-written DTO that copies a schema of the contract, a hand-built URL with an interpolated path, or a `fetch` outside `src/lib/api` is reported.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-folders-name-a-subject": {
+    "statement": "A folder names a subject, such as `explorer/` or `reader/`, never a share of a count (`part-1/`) nor a kind of thing. Code moves up to `modules/`, `components/`, `hooks/` or `lib/` when a second domain or the shell needs it, and not before. Code for a page outside every domain, such as login, starts in a module.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-no-server-state-copies": {
+    "statement": "Server results live in the TanStack Query cache: a component does not copy them into `useState` or a context to recreate a cache, and derives what it shows from the query result.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-no-in-place-mutation": {
+    "statement": "Data is not mutated in place: an update builds a new value (spread, `map`, `filter`, `toSorted`), and the query cache is changed through `setQueryData` with a new value, never by mutating what `getQueryData` returned.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-effects-only-synchronize": {
+    "statement": "`useEffect` only synchronizes with an external system (the DOM, a subscription, a timer). It never derives state, which render or `useMemo` compute, nor fetches data, which TanStack Query does, nor handles a user event, which its handler handles.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-permissions-computed-in-owner": {
+    "statement": "What the user may do (owner of a comment, admin, signed in) is computed in the owning page or feature from the session module and passed down to leaf components as booleans.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "web-tests-check-behaviour": {
+    "statement": "A test checks meaningful behaviour through what a user sees and does, not a one-line wrapper. Permissions and session come from what the code under test actually consumes; the network is stubbed at the transport of `src/lib/api`, never by mocking the component's own hooks.",
+    "scope": [
+      "apps/web/**"
     ]
   },
   "one-intent-per-change": "A change has one intent and does not refactor unrelated code: an unrelated rename or refactor is reported.",
@@ -154,17 +266,185 @@
     ]
   },
   "files-name-their-role": {
-    "statement": "A file name says what the file is with a role word after its subject: in the API one suffix of the closed list (`Controller`, `Service`, `Repository`, `Entity`, `Id`, `Request`, `Response`, `Projection`, `Event`, `Listener`, `Exception`, `ExceptionHandler`, `Config`, `Properties`, `Filter`, `Validator`, `Client`, `Port`, `Adapter`, `Job`, `Scheduler`, `Status`, `Kind`, `Type`, `Role`, `Sort`); in the app `...Screen`, `...ViewModel`, `...Repository`, `...Api`, `...Dto(s)`, `...Sheet`, `...Dialog`, `...Card`, `...Bar`, `...Row`, `...Item`, `...State`, `...Store`, `...Theme` or a similar role word; never a vague one (`Helper`, `Utils`, `Manager`, `Data`, `Info`).",
+    "statement": "The role word of a file name tells the truth about what the file declares: `jvm-files-name-their-role` checks that the word belongs to the closed list of its JVM project and `web-file-suffix-table` that a file of the web site carries a suffix of its kind folder (`use-*.ts`, `*.queries.ts`, `*.mutations.ts`, `*.helpers.ts`, `*.mappers.ts`, `*.formatters.ts`, `*.schema.ts`, `*.service.ts`, `*.types.ts`, `*.constants.ts`, `*.context.ts`, `*.provider.tsx`, `*.storage.ts`, `*.page.tsx`). The reviewer judges that it fits: a `*Screen` is the entry of a screen, a `*State` a remembered holder of UI element state, a `*Formatter` a set of pure formatting functions, a `*Repository` the entry to data, a `*.queries.ts` the read definitions of one subject, and a component of the web site is named after what it shows (`novel-card.tsx`, `chapter-list.tsx`). Never a vague word (`Helper`, `Utils`, `Manager`, `Data`, `Info`); a file whose role fits none merges into the one it serves.",
     "scope": [
       "apps/api/**",
-      "apps/mobile/**"
+      "apps/mobile/**",
+      "apps/web/**"
     ]
   },
   "code-in-english": {
-    "statement": "The codebase is in English: identifiers, comments, logs, test names and messages that only reach logs or developers. Text a user sees (the app's UI copy and the API error messages the app displays) is product copy and keeps its language.",
+    "statement": "The codebase is in English: identifiers, comments, logs, test names and messages that only reach logs or developers. Text a user sees (the UI copy of the app and of the web client, JSX text and the strings it shows, and the API error messages they display) is product copy and keeps its language.",
     "scope": [
       "apps/mobile/**",
+      "apps/api/**",
+      "apps/web/**",
+      "tools/tasks/**",
+      "tools/ci/**",
+      "**/*.sh",
+      ".github/scripts/**"
+    ]
+  },
+  "mobile-features-and-core": {
+    "statement": "The app is one Gradle module split into closed layers: `app` (the shell: root, NavHosts, tab bar, bell), `feature/<name>` (one package per product capability, named after what the user does), `core/<concern>` (`network`, `data/<API module>`, `designsystem/<subject>`, `ui/<subject>`) and `di` (the container), with `MainActivity` and `NovelRealmApp` at the root. A feature never imports another feature: a screen exposes callbacks and `app` turns them into navigation, importing from a feature only its `*Route`, `*Navigation` and `*Screen`. `core` never imports `feature`, `app` or `di`; `core/designsystem` knows nothing of the product (no `core/data`, `core/network`, `core/ui` or generated client), and `core/ui` takes values and lambdas, never a repository. Code moves from a feature to `core/ui/<subject>`, or to `core/designsystem/<subject>` when it knows nothing of the product, once a second feature needs it, and not before.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "mobile-screen-anatomy": {
+    "statement": "A screen is one package of five files: `XxxRoute` (a `@Serializable` route of primitives, Strings or enums, and the `XxxNavigation` callbacks `app` wires), `XxxScreen` (the stateful entry taking its navigation, a modifier and its ViewModel as a default parameter, then the stateless `XxxContent(uiState, onAction, modifier)`), `XxxViewModel` (one `uiState: StateFlow`, one public `onAction(XxxAction)`, a companion `Factory`), `XxxUiState` (an immutable data class or sealed interface with its pure reducers) and `XxxAction` (a sealed interface of data classes and objects). A part of a screen with its own ViewModel is a `XxxPanel` that obtains that ViewModel itself; no ViewModel is ever forwarded. The Screen handles the actions that only navigate; a result of the ViewModel that drives navigation or a message is a field of the UiState the Screen reacts to, never a `Channel`, `SharedFlow` or other event stream. State is collected with `collectAsStateWithLifecycle`; UI element state lives in a `@Stable` holder made by `rememberXxxState`.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "mobile-data-layer": {
+    "statement": "Repositories (`core/data/<subject>/XxxRepository`) and local stores (`XxxStore`) are the only entry to data: a ViewModel reaches the network and the disk through them, and they return `ApiResult` of the generated models (`com.novelrealm.client.model`) unchanged. A repository defines its own type only to combine several calls into one value or to close a vocabulary the spec leaves open, mapped by a private extension function in its file: no mapper class, no domain layer, no `DataSource` beside the generated interface. Work that must outlive a screen, such as the progress saved when the reader closes, runs in the application scope the repository receives from the container, never in a scope handed to a ViewModel.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "mobile-di": {
+    "statement": "Dependencies are wired by hand in `di/AppContainer`: a ViewModel takes its repositories, stores, `SavedStateHandle` and ids in its constructor, and only its companion factory reaches the container, through `CreationExtras.appContainer()`. A composable never sees the container, a repository or a store; a ViewModel that needs more than four dependencies is a screen to split, not a parameter object to invent.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "shell-glues-commands": {
+    "statement": "Bash glues commands. A script that parses, computes or grows past about 150 lines moves its logic to a Node script beside it and keeps only the gluing: bash has no types and lets errors pass silently.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-reads-top-down": {
+    "statement": "A shell script reads top-down: the shebang `#!/usr/bin/env bash`, the `#MISE` and `#USAGE` lines of a task, a header comment saying what it does, strict mode, the `source` lines with their `# shellcheck source=` directive, the `readonly` constants, the functions, then `main` listing the steps by their names and `main \"$@\"` on the last line. No clever one-liner where two named steps say more.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-functions-own-their-variables": {
+    "statement": "A shell function does one thing its verb says. It names its arguments on its first lines (`local name=$1`), declares every variable `local`, answers yes or no through its status and gives results on stdout. A global a function sets is declared, with a comment, at the top of the script.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-failures-checked": {
+    "statement": "A failure that matters is checked where it happens (`cmd || fail \"...\"`). A variable is declared before it takes a command substitution (`local x` then `x=$(cmd)`), and output that `grep -q` searches is read whole first (`grep -q ... <<< \"$output\"`), never piped: under pipefail the pipe fails when grep stops reading early.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-errors-say-next-step": {
+    "statement": "Output goes to stdout and errors to stderr through `fail` of `tools/tasks/_lib/common.sh`. An error says what went wrong and what to run, such as \"The database does not answer (mise db:up starts it)\". Exit codes: 0 success, 1 failure, 2 wrong usage.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-usage-declared": {
+    "statement": "A mise task declares its arguments and flags with `#USAGE` lines, which give it `--help` and validation. A script outside mise prints its usage on `-h` or `--help`, from a here-document, never by reading its own header.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-temporary-files-removed": {
+    "statement": "A temporary file or folder comes from `mktemp`, with its `trap 'rm -rf -- \"$work\"' EXIT` right after, so that nothing is left behind, even on failure.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-embedded-programs-in-files": {
+    "statement": "An embedded program longer than about five lines (awk, `node -e`, a long `sed` expression) moves to a file of its own beside the script, where it has a linter and a test. A here-document is quoted (`<<'EOF'`) unless it expands variables on purpose.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-behaviour-tested": {
+    "statement": "A task or script that branches is tested with bats-core, a scenario in `tools/tasks/_test/*.bats` run by `mise tools:test`. A fix comes with the scenario that failed before it.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "shell-targets-bash-4-4": {
+    "statement": "Shell scripts target bash 4.4 or later (`mapfile`, empty arrays under `set -u`) through `#!/usr/bin/env bash`, never `/bin/bash`, which is bash 3.2 on macOS.",
+    "scope": [
+      "tools/**",
+      "**/*.sh",
+      "**/*.bats",
+      ".github/scripts/**"
+    ],
+    "candidates": "shell"
+  },
+  "backend-null-marked": {
+    "statement": "Every package that `@ApplicationModule` declares a module or a library, in its `package-info.java`, also carries jSpecify `@NullMarked`, so that nothing in it is nullable unless it says so: a value that may be absent is a `@Nullable` type or an `Optional` result, and a record component of a response is `@Nullable` exactly when the API can send it without a value, since the OpenAPI description marks a field `nullable` from that annotation alone. A package stays out of the modules only by carrying no `@ApplicationModule` (`spring.modulith.detection-strategy: explicitly-annotated`).",
+    "scope": [
       "apps/api/**"
+    ]
+  },
+  "web-routes-keep-their-paths": {
+    "statement": "The paths of the routes of the web site, in `src/lib/routing/paths.constants.ts`, are addresses users keep and share, and `/profil` is where the Google sign-in of the API sends them back (`FRONTEND_URL`): a change keeps every existing path, such as `/profil`, `/historique` or `/novels/:id`. A path renamed or removed is reported, unless the request asked for it.",
+    "scope": [
+      "apps/web/**"
+    ]
+  },
+  "stack-debugger-local-only": {
+    "statement": "The debugger of the API runs any code it is sent, so the development stack publishes its port on `127.0.0.1` only, never on every interface nor through a `*_PUBLISH` variable, and the production stack (`docker-compose.yml` alone) opens no debugger port at all.",
+    "scope": [
+      "docker-compose.yml",
+      "docker-compose.dev.yml",
+      "apps/api/build.gradle",
+      "apps/api/Dockerfile",
+      "apps/api/Dockerfile.dev"
+    ]
+  },
+  "backend-migrations-idempotent": {
+    "statement": "A migration of `db/migrations/` can be played again on a database that already has it, since `mise db:migrate` plays every migration each time: `CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `DROP ... IF EXISTS`, `CREATE OR REPLACE`, a data change whose `WHERE` matches only the rows not yet changed, or a `DO` block that reads the catalog first. A statement that fails or changes data a second time on a database that has played it is reported.",
+    "scope": [
+      "db/**"
+    ]
+  },
+  "guides-name-rules-not-state-them": {
+    "statement": "A guide describes the structure of the code (its layers, packages and folders, where things live, how the contract flows), the commands, and how to do a task, and names the Weaver check, the reviewer rule or the gate test that holds each convention. It never states a rule of its own: no limit, no table of names or suffixes, no \"must\", \"never\" or \"at most\" that no check or rule of `.weaver/` or gate test holds. A new convention goes into `.weaver/` (a reviewer rule, or a check backed by a tool of `tools/`) or into a gate test, and the guide names it. A guide that restates a rule which exists is reported too: the two drift apart.",
+    "scope": [
+      "README.md",
+      "docs/*.md",
+      "apps/*/README.md",
+      "apps/web/ROADMAP.md",
+      "tools/README.md"
     ]
   }
 }

@@ -4,7 +4,18 @@
     "patch",
     "tar",
     "unzip",
-    "git apply"
+    "git apply",
+    "npm run api:types",
+    "npm run format",
+    "openapi-typescript",
+    "mise web:api-types",
+    "mise web:format",
+    "mise run web:api-types",
+    "mise run web:format",
+    "mise format:shell",
+    "mise run format:shell",
+    "shfmt --write",
+    "shfmt -w"
   ],
   "readers": [],
   "scope": {
