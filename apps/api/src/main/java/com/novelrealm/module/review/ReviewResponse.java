@@ -2,6 +2,8 @@ package com.novelrealm.module.review;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.account.directory.UserCardProjection;
 
 /** A review as the page of a novel shows it: the author is reduced to what displays them, never their email. */
@@ -9,9 +11,9 @@ record ReviewResponse(
         Long id,
         Long userId,
         String pseudo,
-        String avatarUrl,
+        @Nullable String avatarUrl,
         int rating,
-        String body,
+        @Nullable String body,
         Instant createdAt,
         Instant updatedAt
 ) {
