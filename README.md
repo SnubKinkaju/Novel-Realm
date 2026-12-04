@@ -1,277 +1,242 @@
 # Novel Realm
 
-> A self-hosted webnovel reader & aggregator — built as a full-stack learning project.
+Novel Realm is a self-hosted reader of web novels. A Spring Boot API mirrors a catalogue of light novels from a third-party source into PostgreSQL, and an Android app reads them: a personal library, a configurable reader that remembers where you stopped, and discussions down to the paragraph. It is also a learning project, built to understand why each engineering decision is made rather than to ship features fast.
 
-Novel Realm is a personal project to build a clean, modern application for reading
-webnovels. The long-term goal is an **aggregator**: fetch novels and chapters from
-third-party web sources that you configure, organize them into a personal library,
-and read them in a distraction-free reader that remembers where you left off — with
-a **local mode** (import and read your own files, fully offline) planned later.
+## Disclaimer
 
-It is **not** a race to ship features. The real goal is to **become a better
-developer**: understand *why* each decision is made, learn solid engineering
-practices, and make real architecture choices. A detailed, beginner-friendly guide
-to the whole setup (in French) lives in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
-
----
-
-## ⚠️ Disclaimer
-
-Novel Realm is a personal, self-hosted project built primarily as a **learning
-exercise**. It fetches and displays webnovels from **third-party sources that the
-user configures** — it ships with no content of its own and is not affiliated with
-any source. Any content it caches or imports locally is the responsibility of the
-user who set up that source.
-
-Use it for **personal use only**. Respect the copyright of authors and publishers,
-follow the terms of service of any source you connect it to, and **support official
-releases** whenever they are available. It is **your** responsibility to ensure that
-connecting Novel Realm to a given source — and reading what it returns — is legal in
-your jurisdiction and compliant with that source's terms. The author is not
-responsible for how this software is used.
-
----
+Novel Realm ships with no content of its own and is affiliated with no source. It fetches novels from a third-party source that the person running it chooses to connect, and that person is responsible for what it caches. Use it for personal use only: respect the copyright of authors and publishers, follow the terms of service of the source, support official releases whenever they exist, and make sure that connecting a source is legal where you live. The author is not responsible for how this software is used.
 
 ## Features
 
-The project is early-stage. The list below separates what works today from where
-it's headed.
+### The Android app
 
-### ✅ Available now
-- **Dockerized full-stack skeleton** — PostgreSQL + Spring Boot API + React/Vite web,
-  orchestrated by Docker Compose with two modes (dev hot-reload / production images).
-- **End-to-end health check** — `GET /api/ping` served by Spring and reachable from
-  the browser through configured CORS.
-- **SQL-managed schema** — the database schema is created from plain SQL scripts in
-  [db/init/](db/init/), run automatically by Postgres on first boot.
+The primary client, in `apps/mobile` (Kotlin, Jetpack Compose, Material 3; its interface is in French):
 
-### 🚧 In progress
-- **User accounts foundation** — `users` table and the first persistence layer
-  (model · repository · service).
+- **Accounts.** Sign-up and sign-in with an email and a password; the session renews itself silently while the user is active, and ends after 7 days of inactivity. Profile with avatar and banner, password change, account deletion, public profiles of other readers.
+- **Catalogue.** Explore the novels with search and genres, open the detail of a novel, read and write reviews with a rating.
+- **Library.** A reading status per novel (plan to read, reading, paused, completed) and custom categories.
+- **Reader.** Four reading themes, three font families, size, line height, paragraph spacing, margins, justification, full screen. Progress and scroll position are saved per chapter, and the history lists what was read. Favourite chapters and saved quotes.
+- **Discussion.** Comments at the end of a chapter, with one level of replies, mentions, emoji reactions, votes and GIFs; comments and reactions on a single paragraph, shown in the margin of the text. Notifications of replies and mentions.
+- **Appearance.** Light, dark or system theme, and six accent colours. The settings are stored with the account, so they follow the user.
 
-### 🗺️ Planned
-- **Sources & aggregation** — pluggable source adapters to fetch novels and chapters
-  from third-party web sources; automatic detection of newly published chapters.
-- **Library** — browse, search, and filter by genre, tag, and status, with covers.
-- **Reader** — distraction-free reading view, previous/next navigation, adjustable
-  font size, and light/dark themes.
-- **Reading progress** — auto-save and resume exactly where you stopped.
-- **Collections** — favorites, bookmarks, custom reading lists, and "continue reading".
-- **Accounts** — multi-user with authentication; per-user library and progress.
-- **Local mode** *(later)* — import your own files (EPUB/TXT), download chapters, and
-  read fully offline.
-- **Notifications** — new-chapter alerts for novels you follow.
-- **Polish** — global error handling, input validation, full-text search, and tests.
+### The API
 
----
+`apps/api` (Java 21, Spring Boot 4, Spring Data JPA, Spring Security) serves both clients under `/api/`:
 
-## Tech stack (and why)
+| Prefix | What it serves |
+|---|---|
+| `/api/auth` | Registration, sign-in and sign-out. The token comes back in the body for the app and in an httpOnly cookie for the web client. Google sign-in goes through Spring's `/oauth2/authorization/google`. |
+| `/api/users` | The current user, their profile, password, avatar, banner, statistics and comments; search and public profiles. |
+| `/api/novels`, `/api/genres`, `/api/chapters` | The catalogue, the detail of a novel and the text of its chapters. |
+| `/api/library`, `/api/categories` | The library of the user and their categories. |
+| `/api/progress`, `/api/history`, `/api/favorites` | Reading progress and position, history, favourite chapters. |
+| `/api/novels/{novelId}/reviews` | Reviews, ratings and their summary. |
+| `/api/chapters/{chapterId}/comments`, `/api/comments`, `/api/chapters/{chapterId}/passages`, `/api/passages` | Chapter comments, paragraph comments and reactions, votes. |
+| `/api/chapters/{chapterId}/quotes`, `/api/me/quotes`, `/api/quotes` | Saved quotes. |
+| `/api/notifications` | Notifications and their unread count. |
+| `/api/gifs` | A proxy to KLIPY, so that its key never leaves the server; off when no key is set. |
+| `/api/admin/ingestion` | Admin endpoints of the ingestion. |
 
-| Layer | Technology | Why |
-|-------|-----------|-----|
-| Backend | **Java 21 + Spring Boot + Spring Data JPA** | Industry-standard backend stack — teaches dependency injection, layered architecture, and ORM. |
-| Build tool (API) | **Gradle** (with wrapper) | `./gradlew` runs the pinned Gradle version with no manual install. |
-| Frontend | **React + TypeScript + Tailwind CSS** | React dominates UI work; TypeScript adds type safety; Tailwind keeps styling fast and consistent. |
-| Build/dev tool (web) | **Vite** | Fast, modern dev server and bundler with hot module replacement. |
-| Database | **PostgreSQL 16** | A robust relational database — our data (novels, chapters, genres, progress) is highly relational. |
-| Schema | **Plain SQL init scripts** ([db/init/](db/init/)) | Simple, explicit schema managed by hand and run automatically on first boot. No migration tool until a real need appears. |
-| Infrastructure | **Docker Compose** | Reproducible environment — anyone gets the same stack with one command. |
+Every route but `/api/auth/**` requires a session token; a request without one gets `401`. Uploaded images are served under `/uploads/`.
 
-> Exact pinned versions are the source of truth in
-> [apps/api/build.gradle](apps/api/build.gradle) and
-> [apps/web/package.json](apps/web/package.json) — refer to those rather than
-> hard-coding versions here.
+### Novel ingestion
 
-We deliberately keep the toolbox small and add things only when a real need appears.
+The API mirrors the text light novels of [chikari.moe](https://chikari.moe) through its JSON API: a nightly job discovers new titles and fetches new chapters, and admins can import a title at once from the admin endpoints. Every step is idempotent, polite to the source, and unable to bring the API down. [docs/INGESTION.md](docs/INGESTION.md) describes it.
 
----
+### The web client
+
+> [!NOTE]
+> The React web client in `apps/web` is being retired in favour of the Android app and is not extended. It still runs in the stack, where it hosts the admin page of the ingestion.
 
 ## Architecture
 
-This is a **monorepo**: backend and frontend live side by side.
-
-```
-novel-realm/
-├── apps/
-│   ├── api/                  → Spring Boot backend (REST API, Java)
-│   │   ├── build.gradle          (dependencies + Java version)
-│   │   ├── Dockerfile            (prod: multi-stage JDK build → slim JRE)
-│   │   ├── Dockerfile.dev        (dev: gradle bootRun, code mounted as a volume)
-│   │   └── src/main/
-│   │       ├── java/com/novelrealm/   (feature-by-package: config, ping, models, repository, service…)
-│   │       └── resources/application.yml
-│   └── web/                  → React + TypeScript frontend
-│       ├── Dockerfile            (prod: Vite build → nginx)
-│       ├── Dockerfile.dev        (dev: Vite dev server with HMR)
-│       ├── nginx.conf            (SPA fallback for client-side routing)
-│       └── src/
-├── db/
-│   └── init/                 → SQL scripts run on first Postgres boot
-├── docs/
-│   ├── CONFIGURATION.md          → detailed setup guide (French)
-│   └── novel-realm-plan.excalidraw → architecture / feature plan diagram
-├── docker-compose.yml        → base (production) stack definition
-├── docker-compose.dev.yml    → development overrides (hot-reload, volumes)
-└── Makefile                  → shortcuts around docker-compose
+```mermaid
+flowchart LR
+  app["Android app"]
+  web["Web client (retiring)"]
+  cloudflare["Cloudflare"]
+  subgraph stack["Docker Compose stack"]
+    tunnel["cloudflared"]
+    api["Spring Boot API"]
+    db[("PostgreSQL 16")]
+    uploads[("Uploaded images")]
+  end
+  app -- "production: HTTPS" --> cloudflare --> tunnel --> api
+  app -- "development: adb reverse to localhost:8080" --> api
+  web --> api
+  api --> db
+  api --> uploads
+  api -- "ingestion" --> chikari["chikari.moe"]
+  api -- "GIF proxy" --> klipy["KLIPY"]
+  api -- "sign-in" --> google["Google OAuth"]
+  api -- "welcome email" --> smtp["Gmail SMTP"]
 ```
 
-**Key decisions**
-- **Schema is owned by SQL, not the ORM.** `spring.jpa.hibernate.ddl-auto` is set to
-  `none`: Hibernate never creates or alters tables. The schema is defined in
-  [db/init/](db/init/) and executed by Postgres via the `/docker-entrypoint-initdb.d`
-  mount. Every change is a reviewable file in Git. (Later, once entities exist, this
-  can switch to `validate` so Hibernate *checks* the schema without modifying it.)
-- **Two-mode Docker.** Production images are multi-stage and minimal (API: JDK+Gradle
-  build → JRE-only runtime; web: Node build → nginx serving static files). Development
-  mounts the source as a volume for hot-reload.
-- **Layered backend.** Code is organized by feature, with visible layers:
-  `*Repository` (data) → `*Service` (logic, transactions, entity→DTO) → `*Controller`
-  (HTTP). DTOs decouple the transport shape from entities.
-- **Stable frontend origin.** The web app is always on `localhost:5173` (dev and prod)
-  so CORS configuration stays consistent.
+The decisions that shape it:
 
----
+- **The schema belongs to SQL, not to the ORM.** Hibernate runs with `ddl-auto: none`: it never creates or alters a table. The schema is plain SQL in `db/`, where every change is a reviewed file.
+- **A modular API.** The API is a modular monolith: business modules under `module/` (`account`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `activity`, `notification`, `ingestion`) and technical libraries under `platform/` (`web`, `security`, `storage`, `mail`). A module is split by feature, never by layer, reaches another only through its declared named interfaces, and Spring Modulith and ArchUnit verify it at each test run. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the modules and their rules.
+- **A layered app.** The Android app has three layers, `data`, `di` and `ui`: the screens never import the network code, and the data layer never imports Compose.
+- **One token, two transports.** A single signed JWT authenticates both clients: an `Authorization: Bearer` header for the app, an httpOnly cookie for the web client. Renewal is sliding, so an active user is never signed out.
+- **Two Docker modes.** Development mounts the sources and hot-reloads; production runs small multi-stage images (a JRE and a jar for the API, nginx and static files for the web client).
+- **No port to open.** In production the Cloudflare tunnel is an outbound connection: the app reaches the API over HTTPS from anywhere, with no port forwarded and no public IP.
+
+## Repository layout
+
+| Directory | Content |
+|---|---|
+| `apps/mobile` | The Android app: Gradle project, detekt configuration in `config/detekt/`. |
+| `apps/api` | The Spring Boot API: Gradle project, production and development Dockerfiles. |
+| `apps/web` | The React web client, being retired. |
+| `db/init` | The SQL that creates the schema of a new database. |
+| `db/migrations` | The dated, idempotent SQL changes for a database in service. |
+| `db/backups` | Where `mise db:backup` writes; ignored by git. |
+| `docs` | The guides listed under [Documentation](#documentation). |
+| `tools/tasks` | The mise tasks: one script per command, in a folder per subject. |
+| `tools/ci` | The commit checks and the linters of Kotlin, Java and Markdown. |
+| `tools/weaver` | The checks that Weaver runs at the end of an agent's task. |
+| `.weaver` | What Weaver enforces: guards, checks and review rules. |
+| `.agents/skills` | Shared workflows for coding agents. |
+| `.vscode` | Recommended extensions, tasks and the debugger launch configuration. |
+
+At the root, `mise.toml` pins the tools and declares the tasks, `docker-compose.yml` and `docker-compose.dev.yml` describe the stack, `.env.example` is the template of its settings, and `AGENTS.md` holds the instructions for coding agents.
 
 ## Getting started
 
-**Prerequisites:** [Docker](https://docs.docker.com/get-docker/) (with
-`docker-compose`) and **make**. You do **not** need Java or Node installed locally —
-everything runs in containers.
+The repository pins its tools and declares its commands with [mise](https://mise.jdx.dev): one tool to install, and every command is listed by `mise tasks`. Docker runs the stack; the JDK, Node and the Android SDK are needed only to build the app or run the checks on the host, and `mise dev:setup` brings them.
 
 ```bash
-git clone <repo-url> && cd novel-realm
+# Once per machine: install mise (https://mise.jdx.dev/getting-started.html), then hook it into your shell.
+curl https://mise.run | sh
 
-make dev      # build & start db + api + web in hot-reload mode (background)
-              # → App: http://localhost:5173   API: http://localhost:8080
+git clone <repo-url> && cd Novel-Realm
+mise trust            # allow the mise.toml of this repository
+mise install          # the JDK 21 and Node that mise.toml pins
+mise dev:setup        # recommends each step and asks first: .env, commit hooks, Android SDK, emulator
+mise dev:doctor       # what this machine still lacks, and how to get it
 
-make logs     # follow logs (Ctrl+C stops following, not the app)
-make down     # stop and remove the containers
+mise stack:up         # database + API + web client, with hot reload, in the background
 ```
 
-Verify it's up:
+The API answers at http://localhost:8080 and the web client at http://localhost:5173. `curl -i http://localhost:8080/api/novels` answers `401 Unauthorized` once the API is up, since every route but sign-in needs a session; `mise stack:ps` shows the state of the containers and `mise stack:logs api` the logs of the API.
 
-```bash
-curl http://localhost:8080/api/ping     # → {"message":"pong"}
-```
+> [!IMPORTANT]
+> The API does not start without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`: `.env.example` says where to get them, and `mise dev:doctor` reports them missing. It needs `JWT_SECRET` too, which `mise dev:setup` generates.
 
----
+Then run the app: `mise app:run`, described under [The Android app](#the-android-app).
 
 ## Development workflow
 
-All day-to-day commands go through the [Makefile](Makefile). Running `make` with no
-target prints this list:
+Every command is a mise task, written as one script under [tools/tasks/](tools/tasks/) in a folder per subject: `mise tasks` lists them with their description, and `mise <task> --help` gives the options of one. `mise stack:up` and `mise run stack:up` are the same command.
 
-| Command | What it does |
-|---------|--------------|
-| `make` / `make help` | List all commands with descriptions (the default target). |
-| `make dev` | Start the full stack in **dev** mode (hot-reload, code mounted as volumes), detached. |
-| `make prod` | Start the full stack in **production** mode (frozen, multi-stage images). |
-| `make logs` | Follow logs from all services. |
-| `make ps` | Show container status. |
-| `make db` | Start **only** PostgreSQL (useful when running the API yourself). |
-| `make restart-api` | Restart the API to apply a backend change in dev. |
-| `make rebuild` | Rebuild the dev images from scratch (no cache). |
-| `make down` | Stop and remove the containers (keeps the database volume). |
-| `make clean` | Stop everything **and delete the volumes** — ⚠️ the database is erased. |
+| Subject | Task | What it does |
+|---|---|---|
+| The stack | `mise stack:up` | Start the stack in development mode (hot reload, API debugger on port 5005), in the background. |
+| | `mise stack:down` | Stop and remove the containers; the database and the uploads are kept. |
+| | `mise stack:logs` | Follow the logs of the stack, or of the services named (`postgres`, `api`, `web`, `cloudflared`). |
+| | `mise stack:ps` | Show the state of the containers. |
+| | `mise stack:restart-api` | Restart the API, which recompiles the code changed since it started. |
+| | `mise stack:rebuild` | Rebuild the development images from scratch, without cache. |
+| | `mise stack:prod` | Start the stack from its production images, in the background. |
+| | `mise stack:clean` | Stop everything and delete the volumes, after asking: the database and the production uploads are erased; the development uploads in `apps/api/uploads/` are kept. |
+| The tunnel | `mise stack:tunnel` | Start the production stack with the Cloudflare tunnel. |
+| | `mise stack:tunnel-logs` | Follow the logs of the tunnel. |
+| | `mise stack:tunnel-quick` | Open a throwaway public address to the API (`*.trycloudflare.com`) until Ctrl+C. |
+| The database | `mise db:up` | Start PostgreSQL alone. |
+| | `mise db:backup` | Back up the database and the uploaded files into `db/backups/`. |
+| | `mise db:backups` | List the backups, the most recent first. |
+| | `mise db:restore` | Restore a backup over the current database, after asking. |
+| | `mise db:migrate` | Apply `db/migrations/` to the database, after a backup. |
+| | `mise db:check-schema` | Check that `db/init/` and `db/migrations/` describe the same schema. |
+| The API | `mise api:build` | Compile the API and its tests. |
+| | `mise api:debugger` | Wait until the API of the stack accepts a debugger on port 5005. |
+| The Android app | `mise app:emulator` | Start the Android emulator and wait until it has booted. |
+| | `mise app:run` | Install the debug app on the emulator or the phone plugged in, pointed at the local API, and launch it. |
+| | `mise app:logs` | Follow the logs of the app (logcat). |
+| | `mise app:lint` | Run detekt on the Kotlin of the app. |
+| | `mise app:test` | Run the unit tests of the app and Android Lint. |
+| This machine | `mise dev:setup` | Set up this clone: each step is recommended, and asked for first. |
+| | `mise dev:doctor` | Tell what this machine lacks to run the stack, the app and the checks. |
+| | `mise dev:hooks` | Point git at the versioned commit hooks of this clone. |
+| | `mise tools:test` | Run the tests of the repository tooling: Weaver checks, linters, commit checks, tasks. |
 
-In dev mode the frontend hot-reloads automatically and the backend reloads via Spring
-DevTools (`make restart-api` forces it if needed). **Production mode** (`make prod`)
-serves the same URLs (web on `5173`, API on `8080`) but from frozen multi-stage
-images — the web app is built and served by nginx, with no hot-reload.
+In development the web client reloads by itself, and a change of the API applies with `mise stack:restart-api`. VS Code is set up in [.vscode/](.vscode/): it recommends its extensions on opening, and its tasks run the mise tasks above.
 
-> **Heads up (docker-compose v1):** if `make dev` ever fails with
-> `KeyError: 'ContainerConfig'`, run `make down` first, then `make dev`. It's a known
-> legacy-builder bug that triggers when recreating an existing container after a rebuild.
+## The Android app
 
----
+`mise app:run` starts the emulator when no device is connected (`mise dev:setup` creates the virtual device `NovelRealm`), or uses a phone plugged in over USB with debugging on. It runs `adb reverse tcp:8080 tcp:8080`, so that `localhost:8080` on the device is the API of the stack, then builds the debug app for `http://localhost:8080/`, installs it and launches it. `mise app:logs` follows its logs.
 
-## Configuration
+The address of the API is compiled into the app and comes from the first of:
 
-| Service | Host port | In-container port |
-|---------|-----------|-------------------|
-| Web (Vite / nginx) | `5173` | `5173` (dev) / `80` (prod) |
-| API (Spring Boot) | `8080` | `8080` |
-| PostgreSQL | `5433` | `5432` |
+1. the Gradle property `-Pnovelrealm.baseUrl=<url>`, which `mise app:run` passes (`mise app:run --api <url>` changes it);
+2. `novelrealm.baseUrl` in `apps/mobile/local.properties`, which git ignores;
+3. the production API, `https://novel-api.iap.software/`, behind the Cloudflare tunnel.
 
-> Postgres is exposed on **5433** (not the usual 5432) to avoid clashing with another
-> local Postgres instance.
+Production is the default so that an app installed on a phone works away from home; a development build has to say where its API is. [apps/mobile/README.md](apps/mobile/README.md) covers the structure and the checks of the app, and [docs/CONFIGURATION.md](docs/CONFIGURATION.md#the-android-app-build) the rest of its build: addresses for each kind of device, release signing.
 
-The API reads its datasource from environment variables, with local defaults baked in
-([application.yml](apps/api/src/main/resources/application.yml)):
+## The API
 
-```yaml
-url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/novelrealm
-username: ${DB_USER:novelrealm}
-password: ${DB_PASSWORD:novelrealm}
-```
+| Service | Address on the host | Address in the stack |
+|---|---|---|
+| API | `localhost:8080` | `api:8080` |
+| API debugger (development only) | `127.0.0.1:5005` | |
+| PostgreSQL | `localhost:5433` | `postgres:5432` |
+| Web client | `localhost:5173` | `web:80` |
 
-Running locally → defaults to `localhost:5433`. Inside Docker → Compose injects
-`DB_HOST=postgres` / `DB_PORT=5432` so the API reaches the database container directly.
-No secret is hard-coded; production values can override the defaults.
+PostgreSQL is published on 5433 so that it does not clash with another PostgreSQL on the host. In development the API runs `./gradlew bootRun` on the mounted sources and opens a debugger port without waiting for it. In VS Code, the launch configuration "API: attach (stack)" starts the stack, waits with `mise api:debugger` until the debugger answers, and attaches; any IDE can attach to `localhost:5005` the same way.
 
-The frontend reads its API base URL from `VITE_API_URL`, set in
-[apps/web/.env.development](apps/web/.env.development) and
-[apps/web/.env.production](apps/web/.env.production). Only variables prefixed with
-`VITE_` are exposed to the browser.
+`mise api:build` compiles the API and its tests on the host. The API reads its settings from `apps/api/src/main/resources/application.yml`, where each value comes from an environment variable with a default; [docs/CONFIGURATION.md](docs/CONFIGURATION.md) lists every one.
 
----
+## Database and schema
 
-## Database & schema
+There is no migration tool such as Flyway or Liquibase: the schema is plain SQL, in two paths that must agree.
 
-There is **no migration tool** (no Flyway/Liquibase). The schema is plain SQL:
+- **A new database** gets its schema from `db/init/01_init.sql`. PostgreSQL plays the files of `db/init/` once, when it creates an empty data volume, and never again.
+- **A database in service** gets its changes from `db/migrations/`, one dated file per change. Every migration is idempotent, so `mise db:migrate` replays all of them, after a backup, and only the missing ones take effect.
+- A structural change is therefore written twice, as a new migration and in `db/init/01_init.sql`, and `mise db:check-schema` checks that both paths build the same columns and indexes.
+- `db/init/` and the migrations already applied are never edited.
 
-- Every `.sql` file in [db/init/](db/init/) is executed by the Postgres container
-  **once**, on the first creation of the database (empty volume), via
-  `/docker-entrypoint-initdb.d`. Files run in alphabetical order — prefix them
-  (`01_`, `02_`, …) to control ordering.
-- To re-run the init scripts from a clean database: `make clean` (drops the volume),
-  then `make dev`. They do **not** re-run on an existing database.
+Backups: `mise db:backup` writes a compressed dump of the database and an archive of the uploaded images into `db/backups/`; take one before a migration on data that matters. `mise db:backups` lists them and `mise db:restore <file>` restores one over the current database. To start again from an empty database, `mise stack:clean` deletes the volumes after asking, then `mise stack:up` creates the schema again.
 
----
+## Production and the Cloudflare tunnel
 
-## Roadmap
+`mise stack:prod` runs the same three services from their production images: the API as a jar on a JRE, the web client built and served by nginx, which also relays `/api/` and `/uploads/` to the API. On a server, set in `.env` before the first start:
 
-Each milestone is meant to be independently demoable.
+- `DB_PASSWORD`, which PostgreSQL reads only when it creates its volume;
+- `FRONTEND_URL`, the public address of the web client, used by the emails and the Google sign-in;
+- `WEB_PUBLISH=80`, `API_PUBLISH=127.0.0.1:8080` and `DB_PUBLISH=127.0.0.1:5433`, so that only the web client is reachable from the network.
 
-- ~~**M0 — Tooling & skeleton.**~~ ✅ Postgres via Docker, Spring Boot (Gradle) project, Vite app, `.gitignore`.
-- ~~**M1 — Full-stack hello world.**~~ ✅ `GET /api/ping` rendered by React (CORS).
-- ~~**Infra — Dockerized two-mode setup.**~~ ✅ `make dev` / `make prod` run the whole stack (db + api + web) in containers.
-- **M2 — First entities + SQL schema.** `users` and `novels` tables, first persistence layers, `GET /api/novels`. *(in progress)*
-- **M3 — Library page.** React grid consuming the API.
-- **M4 — Relations & detail.** `Chapter`, `Genre`, novel detail page.
-- **M5 — Reader.** Read a chapter, navigate prev/next.
-- **M6 — Reading progress.** Save and resume.
-- **M7 — Sources & aggregation.** Source adapters that fetch novels/chapters from configured third-party sites.
-- **M8 — Local mode.** Import your own files and read offline.
-- **M9 — Polish.** Global error handling, validation, search, tests.
+The Android app reaches the API from anywhere through a Cloudflare tunnel: the `cloudflared` container opens an outbound connection to Cloudflare, which serves `https://novel-api.iap.software` with its own certificate, so nothing is opened on the router. Create the tunnel in the Cloudflare dashboard (Zero Trust, Networks, Tunnels) with a public hostname pointing to `api:8080`, put its token in `CLOUDFLARE_TUNNEL_TOKEN` in `.env`, and start everything with `mise stack:tunnel`. `mise stack:tunnel-logs` shows `Registered tunnel connection` once it is connected. `mise stack:tunnel-quick` opens a throwaway address instead, with no account. [docs/CONFIGURATION.md](docs/CONFIGURATION.md#the-cloudflare-tunnel) gives the details.
 
----
+## Working with agents and commits
+
+Coding agents work here under [AGENTS.md](AGENTS.md), and [Weaver](.weaver/settings.json) supervises them through the hooks of Claude Code and Codex: it refuses some actions before they run, and runs the checks of the repository when a task ends. Shared workflows live in [.agents/skills/](.agents/skills/).
+
+Every commit, by a person or for an agent, goes through the checks of `tools/ci/commits/commit-checks.sh`, which `mise dev:hooks` installs as git hooks:
+
+- The message is one [Conventional Commits](https://www.conventionalcommits.org) line, `type(scope): subject`, with a type among `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`. No body and no `Co-Authored-By`; other trailers may follow.
+- A commit changes at most 400 lines under `apps/mobile`, generated files apart.
+- A `fix` commit adds or changes a test, or carries a `Test-exempt: <reason>` trailer.
+- A commit that moves a file changes nothing in it but its import paths.
 
 ## Documentation
 
-- [docs/CONFIGURATION.md](docs/CONFIGURATION.md) — a thorough, beginner-friendly guide
-  (in French) explaining **every piece** of the setup and the *why* behind it: Docker
-  concepts, the Gradle wrapper, Compose orchestration, volumes, networking, SPA
-  routing, and a journal of resolved pitfalls.
-- [docs/novel-realm-plan.excalidraw](docs/novel-realm-plan.excalidraw) — the
-  architecture & feature plan diagram (open with [Excalidraw](https://excalidraw.com)).
-
----
+| Guide | What it covers |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is organised: the modules and libraries of the API, their dependencies and rules, the checks that enforce them, the layers of the app. |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | The reference of the configuration: services, ports, Compose files, environment variables, volumes, Spring settings, the build of the app, the tunnel. |
+| [docs/INGESTION.md](docs/INGESTION.md) | How novels are fetched from their source and kept up to date, and its admin endpoints. |
+| [docs/DESIGN.md](docs/DESIGN.md) | The visual identity of the Android app: theme, accents, navigation, reader. |
+| [apps/mobile/README.md](apps/mobile/README.md) | The Android app: running it, checking it, its structure. |
+| [apps/web/README.md](apps/web/README.md) | The retiring web client. |
+| [tools/README.md](tools/README.md) | The tooling of the repository: tasks, commit checks, linters, Weaver checks. |
+| [AGENTS.md](AGENTS.md) | The instructions for coding agents. |
+| [docs/novel-realm-plan.excalidraw](docs/novel-realm-plan.excalidraw) | The original architecture and feature plan, to open with [Excalidraw](https://excalidraw.com). |
 
 ## Status
 
-Active, early-stage, and built for learning. Expect the architecture to grow one
-deliberate step at a time. This is a **solo learning project** — issues and
-suggestions are welcome, but it isn't accepting pull requests right now.
-
-> **Naming:** this repository was previously called "Anama". It is standardizing on
-> **Novel Realm** (machine identifier `novelrealm` for the Java package, database, and
-> containers); some paths may still reference the old name during the transition.
-
----
+An active solo project, built to learn. Issues and suggestions are welcome; pull requests are not accepted for now.
 
 ## License
 
-No open-source license has been chosen yet, so the default applies: **all rights
-reserved**. This is a personal project; if that changes, a `LICENSE` file will be
-added here.
+No open-source license has been chosen yet, so the default applies: all rights reserved. If that changes, a `LICENSE` file will be added here.

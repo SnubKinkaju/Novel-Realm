@@ -1,428 +1,197 @@
-# Configuration & initialisation de Novel Realm — le guide complet (en français)
+# Configuration
 
-> Ce document explique **chaque pièce** de la config du projet, et surtout le
-> *pourquoi*. Il est écrit pour quelqu'un qui débute sur Docker, Gradle et
-> Spring. Le README (en anglais) reste le « mode d'emploi » concis ; ici on
-> prend le temps de **comprendre**.
+This is the reference of how the Novel Realm stack is configured: its services and ports, the two Compose files, every environment variable, the volumes, the Spring settings of the API and the build settings of the Android app. The [README](../README.md) says how to start; this guide says what each setting does and, where it is not obvious, why.
 
-## Sommaire
+## The stack at a glance
 
-1. [Vue d'ensemble du projet](#1-vue-densemble-du-projet)
-2. [Docker : les concepts](#2-docker--les-concepts)
-3. [docker-compose : orchestrer les conteneurs](#3-docker-compose--orchestrer-les-conteneurs)
-4. [Gradle : construire le backend](#4-gradle--construire-le-backend)
-5. [application.yml : configurer Spring](#5-applicationyml--configurer-spring)
-6. [Le Makefile : les raccourcis](#6-le-makefile--les-raccourcis)
-7. [Le front : Vite, Tailwind, nginx](#7-le-front--vite-tailwind-nginx)
-8. [Journal des pièges résolus](#8-journal-des-pièges-résolus)
-9. [Mode d'emploi rapide](#9-mode-demploi-rapide)
-
----
-
-## 1. Vue d'ensemble du projet
-
-Novel Realm est un **monorepo** : le backend et le frontend vivent dans le même dépôt,
-côte à côte. Ça simplifie le développement (un seul `git clone`, une seule
-config Docker) tant qu'on est une petite équipe.
-
-```
-novel-realm/
-├── apps/
-│   ├── api/                 → backend Spring Boot (l'API REST, en Java)
-│   │   ├── build.gradle         (déclare les dépendances et la version de Java)
-│   │   ├── gradlew              (le "wrapper" Gradle, voir §4)
-│   │   ├── Dockerfile           (image de PRODUCTION de l'API)
-│   │   ├── Dockerfile.dev       (image de DÉVELOPPEMENT de l'API)
-│   │   └── src/main/...         (le code Java + application.yml + migrations)
-│   └── web/                 → frontend React + TypeScript
-│       ├── package.json         (dépendances npm + scripts)
-│       ├── vite.config.ts       (config du serveur de dev / build)
-│       ├── Dockerfile           (image de PRODUCTION du front)
-│       ├── Dockerfile.dev       (image de DÉVELOPPEMENT du front)
-│       └── nginx.conf           (sert le front compilé en prod)
-├── docker-compose.yml       → décrit les 3 services en mode PROD (base + api + web)
-├── docker-compose.dev.yml   → surcharge pour le mode DEV (hot-reload)
-├── Makefile                 → raccourcis : `make dev`, `make prod`, etc.
-└── docs/CONFIGURATION.md    → ce fichier
+```mermaid
+flowchart LR
+  subgraph host["Host machine"]
+    subgraph compose["Compose project novelrealm"]
+      postgres[("postgres<br>PostgreSQL 16")]
+      api["api<br>Spring Boot"]
+      web["web<br>Vite (dev) or nginx (prod)"]
+      tunnel["cloudflared<br>profile tunnel"]
+    end
+  end
+  web -- "/api/ and /uploads/ (prod)" --> api
+  api -- "postgres:5432" --> postgres
+  tunnel -- "http://api:8080" --> api
+  tunnel -- "outbound connection" --> cloudflare["Cloudflare"]
 ```
 
-**Trois briques tournent ensemble** :
+Inside the Compose network, services reach each other by their service name: the API reaches the database at `postgres:5432`, nginx and the tunnel reach the API at `api:8080`. The host reaches them through the published ports below.
 
-| Service | Rôle | Techno |
-|---------|------|--------|
-| `postgres` | stocke les données (novels, chapitres…) | PostgreSQL 16 |
-| `api` | expose l'API REST `/api/...` | Java 21 + Spring Boot |
-| `web` | l'interface visible dans le navigateur | React + Vite |
+## Services and ports
 
----
+| Service | Container | Image | Host port (default) | Container port | Publication variable |
+|---|---|---|---|---|---|
+| `postgres` | `novelrealm-postgres` | `postgres:16` | `5433` | `5432` | `DB_PUBLISH` |
+| `api` | `novelrealm-api` | built from `apps/api` | `8080` | `8080` | `API_PUBLISH` |
+| `api`, debugger (development only) | `novelrealm-api` | | `127.0.0.1:5005` | `5005` | none |
+| `web` | `novelrealm-web` | built from `apps/web` | `5173` | `80` | `WEB_PUBLISH` |
+| `cloudflared` (profile `tunnel`) | `novelrealm-tunnel` | `cloudflare/cloudflared:latest` | none | none | none |
 
-## 2. Docker : les concepts
+- PostgreSQL is published on 5433 rather than 5432, so that it does not clash with another PostgreSQL already running on the host.
+- The web client listens on port 80 inside its container in both modes (the Vite dev server is started with `--port 80`), so the host port stays 5173 whatever the mode.
+- The debugger port is bound to `127.0.0.1` only: a debugger runs arbitrary code, it must not be reachable from the network.
+- Each `*_PUBLISH` variable takes either a port or `address:port`. On a server, `127.0.0.1:8080` keeps the API reachable from the machine itself only, and `WEB_PUBLISH=80` serves the web client without a port in its address.
 
-### Pourquoi Docker ?
+## Compose files
 
-Sans Docker, ton collègue doit **installer manuellement** la bonne version de
-Java, de Node, configurer PostgreSQL… et le moindre écart casse tout (« ça marche
-chez moi »). Docker emballe chaque service avec **tout ce dont il a besoin**, si
-bien que `make dev` donne le **même environnement** à tout le monde.
+| File | Role |
+|---|---|
+| `docker-compose.yml` | The base, and the production mode on its own: images built by the multi-stage `Dockerfile` of each app, no source mounted. |
+| `docker-compose.dev.yml` | The development override, applied on top of the base: the `Dockerfile.dev` of each app, the sources mounted as volumes, the API debugger and the Spring profile `dev`. |
 
-### Image vs conteneur
+The tasks always run Compose with the project name `novelrealm` and the repository root as project directory, so that containers and volumes do not take the name of the clone's folder. `mise stack:up`, `mise stack:down`, `mise stack:logs`, `mise stack:ps`, `mise stack:restart-api`, `mise stack:rebuild` and `mise stack:clean` use both files; `mise stack:prod`, the tunnel tasks and the database tasks use the base alone.
 
-- Une **image** = un modèle figé, en lecture seule (« une recette + les
-  ingrédients pré-préparés »). Ex. : l'image `postgres:16`.
-- Un **conteneur** = une instance qui tourne, créée à partir d'une image
-  (« le plat cuisiné à partir de la recette »).
+What the two modes build:
 
-On construit (`build`) une image une fois, puis on lance (`up`) un ou plusieurs
-conteneurs à partir d'elle.
+- **API, production** (`apps/api/Dockerfile`): a first stage with the JDK 21 resolves the dependencies (a layer cached as long as the build files do not change), copies the sources and runs `./gradlew bootJar`; the final stage holds only a JRE 21 and the jar.
+- **API, development** (`apps/api/Dockerfile.dev`): a JDK 21 image that copies nothing. The override mounts `apps/api` on `/app` and runs `./gradlew bootRun --no-daemon -PdebugPort=5005`; `apps/api/build.gradle` turns `debugPort` into a JDWP agent that listens without waiting for a debugger. A code change applies with `mise stack:restart-api`, which recompiles on start.
+- **Web, production** (`apps/web/Dockerfile`): a Node 22 stage runs `npm run build`, and nginx serves the result. `apps/web/nginx.conf` relays `/api/` and `/uploads/` to `api:8080`, so the browser calls its own origin and needs no CORS, and falls back to `index.html` for client-side routes.
+- **Web, development** (`apps/web/Dockerfile.dev`): the Vite dev server with hot reload, the sources mounted on `/app`.
 
-### Le Dockerfile
+## Start order and healthchecks
 
-Un `Dockerfile` est la **recette** d'une image : on part d'une image de base
-(`FROM`), on ajoute des fichiers (`COPY`), on exécute des commandes (`RUN`), et on
-définit ce qui se lance au démarrage (`CMD` / `ENTRYPOINT`).
+- `postgres` has a healthcheck: `pg_isready -U novelrealm -d novelrealm` every 5 seconds, with a timeout of 5 seconds, 5 retries and a start period of 30 seconds.
+- `api` waits for `postgres` to be healthy (`condition: service_healthy`), so that it never starts against a database that does not answer yet.
+- `web` and `cloudflared` wait for `api` to be started, not healthy: the API has no healthcheck. nginx resolves the name `api` at each request (through the Docker resolver `127.0.0.11`) rather than at startup, so it starts even while the API is still booting.
+- `cloudflared` restarts `unless-stopped`, so that the tunnel survives network cuts and reboots of the machine.
 
-### Pourquoi DEUX Dockerfiles par app (`Dockerfile` + `Dockerfile.dev`) ?
+## Volumes
 
-Parce que **développer** et **mettre en production** sont deux besoins opposés :
+| Volume | Mounted at | Mode | What it keeps |
+|---|---|---|---|
+| `postgres_data` | `/var/lib/postgresql/data` in `postgres` | both | The database. |
+| `./db/init` (bind) | `/docker-entrypoint-initdb.d` in `postgres` | both | The schema scripts, played once on an empty data volume. |
+| `uploads_data` | `/app/uploads` in `api` | production | The uploaded avatars and banners, which must survive a redeploy that recreates the container. |
+| `./apps/api/uploads` (bind) | `/app/uploads` in `api` | development | The same files, visible on the host to open or delete by hand; it replaces `uploads_data`. |
+| `./apps/api` (bind) | `/app` in `api` | development | The API sources. |
+| `gradle_cache` | `/root/.gradle` in `api` | development | The Gradle dependency cache, so that a restart does not download everything again. |
+| anonymous | `/app/.gradle` and `/app/build` in `api` | development | A Gradle project cache and a build output of the container's own, so that the container (which writes as root) and the Gradle of the host do not fight over the same lock or files. |
+| `./apps/web` (bind) | `/app` in `web` | development | The web sources, for hot reload. |
+| anonymous | `/app/node_modules` in `web` | development | The `node_modules` of the image, not the host's. |
 
-| | DEV (`Dockerfile.dev`) | PROD (`Dockerfile`) |
+`mise stack:down` keeps the volumes; `mise stack:clean` deletes them after asking, which erases the database. `mise db:backup` saves both the database and the uploads into `db/backups/`, which git ignores.
+
+## Environment variables
+
+Compose reads `.env` at the repository root, which git ignores, and substitutes its values in the compose files. `.env.example` is the template: `mise dev:setup` copies it to `.env` with a random `JWT_SECRET`, and `mise dev:doctor` reports what is still missing.
+
+> [!IMPORTANT]
+> The compose file passes `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the API as they are in `.env`. A value missing from `.env` reaches Spring as an empty string, which wins over the default of `application.yml`. That is why the API does not start in the stack without `JWT_SECRET` and the Google client.
+
+### Set in `.env`
+
+| Variable | Default | Read by | What it does |
+|---|---|---|---|
+| `JWT_SECRET` | none | API (`app.jwt.secret`) | Key that signs the session tokens (HMAC SHA-256), 32 bytes or more. Generate one with `openssl rand -base64 48`. Required. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | API (`spring.security.oauth2.client.registration.google`) | The OAuth client of the Google sign-in, created in the Google Cloud console with the scopes `email` and `profile`. Its authorised redirect URI is Spring's default, `<API address>/login/oauth2/code/google`. Required: the API stops at startup without them. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | empty | API (`spring.mail`) | The SMTP account (Gmail, `smtp.gmail.com:587` with STARTTLS) that sends the welcome email on registration. Optional: when sending fails, the registration still succeeds. |
+| `ADMIN_EMAILS` | empty | API (`app.admin-emails`) | Comma-separated emails allowed to use the ingestion endpoints and the admin page of the web client. Empty means nobody. See [INGESTION.md](INGESTION.md). |
+| `INGESTION_ENABLED` | `false` in Compose, `true` in `application.yml` | API | Turns the nightly ingestion on or off. See [INGESTION.md](INGESTION.md). |
+| `KLIPY_API_KEY` | empty | API (`app.klipy.api-key`) | Key of the KLIPY API, which the API proxies to offer GIFs in comments, so the key never leaves the server. Empty turns the feature off, and the clients hide the GIF button. A free key comes from partner.klipy.com. |
+| `FRONTEND_URL` | `http://localhost:5173` | API (`app.frontend-url`) | The public address of the web client, without a trailing slash: the links of the emails point to it, and the Google sign-in redirects to its `/profil` page. |
+| `DB_PASSWORD` | `novelrealm` | `postgres` and API | Password of the database user `novelrealm`. PostgreSQL reads it only when it creates its data volume: changing it later takes an `ALTER USER novelrealm PASSWORD '...'` in psql. Set it before the first start on a server. |
+| `DB_PUBLISH`, `API_PUBLISH`, `WEB_PUBLISH` | `5433`, `8080`, `5173` | Compose | Where the database, the API and the web client are published on the host. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | empty | `cloudflared` | Token of the Cloudflare tunnel; see [The Cloudflare tunnel](#the-cloudflare-tunnel). |
+
+The recommended server values, commented out at the end of `.env.example`, are `WEB_PUBLISH=80`, `API_PUBLISH=127.0.0.1:8080` and `DB_PUBLISH=127.0.0.1:5433`: users reach the web client, which relays `/api/` internally, and the API and the database are reachable from the server itself only.
+
+### Set by Compose or left to their defaults
+
+| Variable | Default | What it does |
 |---|---|---|
-| But | itérer vite, hot-reload | image légère, figée, sûre |
-| Code | **monté en volume** (modifs live) | **copié et compilé** dans l'image |
-| API | `./gradlew bootRun` | un `.jar` exécuté par un JRE seul |
-| Front | serveur de dev Vite | bundle statique servi par **nginx** |
+| `DB_HOST`, `DB_PORT`, `DB_USER` | `localhost`, `5433`, `novelrealm` | Where the API finds the database. Compose sets `postgres`, `5432` and `novelrealm`; the defaults serve an API run on the host against the published port. |
+| `SPRING_PROFILES_ACTIVE` | none | Set to `dev` by the development override. No configuration depends on that profile today. |
+| `JWT_EXPIRATION_SECONDS` | `604800` | Lifetime of a session token: 7 days. Renewal is sliding: past half its life, a token is issued again on the next request, so this is 7 days of complete inactivity rather than the length of a session. |
+| `JWT_COOKIE_NAME` | `access_token` | Name of the httpOnly cookie that carries the token for the web client. |
+| `JWT_COOKIE_SECURE` | `false` | Marks the cookie `Secure`; `true` behind HTTPS. |
+| `JWT_COOKIE_SAMESITE` | `Lax` | `SameSite` attribute of the cookie; `None` when the web client and the API sit on different sites. |
+| `UPLOAD_DIR` | `uploads` | Folder of the uploaded files, relative to the working directory of the API (`/app` in the container). |
+| `INGESTION_CRON`, `INGESTION_DELAY_MS`, `INGESTION_CATALOG_PAGE_SIZE`, `INGESTION_DISCOVERY_CAP`, `INGESTION_SKIP_NSFW`, `INGESTION_MAX_RETRIES`, `INGESTION_SOURCE_BASE_URL`, `INGESTION_SOURCE_USER_AGENT` | see [INGESTION.md](INGESTION.md#configuration) | The pace and the source of the ingestion. Compose does not pass them: to change one in the stack, add it to the `environment` of `api`. |
+| `VITE_USE_POLLING` | `true` in development | Makes Vite poll the files, since file events do not always cross a Docker bind mount. |
+| `VITE_API_URL` | `http://localhost:8080` in `apps/web/.env.development`, empty in `apps/web/.env.production` | Base address of the API for the web client. Empty in production, so that the bundle calls `/api/` on its own origin and nginx relays it: the same bundle works from any address. |
 
-### Le build « multi-stage » (en prod)
+### Read by the tasks
 
-Regarde [apps/api/Dockerfile](../apps/api/Dockerfile) : il a **deux étapes**.
+| Variable | Default | What it does |
+|---|---|---|
+| `BACKUP_DIR` | `db/backups` | Where `mise db:backup` writes and `mise db:backups` lists. |
+| `DEBUG_PORT` | `5005` | The port `mise api:debugger` waits on. |
+| `ANDROID_HOME` | `~/Android/Sdk` on Linux, `~/Library/Android/sdk` on macOS | The Android SDK of the app tasks and of `mise dev:setup`. |
+| `AVD` | `NovelRealm` | The virtual device that `mise app:emulator` starts and `mise dev:setup` creates. |
 
-1. **Étape `build`** : part d'une image **JDK complet + Gradle** (lourde), copie
-   le code et produit le `.jar`.
-2. **Étape `runtime`** : part d'une image **JRE seul** (légère) et **ne copie que
-   le `.jar`** depuis l'étape 1.
+## The API configuration
 
-Résultat : l'image finale ne contient ni le JDK, ni Gradle, ni les sources —
-juste le strict nécessaire pour exécuter. Image plus petite = plus rapide à
-déployer et surface d'attaque réduite. Même principe côté front : on build avec
-Node, mais l'image finale ne contient que **nginx + les fichiers compilés**.
+`apps/api/src/main/resources/application.yml` is the single configuration file of the API; there is no profile-specific file. `apps/api/src/main/resources/META-INF/additional-spring-configuration-metadata.json` describes the custom `app.*` and `novelrealm.*` properties for the IDE.
 
-### Le réseau Docker : `postgres:5432` vs `localhost:5433`
+- **`spring.jpa.hibernate.ddl-auto: none`.** Hibernate never creates or alters a table. The schema belongs to the SQL of `db/`, where every change is a reviewed file; see [Database and schema](#database-and-schema).
+- **`spring.jpa.open-in-view: false`.** No database session stays open while the response is written: the services load what a response needs inside their transactions, and a lazy relation touched outside one fails loudly instead of firing hidden queries.
+- **SQL logging.** `hibernate.format_sql` is on and `org.hibernate.SQL` logs at `debug`: every statement appears, formatted, in the API logs.
+- **Uploads.** Multipart requests are capped at 5 MB per file and 6 MB per request; the API then applies its own limits, 2 MB for an avatar and 4 MB for a banner. The files are served publicly under `/uploads/**`, cached one hour; their names contain a UUID, so they cannot be guessed.
+- **Security.** `/api/auth/**`, the OAuth endpoints (`/oauth2/**`, `/login/**`) and `/uploads/**` are public; everything else needs a session token. A request under `/api/` without one gets a plain `401` instead of a redirect to Google. The token is read from the `Authorization: Bearer` header first (the Android app), then from the cookie (the web client); a renewed token comes back as a refreshed cookie for the web client and in the `X-Refreshed-Token` header for the app. CSRF protection is off; the `SameSite` attribute of the cookie is what limits cross-site requests. A server session exists only for the round trip of the Google sign-in.
+- **CORS.** `/api/**` accepts the origin `http://localhost:5173` with credentials: the web client in development, which calls the API on port 8080 directly. In production nginx serves both from one origin, and the Android app is not subject to CORS.
+- **`server.forward-headers-strategy: framework`.** Behind the tunnel or nginx, requests reach Spring at its internal address `http://api:8080`. This setting trusts the `X-Forwarded-*` headers of the proxy and rebuilds the public address, without which the Google sign-in fails with `redirect_uri_mismatch`.
+- **Scheduling.** The API enables `@Scheduled` and `@Async` for the ingestion, with a dedicated single-thread executor.
+- **Port.** `server.port: 8080`.
+- **The KLIPY address** (`app.klipy.base-url`, `https://api.klipy.com/api/v1`) and the SMTP server are fixed in the file, not variables.
 
-Quand on lance plusieurs conteneurs avec docker-compose, ils sont placés sur un
-**réseau privé** où chacun est joignable **par le nom de son service**. C'est
-pour ça que l'API, *à l'intérieur* de Docker, se connecte à la base via
-`postgres:5432` (le nom du service `postgres`, sur son port **interne** 5432).
+## Database and schema
 
-Mais **depuis ta machine** (hors Docker), ce réseau privé n'existe pas : tu
-passes par le port **exposé** `5433`. D'où la règle :
+- `db/init/01_init.sql` creates the whole schema. PostgreSQL plays the files of `db/init/` once, in alphabetical order, when it creates an empty data volume; it never plays them again on an existing database.
+- `db/migrations/` holds the changes for a database already in service, one dated file each. Every migration is idempotent (`IF NOT EXISTS`, or a `WHERE` that matches only the old data), so `mise db:migrate` plays all of them every time, after a backup, and only the missing ones take effect.
+- A structural change is therefore written twice: as a new migration, and in `db/init/01_init.sql`. `mise db:check-schema` builds a throwaway database from each path and compares their columns and indexes through `db/schema_snapshot.sql`.
+- `db/init/` and the migrations already applied are never edited: a database in service has played them.
 
-- Hors Docker (ex. un client SQL sur ta machine) → `localhost:5433`
-- Dans Docker (l'API qui parle à la base) → `postgres:5432`
+## The Android app build
 
-C'est exactement ce que gère la datasource paramétrable (voir §5).
+`apps/mobile/app/build.gradle.kts` reads machine settings from `apps/mobile/local.properties`, which git ignores; `mise dev:setup` writes its `sdk.dir`.
 
-### Les volumes
+The address of the API is compiled into the app as `BuildConfig.BASE_URL`. It comes from the first of:
 
-Un conteneur est **éphémère** : quand on le supprime, tout ce qu'il contenait
-disparaît. Un **volume** est un espace de stockage qui **survit** au conteneur.
-On en utilise trois sortes ici :
+1. the Gradle property `-Pnovelrealm.baseUrl=<url>`, which describes one build; `mise app:run` passes it;
+2. `novelrealm.baseUrl` in `local.properties`, which describes a habit of the machine;
+3. the default, `https://novel-api.iap.software/`, the production API behind the Cloudflare tunnel.
 
-- `postgres_data` → **persiste la base** (sinon on perdrait toutes les données à
-  chaque `make down`).
-- `./apps/api:/app` et `./apps/web:/app` (en dev) → **monte ton code** dans le
-  conteneur, donc tes modifications sont visibles immédiatement (hot-reload).
-- `gradle_cache` et le volume anonyme `node_modules` → **cachent les
-  dépendances** pour ne pas les re-télécharger à chaque démarrage.
+The flag wins over the file so that a forgotten local address never ships in a release build. The default is production because an installed app leaves the home network: a local address there would give an app that connects to nothing. The build refuses an address without `http://` or `https://`, and adds the trailing slash Retrofit requires. Common addresses in development:
 
----
+| Device | Address |
+|---|---|
+| Emulator or phone over USB, with `adb reverse tcp:8080 tcp:8080` (what `mise app:run` does) | `http://localhost:8080/` |
+| Emulator without `adb reverse` | `http://10.0.2.2:8080/` |
+| Phone on the same Wi-Fi | `http://<LAN address of the host>:8080/`, with the host's firewall open |
 
-## 3. docker-compose : orchestrer les conteneurs
+Those addresses are plain HTTP, which the manifest allows (`usesCleartextTraffic`); production is HTTPS, with the certificate of Cloudflare.
 
-Lancer 3 conteneurs à la main (avec les bons ports, variables, dépendances)
-serait pénible. **docker-compose** décrit tout ça dans un fichier et lance le
-tout en une commande.
+The rest of the build:
 
-### Deux fichiers : base (prod) + surcharge (dev)
+- `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0), Java 11 bytecode; `mise dev:setup` installs the matching SDK packages.
+- The release build runs R8 (`isMinifyEnabled` and `isShrinkResources`).
+- Release signing reads `novelrealm.storeFile` (relative to `apps/mobile`), `novelrealm.storePassword`, `novelrealm.keyAlias` and `novelrealm.keyPassword` from `local.properties`. Without them the release build is signed with the debug key and Gradle warns: good to measure a release on your own phone, never to distribute. Keep the release key safe: Android installs an update only when it carries the signature of the installed version.
+- `versionCode` must grow with every distributed version: Android refuses to install over an equal or higher one.
+- detekt reads `apps/mobile/config/detekt/detekt.yml` on top of its defaults, with the Compose rules, and `apps/mobile/config/detekt/baseline.xml`.
 
-- [docker-compose.yml](../docker-compose.yml) = le fichier **de base**, qui décrit
-  les 3 services en mode **production**.
-- [docker-compose.dev.yml](../docker-compose.dev.yml) = une **surcharge** qui
-  vient *par-dessus* et **ajoute** seulement ce qui change en dev (les
-  `Dockerfile.dev`, les volumes de code, le polling Vite).
+## The Cloudflare tunnel
 
-On combine les deux ainsi :
+The `cloudflared` service opens an outbound connection to Cloudflare and keeps it open; public traffic comes back down through it. Nothing is opened on the router, no public IP is needed, and Cloudflare provides the HTTPS certificate. The Android app reaches `https://novel-api.iap.software/api/...` from anywhere.
 
-```bash
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
-```
+- The service sits in the Compose profile `tunnel`, so `mise stack:prod` ignores it; `mise stack:tunnel` starts the production stack with it.
+- Its token goes in `CLOUDFLARE_TUNNEL_TOKEN` in `.env`: it carries the identity and the keys of the tunnel, so it is a secret. Create it in the Cloudflare dashboard, under Zero Trust, Networks, Tunnels, with a public hostname of type HTTP pointing to `api:8080`, the service name on the Compose network. Where the tunnel sends traffic is set in that dashboard, not in the compose file.
+- The compose file gives the token an empty default rather than requiring it, because Compose substitutes variables before it filters profiles: a required token would make `mise stack:prod` fail too. `mise stack:tunnel` checks it instead.
+- `--no-autoupdate`: the image is updated by pulling a new one, not silently.
+- A running container does not mean a connected tunnel, since it also runs with an invalid token: `mise stack:tunnel-logs` shows `Registered tunnel connection` once it is connected.
+- With the tunnel, keep `API_PUBLISH=127.0.0.1:8080`: the tunnel reaches the API on the Compose network, so Cloudflare becomes the only way in.
+- `mise stack:tunnel-quick` opens a throwaway `*.trycloudflare.com` address to the API until Ctrl+C, with no token and no account: the address changes every time.
 
-(c'est ce que `make dev` fait pour toi). Avantage : **zéro duplication** — la
-config commune n'est écrite qu'une fois.
+## Tooling
 
-### `depends_on` + `healthcheck` : démarrer dans le bon ordre
+`mise.toml` pins the JDK (Temurin 21) and Node 24 that run the builds and the checks on the host, and declares `tools/tasks/` as the folder of the tasks. VS Code is configured in `.vscode/`: recommended extensions, tasks that run the mise tasks, and the launch configuration "API: attach (stack)", which starts the stack, waits for the debugger with `mise api:debugger` and attaches to port 5005.
 
-L'API a besoin que la base soit **réellement prête** (pas juste « démarrée »).
-Le service `postgres` définit un `healthcheck` (`pg_isready`) qui teste vraiment
-la base, et l'API déclare :
+## Known pitfalls
 
-```yaml
-depends_on:
-  postgres:
-    condition: service_healthy
-```
-
-→ Docker ne démarre l'API qu'une fois la base **saine**. Ça évite l'erreur
-classique « connection refused » au démarrage.
-
-### Pourquoi le format `version: "2.4"` ?
-
-Sur cette machine, l'outil installé est `docker-compose` **v1** (avec le tiret).
-La condition `service_healthy` dans `depends_on` n'est supportée, en v1, que par
-le **format de fichier `2.x`** (elle a été retirée du format `3.x`). On choisit
-donc `2.4`, pleinement compatible avec notre outil et qui gère toutes nos
-fonctionnalités (build, volumes, healthcheck, depends_on conditionnel).
-
-### Le mapping de ports `5173:80` (et pourquoi le même dans les 2 modes)
-
-Le front est exposé sur le port **5173 de ta machine** dans les deux modes :
-
-- en prod, nginx écoute le port 80 *dans* le conteneur → `"5173:80"` ;
-- en dev, Vite est lancé avec `--port 80` *dans* le conteneur → `"5173:80"` aussi.
-
-Pourquoi se forcer à toujours sortir sur 5173 ? Parce que l'API n'autorise le
-**CORS** que pour l'origine `http://localhost:5173` (voir `CorsConfig`). En
-gardant la même origine dans les deux modes, on évite de reconfigurer le CORS.
-
----
-
-## 4. Gradle : construire le backend
-
-Gradle est l'outil qui **compile** le code Java, **télécharge les dépendances**
-et **lance** l'application. (On a délibérément choisi Gradle, pas Maven.)
-
-### Le wrapper (`./gradlew`)
-
-Tu remarqueras qu'on écrit `./gradlew` et pas `gradle`. Le **wrapper** est un
-petit script versionné dans le dépôt qui **télécharge et lance automatiquement
-la bonne version de Gradle**. Personne n'a besoin d'installer Gradle à la main :
-tout le monde utilise exactement la même version. La version visée est inscrite
-dans `gradle/wrapper/gradle-wrapper.properties`.
-
-### Pourquoi Gradle 8.14 (et pas 9.x) ?
-
-Spring Boot 4 supporte les deux. Mais l'extension Java de VS Code (son
-« Gradle Build Server ») n'arrivait pas à importer un projet en Gradle 9.5.1 →
-tout le projet s'affichait en **rouge** dans l'IDE alors que la compilation en
-ligne de commande marchait. En **figeant le wrapper sur 8.14**, l'import VS Code
-fonctionne. (Voir aussi §8.)
-
-### `build.gradle` décortiqué
-
-Le fichier [apps/api/build.gradle](../apps/api/build.gradle) :
-
-```gradle
-plugins {
-    id 'java'                                      // projet Java standard
-    id 'org.springframework.boot' version '4.0.6'  // ajoute bootRun, bootJar…
-    id 'io.spring.dependency-management' ...        // gère les versions des deps Spring
-}
-
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }  // on cible Java 21
-}
-
-dependencies {
-    implementation '...starter-data-jpa'      // JPA / Hibernate (objets ↔ base)
-    implementation '...starter-validation'     // validation des entrées
-    implementation '...starter-webmvc'         // serveur web + REST
-    developmentOnly '...spring-boot-devtools'  // redémarrage auto en dev (exclu de la prod)
-    runtimeOnly 'org.postgresql:postgresql'    // le driver pour parler à PostgreSQL
-    testImplementation '...'                   // dépendances utilisées seulement par les tests
-}
-```
-
-- `implementation` = dépendance nécessaire pour compiler **et** exécuter.
-- `runtimeOnly` = nécessaire seulement à l'exécution (le driver Postgres : le
-  code ne l'appelle jamais directement, Spring s'en sert en coulisses).
-- `developmentOnly` = présent en dev, **exclu du `.jar` de prod** (devtools).
-- `testImplementation` / `testRuntimeOnly` = uniquement pour les tests.
-
-### `bootRun` (dev) vs `bootJar` (prod)
-
-- `./gradlew bootRun` → **compile et lance** l'app directement. Pratique en dev
-  (c'est ce que fait `Dockerfile.dev`).
-- `./gradlew bootJar` → **produit un `.jar` exécutable** autonome (qui contient
-  Tomcat embarqué). C'est ce qu'on met en prod, lancé par `java -jar app.jar`
-  (voir l'étape 2 du `Dockerfile`).
-
----
-
-## 5. application.yml : configurer Spring
-
-Fichier [apps/api/src/main/resources/application.yml](../apps/api/src/main/resources/application.yml).
-
-### Datasource paramétrable
-
-```yaml
-datasource:
-  url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/novelrealm
-  username: ${DB_USER:novelrealm}
-  password: ${DB_PASSWORD:novelrealm}
-```
-
-La syntaxe `${VAR:défaut}` veut dire : « utilise la variable d'environnement
-`VAR` si elle existe, sinon prends `défaut` ». Donc :
-
-- **En local** (pas de variable définie) → `localhost:5433`.
-- **Dans Docker** → docker-compose injecte `DB_HOST=postgres` et `DB_PORT=5432`,
-  et l'API se connecte au conteneur `postgres`.
-
-Aucun secret n'est codé en dur dans le code : c'est une bonne habitude pro.
-
-### `ddl-auto: none` + scripts SQL d'init
-
-```yaml
-jpa:
-  hibernate:
-    ddl-auto: none
-```
-
-C'est **le** point d'architecture à retenir :
-
-- **Le schéma est géré à la main**, en SQL simple, dans les fichiers `.sql` du
-  dossier [`db/init/`](../db/init/) (à la racine du projet). Postgres les exécute
-  automatiquement, **une seule fois**, à la première création de la base (voir le
-  montage `/docker-entrypoint-initdb.d` dans `docker-compose.yml`).
-- **Hibernate** est en `none` : il ne crée, ne modifie ni ne vérifie le schéma.
-  C'est nous qui décidons de tout via le SQL.
-
-Pourquoi pas `ddl-auto: update` (où Hibernate modifie la base tout seul) ? Parce
-que c'est imprévisible et non reproductible. En écrivant nous-mêmes le SQL,
-**chaque changement de schéma est un fichier dans Git**, lisible et rejouable.
-
-> Plus tard, quand on aura des entités Java, on pourra repasser en
-> `ddl-auto: validate` : Hibernate vérifiera alors que la base (créée par nos
-> scripts SQL) correspond bien aux entités, sans jamais la modifier.
-
-> Pour relancer les scripts d'init depuis une base vierge : `make clean` (supprime
-> le volume Postgres), puis `make dev` ou `make db`. Les scripts ne se rejouent
-> **pas** sur une base déjà existante.
-
-### `open-in-view: false`
-
-Désactive un anti-pattern (« Open Session In View ») qui laisse la connexion à la
-base ouverte pendant le rendu de la réponse. On chargera les données
-explicitement dans la couche service — plus propre et plus performant.
-
----
-
-## 6. Le Makefile : les raccourcis
-
-Le [Makefile](../Makefile) évite de retenir les longues commandes docker-compose.
-Tape `make <cible>` :
-
-| Commande | Ce qu'elle fait |
-|----------|-----------------|
-| `make dev` | Lance la stack en **mode dev** (hot-reload), en arrière-plan. |
-| `make prod` | Lance les **images de prod** (jar + nginx), en arrière-plan. |
-| `make down` | Arrête et supprime les conteneurs. |
-| `make logs` | Affiche les logs en continu (Ctrl+C pour arrêter de suivre, **sans** arrêter l'app). |
-| `make ps` | Liste l'état des conteneurs. |
-| `make db` | Démarre **uniquement** PostgreSQL (utile si on veut lancer l'app à la main). |
-| `make restart-api` | Redémarre l'API (applique un changement backend en dev). |
-| `make rebuild` | Reconstruit les images dev de zéro (sans cache). |
-| `make clean` | Arrête tout **et supprime les volumes** → ⚠️ efface la base. |
-| `make help` | Rappelle toutes les commandes. |
-
-Sous le capot, le Makefile combine les bons fichiers compose pour chaque mode
-(`-f docker-compose.yml` pour la prod, `+ -f docker-compose.dev.yml` pour le dev).
-
----
-
-## 7. Le front : Vite, Tailwind, nginx
-
-### Vite (serveur de dev)
-
-Dans [apps/web/vite.config.ts](../apps/web/vite.config.ts) :
-
-- `host: true` → Vite écoute sur `0.0.0.0` (toutes les interfaces). **Obligatoire
-  sous WSL2**, sinon le navigateur Windows ne joint pas le serveur (erreur
-  `ERR_CONNECTION_RESET`).
-- `watch: usePolling` (activé via la variable `VITE_USE_POLLING`) → dans un
-  conteneur Docker, les événements de fichiers ne traversent pas toujours le
-  volume monté ; le « polling » fait que Vite vérifie les fichiers à intervalle
-  régulier pour que le hot-reload se déclenche. Activé **uniquement en Docker**
-  (zéro impact en dev natif).
-
-### Les variables d'environnement front
-
-Vite n'expose au code que les variables préfixées par `VITE_`, lues via
-`import.meta.env.VITE_...`. On a :
-
-- `.env.development` → utilisé par `npm run dev` (et le mode dev Docker).
-- `.env.production` → utilisé par `npm run build` (le bundle de prod).
-
-Les deux pointent vers `VITE_API_URL=http://localhost:8080` : le navigateur (sur
-ta machine) joint l'API via le port 8080 exposé par Docker.
-
-### nginx (en prod)
-
-En prod, le front est **compilé** en fichiers statiques (HTML/JS/CSS) servis par
-**nginx**, un serveur web minuscule et rapide. Le fichier
-[apps/web/nginx.conf](../apps/web/nginx.conf) contient un **SPA fallback** :
-
-```nginx
-location / { try_files $uri $uri/ /index.html; }
-```
-
-→ toute URL inconnue renvoie `index.html`, indispensable quand on aura plusieurs
-pages côté React (ex. `/novels/:id`), car c'est React Router qui gérera la route
-côté navigateur.
-
----
-
-## 8. Journal des pièges résolus
-
-Pour ne pas reperdre du temps dessus plus tard :
-
-- **Port 5433 au lieu de 5432.** Un autre projet (`axioscore-db`) occupe déjà le
-  port 5432 sur la machine. On expose donc Postgres sur **5433** côté machine
-  (le port interne reste 5432).
-- **Erreurs rouges dans l'IDE = PAS un problème Gradle/Spring.** La vraie cause
-  était **trois serveurs de langage Java installés en même temps** dans VS Code
-  (`redhat.java` = le bon, plus deux parasites `georgewfraser.vscode-javac` et
-  `oracle.oracle-java`). Les parasites ne lisent pas le classpath Gradle et
-  affichaient de fausses erreurs « package org.springframework does not exist ».
-  Solution : désinstaller les deux parasites, garder Red Hat, recharger la
-  fenêtre. → Si le rouge revient, **vérifier d'abord les extensions Java** avant
-  de toucher à Gradle.
-- **WSL2.** Vite doit écouter sur `0.0.0.0` (`host: true`) pour être joignable
-  depuis le navigateur Windows.
-- **Local ⇄ Docker exclusifs.** On ne peut pas faire tourner l'API en local
-  (`bootRun`) **et** dans Docker en même temps : les deux veulent le port 8080
-  (et 5173 pour le front). Choisis un mode ; pour passer de l'un à l'autre,
-  arrête le premier.
-
----
-
-## 9. Mode d'emploi rapide
-
-Pré-requis : **Docker** et **make** (rien d'autre — ni Java, ni Node à installer).
-
-```bash
-git clone <repo> && cd novel-realm
-
-make dev      # démarre base + api + web en mode hot-reload
-              # → App : http://localhost:5173   API : http://localhost:8080
-
-make logs     # suivre les logs (Ctrl+C pour arrêter de suivre)
-make down     # tout arrêter
-```
-
-Pour tester comme en production : `make prod`. Pour repartir d'une base vierge :
-`make clean` (⚠️ efface les données).
-
----
-
-*Doc maintenue au fil du projet. Quand on ajoute une brique de config, on
-explique ici le *pourquoi*, pas seulement le *comment*.*
+- **The API and the stack cannot both run on the host.** An API started on the host with `./gradlew bootRun` and the stack both want port 8080; stop one before starting the other.
+- **False errors in the IDE.** Red "package does not exist" errors in VS Code came from several Java language servers installed together, which do not read the Gradle classpath. `.vscode/extensions.json` recommends the Java extension pack and the Kotlin extension of JetBrains, and marks the older Kotlin extensions as unwanted; when such errors appear, check that no other Java language server is installed before suspecting Gradle.
+- **WSL2.** The Vite dev server listens on every interface (`--host`), without which a browser on Windows cannot reach it.
