@@ -1,9 +1,6 @@
-package com.novelrealm.exception.common;
+package com.novelrealm.platform.storage;
 
-/**
- * Levée quand un fichier envoyé (avatar, bannière) est invalide : format non
- * pris en charge, taille dépassée, fichier vide. → 400.
- */
+/** An uploaded image is refused: missing, too large, or not a JPEG, PNG or WebP image. */
 public class InvalidUploadException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
