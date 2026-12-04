@@ -2,6 +2,8 @@ package com.novelrealm.module.notification;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.discussion.message.SourceKind;
 
 /**
@@ -15,19 +17,19 @@ import com.novelrealm.module.discussion.message.SourceKind;
 public record NotificationResponse(
         Long id,
         NotificationType type,
-        Long actorId,
-        String actorPseudo,
-        String actorAvatarUrl,
-        Long novelId,
-        String novelTitle,
-        String novelCoverUrl,
-        Long chapterId,
-        Integer chapterNumber,
-        String chapterTitle,
-        SourceKind commentKind,
-        Long commentId,
-        Integer blockIndex,
-        String excerpt,
+        @Nullable Long actorId,
+        @Nullable String actorPseudo,
+        @Nullable String actorAvatarUrl,
+        @Nullable Long novelId,
+        @Nullable String novelTitle,
+        @Nullable String novelCoverUrl,
+        @Nullable Long chapterId,
+        @Nullable Integer chapterNumber,
+        @Nullable String chapterTitle,
+        @Nullable SourceKind commentKind,
+        @Nullable Long commentId,
+        @Nullable Integer blockIndex,
+        @Nullable String excerpt,
         boolean read,
         Instant createdAt
 ) {}

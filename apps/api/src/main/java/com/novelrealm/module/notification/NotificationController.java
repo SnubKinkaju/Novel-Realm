@@ -1,12 +1,13 @@
 package com.novelrealm.module.notification;
 
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.platform.web.PageResponse;
@@ -40,16 +41,14 @@ class NotificationController {
     }
 
     @PostMapping("/{id}/read")
-    ResponseEntity<Void> markRead(@PathVariable Long id, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markRead(@PathVariable Long id, Authentication authentication) {
         notificationService.markRead(authentication.getName(), id);
-
-        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/read-all")
-    ResponseEntity<Void> markAllRead(Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markAllRead(Authentication authentication) {
         notificationService.markAllRead(authentication.getName());
-
-        return ResponseEntity.noContent().build();
     }
 }
