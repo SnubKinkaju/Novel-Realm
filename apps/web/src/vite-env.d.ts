@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-    /** URL de base de l'API backend (ex. http://localhost:8080). */
-    readonly VITE_API_URL: string;
+  /** The origin of the API, such as http://localhost:8080. */
+  readonly VITE_API_URL?: string
 }
 
 interface ImportMeta {
-    readonly env: ImportMetaEnv;
+  readonly env: ImportMetaEnv
 }

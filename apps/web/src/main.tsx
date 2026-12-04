@@ -1,20 +1,9 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import App from "./App.tsx";
-import { AuthProvider } from "./features/auth/AuthProvider.tsx";
-import { initAccent } from "./features/profile/accent";
-import "./index.css";
+import '@/styles/index.css'
+import { startApp } from '@/app/bootstrap/start-app'
+import { InvariantError } from '@/lib/errors/invariant-error'
 
-// Applique l'accent mémorisé avant le premier rendu (évite un flash cramoisi).
-initAccent();
+const container = document.getElementById('root')
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
-  </StrictMode>
-);
+if (container === null) throw new InvariantError('index.html holds no #root element')
+
+startApp(container)
