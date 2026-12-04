@@ -1,5 +1,6 @@
 package com.novelrealm.module.notification.bell;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +20,15 @@ class NotificationListener {
 
     private final NotificationRepository notificationRepository;
     private final ChapterCatalogService chapterCatalog;
+    private final ApplicationEventPublisher events;
 
-    NotificationListener(NotificationRepository notificationRepository, ChapterCatalogService chapterCatalog) {
+    NotificationListener(
+            NotificationRepository notificationRepository,
+            ChapterCatalogService chapterCatalog,
+            ApplicationEventPublisher events) {
         this.notificationRepository = notificationRepository;
         this.chapterCatalog = chapterCatalog;
+        this.events = events;
     }
 
     @EventListener
@@ -43,6 +49,9 @@ class NotificationListener {
         }
 
         Long novelId = chapterCatalog.requireChapter(message.chapterId()).novelId();
-        notificationRepository.save(new NotificationEntity(type, recipientId, novelId, message));
+        NotificationEntity notification =
+                notificationRepository.save(new NotificationEntity(type, recipientId, novelId, message));
+
+        events.publishEvent(new NotificationCreatedEvent(notification.getId(), recipientId, type));
     }
 }

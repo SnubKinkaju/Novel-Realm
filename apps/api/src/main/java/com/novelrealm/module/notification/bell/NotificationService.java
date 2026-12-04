@@ -22,7 +22,7 @@ import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTit
 
 /** The bell of the signed-in user: its pages, its badge, and marking it read. */
 @Service
-class NotificationService {
+public class NotificationService {
 
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 50;
@@ -40,16 +40,37 @@ class NotificationService {
         this.novelCatalog = novelCatalog;
     }
 
-    /** The newest first, each with the names of its actor, novel and chapter, read in one batch per page. */
+    /**
+     * The newest first, each with the names of its actor, novel and chapter, read in one batch per page. With
+     * {@code after}, only the notifications that came, or grew, since the client last saw that seq.
+     */
     @Transactional(readOnly = true)
-    Page<NotificationResponse> list(String email, boolean unreadOnly, int page, int size) {
+    Page<NotificationResponse> list(String email, boolean unreadOnly, long after, int page, int size) {
         Long userId = userDirectory.requireIdByEmail(email);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE));
 
-        Page<NotificationEntity> notifications = notificationRepository.findForUser(userId, unreadOnly, pageable);
+        Page<NotificationEntity> notifications =
+                notificationRepository.findForUser(userId, Math.max(after, 0), unreadOnly, pageable);
         PageLabels labels = labelsOf(notifications.getContent());
 
         return notifications.map(labels::describe);
+    }
+
+    /** @throws NotificationNotFoundException when the notification is not one of the user's */
+    @Transactional(readOnly = true)
+    NotificationResponse get(String email, Long notificationId) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        NotificationEntity notification = notificationRepository.findByIdAndUserId(notificationId, userId)
+                .orElseThrow(() -> new NotificationNotFoundException(notificationId));
+
+        return labelsOf(List.of(notification)).describe(notification);
+    }
+
+    /** A notification as its user sees it, for the push that announces it; empty once it is gone. */
+    @Transactional(readOnly = true)
+    public Optional<NotificationResponse> find(Long notificationId) {
+        return notificationRepository.findById(notificationId)
+                .map(notification -> labelsOf(List.of(notification)).describe(notification));
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +125,7 @@ class NotificationService {
 
             return new NotificationResponse(
                     notification.getId(),
+                    notification.getSeq(),
                     notification.getType(),
                     actor.map(UserCardProjection::id).orElse(null),
                     actor.map(UserCardProjection::pseudo).orElse(null),

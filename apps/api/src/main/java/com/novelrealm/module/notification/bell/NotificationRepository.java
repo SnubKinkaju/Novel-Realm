@@ -15,11 +15,13 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Query("""
             select x from NotificationEntity x
             where x.userId = :userId
+              and x.seq > :after
               and (:unreadOnly = false or x.read = false)
-            order by x.createdAt desc
+            order by x.seq desc
             """)
     Page<NotificationEntity> findForUser(
             @Param("userId") Long userId,
+            @Param("after") long after,
             @Param("unreadOnly") boolean unreadOnly,
             Pageable pageable);
 

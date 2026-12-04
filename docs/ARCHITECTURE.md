@@ -27,7 +27,7 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions, the rules of a message (emoji, GIF) and the GIF search proxy. |
 | `passage` | Passage annotations: comments, reactions and quotes anchored on a block of a chapter. |
 | `activity` | The "my comments" page: everything a user wrote, under chapters and on passages, in one feed. |
-| `notification` | The notification bell, fed by the events of the discussion. |
+| `notification` | The notification bell, fed by the events of the discussion, the devices of the users, and the push that rings them. |
 | `ingestion` | Fetching novels and chapters from their source, on a schedule and from the admin endpoints. See [INGESTION.md](INGESTION.md). |
 | `release` | The release of the app the server runs and the address of its APK, which the update prompt of the app reads. See [DEPLOYMENT.md](DEPLOYMENT.md#the-update-prompt-of-the-app). |
 
@@ -98,7 +98,7 @@ flowchart LR
 
 ### Inside a module
 
-A small module is one package that holds the files of its subject side by side: the controller, the service, the Spring Data repository, the entity, the request and response records, the exceptions and the exception handler. `review` and `notification` are built this way. A larger module is split into sub-feature packages, one per subject, such as `catalog.novel`, `catalog.chapter`, `discussion.reaction` or `account.profile`; its root then holds only its `package-info.java`.
+A small module is one package that holds the files of its subject side by side: the controller, the service, the Spring Data repository, the entity, the request and response records, the exceptions and the exception handler. `review` is built this way. A larger module is split into sub-feature packages, one per subject, such as `catalog.novel`, `catalog.chapter`, `discussion.reaction` or `account.profile`; its root then holds only its `package-info.java`.
 
 A file is named after its subject and its role, such as `ReviewController`, `ReviewService`, `ReviewRepository` or `ReviewResponse`, and a response record builds itself with a static factory, such as `ReviewResponse.from(...)`. The source of `ingestion` is the one port and adapter pair (`SourcePort`, `ChikariSourceAdapter`), since it stands for an external system.
 
@@ -110,7 +110,7 @@ A module reaches another through what that module exposes: the package of a sing
 
 Each table belongs to one module, which writes it. A query that needs another module's table reads it in SQL, as the rating sort of `catalog` reads the reviews of `review`.
 
-When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens: `discussion.message` publishes `MessagePostedEvent`, `ReplyPostedEvent` and `MentionPostedEvent`, and `notification` turns them into notifications in the same transaction as the message.
+When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens: `discussion.message` publishes `MessagePostedEvent`, `ReplyPostedEvent` and `MentionPostedEvent`, and `notification` turns them into notifications in the same transaction as the message. `notification.bell` then publishes `NotificationCreatedEvent`, and `notification.push` waits for the commit to ring the devices of the recipient through FCM, on threads of its own: a message rolled back rings nobody, and the request that posted it never waits for FCM.
 
 What holds it: `ModularityGateTest` (the named interfaces each module declares), the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest`, and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits`.
 

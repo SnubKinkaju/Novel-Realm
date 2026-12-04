@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.notification
 
 import com.novelrealm.client.api.NotificationApi
+import com.novelrealm.client.model.NotificationResponse
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.client.model.UnreadCountResponse
 
@@ -13,12 +14,19 @@ class FakeNotificationApi : NotificationApi {
 
     var onList: suspend (unreadOnly: Boolean, page: Int) -> PageResponseNotificationResponse =
         { _, _ -> notificationPage(emptyList()) }
+    var onGet: suspend (Long) -> NotificationResponse = { notification(id = it) }
     var onUnreadCount: suspend () -> UnreadCountResponse = { UnreadCountResponse(0) }
     var onMarkRead: suspend (Long) -> Unit = {}
     var onMarkAllRead: suspend () -> Unit = {}
 
-    override suspend fun list(unreadOnly: Boolean?, page: Int?, size: Int?): PageResponseNotificationResponse =
-        onList(checkNotNull(unreadOnly), checkNotNull(page))
+    override suspend fun list(
+        unreadOnly: Boolean?,
+        after: Long?,
+        page: Int?,
+        size: Int?,
+    ): PageResponseNotificationResponse = onList(checkNotNull(unreadOnly), checkNotNull(page))
+
+    override suspend fun get(id: Long): NotificationResponse = onGet(id)
 
     override suspend fun unreadCount(): UnreadCountResponse = onUnreadCount()
 

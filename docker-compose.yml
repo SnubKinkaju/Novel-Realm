@@ -54,6 +54,8 @@ services:
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
       # Optional: the oldest version of the app the server still serves; an older app must update first.
       APP_MINIMUM_VERSION: ${APP_MINIMUM_VERSION:-}
+      # Optional: the key of the Firebase service account, in base64; empty sends no push notification.
+      FIREBASE_CREDENTIALS_BASE64: ${FIREBASE_CREDENTIALS_BASE64:-}
       # The public address of the web client, which the welcome email links to and Google sign-in redirects to.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     volumes:

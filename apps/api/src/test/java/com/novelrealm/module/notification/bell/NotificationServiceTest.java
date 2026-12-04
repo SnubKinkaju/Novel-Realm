@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,7 +59,7 @@ class NotificationServiceTest {
     @BeforeEach
     void setUp() {
         service = new NotificationService(notificationRepository, userDirectory, novelCatalog);
-        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
+        lenient().when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
     }
 
     @Test
@@ -70,7 +72,7 @@ class NotificationServiceTest {
         when(notificationRepository.findChapterTitles(anyCollection()))
                 .thenReturn(List.of(new ChapterTitle(CHAPTER_ID, 7, "Le pont")));
 
-        NotificationResponse line = service.list(EMAIL, false, 0, 20).getContent().getFirst();
+        NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
 
         assertThat(line.type()).isEqualTo(NotificationType.MENTION);
         assertThat(line.actorId()).isEqualTo(ACTOR_ID);
@@ -94,7 +96,7 @@ class NotificationServiceTest {
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of());
         when(notificationRepository.findChapterTitles(anyCollection())).thenReturn(List.of());
 
-        NotificationResponse line = service.list(EMAIL, false, 0, 20).getContent().getFirst();
+        NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
 
         assertThat(line.actorId()).isNull();
         assertThat(line.actorPseudo()).isNull();
@@ -107,7 +109,7 @@ class NotificationServiceTest {
     void anEmptyBellAsksForNoName() {
         bellOf();
 
-        assertThat(service.list(EMAIL, true, 0, 20).getContent()).isEmpty();
+        assertThat(service.list(EMAIL, true, 0L, 0, 20).getContent()).isEmpty();
         verify(userDirectory).requireIdByEmail(EMAIL);
         verifyNoInteractions(novelCatalog);
     }
@@ -117,11 +119,36 @@ class NotificationServiceTest {
         bellOf();
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
 
-        service.list(EMAIL, false, -3, 500);
+        service.list(EMAIL, false, -7L, -3, 500);
 
-        verify(notificationRepository).findForUser(eq(USER_ID), eq(false), pageable.capture());
+        verify(notificationRepository).findForUser(eq(USER_ID), eq(0L), eq(false), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(MAX_PAGE_SIZE);
+    }
+
+    @Test
+    void getNamesTheActorOfANotificationOfTheUser() {
+        when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.of(notification("Bien vu")));
+        when(userDirectory.cardsByIds(anyCollection()))
+                .thenReturn(Map.of(ACTOR_ID, new UserCardProjection(ACTOR_ID, "Bob", null)));
+        when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of());
+        when(notificationRepository.findChapterTitles(anyCollection())).thenReturn(List.of());
+
+        assertThat(service.get(EMAIL, 9L).actorPseudo()).isEqualTo("Bob");
+    }
+
+    @Test
+    void getOfANotificationOfAnotherUserIsNotFound() {
+        when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(EMAIL, 9L)).isInstanceOf(NotificationNotFoundException.class);
+    }
+
+    @Test
+    void findOfANotificationGoneIsEmpty() {
+        when(notificationRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertThat(service.find(9L)).isEmpty();
     }
 
     @Test
@@ -152,7 +179,7 @@ class NotificationServiceTest {
 
     private void bellOf(NotificationEntity... notifications) {
         Page<NotificationEntity> page = new PageImpl<>(List.of(notifications));
-        when(notificationRepository.findForUser(eq(USER_ID), any(Boolean.class), any(Pageable.class)))
+        when(notificationRepository.findForUser(eq(USER_ID), anyLong(), any(Boolean.class), any(Pageable.class)))
                 .thenReturn(page);
     }
 

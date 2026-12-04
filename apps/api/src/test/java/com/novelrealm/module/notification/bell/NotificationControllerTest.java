@@ -32,7 +32,7 @@ class NotificationControllerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final NotificationResponse REPLY = new NotificationResponse(
-            5L, NotificationType.COMMENT_REPLY, 2L, "Bob", null, 3L, "Le roman", null, 4L, 7, "Le pont",
+            5L, 41L, NotificationType.COMMENT_REPLY, 2L, "Bob", null, 3L, "Le roman", null, 4L, 7, "Le pont",
             SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", false, Instant.parse("2026-01-01T00:00:00Z"));
 
     @Autowired
@@ -59,7 +59,7 @@ class NotificationControllerTest {
 
     @Test
     void listAnswersAPageOfTheBellOfTheSignedInUser() {
-        when(notificationService.list(EMAIL, true, 1, 5))
+        when(notificationService.list(EMAIL, true, 0L, 1, 5))
                 .thenReturn(new PageImpl<>(List.of(REPLY), PageRequest.of(1, 5), 6));
 
         assertThat(mvc.get().uri("/api/notifications")
@@ -69,7 +69,7 @@ class NotificationControllerTest {
                 .bodyJson().isStrictlyEqualTo("""
                         {
                           "content": [{
-                            "id": 5, "type": "COMMENT_REPLY",
+                            "id": 5, "seq": 41, "type": "COMMENT_REPLY",
                             "actorId": 2, "actorPseudo": "Bob", "actorAvatarUrl": null,
                             "novelId": 3, "novelTitle": "Le roman", "novelCoverUrl": null,
                             "chapterId": 4, "chapterNumber": 7, "chapterTitle": "Le pont",
@@ -83,11 +83,36 @@ class NotificationControllerTest {
 
     @Test
     void listDefaultsToTheFirstPageOfEverything() {
-        when(notificationService.list(EMAIL, false, 0, 20)).thenReturn(new PageImpl<>(List.of()));
+        when(notificationService.list(EMAIL, false, 0L, 0, 20)).thenReturn(new PageImpl<>(List.of()));
 
         assertThat(mvc.get().uri("/api/notifications").with(user(EMAIL)))
                 .hasStatusOk()
                 .bodyJson().extractingPath("$.content").asArray().isEmpty();
+    }
+
+    @Test
+    void listAfterASeqAsksOnlyForWhatCameSince() {
+        when(notificationService.list(EMAIL, false, 40L, 0, 20)).thenReturn(new PageImpl<>(List.of(REPLY)));
+
+        assertThat(mvc.get().uri("/api/notifications").param("after", "40").with(user(EMAIL)))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.content[0].seq").isEqualTo(41);
+    }
+
+    @Test
+    void getAnswersOneNotificationOfTheSignedInUser() {
+        when(notificationService.get(EMAIL, 5L)).thenReturn(REPLY);
+
+        assertThat(mvc.get().uri("/api/notifications/5").with(user(EMAIL)))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.actorPseudo").isEqualTo("Bob");
+    }
+
+    @Test
+    void getOfANotificationOfAnotherUserIsNotFound() {
+        when(notificationService.get(EMAIL, 5L)).thenThrow(new NotificationNotFoundException(5L));
+
+        assertThat(mvc.get().uri("/api/notifications/5").with(user(EMAIL))).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test

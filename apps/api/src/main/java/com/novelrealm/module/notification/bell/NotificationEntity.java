@@ -11,6 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 
@@ -32,6 +35,11 @@ class NotificationEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // The order of the bell and the cursor of the clients, drawn from notification_seq by the database.
+    @Generated(event = EventType.INSERT)
+    @Column(insertable = false, updatable = false, nullable = false)
+    private Long seq;
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -69,6 +77,9 @@ class NotificationEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     protected NotificationEntity() {
     }
 
@@ -105,10 +116,15 @@ class NotificationEntity {
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
+        this.updatedAt = createdAt;
     }
 
     Long getId() {
         return id;
+    }
+
+    Long getSeq() {
+        return seq;
     }
 
     Long getUserId() {

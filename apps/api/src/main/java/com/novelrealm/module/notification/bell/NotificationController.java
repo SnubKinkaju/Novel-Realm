@@ -26,13 +26,21 @@ class NotificationController {
         this.notificationService = notificationService;
     }
 
+    /** {@code after} is the highest seq the client holds: the page then has only what came or grew since. */
     @GetMapping
     PageResponse<NotificationResponse> list(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @RequestParam(defaultValue = "0") long after,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
-        return PageResponse.from(notificationService.list(authentication.getName(), unreadOnly, page, size));
+        return PageResponse.from(notificationService.list(authentication.getName(), unreadOnly, after, page, size));
+    }
+
+    /** One notification, which a push names by its id. */
+    @GetMapping("/{id}")
+    NotificationResponse get(@PathVariable Long id, Authentication authentication) {
+        return notificationService.get(authentication.getName(), id);
     }
 
     @GetMapping("/unread-count")

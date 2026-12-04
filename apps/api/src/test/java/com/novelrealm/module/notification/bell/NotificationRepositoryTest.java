@@ -3,7 +3,6 @@ package com.novelrealm.module.notification.bell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -26,8 +25,6 @@ import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTit
 class NotificationRepositoryTest {
 
     private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
-    private static final Instant EARLIER = Instant.parse("2026-01-01T10:00:00Z");
-    private static final Instant LATER = Instant.parse("2026-01-02T10:00:00Z");
 
     @Autowired
     private TestEntityManager entities;
@@ -51,16 +48,25 @@ class NotificationRepositoryTest {
     }
 
     @Test
-    void listsTheBellOfItsUserNewestFirst() {
+    void listsTheBellOfItsUserLatestFirst() {
         long older = notify(recipient);
         long newer = notify(recipient);
         notify(other);
-        postedAt(older, EARLIER);
-        postedAt(newer, LATER);
 
-        List<NotificationEntity> bell = notifications.findForUser(recipient, false, FIRST_PAGE).getContent();
+        List<NotificationEntity> bell = notifications.findForUser(recipient, 0, false, FIRST_PAGE).getContent();
 
         assertThat(bell).extracting(NotificationEntity::getId).containsExactly(newer, older);
+    }
+
+    @Test
+    void listsAfterASeqOnlyWhatCameSince() {
+        long seen = notify(recipient);
+        long fresh = notify(recipient);
+        long seenSeq = entities.find(NotificationEntity.class, seen).getSeq();
+
+        List<NotificationEntity> bell = notifications.findForUser(recipient, seenSeq, false, FIRST_PAGE).getContent();
+
+        assertThat(bell).extracting(NotificationEntity::getId).containsExactly(fresh);
     }
 
     @Test
@@ -70,9 +76,9 @@ class NotificationRepositoryTest {
         entities.find(NotificationEntity.class, read).markRead();
         entities.flush();
 
-        assertThat(notifications.findForUser(recipient, true, FIRST_PAGE).getContent())
+        assertThat(notifications.findForUser(recipient, 0, true, FIRST_PAGE).getContent())
                 .extracting(NotificationEntity::getId).containsExactly(unread);
-        assertThat(notifications.findForUser(recipient, true, FIRST_PAGE).getTotalElements()).isEqualTo(1);
+        assertThat(notifications.findForUser(recipient, 0, true, FIRST_PAGE).getTotalElements()).isEqualTo(1);
         assertThat(notifications.countByUserIdAndReadFalse(recipient)).isEqualTo(1);
     }
 
@@ -116,12 +122,6 @@ class NotificationRepositoryTest {
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 1L, actor, chapter, null, "hello");
         return entities.persistAndFlush(
                 new NotificationEntity(NotificationType.COMMENT_REPLY, userId, novel, message)).getId();
-    }
-
-    private void postedAt(long notificationId, Instant createdAt) {
-        nativeQuery("UPDATE notification SET created_at = :createdAt WHERE id = :id",
-                Map.of("createdAt", createdAt, "id", notificationId)).executeUpdate();
-        entities.clear();
     }
 
     private long reader(String pseudo) {

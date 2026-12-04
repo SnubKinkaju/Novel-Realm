@@ -22,6 +22,7 @@ fun notification(id: Long, read: Boolean = false): NotificationResponse = Notifi
     novelId = null,
     novelTitle = null,
     read = read,
+    seq = id,
     type = NotificationType.COMMENT_REPLY,
 )
 

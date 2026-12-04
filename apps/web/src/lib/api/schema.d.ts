@@ -530,6 +530,38 @@ export interface paths {
         patch: operations["LibraryEntry_updateStatus"];
         trace?: never;
     };
+    "/api/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PushDevice_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/devices/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PushDevice_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/quotes": {
         parameters: {
             query?: never;
@@ -602,6 +634,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["Notification_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Notification_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1383,6 +1431,8 @@ export interface components {
             novelId: number | null;
             novelTitle: string | null;
             read: boolean;
+            /** Format: int64 */
+            seq: number;
             type: components["schemas"]["NotificationType"];
         };
         /** @enum {string} */
@@ -1538,6 +1588,17 @@ export interface components {
             blockIndex: number;
             myReactions: string[];
             reactions: components["schemas"]["EmojiTallyResponse"][];
+        };
+        PushDeviceRemovalRequest: {
+            token: string;
+        };
+        PushDeviceRequest: {
+            appVersion?: string | null;
+            chaptersEnabled: boolean;
+            notificationsEnabled: boolean;
+            reactionsEnabled: boolean;
+            socialEnabled: boolean;
+            token: string;
         };
         QueuedImport: {
             /** Format: date-time */
@@ -1746,6 +1807,8 @@ export type PageResponseQuoteResponse = components['schemas']['PageResponseQuote
 export type PageResponseReviewResponse = components['schemas']['PageResponseReviewResponse'];
 export type PassageCommentResponse = components['schemas']['PassageCommentResponse'];
 export type PassageReactionResponse = components['schemas']['PassageReactionResponse'];
+export type PushDeviceRemovalRequest = components['schemas']['PushDeviceRemovalRequest'];
+export type PushDeviceRequest = components['schemas']['PushDeviceRequest'];
 export type QueuedImport = components['schemas']['QueuedImport'];
 export type QuoteAnchorResponse = components['schemas']['QuoteAnchorResponse'];
 export type QuoteResponse = components['schemas']['QuoteResponse'];
@@ -3505,6 +3568,100 @@ export interface operations {
             };
         };
     };
+    PushDevice_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PushDevice_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     Quote_list: {
         parameters: {
             query?: {
@@ -3588,6 +3745,7 @@ export interface operations {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
+                after?: number;
                 page?: number;
                 size?: number;
             };
@@ -3674,6 +3832,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Notification_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
                 };
             };
             /** @description Not authenticated */

@@ -13,6 +13,8 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.transaction.TestTransaction;
 
 import com.novelrealm.PostgresContainerConfiguration;
@@ -24,6 +26,7 @@ import com.novelrealm.module.discussion.message.ReplyPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 @DataJpaTest
+@RecordApplicationEvents
 @Import({PostgresContainerConfiguration.class, NotificationListener.class})
 class NotificationListenerTest {
 
@@ -38,6 +41,9 @@ class NotificationListenerTest {
 
     @Autowired
     private NotificationRepository notifications;
+
+    @Autowired
+    private ApplicationEvents published;
 
     @MockitoBean
     private ChapterCatalogService chapterCatalog;
@@ -88,6 +94,15 @@ class NotificationListenerTest {
         TestTransaction.end();
         TestTransaction.start();
         assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    void aNotificationWrittenIsAnnouncedForThePush() {
+        events.publishEvent(new ReplyPostedEvent(recipient, message("Bien vu")));
+
+        Long notificationId = notifications.findAll().getFirst().getId();
+        assertThat(published.stream(NotificationCreatedEvent.class))
+                .containsExactly(new NotificationCreatedEvent(notificationId, recipient, NotificationType.COMMENT_REPLY));
     }
 
     @Test
