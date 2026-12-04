@@ -1,8 +1,8 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.library
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `ChapterProgressResponse` (back). `scrollPosition` = % de reprise (0-100).
+/** [scrollPosition] is where to resume the chapter, as a percentage from 0 to 100. */
 @Serializable
 data class ChapterProgressDto(
     val chapterId: Long,
@@ -11,7 +11,7 @@ data class ChapterProgressDto(
     val readAt: String? = null,
 )
 
-// Miroir de `NovelProgressSummary` (back) : totaux lus/total par roman (badges non-lus).
+/** The chapters read out of the total of a novel, for its unread badge. */
 @Serializable
 data class NovelProgressSummaryDto(
     val novelId: Long,
@@ -19,20 +19,18 @@ data class NovelProgressSummaryDto(
     val readChapters: Long = 0,
 )
 
-// Corps de `PUT /api/progress/chapters/{id}`.
 @Serializable
 data class MarkChapterReadRequestDto(
     val read: Boolean,
 )
 
-// Corps de `PUT /api/progress/chapters/batch` (tout marquer lu).
 @Serializable
 data class BatchMarkChaptersReadRequestDto(
     val chapterIds: List<Long>,
     val read: Boolean,
 )
 
-// Corps de `PUT /api/progress/chapters/{id}/position` (position de reprise en %).
+/** [percent] is where to resume the chapter, from 0 to 100. */
 @Serializable
 data class SaveChapterPositionRequestDto(
     val percent: Int,

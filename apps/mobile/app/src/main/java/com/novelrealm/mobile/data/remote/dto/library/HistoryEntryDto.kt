@@ -1,8 +1,7 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.library
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `HistoryEntryResponse` (back) : une entrée « reprendre la lecture ».
 @Serializable
 data class HistoryEntryDto(
     val chapterId: Long,

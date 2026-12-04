@@ -1,8 +1,7 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.library
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `ChapterFavoriteResponse` (back) : un chapitre mis en signet.
 @Serializable
 data class ChapterFavoriteDto(
     val chapterId: Long,
