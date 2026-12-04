@@ -1,0 +1,50 @@
+package com.novelrealm.mobile.core.data.passage
+
+import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.client.model.NovelQuoteCountResponse
+import com.novelrealm.client.model.PageResponseQuoteResponse
+import com.novelrealm.client.model.QuoteAnchorResponse
+import com.novelrealm.client.model.QuoteResponse
+
+/**
+ * A [QuoteApi] that answers each call through its `on...` handler, which a test replaces to answer, record, fail or
+ * wait. A call no test set up answers empty, or fails when it has no empty answer. [onList] receives the filter the
+ * query parameters stand for, and the page.
+ */
+class FakeQuoteApi : QuoteApi {
+
+    var onCreate: suspend (Long, CreateQuoteRequest) -> QuoteResponse =
+        { _, _ -> throw UnsupportedOperationException() }
+    var onList: suspend (QuoteFilter, Int) -> PageResponseQuoteResponse = { _, _ -> quotePage() }
+    var onCounts: suspend () -> List<NovelQuoteCountResponse> = { emptyList() }
+    var onAnchor: suspend (Long) -> QuoteAnchorResponse = { throw UnsupportedOperationException() }
+    var onDelete: suspend (Long) -> Unit = {}
+
+    override suspend fun create(chapterId: Long, createQuoteRequest: CreateQuoteRequest): QuoteResponse =
+        onCreate(chapterId, createQuoteRequest)
+
+    override suspend fun list(
+        novelId: Long?,
+        q: String?,
+        sort: String?,
+        days: Int?,
+        page: Int?,
+        size: Int?,
+    ): PageResponseQuoteResponse =
+        onList(
+            QuoteFilter(
+                novelId = novelId,
+                query = q,
+                sort = sort ?: QuoteFilter.SORT_RECENT,
+                days = days ?: QuoteFilter.ALL_TIME,
+            ),
+            page ?: 0,
+        )
+
+    override suspend fun counts(): List<NovelQuoteCountResponse> = onCounts()
+
+    override suspend fun anchor(quoteId: Long): QuoteAnchorResponse = onAnchor(quoteId)
+
+    override suspend fun delete(quoteId: Long) = onDelete(quoteId)
+}
