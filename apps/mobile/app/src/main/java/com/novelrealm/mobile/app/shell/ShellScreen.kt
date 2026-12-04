@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.navigation
+package com.novelrealm.mobile.app.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,7 +14,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,32 +22,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.explore.catalog.ExploreScreen
-import com.novelrealm.mobile.ui.history.HistoryScreen
-import com.novelrealm.mobile.ui.library.LibraryBell
-import com.novelrealm.mobile.ui.library.LibraryScreen
-import com.novelrealm.mobile.ui.notifications.NotificationBellViewModel
-import com.novelrealm.mobile.ui.profile.ProfileNavigation
-import com.novelrealm.mobile.ui.profile.ProfileScreen
+import com.novelrealm.mobile.feature.account.security.AccountRoute
+import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
+import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
+import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
+import com.novelrealm.mobile.feature.explore.catalog.ExploreScreen
+import com.novelrealm.mobile.feature.history.HistoryNavigation
+import com.novelrealm.mobile.feature.history.HistoryRoute
+import com.novelrealm.mobile.feature.history.HistoryScreen
+import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
+import com.novelrealm.mobile.feature.library.overview.LibraryNavigation
+import com.novelrealm.mobile.feature.library.overview.LibraryRoute
+import com.novelrealm.mobile.feature.library.overview.LibraryScreen
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
+import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
+import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
+import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
+import com.novelrealm.mobile.feature.profile.overview.ProfileScreen
+import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesRoute
+import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
+import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsRoute
 
 private const val MAXIMUM_SHOWN_BADGE = 9L
 private const val OVERFLOWING_BADGE_TEXT = "9+"
-
-data class ShellNavigation(
-    val onLogout: () -> Unit,
-    val onNovelClick: (Long) -> Unit,
-    val onOpenReader: (novelId: Long, chapterId: Long) -> Unit,
-    val onOpenSettings: (route: String) -> Unit,
-    val onOpenNotifications: () -> Unit,
-)
 
 /**
  * The tab shell: the bottom bar over an inner navigation between the tabs.
@@ -57,30 +65,28 @@ data class ShellNavigation(
  * badge of the Profile tab and the Activity row of the profile. One count keeps them from contradicting each other.
  */
 @Composable
-fun MainScreen(
+fun ShellScreen(
     navigation: ShellNavigation,
     modifier: Modifier = Modifier,
-    bellViewModel: NotificationBellViewModel = viewModel {
-        NotificationBellViewModel(ServiceLocator.notificationRepository)
-    },
+    viewModel: NotificationBellViewModel = viewModel(factory = NotificationBellViewModel.Factory),
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
-    val unreadNotifications by bellViewModel.unreadCount.collectAsState()
+    val currentDestination = backStackEntry?.destination
+    val bell by viewModel.uiState.collectAsStateWithLifecycle()
 
     // The count may have changed on a switch of tab or on the way back from a full-screen screen, which recomposes the
     // shell: the server is asked then, rather than polled.
-    LaunchedEffect(currentRoute) {
-        bellViewModel.refresh()
+    LaunchedEffect(currentDestination?.route) {
+        viewModel.onAction(NotificationBellAction.Refresh)
     }
 
     Scaffold(
         modifier = modifier,
         bottomBar = {
             ShellNavigationBar(
-                currentRoute = currentRoute,
-                unreadNotifications = unreadNotifications,
+                currentDestination = currentDestination,
+                unreadNotifications = bell.unreadCount,
                 onSelect = { destination -> navController.navigateToTab(destination) },
             )
         },
@@ -90,33 +96,51 @@ fun MainScreen(
             startDestination = TopLevelDestination.Library.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(TopLevelDestination.Library.route) {
-                LibraryScreen(
-                    onNovelClick = navigation.onNovelClick,
-                    bell = LibraryBell(unreadCount = unreadNotifications, onOpen = navigation.onOpenNotifications),
-                )
-            }
-
-            composable(TopLevelDestination.Explore.route) {
-                ExploreScreen(onNovelClick = navigation.onNovelClick)
-            }
-
-            composable(TopLevelDestination.History.route) {
-                HistoryScreen(onOpenReader = navigation.onOpenReader)
-            }
-
-            composable(TopLevelDestination.Profile.route) {
-                ProfileScreen(
-                    navigation = ProfileNavigation(
-                        onLogout = navigation.onLogout,
-                        onOpenSettings = navigation.onOpenSettings,
-                    ),
-                    unreadNotifications = unreadNotifications,
-                )
-            }
+            tabDestinations(navigation = navigation, unreadNotifications = bell.unreadCount)
         }
     }
 }
+
+private fun NavGraphBuilder.tabDestinations(navigation: ShellNavigation, unreadNotifications: Long) {
+    val onOpenNovel: (Long) -> Unit = { novelId -> navigation.onOpen(NovelDetailRoute(novelId)) }
+
+    composable<LibraryRoute> {
+        LibraryScreen(
+            navigation = LibraryNavigation(
+                onOpenNovel = onOpenNovel,
+                onOpenNotifications = { navigation.onOpen(InboxRoute) },
+            ),
+            unreadNotifications = unreadNotifications,
+        )
+    }
+
+    composable<ExploreRoute> {
+        ExploreScreen(navigation = ExploreNavigation(onOpenNovel = onOpenNovel))
+    }
+
+    composable<HistoryRoute> {
+        HistoryScreen(
+            navigation = HistoryNavigation(
+                onOpenReader = { novelId, chapterId -> navigation.onOpen(ReaderRoute(novelId, chapterId)) },
+            ),
+        )
+    }
+
+    composable<ProfileRoute> {
+        ProfileScreen(navigation = profileNavigation(navigation), unreadNotifications = unreadNotifications)
+    }
+}
+
+private fun profileNavigation(navigation: ShellNavigation) = ProfileNavigation(
+    onLogout = navigation.onLogout,
+    onEditProfile = { navigation.onOpen(EditProfileRoute) },
+    onOpenAccount = { navigation.onOpen(AccountRoute) },
+    onOpenMyQuotes = { navigation.onOpen(MyQuotesRoute) },
+    // The very page the bell of the library opens: one page with two doors, since a second screen would drift apart.
+    onOpenActivity = { navigation.onOpen(InboxRoute) },
+    onOpenAppearance = { navigation.onOpen(AppearanceRoute) },
+    onOpenReaderSettings = { navigation.onOpen(ReaderSettingsRoute) },
+)
 
 private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
     navigate(destination.route) {
@@ -129,16 +153,19 @@ private fun NavHostController.navigateToTab(destination: TopLevelDestination) {
     }
 }
 
+private fun NavDestination?.isTab(destination: TopLevelDestination): Boolean =
+    this?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+
 @Composable
 private fun ShellNavigationBar(
-    currentRoute: String?,
+    currentDestination: NavDestination?,
     unreadNotifications: Long,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavigationBar(modifier = modifier) {
         TopLevelDestination.entries.forEach { destination ->
-            val selected = currentRoute == destination.route
+            val selected = currentDestination.isTab(destination)
             // The notifications are read from the profile: that is where the badge calls.
             val badge = if (destination == TopLevelDestination.Profile) unreadNotifications else 0L
 
