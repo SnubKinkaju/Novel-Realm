@@ -16,6 +16,12 @@ private val SERVER_PAGE = """
     "createdAt":"2026-12-01T10:00:00Z"}],"page":0,"size":20,"totalElements":1,"totalPages":1}
 """.trimIndent()
 
+// The settings of the Json of the app (di/AppContainer).
+private val JSON = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+}
+
 class NotificationRepositoryTest {
 
     @Test
@@ -37,14 +43,19 @@ class NotificationRepositoryTest {
     // The generated model marks its enums contextual; with no serializer registered, the enum's own one must decode.
     @Test
     fun theEnumsOfANotificationDecodeFromTheJsonOfTheServer() {
-        val json = Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-        }
-
-        val notification = json.decodeFromString<PageResponseNotificationResponse>(SERVER_PAGE).content.single()
+        val notification = JSON.decodeFromString<PageResponseNotificationResponse>(SERVER_PAGE).content.single()
 
         assertEquals(NotificationType.MENTION, notification.type)
         assertEquals(SourceKind.PASSAGE_COMMENT, notification.commentKind)
+    }
+
+    // An installed app keeps its inbox when a newer server sends a type it does not know yet, such as REACTION.
+    @Test
+    fun aTypeANewerServerAddsDecodesAsUnknownInsteadOfFailingThePage() {
+        val page = SERVER_PAGE.replace("\"MENTION\"", "\"REACTION\"")
+
+        val notification = JSON.decodeFromString<PageResponseNotificationResponse>(page).content.single()
+
+        assertEquals(NotificationType.UNKNOWN_DEFAULT_OPEN_API, notification.type)
     }
 }

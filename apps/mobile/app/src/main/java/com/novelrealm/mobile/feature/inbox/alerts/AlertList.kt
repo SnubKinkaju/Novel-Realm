@@ -73,6 +73,9 @@ private enum class AlertKind(val verb: String, val icon: ImageVector) {
     MENTION(" te mentionne", Icons.Filled.AlternateEmail),
     NEW_CHAPTER(" a publié un chapitre", Icons.Filled.NewReleases),
     REPLY(" a répondu à ton message", Icons.AutoMirrored.Filled.Reply),
+
+    // A kind a newer server sends that this version of the app does not know yet: the card still shows, plainly.
+    OTHER(" a réagi", Icons.Outlined.NotificationsNone),
     ;
 
     companion object {
@@ -80,6 +83,7 @@ private enum class AlertKind(val verb: String, val icon: ImageVector) {
             NotificationType.MENTION -> MENTION
             NotificationType.NEW_CHAPTER -> NEW_CHAPTER
             NotificationType.COMMENT_REPLY -> REPLY
+            NotificationType.UNKNOWN_DEFAULT_OPEN_API -> OTHER
         }
     }
 }

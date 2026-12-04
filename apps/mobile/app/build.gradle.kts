@@ -189,6 +189,9 @@ val generateApiClient = tasks.register<GenerateTask>("generateApiClient") {
         // Instants stay ISO strings, as in the hand-written DTOs, and need no contextual serializer.
         "dateLibrary" to "string",
         "enumPropertyNaming" to "UPPERCASE",
+        // A value a newer API adds to an enum decodes as UNKNOWN_DEFAULT_OPEN_API instead of failing the whole response:
+        // an installed app keeps working when the server ships a new notification type, say.
+        "enumUnknownDefaultCase" to "true",
         // The files sit at the root of the directory that AGP registers as a source folder.
         "sourceFolder" to "",
     )

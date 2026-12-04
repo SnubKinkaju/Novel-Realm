@@ -4,7 +4,6 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import com.novelrealm.client.api.LibraryEntryApi
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.ReadingStatus
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.testing.ServerStub
 import kotlinx.coroutines.test.runTest
@@ -12,7 +11,6 @@ import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
 
@@ -39,10 +37,10 @@ class LibraryRepositoryTest {
     }
 
     @Test
-    fun aStatusTheAppDoesNotKnowFailsTheCallInsteadOfCrashing() = runTest {
-        val result = repository(ServerStub(libraryJson("ABANDONED"))).getLibrary()
+    fun aStatusANewerServerAddsDecodesAsUnknownInsteadOfFailingTheLibrary() = runTest {
+        val entry = repository(ServerStub(libraryJson("ABANDONED"))).getLibrary().dataOrNull()?.single()
 
-        assertTrue(result is ApiResult.Error)
+        assertEquals(ReadingStatus.UNKNOWN_DEFAULT_OPEN_API, entry?.status)
     }
 
     @Test

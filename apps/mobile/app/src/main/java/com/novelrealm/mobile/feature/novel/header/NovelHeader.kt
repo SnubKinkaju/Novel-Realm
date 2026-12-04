@@ -188,7 +188,8 @@ private fun statusLine(status: NovelStatus, chapterCount: Int): String {
     val label = when (status) {
         NovelStatus.COMPLETED -> COMPLETED_LABEL
         NovelStatus.ONGOING -> ONGOING_LABEL
+        NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> null
     }
 
-    return if (chapterCount > 0) "$label · $chapterCount ch." else label
+    return listOfNotNull(label, "$chapterCount ch.".takeIf { chapterCount > 0 }).joinToString(" · ")
 }
