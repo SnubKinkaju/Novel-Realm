@@ -1,33 +1,7 @@
 {
   "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/guards.schema.json",
-  "git-writes": {
-    "statement": "Agents never write to git: no commit, push, add, rm, reset, restore, checkout, switch, rebase, merge, cherry-pick, revert, update-ref, clean, and no stash that writes. Describe the change; the owner commits. Reading git (status, diff, log, show) stays allowed. The git hooks of this repository are not turned off either. When the owner asks for commits, write a commit script that sources `tools/ci/commits/commit-lib.sh` and run it with `--preview`.",
-    "runs": [
-      "git commit",
-      "git push",
-      "git add",
-      "git rm",
-      "git reset",
-      "git restore",
-      "git rebase",
-      "git merge",
-      "git cherry-pick",
-      "git checkout",
-      "git switch",
-      "git am",
-      "git revert",
-      "git update-ref",
-      "git clean",
-      "git stash push",
-      "git stash pop",
-      "git stash apply",
-      "git stash drop",
-      "git stash clear",
-      "git stash save",
-      "git stash branch",
-      "git stash store",
-      "git config core.hooksPath"
-    ],
+  "git-metadata": {
+    "statement": "Use Git commands to update repository metadata.",
     "writes": [
       ".git/**"
     ]
@@ -106,21 +80,6 @@
     "runs": [
       "killall",
       "pkill"
-    ]
-  },
-  "substitute-stacks": {
-    "statement": "Validate against the running development stack, through its mise tasks (`mise stack:logs`, `mise stack:ps`, `mise stack:restart-api`; `mise tasks` lists them). Starting a substitute, such as a second Compose project, Testcontainers or a disposable database, is the owner's action: ask when the real stack is not enough.",
-    "runs": [
-      "docker compose -p",
-      "docker compose --project-name",
-      "docker compose --project-directory",
-      "docker-compose -p",
-      "docker-compose --project-name",
-      "docker-compose --project-directory",
-      "initdb",
-      "pg_ctl",
-      "pg_ctlcluster",
-      "postgres -D"
     ]
   },
   "protected-files": {

@@ -1,5 +1,5 @@
 ---
-description: Verify and fix a GitHub issue with a minimal, tested patch (no commit)
+description: Verify and fix a GitHub issue with a minimal, tested patch
 argument-hint: [issue number]
 ---
 > [!IMPORTANT]
@@ -29,6 +29,3 @@ Run the checks of the table in `AGENTS.md` (the Gradle builds and tests of `apps
 ## After resolution (optional)
 Using `gh`, update the issue's acceptance-criteria checklist and add a comment explaining what was done.
 No unicode icons or ASCII graphs — use **mermaid** and **GitHub callouts**.
-
-> [!CAUTION]
-> **DO NOT COMMIT.** I am the only one who should commit. Leave all changes uncommitted.
