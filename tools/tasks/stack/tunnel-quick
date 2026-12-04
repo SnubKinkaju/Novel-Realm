@@ -2,6 +2,7 @@
 #MISE description="Open a throwaway public URL to the API (*.trycloudflare.com) until Ctrl+C"
 #MISE raw=true
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 # An anonymous tunnel: the address is drawn at random, lives as long as the command and changes every time.

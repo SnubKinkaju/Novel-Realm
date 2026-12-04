@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Run the unit tests of the app and Android Lint"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
-source "$root/tools/tasks/_lib/android.sh"
+# shellcheck source=../_lib/android.sh
+source "$ROOT/tools/tasks/_lib/android.sh"
 
-cd "$root/apps/mobile" && sh gradlew :app:testDebugUnitTest :app:lintDebug --console=plain
+cd "$ROOT/apps/mobile" && sh gradlew :app:testDebugUnitTest :app:lintDebug --console=plain

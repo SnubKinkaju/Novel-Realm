@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Point git at the versioned commit hooks of this clone"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-bash "$root/tools/ci/commits/install.sh"
+bash "$ROOT/tools/ci/commits/install.sh"

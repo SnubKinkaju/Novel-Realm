@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="List the backups, the most recent first"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-ls -lht "$backup_dir"/*.dump 2>/dev/null || echo "No backup in $backup_dir/"
+ls -lht "$BACKUP_DIR"/*.dump 2> /dev/null || echo "No backup in $BACKUP_DIR/"

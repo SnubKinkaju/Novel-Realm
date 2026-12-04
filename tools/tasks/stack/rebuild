@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Rebuild the development images from scratch, without cache"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose_dev build --no-cache

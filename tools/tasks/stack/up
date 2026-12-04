@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Start the stack in development mode (hot reload, API debugger on port 5005), in the background"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose_dev up --build -d

@@ -2,31 +2,38 @@
 #MISE description="Start the Android emulator and wait until it has booted"
 #USAGE flag "--timeout <seconds>" default="300" help="How long the emulator is given to boot"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
-source "$root/tools/tasks/_lib/android.sh"
+# shellcheck source=../_lib/android.sh
+source "$ROOT/tools/tasks/_lib/android.sh"
 
 timeout_seconds=${usage_timeout:-300}
-log="$root/.cache/android/emulator-$avd.log"
+log="$ROOT/.cache/android/emulator-$AVD.log"
 
 if booted; then
   echo "A device is already connected."
   exit 0
 fi
 
-avd_exists || fail "No virtual device $avd: mise dev:setup creates it."
-mkdir -p "$(dirname -- "$log")"
-nohup "$sdk/emulator/emulator" -avd "$avd" -no-snapshot-save >"$log" 2>&1 &
+avd_exists || fail "No virtual device $AVD: mise dev:setup creates it."
+mkdir -p "${log%/*}"
+
+nohup "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-snapshot-save > "$log" 2>&1 &
 pid=$!
 deadline=$((SECONDS + timeout_seconds))
 
 until booted; do
-  if ! kill -0 "$pid" 2>/dev/null; then
-    echo "The emulator $avd stopped. Its output ($log):" >&2
+  if ! kill -0 "$pid" 2> /dev/null; then
+    echo "The emulator $AVD stopped. Its output ($log):" >&2
     tail -n 20 "$log" >&2
     exit 1
   fi
-  [ "$SECONDS" -lt "$deadline" ] || fail "The emulator $avd did not boot within ${timeout_seconds}s. Its output: $log"
+
+  if ((SECONDS >= deadline)); then
+    fail "The emulator $AVD did not boot within ${timeout_seconds}s. Its output: $log"
+  fi
+
   sleep 2
 done
 
-echo "Emulator $avd ready."
+echo "Emulator $AVD ready."

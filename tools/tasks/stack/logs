@@ -1,8 +1,23 @@
 #!/usr/bin/env bash
 #MISE description="Follow the logs of the stack, or of the services named"
 #USAGE arg "[service]..." help="postgres, api, web or cloudflared; every service when none is named"
+#USAGE flag "--no-follow" help="Print the logs so far and stop, as CI does after a failure"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-# shellcheck disable=SC2086
-compose_dev logs -f ${usage_service:-}
+main() {
+  local services=()
+  local follow=(--follow)
+
+  # usage gives the variadic argument as one string of words: the service names hold no space.
+  read -r -a services <<< "${usage_service:-}"
+
+  if [[ ${usage_no_follow:-false} == true ]]; then
+    follow=()
+  fi
+
+  compose_dev logs "${follow[@]}" "${services[@]}"
+}
+
+main "$@"

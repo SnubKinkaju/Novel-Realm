@@ -3,24 +3,42 @@
 # Take one before a migration on data that matters: a migration gone wrong is repaired in a minute with a dump, and
 # not at all without one. The custom format (-Fc) is compressed, and pg_restore can restore one table of it alone.
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-mkdir -p "$backup_dir"
-stamp=$(date +%Y-%m-%d_%H%M%S)
-dump="$backup_dir/novelrealm_$stamp.dump"
+# Prints the size of a file, such as 1.2M.
+size_of() {
+  local file=$1
+  local line
 
-if compose exec -T postgres pg_dump -U novelrealm -d novelrealm -Fc >"$dump" 2>/dev/null; then
-  echo "Database: $dump ($(du -h "$dump" | cut -f1))"
-else
-  rm -f "$dump"
-  fail "The database does not answer (mise db:up starts it). No file written: an empty backup is worse than none."
-fi
+  line=$(du -h -- "$file")
+  echo "${line%%[[:space:]]*}"
+}
 
-archive="$backup_dir/uploads_$stamp.tar.gz"
+main() {
+  local stamp dump archive size
 
-if compose exec -T api tar -czf - -C /app uploads >"$archive" 2>/dev/null && [ -s "$archive" ]; then
-  echo "Uploads:  $archive ($(du -h "$archive" | cut -f1))"
-else
-  rm -f "$archive"
-  echo "Uploads:  NOT backed up, the api container does not run (avatars and banners: run again with the API up)."
-fi
+  mkdir -p "$BACKUP_DIR"
+  stamp=$(date +%Y-%m-%d_%H%M%S)
+  dump="$BACKUP_DIR/novelrealm_$stamp.dump"
+
+  if ! compose exec -T postgres pg_dump -U novelrealm -d novelrealm -Fc > "$dump" 2> /dev/null; then
+    rm -f -- "$dump"
+    fail "The database does not answer (mise db:up starts it). No file written: an empty backup is worse than none."
+  fi
+
+  size=$(size_of "$dump")
+  echo "Database: $dump ($size)"
+
+  archive="$BACKUP_DIR/uploads_$stamp.tar.gz"
+
+  if compose exec -T api tar -czf - -C /app uploads > "$archive" 2> /dev/null && [[ -s $archive ]]; then
+    size=$(size_of "$archive")
+    echo "Uploads:  $archive ($size)"
+  else
+    rm -f -- "$archive"
+    echo "Uploads:  NOT backed up, the api container does not run (avatars and banners: run again with the API up)."
+  fi
+}
+
+main "$@"

@@ -3,14 +3,15 @@
 #MISE raw=true
 #USAGE arg "<file>" help="The .dump file to restore, such as db/backups/novelrealm_2026-01-01_120000.dump"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 file=${usage_file:-${1:-}}
 
-[ -n "$file" ] || fail "Usage: mise db:restore <file>   (mise db:backups lists them)"
-[ -f "$file" ] || fail "No such file: $file"
+[[ -n $file ]] || fail "Usage: mise db:restore <file>   (mise db:backups lists them)"
+[[ -f $file ]] || fail "No such file: $file"
 
 echo "Restoring $file OVERWRITES the current database: everything created since this backup is lost."
 confirm_word restore
-compose exec -T postgres pg_restore -U novelrealm -d novelrealm --clean --if-exists --no-owner <"$file"
+compose exec -T postgres pg_restore -U novelrealm -d novelrealm --clean --if-exists --no-owner < "$file"
 echo "Restored from $file"

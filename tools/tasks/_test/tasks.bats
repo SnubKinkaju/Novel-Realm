@@ -1,0 +1,163 @@
+#!/usr/bin/env bats
+# Tests of the tasks of tools/tasks, run straight from their files the way mise runs them, in a copy of the repository
+# with a fake Android SDK under a path with spaces and a fake HOME: no network, and nothing of this clone is touched.
+# Each scenario runs under a bound, so that a wait that never ends fails the test instead of hanging it. The scenarios
+# run in the order of this file: the dev:setup ones build the .env the dev:doctor ones read.
+#
+#   bats tools/tasks/_test        (mise tools:test runs it)
+# shellcheck disable=SC2154 # bats sets BATS_TEST_DIRNAME, BATS_FILE_TMPDIR and BATS_TEST_TMPDIR.
+
+bats_require_minimum_version 1.5.0
+
+# A copy of what the tasks read: the tasks, the commit hooks installer and .env.example, in a git repository; and a
+# fake SDK under a path with spaces, every package of the app in it: an adb with no device, an emulator that fails.
+setup_file() {
+  local source_root
+
+  source_root=$(cd -- "$BATS_TEST_DIRNAME/../../.." && pwd)
+  export REPO="$BATS_FILE_TMPDIR/repo"
+  export FAKE_HOME="$BATS_FILE_TMPDIR/home"
+  export SDK="$BATS_FILE_TMPDIR/android sdk"
+
+  mkdir -p "$REPO/tools/ci/commits" "$REPO/apps/mobile"
+  cp -R "$source_root/tools/tasks" "$REPO/tools/tasks"
+  cp "$source_root/tools/ci/commits/install.sh" "$REPO/tools/ci/commits/"
+  printf 'JWT_SECRET=\nGOOGLE_CLIENT_ID=\nGOOGLE_CLIENT_SECRET=\n' > "$REPO/.env.example"
+  git -C "$REPO" init -q
+
+  mkdir -p "$FAKE_HOME/.android/avd" "$SDK/platform-tools" "$SDK/emulator"
+  mkdir -p "$SDK/platforms/android-36.1" "$SDK/build-tools/36.0.0"
+  touch "$FAKE_HOME/.android/avd/NovelRealm.ini"
+  fake_program "$SDK/platform-tools/adb" << 'EOF'
+echo "adb: no devices/emulators found" >&2
+exit 1
+EOF
+  fake_program "$SDK/emulator/emulator" << 'EOF'
+echo "PANIC: Unknown AVD name [$2]"
+exit 1
+EOF
+}
+
+# Writes an executable shell script from the body given on stdin.
+fake_program() {
+  local path=$1
+
+  {
+    echo '#!/bin/sh'
+    cat
+  } > "$path"
+
+  chmod +x "$path"
+}
+
+# Runs a task file of the copy the way mise runs it, with the fake HOME and SDK, under a bound in seconds.
+task() {
+  local bound=$1
+  local name=$2
+
+  shift 2
+  HOME="$FAKE_HOME" ANDROID_HOME="$SDK" timeout "$bound" bash "$REPO/tools/tasks/$name" "$@"
+}
+
+@test "app:emulator ends the wait of an emulator that stops, with its output" {
+  usage_timeout=20 run -1 task 30 app/emulator
+
+  [[ $output == *'PANIC: Unknown AVD name [NovelRealm]'* ]]
+}
+
+@test "app:emulator says how to create a virtual device that does not exist" {
+  AVD=Other run -1 task 10 app/emulator
+
+  [[ $output == *'No virtual device Other: mise dev:setup'* ]]
+}
+
+@test "app:run reaches adb under an SDK path with spaces, which finds no device" {
+  run -1 task 10 app/run
+
+  [[ $output == *'No device'* ]]
+}
+
+@test "app:logs says that the app does not run" {
+  run -1 task 20 app/logs
+
+  [[ $output == *'The app does not run'* ]]
+}
+
+@test "api:debugger gives up on a debugger that never answers" {
+  local port=$(((RANDOM % 10000) + 40000))
+
+  DEBUG_PORT=$port usage_timeout=3 run -1 task 20 api/debugger
+
+  [[ $output == *'does not answer after 3s'* ]]
+}
+
+@test "dev:setup without a terminal skips what it would ask for, and writes no .env" {
+  run -0 task 60 dev/setup < /dev/null
+
+  [[ $output == *'Skipped: no terminal to ask'* ]]
+  [[ ! -f "$REPO/.env" ]]
+}
+
+@test "dev:setup --yes takes every step: .env with a random JWT secret, hooks, sdk.dir" {
+  usage_yes=true run -0 task 60 dev/setup < /dev/null
+
+  [[ $output == *'core.hooksPath = tools/ci/commits/git-hooks'* ]]
+  grep -qE '^JWT_SECRET=.{32,}$' "$REPO/.env"
+  grep -qF "sdk.dir=$SDK" "$REPO/apps/mobile/local.properties"
+}
+
+@test "dev:doctor fails on an empty Google client, and says why" {
+  run -1 task 60 dev/doctor
+
+  [[ $output == *'ok        JWT_SECRET'* ]]
+  [[ $output == *'The API stops at startup without them'* ]]
+}
+
+# `java -version | grep -q` under pipefail failed when grep stopped reading before java finished writing (SC2337).
+@test "dev:doctor recognises a JDK 21 whose version output outlasts the pipe" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin"
+  fake_program "$bin/java" << 'EOF'
+echo 'openjdk version "21.0.5" 2024-10-15' >&2
+yes 'OpenJDK 64-Bit Server VM (build 21.0.5+11-LTS, mixed mode, sharing)' | head -n 20000 >&2
+EOF
+
+  PATH="$bin:$PATH" run -1 task 60 dev/doctor
+
+  [[ $output == *'ok        JDK 21'* ]]
+}
+
+# `compose ps | grep -qx web` under pipefail failed when grep stopped reading before docker finished writing (SC2337).
+@test "web:e2e finds the web service in a long list of running services" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  local web="$REPO/apps/web/node_modules/.bin"
+
+  mkdir -p "$bin" "$web"
+  fake_program "$web/playwright" < /dev/null
+  fake_program "$bin/docker" << 'EOF'
+echo web
+yes api | head -n 100000
+EOF
+  fake_program "$bin/npm" << 'EOF'
+echo "npm $*"
+EOF
+
+  PATH="$bin:$PATH" run -0 task 20 web/e2e --project chromium
+
+  [[ $output == *'npm run --silent e2e -- --project chromium'* ]]
+}
+
+@test "web:e2e says that the web client does not run" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin" "$REPO/apps/web/node_modules/.bin"
+  fake_program "$REPO/apps/web/node_modules/.bin/playwright" < /dev/null
+  fake_program "$bin/docker" << 'EOF'
+echo api
+EOF
+
+  PATH="$bin:$PATH" run -1 task 20 web/e2e
+
+  [[ $output == *'The web client does not run: mise stack:up first.'* ]]
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Stop and remove the containers (the database and the uploads are kept)"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose_dev down

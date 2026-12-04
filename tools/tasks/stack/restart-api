@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Restart the API, which recompiles the code changed since it started"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose_dev restart api

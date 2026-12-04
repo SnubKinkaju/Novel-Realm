@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Follow the logs of the Cloudflare tunnel"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose --profile tunnel logs -f cloudflared

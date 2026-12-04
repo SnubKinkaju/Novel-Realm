@@ -1,24 +1,40 @@
 #!/usr/bin/env bash
 #MISE description="Wait until the API of the stack accepts a debugger on port 5005, so the IDE can attach"
 #USAGE flag "--timeout <seconds>" default="180" help="How long the API is given"
-set -euo pipefail
-source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
-
 # A published port answers before the JVM listens on it, and the IDE gives up at the first failed handshake: this
 # waits for a JDWP handshake that succeeds.
-port=${DEBUG_PORT:-5005}
-timeout_seconds=${usage_timeout:-180}
-deadline=$((SECONDS + timeout_seconds))
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
+readonly PORT=${DEBUG_PORT:-5005}
+
+# Prints what the JVM answers to the JDWP handshake, or nothing.
 handshake() {
-  timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port && printf JDWP-Handshake >&3 && head -c 14 <&3" 2>/dev/null
+  local probe="exec 3<>/dev/tcp/127.0.0.1/$PORT && printf JDWP-Handshake >&3 && head -c 14 <&3"
+
+  timeout 2 bash -c "$probe" 2> /dev/null || true
 }
 
-until [ "$(handshake || true)" = JDWP-Handshake ]; do
-  [ "$SECONDS" -lt "$deadline" ] || fail "The API debugger (port $port) does not answer after ${timeout_seconds}s: see mise stack:logs api."
-  sleep 1
-done
+main() {
+  local timeout_seconds=${usage_timeout:-180}
+  local deadline=$((SECONDS + timeout_seconds))
+  local answer
 
-# The JVM listens again once the probe's connection closes: leave it that moment before the IDE connects.
-sleep 1
-echo "API debugger ready on port $port."
+  answer=$(handshake)
+
+  until [[ $answer == JDWP-Handshake ]]; do
+    if ((SECONDS >= deadline)); then
+      fail "The API debugger (port $PORT) does not answer after ${timeout_seconds}s: see mise stack:logs api."
+    fi
+
+    sleep 1
+    answer=$(handshake)
+  done
+
+  # The JVM listens again once the probe's connection closes: leave it that moment before the IDE connects.
+  sleep 1
+  echo "API debugger ready on port $PORT."
+}
+
+main "$@"

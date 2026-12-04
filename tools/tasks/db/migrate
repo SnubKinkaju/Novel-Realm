@@ -5,12 +5,13 @@
 # applied every time, in the order of their dated names, and only the missing ones take effect. A new migration that
 # is not idempotent breaks the second run of this task.
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-for migration in "$root"/db/migrations/*.sql; do
-  printf '  %-42s ' "$(basename -- "$migration")"
+for migration in "$ROOT"/db/migrations/*.sql; do
+  printf '  %-42s ' "${migration##*/}"
 
-  if output=$(compose exec -T postgres psql -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 -q <"$migration" 2>&1); then
+  if output=$(compose exec -T postgres psql -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 -q < "$migration" 2>&1); then
     echo "ok"
   else
     echo "FAILED"

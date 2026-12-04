@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Show the state of the containers"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose_dev ps

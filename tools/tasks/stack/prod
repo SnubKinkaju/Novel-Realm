@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 #MISE description="Start the stack from its production images, in the background"
 set -euo pipefail
+# shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 compose up --build -d
+
 echo
 echo "Services, as the containers report them:"
 compose ps --format '  {{.Service}}\t{{.Status}}\t{{.Ports}}'
@@ -12,7 +14,7 @@ echo
 # The diagnosis shows only when a service is missing: shown every time, it read as an error when all was well.
 running=$(compose ps --status running --format '{{.Service}}' | wc -l)
 
-if [ "$running" -eq 3 ]; then
+if ((running == 3)); then
   echo "  The 3 services run."
 else
   echo "  Only $running service(s) of 3 run. To see why: mise stack:logs <service>"
