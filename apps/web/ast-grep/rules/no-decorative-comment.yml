@@ -1,0 +1,17 @@
+id: no-decorative-comment
+language: tsx
+severity: error
+message: No decorative comment or section separator. A file that needs sections is split.
+note: .weaver/project/checks.json, check web-ast-grep. The diff script applies the same patterns to the comments C1 extracts.
+files: ['src/**']
+rule:
+  kind: comment
+  any:
+    # a run of 4+ separator characters: // -----, /* ===== */, // #####, //////////
+    - regex: '(----|====|\*\*\*\*\*|####|~~~~|____|\+\+\+\+|/////|\\\\\\\\|\|\|\|\||\.\.\.\.\.|<<<<|>>>>)'
+    # box drawing and block elements: // ┌── Section ──┐
+    - regex: '[\x{2500}-\x{259F}]'
+    # editor region markers
+    - regex: '(?i)^\s*(//|/\*|\{/\*)\s*(#?region\b|#?endregion\b|MARK:|SECTION:)'
+    # a bare section title: // Helpers, /* Types */, // --- (caught above)
+    - regex: '(?i)^\s*(//|/\*+)\s*(helpers?|types?|constants?|utils?|utilities|exports?|imports?|components?|hooks?|state|effects?|handlers?|render(ing)?|styles?|main|setup|private|public|internals?|api|queries|mutations|selectors?|actions?|config(uration)?|variables?|functions?|interfaces?|props)\s*:?\s*(\*/)?\s*$'

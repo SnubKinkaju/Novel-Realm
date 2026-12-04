@@ -1,0 +1,30 @@
+id: class-shape
+language: tsx
+severity: error
+message: A class is either an Error subclass or holds private state (#field or private member). Write a function, hook or component instead.
+note: .weaver/project/checks.json, check web-ast-grep.
+files: ['src/**']
+rule:
+  any:
+    - kind: class_declaration
+    - kind: abstract_class_declaration
+    - kind: class
+  not:
+    any:
+      - has:
+          kind: class_heritage
+          has:
+            kind: extends_clause
+            has: { field: value, regex: 'Error$' }
+      - has:
+          field: body
+          has:
+            any:
+              - kind: public_field_definition
+                has: { field: name, kind: private_property_identifier }
+              - kind: method_definition
+                has: { field: name, kind: private_property_identifier }
+              - any:
+                  - kind: public_field_definition
+                  - kind: method_definition
+                has: { kind: accessibility_modifier, regex: '^private$' }

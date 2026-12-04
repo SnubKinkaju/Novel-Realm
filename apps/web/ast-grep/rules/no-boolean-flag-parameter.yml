@@ -1,0 +1,62 @@
+id: no-boolean-flag-parameter
+language: tsx
+severity: error
+message: A boolean flag parameter that selects a branch means the function does two things. Split it, or pass a named variant.
+note: .weaver/project/checks.json, check web-ast-grep. Props objects, callback signatures, hooks (state inputs), setters and event handlers are not affected; a boolean that is only stored or passed on is a value, not a flag.
+files: ['src/**']
+utils:
+  boolean-parameter:
+    any:
+      - kind: required_parameter
+      - kind: optional_parameter
+    all:
+      - has: { field: pattern, kind: identifier, pattern: $FLAG }
+      - any:
+          - has: { field: type, has: { kind: predefined_type, regex: '^boolean$' } }
+          - has: { field: value, any: [{ kind: 'true' }, { kind: 'false' }] }
+  # The receiving end of an event or a state change, or a hook's state input.
+  exempt-name:
+    regex: '^(set|on|handle|toggle|change|use)([A-Z]|$)'
+  handler-or-callback:
+    any:
+      - inside: { kind: arguments }
+      - inside: { kind: jsx_expression }
+      - has: { field: name, matches: exempt-name }
+      - inside: { kind: variable_declarator, has: { field: name, matches: exempt-name } }
+      - inside: { kind: pair, has: { field: key, matches: exempt-name } }
+  # $FLAG itself decides: $FLAG, !$FLAG, a && $FLAG (not $FLAG compared as a value: x === $FLAG)
+  flag-test:
+    any:
+      - pattern: $FLAG
+      - kind: unary_expression
+        has: { field: argument, matches: flag-test }
+      - kind: parenthesized_expression
+        has: { matches: flag-test }
+      - kind: binary_expression
+        all:
+          - has: { field: operator, regex: '^(&&|\|\|)$' }
+          - any:
+              - has: { field: left, matches: flag-test }
+              - has: { field: right, matches: flag-test }
+  branch-test:
+    any:
+      - kind: if_statement
+        has: { field: condition, matches: flag-test }
+      - kind: ternary_expression
+        has: { field: condition, matches: flag-test }
+      - kind: binary_expression
+        all:
+          - has: { field: operator, regex: '^(&&|\|\|)$' }
+          - has: { field: left, matches: flag-test }
+rule:
+  matches: boolean-parameter
+  inside:
+    kind: formal_parameters
+    inside:
+      any:
+        - kind: function_declaration
+        - kind: function_expression
+        - kind: arrow_function
+        - kind: method_definition
+      not: { matches: handler-or-callback }
+      has: { field: body, has: { stopBy: end, matches: branch-test } }

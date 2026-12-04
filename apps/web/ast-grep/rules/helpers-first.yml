@@ -1,0 +1,36 @@
+id: helpers-first
+language: tsx
+severity: error
+message: Reading order puts private helpers first and exported declarations after them. Move this helper above the first export.
+note: .weaver/project/checks.json, check web-ast-grep. Types, Props interfaces and constants are not constrained. Helpers defined first are also defined before any code that runs at module load.
+files: ['src/**']
+utils:
+  # A module-level private function: function helper() {} or const helper = () => {}
+  private-helper:
+    any:
+      - kind: function_declaration
+      - kind: generator_function_declaration
+      - kind: lexical_declaration
+        has:
+          kind: variable_declarator
+          has: { field: value, any: [{ kind: arrow_function }, { kind: function_expression }] }
+  # export function f, export const f = () => ..., export class C. An exported constant does not fix the order.
+  exported-declaration:
+    kind: export_statement
+    has:
+      field: declaration
+      any:
+        - kind: function_declaration
+        - kind: generator_function_declaration
+        - kind: class_declaration
+        - kind: abstract_class_declaration
+        - kind: lexical_declaration
+          has:
+            kind: variable_declarator
+            has: { field: value, any: [{ kind: arrow_function }, { kind: function_expression }] }
+rule:
+  matches: private-helper
+  inside: { kind: program }
+  follows:
+    stopBy: end
+    matches: exported-declaration

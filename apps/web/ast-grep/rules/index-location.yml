@@ -1,0 +1,12 @@
+id: index-location
+language: tsx
+severity: error
+message: An index.ts exists only at a feature or module root, or in a shared module listed in this rule.
+note: .weaver/project/checks.json, check web-ast-grep. apps/web/README.md. Import the defining module directly.
+files: ['src/**/index.ts', 'src/**/index.tsx']
+# A shared module with an entry is listed here and in SHARED_MODULES of eslint/gates.js; adding one is the owner's decision.
+# ast-grep's * also crosses /, so the feature and module globs let a nested index.ts through: check-folders.mjs (A4)
+# refuses an index.ts below the root of a feature or a module.
+ignores: ['src/features/*/*/index.ts', 'src/modules/*/index.ts']
+rule:
+  kind: program

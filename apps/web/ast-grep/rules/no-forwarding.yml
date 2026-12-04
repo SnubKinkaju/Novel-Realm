@@ -1,0 +1,31 @@
+id: no-forwarding
+language: tsx
+severity: error
+message: A re-export is allowed only in a module entry index.ts (see index-location). Import from the defining module instead.
+note: '.weaver/project/checks.json, check web-ast-grep. apps/web/README.md. `export *` is reported by no-export-star.'
+files: ['src/**']
+# A shared module with an entry is listed here and in SHARED_MODULES of eslint/gates.js; adding one is the owner's decision.
+# ast-grep's * also crosses /, so the feature and module globs let a nested index.ts through: check-folders.mjs (A4)
+# refuses an index.ts below the root of a feature or a module.
+ignores: ['src/features/*/*/index.ts', 'src/modules/*/index.ts']
+rule:
+  any:
+    # export { x } from './y', export type { X } from './y'
+    - kind: export_statement
+      has: { field: source, kind: string }
+      not: { regex: '^export\s+(type\s+)?\*' }
+    # import { x } from './y'; export { x }
+    - kind: export_specifier
+      has: { field: name, pattern: $NAME }
+      inside:
+        kind: export_statement
+        stopBy: end
+        not: { has: { field: source, kind: string } }
+        inside:
+          kind: program
+          has:
+            kind: import_statement
+            has:
+              stopBy: end
+              kind: identifier
+              pattern: $NAME

@@ -1,0 +1,37 @@
+id: poll-constant
+language: tsx
+severity: error
+message: Polling uses LIVE_POLL_MS or SLOW_POLL_MS from @/lib/config/polling.constants, never a numeric refetchInterval.
+note: .weaver/project/checks.json, check web-ast-grep. apps/web/README.md.
+files: ['src/**']
+utils:
+  poll-constant:
+    kind: identifier
+    regex: '^(LIVE_POLL_MS|SLOW_POLL_MS)$'
+  # A number that is not an operand of a comparison (a threshold in a condition is not an interval).
+  interval-number:
+    kind: number
+    not:
+      inside:
+        kind: binary_expression
+        has: { field: operator, regex: '^(<|>|<=|>=|===|!==|==|!=)$' }
+  bad-interval:
+    any:
+      - matches: interval-number
+      - has: { stopBy: end, matches: interval-number }
+      - all:
+          - not: { kind: 'false' }
+          - not: { matches: poll-constant }
+          - not: { has: { stopBy: end, matches: poll-constant } }
+rule:
+  any:
+    - kind: pair
+      all:
+        - has: { field: key, regex: '^[''"]?refetchInterval[''"]?$' }
+        - has: { field: value, matches: bad-interval }
+    - kind: shorthand_property_identifier
+      regex: '^refetchInterval$'
+    - kind: assignment_expression
+      all:
+        - has: { field: left, kind: member_expression, has: { field: property, regex: '^refetchInterval$' } }
+        - has: { field: right, matches: bad-interval }

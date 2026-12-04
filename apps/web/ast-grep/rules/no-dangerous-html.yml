@@ -1,0 +1,16 @@
+id: no-dangerous-html
+language: tsx
+severity: error
+message: Do not inject raw HTML. Render React elements; chapter content is rendered from the paragraphs the API returns.
+note: .weaver/project/checks.json, check web-ast-grep.
+files: ['src/**']
+rule:
+  any:
+    - kind: jsx_attribute
+      has: { kind: property_identifier, regex: '^dangerouslySetInnerHTML$' }
+    - kind: pair
+      has: { field: key, regex: '^[''"]?dangerouslySetInnerHTML[''"]?$' }
+    - kind: assignment_expression
+      has: { field: left, kind: member_expression, has: { field: property, regex: '^(innerHTML|outerHTML)$' } }
+    - kind: call_expression
+      has: { field: function, kind: member_expression, has: { field: property, regex: '^(insertAdjacentHTML|createContextualFragment)$' } }

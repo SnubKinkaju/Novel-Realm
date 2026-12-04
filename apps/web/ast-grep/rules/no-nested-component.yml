@@ -1,0 +1,38 @@
+id: no-nested-component
+language: tsx
+severity: error
+message: A component defined inside another component (or a hook) gets a new identity on every render and resets its state. Move it to module level and pass what it needs as props.
+note: .weaver/project/checks.json, check web-ast-grep. react-hooks/static-components (already on) catches the rendered arrow and memo() cases, not a nested function declaration.
+files: ['src/**']
+utils:
+  component-name:
+    regex: '^[A-Z][A-Za-z0-9]*$'
+  function-value:
+    any:
+      - kind: arrow_function
+      - kind: function_expression
+      - kind: call_expression
+        has: { field: function, regex: '^(memo|forwardRef|React\.memo|React\.forwardRef)$' }
+  # function Row() {} or const Row = () => ... / memo(...)
+  component-definition:
+    any:
+      - kind: function_declaration
+        has: { field: name, matches: component-name }
+      - kind: variable_declarator
+        all:
+          - has: { field: name, matches: component-name }
+          - has: { field: value, matches: function-value }
+  # the enclosing component or hook
+  render-scope:
+    any:
+      - kind: function_declaration
+        has: { field: name, regex: '^([A-Z]|use[A-Z])' }
+      - kind: variable_declarator
+        all:
+          - has: { field: name, regex: '^([A-Z]|use[A-Z])' }
+          - has: { field: value, matches: function-value }
+rule:
+  matches: component-definition
+  inside:
+    stopBy: end
+    matches: render-scope

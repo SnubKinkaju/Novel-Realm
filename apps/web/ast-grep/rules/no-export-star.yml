@@ -1,0 +1,9 @@
+id: no-export-star
+language: tsx
+severity: error
+message: '`export *` hides what a module exposes. Name each export.'
+note: .weaver/project/checks.json, check web-ast-grep. apps/web/README.md.
+files: ['src/**']
+rule:
+  kind: export_statement
+  regex: '^export\s+(type\s+)?\*'

@@ -1,0 +1,30 @@
+id: mutation-retry-optimistic
+language: tsx
+severity: warning
+message: A mutation with automatic retry or an optimistic update (onMutate). Flag for human review; state the concrete need.
+note: .weaver/project/checks.json, check web-ast-grep. apps/web/README.md.
+files: ['src/**']
+utils:
+  mutation-options-object:
+    kind: object
+    any:
+      # useMutation({ ... }) / mutationOptions({ ... }) / client.setMutationDefaults(key, { ... })
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              regex: '^(useMutation|mutationOptions)$|\.setMutationDefaults$'
+      # defaultOptions: { mutations: { ... } }
+      - inside:
+          kind: pair
+          has: { field: key, regex: '^mutations$' }
+rule:
+  kind: pair
+  inside: { matches: mutation-options-object }
+  any:
+    - has: { field: key, regex: '^onMutate$' }
+    - all:
+        - has: { field: key, regex: '^(retry|retryDelay)$' }
+        - not: { has: { field: value, regex: '^(0|false)$' } }

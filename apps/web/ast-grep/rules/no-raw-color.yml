@@ -1,0 +1,35 @@
+id: no-raw-color
+language: tsx
+severity: error
+message: Styling uses the semantic design tokens of src/styles/index.css (bg-primary, text-muted-foreground, bg-surface-2, text-gold, bg-destructive). No raw color, arbitrary color value or default Tailwind palette class.
+note: ".weaver/project/checks.json, check web-ast-grep. The accent colours of docs/DESIGN.md are token values, not classes: a palette class such as bg-red-500 ignores the theme and the accent the reader chose."
+files: ['src/**']
+ignores:
+  # The accent choices of the profile: token values the accent setting writes into --primary at run time, not classes.
+  - 'src/modules/preferences/constants/accent.constants.ts'
+  # The page colours of the reading themes: values the reader's page applies through --reader-fg and --reader-bg, and
+  # the colour inputs of its settings show, not classes.
+  - 'src/modules/preferences/constants/reader.constants.ts'
+  # Google's mark, whose four colours its brand guidelines fix.
+  - 'src/modules/login/ui/google-button.tsx'
+  # shadcn's primitives, kept as its generator writes them.
+  - 'src/components/primitives/**'
+rule:
+  kind: string_fragment
+  any:
+    # bg-[#0af], text-[#12345678]/50
+    - regex: '\[#[0-9a-fA-F]{3,8}\b'
+    # bg-[rgb(0_0_0)], border-[oklch(0.7_0.1_200)]
+    - regex: '\[(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\('
+    # bg-[color:var(--x)], text-(color:--x)
+    - regex: '[\[(]color:'
+    # bg-[var(--color-surface-2)], bg-(--color-gold): a token read around its semantic class
+    - regex: '-(\[var\(|\()--[a-z0-9-]*color'
+    # bg-[white], text-[red]
+    - regex: '-\[(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|navy|teal|aqua|fuchsia|lime|maroon|olive)\]'
+    # bg-red-500, hover:text-white, border-slate-200/50
+    - regex: '(^|[\s:!])-?(bg|text|border|border-[trblxyse]|ring|ring-offset|outline|fill|stroke|from|via|to|decoration|shadow|inset-shadow|inset-ring|accent|caret|divide|placeholder)-((slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(50|[1-9]00|950)|white|black)(/[0-9]+)?($|[\s])'
+    # '#fff' as a whole string (inline style, chart option)
+    - regex: '^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$'
+    # rgb(12 34 56), hsl(210deg 40% 50%): a color function with literal channels
+    - regex: '(^|[^a-z-])(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[0-9.]'
