@@ -1,14 +1,14 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.feature.reader.gif.picker
 
-import com.novelrealm.mobile.data.local.GifFavoritesStore
-import com.novelrealm.mobile.data.remote.api.discussion.FakeGifApi
-import com.novelrealm.mobile.data.remote.dto.discussion.GifAvailabilityDto
-import com.novelrealm.mobile.data.remote.dto.discussion.GifDto
-import com.novelrealm.mobile.data.remote.dto.discussion.GifPageDto
-import com.novelrealm.mobile.data.repository.discussion.GifRepository
+import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.client.model.GifPageResponse
+import com.novelrealm.mobile.core.data.discussion.FakeGifApi
+import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
+import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.data.discussion.gifPage
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -21,10 +21,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
-private val CAT = GifDto(id = "cat", url = "https://gif/cat.gif")
-private val DOG = GifDto(id = "dog", url = "https://gif/dog.gif")
-private val OWL = GifDto(id = "owl", url = "https://gif/owl.gif")
+private val CAT = gif(id = "cat", url = "https://gif/cat.gif")
+private val DOG = gif(id = "dog", url = "https://gif/dog.gif")
+private val OWL = gif(id = "owl", url = "https://gif/owl.gif")
 private const val NEXT_POSITION = "page-2"
 private const val FEATURED = "featured"
 
@@ -34,12 +35,12 @@ class GifPickerViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val pages = mutableMapOf<Pair<String, String?>, GifPageDto>()
+    private val pages = mutableMapOf<Pair<String, String?>, GifPageResponse>()
     private val queries = mutableListOf<String>()
     private var failing = false
 
     private val gifApi = FakeGifApi().apply {
-        onAvailability = { GifAvailabilityDto(available = true) }
+        onAvailability = { GifAvailabilityResponse(true) }
         onSearch = { query, cursor -> page(query, cursor) }
         onFeatured = { cursor -> page(FEATURED, cursor) }
     }
@@ -54,12 +55,12 @@ class GifPickerViewModelTest {
 
     @Test
     fun openShowsTheTrendingGifsWithTheirNextCursor() = runTest {
-        pages[FEATURED to null] = GifPageDto(results = listOf(CAT, DOG), next = NEXT_POSITION)
+        pages[FEATURED to null] = gifPage(listOf(CAT, DOG), next = NEXT_POSITION)
 
-        viewModel.open()
+        viewModel.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals(listOf(CAT, DOG), state.results)
         assertEquals(NEXT_POSITION, state.nextPosition)
         assertFalse(state.loading)
@@ -68,33 +69,33 @@ class GifPickerViewModelTest {
 
     @Test
     fun typingSearchesOnlyTheQueryTheReaderStopsOn() = runTest {
-        pages["chat" to null] = GifPageDto(results = listOf(CAT))
-        viewModel.open()
+        pages["chat" to null] = gifPage(listOf(CAT))
+        viewModel.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        viewModel.setQuery("c")
-        viewModel.setQuery("ch")
-        viewModel.setQuery("chat")
+        viewModel.onAction(GifPickerAction.ChangeQuery("c"))
+        viewModel.onAction(GifPickerAction.ChangeQuery("ch"))
+        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceTimeBy(SEARCH_DEBOUNCE_MILLIS - 1)
         runCurrent()
         assertEquals(listOf(FEATURED), queries)
 
         advanceUntilIdle()
         assertEquals(listOf(FEATURED, "chat"), queries)
-        assertEquals(listOf(CAT), viewModel.state.value.results)
+        assertEquals(listOf(CAT), viewModel.uiState.value.results)
     }
 
     @Test
     fun loadMoreAppendsTheNextPageWithoutDuplicates() = runTest {
-        pages[FEATURED to null] = GifPageDto(results = listOf(CAT, DOG), next = NEXT_POSITION)
-        pages[FEATURED to NEXT_POSITION] = GifPageDto(results = listOf(DOG, OWL), next = "")
-        viewModel.open()
+        pages[FEATURED to null] = gifPage(listOf(CAT, DOG), next = NEXT_POSITION)
+        pages[FEATURED to NEXT_POSITION] = gifPage(listOf(DOG, OWL), next = "")
+        viewModel.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        viewModel.loadMore()
+        viewModel.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
 
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals(listOf(CAT, DOG, OWL), state.results)
         assertFalse(state.canLoadMore)
         assertFalse(state.loadingMore)
@@ -104,47 +105,47 @@ class GifPickerViewModelTest {
     fun aServerFailureShowsItsMessageInPlaceOfTheGrid() = runTest {
         failing = true
 
-        viewModel.open()
+        viewModel.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", state.error)
         assertEquals(GifPickerContent.ERROR, state.content)
     }
 
     @Test
     fun toggleFavoriteAddsTheGifToTheFavoritesAndKeepsItOnTheDevice() = runTest {
-        viewModel.toggleFavorite(OWL)
+        viewModel.onAction(GifPickerAction.ToggleFavorite(OWL))
         advanceUntilIdle()
 
-        assertEquals(listOf(OWL), viewModel.state.value.favorites)
-        assertTrue(viewModel.state.value.isFavorite(OWL))
+        assertEquals(listOf(OWL), viewModel.uiState.value.favorites)
+        assertTrue(viewModel.uiState.value.isFavorite(OWL))
         assertEquals(listOf(OWL), GifFavoritesStore(preferences).favorites.value)
     }
 
     @Test
     fun reopeningStartsAfreshOnTheTrendingGifs() = runTest {
-        pages[FEATURED to null] = GifPageDto(results = listOf(CAT))
-        viewModel.open()
-        viewModel.setFavoritesView(true)
-        viewModel.setQuery("chat")
+        pages[FEATURED to null] = gifPage(listOf(CAT))
+        viewModel.onAction(GifPickerAction.Open)
+        viewModel.onAction(GifPickerAction.ShowFavorites(visible = true))
+        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceUntilIdle()
 
-        viewModel.open()
+        viewModel.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals("", state.query)
         assertFalse(state.favoritesView)
         assertNull(state.error)
         assertEquals(listOf(CAT), state.results)
     }
 
-    private fun page(query: String, position: String?): GifPageDto {
+    private fun page(query: String, position: String?): GifPageResponse {
         queries += query
 
         if (failing) throw IOException()
 
-        return pages[query to position] ?: GifPageDto()
+        return pages[query to position] ?: gifPage(emptyList())
     }
 }

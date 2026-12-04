@@ -1,19 +1,19 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.feature.reader.gif.picker
 
-import com.novelrealm.mobile.data.remote.dto.discussion.GifDto
+import com.novelrealm.mobile.core.data.discussion.gif
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private val CAT = GifDto(id = "cat")
-private val DOG = GifDto(id = "dog")
+private val CAT = gif(id = "cat")
+private val DOG = gif(id = "dog")
 
-class GifPickerStateTest {
+class GifPickerUiStateTest {
 
     @Test
     fun theFavoritesCollectionShowsTheFavoritesWithoutTileNorPaging() {
-        val state = GifPickerState(
+        val state = GifPickerUiState(
             favoritesView = true,
             results = listOf(CAT),
             nextPosition = "2",
@@ -28,7 +28,8 @@ class GifPickerStateTest {
 
     @Test
     fun aSearchLeavesTheFavoritesCollectionAndHidesTheTile() {
-        val state = GifPickerState(query = "chat", favoritesView = true, results = listOf(CAT), favorites = listOf(DOG))
+        val state =
+            GifPickerUiState(query = "chat", favoritesView = true, results = listOf(CAT), favorites = listOf(DOG))
 
         assertFalse(state.showingFavorites)
         assertEquals(listOf(CAT), state.shownGifs)
@@ -37,22 +38,22 @@ class GifPickerStateTest {
 
     @Test
     fun loadingAndErrorsOnlyCoverTheServerResults() {
-        assertEquals(GifPickerContent.LOADING, GifPickerState(loading = true).content)
-        assertEquals(GifPickerContent.ERROR, GifPickerState(error = "hors ligne").content)
-        assertEquals(GifPickerContent.EMPTY, GifPickerState(favoritesView = true, loading = true).content)
+        assertEquals(GifPickerContent.LOADING, GifPickerUiState(loading = true).content)
+        assertEquals(GifPickerContent.ERROR, GifPickerUiState(error = "hors ligne").content)
+        assertEquals(GifPickerContent.EMPTY, GifPickerUiState(favoritesView = true, loading = true).content)
     }
 
     @Test
     fun anEmptyGridStillShowsTheFavoritesTileOutsideASearch() {
-        assertEquals(GifPickerContent.GRID, GifPickerState().content)
-        assertEquals(GifPickerContent.EMPTY, GifPickerState(query = "zzz").content)
+        assertEquals(GifPickerContent.GRID, GifPickerUiState().content)
+        assertEquals(GifPickerContent.EMPTY, GifPickerUiState(query = "zzz").content)
     }
 
     @Test
     fun isFavoriteMatchesGifsById() {
-        val state = GifPickerState(favorites = listOf(CAT))
+        val state = GifPickerUiState(favorites = listOf(CAT))
 
-        assertTrue(state.isFavorite(GifDto(id = "cat", url = "autre")))
+        assertTrue(state.isFavorite(gif(id = "cat", url = "autre")))
         assertFalse(state.isFavorite(DOG))
     }
 }

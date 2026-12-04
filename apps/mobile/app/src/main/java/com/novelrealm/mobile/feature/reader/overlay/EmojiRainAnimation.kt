@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.reaction
+package com.novelrealm.mobile.feature.reader.overlay
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -53,7 +53,7 @@ private data class RainDrop(val xFraction: Float, val delay: Float, val size: In
  * rain. The rain has no pointer input: taps go through to the text of the chapter.
  */
 @Composable
-fun EmojiRain(emoji: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun EmojiRainAnimation(emoji: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val progress = remember(emoji) { Animatable(0f) }
     val drops = remember { List(DROP_COUNT, ::rainDrop) }
     val currentOnDone by rememberUpdatedState(onDone)

@@ -1,0 +1,124 @@
+package com.novelrealm.mobile.feature.reader.gif.picker
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.client.model.GifPageResponse
+import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
+import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Each keystroke restarts the wait, so only the query the reader stops on reaches the server. */
+internal const val SEARCH_DEBOUNCE_MILLIS = 350L
+
+/**
+ * The state of the GIF picker. Each opening starts afresh on the trending GIFs, as the picker has nothing to leave
+ * behind: the only result that counts is the GIF handed to the composer.
+ */
+class GifPickerViewModel(
+    private val gifRepository: GifRepository,
+    private val favoritesStore: GifFavoritesStore,
+) : ViewModel() {
+
+    private val browsing = MutableStateFlow(GifPickerUiState())
+    private var pageJob: Job? = null
+    private var nextPageJob: Job? = null
+
+    val uiState: StateFlow<GifPickerUiState> = combine(browsing, favoritesStore.favorites) { picker, favorites ->
+        picker.copy(favorites = favorites)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, GifPickerUiState(favorites = favoritesStore.favorites.value))
+
+    fun onAction(action: GifPickerAction) {
+        when (action) {
+            GifPickerAction.Open -> open()
+            is GifPickerAction.ChangeQuery -> setQuery(action.query)
+            is GifPickerAction.ShowFavorites -> browsing.update { it.copy(favoritesView = action.visible) }
+            GifPickerAction.LoadMore -> loadMore()
+            is GifPickerAction.ToggleFavorite -> favoritesStore.toggle(action.gif)
+            // The panel hands these to the composer that opened the picker.
+            is GifPickerAction.Pick, GifPickerAction.Close -> Unit
+        }
+    }
+
+    private fun open() {
+        nextPageJob?.cancel()
+        browsing.value = GifPickerUiState()
+        loadFirstPage(debounce = false)
+    }
+
+    private fun setQuery(query: String) {
+        if (query == browsing.value.query) return
+
+        browsing.update { it.copy(query = query) }
+
+        if (!browsing.value.showingFavorites) {
+            loadFirstPage(debounce = query.isNotBlank())
+        }
+    }
+
+    private fun loadMore() {
+        val current = browsing.value
+
+        if (current.nextPosition.isBlank() || current.loadingMore) return
+
+        browsing.update { it.copy(loadingMore = true) }
+        nextPageJob = viewModelScope.launch {
+            val result = fetchPage(current.query, current.nextPosition)
+            browsing.update { picker -> appendPage(picker, result).copy(loadingMore = false) }
+        }
+    }
+
+    private fun loadFirstPage(debounce: Boolean) {
+        val query = browsing.value.query
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            if (debounce) delay(SEARCH_DEBOUNCE_MILLIS)
+
+            browsing.update { it.copy(loading = true, error = null) }
+
+            val result = fetchPage(query, position = null)
+            browsing.update { picker -> replacePage(picker, result).copy(loading = false) }
+        }
+    }
+
+    private suspend fun fetchPage(query: String, position: String?): ApiResult<GifPageResponse> =
+        if (query.isNotBlank()) {
+            gifRepository.search(query, cursor = position)
+        } else {
+            gifRepository.featured(cursor = position)
+        }
+
+    private fun replacePage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
+        when (result) {
+            is ApiResult.Success -> picker.copy(results = result.data.results, nextPosition = result.data.next)
+            is ApiResult.Error -> picker.copy(error = result.userMessage())
+        }
+
+    private fun appendPage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
+        when (result) {
+            is ApiResult.Success -> picker.copy(
+                results = (picker.results + result.data.results).distinctBy { it.id },
+                nextPosition = result.data.next,
+            )
+            is ApiResult.Error -> picker
+        }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer { GifPickerViewModel(appContainer().gifRepository, appContainer().gifFavoritesStore) }
+        }
+    }
+}
