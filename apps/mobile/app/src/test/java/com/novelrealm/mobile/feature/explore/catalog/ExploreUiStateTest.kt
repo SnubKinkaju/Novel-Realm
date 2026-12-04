@@ -1,10 +1,10 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.catalog
 
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
+import com.novelrealm.mobile.core.data.catalog.novelResponse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ExploreShowcaseTest {
+class ExploreUiStateTest {
 
     @Test
     fun theMostFollowedNovelsAreFeaturedFirstAndTheRecentOnesCompleteThem() {
@@ -37,5 +37,5 @@ class ExploreShowcaseTest {
         assertEquals(novels(1, 2), showcase.featured)
     }
 
-    private fun novels(vararg ids: Long) = ids.map { NovelDto(id = it, title = "Roman $it") }
+    private fun novels(vararg ids: Long) = ids.map { novelResponse(it) }
 }
