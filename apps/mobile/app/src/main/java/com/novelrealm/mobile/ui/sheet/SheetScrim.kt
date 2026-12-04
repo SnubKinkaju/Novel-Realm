@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.components
+package com.novelrealm.mobile.ui.sheet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,20 +9,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
-/**
- * Voile assombrissant posé sous un panneau : un tap à côté le referme.
- *
- * Mutualisé entre le lecteur et le catalogue — les deux ouvrent un panneau par le bas,
- * et deux voiles écrits séparément finiraient par diverger d'opacité.
- */
+private const val SCRIM_ALPHA = 0.45f
+
 @Composable
 fun SheetScrim(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(Color.Black.copy(alpha = SCRIM_ALPHA))
             .clickable(
-                // Sans `indication`, pas d'ondulation sur le voile : il absorbe le tap
-                // sans se signaler comme un bouton.
+                // Without an indication the shade absorbs the tap without a ripple, so it never reads as a button.
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss,
