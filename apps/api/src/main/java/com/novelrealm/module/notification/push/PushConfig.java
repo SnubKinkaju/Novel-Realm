@@ -2,9 +2,12 @@ package com.novelrealm.module.notification.push;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +22,7 @@ import com.google.auth.oauth2.ServiceAccountCredentials;
 /**
  * The push of the server, and the threads that send it. Without credentials, or with credentials it cannot read, the
  * server sends no push and says so once at startup: the rest of the API never depends on FCM. The queue of the threads
- * is bounded, and a push that finds it full is dropped: the bell still holds the notification.
+ * is bounded, and a push that finds it full is dropped with a warning: the bell still holds the notification.
  */
 @Configuration
 @EnableConfigurationProperties(PushProperties.class)
@@ -32,6 +35,7 @@ class PushConfig {
     private static final int PUSH_THREADS = 2;
     private static final int QUEUED_PUSHES = 1_000;
     private static final String THREAD_PREFIX = "push-";
+    private static final long REJECTION_WARNING_INTERVAL_MS = Duration.ofMinutes(1).toMillis();
 
     @Bean
     PushPort pushPort(PushProperties properties) {
@@ -71,9 +75,29 @@ class PushConfig {
         executor.setMaxPoolSize(PUSH_THREADS);
         executor.setQueueCapacity(QUEUED_PUSHES);
         executor.setThreadNamePrefix(THREAD_PREFIX);
-        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
+        executor.setRejectedExecutionHandler(dropWithWarning(System::currentTimeMillis));
         executor.initialize();
 
         return executor;
+    }
+
+    /**
+     * Drops a push that finds the queue full, never throwing into the commit that published it, and warns at most once
+     * a minute with the number dropped since the last warning.
+     */
+    static RejectedExecutionHandler dropWithWarning(LongSupplier clockMillis) {
+        AtomicLong dropped = new AtomicLong();
+        AtomicLong lastWarning = new AtomicLong(Long.MIN_VALUE);
+
+        return (task, pool) -> {
+            dropped.incrementAndGet();
+            long now = clockMillis.getAsLong();
+            long last = lastWarning.get();
+            boolean due = last == Long.MIN_VALUE || now - last >= REJECTION_WARNING_INTERVAL_MS;
+
+            if (due && lastWarning.compareAndSet(last, now)) {
+                log.warn("The push queue is full: {} push(es) dropped", dropped.getAndSet(0));
+            }
+        };
     }
 }

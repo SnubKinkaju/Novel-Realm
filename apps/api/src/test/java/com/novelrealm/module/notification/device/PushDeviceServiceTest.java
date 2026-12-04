@@ -76,6 +76,29 @@ class PushDeviceServiceTest {
     }
 
     @Test
+    void theReactionsRingOnTheirOwnChannel() {
+        devices.register(ALICE, new PushDeviceRequest(TOKEN, true, true, false, true, "1.5.0"));
+
+        assertThat(devices.tokensShowing(alice, NotificationType.REACTION)).isEmpty();
+        assertThat(devices.tokensShowing(alice, NotificationType.COMMENT_REPLY)).containsExactly(TOKEN);
+    }
+
+    @Test
+    void anAccountKeepsItsTenDevicesSeenLatest() {
+        for (int device = 0; device <= PushDeviceService.MAX_DEVICES_PER_USER; device++) {
+            devices.register(ALICE, request("token-" + device, true, true));
+        }
+
+        devices.register(BOB, request("bob-phone", true, true));
+
+        assertThat(devices.tokensShowing(alice, NotificationType.MENTION))
+                .hasSize(PushDeviceService.MAX_DEVICES_PER_USER)
+                .doesNotContain("token-0")
+                .contains("token-1", "token-" + PushDeviceService.MAX_DEVICES_PER_USER);
+        assertThat(devices.tokensShowing(bob, NotificationType.MENTION)).containsExactly("bob-phone");
+    }
+
+    @Test
     void aDeviceWhoseNotificationsAreOffNeverRings() {
         devices.register(ALICE, request(TOKEN, false, true));
 

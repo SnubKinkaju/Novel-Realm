@@ -12,18 +12,49 @@ import org.springframework.data.repository.query.Param;
 
 interface NotificationRepository extends JpaRepository<NotificationEntity, Long> {
 
+    /** The first key of the advisory locks of the bells; the second is the id of the user. */
+    int BELL_LOCK = 0x62656C6C;
+
+    /** The newest first, by offset pages: the bell as a user scrolls it. */
     @Query("""
             select x from NotificationEntity x
             where x.userId = :userId
-              and x.seq > :after
               and (:unreadOnly = false or x.read = false)
             order by x.seq desc
             """)
     Page<NotificationEntity> findForUser(
             @Param("userId") Long userId,
+            @Param("unreadOnly") boolean unreadOnly,
+            Pageable pageable);
+
+    /** What came or grew after a seq, oldest first: a client takes a page, moves its cursor to its end, asks again. */
+    @Query("""
+            select x from NotificationEntity x
+            where x.userId = :userId
+              and x.seq > :after
+              and (:unreadOnly = false or x.read = false)
+            order by x.seq asc
+            """)
+    Page<NotificationEntity> findForUserAfter(
+            @Param("userId") Long userId,
             @Param("after") long after,
             @Param("unreadOnly") boolean unreadOnly,
             Pageable pageable);
+
+    /**
+     * Serializes the writers of the bell of a user until the end of the transaction. A seq is drawn when the row is
+     * written, not when it commits: without the lock, a notification drawn first but committed last would land behind
+     * the cursor of a client that read {@code after} in between, and never reach it. Every insert of a notification
+     * and every new seq of a group takes it first, in the same transaction. Ids past the range of an int share a lock
+     * with another user, which only serializes them more.
+     */
+    default void lockBellOf(Long userId) {
+        lockBell(BELL_LOCK, userId.intValue());
+    }
+
+    @Query(value = "SELECT count(*) FROM (SELECT pg_advisory_xact_lock(:bell, :userKey)) AS locked",
+            nativeQuery = true)
+    long lockBell(@Param("bell") int bell, @Param("userKey") int userKey);
 
     long countByUserIdAndReadFalse(Long userId);
 
@@ -32,6 +63,45 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Modifying(clearAutomatically = true)
     @Query("update NotificationEntity x set x.read = true where x.userId = :userId and x.read = false")
     int markAllRead(@Param("userId") Long userId);
+
+    /**
+     * The open group of reactions on a message of the user: its unread REACTION line. The lock of the bell keeps two
+     * first reactions from opening two; were there two, the latest takes the next.
+     */
+    @Query(value = """
+            SELECT n.id FROM notification n
+            WHERE n.user_id = :userId
+              AND n.type = 'REACTION'
+              AND n.comment_kind = :commentKind
+              AND n.comment_id = :commentId
+              AND NOT n.is_read
+            ORDER BY n.seq DESC
+            LIMIT 1
+            """,
+            nativeQuery = true)
+    Optional<Long> findOpenReactionGroup(
+            @Param("userId") Long userId,
+            @Param("commentKind") String commentKind,
+            @Param("commentId") Long commentId);
+
+    /**
+     * Adds a reaction to an open group: one more event, the latest reactor as its actor, and a new seq, so that the
+     * line comes back to the top of the bell and to the clients that read {@code after}. Nothing when the line was
+     * read meanwhile.
+     *
+     * @return 1 when the group grew, 0 when it was read
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE notification
+            SET event_count = event_count + 1,
+                actor_id = :actorId,
+                updated_at = now(),
+                seq = nextval('notification_seq')
+            WHERE id = :id AND NOT is_read
+            """,
+            nativeQuery = true)
+    int growReactionGroup(@Param("id") Long id, @Param("actorId") Long actorId);
 
     /** Read in SQL from the catalog table: the chapter of the catalog loads the whole text of the chapter. */
     @Query(value = """

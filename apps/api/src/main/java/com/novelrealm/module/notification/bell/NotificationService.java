@@ -41,16 +41,19 @@ public class NotificationService {
     }
 
     /**
-     * The newest first, each with the names of its actor, novel and chapter, read in one batch per page. With
-     * {@code after}, only the notifications that came, or grew, since the client last saw that seq.
+     * Each notification with the names of its actor, novel and chapter, read in one batch per page. Without
+     * {@code after}, the newest first by pages, as the bell scrolls. With {@code after}, only the notifications that
+     * came, or grew, since the client last saw that seq, the oldest first: the client moves its cursor to the last seq
+     * of the page and asks again, so that none is skipped however many came.
      */
     @Transactional(readOnly = true)
     Page<NotificationResponse> list(String email, boolean unreadOnly, long after, int page, int size) {
         Long userId = userDirectory.requireIdByEmail(email);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE));
 
-        Page<NotificationEntity> notifications =
-                notificationRepository.findForUser(userId, Math.max(after, 0), unreadOnly, pageable);
+        Page<NotificationEntity> notifications = after > 0
+                ? notificationRepository.findForUserAfter(userId, after, unreadOnly, pageable)
+                : notificationRepository.findForUser(userId, unreadOnly, pageable);
         PageLabels labels = labelsOf(notifications.getContent());
 
         return notifications.map(labels::describe);
@@ -140,6 +143,7 @@ public class NotificationService {
                     notification.getCommentId(),
                     notification.getBlockIndex(),
                     notification.getExcerpt(),
+                    notification.getEventCount(),
                     notification.isRead(),
                     notification.getCreatedAt());
         }

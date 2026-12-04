@@ -74,6 +74,10 @@ class NotificationEntity {
     @Column(name = "is_read", nullable = false)
     private boolean read;
 
+    // The reactions grouped on a message, or the chapters of an ingestion run; 1 for a reply or a mention.
+    @Column(name = "event_count", nullable = false)
+    private int eventCount = 1;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -83,16 +87,39 @@ class NotificationEntity {
     protected NotificationEntity() {
     }
 
+    /** A reply or a mention: the author of the message is the actor. */
     NotificationEntity(NotificationType type, Long recipientId, Long novelId, MessagePostedEvent message) {
+        this(type, recipientId, message.authorId(), novelId, message);
+    }
+
+    private NotificationEntity(
+            NotificationType type, Long recipientId, Long actorId, Long novelId, MessagePostedEvent message) {
         this.userId = recipientId;
         this.type = type;
-        this.actorId = message.authorId();
+        this.actorId = actorId;
         this.novelId = novelId;
         this.chapterId = message.chapterId();
         this.commentKind = message.kind();
         this.commentId = message.messageId();
         this.blockIndex = message.blockIndex();
         this.excerpt = excerptOf(message.body());
+    }
+
+    /** The first reaction of a group on a message of the recipient, whose excerpt is that message. */
+    static NotificationEntity reaction(Long reactorId, Long novelId, MessagePostedEvent reactedTo) {
+        return new NotificationEntity(NotificationType.REACTION, reactedTo.authorId(), reactorId, novelId, reactedTo);
+    }
+
+    /** New chapters of a novel: no actor, and the chapter is the first of the run. */
+    static NotificationEntity newChapters(Long recipientId, Long novelId, Long firstChapterId, int chapterCount) {
+        NotificationEntity notification = new NotificationEntity();
+        notification.userId = recipientId;
+        notification.type = NotificationType.NEW_CHAPTER;
+        notification.novelId = novelId;
+        notification.chapterId = firstChapterId;
+        notification.eventCount = chapterCount;
+
+        return notification;
     }
 
     static String excerptOf(String body) {
@@ -165,6 +192,10 @@ class NotificationEntity {
 
     boolean isRead() {
         return read;
+    }
+
+    int getEventCount() {
+        return eventCount;
     }
 
     Instant getCreatedAt() {

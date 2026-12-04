@@ -19,6 +19,9 @@ public class PushDeviceService {
     /** A device unseen this long has been uninstalled, or has not opened the app for months: it is forgotten. */
     static final Duration FORGOTTEN_AFTER = Duration.ofDays(60);
 
+    /** The devices an account rings at most: a phone, a tablet, and the tokens a reinstallation leaves behind. */
+    static final int MAX_DEVICES_PER_USER = 10;
+
     private final PushDeviceRepository deviceRepository;
     private final UserDirectoryService userDirectory;
 
@@ -27,15 +30,18 @@ public class PushDeviceService {
         this.userDirectory = userDirectory;
     }
 
+    /**
+     * Registers the device for the account, or tells again the state of its channels, then forgets the devices of the
+     * account past the {@value #MAX_DEVICES_PER_USER} most recently seen: a token renewed often must not ring a phone
+     * through every one of its past tokens.
+     */
     @Transactional
     void register(String email, PushDeviceRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
-        Instant now = Instant.now();
-        PushDeviceEntity device = deviceRepository.findByToken(request.token())
-                .orElseGet(() -> new PushDeviceEntity(request.token(), now));
 
-        device.update(userId, request, now);
-        deviceRepository.save(device);
+        deviceRepository.upsert(userId, request.token(), request.notificationsEnabled(), request.socialEnabled(),
+                request.reactionsEnabled(), request.chaptersEnabled(), request.appVersion(), Instant.now());
+        deviceRepository.deleteAllButLatestSeen(userId, MAX_DEVICES_PER_USER);
     }
 
     /** Only a device of the account: another account cannot silence a device it does not own. */

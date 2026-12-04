@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Parameter;
+
 import com.novelrealm.platform.web.PageResponse;
 
 /**
@@ -26,10 +28,17 @@ class NotificationController {
         this.notificationService = notificationService;
     }
 
-    /** {@code after} is the highest seq the client holds: the page then has only what came or grew since. */
+    /**
+     * The bell, the newest first. With {@code after}, the highest seq the client holds, only what came or grew since,
+     * the oldest first: the client reads page 0, moves {@code after} to the last seq of the page, and asks again until
+     * a page comes back empty.
+     */
     @GetMapping
     PageResponse<NotificationResponse> list(
             @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @Parameter(description = "The highest seq the client holds. Above 0, the page holds only the notifications"
+                    + " that came or grew since, in ascending seq: read page 0, move after to the last seq of the page,"
+                    + " and ask again. 0, the default, lists the bell newest first by pages.")
             @RequestParam(defaultValue = "0") long after,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,

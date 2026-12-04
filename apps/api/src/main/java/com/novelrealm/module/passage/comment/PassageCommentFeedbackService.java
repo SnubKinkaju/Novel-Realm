@@ -1,58 +1,99 @@
 package com.novelrealm.module.passage.comment;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
+import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 
 /**
  * The reactions and votes of the readers on a comment of a passage, not on the block it hangs on. Only a comment takes
- * them: a reaction, a quote or a highlight answers as missing.
+ * them: a reaction, a quote or a highlight answers as missing. An emoji put, or a vote for, on the comment of someone
+ * else tells its author, in the transaction of the gesture.
  */
 @Service
 class PassageCommentFeedbackService {
 
     private final PassageAnnotationRepository annotationRepository;
+    private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
     private final CommentVoteService votes;
+    private final ApplicationEventPublisher events;
 
     PassageCommentFeedbackService(
             PassageAnnotationRepository annotationRepository,
+            PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
-            CommentVoteService votes) {
+            CommentVoteService votes,
+            ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
+        this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
         this.votes = votes;
+        this.events = events;
     }
 
     @Transactional
     CommentReactionsResponse react(String email, Long annotationId, String emoji) {
-        requireComment(annotationId);
+        PassageAnnotationEntity comment = requireComment(annotationId);
+        Long readerId = userDirectory.requireIdByEmail(email);
+        CommentReactionsResponse after = reactions.toggle(SourceKind.PASSAGE_COMMENT, annotationId, readerId, emoji);
 
-        return reactions.toggle(
-                SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email), emoji);
+        if (EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent()) {
+            announceReaction(readerId, comment);
+        }
+
+        return after;
     }
 
     @Transactional
     CommentVotesResponse vote(String email, Long annotationId, int value) {
-        requireComment(annotationId);
+        PassageAnnotationEntity comment = requireComment(annotationId);
+        Long readerId = userDirectory.requireIdByEmail(email);
+        CommentVotesResponse after = votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, readerId, value);
 
-        return votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email), value);
+        if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
+            announceReaction(readerId, comment);
+        }
+
+        return after;
     }
 
-    private void requireComment(Long annotationId) {
-        annotationRepository.findByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
+    private PassageAnnotationEntity requireComment(Long annotationId) {
+        return annotationRepository.findByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
                 .orElseThrow(() -> new PassageAnnotationNotFoundException(annotationId));
+    }
+
+    /** The notification opens the block where the comment stands today, else where it was posted. */
+    private void announceReaction(Long readerId, PassageAnnotationEntity comment) {
+        if (readerId.equals(comment.getUserId())) {
+            return;
+        }
+
+        ChapterAnchors anchors = anchorService.anchorsOf(comment.getChapterId());
+        int resolved = anchors.resolve(comment.getBlockIndex(), comment.getTextHash());
+        int blockIndex = resolved == ChapterAnchors.DEAD ? comment.getBlockIndex() : resolved;
+
+        MessagePostedEvent reactedTo = new MessagePostedEvent(
+                SourceKind.PASSAGE_COMMENT, comment.getId(), comment.getUserId(), comment.getChapterId(), blockIndex,
+                comment.getBody());
+        events.publishEvent(new ReactionPostedEvent(readerId, reactedTo));
     }
 }

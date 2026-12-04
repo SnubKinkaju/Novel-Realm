@@ -1,8 +1,8 @@
 package com.novelrealm.module.discussion.message;
 
 /**
- * A message just posted in a discussion, which its mentions are attached to and which the reply and mention events
- * carry to the notifications.
+ * A message of a discussion as the events carry it to the notifications: one just posted, which its mentions are
+ * attached to and which the reply and mention events carry, or one a reader reacted to, which a reaction event carries.
  *
  * @param blockIndex the passage as the reader displayed it when posting; null for a message under a chapter
  */

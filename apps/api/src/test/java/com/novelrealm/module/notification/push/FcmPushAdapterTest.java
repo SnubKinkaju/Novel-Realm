@@ -65,16 +65,38 @@ class FcmPushAdapterTest {
 
     @Test
     void anUnregisteredTokenIsGone() {
-        answerWith(404, "{\"error\": {\"status\": \"NOT_FOUND\", \"details\": [{\"errorCode\": \"UNREGISTERED\"}]}}");
+        answerWith(404, fcmError("NOT_FOUND", "Requested entity was not found.", "UNREGISTERED"));
 
         assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.TOKEN_GONE);
     }
 
     @Test
-    void aTokenOfAnotherProjectIsGone() {
-        answerWith(403, "{\"error\": {\"details\": [{\"errorCode\": \"SENDER_ID_MISMATCH\"}]}}");
+    void aTokenThatIsNotOneIsGone() {
+        answerWith(400, fcmError("INVALID_ARGUMENT",
+                "The registration token is not a valid FCM registration token", "INVALID_ARGUMENT"));
 
         assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.TOKEN_GONE);
+    }
+
+    @Test
+    void aTokenOfAnotherProjectFailsWithoutForgettingTheDevice() {
+        answerWith(403, fcmError("PERMISSION_DENIED", "SenderId mismatch", "SENDER_ID_MISMATCH"));
+
+        assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.FAILED);
+    }
+
+    @Test
+    void aBareNotFoundFailsWithoutForgettingTheDevice() {
+        answerWith(404, "<html>Not Found</html>");
+
+        assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.FAILED);
+    }
+
+    @Test
+    void anErrorCodeOutsideAnFcmErrorIsNotRead() {
+        answerWith(404, "{\"error\": {\"details\": [{\"errorCode\": \"UNREGISTERED\"}]}}");
+
+        assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.FAILED);
     }
 
     @Test
@@ -89,6 +111,13 @@ class FcmPushAdapterTest {
         answerWith(503, "{}");
 
         assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.FAILED);
+    }
+
+    private static String fcmError(String status, String message, String errorCode) {
+        return """
+                {"error": {"status": "%s", "message": "%s", "details": [
+                  {"@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", "errorCode": "%s"}]}}
+                """.formatted(status, message, errorCode);
     }
 
     private FcmPushAdapter adapter() {

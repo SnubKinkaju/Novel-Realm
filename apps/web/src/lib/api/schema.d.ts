@@ -1423,6 +1423,8 @@ export interface components {
             commentKind: components["schemas"]["SourceKind"] | null;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int32 */
+            eventCount: number;
             excerpt: string | null;
             /** Format: int64 */
             id: number;
@@ -1436,7 +1438,7 @@ export interface components {
             type: components["schemas"]["NotificationType"];
         };
         /** @enum {string} */
-        NotificationType: "COMMENT_REPLY" | "MENTION" | "NEW_CHAPTER";
+        NotificationType: "COMMENT_REPLY" | "MENTION" | "NEW_CHAPTER" | "REACTION";
         NovelDetailResponse: {
             author: string;
             /** Format: double */
@@ -3745,6 +3747,7 @@ export interface operations {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
+                /** @description The highest seq the client holds. Above 0, the page holds only the notifications that came or grew since, in ascending seq: read page 0, move after to the last seq of the page, and ask again. 0, the default, lists the bell newest first by pages. */
                 after?: number;
                 page?: number;
                 size?: number;

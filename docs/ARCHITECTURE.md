@@ -27,7 +27,7 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions, the rules of a message (emoji, GIF) and the GIF search proxy. |
 | `passage` | Passage annotations: comments, reactions and quotes anchored on a block of a chapter. |
 | `activity` | The "my comments" page: everything a user wrote, under chapters and on passages, in one feed. |
-| `notification` | The notification bell, fed by the events of the discussion, the devices of the users, and the push that rings them. |
+| `notification` | The notification bell, fed by the events of the discussion and the new chapters of the catalogue, the devices of the users, and the push that rings them. |
 | `ingestion` | Fetching novels and chapters from their source, on a schedule and from the admin endpoints. See [INGESTION.md](INGESTION.md). |
 | `release` | The release of the app the server runs and the address of its APK, which the update prompt of the app reads. See [DEPLOYMENT.md](DEPLOYMENT.md#the-update-prompt-of-the-app). |
 
@@ -90,6 +90,7 @@ flowchart LR
   notification -- "message" --> discussion
   notification -- "directory" --> account
   notification -- "novel, chapter" --> catalog
+  notification -- "entry" --> library
   ingestion -- "admin" --> account
   ingestion -- "novel, chapter" --> catalog
 ```
@@ -110,7 +111,17 @@ A module reaches another through what that module exposes: the package of a sing
 
 Each table belongs to one module, which writes it. A query that needs another module's table reads it in SQL, as the rating sort of `catalog` reads the reviews of `review`.
 
-When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens: `discussion.message` publishes `MessagePostedEvent`, `ReplyPostedEvent` and `MentionPostedEvent`, and `notification` turns them into notifications in the same transaction as the message. `notification.bell` then publishes `NotificationCreatedEvent`, and `notification.push` waits for the commit to ring the devices of the recipient through FCM, on threads of its own: a message rolled back rings nobody, and the request that posted it never waits for FCM.
+When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens, in the transaction of the fact unless the work must wait for its commit:
+
+| Event | Published by | When | Listened to by |
+|---|---|---|---|
+| `ReplyPostedEvent` | `discussion.message`, from the threads under a chapter and on a passage | A reply is posted: one event for the author of the thread and one for the author of the reply it answers. | `notification.bell`, which writes a `COMMENT_REPLY`. |
+| `MentionPostedEvent` | `discussion.message`, likewise | A message mentions someone not already told of it as a reply. | `notification.bell`, which writes a `MENTION`. |
+| `ReactionPostedEvent` | `discussion.message`, from the reactions and votes on a message under a chapter or on a passage | A reader puts an emoji, or a vote for, on the message of someone else; removing one, and a vote against, publish nothing. | `notification.bell`, which writes a `REACTION`, or grows the unread one of that message. |
+| `ChaptersAddedEvent` | `catalog.chapter`, called by the ingestion once per novel at the end of its run | A run stored chapters of a novel that had some already; never on its first import. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader whose library entry is `READING` or `PLAN_TO_READ`. |
+| `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, after the commit. |
+
+A message and its notifications commit together, the messages of a discussion carrying one notification per person: the reply wins over the mention, and nobody is notified of their own gesture. The reactions on a message group into one line while it is unread: each new one increments its `eventCount`, names the latest reader as its actor, and gives it a new `seq`, so that it comes back to the top of the bell and to the clients that read `after=`; once read, the next reaction opens a new line. Every writer of a notification first takes a transaction lock on the bell of the recipient, so that the seqs of one bell commit in their order and a client that reads `after=` never steps over a notification committed late; the writers of several bells take them in the order of the users. `notification.push` waits for the commit to ring the devices of the recipient through FCM, on threads of its own: a message rolled back rings nobody, and the request that posted it never waits for FCM. A reply or a mention is pushed at high priority, a reaction or new chapters at normal priority.
 
 What holds it: `ModularityGateTest` (the named interfaces each module declares), the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest`, and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits`.
 

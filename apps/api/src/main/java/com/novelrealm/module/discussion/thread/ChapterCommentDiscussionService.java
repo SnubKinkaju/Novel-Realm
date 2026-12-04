@@ -1,6 +1,10 @@
 package com.novelrealm.module.discussion.thread;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -39,27 +43,29 @@ class ChapterCommentDiscussionService {
     }
 
     /**
-     * Attaches the mentions of a message just saved, and tells the author of the live thread it joins of the reply and
-     * the mentioned users of their mention, never twice for one message: the reply wins.
+     * Attaches the mentions of a message just saved, and tells of the reply the author of the live thread it joins and
+     * the author of the message it answers, then the mentioned users of their mention: one notification per person
+     * and message, the reply winning over the mention.
      *
+     * @param repliedTo the message the client answered, a reply of the thread or its root; null for a new thread
      * @return the mentions kept
      */
-    List<MentionResponse> announce(ChapterCommentEntity saved, List<Long> mentionedUserIds) {
+    List<MentionResponse> announce(ChapterCommentEntity saved, ChapterCommentEntity repliedTo,
+            List<Long> mentionedUserIds) {
         MessagePostedEvent message = new MessagePostedEvent(
                 SourceKind.CHAPTER_COMMENT, saved.getId(), saved.getUserId(), saved.getChapterId(), null,
                 saved.getBody());
         List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
 
-        Long threadAuthorId = liveThreadAuthorOf(saved);
+        // In the order of the recipients, as every writer of the bells locks them, so that none waits on another.
+        Map<Long, Object> notices = new TreeMap<>();
+        repliedAuthorsOf(saved, repliedTo)
+                .forEach(userId -> notices.put(userId, new ReplyPostedEvent(userId, message)));
+        kept.forEach(mention -> notices.putIfAbsent(
+                mention.userId(), new MentionPostedEvent(mention.userId(), message)));
 
-        if (threadAuthorId != null) {
-            events.publishEvent(new ReplyPostedEvent(threadAuthorId, message));
-        }
+        notices.values().forEach(events::publishEvent);
 
-        kept.stream()
-                .map(MentionResponse::userId)
-                .filter(userId -> !userId.equals(threadAuthorId))
-                .forEach(userId -> events.publishEvent(new MentionPostedEvent(userId, message)));
         return kept;
     }
 
@@ -70,10 +76,22 @@ class ChapterCommentDiscussionService {
         votes.deleteFor(SourceKind.CHAPTER_COMMENT, messageIds);
     }
 
-    /** The author of the thread a reply joins, unless the root is a tombstone that left the conversation. */
-    private static Long liveThreadAuthorOf(ChapterCommentEntity comment) {
-        ChapterCommentEntity root = comment.getParent();
+    /**
+     * The author of the thread a reply joins, unless the root is a tombstone that left the conversation, then the
+     * author of the reply it answers, each once.
+     */
+    private static Set<Long> repliedAuthorsOf(ChapterCommentEntity saved, ChapterCommentEntity repliedTo) {
+        Set<Long> authors = new LinkedHashSet<>();
+        ChapterCommentEntity root = saved.getParent();
 
-        return root == null || root.isDeleted() ? null : root.getUserId();
+        if (root != null && !root.isDeleted()) {
+            authors.add(root.getUserId());
+        }
+
+        if (repliedTo != null && !repliedTo.isRoot()) {
+            authors.add(repliedTo.getUserId());
+        }
+
+        return authors;
     }
 }

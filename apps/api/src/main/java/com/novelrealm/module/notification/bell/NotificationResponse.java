@@ -14,6 +14,8 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * @param commentKind whether the discussion is under the chapter or on a passage
  * @param blockIndex the passage as displayed when the event happened; null under a chapter
  * @param excerpt the beginning of the message, frozen when the notification was created
+ * @param eventCount the events the line groups: the reactions and votes for on the message, the chapters of an
+ *                   ingestion run, else 1
  */
 public record NotificationResponse(
         Long id,
@@ -32,6 +34,7 @@ public record NotificationResponse(
         @Nullable Long commentId,
         @Nullable Integer blockIndex,
         @Nullable String excerpt,
+        int eventCount,
         boolean read,
         Instant createdAt
 ) {}

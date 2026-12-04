@@ -15,7 +15,7 @@ import com.novelrealm.module.notification.bell.NotificationType;
 /**
  * A device that the server rings through FCM, by its registration token. The device states whether it shows
  * notifications at all and which of its channels are on, so that the server rings only a device that will show
- * something.
+ * something. It is written in SQL ({@link PushDeviceRepository#upsert}), and read here.
  */
 @Entity
 @Table(name = "push_device")
@@ -55,22 +55,6 @@ class PushDeviceEntity {
     protected PushDeviceEntity() {
     }
 
-    PushDeviceEntity(String token, Instant now) {
-        this.token = token;
-        this.createdAt = now;
-    }
-
-    /** The account signed in on the device and the state of its channels, as the device last told them. */
-    void update(Long userId, PushDeviceRequest request, Instant now) {
-        this.userId = userId;
-        this.notificationsEnabled = request.notificationsEnabled();
-        this.socialEnabled = request.socialEnabled();
-        this.reactionsEnabled = request.reactionsEnabled();
-        this.chaptersEnabled = request.chaptersEnabled();
-        this.appVersion = request.appVersion();
-        this.lastSeenAt = now;
-    }
-
     boolean shows(NotificationType type) {
         if (!notificationsEnabled) {
             return false;
@@ -78,6 +62,7 @@ class PushDeviceEntity {
 
         return switch (type) {
             case COMMENT_REPLY, MENTION -> socialEnabled;
+            case REACTION -> reactionsEnabled;
             case NEW_CHAPTER -> chaptersEnabled;
         };
     }

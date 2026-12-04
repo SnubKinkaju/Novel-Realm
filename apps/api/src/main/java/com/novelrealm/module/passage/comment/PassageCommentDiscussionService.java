@@ -1,6 +1,10 @@
 package com.novelrealm.module.passage.comment;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -39,29 +43,31 @@ class PassageCommentDiscussionService {
     }
 
     /**
-     * Attaches the mentions of a comment just saved, and tells the author of the thread it joins of the reply and the
-     * mentioned users of their mention, never twice for one message: the reply wins.
+     * Attaches the mentions of a comment just saved, and tells of the reply the author of the thread it joins and the
+     * author of the comment it answers, then the mentioned users of their mention: one notification per person and
+     * comment, the reply winning over the mention.
      *
+     * @param repliedTo the comment the client answered, a reply of the thread or its root; null for a new thread
      * @param displayedBlockIndex the block as the reader displayed it, which the notification opens
      * @return the mentions kept
      */
     List<MentionResponse> announce(
-            PassageAnnotationEntity saved, int displayedBlockIndex, List<Long> mentionedUserIds) {
+            PassageAnnotationEntity saved, PassageAnnotationEntity repliedTo, int displayedBlockIndex,
+            List<Long> mentionedUserIds) {
         MessagePostedEvent message = new MessagePostedEvent(
                 SourceKind.PASSAGE_COMMENT, saved.getId(), saved.getUserId(), saved.getChapterId(), displayedBlockIndex,
                 saved.getBody());
         List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
 
-        Long threadAuthorId = saved.isRoot() ? null : saved.getParent().getUserId();
+        // In the order of the recipients, as every writer of the bells locks them, so that none waits on another.
+        Map<Long, Object> notices = new TreeMap<>();
+        repliedAuthorsOf(saved, repliedTo)
+                .forEach(userId -> notices.put(userId, new ReplyPostedEvent(userId, message)));
+        kept.forEach(mention -> notices.putIfAbsent(
+                mention.userId(), new MentionPostedEvent(mention.userId(), message)));
 
-        if (threadAuthorId != null) {
-            events.publishEvent(new ReplyPostedEvent(threadAuthorId, message));
-        }
+        notices.values().forEach(events::publishEvent);
 
-        kept.stream()
-                .map(MentionResponse::userId)
-                .filter(userId -> !userId.equals(threadAuthorId))
-                .forEach(userId -> events.publishEvent(new MentionPostedEvent(userId, message)));
         return kept;
     }
 
@@ -70,5 +76,20 @@ class PassageCommentDiscussionService {
         mentions.deleteFor(SourceKind.PASSAGE_COMMENT, commentIds);
         reactions.deleteFor(SourceKind.PASSAGE_COMMENT, commentIds);
         votes.deleteFor(SourceKind.PASSAGE_COMMENT, commentIds);
+    }
+
+    /** The author of the thread a reply joins, then the author of the reply it answers, each once. */
+    private static Set<Long> repliedAuthorsOf(PassageAnnotationEntity saved, PassageAnnotationEntity repliedTo) {
+        Set<Long> authors = new LinkedHashSet<>();
+
+        if (!saved.isRoot()) {
+            authors.add(saved.getParent().getUserId());
+        }
+
+        if (repliedTo != null && !repliedTo.isRoot()) {
+            authors.add(repliedTo.getUserId());
+        }
+
+        return authors;
     }
 }

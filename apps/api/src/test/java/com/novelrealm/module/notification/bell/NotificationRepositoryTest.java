@@ -3,8 +3,14 @@ package com.novelrealm.module.notification.bell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+
+import javax.sql.DataSource;
 
 import jakarta.persistence.Query;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +38,9 @@ class NotificationRepositoryTest {
     @Autowired
     private NotificationRepository notifications;
 
+    @Autowired
+    private DataSource dataSource;
+
     private long recipient;
     private long other;
     private long actor;
@@ -53,20 +62,55 @@ class NotificationRepositoryTest {
         long newer = notify(recipient);
         notify(other);
 
-        List<NotificationEntity> bell = notifications.findForUser(recipient, 0, false, FIRST_PAGE).getContent();
+        List<NotificationEntity> bell = notifications.findForUser(recipient, false, FIRST_PAGE).getContent();
 
         assertThat(bell).extracting(NotificationEntity::getId).containsExactly(newer, older);
     }
 
     @Test
-    void listsAfterASeqOnlyWhatCameSince() {
+    void listsAfterASeqOnlyWhatCameSinceOldestFirst() {
         long seen = notify(recipient);
         long fresh = notify(recipient);
+        long fresher = notify(recipient);
         long seenSeq = entities.find(NotificationEntity.class, seen).getSeq();
 
-        List<NotificationEntity> bell = notifications.findForUser(recipient, seenSeq, false, FIRST_PAGE).getContent();
+        List<NotificationEntity> bell = notifications.findForUserAfter(recipient, seenSeq, false, FIRST_PAGE)
+                .getContent();
 
-        assertThat(bell).extracting(NotificationEntity::getId).containsExactly(fresh);
+        assertThat(bell).extracting(NotificationEntity::getId).containsExactly(fresh, fresher);
+    }
+
+    @Test
+    void growsTheUnreadReactionGroupOfAMessageWithANewSeq() {
+        long group = react(recipient);
+        long seqBefore = entities.find(NotificationEntity.class, group).getSeq();
+
+        assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).contains(group);
+        assertThat(notifications.growReactionGroup(group, other)).isEqualTo(1);
+
+        NotificationEntity grown = entities.find(NotificationEntity.class, group);
+        assertThat(grown.getEventCount()).isEqualTo(2);
+        assertThat(grown.getActorId()).isEqualTo(other);
+        assertThat(grown.getSeq()).isGreaterThan(seqBefore);
+    }
+
+    @Test
+    void neverGrowsAReactionGroupOnceRead() {
+        long group = react(recipient);
+        entities.find(NotificationEntity.class, group).markRead();
+        entities.flush();
+
+        assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).isEmpty();
+        assertThat(notifications.growReactionGroup(group, other)).isZero();
+        assertThat(notifications.findOpenReactionGroup(other, "CHAPTER_COMMENT", 1L)).isEmpty();
+    }
+
+    @Test
+    void locksTheBellOfAUserUntilTheEndOfTheTransaction() throws SQLException {
+        notifications.lockBellOf(recipient);
+
+        assertThat(tryLockFromAnotherConnection(recipient)).isFalse();
+        assertThat(tryLockFromAnotherConnection(other)).isTrue();
     }
 
     @Test
@@ -76,9 +120,9 @@ class NotificationRepositoryTest {
         entities.find(NotificationEntity.class, read).markRead();
         entities.flush();
 
-        assertThat(notifications.findForUser(recipient, 0, true, FIRST_PAGE).getContent())
+        assertThat(notifications.findForUser(recipient, true, FIRST_PAGE).getContent())
                 .extracting(NotificationEntity::getId).containsExactly(unread);
-        assertThat(notifications.findForUser(recipient, 0, true, FIRST_PAGE).getTotalElements()).isEqualTo(1);
+        assertThat(notifications.findForUser(recipient, true, FIRST_PAGE).getTotalElements()).isEqualTo(1);
         assertThat(notifications.countByUserIdAndReadFalse(recipient)).isEqualTo(1);
     }
 
@@ -122,6 +166,27 @@ class NotificationRepositoryTest {
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 1L, actor, chapter, null, "hello");
         return entities.persistAndFlush(
                 new NotificationEntity(NotificationType.COMMENT_REPLY, userId, novel, message)).getId();
+    }
+
+    private long react(long authorId) {
+        MessagePostedEvent reactedTo =
+                new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 1L, authorId, chapter, null, "hello");
+        return entities.persistAndFlush(NotificationEntity.reaction(actor, novel, reactedTo)).getId();
+    }
+
+    /** Another connection runs outside the transaction of the test, as a concurrent writer would. */
+    private boolean tryLockFromAnotherConnection(long userId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("SELECT pg_try_advisory_xact_lock(?, ?)")) {
+            statement.setInt(1, NotificationRepository.BELL_LOCK);
+            statement.setInt(2, (int) userId);
+
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+
+                return result.getBoolean(1);
+            }
+        }
     }
 
     private long reader(String pseudo) {

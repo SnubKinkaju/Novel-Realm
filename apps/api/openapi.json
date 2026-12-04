@@ -1103,6 +1103,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "eventCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "excerpt": {
             "nullable": true,
             "type": "string"
@@ -1146,6 +1150,7 @@
           "commentId",
           "commentKind",
           "createdAt",
+          "eventCount",
           "excerpt",
           "id",
           "novelCoverUrl",
@@ -1161,7 +1166,8 @@
         "enum": [
           "COMMENT_REPLY",
           "MENTION",
-          "NEW_CHAPTER"
+          "NEW_CHAPTER",
+          "REACTION"
         ],
         "type": "string"
       },
@@ -4477,6 +4483,7 @@
             }
           },
           {
+            "description": "The highest seq the client holds. Above 0, the page holds only the notifications that came or grew since, in ascending seq: read page 0, move after to the last seq of the page, and ask again. 0, the default, lists the bell newest first by pages.",
             "in": "query",
             "name": "after",
             "required": false,

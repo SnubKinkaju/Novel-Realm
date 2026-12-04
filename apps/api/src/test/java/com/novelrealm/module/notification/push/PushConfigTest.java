@@ -5,12 +5,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class PushConfigTest {
 
     private static final String ENDPOINT = "https://fcm.googleapis.com";
+
+    @Test
+    void aPushThatFindsTheQueueFullIsDroppedWithAWarningAtMostOnceAMinute(CapturedOutput output) {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        RejectedExecutionHandler handler = PushConfig.dropWithWarning(clock::get);
+
+        handler.rejectedExecution(() -> { }, null);
+        clock.addAndGet(30_000L);
+        handler.rejectedExecution(() -> { }, null);
+        clock.addAndGet(31_000L);
+        handler.rejectedExecution(() -> { }, null);
+
+        assertThat(output.getOut().split("The push queue is full", -1)).hasSize(3);
+        assertThat(output.getOut()).contains("1 push(es) dropped").contains("2 push(es) dropped");
+    }
 
     @Test
     void withoutCredentialsTheServerSendsNoPush() {

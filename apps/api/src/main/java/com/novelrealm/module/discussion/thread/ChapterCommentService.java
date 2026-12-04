@@ -53,14 +53,16 @@ class ChapterCommentService {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         chapterCatalog.requireChapter(chapterId);
         requireNotFlooding(author.id());
-        ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, request));
+        ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId);
+        ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, repliedTo, request));
 
-        List<MentionResponse> mentions = discussion.announce(saved, request.mentionedUserIds());
+        List<MentionResponse> mentions = discussion.announce(saved, repliedTo, request.mentionedUserIds());
 
         return ChapterCommentResponseService.posted(saved, author, mentions);
     }
 
-    private ChapterCommentEntity compose(Long authorId, Long chapterId, CreateChapterCommentRequest request) {
+    private ChapterCommentEntity compose(
+            Long authorId, Long chapterId, ChapterCommentEntity repliedTo, CreateChapterCommentRequest request) {
         String body = Objects.requireNonNullElse(request.body(), "").strip();
         Optional<String> gifUrl = GifUrlValidator.requireProviderUrl(request.gifUrl());
         Optional<String> gifPreviewUrl = GifUrlValidator.requireProviderUrl(request.gifPreviewUrl());
@@ -69,27 +71,36 @@ class ChapterCommentService {
             throw new InvalidCommentException("Le message ne peut pas être vide");
         }
 
-        ChapterCommentEntity comment = new ChapterCommentEntity(
-                chapterId, authorId, threadRootOf(request.parentId(), chapterId), body);
+        ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, authorId, threadRootOf(repliedTo), body);
         gifUrl.ifPresent(url -> comment.attachGif(url, gifPreviewUrl.orElse(url)));
         return comment;
     }
 
     /**
-     * The root of the thread a reply joins: the target when it opens a thread, its root otherwise, so that threads stay
-     * one level deep whatever the client sends. A target under another chapter answers as missing, since the reply
-     * would not show where it was written.
+     * The message a reply answers, as the client names it. A target under another chapter answers as missing, since the
+     * reply would not show where it was written.
      */
-    private ChapterCommentEntity threadRootOf(Long parentId, Long chapterId) {
+    private ChapterCommentEntity replyTargetOf(Long parentId, Long chapterId) {
         if (parentId == null) {
             return null;
         }
 
-        ChapterCommentEntity target = commentRepository.findById(parentId)
+        return commentRepository.findById(parentId)
                 .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .orElseThrow(() -> new ChapterCommentNotFoundException(parentId));
-        return target.isRoot() ? target : target.getParent();
+    }
+
+    /**
+     * The root of the thread a reply joins: the target when it opens a thread, its root otherwise, so that threads stay
+     * one level deep whatever the client sends.
+     */
+    private static ChapterCommentEntity threadRootOf(ChapterCommentEntity repliedTo) {
+        if (repliedTo == null) {
+            return null;
+        }
+
+        return repliedTo.isRoot() ? repliedTo : repliedTo.getParent();
     }
 
     /** The database rather than a counter in memory: the limit survives a restart and holds across instances. */

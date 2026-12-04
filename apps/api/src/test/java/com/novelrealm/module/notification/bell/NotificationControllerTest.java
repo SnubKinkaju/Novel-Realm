@@ -33,7 +33,7 @@ class NotificationControllerTest {
     private static final String EMAIL = "alice@example.com";
     private static final NotificationResponse REPLY = new NotificationResponse(
             5L, 41L, NotificationType.COMMENT_REPLY, 2L, "Bob", null, 3L, "Le roman", null, 4L, 7, "Le pont",
-            SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", false, Instant.parse("2026-01-01T00:00:00Z"));
+            SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, false, Instant.parse("2026-01-01T00:00:00Z"));
 
     @Autowired
     private MockMvcTester mvc;
@@ -74,7 +74,8 @@ class NotificationControllerTest {
                             "novelId": 3, "novelTitle": "Le roman", "novelCoverUrl": null,
                             "chapterId": 4, "chapterNumber": 7, "chapterTitle": "Le pont",
                             "commentKind": "PASSAGE_COMMENT", "commentId": 9, "blockIndex": 12,
-                            "excerpt": "Bien vu", "read": false, "createdAt": "2026-01-01T00:00:00Z"
+                            "excerpt": "Bien vu", "eventCount": 1, "read": false,
+                            "createdAt": "2026-01-01T00:00:00Z"
                           }],
                           "page": 1, "size": 5, "totalElements": 6, "totalPages": 2
                         }

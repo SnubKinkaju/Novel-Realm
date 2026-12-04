@@ -1,8 +1,10 @@
 package com.novelrealm.module.library.entry;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,9 +14,15 @@ import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.library.category.CategoryService;
 
-/** The novels a reader follows. The reader is the signed-in email; every entry touched is one of theirs. */
+/**
+ * The novels a reader follows. The reader is the signed-in email; every entry touched is one of theirs. The other
+ * modules read the count of a reader's novels, and the readers a novel's new chapters concern.
+ */
 @Service
 public class LibraryEntryService {
+
+    private static final Set<ReadingStatus> AWAITING_CHAPTERS =
+            EnumSet.of(ReadingStatus.READING, ReadingStatus.PLAN_TO_READ);
 
     private final LibraryEntryRepository libraryEntryRepository;
     private final CategoryService categoryService;
@@ -79,6 +87,12 @@ public class LibraryEntryService {
     @Transactional(readOnly = true)
     public long countFollowedNovels(Long userId) {
         return libraryEntryRepository.countByUserId(userId);
+    }
+
+    /** The readers who read a novel or plan to: those its new chapters concern. A paused or finished novel is left. */
+    @Transactional(readOnly = true)
+    public List<Long> readerIdsAwaitingChapters(Long novelId) {
+        return libraryEntryRepository.findUserIdsByNovelIdAndStatusIn(novelId, AWAITING_CHAPTERS);
     }
 
     private LibraryEntryEntity requireOwnedEntry(Long userId, Long novelId) {

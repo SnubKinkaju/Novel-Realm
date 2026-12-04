@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -121,9 +120,18 @@ class NotificationServiceTest {
 
         service.list(EMAIL, false, -7L, -3, 500);
 
-        verify(notificationRepository).findForUser(eq(USER_ID), eq(0L), eq(false), pageable.capture());
+        verify(notificationRepository).findForUser(eq(USER_ID), eq(false), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(MAX_PAGE_SIZE);
+    }
+
+    @Test
+    void listAfterASeqReadsWhatCameSinceOldestFirst() {
+        when(notificationRepository.findForUserAfter(eq(USER_ID), eq(41L), eq(true), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        assertThat(service.list(EMAIL, true, 41L, 0, 20).getContent()).isEmpty();
+        verify(notificationRepository).findForUserAfter(eq(USER_ID), eq(41L), eq(true), any(Pageable.class));
     }
 
     @Test
@@ -179,7 +187,7 @@ class NotificationServiceTest {
 
     private void bellOf(NotificationEntity... notifications) {
         Page<NotificationEntity> page = new PageImpl<>(List.of(notifications));
-        when(notificationRepository.findForUser(eq(USER_ID), anyLong(), any(Boolean.class), any(Pageable.class)))
+        when(notificationRepository.findForUser(eq(USER_ID), any(Boolean.class), any(Pageable.class)))
                 .thenReturn(page);
     }
 

@@ -1,7 +1,9 @@
 package com.novelrealm.module.notification.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -84,6 +86,7 @@ class PushDispatchListenerTest {
                 .containsEntry("novelTitle", "Le roman")
                 .containsEntry("chapterId", "4")
                 .containsEntry("commentKind", "PASSAGE_COMMENT")
+                .containsEntry("eventCount", "1")
                 .doesNotContainKey("excerpt")
                 .doesNotContainValue("Bien vu")
                 .doesNotContainKey("novelCoverUrl");
@@ -100,6 +103,42 @@ class PushDispatchListenerTest {
             assertThat(request.urgent()).isFalse();
             assertThat(request.collapseKey()).isEqualTo(PushDispatchListener.CHAPTERS);
         });
+    }
+
+    @Test
+    void reactionsWaitForTheDeviceToBeAwakeAndCollapseWithTheSocialOnes() {
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.REACTION)).thenReturn(List.of("a"));
+        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.REACTION)));
+
+        listener.onCreated(new NotificationCreatedEvent(NOTIFICATION, RECIPIENT, NotificationType.REACTION));
+
+        assertThat(sent).singleElement().satisfies(request -> {
+            assertThat(request.urgent()).isFalse();
+            assertThat(request.collapseKey()).isEqualTo(PushDispatchListener.SOCIAL);
+            assertThat(request.data()).containsEntry("type", "REACTION");
+        });
+    }
+
+    @Test
+    void oneDeviceThatFailsNeverKeepsTheOthersFromRinging() {
+        answer = PushStatus.TOKEN_GONE;
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a", "b"));
+        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
+        doThrow(new IllegalStateException("database down")).when(deviceService).forget("a");
+
+        listener.onCreated(REPLY);
+
+        assertThat(sent).extracting(PushRequest::token).containsExactly("a", "b");
+        verify(deviceService).forget("b");
+    }
+
+    @Test
+    void aDispatchThatFailsIsLoggedAndDropped() {
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY))
+                .thenThrow(new IllegalStateException("database down"));
+
+        assertThatNoException().isThrownBy(() -> listener.onCreated(REPLY));
+        assertThat(sent).isEmpty();
     }
 
     @Test
@@ -136,6 +175,6 @@ class PushDispatchListenerTest {
 
     private static NotificationResponse notification(NotificationType type) {
         return new NotificationResponse(NOTIFICATION, 41L, type, 2L, "Bob", null, 3L, "Le roman", "/cover.png", 4L, 7,
-                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", false, Instant.EPOCH);
+                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, false, Instant.EPOCH);
     }
 }

@@ -76,7 +76,8 @@ class PassageCommentServiceTest {
     @Test
     void announcesTheCommentFromTheBlockTheReaderDisplayedWithTheMentionsKept() {
         MentionResponse kept = new MentionResponse(MENTIONED_ID, "friend", "friend");
-        when(discussion.announce(any(), eq(1), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID)))).thenReturn(List.of(kept));
+        when(discussion.announce(any(), any(), eq(1), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
+                .thenReturn(List.of(kept));
 
         PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request("Hi @friend", null));
 

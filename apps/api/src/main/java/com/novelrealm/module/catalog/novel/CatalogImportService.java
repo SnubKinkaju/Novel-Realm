@@ -1,6 +1,7 @@
 package com.novelrealm.module.catalog.novel;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -119,6 +120,14 @@ public class CatalogImportService {
         }
 
         return chapterCatalogService.addChapter(imported);
+    }
+
+    /**
+     * Tells the other modules of the chapters a run stored for a novel, once the run is done with it; nothing on the
+     * first import of the novel.
+     */
+    public void announceChapters(Long novelId, Collection<Integer> chapterNumbers) {
+        chapterCatalogService.announceAdded(novelId, chapterNumbers);
     }
 
     /**

@@ -1,8 +1,8 @@
 package com.novelrealm.module.ingestion.sync;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,25 +83,27 @@ class NovelMaintenanceService {
             return;
         }
 
-        int added = pullNewChapters(stored);
-        tally.importedChapters += added;
+        List<Integer> added = pullNewChapters(stored);
+        tally.importedChapters += added.size();
         catalog.refresh(stored.id(), current.toImport(source.sourceKey()));
+        chapters.announce(stored.id(), stored.slug(), added);
 
-        if (added > 0) {
+        if (!added.isEmpty()) {
             tally.updated++;
         }
     }
 
-    private int pullNewChapters(SourcedNovelResponse stored) {
+    /** The numbers of the chapters stored. */
+    private List<Integer> pullNewChapters(SourcedNovelResponse stored) {
         int highest = catalog.highestChapterNumber(stored.id());
-        AtomicInteger imported = new AtomicInteger();
+        List<Integer> imported = new ArrayList<>();
         chapters.forEachListed(stored.slug(), chapter -> {
             if (pullIfNew(stored, chapter, highest)) {
-                imported.incrementAndGet();
+                imported.add(chapter.chapterNumber().getAsInt());
             }
         });
 
-        return imported.get();
+        return imported;
     }
 
     /**

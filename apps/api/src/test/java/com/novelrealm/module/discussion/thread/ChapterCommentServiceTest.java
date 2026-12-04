@@ -94,7 +94,7 @@ class ChapterCommentServiceTest {
     }
 
     @Test
-    void tellsNobodyOfAReplyInTheThreadOfADeletedRoot() {
+    void tellsOnlyTheAuthorOfTheReplyAnsweredInTheThreadOfADeletedRoot() {
         ChapterCommentEntity tombstone =
                 withId(new ChapterCommentEntity(CHAPTER_ID, THREAD_AUTHOR_ID, null, "Root"), 10L);
         tombstone.softDelete();
@@ -104,7 +104,27 @@ class ChapterCommentServiceTest {
 
         service.create(EMAIL, CHAPTER_ID, request("Hi", 11L));
 
-        verify(events, never()).publishEvent(any(ReplyPostedEvent.class));
+        MessagePostedEvent message =
+                new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, null, "Hi");
+        verify(events).publishEvent(new ReplyPostedEvent(MENTIONED_ID, message));
+        verify(events, never()).publishEvent(new ReplyPostedEvent(THREAD_AUTHOR_ID, message));
+    }
+
+    @Test
+    void tellsTheThreadAuthorAndTheAuthorOfTheReplyAnsweredOfAReplyToAReply() {
+        ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, THREAD_AUTHOR_ID, null, "Root"), 10L);
+        ChapterCommentEntity reply = withId(new ChapterCommentEntity(CHAPTER_ID, MENTIONED_ID, root, "Reply"), 11L);
+        when(commentRepository.findById(11L)).thenReturn(Optional.of(reply));
+        when(mentions.attach(any(), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
+                .thenReturn(List.of(new MentionResponse(MENTIONED_ID, "friend", "friend")));
+
+        service.create(EMAIL, CHAPTER_ID, request("Hi @friend", 11L));
+
+        MessagePostedEvent message = new MessagePostedEvent(
+                SourceKind.CHAPTER_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, null, "Hi @friend");
+        verify(events).publishEvent(new ReplyPostedEvent(THREAD_AUTHOR_ID, message));
+        verify(events).publishEvent(new ReplyPostedEvent(MENTIONED_ID, message));
+        verify(events, never()).publishEvent(new MentionPostedEvent(MENTIONED_ID, message));
     }
 
     @Test

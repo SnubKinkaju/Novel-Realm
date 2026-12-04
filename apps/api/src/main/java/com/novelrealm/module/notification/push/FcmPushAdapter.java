@@ -3,12 +3,13 @@ package com.novelrealm.module.notification.push;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -16,6 +17,10 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.google.auth.oauth2.GoogleCredentials;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.MissingNode;
 
 /**
  * Sends a message through the HTTP v1 API of FCM: one POST per device, with the OAuth token of the service account,
@@ -32,10 +37,12 @@ class FcmPushAdapter implements PushPort {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final String SEND_PATH = "/v1/projects/{projectId}/messages:send";
 
-    // The answers of FCM that mean the token is dead, rather than the message wrong.
+    // The error codes of FCM, in error.details[] of its answer, beside the entry of type FCM_ERROR_TYPE.
+    private static final String FCM_ERROR_TYPE = "type.googleapis.com/google.firebase.fcm.v1.FcmError";
     private static final String UNREGISTERED = "UNREGISTERED";
+    private static final String INVALID_ARGUMENT = "INVALID_ARGUMENT";
     private static final String SENDER_ID_MISMATCH = "SENDER_ID_MISMATCH";
-    private static final String NOT_A_TOKEN = "not a valid FCM registration token";
+    private static final String NOT_A_TOKEN = "registration token is not a valid";
 
     private final RestClient restClient;
     private final GoogleCredentials credentials;
@@ -64,13 +71,7 @@ class FcmPushAdapter implements PushPort {
 
             return PushStatus.SENT;
         } catch (RestClientResponseException ex) {
-            if (tokenIsGone(ex)) {
-                return PushStatus.TOKEN_GONE;
-            }
-
-            log.warn("FCM refused a push with {}", ex.getStatusCode().value());
-
-            return PushStatus.FAILED;
+            return statusOfRefusal(ex.getStatusCode().value(), ex.getResponseBodyAsString());
         } catch (RestClientException | IOException ex) {
             log.warn("FCM could not be reached: {}", ex.getMessage());
 
@@ -94,13 +95,45 @@ class FcmPushAdapter implements PushPort {
         return Map.of("token", request.token(), "data", request.data(), "android", android);
     }
 
-    private static boolean tokenIsGone(RestClientResponseException ex) {
-        String body = ex.getResponseBodyAsString();
+    /**
+     * The token is dead only when FCM says so in its error code: UNREGISTERED, or INVALID_ARGUMENT about the token.
+     * Anything else, a bare 404 included, fails this push and keeps the device. SENDER_ID_MISMATCH means that the
+     * credentials of the server belong to another Firebase project than the app: every device would answer the same,
+     * so none is forgotten.
+     */
+    static PushStatus statusOfRefusal(int httpStatus, String body) {
+        JsonNode error = errorOf(body);
+        String message = error.path("message").asString("");
+        List<String> codes = new ArrayList<>();
 
-        if (ex.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND) || body.contains(UNREGISTERED)) {
-            return true;
+        for (JsonNode detail : error.path("details")) {
+            if (FCM_ERROR_TYPE.equals(detail.path("@type").asString(""))) {
+                codes.add(detail.path("errorCode").asString(""));
+            }
         }
 
-        return body.contains(SENDER_ID_MISMATCH) || body.contains(NOT_A_TOKEN);
+        if (codes.contains(UNREGISTERED) || codes.contains(INVALID_ARGUMENT) && message.contains(NOT_A_TOKEN)) {
+            return PushStatus.TOKEN_GONE;
+        }
+
+        if (codes.contains(SENDER_ID_MISMATCH)) {
+            log.error("FCM refused a push with SENDER_ID_MISMATCH: FIREBASE_CREDENTIALS_BASE64 is not the key of the"
+                    + " Firebase project of the app");
+
+            return PushStatus.FAILED;
+        }
+
+        log.warn("FCM refused a push with {} {}", httpStatus, codes);
+
+        return PushStatus.FAILED;
+    }
+
+    /** The {@code error} object of an answer of FCM, or a missing node when the body is not one. */
+    private static JsonNode errorOf(String body) {
+        try {
+            return JsonMapper.shared().readTree(body).path("error");
+        } catch (JacksonException ex) {
+            return MissingNode.getInstance();
+        }
     }
 }

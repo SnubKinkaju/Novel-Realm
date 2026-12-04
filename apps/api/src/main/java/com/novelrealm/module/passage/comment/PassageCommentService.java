@@ -53,11 +53,13 @@ class PassageCommentService {
     PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         Anchor displayed = anchorService.anchorsOf(chapterId).requireAnchor(request.blockIndex());
-        Optional<PassageAnnotationEntity> thread = findThreadRoot(chapterId, request.parentId());
+        Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId());
+        Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageCommentService::threadRootOf);
         PassageAnnotationEntity saved = annotationRepository.save(compose(author.id(), thread, displayed, request));
 
-        List<MentionResponse> mentions =
-                discussion.announce(saved, displayed.blockIndex(), request.mentionedUserIds());
+        List<MentionResponse> mentions = discussion.announce(
+                saved, repliedTo.orElse(null), displayed.blockIndex(), request.mentionedUserIds());
+
         return PassageCommentResponseService.posted(saved, author, mentions);
     }
 
@@ -76,11 +78,8 @@ class PassageCommentService {
         annotationRepository.delete(annotation);
     }
 
-    /**
-     * The root of the thread a reply joins. A reply to a reply joins the same root rather than failing: for the reader
-     * the gesture is the same, and the thread stays one level deep whatever the client sends.
-     */
-    private Optional<PassageAnnotationEntity> findThreadRoot(Long chapterId, Long parentId) {
+    /** The comment a reply answers, as the client names it: a comment of the same chapter. */
+    private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, Long parentId) {
         if (parentId == null) {
             return Optional.empty();
         }
@@ -88,7 +87,15 @@ class PassageCommentService {
         PassageAnnotationEntity parent = annotationRepository.findByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .orElseThrow(() -> new PassageAnnotationNotFoundException(parentId));
-        return Optional.of(parent.isRoot() ? parent : parent.getParent());
+        return Optional.of(parent);
+    }
+
+    /**
+     * The root of the thread a reply joins. A reply to a reply joins the same root rather than failing: for the reader
+     * the gesture is the same, and the thread stays one level deep whatever the client sends.
+     */
+    private static PassageAnnotationEntity threadRootOf(PassageAnnotationEntity repliedTo) {
+        return repliedTo.isRoot() ? repliedTo : repliedTo.getParent();
     }
 
     private PassageAnnotationEntity compose(

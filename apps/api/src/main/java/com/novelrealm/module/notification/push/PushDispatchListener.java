@@ -51,7 +51,16 @@ class PushDispatchListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCreated(NotificationCreatedEvent event) {
-        pushExecutor.execute(() -> dispatch(event));
+        pushExecutor.execute(() -> dispatchSafely(event));
+    }
+
+    /** A push that fails is logged and dropped: the bell still holds the notification, and the thread lives on. */
+    void dispatchSafely(NotificationCreatedEvent event) {
+        try {
+            dispatch(event);
+        } catch (RuntimeException ex) {
+            log.warn("Push of notification {} not dispatched: {}", event.notificationId(), ex.toString());
+        }
     }
 
     void dispatch(NotificationCreatedEvent event) {
@@ -63,11 +72,36 @@ class PushDispatchListener {
 
         notificationService.find(event.notificationId()).ifPresent(notification -> {
             Map<String, String> data = dataOf(event.recipientId(), notification);
-            boolean urgent = event.type() != NotificationType.NEW_CHAPTER;
-            String collapseKey = urgent ? SOCIAL : CHAPTERS;
+            boolean urgent = isUrgent(event.type());
+            String collapseKey = collapseKeyOf(event.type());
 
-            tokens.forEach(token -> ring(new PushRequest(token, data, urgent, collapseKey), event));
+            tokens.forEach(token -> ringSafely(new PushRequest(token, data, urgent, collapseKey), event));
         });
+    }
+
+    /** A reply or a mention wakes the device at once; a reaction or new chapters wait until it is awake. */
+    static boolean isUrgent(NotificationType type) {
+        return switch (type) {
+            case COMMENT_REPLY, MENTION -> true;
+            case REACTION, NEW_CHAPTER -> false;
+        };
+    }
+
+    /** One key per category, within the four FCM keeps per device: the reactions share the key of the social ones. */
+    static String collapseKeyOf(NotificationType type) {
+        return switch (type) {
+            case COMMENT_REPLY, MENTION, REACTION -> SOCIAL;
+            case NEW_CHAPTER -> CHAPTERS;
+        };
+    }
+
+    /** One device that fails never keeps the others from ringing. */
+    private void ringSafely(PushRequest request, NotificationCreatedEvent event) {
+        try {
+            ring(request, event);
+        } catch (RuntimeException ex) {
+            log.warn("Push of notification {} to one device failed: {}", event.notificationId(), ex.toString());
+        }
     }
 
     private void ring(PushRequest request, NotificationCreatedEvent event) {
@@ -95,6 +129,7 @@ class PushDispatchListener {
         putIfPresent(data, "commentKind", notification.commentKind());
         putIfPresent(data, "commentId", notification.commentId());
         putIfPresent(data, "blockIndex", notification.blockIndex());
+        data.put("eventCount", Integer.toString(notification.eventCount()));
 
         return data;
     }
