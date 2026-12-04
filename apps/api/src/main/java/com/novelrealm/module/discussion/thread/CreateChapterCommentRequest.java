@@ -4,6 +4,8 @@ import java.util.List;
 
 import jakarta.validation.constraints.Size;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A message under a chapter, or a reply when {@code parentId} names a message of a thread. The author is the
  * signed-in user, never sent by the client. The body may be empty when a GIF comes with it, a rule across fields that
@@ -11,15 +13,15 @@ import jakarta.validation.constraints.Size;
  */
 record CreateChapterCommentRequest(
         @Size(max = 2000, message = "Le message ne peut pas dépasser 2000 caractères")
-        String body,
+        @Nullable String body,
 
-        Long parentId,
+        @Nullable Long parentId,
 
-        List<Long> mentionedUserIds,
-
-        @Size(max = 500, message = "URL de GIF trop longue")
-        String gifUrl,
+        @Nullable List<Long> mentionedUserIds,
 
         @Size(max = 500, message = "URL de GIF trop longue")
-        String gifPreviewUrl
+        @Nullable String gifUrl,
+
+        @Size(max = 500, message = "URL de GIF trop longue")
+        @Nullable String gifPreviewUrl
 ) {}
