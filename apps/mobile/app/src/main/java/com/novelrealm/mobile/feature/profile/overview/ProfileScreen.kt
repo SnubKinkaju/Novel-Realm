@@ -1,6 +1,5 @@
-package com.novelrealm.mobile.ui.profile
+package com.novelrealm.mobile.feature.profile.overview
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +24,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,37 +32,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.local.AppPreferences
-import com.novelrealm.mobile.data.remote.dto.account.UserDto
-import com.novelrealm.mobile.data.remote.dto.account.UserStatsDto
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.navigation.SettingsRoutes
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
-import com.novelrealm.mobile.ui.profilecard.ProfileBio
-import com.novelrealm.mobile.ui.profilecard.ProfileChip
-import com.novelrealm.mobile.ui.profilecard.ProfileHeader
-import com.novelrealm.mobile.ui.profilecard.ProfileHero
-import com.novelrealm.mobile.ui.settings.SettingsDivider
-import com.novelrealm.mobile.ui.settings.SettingsLabel
-import com.novelrealm.mobile.ui.settings.SettingsRow
-import com.novelrealm.mobile.ui.settings.SettingsRowOptions
-import com.novelrealm.mobile.ui.settings.SettingsSection
-import com.novelrealm.mobile.ui.theme.NovelRealmWordmark
-import com.novelrealm.mobile.ui.theme.palette
+import com.novelrealm.client.model.AuthProviderType
+import com.novelrealm.client.model.UserResponse
+import com.novelrealm.client.model.UserStatsResponse
+import com.novelrealm.mobile.core.data.preferences.AppPreferences
+import com.novelrealm.mobile.core.designsystem.settings.SettingsDivider
+import com.novelrealm.mobile.core.designsystem.settings.SettingsLabel
+import com.novelrealm.mobile.core.designsystem.settings.SettingsRow
+import com.novelrealm.mobile.core.designsystem.settings.SettingsRowOptions
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
+import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmWordmark
+import com.novelrealm.mobile.core.ui.profilecard.ProfileBio
+import com.novelrealm.mobile.core.ui.profilecard.ProfileChip
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHeader
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHero
+import com.novelrealm.mobile.feature.profile.stats.ReadingStatsSection
 
 private const val FOOTER_ALPHA = 0.6f
 
 private val SECTION_GAP = 20.dp
 private val FOOTER_GAP = 32.dp
-
-/** [onOpenSettings] receives a route of `SettingsRoutes`. */
-@Immutable
-data class ProfileNavigation(
-    val onLogout: () -> Unit,
-    val onOpenSettings: (route: String) -> Unit,
-)
 
 /**
  * [unreadNotifications] is held by the shell, so that the same count marks the tab and the Activity row: a badge on the
@@ -75,21 +65,53 @@ fun ProfileScreen(
     navigation: ProfileNavigation,
     unreadNotifications: Long,
     modifier: Modifier = Modifier,
-    viewModel: ProfileViewModel = viewModel {
-        ProfileViewModel(ServiceLocator.userRepository, ServiceLocator.preferencesStore)
-    },
+    viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    val preferences by viewModel.preferences.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { viewModel.onAction(ProfileAction.Refresh) }
+
+    ProfileContent(
+        uiState = uiState,
+        unreadNotifications = unreadNotifications,
+        onAction = { action ->
+            when (action) {
+                ProfileAction.Refresh -> viewModel.onAction(action)
+                ProfileAction.Logout -> navigation.onLogout()
+                is ProfileAction.Open -> navigation.open(action.link)
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+private fun ProfileNavigation.open(link: ProfileLink) = when (link) {
+    ProfileLink.EDIT_PROFILE -> onEditProfile()
+    ProfileLink.ACCOUNT -> onOpenAccount()
+    ProfileLink.MY_QUOTES -> onOpenMyQuotes()
+    ProfileLink.ACTIVITY -> onOpenActivity()
+    ProfileLink.APPEARANCE -> onOpenAppearance()
+    ProfileLink.READER_SETTINGS -> onOpenReaderSettings()
+}
+
+@Composable
+internal fun ProfileContent(
+    uiState: ProfileUiState,
+    unreadNotifications: Long,
+    onAction: (ProfileAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var confirmLogout by remember { mutableStateOf(false) }
+    val user = uiState.user
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
-
-    AccountContent(state = state, onRetry = viewModel::refresh, modifier = modifier) { user ->
+    if (user == null) {
+        AccountPlaceholder(error = uiState.error, onRetry = { onAction(ProfileAction.Refresh) }, modifier = modifier)
+    } else {
         ProfileHub(
-            content = ProfileHubContent(user, state.stats, preferences, unreadNotifications),
-            onOpenSettings = navigation.onOpenSettings,
+            content = ProfileHubContent(user, uiState.stats, uiState.preferences, unreadNotifications),
+            onOpen = { onAction(ProfileAction.Open(it)) },
             onLogoutRequest = { confirmLogout = true },
+            modifier = modifier,
         )
     }
 
@@ -97,48 +119,30 @@ fun ProfileScreen(
         LogoutDialog(
             onConfirm = {
                 confirmLogout = false
-                navigation.onLogout()
+                onAction(ProfileAction.Logout)
             },
             onDismiss = { confirmLogout = false },
         )
     }
 }
 
-/** The account once loaded, a spinner while it loads, and why it failed with a retry: both profile screens show it. */
-@Composable
-internal fun AccountContent(
-    state: ProfileUiState,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable (UserDto) -> Unit,
-) {
-    Box(modifier = modifier.fillMaxSize()) {
-        val user = state.user
-
-        when {
-            state.isLoading -> LoadingScreen()
-            user == null -> EmptyScreen(
-                message = state.error ?: "Profil indisponible.",
-                actionLabel = "Réessayer",
-                onAction = onRetry,
-            )
-            else -> content(user)
-        }
-    }
-}
-
 @Immutable
 private data class ProfileHubContent(
-    val user: UserDto,
-    val stats: UserStatsDto?,
+    val user: UserResponse,
+    val stats: UserStatsResponse?,
     val preferences: AppPreferences,
     val unreadNotifications: Long,
 )
 
 @Composable
-private fun ProfileHub(content: ProfileHubContent, onOpenSettings: (String) -> Unit, onLogoutRequest: () -> Unit) {
+private fun ProfileHub(
+    content: ProfileHubContent,
+    onOpen: (ProfileLink) -> Unit,
+    onLogoutRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -146,27 +150,27 @@ private fun ProfileHub(content: ProfileHubContent, onOpenSettings: (String) -> U
 
         Spacer(Modifier.height(8.dp))
         content.stats?.let { stats ->
-            ReadingStats(stats)
+            ReadingStatsSection(stats)
             Spacer(Modifier.height(SECTION_GAP))
         }
 
-        AccountSection(onOpenSettings)
+        AccountSection(onOpen)
 
         Spacer(Modifier.height(SECTION_GAP))
-        CollectionSection(unreadNotifications = content.unreadNotifications, onOpenSettings = onOpenSettings)
+        CollectionSection(unreadNotifications = content.unreadNotifications, onOpen = onOpen)
 
         Spacer(Modifier.height(SECTION_GAP))
-        PersonalizationSection(preferences = content.preferences, onOpenSettings = onOpenSettings)
+        PersonalizationSection(preferences = content.preferences, onOpen = onOpen)
 
         Spacer(Modifier.height(SECTION_GAP))
-        SessionSection(email = content.user.email, onLogoutRequest = onLogoutRequest)
+        SessionSection(email = content.user.email.orEmpty(), onLogoutRequest = onLogoutRequest)
 
         ProfileFooter()
     }
 }
 
 @Composable
-private fun OwnProfileHero(user: UserDto) {
+private fun OwnProfileHero(user: UserResponse) {
     ProfileHero(header = ProfileHeader(user.pseudo, user.bannerUrl, user.avatarUrl)) {
         Text(
             text = user.pseudo,
@@ -176,17 +180,19 @@ private fun OwnProfileHero(user: UserDto) {
 
         Spacer(Modifier.height(2.dp))
         Text(
-            text = user.email,
+            text = user.email.orEmpty(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (!user.bio.isNullOrBlank()) {
-            ProfileBio(bio = user.bio, modifier = Modifier.padding(top = 12.dp))
+        val bio = user.bio
+
+        if (!bio.isNullOrBlank()) {
+            ProfileBio(bio = bio, modifier = Modifier.padding(top = 12.dp))
         }
 
         Spacer(Modifier.height(12.dp))
-        ProfileChip(text = if (user.isGoogleAccount) "Compte Google" else "Compte NovelRealm")
+        ProfileChip(text = if (user.provider == AuthProviderType.GOOGLE) "Compte Google" else "Compte NovelRealm")
     }
 }
 
@@ -217,27 +223,27 @@ private fun ProfileFooter() {
 }
 
 @Composable
-private fun AccountSection(onOpenSettings: (String) -> Unit) {
+private fun AccountSection(onOpen: (ProfileLink) -> Unit) {
     SettingsSection(title = "Compte") {
         SettingsRow(
             label = SettingsLabel(Icons.Filled.Person, "Modifier le profil", "Pseudo, bio, photo et bannière"),
-            onClick = { onOpenSettings(SettingsRoutes.EDIT_PROFILE) },
+            onClick = { onOpen(ProfileLink.EDIT_PROFILE) },
         )
 
         SettingsDivider()
         SettingsRow(
             label = SettingsLabel(Icons.Filled.Lock, "Sécurité", "Mot de passe et suppression du compte"),
-            onClick = { onOpenSettings(SettingsRoutes.ACCOUNT) },
+            onClick = { onOpen(ProfileLink.ACCOUNT) },
         )
     }
 }
 
 @Composable
-private fun CollectionSection(unreadNotifications: Long, onOpenSettings: (String) -> Unit) {
+private fun CollectionSection(unreadNotifications: Long, onOpen: (ProfileLink) -> Unit) {
     SettingsSection(title = "Ma collection") {
         SettingsRow(
             label = SettingsLabel(Icons.Filled.FormatQuote, "Mes citations", "Les passages que tu as gardés"),
-            onClick = { onOpenSettings(SettingsRoutes.MY_QUOTES) },
+            onClick = { onOpen(ProfileLink.MY_QUOTES) },
         )
 
         SettingsDivider()
@@ -247,14 +253,14 @@ private fun CollectionSection(unreadNotifications: Long, onOpenSettings: (String
                 title = "Activité",
                 subtitle = "Ce qu'on t'écrit, et tout ce que tu as écrit",
             ),
-            onClick = { onOpenSettings(SettingsRoutes.ACTIVITY) },
+            onClick = { onOpen(ProfileLink.ACTIVITY) },
             options = SettingsRowOptions(badge = unreadNotifications),
         )
     }
 }
 
 @Composable
-private fun PersonalizationSection(preferences: AppPreferences, onOpenSettings: (String) -> Unit) {
+private fun PersonalizationSection(preferences: AppPreferences, onOpen: (ProfileLink) -> Unit) {
     val reader = preferences.reader
 
     SettingsSection(title = "Personnalisation") {
@@ -264,8 +270,8 @@ private fun PersonalizationSection(preferences: AppPreferences, onOpenSettings: 
                 title = "Apparence",
                 subtitle = "${preferences.themeMode.label} · ${preferences.accent.label}",
             ),
-            onClick = { onOpenSettings(SettingsRoutes.APPEARANCE) },
-            options = SettingsRowOptions(tint = preferences.accent.palette.base),
+            onClick = { onOpen(ProfileLink.APPEARANCE) },
+            options = SettingsRowOptions(tint = AccentPalette.named(preferences.accent.id).base),
         )
 
         SettingsDivider()
@@ -275,7 +281,7 @@ private fun PersonalizationSection(preferences: AppPreferences, onOpenSettings: 
                 title = "Préférences de lecture",
                 subtitle = "${reader.fontSize} sp · ${reader.font.label} · ${reader.theme.label}",
             ),
-            onClick = { onOpenSettings(SettingsRoutes.READER) },
+            onClick = { onOpen(ProfileLink.READER_SETTINGS) },
         )
     }
 }
