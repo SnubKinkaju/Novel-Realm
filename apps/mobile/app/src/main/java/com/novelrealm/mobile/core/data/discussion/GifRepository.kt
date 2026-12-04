@@ -1,10 +1,14 @@
-package com.novelrealm.mobile.data.repository.discussion
+package com.novelrealm.mobile.core.data.discussion
 
-import com.novelrealm.mobile.data.remote.api.discussion.GifApi
-import com.novelrealm.mobile.data.remote.dto.discussion.GifPageDto
-import com.novelrealm.mobile.data.remote.http.ApiResult
-import com.novelrealm.mobile.data.remote.http.safeApiCall
+import com.novelrealm.client.api.GifApi
+import com.novelrealm.client.model.GifPageResponse
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.safeApiCall
 
+/**
+ * The GIF search, through the server's proxy of the provider: the app never talks to the provider and holds no key.
+ * A cursor is the opaque position of the next page, as the previous page returned it.
+ */
 class GifRepository(private val gifApi: GifApi) {
 
     private var cachedAvailability: Boolean? = null
@@ -23,9 +27,9 @@ class GifRepository(private val gifApi: GifApi) {
         }
     }
 
-    suspend fun search(query: String, cursor: String?): ApiResult<GifPageDto> =
-        safeApiCall { gifApi.search(query = query, cursor = cursor) }
+    suspend fun search(query: String, cursor: String?): ApiResult<GifPageResponse> =
+        safeApiCall { gifApi.search(q = query, pos = cursor) }
 
-    suspend fun featured(cursor: String?): ApiResult<GifPageDto> =
-        safeApiCall { gifApi.featured(cursor = cursor) }
+    /** The trending GIFs, which the picker shows before anything is typed. */
+    suspend fun featured(cursor: String?): ApiResult<GifPageResponse> = safeApiCall { gifApi.featured(pos = cursor) }
 }

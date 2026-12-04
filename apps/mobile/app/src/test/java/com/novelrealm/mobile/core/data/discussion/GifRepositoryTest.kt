@@ -1,13 +1,12 @@
-package com.novelrealm.mobile.data.repository.discussion
+package com.novelrealm.mobile.core.data.discussion
 
-import com.novelrealm.mobile.data.remote.api.discussion.FakeGifApi
-import com.novelrealm.mobile.data.remote.dto.discussion.GifAvailabilityDto
-import java.io.IOException
+import com.novelrealm.client.model.GifAvailabilityResponse
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class GifRepositoryTest {
 
@@ -19,7 +18,7 @@ class GifRepositoryTest {
         onAvailability = {
             availabilityCalls += 1
             failure?.let { throw it }
-            GifAvailabilityDto(available)
+            GifAvailabilityResponse(available)
         }
     }
 
