@@ -1,11 +1,15 @@
 package com.novelrealm.mobile
 
 import android.app.Application
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.di.AppContainer
+import com.novelrealm.mobile.di.AppContainerOwner
 
-class NovelRealmApp : Application() {
+class NovelRealmApp : Application(), AppContainerOwner {
+    override lateinit var appContainer: AppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        ServiceLocator.init(this)
+        appContainer = AppContainer(this)
     }
 }
