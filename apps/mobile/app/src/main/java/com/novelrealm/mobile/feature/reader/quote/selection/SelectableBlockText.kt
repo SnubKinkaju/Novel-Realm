@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.quote
+package com.novelrealm.mobile.feature.reader.quote.selection
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -52,7 +52,7 @@ private val MaxBlockHeight = 260.dp
  * character lies under the finger.
  */
 @Composable
-internal fun SelectableBlock(
+internal fun SelectableBlockText(
     blockText: String,
     sentences: List<Sentence>,
     selection: QuoteSelection,

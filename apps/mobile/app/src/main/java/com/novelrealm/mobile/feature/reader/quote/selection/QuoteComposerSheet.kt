@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.quote
+package com.novelrealm.mobile.feature.reader.quote.selection
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,19 +21,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteAction
+import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteUiState
 
 /** The longest quote, which must stay equal to the limit of `PassageAnnotation` on the server. */
-private const val MAX_QUOTE_LENGTH = 500
 
 private const val TITLE = "CRÉER UNE CITATION"
 private const val SENTENCES_HINT = "Touche une phrase, ou tire les poignées pour couper au mot près."
@@ -52,16 +50,11 @@ private val SheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
  */
 @Composable
 fun QuoteComposerSheet(
-    state: ChapterQuoteUiState,
-    onConfirm: (startOffset: Int, endOffset: Int) -> Unit,
-    onDismiss: () -> Unit,
+    uiState: ChapterQuoteUiState,
+    onAction: (ChapterQuoteAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val blockText = state.blockText
-    val sentences = remember(blockText) { splitSentences(blockText) }
-    var selection by remember(blockText) { mutableStateOf(QuoteSelection.wholeBlock(blockText.length)) }
-    val selected = blockText.substring(selection.start, selection.end).trim()
-    val tooLong = selected.length > MAX_QUOTE_LENGTH
+    val quote = rememberQuoteSelectionState(uiState.blockText)
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -79,34 +72,34 @@ fun QuoteComposerSheet(
                 .padding(horizontal = 20.dp)
                 .padding(top = 10.dp, bottom = 16.dp),
         ) {
-            QuoteSheetIntro(hint = if (sentences.size > 1) SENTENCES_HINT else HANDLES_HINT)
+            QuoteSheetIntro(hint = if (quote.sentences.size > 1) SENTENCES_HINT else HANDLES_HINT)
 
             Spacer(Modifier.height(14.dp))
-            SelectableBlock(
-                blockText = blockText,
-                sentences = sentences,
-                selection = selection,
-                onSelectionChange = { changed -> selection = changed },
+            SelectableBlockText(
+                blockText = quote.blockText,
+                sentences = quote.sentences,
+                selection = quote.selection,
+                onSelectionChange = quote::select,
             )
 
             Spacer(Modifier.height(12.dp))
             SelectionSummary(
-                length = selected.length,
-                tooLong = tooLong,
-                wholeBlock = selection.isWholeBlock(blockText.length),
-                onSelectWholeBlock = { selection = QuoteSelection.wholeBlock(blockText.length) },
+                length = quote.selectedText.length,
+                tooLong = quote.tooLong,
+                wholeBlock = quote.wholeBlock,
+                onSelectWholeBlock = quote::selectWholeBlock,
             )
 
-            state.error?.let { message -> QuoteMessage(message) }
+            uiState.error?.let { message -> QuoteMessage(message) }
 
-            if (tooLong) QuoteMessage(TOO_LONG_MESSAGE)
+            if (quote.tooLong) QuoteMessage(TOO_LONG_MESSAGE)
 
             Spacer(Modifier.height(14.dp))
-            QuoteActions(
-                canConfirm = !state.isSaving && !tooLong && selected.isNotEmpty(),
-                saving = state.isSaving,
-                onConfirm = { onConfirm(selection.start, selection.end) },
-                onDismiss = onDismiss,
+            QuoteButtonRow(
+                canConfirm = !uiState.isSaving && !quote.tooLong && quote.selectedText.isNotEmpty(),
+                saving = uiState.isSaving,
+                onConfirm = { onAction(ChapterQuoteAction.Save(quote.selection.start, quote.selection.end)) },
+                onDismiss = { onAction(ChapterQuoteAction.Cancel) },
             )
         }
     }

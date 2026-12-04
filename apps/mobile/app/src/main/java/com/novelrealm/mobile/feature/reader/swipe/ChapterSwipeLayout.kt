@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.swipe
+package com.novelrealm.mobile.feature.reader.swipe
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 /** [content] receives the modifier that shifts the page with the finger. */
 @Composable
-fun ChapterSwipeArea(
+fun ChapterSwipeLayout(
     swipe: ChapterSwipe,
     state: ChapterSwipeState,
     modifier: Modifier = Modifier,
@@ -44,6 +44,6 @@ fun ChapterSwipeArea(
             ),
     ) {
         content(Modifier.offset { IntOffset(offset.roundToInt(), 0) })
-        SwipeHint(offset = offset, thresholdPx = state.thresholdPx, swipe = swipe)
+        SwipeHintIndicator(offset = offset, thresholdPx = state.thresholdPx, swipe = swipe)
     }
 }

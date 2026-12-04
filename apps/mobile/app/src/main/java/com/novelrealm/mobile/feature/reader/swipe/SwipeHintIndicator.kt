@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.swipe
+package com.novelrealm.mobile.feature.reader.swipe
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -53,7 +53,7 @@ private data class SwipeHintLook(
  * opacity with the gesture, so that a light touch barely shows.
  */
 @Composable
-internal fun SwipeHint(
+internal fun SwipeHintIndicator(
     offset: Float,
     thresholdPx: Float,
     swipe: ChapterSwipe,

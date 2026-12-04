@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.appearance
+package com.novelrealm.mobile.feature.reader.style
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,10 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.local.ReaderFont
-import com.novelrealm.mobile.data.local.ReaderPreferences
-import com.novelrealm.mobile.ui.settings.SegmentedChoice
-import com.novelrealm.mobile.ui.settings.SegmentedChoices
+import com.novelrealm.mobile.core.data.preferences.ReaderFont
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoice
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoices
 
 private val SheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 

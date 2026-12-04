@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.swipe
+package com.novelrealm.mobile.feature.reader.swipe
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

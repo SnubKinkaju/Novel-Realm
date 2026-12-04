@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.quote
+package com.novelrealm.mobile.feature.reader.quote.selection
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +12,7 @@ private val First = Sentence(start = 0, end = 10)
 private val Second = Sentence(start = 10, end = 20)
 private val Third = Sentence(start = 20, end = BLOCK_LENGTH)
 
-class QuoteSelectionTest {
+class QuoteSelectionStateTest {
 
     @Test
     fun aTapOnASentenceBeforeTheSelectionExtendsItsStart() {

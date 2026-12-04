@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.appearance
+package com.novelrealm.mobile.feature.reader.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,42 +34,65 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.local.ReaderFont
-import com.novelrealm.mobile.data.local.ReaderPreferences
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.settings.SegmentedChoice
-import com.novelrealm.mobile.ui.settings.SegmentedChoices
-import com.novelrealm.mobile.ui.settings.SettingsDivider
-import com.novelrealm.mobile.ui.settings.SettingsScaffold
-import com.novelrealm.mobile.ui.settings.SettingsSection
-import com.novelrealm.mobile.ui.settings.SettingsLabel
-import com.novelrealm.mobile.ui.settings.SettingsSwitchRow
-import com.novelrealm.mobile.ui.settings.SettingsTopBar
+import com.novelrealm.mobile.core.data.preferences.ReaderFont
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoice
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoices
+import com.novelrealm.mobile.core.designsystem.settings.SettingsDivider
+import com.novelrealm.mobile.core.designsystem.settings.SettingsLabel
+import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSwitchRow
+import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
+import com.novelrealm.mobile.feature.reader.style.PreferenceSlider
+import com.novelrealm.mobile.feature.reader.style.ReaderPreferencesUpdate
+import com.novelrealm.mobile.feature.reader.style.ReaderPreview
+import com.novelrealm.mobile.feature.reader.style.ReaderSlider
+import com.novelrealm.mobile.feature.reader.style.SliderSetting
+import com.novelrealm.mobile.feature.reader.style.SwatchSize
+import com.novelrealm.mobile.feature.reader.style.ThemeSwatches
+import com.novelrealm.mobile.feature.reader.style.oneDecimal
 
 private const val DISABLED_RESET_ALPHA = 0.4f
 
 @Composable
 fun ReaderSettingsScreen(
-    onBack: () -> Unit,
+    navigation: ReaderSettingsNavigation,
     modifier: Modifier = Modifier,
-    viewModel: ReaderPreferencesViewModel = viewModel { ReaderPreferencesViewModel(ServiceLocator.preferencesStore) },
+    viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.Factory),
 ) {
-    val preferences by viewModel.preferences.collectAsState()
-    val prefs = preferences.reader
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ReaderSettingsContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == ReaderSettingsAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ReaderSettingsContent(
+    uiState: ReaderSettingsUiState,
+    onAction: (ReaderSettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var confirmReset by remember { mutableStateOf(false) }
-    val isDefault = prefs == ReaderPreferences.DEFAULT
+    val onUpdate: ReaderPreferencesUpdate = { transform -> onAction(ReaderSettingsAction.Update(transform)) }
 
     SettingsScaffold(
         topBar = SettingsTopBar(
             title = "Lecture",
-            onBack = onBack,
+            onBack = { onAction(ReaderSettingsAction.Back) },
             actions = {
-                IconButton(onClick = { confirmReset = true }, enabled = !isDefault) {
+                IconButton(onClick = { confirmReset = true }, enabled = !uiState.isDefault) {
                     Icon(
                         Icons.Filled.Refresh,
                         contentDescription = "Réinitialiser",
-                        tint = if (isDefault) {
+                        tint = if (uiState.isDefault) {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_RESET_ALPHA)
                         } else {
                             MaterialTheme.colorScheme.primary
@@ -81,13 +103,13 @@ fun ReaderSettingsScreen(
         ),
         modifier = modifier,
     ) {
-        ReaderSettingsContent(prefs = prefs, onUpdate = viewModel::update, onRequestReset = { confirmReset = true })
+        SettingsColumn(prefs = uiState.preferences, onUpdate = onUpdate, onRequestReset = { confirmReset = true })
     }
 
     if (confirmReset) {
         ResetDialog(
             onConfirm = {
-                viewModel.reset()
+                onAction(ReaderSettingsAction.Reset)
                 confirmReset = false
             },
             onDismiss = { confirmReset = false },
@@ -96,7 +118,7 @@ fun ReaderSettingsScreen(
 }
 
 @Composable
-private fun ReaderSettingsContent(
+private fun SettingsColumn(
     prefs: ReaderPreferences,
     onUpdate: ReaderPreferencesUpdate,
     onRequestReset: () -> Unit,

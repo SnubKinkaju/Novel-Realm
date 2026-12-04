@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.appearance
+package com.novelrealm.mobile.feature.reader.style
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -20,9 +20,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.local.ReaderFont
-import com.novelrealm.mobile.data.local.ReaderPreferences
-import com.novelrealm.mobile.data.local.ReaderTheme
+import com.novelrealm.mobile.core.data.preferences.ReaderFont
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.data.preferences.ReaderTheme
 
 private val LightBackground = Color(0xFFFDFDFD)
 private val LightText = Color(0xFF1A1A1E)

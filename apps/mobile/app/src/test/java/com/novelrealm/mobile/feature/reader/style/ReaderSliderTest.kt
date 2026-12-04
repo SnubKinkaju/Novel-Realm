@@ -1,6 +1,6 @@
-package com.novelrealm.mobile.ui.reader.appearance
+package com.novelrealm.mobile.feature.reader.style
 
-import com.novelrealm.mobile.data.local.ReaderPreferences
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

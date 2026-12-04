@@ -1,10 +1,51 @@
-package com.novelrealm.mobile.ui.reader.quote
+package com.novelrealm.mobile.feature.reader.quote.selection
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 private const val SENTENCE_ENDINGS = ".!?…"
 private const val CLOSING_MARKS = "»\"”'’)]"
 
 /** A shorter fragment is a punctuation mark right after a sentence, as in a run of dots: it joins what follows. */
 private const val MIN_SENTENCE_LENGTH = 2
+
+/** The longest quote the server accepts. */
+internal const val MAX_QUOTE_LENGTH = 500
+
+/** The passage the reader frames in [blockText], the whole block at first. */
+@Stable
+class QuoteSelectionState(val blockText: String) {
+
+    val sentences: List<Sentence> = splitSentences(blockText)
+
+    var selection by mutableStateOf(QuoteSelection.wholeBlock(blockText.length))
+        private set
+
+    val selectedText: String
+        get() = blockText.substring(selection.start, selection.end).trim()
+
+    val tooLong: Boolean
+        get() = selectedText.length > MAX_QUOTE_LENGTH
+
+    val wholeBlock: Boolean
+        get() = selection.isWholeBlock(blockText.length)
+
+    fun select(changed: QuoteSelection) {
+        selection = changed
+    }
+
+    fun selectWholeBlock() {
+        selection = QuoteSelection.wholeBlock(blockText.length)
+    }
+}
+
+@Composable
+fun rememberQuoteSelectionState(blockText: String): QuoteSelectionState =
+    remember(blockText) { QuoteSelectionState(blockText) }
 
 /**
  * The bounds of a quote in the text of its block, [end] excluded. They may stop anywhere, mid-sentence included; the

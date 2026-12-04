@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.quote
+package com.novelrealm.mobile.feature.reader.quote.selection
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +35,7 @@ private data class SheetButtonLook(
 
 /** Cancel, then quote: both stay put while the quote is saved, the quote button showing the progress. */
 @Composable
-internal fun QuoteActions(canConfirm: Boolean, saving: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun QuoteButtonRow(canConfirm: Boolean, saving: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SheetButton(
             look = SheetButtonLook(label = CANCEL_LABEL, filled = false, enabled = !saving),

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.swipe
+package com.novelrealm.mobile.feature.reader.swipe
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDto
+import com.novelrealm.client.model.ChapterResponse
 
 private val SwipeThreshold = 96.dp
 private val SwipeMaxTravel = 140.dp
@@ -23,8 +23,8 @@ enum class SwipeDirection { PREVIOUS, NEXT }
 data class ChapterSwipe(
     /** Off while a panel is open: its own gestures, such as sliders and typing, must not change chapter. */
     val enabled: Boolean,
-    val previous: ChapterDto?,
-    val next: ChapterDto?,
+    val previous: ChapterResponse?,
+    val next: ChapterResponse?,
     /** The colour of the reader's text, which the hint takes. */
     val foreground: Color,
     val onOpen: (SwipeDirection) -> Unit,

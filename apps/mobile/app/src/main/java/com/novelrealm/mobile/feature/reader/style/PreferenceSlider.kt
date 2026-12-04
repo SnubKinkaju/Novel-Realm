@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.appearance
+package com.novelrealm.mobile.feature.reader.style
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,9 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.local.ReaderPreferences
-import com.novelrealm.mobile.data.local.ReaderTheme
-import com.novelrealm.mobile.ui.selection.selectionStyle
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.designsystem.selection.selectionStyle
 
 private val ToggleChipShape = RoundedCornerShape(13.dp)
 
