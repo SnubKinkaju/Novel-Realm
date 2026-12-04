@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.comment.composer
+package com.novelrealm.mobile.feature.reader.comment.composer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +29,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.ui.reader.comment.discussion.ChapterCommentsUiState
+import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
+import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
 
 /** The longest message; it must match `ChapterComment.MAX_BODY_LENGTH` on the server, which is the one that refuses. */
 internal const val MAX_COMMENT_LENGTH = 2_000
@@ -54,25 +55,29 @@ private val BubbleMaxHeight = 148.dp
  */
 @Composable
 internal fun ComposerInputRow(
-    state: ChapterCommentsUiState,
-    actions: CommentComposerActions,
+    uiState: ChapterCommentsUiState,
+    onAction: (ChapterCommentsAction) -> Unit,
     focusRequester: FocusRequester,
 ) {
     Row(verticalAlignment = Alignment.Bottom) {
-        if (state.canAttachGif) {
-            GifButton(onClick = actions.onOpenGifPicker)
+        if (uiState.canAttachGif) {
+            GifButton(onClick = { onAction(ChapterCommentsAction.OpenGifPicker) })
             Spacer(Modifier.width(8.dp))
         }
 
         DraftBubble(
-            draft = state.draft,
-            onDraftChange = actions.onDraftChange,
+            draft = uiState.draft,
+            onDraftChange = { draft -> onAction(ChapterCommentsAction.ChangeDraft(draft)) },
             focusRequester = focusRequester,
             modifier = Modifier.weight(1f),
         )
 
         Spacer(Modifier.width(10.dp))
-        SendButton(enabled = state.canSend, sending = state.isSending, onClick = actions.onSend)
+        SendButton(
+            enabled = uiState.canSend,
+            sending = uiState.isSending,
+            onClick = { onAction(ChapterCommentsAction.Send) },
+        )
     }
 }
 

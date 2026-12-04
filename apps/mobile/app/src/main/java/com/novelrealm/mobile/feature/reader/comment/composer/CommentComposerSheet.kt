@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.comment.composer
+package com.novelrealm.mobile.feature.reader.comment.composer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,36 +32,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.ui.mention.MentionSuggestionRow
-import com.novelrealm.mobile.ui.reader.comment.discussion.ChapterCommentsUiState
-import com.novelrealm.mobile.ui.reader.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.core.ui.mention.MentionSuggestionRow
+import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
+import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
+import com.novelrealm.mobile.feature.reader.comment.discussion.ComposerTarget
 
 private const val PILL_PERCENT = 50
 private const val HANDLE_ALPHA = 0.35f
-private const val GIF_THUMBNAIL_ALPHA = 0.06f
 
 /** The counter shows only near the limit, from four fifths of it: shown all the time, it would only fill space. */
 private const val COUNTER_THRESHOLD = MAX_COMMENT_LENGTH * 4 / 5
 
-/** What the composer sheet lets the reader do; the reader screen wires each action to its ViewModel. */
-data class CommentComposerActions(
-    val onDraftChange: (String) -> Unit,
-    val onSend: () -> Unit,
-    val onClose: () -> Unit,
-    val onPickMention: (UserSearchDto) -> Unit,
-    val onOpenGifPicker: () -> Unit,
-    val onRemoveGif: () -> Unit,
-)
-
 /**
  * The sheet where a chapter comment is written, laid over the page: the only part of the discussion that leaves the
- * flow of the chapter (see `ChapterCommentsSection`). It wears the Material surface of the other reader sheets, being a
+ * flow of the chapter (see `ChapterCommentsPanel`). It wears the Material surface of the other reader sheets, being a
  * floating surface rather than a piece of the page.
  *
  * The sheet sets one bottom inset, the larger of the keyboard and the navigation bar. `imePadding()` followed by
@@ -71,8 +58,8 @@ data class CommentComposerActions(
  */
 @Composable
 fun CommentComposerSheet(
-    state: ChapterCommentsUiState,
-    actions: CommentComposerActions,
+    uiState: ChapterCommentsUiState,
+    onAction: (ChapterCommentsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -97,64 +84,28 @@ fun CommentComposerSheet(
         ) {
             SheetHandle()
             Spacer(Modifier.height(12.dp))
-            ComposerHeader(target = state.target, onClose = actions.onClose)
-            state.sendError?.let { ComposerError(it) }
+            ComposerHeader(target = uiState.target, onClose = { onAction(ChapterCommentsAction.CloseComposer) })
+            uiState.sendError?.let { ComposerError(it) }
             Spacer(Modifier.height(10.dp))
-            state.attachedGif?.let { gif ->
-                AttachedGifPreview(
+            uiState.attachedGif?.let { gif ->
+                AttachedGifRow(
                     previewUrl = gif.previewUrl.ifBlank { gif.url },
-                    onRemove = actions.onRemoveGif,
+                    onRemove = { onAction(ChapterCommentsAction.RemoveGif) },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
 
-            MentionSuggestionRow(suggestions = state.mentionSuggestions, onPick = actions.onPickMention)
-            ComposerInputRow(state, actions, focusRequester)
+            MentionSuggestionRow(
+                suggestions = uiState.mentionSuggestions,
+                onPick = { user -> onAction(ChapterCommentsAction.PickMention(user)) },
+            )
 
-            if (state.draft.length > COUNTER_THRESHOLD) {
-                LengthCounter(length = state.draft.length, modifier = Modifier.align(Alignment.End))
+            ComposerInputRow(uiState, onAction, focusRequester)
+
+            if (uiState.draft.length > COUNTER_THRESHOLD) {
+                LengthCounter(length = uiState.draft.length, modifier = Modifier.align(Alignment.End))
             }
         }
-    }
-}
-
-/** The preview of the attached GIF: a still thumbnail, and a cross to remove it. */
-@Composable
-fun AttachedGifPreview(previewUrl: String, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = GIF_THUMBNAIL_ALPHA)),
-        ) {
-            AsyncImage(
-                model = previewUrl,
-                contentDescription = "GIF joint",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
-
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = "GIF joint",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-
-        Icon(
-            imageVector = Icons.Filled.Close,
-            contentDescription = "Retirer le GIF",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(onClick = onRemove)
-                .padding(6.dp)
-                .size(16.dp),
-        )
     }
 }
 
