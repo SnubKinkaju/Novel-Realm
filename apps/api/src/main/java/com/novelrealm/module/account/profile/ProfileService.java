@@ -10,7 +10,6 @@ import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
-import com.novelrealm.module.account.auth.InvalidCredentialsException;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -75,7 +74,7 @@ class ProfileService {
 
     /**
      * @throws PasswordChangeNotAllowedException when the account is a Google one, without a local password
-     * @throws InvalidCredentialsException when the current password is wrong
+     * @throws WrongCurrentPasswordException when the current password is wrong
      */
     @Transactional
     void changePassword(String email, ChangePasswordRequest request) {
@@ -86,7 +85,7 @@ class ProfileService {
         }
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw new InvalidCredentialsException();
+            throw new WrongCurrentPasswordException();
         }
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));

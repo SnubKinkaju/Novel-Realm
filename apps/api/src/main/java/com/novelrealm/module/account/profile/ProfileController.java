@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -48,24 +50,22 @@ class ProfileController {
     }
 
     @PutMapping("/password")
-    ResponseEntity<Void> changePassword(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
             Authentication authentication) {
         profileService.changePassword(authentication.getName(), request);
-
-        return ResponseEntity.noContent().build();
     }
 
     /** Deletes the account, then signs the client out so that it needs no further call. */
     @DeleteMapping
-    ResponseEntity<Void> deleteMe(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteMe(
             Authentication authentication,
             HttpServletRequest request,
             HttpServletResponse response) {
         profileService.deleteAccount(authentication.getName());
         tokenService.revoke(request, response);
-
-        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/avatar")

@@ -2,6 +2,8 @@ package com.novelrealm.module.account.user;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -14,12 +16,12 @@ import tools.jackson.databind.json.JsonMapper;
 public record UserResponse(
         Long id,
         String pseudo,
-        String email,
-        String bio,
-        String avatarUrl,
-        String bannerUrl,
+        @Nullable String email,
+        @Nullable String bio,
+        @Nullable String avatarUrl,
+        @Nullable String bannerUrl,
         AuthProviderType provider,
-        JsonNode preferences,
+        @Nullable JsonNode preferences,
         Instant createdAt,
         boolean admin
 ) {

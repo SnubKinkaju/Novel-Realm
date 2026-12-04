@@ -137,6 +137,19 @@ class ProfileControllerTest {
     }
 
     @Test
+    void aWrongCurrentPasswordIsForbiddenRatherThanUnauthorized() {
+        doThrow(new WrongCurrentPasswordException())
+                .when(profileService).changePassword(EMAIL, new ChangePasswordRequest("wrong", "brand new password"));
+
+        assertThat(mvc.put().uri("/api/users/me/password").with(user(EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong\",\"newPassword\":\"brand new password\"}"))
+                .hasStatus(HttpStatus.FORBIDDEN)
+                .bodyJson()
+                .isLenientlyEqualTo("{\"message\":\"Mot de passe actuel incorrect\"}");
+    }
+
+    @Test
     void deletingTheAccountSignsTheClientOut() {
         assertThat(mvc.delete().uri("/api/users/me").with(user(EMAIL))).hasStatus(HttpStatus.NO_CONTENT);
 

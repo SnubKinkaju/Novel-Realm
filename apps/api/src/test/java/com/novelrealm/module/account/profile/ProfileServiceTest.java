@@ -17,7 +17,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.NullNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
-import com.novelrealm.module.account.auth.InvalidCredentialsException;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -127,7 +126,7 @@ class ProfileServiceTest {
         when(passwordEncoder.matches("wrong", HASH)).thenReturn(false);
 
         assertThatThrownBy(() -> service.changePassword(EMAIL, new ChangePasswordRequest("wrong", "brand new password")))
-                .isInstanceOf(InvalidCredentialsException.class);
+                .isInstanceOf(WrongCurrentPasswordException.class);
         assertThat(user.getPassword()).isEqualTo(HASH);
     }
 

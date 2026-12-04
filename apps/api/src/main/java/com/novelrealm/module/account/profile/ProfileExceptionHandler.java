@@ -15,6 +15,11 @@ class ProfileExceptionHandler {
         return ErrorResponse.respond(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    @ExceptionHandler(WrongCurrentPasswordException.class)
+    ResponseEntity<ErrorResponse> handleWrongCurrentPassword(WrongCurrentPasswordException exception) {
+        return ErrorResponse.respond(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
     @ExceptionHandler(InvalidProfileFieldException.class)
     ResponseEntity<ErrorResponse> handleInvalidProfileField(InvalidProfileFieldException exception) {
         return ErrorResponse.respond(HttpStatus.BAD_REQUEST, exception.getMessage());

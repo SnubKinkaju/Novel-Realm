@@ -9,13 +9,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 
 import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.security.TokenService;
 
+/** The public endpoints of the API: no token is needed to reach them, hence no security requirement in the contract. */
 @RestController
 @RequestMapping("/api/auth")
+@SecurityRequirements
 class AuthController {
 
     private final RegistrationService registrationService;
@@ -32,8 +37,9 @@ class AuthController {
     }
 
     @PostMapping("/register")
-    ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(registrationService.register(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    UserResponse register(@Valid @RequestBody RegisterRequest request) {
+        return registrationService.register(request);
     }
 
     /** Sets the token cookie for the web client and returns the token in the body for the mobile client. */
@@ -43,9 +49,8 @@ class AuthController {
     }
 
     @PostMapping("/logout")
-    ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(HttpServletRequest request, HttpServletResponse response) {
         tokenService.revoke(request, response);
-
-        return ResponseEntity.noContent().build();
     }
 }
