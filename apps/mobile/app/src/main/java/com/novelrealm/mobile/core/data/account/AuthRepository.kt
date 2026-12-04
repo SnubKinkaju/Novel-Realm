@@ -1,11 +1,11 @@
-package com.novelrealm.mobile.data.repository.account
+package com.novelrealm.mobile.core.data.account
 
-import com.novelrealm.mobile.data.local.SessionStore
-import com.novelrealm.mobile.data.remote.api.account.AuthApi
-import com.novelrealm.mobile.data.remote.dto.account.LoginRequestDto
-import com.novelrealm.mobile.data.remote.dto.account.RegisterRequestDto
-import com.novelrealm.mobile.data.remote.http.ApiResult
-import com.novelrealm.mobile.data.remote.http.safeApiCall
+import com.novelrealm.client.api.AuthApi
+import com.novelrealm.client.model.LoginRequest
+import com.novelrealm.client.model.RegisterRequest
+import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.safeApiCall
 
 /**
  * Signs the user in and out. The session lives in the shared [SessionStore], so that an expiry the network layer
@@ -17,7 +17,7 @@ class AuthRepository(
 ) {
 
     suspend fun login(email: String, password: String): ApiResult<Unit> {
-        val request = LoginRequestDto(email = email.trim(), password = password)
+        val request = LoginRequest(email = email.trim(), password = password)
 
         return when (val result = safeApiCall { authApi.login(request) }) {
             is ApiResult.Success -> {
@@ -30,7 +30,7 @@ class AuthRepository(
 
     /** Registration returns no token, so a login with the same credentials follows it to open the session. */
     suspend fun register(pseudo: String, email: String, password: String): ApiResult<Unit> {
-        val request = RegisterRequestDto(pseudo = pseudo.trim(), email = email.trim(), password = password)
+        val request = RegisterRequest(pseudo = pseudo.trim(), email = email.trim(), password = password)
 
         return when (val registration = safeApiCall { authApi.register(request) }) {
             is ApiResult.Error -> registration

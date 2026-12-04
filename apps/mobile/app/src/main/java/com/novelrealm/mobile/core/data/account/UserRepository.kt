@@ -1,0 +1,102 @@
+package com.novelrealm.mobile.core.data.account
+
+import com.novelrealm.client.api.ProfileApi
+import com.novelrealm.client.api.UserApi
+import com.novelrealm.client.api.UserStatsApi
+import com.novelrealm.client.model.ChangePasswordRequest
+import com.novelrealm.client.model.UpdateProfileRequest
+import com.novelrealm.client.model.UserResponse
+import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.client.model.UserStatsResponse
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.safeApiCall
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+
+private const val BYTES_PER_MEGABYTE = 1024L * 1024L
+private const val AVATAR_MAX_MEGABYTES = 2
+private const val BANNER_MAX_MEGABYTES = 4
+
+private const val IMAGE_PART_NAME = "file"
+private const val IMAGE_FILE_NAME = "upload"
+private const val ANY_IMAGE_TYPE = "image/*"
+
+/** The profile images, each with the size limit the server sets for it. */
+enum class ImageKind(val maxMegabytes: Int) {
+    AVATAR(AVATAR_MAX_MEGABYTES),
+    BANNER(BANNER_MAX_MEGABYTES),
+    ;
+
+    val maxBytes: Long get() = maxMegabytes * BYTES_PER_MEGABYTE
+}
+
+/**
+ * The signed-in user's account, and the other users as the mentions and the public pages show them.
+ *
+ * `PATCH /users/me` tells an absent field from a null one, and a null `preferences` would erase them: a profile update
+ * and a preferences update each send only their own fields, the others being left out of the body because they keep
+ * their default value.
+ */
+class UserRepository(
+    private val profileApi: ProfileApi,
+    private val userApi: UserApi,
+    private val userStatsApi: UserStatsApi,
+) {
+
+    suspend fun getMe(): ApiResult<UserResponse> = safeApiCall { profileApi.me() }
+
+    suspend fun getMyStats(): ApiResult<UserStatsResponse> = safeApiCall { userStatsApi.myStats() }
+
+    /** The mention autocompletion: the server returns a few matches and never the signed-in user. */
+    suspend fun search(query: String): ApiResult<List<UserSearchResponse>> = safeApiCall { userApi.search(query) }
+
+    /** The page of another user, without the email, the preferences or the administrator flag of their own view. */
+    suspend fun getPublicProfile(userId: Long): ApiResult<UserResponse> = safeApiCall { userApi.findById(userId) }
+
+    /** A null field is left unchanged by the server, and an empty bio erases it. */
+    suspend fun updateProfile(pseudo: String?, bio: String?): ApiResult<UserResponse> =
+        safeApiCall { profileApi.updateMe(UpdateProfileRequest(bio = bio, pseudo = pseudo)) }
+
+    /** The server replaces the preferences as a whole: [preferences] is the complete object, merged by the app. */
+    suspend fun updatePreferences(preferences: JsonObject): ApiResult<UserResponse> =
+        safeApiCall { profileApi.updateMe(UpdateProfileRequest(preferences = preferences)) }
+
+    /**
+     * The server reads the part named exactly `file` and recognises the format by its first bytes (JPEG, PNG or WebP
+     * only), whatever the file name says.
+     */
+    suspend fun uploadImage(kind: ImageKind, bytes: ByteArray, mimeType: String?): ApiResult<UserResponse> {
+        val part = imagePart(bytes, mimeType)
+
+        return safeApiCall {
+            when (kind) {
+                ImageKind.AVATAR -> profileApi.uploadAvatar(part)
+                ImageKind.BANNER -> profileApi.uploadBanner(part)
+            }
+        }
+    }
+
+    suspend fun deleteImage(kind: ImageKind): ApiResult<UserResponse> = safeApiCall {
+        when (kind) {
+            ImageKind.AVATAR -> profileApi.deleteAvatar()
+            ImageKind.BANNER -> profileApi.deleteBanner()
+        }
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> {
+        val request = ChangePasswordRequest(currentPassword = currentPassword, newPassword = newPassword)
+
+        return safeApiCall { profileApi.changePassword(request) }
+    }
+
+    suspend fun deleteAccount(): ApiResult<Unit> = safeApiCall { profileApi.deleteMe() }
+}
+
+private fun imagePart(bytes: ByteArray, mimeType: String?): MultipartBody.Part =
+    MultipartBody.Part.createFormData(
+        name = IMAGE_PART_NAME,
+        filename = IMAGE_FILE_NAME,
+        body = bytes.toRequestBody((mimeType ?: ANY_IMAGE_TYPE).toMediaTypeOrNull()),
+    )

@@ -1,8 +1,6 @@
-package com.novelrealm.mobile.data.repository.account
+package com.novelrealm.mobile.core.data.account
 
-import com.novelrealm.mobile.data.remote.api.account.FakeUserApi
-import com.novelrealm.mobile.data.remote.dto.account.UserDto
-import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.test.runTest
 import okhttp3.MultipartBody
 import okio.Buffer
@@ -10,14 +8,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 private const val IMAGE_SIZE = 64
-private val USER = UserDto(id = 1, pseudo = "Lia", email = "lia@example.org")
+private val USER = user(id = 1, pseudo = "Lia", email = "lia@example.org")
 
 class UserRepositoryTest {
 
-    private var lastUpload: Pair<String, MultipartBody.Part>? = null
-    private var lastDeletion: String? = null
+    private var lastUpload: Pair<ImageKind, MultipartBody.Part>? = null
+    private var lastDeletion: ImageKind? = null
 
-    private val userApi = FakeUserApi().apply {
+    private val profileApi = FakeProfileApi().apply {
         onUploadImage = { image, file ->
             lastUpload = image to file
             USER
@@ -29,7 +27,7 @@ class UserRepositoryTest {
         }
     }
 
-    private val repository = UserRepository(userApi)
+    private val repository = userRepository(profileApi = profileApi)
 
     @Test
     fun imageIsSentAsTheFilePartOfItsRoute() = runTest {
@@ -38,7 +36,7 @@ class UserRepositoryTest {
         assertEquals(ApiResult.Success(USER), result)
 
         val (route, part) = requireNotNull(lastUpload)
-        assertEquals("banner", route)
+        assertEquals(ImageKind.BANNER, route)
         assertEquals("""form-data; name="file"; filename="upload"""", part.headers?.get("Content-Disposition"))
         assertEquals("image/*", part.body.contentType().toString())
         assertEquals(IMAGE_SIZE.toLong(), Buffer().also { part.body.writeTo(it) }.size)
@@ -48,6 +46,6 @@ class UserRepositoryTest {
     fun imageIsDeletedOnItsRoute() = runTest {
         repository.deleteImage(ImageKind.AVATAR)
 
-        assertEquals("avatar", lastDeletion)
+        assertEquals(ImageKind.AVATAR, lastDeletion)
     }
 }
