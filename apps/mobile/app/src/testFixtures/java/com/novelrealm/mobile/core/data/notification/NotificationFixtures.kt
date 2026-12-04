@@ -1,0 +1,39 @@
+package com.novelrealm.mobile.core.data.notification
+
+import com.novelrealm.client.model.NotificationResponse
+import com.novelrealm.client.model.NotificationType
+import com.novelrealm.client.model.PageResponseNotificationResponse
+
+/** A reply notification that names nothing it could open, which a test completes with `copy`. */
+fun notification(id: Long, read: Boolean = false): NotificationResponse = NotificationResponse(
+    actorAvatarUrl = null,
+    actorId = null,
+    actorPseudo = null,
+    blockIndex = null,
+    chapterId = null,
+    chapterNumber = null,
+    chapterTitle = null,
+    commentId = null,
+    commentKind = null,
+    createdAt = "",
+    excerpt = null,
+    id = id,
+    novelCoverUrl = null,
+    novelId = null,
+    novelTitle = null,
+    read = read,
+    type = NotificationType.COMMENT_REPLY,
+)
+
+/** One page of notifications; [totalPages] says whether more follow. */
+fun notificationPage(
+    content: List<NotificationResponse>,
+    page: Int = 0,
+    totalPages: Int = 1,
+): PageResponseNotificationResponse = PageResponseNotificationResponse(
+    content = content,
+    page = page,
+    propertySize = content.size,
+    totalElements = content.size.toLong(),
+    totalPages = totalPages,
+)
