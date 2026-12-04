@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.feature.reader.gif.grid
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.discussion.GifDto
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerContent
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
 
 private const val HANDLE_ALPHA = 0.35f
 private const val ATTRIBUTION_ALPHA = 0.5f
@@ -39,19 +41,10 @@ private const val PILL_CORNER_PERCENT = 50
 private val LOADING_HEIGHT = 200.dp
 private val MESSAGE_HEIGHT = 120.dp
 
-data class GifPickerActions(
-    val onPick: (GifDto) -> Unit,
-    val onClose: () -> Unit,
-    val onQueryChange: (String) -> Unit,
-    val onFavoritesViewChange: (Boolean) -> Unit,
-    val onLoadMore: () -> Unit,
-    val onToggleFavorite: (GifDto) -> Unit,
-)
-
 @Composable
 fun GifPickerSheet(
-    state: GifPickerState,
-    actions: GifPickerActions,
+    uiState: GifPickerUiState,
+    onAction: (GifPickerAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -74,17 +67,20 @@ fun GifPickerSheet(
                 .padding(horizontal = 14.dp)
                 .padding(top = 10.dp, bottom = 12.dp),
         ) {
-            SheetTopBar(onClose = actions.onClose)
+            SheetTopBar(onClose = { onAction(GifPickerAction.Close) })
             Spacer(Modifier.height(12.dp))
 
-            if (state.showingFavorites) {
-                FavoritesHeader(count = state.favorites.size, onBack = { actions.onFavoritesViewChange(false) })
+            if (uiState.showingFavorites) {
+                FavoritesHeader(
+                    count = uiState.favorites.size,
+                    onBack = { onAction(GifPickerAction.ShowFavorites(visible = false)) },
+                )
             } else {
-                GifSearchField(query = state.query, onQueryChange = actions.onQueryChange)
+                GifSearchField(query = uiState.query, onQueryChange = { onAction(GifPickerAction.ChangeQuery(it)) })
             }
 
             Spacer(Modifier.height(10.dp))
-            GifPickerBody(state = state, actions = actions)
+            GifPickerBody(uiState = uiState, onAction = onAction)
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "GIF fournis par KLIPY",
@@ -122,25 +118,25 @@ private fun SheetTopBar(onClose: () -> Unit) {
 }
 
 @Composable
-private fun GifPickerBody(state: GifPickerState, actions: GifPickerActions) {
-    when (state.content) {
+private fun GifPickerBody(uiState: GifPickerUiState, onAction: (GifPickerAction) -> Unit) {
+    when (uiState.content) {
         GifPickerContent.LOADING -> CenteredBox(height = LOADING_HEIGHT) {
             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
         }
 
         GifPickerContent.ERROR -> CenteredBox(height = MESSAGE_HEIGHT) {
-            PickerMessage(state.error.orEmpty())
+            PickerMessage(uiState.error.orEmpty())
         }
 
         GifPickerContent.EMPTY -> CenteredBox(height = MESSAGE_HEIGHT) {
-            PickerMessage(emptyMessage(state))
+            PickerMessage(emptyMessage(uiState))
         }
 
-        GifPickerContent.GRID -> GifGrid(state = state, actions = actions)
+        GifPickerContent.GRID -> GifGrid(uiState = uiState, onAction = onAction)
     }
 }
 
-private fun emptyMessage(state: GifPickerState): String = when {
+private fun emptyMessage(state: GifPickerUiState): String = when {
     state.searching -> "Aucun GIF pour « ${state.query} »"
     state.showingFavorites -> "Aucun favori pour l'instant.\nÉtoile un GIF pour le retrouver ici."
     else -> "Aucun GIF pour le moment"

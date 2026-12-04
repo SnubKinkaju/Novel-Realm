@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.feature.reader.gif.grid
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -36,7 +36,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.discussion.GifDto
+import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.ui.gif.AnimatedGif
+import com.novelrealm.mobile.core.ui.gif.gifAspectRatio
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
 
 private const val GRID_COLUMNS = 2
 private val GRID_HEIGHT = 320.dp
@@ -57,31 +61,37 @@ private val favoriteStar = StarLook(Icons.Filled.Star, "Retirer des favoris", Co
 private val plainStar = StarLook(Icons.Outlined.StarBorder, "Ajouter aux favoris", Color.White)
 
 @Composable
-internal fun GifGrid(state: GifPickerState, actions: GifPickerActions) {
+internal fun GifGrid(uiState: GifPickerUiState, onAction: (GifPickerAction) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(GRID_COLUMNS),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().height(GRID_HEIGHT),
     ) {
-        if (state.showsFavoritesTile) {
+        if (uiState.showsFavoritesTile) {
             item(key = FAVORITES_TILE_KEY) {
-                FavoritesTile(count = state.favorites.size, onClick = { actions.onFavoritesViewChange(true) })
+                FavoritesTile(
+                    count = uiState.favorites.size,
+                    onClick = { onAction(GifPickerAction.ShowFavorites(visible = true)) },
+                )
             }
         }
 
-        items(state.shownGifs, key = { it.id }) { gif ->
+        items(uiState.shownGifs, key = { it.id }) { gif ->
             GifCell(
                 gif = gif,
-                favorite = state.isFavorite(gif),
-                onClick = { actions.onPick(gif) },
-                onToggleFavorite = { actions.onToggleFavorite(gif) },
+                favorite = uiState.isFavorite(gif),
+                onClick = { onAction(GifPickerAction.Pick(gif)) },
+                onToggleFavorite = { onAction(GifPickerAction.ToggleFavorite(gif)) },
             )
         }
 
-        if (state.canLoadMore) {
+        if (uiState.canLoadMore) {
             item(span = { GridItemSpan(GRID_COLUMNS) }) {
-                LoadMoreFooter(loadingMore = state.loadingMore, onLoadMore = actions.onLoadMore)
+                LoadMoreFooter(
+                    loadingMore = uiState.loadingMore,
+                    onLoadMore = { onAction(GifPickerAction.LoadMore) },
+                )
             }
         }
     }
@@ -133,7 +143,7 @@ private fun FavoritesTile(count: Int, onClick: () -> Unit) {
  */
 @Composable
 private fun GifCell(
-    gif: GifDto,
+    gif: GifResponse,
     favorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,

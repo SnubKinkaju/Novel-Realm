@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.feature.reader.gif.grid
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
