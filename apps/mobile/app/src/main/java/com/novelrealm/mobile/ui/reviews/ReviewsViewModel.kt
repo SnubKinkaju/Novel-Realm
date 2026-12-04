@@ -2,17 +2,21 @@ package com.novelrealm.mobile.ui.reviews
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.ReviewDto
-import com.novelrealm.mobile.data.remote.dto.ReviewSummaryDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.remote.dto.discussion.ReviewDto
+import com.novelrealm.mobile.data.remote.dto.discussion.ReviewSummaryDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.dataOrNull
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.discussion.ReviewRepository
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private const val FIRST_PAGE = 0
 
 data class ReviewsUiState(
     val isLoading: Boolean = true,
@@ -25,128 +29,123 @@ data class ReviewsUiState(
     val myRating: Int = 0,
     val myBody: String = "",
     val isSaving: Boolean = false,
-)
+) {
+    val canSave: Boolean get() = myRating in RatingRange && !isSaving
 
-// Avis d'un roman (#35) : résumé (moyenne + histogramme), son propre avis (upsert /
-// suppression) et liste paginée des avis des lecteurs.
-class ReviewsViewModel(private val novelId: Long) : ViewModel() {
+    val myReviewForm: MyReviewForm
+        get() = MyReviewForm(rating = myRating, body = myBody, published = myReview != null, canSave = canSave)
+}
 
-    private val reviewRepo = ServiceLocator.reviewRepository
+class ReviewsViewModel(
+    private val novelId: Long,
+    private val reviewRepository: ReviewRepository,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(ReviewsUiState())
-    val state: StateFlow<ReviewsUiState> = _state.asStateFlow()
+    private val mutableState = MutableStateFlow(ReviewsUiState())
+    val state: StateFlow<ReviewsUiState> = mutableState.asStateFlow()
 
-    private var nextPage = 0
+    private var nextPage = FIRST_PAGE
 
     init {
         load()
     }
 
     fun load() {
-        _state.update { it.copy(isLoading = true, error = null, endReached = false) }
-        nextPage = 0
+        mutableState.update { it.copy(isLoading = true, error = null, endReached = false) }
+        nextPage = FIRST_PAGE
+
         viewModelScope.launch {
-            val summaryDef = async { reviewRepo.getSummary(novelId) }
-            val mineDef = async { reviewRepo.getMyReview(novelId) }
-            val pageDef = async { reviewRepo.getReviews(novelId, page = 0) }
+            val summary = async { reviewRepository.getSummary(novelId) }
+            val mine = async { reviewRepository.getMyReview(novelId) }
+            val firstPage = async { reviewRepository.getReviews(novelId, page = FIRST_PAGE) }
 
-            val summary = (summaryDef.await() as? ApiResult.Success)?.data
-            val mine = (mineDef.await() as? ApiResult.Success)?.data   // Error(404) = pas d'avis
-
-            when (val page = pageDef.await()) {
+            when (val page = firstPage.await()) {
+                is ApiResult.Error -> mutableState.update { it.copy(isLoading = false, error = page.userMessage()) }
                 is ApiResult.Success -> {
-                    nextPage = 1
-                    _state.update {
+                    // A 404 means the user has not reviewed the novel yet: the form keeps what was typed.
+                    val myReview = mine.await().dataOrNull()
+                    val summaryData = summary.await().dataOrNull()
+                    nextPage = FIRST_PAGE + 1
+                    mutableState.update {
                         it.copy(
                             isLoading = false,
-                            summary = summary,
-                            myReview = mine,
-                            myRating = mine?.rating ?: it.myRating,
-                            myBody = mine?.body ?: it.myBody,
+                            summary = summaryData,
+                            myReview = myReview,
+                            myRating = myReview?.rating ?: it.myRating,
+                            myBody = myReview?.body ?: it.myBody,
                             reviews = page.data.content,
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            endReached = page.data.isLastPage,
                         )
                     }
-                }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isLoading = false, error = page.userMessage())
                 }
             }
         }
     }
 
     fun loadMore() {
-        val current = _state.value
+        val current = mutableState.value
         if (current.isLoading || current.isLoadingMore || current.endReached) return
-        _state.update { it.copy(isLoadingMore = true) }
+
+        mutableState.update { it.copy(isLoadingMore = true) }
         viewModelScope.launch {
-            when (val page = reviewRepo.getReviews(novelId, page = nextPage)) {
+            when (val page = reviewRepository.getReviews(novelId, page = nextPage)) {
+                is ApiResult.Error -> mutableState.update { it.copy(isLoadingMore = false) }
                 is ApiResult.Success -> {
                     nextPage += 1
-                    _state.update {
+                    mutableState.update {
                         it.copy(
                             isLoadingMore = false,
                             reviews = it.reviews + page.data.content,
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            endReached = page.data.isLastPage,
                         )
                     }
                 }
-                is ApiResult.Error -> _state.update { it.copy(isLoadingMore = false) }
             }
         }
     }
 
-    fun setMyRating(rating: Int) = _state.update { it.copy(myRating = rating) }
+    fun setMyRating(rating: Int) = mutableState.update { it.copy(myRating = rating) }
 
-    fun setMyBody(body: String) = _state.update { it.copy(myBody = body) }
+    fun setMyBody(body: String) = mutableState.update { it.copy(myBody = body) }
 
     fun saveMyReview() {
-        val current = _state.value
-        if (current.myRating !in 1..5 || current.isSaving) return
-        _state.update { it.copy(isSaving = true) }
+        val current = mutableState.value
+        if (!current.canSave) return
+
+        mutableState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val body = current.myBody.trim().ifBlank { null }
-            when (val result = reviewRepo.upsertMyReview(novelId, current.myRating, body)) {
+            when (val result = reviewRepository.upsertMyReview(novelId, current.myRating, body)) {
+                is ApiResult.Error -> mutableState.update { it.copy(isSaving = false, error = result.userMessage()) }
                 is ApiResult.Success -> {
-                    _state.update { it.copy(isSaving = false, myReview = result.data) }
-                    reloadSummaryAndList()
-                }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isSaving = false, error = result.userMessage())
+                    mutableState.update { it.copy(isSaving = false, myReview = result.data) }
+                    reloadSummaryAndFirstPage()
                 }
             }
         }
     }
 
     fun deleteMyReview() {
-        if (_state.value.myReview == null) return
+        if (mutableState.value.myReview == null) return
+
         viewModelScope.launch {
-            when (reviewRepo.deleteMyReview(novelId)) {
-                is ApiResult.Success -> {
-                    _state.update { it.copy(myReview = null, myRating = 0, myBody = "") }
-                    reloadSummaryAndList()
-                }
-                is ApiResult.Error -> Unit
+            if (reviewRepository.deleteMyReview(novelId) is ApiResult.Success) {
+                mutableState.update { it.copy(myReview = null, myRating = 0, myBody = "") }
+                reloadSummaryAndFirstPage()
             }
         }
     }
 
-    private fun reloadSummaryAndList() {
-        viewModelScope.launch {
-            val summaryDef = async { reviewRepo.getSummary(novelId) }
-            val pageDef = async { reviewRepo.getReviews(novelId, page = 0) }
-            (summaryDef.await() as? ApiResult.Success)?.let { r ->
-                _state.update { it.copy(summary = r.data) }
-            }
-            (pageDef.await() as? ApiResult.Success)?.let { r ->
-                nextPage = 1
-                _state.update {
-                    it.copy(
-                        reviews = r.data.content,
-                        endReached = r.data.page >= r.data.totalPages - 1,
-                    )
-                }
-            }
+    private suspend fun reloadSummaryAndFirstPage() = coroutineScope {
+        val summary = async { reviewRepository.getSummary(novelId) }
+        val firstPage = async { reviewRepository.getReviews(novelId, page = FIRST_PAGE) }
+
+        summary.await().dataOrNull()?.let { loaded ->
+            mutableState.update { it.copy(summary = loaded) }
+        }
+        firstPage.await().dataOrNull()?.let { page ->
+            nextPage = FIRST_PAGE + 1
+            mutableState.update { it.copy(reviews = page.content, endReached = page.isLastPage) }
         }
     }
 }
