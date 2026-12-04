@@ -1,15 +1,19 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.catalog
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `GenreResponse` (back).
 @Serializable
-data class GenreDto(
+data class NovelDto(
     val id: Long,
-    val name: String,
+    val title: String,
+    val author: String? = null,
+    val description: String? = null,
+    val coverImageUrl: String? = null,
+    val status: String? = null,
+    val createdAt: String? = null,
 )
 
-// Miroir de `NovelDetailResponse` (back) : le roman + ses genres + le résumé des notes.
+/** [status] is `ONGOING` or `COMPLETED`. */
 @Serializable
 data class NovelDetailDto(
     val id: Long,
@@ -17,9 +21,15 @@ data class NovelDetailDto(
     val author: String? = null,
     val description: String? = null,
     val coverImageUrl: String? = null,
-    val status: String? = null,          // ONGOING | COMPLETED
+    val status: String? = null,
     val createdAt: String? = null,
     val genres: List<GenreDto> = emptyList(),
     val averageRating: Double = 0.0,
     val ratingCount: Long = 0,
+)
+
+@Serializable
+data class GenreDto(
+    val id: Long,
+    val name: String,
 )

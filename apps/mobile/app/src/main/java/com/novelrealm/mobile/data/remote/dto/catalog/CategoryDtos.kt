@@ -1,8 +1,8 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.catalog
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `CategoryDetailResponse` (back) : une étagère personnelle et ses romans.
+/** A personal shelf and its novels. */
 @Serializable
 data class CategoryDto(
     val id: Long,
@@ -10,13 +10,11 @@ data class CategoryDto(
     val novels: List<NovelDto> = emptyList(),
 )
 
-// Corps de `POST /api/categories` et `PATCH /api/categories/{id}` (créer / renommer).
 @Serializable
 data class CategoryNameRequestDto(
     val name: String,
 )
 
-// Corps de `POST /api/categories/{id}/novels`.
 @Serializable
 data class AddNovelToCategoryRequestDto(
     val novelId: Long,
