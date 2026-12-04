@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.app.update.AppUpdatePanel
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -23,8 +24,8 @@ import com.novelrealm.mobile.feature.auth.register.RegisterScreen
 
 /**
  * The entry point of the app: the root navigation once signed in, the sign-in screens otherwise, drawn with the theme
- * of the preferences. The ViewModels of the root and of the sign-in screens live as long as the activity, outside any
- * navigation graph.
+ * of the preferences, under the update prompt. The ViewModels of the root and of the sign-in screens live as long as
+ * the activity, outside any navigation graph.
  *
  * The surface paints the background of every screen with the colour of the theme: the full-screen destinations have
  * no Scaffold, and without it they showed the white window of Android, unreadable under the light text of the dark
@@ -49,6 +50,8 @@ fun AppRootScreen(
             } else {
                 SignInFlow(modifier = Modifier.systemBarsPadding())
             }
+
+            AppUpdatePanel()
         }
     }
 }
