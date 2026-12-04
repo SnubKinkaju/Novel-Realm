@@ -1,13 +1,13 @@
-package com.novelrealm.mobile.data.remote.api
+package com.novelrealm.mobile.data.remote.api.catalog
 
-import com.novelrealm.mobile.data.remote.dto.ChapterDetailDto
-import com.novelrealm.mobile.data.remote.dto.ChapterDto
+import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDetailDto
+import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDto
 import retrofit2.http.GET
 import retrofit2.http.Path
 
-// Endpoints des chapitres : liste (métadonnées) et détail (avec contenu, pour la lecture).
 interface ChapterApi {
 
+    /** The chapters of a novel, without their content. */
     @GET("api/chapters/novel/{novelId}")
     suspend fun getChaptersByNovel(@Path("novelId") novelId: Long): List<ChapterDto>
 
