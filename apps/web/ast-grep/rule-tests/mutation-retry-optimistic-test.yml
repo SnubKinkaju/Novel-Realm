@@ -1,0 +1,13 @@
+id: mutation-retry-optimistic
+valid:
+  - "useMutation({ mutationFn: save, onSuccess: invalidate })"
+  - "createClient({ defaultOptions: { mutations: { retry: 0 } } })"
+  - "useMutation({ mutationFn: save, retry: false })"
+  - "useQuery({ queryKey: k, queryFn: f, retry: 3 })"
+  - "useMutation({ mutationFn: async () => { await fetchQuery({ retry: 2 }) } })"
+invalid:
+  - "useMutation({ mutationFn: save, retry: 3 })"
+  - "useMutation({ mutationFn: save, onMutate: async (next) => { client.setQueryData(key, next) } })"
+  - "mutationOptions({ mutationFn: save, retry: (count) => count < 2 })"
+  - "client.setMutationDefaults(['save'], { retry: 1 })"
+  - "createClient({ defaultOptions: { mutations: { retry: 2 } } })"

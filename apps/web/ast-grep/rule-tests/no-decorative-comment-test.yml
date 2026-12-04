@@ -1,0 +1,17 @@
+id: no-decorative-comment
+valid:
+  - "// DST gives a wall time zero or two instants; keep both occurrences for explicit selection.\nconst a = 1"
+  - "/** Share this value between content and actions when cached access can be revoked. */\nexport const a = 1"
+  - "// eslint-disable-next-line no-restricted-syntax -- Failed advancement keeps the task open.\nconst a = 1"
+  - "// The raw API caps each request at 15 minutes.\nconst a = 1"
+  - "// Types of events are listed in the ADR.\nconst a = 1"
+  - "/// <reference types=\"vite/client\" />"
+invalid:
+  - "// ---------------------------------\nconst a = 1"
+  - "/* ===== Helpers ===== */\nconst a = 1"
+  - "// Helpers\nfunction a() {}"
+  - "/* Types */\ntype A = string"
+  - "// #region Queries\nconst a = 1"
+  - "// ┌── Layout ──┐\nconst a = 1"
+  - "/*********************\n * Section\n *********************/\nconst a = 1"
+  - "const el = <div>{/* ---- header ---- */}</div>"

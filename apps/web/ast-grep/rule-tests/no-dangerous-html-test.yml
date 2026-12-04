@@ -1,0 +1,9 @@
+id: no-dangerous-html
+valid:
+  - "<div className='x'>{text}</div>"
+  - "const html = marked(text)"
+invalid:
+  - "<div dangerouslySetInnerHTML={{ __html: html }} />"
+  - "const props = { dangerouslySetInnerHTML: { __html: html } }"
+  - "element.innerHTML = html"
+  - "container.insertAdjacentHTML('beforeend', html)"

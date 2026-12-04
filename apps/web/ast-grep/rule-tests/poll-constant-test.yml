@@ -1,0 +1,17 @@
+id: poll-constant
+valid:
+  - "queryOptions({ refetchInterval: LIVE_POLL_MS })"
+  - "queryOptions({ refetchInterval: SLOW_POLL_MS, refetchIntervalInBackground: false })"
+  - "queryOptions({ refetchInterval: enabled ? LIVE_POLL_MS : false })"
+  - "queryOptions({ refetchInterval: (query) => (enabled && query.state.status === 'error' ? LIVE_POLL_MS : false) })"
+  - "queryOptions({ refetchInterval: (query) => (query.state.dataUpdateCount < 3 ? LIVE_POLL_MS : false) })"
+  - "queryOptions({ refetchInterval: false })"
+invalid:
+  - "queryOptions({ refetchInterval: 15 * 60 * 1000 })"
+  - "queryOptions({ refetchInterval: SESSION_REFRESH_MS })"
+  - "queryOptions({ refetchInterval: 5000 })"
+  - "queryOptions({ refetchInterval: 10_000 })"
+  - "queryOptions({ refetchInterval: enabled ? 5_000 : false })"
+  - "queryOptions({ refetchInterval: LIVE_POLL_MS * 2 })"
+  - "queryOptions({ refetchInterval })"
+  - "options.refetchInterval = 1000"

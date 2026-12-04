@@ -1,0 +1,8 @@
+id: no-export-star
+valid:
+  - "export { a } from './a'"
+  - "export const star = 1"
+invalid:
+  - "export * from './a'"
+  - "export * as ns from './a'"
+  - "export type * from './types'"

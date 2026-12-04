@@ -1,0 +1,23 @@
+id: no-raw-color
+valid:
+  - "<div className='bg-surface-2 text-muted-foreground border-border' />"
+  - "<div className='border-[1.5px] min-h-[calc(100dvh-104px)] grid-cols-[minmax(0,1fr)_416px]' />"
+  - "<div className={`inline-flex ${SIZE_CLASSES[size]} text-gold hover:bg-primary/90`} />"
+  - "const style = { backgroundImage: `repeating-linear-gradient(135deg, color-mix(in srgb, ${meta.color} 55%, transparent) 0 1.1px, transparent 1.1px 3.54px)` }"
+  - "const style = { color: 'transparent' }"
+  - "<div className='bg-transparent text-current border-transparent' />"
+  - "const anchor = '#main-content'"
+  - "const message = 'See the note'"
+invalid:
+  - "<div className='bg-[#0af]' />"
+  - "<div className={`p-2 ${active ? 'text-[#12345678]' : ''}`} />"
+  - "<div className='border-[rgb(0_0_0)]' />"
+  - "<div className='bg-[oklch(0.7_0.1_200)]' />"
+  - "<div className='fill-[color:var(--brand)]' />"
+  - "<div className='bg-[var(--color-surface-2)]' />"
+  - "<div className='text-[white]' />"
+  - "<div className='hover:bg-red-500 p-2' />"
+  - "<div className='bg-black/50' />"
+  - "const variants = { primary: 'bg-blue-600 text-white' }"
+  - "const style = { color: '#fff' }"
+  - "series.lineStyle = { color: 'rgb(12, 34, 56)' }"

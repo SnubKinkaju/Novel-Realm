@@ -1,0 +1,11 @@
+id: no-nested-component
+valid:
+  - "function Row() { return <li /> }\nexport function List() { return <ul><Row /></ul> }"
+  - "export function List({ items }: P) { const renderRow = (x: string) => <li key={x}>{x}</li>; return <ul>{items.map(renderRow)}</ul> }"
+  - "export function useThing() { const value = useMemo(() => 1, []); return value }"
+  - "export function List() { const Columns = COLUMNS; return <table /> }"
+invalid:
+  - "export function List({ items }: P) { function Row({ label }: R) { return <li>{label}</li> } return <ul>{items.map((i) => <Row key={i} label={i} />)}</ul> }"
+  - "export function Header({ prefix }: P) { const Title = () => <h2>{prefix}</h2>; return <Title /> }"
+  - "export const Panel = ({ label }: P) => { const Inner = memo(function Inner() { return <span>{label}</span> }); return <Inner /> }"
+  - "export function useRenderer() { const Cell = () => <td />; return Cell }"

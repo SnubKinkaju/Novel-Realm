@@ -1,0 +1,13 @@
+id: class-shape
+valid:
+  - "class ApiError extends Error { readonly status = 0 }"
+  - "class ConflictError extends ApiError {}"
+  - "class Controller { #count = 0; next() { return ++this.#count } }"
+  - "class Store { private items: string[] = [] }"
+  - "class Runner { #tick() {} run() { this.#tick() } }"
+invalid:
+  - "class Helper { static format(value: string) { return value } }"
+  - "class Model { name = ''; readonly id = 1 }"
+  - "const Anonymous = class { run() {} }"
+  - "class Boundary extends Component { state = { failed: false } }"
+  - "abstract class Base { abstract run(): void }"

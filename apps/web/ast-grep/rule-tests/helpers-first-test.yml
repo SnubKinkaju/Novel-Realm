@@ -1,0 +1,14 @@
+id: helpers-first
+valid:
+  - "function b() { return 1 }\nexport function a() { return b() }"
+  - "const helper = () => 1\nexport const a = () => helper()"
+  - "export const TABLE = { a: 1 }\nconst LIMIT = 3"
+  - "export const DEFAULT_LOCALE = 'en'\nfunction canonical(tag: string) { return tag }"
+  - "export function A(props: Props) { return props.a }\ninterface Props { a: number }"
+  - "function LoginPage() { return null }\nexport { LoginPage as Component }"
+  - "function browserStorage() { return null }\nexport class LocaleController {}"
+invalid:
+  - "export function a() { return b() }\nfunction b() { return 1 }"
+  - "export function a() { return format('') }\nconst format = function (v: string) { return v }\nexport const b = 1"
+  - "export class LocaleController {}\nfunction browserStorage() { return null }"
+  - "export const format = (value: string) => value\nconst helper = () => format('')"

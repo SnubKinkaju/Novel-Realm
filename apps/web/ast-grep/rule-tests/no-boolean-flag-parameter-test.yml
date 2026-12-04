@@ -1,0 +1,19 @@
+id: no-boolean-flag-parameter
+valid:
+  - "export function Button({ pending = false, paused = false }: ButtonProps) { return pending ? 1 : 2 }"
+  - "interface Props { onOpenChange?: (open: boolean) => void }"
+  - "type Apply = (ids: readonly number[], hasSharedShift: boolean) => void"
+  - "function setOpen(next: boolean) { if (next) show() }"
+  - "const handleBreakpointChange = useCallback((isBelow: boolean) => { if (isBelow) collapse() }, [])"
+  - "<Switch onChange={(checked: boolean) => (checked ? on() : off())} />"
+  - "const onToggle = (open: boolean) => { if (open) log() }"
+  - "export function useLayerPresence(open: boolean) { if (!open) return null; return 1 }"
+  - "export function savePreference(collapsed: boolean) { return write({ collapsed }) }"
+  - "function format(value: string, digits = 2) { return digits ? value : '' }"
+  - "const queue = (window: W, showMicrostops: boolean) => ({ same: q.include === showMicrostops ? data : undefined })"
+invalid:
+  - "export function releaseToastFocus(id: string, restore: boolean): void { if (restore) focus(id) }"
+  - "function layerStyle(collapsed: boolean, active: boolean) { return { width: collapsed ? 1 : 2 } }"
+  - "const render = (row: Row, compact = false) => (compact ? short(row) : long(row))"
+  - "class Store { save(item: Item, overwrite?: boolean) { if (!overwrite && has(item)) return; put(item) } }"
+  - "export function candidates(input: string, includeBounds = false): string[] { return list.filter((x) => includeBounds || inside(x)) }"

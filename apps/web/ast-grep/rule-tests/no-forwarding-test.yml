@@ -1,0 +1,12 @@
+id: no-forwarding
+valid:
+  - "const local = 1\nexport { local }"
+  - "export const value = 1"
+  - "import { a } from './a'\nexport function b() { return a }"
+  - "function LoginPage() { return null }\nexport { LoginPage as Component }"
+invalid:
+  - "export { a } from './a'"
+  - "export type { A } from './a'"
+  - "export { default as Tooltip } from './tooltip'"
+  - "import { a } from './a'\nexport { a }"
+  - "import b from './b'\nexport { b as c }"
