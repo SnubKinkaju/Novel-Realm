@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.screen
+package com.novelrealm.mobile.feature.reader.chapter
 
 import android.app.Activity
 import androidx.compose.foundation.ScrollState
@@ -11,9 +11,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.novelrealm.mobile.data.local.ReaderPreferences
-import com.novelrealm.mobile.ui.reader.chapter.controls.percentFraction
-import com.novelrealm.mobile.ui.reader.chapter.session.ReaderUiState
+import com.novelrealm.mobile.feature.reader.page.percentFraction
+import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
+import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -29,28 +29,22 @@ private const val PASSAGE_TOP_MARGIN_PX = 160
 /** The positions worth restoring: neither the top of the chapter nor its end. */
 private val ResumablePercents = 1..99
 
-data class ReaderEffectsInput(
-    val reading: ReaderUiState,
-    val route: ReaderRoute,
-    val preferences: ReaderPreferences,
-    val layers: ReaderLayers,
-)
-
+/** What the reader does to the window and to its page on its own: the screen, the system bars and the scroll. */
 @Composable
-fun ReaderEffects(
-    input: ReaderEffectsInput,
+fun ReaderEffect(
+    uiState: ReaderUiState,
     screen: ReaderScreenState,
     onScrollPercent: (Int) -> Unit,
 ) {
-    KeepScreenOnEffect(keepScreenOn = input.preferences.keepScreenOn)
+    KeepScreenOnEffect(keepScreenOn = uiState.preferences.keepScreenOn)
     SystemBarsEffect(
-        fullscreen = input.preferences.fullscreen,
-        showBars = screen.chrome.barsVisible || input.layers.coversPage,
+        fullscreen = uiState.preferences.fullscreen,
+        showBars = screen.chrome.barsVisible || screen.chrome.pageCovered,
     )
 
-    ReadingPositionEffect(input = input, screen = screen, onScrollPercent = onScrollPercent)
-    OpenCommentsEffect(input = input, screen = screen)
-    HighlightPassageEffect(input = input, screen = screen)
+    ReadingPositionEffect(uiState = uiState, screen = screen, onScrollPercent = onScrollPercent)
+    OpenCommentsEffect(uiState = uiState, screen = screen)
+    HighlightPassageEffect(uiState = uiState, screen = screen)
 }
 
 suspend fun ScrollState.scrollToFraction(fraction: Float) {
@@ -90,21 +84,20 @@ private fun SystemBarsEffect(fullscreen: Boolean, showBars: Boolean) {
 
 @Composable
 private fun ReadingPositionEffect(
-    input: ReaderEffectsInput,
+    uiState: ReaderUiState,
     screen: ReaderScreenState,
     onScrollPercent: (Int) -> Unit,
 ) {
-    val reading = input.reading
     val currentOnScrollPercent by rememberUpdatedState(onScrollPercent)
 
-    LaunchedEffect(reading.chapter?.id, reading.isLoading) {
-        if (reading.isLoading || reading.chapter == null) return@LaunchedEffect
+    LaunchedEffect(uiState.chapter?.id, uiState.isLoading) {
+        if (uiState.isLoading || uiState.chapter == null) return@LaunchedEffect
 
         screen.swipe.reset()
         screen.scroll.scrollTo(0)
 
         // Coming from a quote, the resume position must not take the place of the passage the reader came for.
-        val target = if (input.route.highlightBlock >= 0) 0 else reading.initialPercent
+        val target = if (uiState.route.block >= 0) 0 else uiState.initialPercent
         screen.scroll.restorePercent(target)
 
         snapshotFlow { screen.percent }.collectLatest { percent ->
@@ -121,13 +114,12 @@ private fun ReadingPositionEffect(
  * chapter the notification named only, not after a swipe to another one.
  */
 @Composable
-private fun OpenCommentsEffect(input: ReaderEffectsInput, screen: ReaderScreenState) {
-    val reading = input.reading
+private fun OpenCommentsEffect(uiState: ReaderUiState, screen: ReaderScreenState) {
 
-    LaunchedEffect(reading.chapter?.id, reading.isLoading) {
-        val namedChapterShown = !reading.isLoading && reading.chapter?.id == input.route.chapterId
+    LaunchedEffect(uiState.chapter?.id, uiState.isLoading) {
+        val namedChapterShown = !uiState.isLoading && uiState.chapter?.id == uiState.route.chapterId
 
-        if (!input.route.openComments || !namedChapterShown) return@LaunchedEffect
+        if (!uiState.route.openComments || !namedChapterShown) return@LaunchedEffect
 
         val max = screen.scroll.awaitMeasuredMax(LAYOUT_TIMEOUT_MILLIS) ?: return@LaunchedEffect
         screen.scroll.animateScrollTo(max)
@@ -140,12 +132,11 @@ private fun OpenCommentsEffect(input: ReaderEffectsInput, screen: ReaderScreenSt
  * position is known after the first layout.
  */
 @Composable
-private fun HighlightPassageEffect(input: ReaderEffectsInput, screen: ReaderScreenState) {
-    val reading = input.reading
-    val block = input.route.highlightBlock
+private fun HighlightPassageEffect(uiState: ReaderUiState, screen: ReaderScreenState) {
+    val block = uiState.route.block
 
-    LaunchedEffect(reading.chapter?.id, block, reading.isLoading) {
-        if (block < 0 || reading.isLoading || reading.chapter == null) return@LaunchedEffect
+    LaunchedEffect(uiState.chapter?.id, block, uiState.isLoading) {
+        if (block < 0 || uiState.isLoading || uiState.chapter == null) return@LaunchedEffect
 
         val y = withTimeoutOrNull(LAYOUT_TIMEOUT_MILLIS) { screen.focus.awaitOffset(block) } ?: return@LaunchedEffect
         screen.scroll.animateScrollTo((y - PASSAGE_TOP_MARGIN_PX).coerceAtLeast(0))
