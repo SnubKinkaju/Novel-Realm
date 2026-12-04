@@ -1,9 +1,9 @@
-package com.novelrealm.mobile.ui.reader.chapter.page
+package com.novelrealm.mobile.feature.reader.passage.text
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ReaderBlocksTest {
+class ChapterTextFormatterTest {
 
     @Test
     fun blocksAreTheTrimmedNonBlankLinesAsOnTheServer() {

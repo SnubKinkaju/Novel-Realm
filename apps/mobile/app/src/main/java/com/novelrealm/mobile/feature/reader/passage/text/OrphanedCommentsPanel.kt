@@ -1,7 +1,5 @@
-package com.novelrealm.mobile.ui.reader.chapter.page
+package com.novelrealm.mobile.feature.reader.passage.text
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,75 +15,35 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.ui.reader.comment.discussion.ChapterCommentsSection
-
-/** The side inset the end-of-chapter buttons keep even when the text runs to the screen edge. */
-private val ButtonMinimumInset = 14.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 
 /**
- * The end of the chapter: its label, the way to the neighbouring chapters, then the discussion. The discussion comes
- * after the navigation, since "next chapter" is the action expected at the end of a reading.
+ * The passage messages of the chapter that lost their passage, counted at its end, right before the discussion: they
+ * are messages, and they can no longer sit in the text, which is precisely what they lost.
  */
 @Composable
-internal fun ColumnScope.ChapterEnd(
-    content: ChapterPageContent,
-    actions: ChapterPageActions,
+internal fun ColumnScope.OrphanedCommentsPanel(
+    chapterId: Long,
+    foreground: Color,
+    modifier: Modifier = Modifier,
+    viewModel: PassageSocialViewModel = viewModel(
+        key = passagesKey(chapterId),
+        factory = PassageSocialViewModel.factory(chapterId),
+    ),
 ) {
-    val foreground = content.display.style.foreground
-    val buttonInset = (ButtonMinimumInset - content.display.style.horizontalPadding).coerceAtLeast(0.dp)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    EndOfChapterLabel(foreground = foreground)
-    ChapterNavigation(content = content, actions = actions, inset = buttonInset)
-
-    Spacer(Modifier.height(34.dp))
-
-    // The orphaned messages sit right before the discussion: they are messages, and they can no longer sit in the
-    // text, which is precisely what they lost.
-    if (content.orphanedComments > 0) {
-        OrphanedCommentsNote(
-            count = content.orphanedComments,
-            foreground = foreground,
-            modifier = Modifier.padding(horizontal = buttonInset),
-        )
-
+    if (uiState.orphanedComments > 0) {
+        OrphanedCommentsNote(count = uiState.orphanedComments, foreground = foreground, modifier = modifier)
         Spacer(Modifier.height(18.dp))
     }
-
-    ChapterCommentsSection(
-        state = content.comments,
-        foreground = foreground,
-        actions = actions.comments,
-        modifier = Modifier.padding(horizontal = buttonInset),
-    )
-}
-
-@Composable
-private fun EndOfChapterLabel(foreground: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        DividerLine(color = foreground.copy(alpha = 0.18f), modifier = Modifier.weight(1f))
-        Text(
-            text = "FIN DU CHAPITRE",
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 1.5.sp,
-            color = foreground.copy(alpha = 0.45f),
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-
-        DividerLine(color = foreground.copy(alpha = 0.18f), modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun DividerLine(color: Color, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.height(1.dp).background(color))
 }
 
 /**

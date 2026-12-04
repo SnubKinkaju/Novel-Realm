@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.reaction
+package com.novelrealm.mobile.feature.reader.passage.text
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,8 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.passage.BlockActivityDto
-import com.novelrealm.mobile.data.remote.dto.passage.EmojiTallyDto
+import com.novelrealm.client.model.BlockActivityResponse
+import com.novelrealm.client.model.EmojiTallyResponse
 
 private const val MARK_INK_ALPHA = 0.3f
 private const val CHIP_BACKGROUND_ALPHA = 0.06f
@@ -38,8 +38,8 @@ private val CountFontSize = 10.sp
 
 /** What the mark under a paragraph shows, in the ink of the reader's theme. */
 @Immutable
-data class BlockMarkState(
-    val activity: BlockActivityDto,
+data class BlockMarkContent(
+    val activity: BlockActivityResponse,
     val foreground: Color,
     val showComments: Boolean,
     val showReactions: Boolean,
@@ -50,8 +50,8 @@ data class BlockMarkState(
  * the comment count. It sits under the paragraph rather than in the margin, which the reader can narrow to zero.
  */
 @Composable
-fun BlockMark(
-    mark: BlockMarkState,
+fun BlockMarkRow(
+    mark: BlockMarkContent,
     onCommentsClick: () -> Unit,
     onToggleReaction: (emoji: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -96,7 +96,7 @@ fun BlockMark(
 
 /** A reaction chip: the emoji and its count on a plain background, the count in bold when the reader posted it. */
 @Composable
-private fun BlockReactionChip(tally: EmojiTallyDto, mine: Boolean, foreground: Color, onClick: () -> Unit) {
+private fun BlockReactionChip(tally: EmojiTallyResponse, mine: Boolean, foreground: Color, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
