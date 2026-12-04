@@ -14,7 +14,7 @@ import { glyphFindings } from './glyphs.mjs'
 import { hardWrapFindings } from './hard-wrap.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
-const SCOPE = ['docs', 'README.md', 'apps/api/README.md', 'apps/mobile/README.md', 'tools']
+const SCOPE = ['docs', 'README.md', 'apps/api/README.md', 'apps/mobile/README.md', 'apps/web/README.md', 'apps/web/ROADMAP.md', 'tools']
 const OUT_OF_SCOPE = /^docs\/(audits|decisions)\//
 
 function git(args) {
