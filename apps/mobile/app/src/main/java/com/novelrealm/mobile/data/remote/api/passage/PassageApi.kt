@@ -1,14 +1,14 @@
-package com.novelrealm.mobile.data.remote.api
+package com.novelrealm.mobile.data.remote.api.passage
 
-import com.novelrealm.mobile.data.remote.dto.ChapterActivityDto
-import com.novelrealm.mobile.data.remote.dto.CommentReactionsDto
-import com.novelrealm.mobile.data.remote.dto.CommentVotesDto
-import com.novelrealm.mobile.data.remote.dto.CreatePassageCommentRequestDto
-import com.novelrealm.mobile.data.remote.dto.PassageCommentDto
-import com.novelrealm.mobile.data.remote.dto.PassageReactionDto
-import com.novelrealm.mobile.data.remote.dto.ReactToCommentRequestDto
-import com.novelrealm.mobile.data.remote.dto.ReactToPassageRequestDto
-import com.novelrealm.mobile.data.remote.dto.VoteRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CommentReactionsDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CommentVotesDto
+import com.novelrealm.mobile.data.remote.dto.discussion.ReactToCommentRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.VoteRequestDto
+import com.novelrealm.mobile.data.remote.dto.passage.ChapterActivityDto
+import com.novelrealm.mobile.data.remote.dto.passage.CreatePassageCommentRequestDto
+import com.novelrealm.mobile.data.remote.dto.passage.PassageCommentDto
+import com.novelrealm.mobile.data.remote.dto.passage.PassageReactionDto
+import com.novelrealm.mobile.data.remote.dto.passage.ReactToPassageRequestDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -16,15 +16,12 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
-// Réactions et commentaires sur un passage (#41, §4).
+/** The reactions and comments attached to a passage (a block) of a chapter. */
 interface PassageApi {
 
     /**
-     * L'activité de TOUS les blocs du chapitre, en un appel.
-     *
-     * Un appel par bloc serait intenable : un chapitre compte couramment cinquante
-     * paragraphes et le lecteur les fait défiler d'un geste. Les compteurs partent à
-     * l'ouverture, les fils ne sont chargés qu'à l'ouverture d'une discussion.
+     * The activity of every block of the chapter in one call: a chapter often has fifty paragraphs scrolled past in one
+     * gesture, so a call per block is out of the question. The threads themselves load only when one is opened.
      */
     @GET("api/chapters/{chapterId}/activity")
     suspend fun activity(@Path("chapterId") chapterId: Long): ChapterActivityDto
@@ -41,24 +38,20 @@ interface PassageApi {
         @Body body: CreatePassageCommentRequestDto,
     ): PassageCommentDto
 
-    /** Pose, remplace ou retire — le serveur déduit lequel d'après l'état courant. */
+    /** Adds or removes the emoji on the block: the server decides which from the current state. */
     @PUT("api/chapters/{chapterId}/passages/reactions")
     suspend fun react(
         @Path("chapterId") chapterId: Long,
         @Body body: ReactToPassageRequestDto,
     ): PassageReactionDto
 
-    /**
-     * Réaction emoji sur un MESSAGE de passage (pas sur le bloc : voir `react`).
-     * Pose OU retire — plusieurs emojis par lecteur, façon Discord.
-     */
+    /** Adds or removes the emoji on a comment of a passage, not on the block: see [react]. */
     @PUT("api/passages/comments/{annotationId}/reactions")
     suspend fun reactToComment(
         @Path("annotationId") annotationId: Long,
         @Body body: ReactToCommentRequestDto,
     ): CommentReactionsDto
 
-    /** Pouce vert (+1) ou rouge (-1), ou retrait, sur un MESSAGE de passage. */
     @PUT("api/passages/comments/{annotationId}/vote")
     suspend fun voteComment(
         @Path("annotationId") annotationId: Long,
