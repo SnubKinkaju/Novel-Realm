@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.catalog
+package com.novelrealm.mobile.feature.explore.catalog
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -22,8 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,48 +29,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.explore.editorial.NovelCardActions
-import com.novelrealm.mobile.ui.explore.filters.FilterActions
-import com.novelrealm.mobile.ui.explore.filters.FilterSheet
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
-import com.novelrealm.mobile.ui.sheet.SheetScrim
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.sheet.SheetScrim
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.feature.explore.filters.FilterSheet
+
+private const val PREVIEW_NOVELS = 6L
 
 @Composable
 fun ExploreScreen(
-    onNovelClick: (Long) -> Unit,
+    navigation: ExploreNavigation,
     modifier: Modifier = Modifier,
-    viewModel: ExploreViewModel = viewModel {
-        ExploreViewModel(ServiceLocator.novelRepository, ServiceLocator.libraryRepository)
-    },
+    viewModel: ExploreViewModel = viewModel(factory = ExploreViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    val followedNovelIds by viewModel.followedNovels.ids.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.onAction(ExploreAction.TabShown)
+        onStopOrDispose {}
+    }
+
+    ExploreContent(
+        uiState = uiState,
+        onAction = { action ->
+            when (action) {
+                is ExploreAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
+                else -> viewModel.onAction(action)
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ExploreContent(
+    uiState: ExploreUiState,
+    onAction: (ExploreAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var filtersOpen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { viewModel.followedNovels.refreshOnReturn() }
-
-    val filterActions = FilterActions(
-        onQueryChange = viewModel::onQueryChange,
-        onGenreSelect = viewModel::onGenreSelected,
-        onSortSelect = viewModel::onSortSelected,
-        onStatusSelect = viewModel::onStatusSelected,
-        onClear = viewModel::clearFilters,
-    )
-
-    val actions = ExploreActions(
-        filters = filterActions,
-        novels = NovelCardActions(onNovelClick = onNovelClick, onToggleLibrary = viewModel.followedNovels::toggle),
-        onOpenFilters = { filtersOpen = true },
-        onLoadMore = viewModel::loadNextPage,
-        onRetry = viewModel::refresh,
-    )
-
     Box(modifier = modifier.fillMaxSize()) {
-        ExploreBody(state = state, followedNovelIds = followedNovelIds, actions = actions)
+        ExploreBody(uiState = uiState, onAction = onAction, onOpenFilters = { filtersOpen = true })
         AnimatedVisibility(
             visible = filtersOpen,
             enter = fadeIn(),
@@ -89,10 +95,10 @@ fun ExploreScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             FilterSheet(
-                filters = state.filters,
-                actions = filterActions,
+                filter = uiState.filter,
+                onAction = onAction,
                 onReset = {
-                    viewModel.clearFilters()
+                    onAction(ExploreAction.ClearFilters)
                     filtersOpen = false
                 },
             )
@@ -101,28 +107,32 @@ fun ExploreScreen(
 }
 
 @Composable
-private fun ExploreBody(state: ExploreUiState, followedNovelIds: Set<Long>, actions: ExploreActions) {
-    val waitingFirstPage = state.isLoading && state.novels.isEmpty() && !state.showEditorial
-    val failedFirstPage = state.error != null && state.novels.isEmpty()
+private fun ExploreBody(uiState: ExploreUiState, onAction: (ExploreAction) -> Unit, onOpenFilters: () -> Unit) {
+    val waitingFirstPage = uiState.isLoading && uiState.novels.isEmpty() && !uiState.showEditorial
+    val failedFirstPage = uiState.error != null && uiState.novels.isEmpty()
 
     if (!waitingFirstPage && !failedFirstPage) {
-        ExploreGrid(state = state, followedNovelIds = followedNovelIds, actions = actions)
+        ExploreGrid(uiState = uiState, onAction = onAction, onOpenFilters = onOpenFilters)
 
         return
     }
 
     Column(Modifier.fillMaxSize()) {
         ExploreHeader(
-            total = state.totalResults,
+            total = uiState.totalResults,
             showTotal = false,
-            filtersActive = state.filters.isActive,
-            onOpenFilters = actions.onOpenFilters,
+            filterActive = uiState.filter.isActive,
+            onOpenFilters = onOpenFilters,
         )
 
         if (waitingFirstPage) {
             LoadingScreen()
         } else {
-            EmptyScreen(message = state.error.orEmpty(), actionLabel = "Réessayer", onAction = actions.onRetry)
+            EmptyScreen(
+                message = uiState.error.orEmpty(),
+                actionLabel = "Réessayer",
+                onAction = { onAction(ExploreAction.Retry) },
+            )
         }
     }
 }
@@ -132,7 +142,7 @@ private fun ExploreBody(state: ExploreUiState, followedNovelIds: Set<Long>, acti
 internal fun ExploreHeader(
     total: Long,
     showTotal: Boolean,
-    filtersActive: Boolean,
+    filterActive: Boolean,
     onOpenFilters: () -> Unit,
 ) {
     Row(
@@ -155,30 +165,50 @@ internal fun ExploreHeader(
                     else -> "$total romans"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (filtersActive) MaterialTheme.colorScheme.primary
+                color = if (filterActive) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        FiltersButton(filtersActive = filtersActive, onClick = onOpenFilters)
+        FiltersButton(filterActive = filterActive, onClick = onOpenFilters)
     }
 }
 
 @Composable
-private fun FiltersButton(filtersActive: Boolean, onClick: () -> Unit) {
+private fun FiltersButton(filterActive: Boolean, onClick: () -> Unit) {
     Surface(
-        color = if (filtersActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         shape = CircleShape,
         modifier = Modifier.size(42.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.clickable(onClick = onClick)) {
             Icon(
-                imageVector = if (filtersActive) Icons.Filled.FilterListOff else Icons.Filled.FilterList,
+                imageVector = if (filterActive) Icons.Filled.FilterListOff else Icons.Filled.FilterList,
                 contentDescription = "Tri et filtres",
-                tint = if (filtersActive) MaterialTheme.colorScheme.onPrimary
+                tint = if (filterActive) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ExploreContentPreview() {
+    val novels = (1L..PREVIEW_NOVELS).map {
+        NovelResponse(
+            author = "Autrice $it",
+            coverImageUrl = null,
+            createdAt = "",
+            description = "",
+            id = it,
+            status = NovelStatus.ONGOING,
+            title = "Roman $it",
+        )
+    }
+
+    NovelRealmTheme {
+        ExploreContent(uiState = ExploreUiState(novels = novels, totalResults = PREVIEW_NOVELS), onAction = {})
     }
 }
