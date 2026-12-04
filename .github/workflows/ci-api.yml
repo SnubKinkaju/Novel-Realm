@@ -1,0 +1,104 @@
+# API gates, called by ci.yml.
+#
+# - test: compiles the API and its tests and runs every test. The database tests start PostgreSQL with Testcontainers,
+#   which uses the Docker of the hosted runner. OpenApiContractGateTest is one of them: it fails when
+#   apps/api/openapi.json is not what the controllers produce (`mise api:openapi` rewrites it).
+# - breaking: lists the breaking changes of the contract against the base with oasdiff, as a warning and a sticky
+#   comment. Never fails: some changes are meant to break, and the owner plans the release of the app (decision 2 of
+#   the swarm brief).
+
+name: CI API
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: 'The commit the change is compared with'
+        type: string
+        required: true
+
+permissions: {}
+
+# `shell: bash` runs every step with `-eo pipefail`; the implicit default has no pipefail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    name: Compile, tests and the contract gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-gradle
+
+      - run: mise run api:test
+
+      - name: Keep the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-test-reports
+          path: apps/api/build/reports/tests/
+          retention-days: 7
+
+  breaking:
+    name: Breaking changes of the contract (warning)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-mise
+        with:
+          tools: github:oasdiff/oasdiff
+
+      - name: Compare the contract with the base
+        id: compare
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          status=0
+          mise run api:breaking --base "$BASE" > breaking.txt 2>&1 || status=$?
+
+          {
+            echo '<!-- novelrealm-contract -->'
+            echo '## Breaking changes of the API contract'
+            echo
+          } > body.md
+
+          if ((status == 0)); then
+            echo "oasdiff finds no breaking change in \`apps/api/openapi.json\`." >> body.md
+          else
+            echo '::warning title=API contract::oasdiff reports breaking changes; see the comment on the pull request.'
+            {
+              echo 'The installed apps that cannot be updated break on these changes: the owner decides whether they ship.'
+              echo
+              echo '```text'
+              cat breaking.txt
+              echo '```'
+            } >> body.md
+          fi
+
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: bash .github/scripts/sticky-comment.sh '<!-- novelrealm-contract -->' body.md

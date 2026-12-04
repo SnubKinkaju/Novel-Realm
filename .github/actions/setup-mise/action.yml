@@ -1,0 +1,25 @@
+# The tools of mise.toml, from the mise cache. Every job reaches the repository's commands through mise tasks, as a
+# developer does, so the versions in CI are the versions of mise.toml.
+# Local composite actions cannot check out the repository themselves: each job checks out first, then calls this.
+name: 'Set up mise'
+description: 'mise and the tools of mise.toml a job needs, cached'
+
+inputs:
+  tools:
+    description: 'The tools of mise.toml to install, separated by spaces, such as "java" or "node shellcheck"'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A task never installs what the job did not ask for: a job that needs only Node does not download a JDK.
+    - name: Keep mise tasks from installing tools
+      shell: bash
+      run: echo 'MISE_TASK_RUN_AUTO_INSTALL=false' >> "$GITHUB_ENV"
+
+    - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      with:
+        version: 2026.12.1
+        install_args: ${{ inputs.tools }}
+        # One cache per set of tools: jobs that install different sets would otherwise restore each other's.
+        cache_key_prefix: mise-v1-${{ inputs.tools }}

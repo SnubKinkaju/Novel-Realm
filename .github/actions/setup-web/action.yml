@@ -1,0 +1,22 @@
+# Node from mise.toml and the dependencies of the web site, installed from its lock file.
+# The npm download cache is keyed on package-lock.json; node_modules itself is not cached, `npm ci` rebuilds it.
+name: 'Set up the web site'
+description: 'Node from mise.toml, the npm cache and npm ci in apps/web'
+
+runs:
+  using: composite
+  steps:
+    - uses: $/.github/actions/setup-mise
+      with:
+        tools: node
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('apps/web/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-
+
+    - name: Install the dependencies
+      shell: bash
+      working-directory: apps/web
+      run: npm ci --no-audit --no-fund

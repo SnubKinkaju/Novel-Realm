@@ -1,0 +1,87 @@
+# Web gates, called by ci.yml. Three jobs in parallel, as Adaptive's ci-client.yml splits them:
+#
+# - lint: Prettier, tsc, ESLint and the tests of its local rules, ast-grep, the folder and naming checks of the change
+#   (LINT_BASE), import cycles and unused code (`mise web:lint`);
+# - test: vitest with coverage (`mise web:test`);
+# - build: the generated API types against the contract, vite build and the bundle budget (`mise web:build`).
+#
+# Playwright runs against the development stack, not here: see e2e-web.yml.
+
+name: CI Web
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: 'The commit the change is compared with'
+        type: string
+        required: true
+
+permissions: {}
+
+# `shell: bash` runs every step with `-eo pipefail`; the implicit default has no pipefail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    permissions:
+      contents: read
+    name: Format, types and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-web
+
+      - run: mise run web:format --check
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        env:
+          LINT_BASE: ${{ inputs.base }}
+        run: mise run web:lint
+
+  test:
+    permissions:
+      contents: read
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-web
+
+      - run: mise run web:test
+
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-coverage
+          path: apps/web/coverage/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  build:
+    permissions:
+      contents: read
+    name: API types, build and bundle budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-web
+
+      - run: mise run web:build

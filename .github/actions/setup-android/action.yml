@@ -1,0 +1,15 @@
+# Gradle, the JDK and the Android SDK packages the app compiles against.
+# The packages are the ones tools/tasks/_lib/android.sh installs for dev:setup, in step with compileSdk of
+# apps/mobile/app/build.gradle.kts: change the three together.
+name: 'Set up Android'
+description: 'Gradle and JDK, the Android SDK licences and the SDK packages of the app'
+
+runs:
+  using: composite
+  steps:
+    - uses: $/.github/actions/setup-gradle
+
+    - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      with:
+        packages: 'platform-tools platforms;android-36.1 build-tools;36.0.0'
+        log-accepted-android-sdk-licenses: false

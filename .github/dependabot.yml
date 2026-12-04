@@ -1,0 +1,65 @@
+# Dependabot, adapted from Adaptive's: version updates for the GitHub Actions only, grouped into one weekly pull
+# request, so that the SHA pins of the workflows stay current (Dependabot rewrites the SHA and its `# vX.Y.Z` comment).
+#
+# The application dependencies get no version-update pull request (open-pull-requests-limit: 0): Dependabot security
+# updates, turned on in the settings of the repository, open one only for a vulnerability that has a fix. The entries
+# below still declare each ecosystem, which is what those security updates read.
+#
+# Not covered by Dependabot: the tools of mise.toml (Java, Node, oasdiff, ShellCheck, shfmt, bats, jactionlint, zizmor),
+# which `mise outdated` lists, and the base images of the Dockerfiles, bumped when a scan or a release asks for it.
+#
+# Commit messages: Dependabot writes a body ("Bumps ... from ... to ..."), which the P3 per-commit check refuses. The
+# Commits job of ci.yml skips the commits of dependabot[bot]; merge these pull requests with squash, whose message is
+# the one-line title.
+version: 2
+updates:
+  - package-ecosystem: 'github-actions'
+    directories:
+      - '/'
+      - '/.github/actions/*'
+    schedule:
+      interval: 'weekly'
+    groups:
+      actions:
+        patterns:
+          - '*'
+    open-pull-requests-limit: 5
+    # A release gets a week to be withdrawn or patched before the pins move to it; security updates do not wait.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'ci'
+
+  - package-ecosystem: 'gradle'
+    directories:
+      - '/apps/api'
+      - '/apps/mobile'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: 'npm'
+    directory: '/apps/web'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: 'docker'
+    directories:
+      - '/apps/api'
+      - '/apps/web'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'

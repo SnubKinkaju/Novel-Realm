@@ -1,0 +1,81 @@
+# Playwright end-to-end tests of the web site against the development stack, started the way a developer starts it.
+#
+# Run by hand (workflow_dispatch) until apps/web/__tests__/e2e/ holds specs; then the owner may add a nightly schedule.
+# Adaptive does not run its browser end-to-end tests on pull requests either: they need a whole stack and minutes of
+# boot. The stack gets a throwaway .env: a random JWT secret, and a Google client that only has to exist for the API to
+# start (no test signs in with Google).
+
+name: E2E Web
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: e2e-web-${{ github.ref }}
+  cancel-in-progress: true
+
+# `shell: bash` runs every step with `-eo pipefail`; the implicit default has no pipefail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  e2e:
+    name: Playwright against the development stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-web
+
+      - name: Write a throwaway .env
+        run: |
+          secret=$(openssl rand -base64 48 | tr -d '\n/+=')
+
+          sed \
+            -e "s|^JWT_SECRET=.*|JWT_SECRET=${secret}|" \
+            -e 's|^GOOGLE_CLIENT_ID=.*|GOOGLE_CLIENT_ID=ci-placeholder|' \
+            -e 's|^GOOGLE_CLIENT_SECRET=.*|GOOGLE_CLIENT_SECRET=ci-placeholder|' \
+            .env.example > .env
+
+      - run: mise run stack:up
+
+      - run: mise run stack:wait
+
+      # A fresh database has no novel: ingestion fills a developer's catalogue, and it does not run here. The specs read
+      # the novel and chapters this file inserts; psql runs in the stack's own PostgreSQL container.
+      - name: Seed the catalogue the specs read
+        run: |
+          docker exec -i novelrealm-postgres psql -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 \
+            < apps/web/__tests__/e2e/fixtures/catalogue.sql
+
+      - name: Install Chromium
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - run: mise run web:e2e
+
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+
+      - name: Logs of the stack
+        if: failure()
+        run: mise run stack:logs --no-follow
+
+      - name: Stop the stack
+        if: always()
+        run: mise run stack:down

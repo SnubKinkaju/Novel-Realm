@@ -1,0 +1,22 @@
+# Code owners: GitHub asks these people for a review when a pull request touches the paths below.
+# OWNER_LOGIN is a placeholder: replace it with the GitHub login (with its at sign) of the owner of the oversight.
+# Adaptive has no CODEOWNERS. Here it marks the oversight files the agents never edit, so that a pull request touching
+# them asks for the owner's review even when someone else merges. With "Require review from Code Owners" in the branch
+# protection, a sole maintainer cannot approve their own pull request: leave that setting off in that case.
+
+# The rules agents work under.
+/.weaver/                       OWNER_LOGIN
+/tools/weaver/                  OWNER_LOGIN
+/tools/ci/                      OWNER_LOGIN
+/.gitattributes                 OWNER_LOGIN
+/apps/mobile/config/detekt/     OWNER_LOGIN
+/AGENTS.md                      OWNER_LOGIN
+
+# The checks of the scripts and the workflows that run every check.
+/.shellcheckrc                  OWNER_LOGIN
+/.editorconfig                  OWNER_LOGIN
+/.github/                       OWNER_LOGIN
+
+# What was already applied to the databases in service.
+/db/init/                       OWNER_LOGIN
+/db/migrations/                 OWNER_LOGIN

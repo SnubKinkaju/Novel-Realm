@@ -1,0 +1,315 @@
+# CI orchestrator: finds what a change touches, then runs the gates of each part of the repository.
+#
+# Adapted from the ci.yml of Adaptive: one reusable workflow per application (ci-api, ci-mobile, ci-web, ci-images),
+# gated by dorny/paths-filter, plus the repository-wide jobs (diff linters, shell, per-commit report, tooling tests).
+# Two differences from Adaptive, on purpose:
+#   - No auto-format commit. A formatting gap fails the job and `mise web:format` / `mise format:shell` fix it locally:
+#     a bot commit would need a personal token, and the per-commit checks would then read a commit nobody wrote.
+#   - It also runs on push to main. Caches written from a pull request are scoped to it; only runs on the default
+#     branch write the Gradle, npm and mise caches every later pull request reads.
+# The `result` job is the one required status check: it passes when every gate passed or was skipped.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Every job grants what it needs; nothing is granted by default.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# `shell: bash` runs every step with `-eo pipefail`; the implicit default has no pipefail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: Detect changed parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      web: ${{ steps.filter.outputs.web }}
+      images: ${{ steps.filter.outputs.images }}
+      shell: ${{ steps.filter.outputs.shell }}
+      tooling: ${{ steps.filter.outputs.tooling }}
+      shared: ${{ steps.filter.outputs.shared }}
+      base: ${{ steps.range.outputs.base }}
+      head: ${{ steps.range.outputs.head }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The range every diff check reads. On a pull request, the checkout is the merge commit and its first parent is
+      # the base: the diff is exactly what merging adds. On a push, the commit before the push.
+      - name: Resolve the range of the change
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            base=$PR_BASE
+          else
+            base=$PUSH_BEFORE
+          fi
+
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+          echo "head=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
+
+      # An empty token makes paths-filter compare through git: the API listing stops at 3,000 files.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          token: ''
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'db/**'
+              - '.github/actions/setup-gradle/**'
+              - '.github/workflows/ci-api.yml'
+            mobile:
+              - 'apps/mobile/**'
+              # The app generates its Retrofit client from the contract at build time.
+              - 'apps/api/openapi.json'
+              - 'tools/tasks/_lib/android.sh'
+              - '.github/actions/setup-gradle/**'
+              - '.github/actions/setup-android/**'
+              - '.github/workflows/ci-mobile.yml'
+            web:
+              - 'apps/web/**'
+              # The committed TypeScript types are checked against the contract.
+              - 'apps/api/openapi.json'
+              - 'tools/ci/linters/web/**'
+              - '.github/actions/setup-web/**'
+              - '.github/workflows/ci-web.yml'
+            images:
+              - 'apps/api/Dockerfile'
+              - 'apps/api/build.gradle'
+              - 'apps/api/settings.gradle'
+              - 'apps/api/gradle/**'
+              - 'apps/web/Dockerfile'
+              - 'apps/web/nginx.conf'
+              - 'apps/web/package.json'
+              - 'apps/web/package-lock.json'
+              - 'docker-compose.yml'
+              - '.github/workflows/ci-images.yml'
+            shell:
+              - '**/*.sh'
+              - '**/*.bats'
+              - 'tools/tasks/**'
+              - 'tools/ci/commits/git-hooks/**'
+              - 'tools/ci/linters/shell/**'
+              - '.shellcheckrc'
+              - '.editorconfig'
+              # jactionlint runs ShellCheck on the `run:` blocks of the workflows.
+              - '.github/**'
+            tooling:
+              - 'tools/**'
+              - '.weaver/**'
+            shared:
+              - 'mise.toml'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/setup-mise/**'
+
+  api:
+    name: API
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.shared == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: $/.github/workflows/ci-api.yml
+    with:
+      base: ${{ needs.changes.outputs.base }}
+
+  mobile:
+    name: Mobile
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || needs.changes.outputs.shared == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci-mobile.yml
+
+  web:
+    name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.shared == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci-web.yml
+    with:
+      base: ${{ needs.changes.outputs.base }}
+
+  images:
+    name: Images
+    needs: changes
+    if: needs.changes.outputs.images == 'true' || needs.changes.outputs.shared == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci-images.yml
+
+  # The diff checks Weaver runs at the end of a task, on the range of the change: naming, folders, comments, English,
+  # test counts and assertions of the Kotlin and Java, the guides, and the web checks once they exist. The task reads
+  # their commands from .weaver/project/checks.json and runs those whose `when` the change touches.
+  linters:
+    name: Diff linters
+    needs: changes
+    if: needs.changes.outputs.base != '' && needs.changes.outputs.base != '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-mise
+        with:
+          tools: node shellcheck shfmt jactionlint zizmor
+
+      # The web diff checks parse TypeScript with the compiler of apps/web.
+      - uses: $/.github/actions/setup-web
+        if: needs.changes.outputs.web == 'true'
+
+      - name: Run the diff checks of the change
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          HEAD: ${{ needs.changes.outputs.head }}
+        run: mise run tools:lint --base "$BASE" --head "$HEAD"
+
+  shell:
+    name: Shell
+    needs: changes
+    if: needs.changes.outputs.shell == 'true' || needs.changes.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-mise
+        with:
+          tools: node shellcheck shfmt jactionlint zizmor
+
+      - name: Lint the shell scripts of the change
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          HEAD: ${{ needs.changes.outputs.head }}
+        run: mise run lint:shell --base "$BASE" --head "$HEAD"
+
+      - name: Lint the workflows
+        if: ${{ !cancelled() }}
+        run: mise run lint:workflows
+
+  # The commit checks, the guide checks, the end-of-task checks and the task tests are code of this repository: this
+  # job runs their own tests.
+  tooling:
+    name: Tooling
+    needs: changes
+    if: needs.changes.outputs.tooling == 'true' || needs.changes.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-mise
+        with:
+          tools: node shellcheck shfmt bats
+
+      - uses: $/.github/actions/setup-web
+        if: needs.changes.outputs.web == 'true'
+
+      - run: mise run tools:test
+
+  # The per-commit checks over every commit of the pull request. Never fails: a commit is the owner's act, and the
+  # review of the pull request decides. The report goes to the job summary and to one sticky comment.
+  commits:
+    name: Commits
+    needs: changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-mise
+        with:
+          tools: node
+
+      # pr-commits.sh is the owner's to install (docs/CI.md): until then the report is skipped rather than failed.
+      - name: Check every commit of the pull request
+        id: report
+        if: hashFiles('tools/ci/commits/pr-commits.sh') != ''
+        run: |
+          {
+            echo '<!-- novelrealm-commits -->'
+            echo
+          } > body.md
+
+          GITHUB_STEP_SUMMARY=body.md mise run tools:commits --base "$BASE" --head "$HEAD"
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+
+      # A fork's token cannot write to the pull request: the job summary keeps the report then.
+      - name: Comment on the pull request
+        if: >-
+          always() && steps.report.outcome != 'skipped'
+          && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: bash .github/scripts/sticky-comment.sh '<!-- novelrealm-commits -->' body.md
+
+  # The one status check to require in the branch protection of main: the gates above are skipped when their part
+  # did not change, and a skipped required check would never report.
+  result:
+    name: CI result
+    needs: [changes, api, mobile, web, images, linters, shell, tooling, commits]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Fail when a gate failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Gate results: ${RESULTS}"
+
+          if [[ " ${RESULTS} " == *" failure "* || " ${RESULTS} " == *" cancelled "* ]]; then
+            exit 1
+          fi

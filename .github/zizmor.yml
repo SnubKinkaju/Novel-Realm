@@ -1,0 +1,9 @@
+# zizmor configuration: https://docs.zizmor.sh/configuration/
+# Every action, first-party ones included, is pinned to a full commit SHA with its version in a comment, which
+# Dependabot keeps current (dependabot.yml). Adaptive allowed tag pins while its pin sweep was pending; this repository
+# starts pinned.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        '*': hash-pin
