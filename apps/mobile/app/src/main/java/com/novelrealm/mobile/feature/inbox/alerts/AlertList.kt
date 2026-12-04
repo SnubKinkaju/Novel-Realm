@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.inbox
+package com.novelrealm.mobile.feature.inbox.alerts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,10 +28,23 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.discussion.NotificationDto
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
-import com.novelrealm.mobile.ui.date.relativeTimeLabel
-import com.novelrealm.mobile.ui.notifications.NotificationsUiState
+import com.novelrealm.client.model.NotificationResponse
+import com.novelrealm.client.model.NotificationType
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
+import com.novelrealm.mobile.feature.inbox.feed.EmptyFeedText
+import com.novelrealm.mobile.feature.inbox.feed.FeedHeader
+import com.novelrealm.mobile.feature.inbox.feed.FeedList
+import com.novelrealm.mobile.feature.inbox.feed.FeedPage
+import com.novelrealm.mobile.feature.inbox.feed.FeedSpec
+import com.novelrealm.mobile.feature.inbox.feed.FilterPill
+import com.novelrealm.mobile.feature.inbox.feed.HeaderAction
+import com.novelrealm.mobile.feature.inbox.feed.InboxCard
+import com.novelrealm.mobile.feature.inbox.feed.MetaLine
+import com.novelrealm.mobile.feature.inbox.feed.QuoteRail
+import com.novelrealm.mobile.feature.inbox.feed.metaText
+import com.novelrealm.mobile.feature.inbox.overview.InboxAction
+import com.novelrealm.mobile.feature.inbox.overview.InboxUiState
 
 private const val UNKNOWN_ACTOR = "Quelqu'un"
 private const val UNKNOWN_INITIAL = "?"
@@ -55,14 +68,6 @@ private val NothingYetText = EmptyFeedText(
     subtitle = "Les réponses à tes commentaires et les mentions de ton pseudo arriveront ici.",
 )
 
-internal data class AlertsActions(
-    val onShowUnreadOnly: (Boolean) -> Unit,
-    val onMarkAllRead: () -> Unit,
-    val onRetry: () -> Unit,
-    val onLoadMore: () -> Unit,
-    val onOpen: (NotificationDto) -> Unit,
-)
-
 /** The verb is in the present, "te mentionne", which agrees with everyone where the past would choose a gender. */
 private enum class AlertKind(val verb: String, val icon: ImageVector) {
     MENTION(" te mentionne", Icons.Filled.AlternateEmail),
@@ -71,7 +76,11 @@ private enum class AlertKind(val verb: String, val icon: ImageVector) {
     ;
 
     companion object {
-        fun of(type: String): AlertKind = entries.firstOrNull { it.name == type } ?: REPLY
+        fun of(type: NotificationType): AlertKind = when (type) {
+            NotificationType.MENTION -> MENTION
+            NotificationType.NEW_CHAPTER -> NEW_CHAPTER
+            NotificationType.COMMENT_REPLY -> REPLY
+        }
     }
 }
 
@@ -81,48 +90,55 @@ private enum class AlertKind(val verb: String, val icon: ImageVector) {
  * where (novel · chapter · when), in that order.
  */
 @Composable
-internal fun InboxAlerts(
-    state: NotificationsUiState,
-    actions: AlertsActions,
+internal fun AlertList(
+    uiState: InboxUiState,
+    onAction: (InboxAction) -> Unit,
     listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        InboxToolbar(
+        FeedHeader(
             start = {
-                FilterPill(label = "Toutes", selected = !state.unreadOnly) { actions.onShowUnreadOnly(false) }
+                FilterPill(label = "Toutes", selected = !uiState.unreadOnly) {
+                    onAction(InboxAction.ShowUnreadOnly(false))
+                }
+
                 Spacer(Modifier.width(8.dp))
-                FilterPill(label = "Non lues", selected = state.unreadOnly) { actions.onShowUnreadOnly(true) }
+                FilterPill(label = "Non lues", selected = uiState.unreadOnly) {
+                    onAction(InboxAction.ShowUnreadOnly(true))
+                }
             },
             end = {
-                if (state.unreadCount > 0) ToolbarAction(label = "Tout lire", onClick = actions.onMarkAllRead)
+                if (uiState.unreadCount > 0) {
+                    HeaderAction(label = "Tout lire", onClick = { onAction(InboxAction.MarkAllRead) })
+                }
             },
         )
 
-        InboxFeed(
+        FeedList(
             page = FeedPage(
-                items = state.notifications,
-                isLoading = state.isLoading,
-                error = state.error,
-                isLoadingMore = state.isLoadingMore,
-                endReached = state.endReached,
+                items = uiState.notifications,
+                isLoading = uiState.isLoading,
+                error = uiState.error,
+                isLoadingMore = uiState.isLoadingMore,
+                endReached = uiState.endReached,
             ),
             spec = FeedSpec(
                 key = { it.id },
                 dateOf = { it.createdAt },
-                empty = if (state.unreadOnly) AllReadText else NothingYetText,
-                onRetry = actions.onRetry,
-                onLoadMore = actions.onLoadMore,
+                empty = if (uiState.unreadOnly) AllReadText else NothingYetText,
+                onRetry = { onAction(InboxAction.Retry) },
+                onLoadMore = { onAction(InboxAction.LoadMore) },
             ),
             listState = listState,
         ) { notification ->
-            AlertCard(notification = notification, onClick = { actions.onOpen(notification) })
+            AlertCard(notification = notification, onClick = { onAction(InboxAction.OpenNotification(notification)) })
         }
     }
 }
 
 @Composable
-private fun AlertCard(notification: NotificationDto, onClick: () -> Unit) {
+private fun AlertCard(notification: NotificationResponse, onClick: () -> Unit) {
     InboxCard(onClick = onClick, highlighted = !notification.read) {
         Row {
             ActorBadge(notification = notification)
@@ -138,7 +154,7 @@ private fun AlertCard(notification: NotificationDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AlertText(notification: NotificationDto, modifier: Modifier = Modifier) {
+private fun AlertText(notification: NotificationResponse, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Headline(notification = notification)
 
@@ -173,7 +189,7 @@ private fun UnreadDot() {
 }
 
 @Composable
-private fun Headline(notification: NotificationDto) {
+private fun Headline(notification: NotificationResponse) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = notification.actorPseudo?.takeIf { it.isNotBlank() } ?: UNKNOWN_ACTOR,
@@ -191,7 +207,7 @@ private fun Headline(notification: NotificationDto) {
 }
 
 @Composable
-private fun ActorBadge(notification: NotificationDto) {
+private fun ActorBadge(notification: NotificationResponse) {
     Box {
         ActorAvatar(avatarUrl = notification.actorAvatarUrl, pseudo = notification.actorPseudo)
         KindStamp(kind = AlertKind.of(notification.type), modifier = Modifier.align(Alignment.BottomEnd))

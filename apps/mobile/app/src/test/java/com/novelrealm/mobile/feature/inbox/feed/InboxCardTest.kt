@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.inbox
+package com.novelrealm.mobile.feature.inbox.feed
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.inbox
+package com.novelrealm.mobile.feature.inbox.feed
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

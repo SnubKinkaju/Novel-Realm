@@ -1,12 +1,9 @@
-package com.novelrealm.mobile.ui.inbox
+package com.novelrealm.mobile.feature.inbox.feed
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,18 +27,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.ui.date.relativeDayLabel
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.ui.date.relativeDayLabel
 
 private const val RETRY_LABEL = "Réessayer"
 private const val DAY_HEADER_ALPHA = 0.65f
 private const val EMPTY_ICON_ALPHA = 0.28f
 private const val EMPTY_TITLE_ALPHA = 0.8f
-private const val SELECTED_PILL_ALPHA = 0.14f
-private const val PILL_ALPHA = 0.5f
 
-private val ToolbarHeight = 36.dp
 private val EmptyIconSize = 52.dp
 private val LoadMoreSpinnerSize = 20.dp
 
@@ -66,7 +60,7 @@ internal data class FeedSpec<T>(
 )
 
 @Composable
-internal fun <T> InboxFeed(
+internal fun <T> FeedList(
     page: FeedPage<T>,
     spec: FeedSpec<T>,
     listState: LazyListState,
@@ -75,7 +69,7 @@ internal fun <T> InboxFeed(
     when {
         page.isLoading -> LoadingScreen()
         page.error != null -> EmptyScreen(message = page.error, actionLabel = RETRY_LABEL, onAction = spec.onRetry)
-        page.items.isEmpty() -> InboxEmpty(text = spec.empty)
+        page.items.isEmpty() -> EmptyFeed(text = spec.empty)
         else -> LazyColumn(
             state = listState,
             contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 28.dp),
@@ -152,7 +146,7 @@ private fun LazyListScope.loadMoreItem(isLoading: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun InboxEmpty(text: EmptyFeedText) {
+private fun EmptyFeed(text: EmptyFeedText) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -183,59 +177,4 @@ private fun InboxEmpty(text: EmptyFeedText) {
             textAlign = TextAlign.Center,
         )
     }
-}
-
-@Composable
-internal fun InboxToolbar(
-    start: @Composable RowScope.() -> Unit,
-    modifier: Modifier = Modifier,
-    end: @Composable RowScope.() -> Unit = {},
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenPadding)
-            .height(ToolbarHeight),
-    ) {
-        start()
-        Spacer(Modifier.weight(1f))
-        end()
-    }
-}
-
-@Composable
-internal fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(PILL_PERCENT))
-            .background(
-                if (selected) {
-                    accent.copy(alpha = SELECTED_PILL_ALPHA)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = PILL_ALPHA)
-                },
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 6.dp),
-    )
-}
-
-@Composable
-internal fun ToolbarAction(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    )
 }
