@@ -1,0 +1,170 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/rules.schema.json",
+  "external-data-parsed": {
+    "statement": "External data is decoded into the kotlinx.serialization DTOs of `data/remote/dto`, never forced into a type. A new non-null assertion `!!` or unchecked cast `as` is reported when it hides a type error or forces external data into a type: API responses, stored preferences, navigation arguments, intents.",
+    "scope": [
+      "apps/mobile/**"
+    ],
+    "candidates": "mobile-assertions"
+  },
+  "folders-name-a-subject": {
+    "statement": "A package names a subject, such as `reader/` or `library/`, never a share of a count (`part1/`) nor a kind of thing. Code moves up to a subject-named package under `ui/` (`ui/banner/`, `ui/paging/`) or to `data/` when a second screen or the shell needs it, and not before.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "no-server-state-copies": {
+    "statement": "Server results live in the state the ViewModel exposes from its repository: a composable does not copy them into `remember`ed state to recreate a cache.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "no-in-place-mutation": {
+    "statement": "Data is not mutated in place: an update builds a new value (`copy`, `MutableStateFlow.update`), and state is exposed as read-only types (`StateFlow`, `List`), never as `MutableStateFlow` or `MutableList`.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "one-level-of-abstraction": {
+    "statement": "Each function stays at one level of abstraction.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  },
+  "blank-lines-separate-ideas": {
+    "statement": "Blank lines separate ideas. The tools see where the blank lines are, not where one idea ends: five unrelated declarations pass them as well as five related ones.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  },
+  "named-constants": {
+    "statement": "A number or string that carries meaning gets a named constant.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  },
+  "names-reveal-intent": {
+    "statement": "Names reveal intent: a reader understands what a function does without reading its body. Names are full words (`resolveEnvironment`, not `resEnv`), and vague ones (`info`, `manager`, `tmp`, `obj`, `stuff`, `thing`) are banned.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  },
+  "size-and-complexity": {
+    "statement": "A function has at most 50 lines and 15 statements, a file at most 300 lines, nesting is at most 3 deep, a function takes at most 4 parameters (beyond that, a data class), and cognitive complexity stays at most 12. A composable is exempt from the line limit, its layout not being logic, and keeps the others. In the app, detekt enforces the lines, the nesting, the parameters and the complexity (the check mobile-detekt): the reviewer reports what it leaves, the 15 statements and the 300 lines of a file there, and every limit in the API.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  },
+  "comments-explain-difficulty": {
+    "statement": "A new comment stays only if it explains a real difficulty or a special case. One that restates the code, narrates the change, or should have been a better name is reported: the code is rewritten so that it needs none, or the reason moves to a decision record under `docs/decisions/`. A `TODO`, `FIXME` or commented-out code is reported too: deferred work becomes a flag. Tool directives are not comments.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ],
+    "candidates": "jvm-comments"
+  },
+  "effects-only-synchronize": {
+    "statement": "`LaunchedEffect`, `DisposableEffect` and `SideEffect` only synchronize with something outside composition. They never derive state, which `remember`, `derivedStateOf` or the ViewModel compute, nor handle a user event, which its callback handles.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "state-hoisted-to-screens": {
+    "statement": "A screen takes its state and its events from its ViewModel and passes plain values and callbacks down: a ViewModel, a repository or the session never reaches a composable below the screen.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "permissions-computed-in-owner": {
+    "statement": "What the user may do (owner of a comment, admin, signed in) is computed in the owning screen or its ViewModel and passed down to leaf composables as booleans.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "tests-check-behaviour": {
+    "statement": "A test checks meaningful behaviour, not a one-line wrapper. Permissions and session come from what the code under test actually consumes.",
+    "scope": [
+      "apps/mobile/**"
+    ]
+  },
+  "one-intent-per-change": "A change has one intent and does not refactor unrelated code: an unrelated rename or refactor is reported.",
+  "docs-in-english": {
+    "statement": "Repository documentation, issues and pull requests are written in English.",
+    "scope": [
+      "**/*.md",
+      "docs/**"
+    ]
+  },
+  "no-defect": {
+    "statement": "The change has no defect you are confident about that no other rule covers: a wrong result, a broken behaviour, a security or permission hole.",
+    "evidence": true
+  },
+  "backend-modules-and-libraries": {
+    "statement": "A modular monolith in the Spring Modulith style: each business capability is a module under `com.novelrealm.module`, and cross-cutting technical code (HTTP errors and paging, CORS, security and JWT, file storage, mail) is a library under `com.novelrealm.platform`, each declared by `@ApplicationModule` in its `package-info.java`. A library never imports a module, and business rules such as sign-in or the admin allow-list stay in their module. Modules form a DAG and reach each other only through the public contract of the callee (facade service, records, events, IDs) or through application events published by the module that owns the fact: a module that is one flat package exposes that package, and a module split into sub-features exposes only the sub-feature packages it declares with `@NamedInterface` in their `package-info.java`, its root holding nothing but its own `package-info.java`. Entities and repositories never leave their module: another module refers to them by ID. One module writes each table.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-profile-fits": {
+    "statement": "Proportionate modules: flat feature packages where the controller, service, Spring Data repository, entity, request and response records and exceptions of one subject live together, named by suffix (`ReviewController`, `ReviewService`, `Review`, `ReviewResponse`). A module that outgrows one package splits into sub-features (`discussion.reaction`), never into layers. No interface with a single implementation, no mapper class where a static factory on the record suffices (`ReviewResponse.from(review)`), no domain model beside the entities; a port appears only where a second implementation needs it, as the source adapter of ingestion does. One `@Transactional` service method covers a request and its synchronous effects.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-sql-reviewed": {
+    "statement": "The schema is owned by SQL (`db/init/`, `db/migrations/`), never by Hibernate: `ddl-auto` stays `none` and `open-in-view` `false`. Entities map the existing tables exactly. A query that is not a derived Spring Data method is a named `@Query` on its repository, JPQL or native, with bound parameters only, never built by concatenation. A read that loads a collection uses a fetch join, an `@EntityGraph` or a batch query, so that an endpoint does not run one query per row.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-responsibilities": {
+    "statement": "Cohesive roles: a controller maps HTTP to one service call and back and never reaches a repository; a service holds the rules and the transaction; dependencies come through constructors into final fields, never through `@Autowired` or `@Value` fields; entities never cross the controller boundary, whose requests and responses are records. Types and members are package-private by default: public only what another module calls, or what Spring or Jackson needs.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-contracts-reviewed": {
+    "statement": "Useful current comments and public contracts, without internal history in published text. Flag only contradictions, missing contracts or ambiguity with a concrete consequence; preserve useful constraints, examples and external bug explanations. Endpoint paths, JSON fields, error bodies and status codes are the contract of the clients: a refactor keeps them, and their names say what they are, not how they came to be.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-typing-reviewed": {
+    "statement": "Strict types: requests, responses and events are records, closed vocabularies are enums matched exhaustively by switch expressions, absence is explicit (`Optional` for a result that may be missing, validation annotations on requests), and there is no raw type or unchecked cast. A new `@SuppressWarnings` needs the owner's decision.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-tests-check-behaviour": {
+    "statement": "Tests per subject, in the package of the class they test and named after it (`FooTest`), or `*GateTest` for a cross-cutting one: `@WebMvcTest` with `MockMvcTester` per controller for the HTTP contract (status, JSON, authentication); `@DataJpaTest` on the shared PostgreSQL container for every query that is not derived; plain JUnit, with Mockito only where a collaborator is needed, for the rules of a service; `@ApplicationModuleTest` where the wiring or the events of a module matter. Assertions check behaviour, not only the calls a mock received; a fix adds a regression test.",
+    "scope": [
+      "apps/api/**"
+    ]
+  },
+  "backend-sql-semantics": {
+    "statement": "Time is stored and compared in UTC (`Instant`, `timestamptz`). A migration under `db/migrations/` is new and dated, and never edited once applied; `db/init/` and the migrations describe the same schema (`mise db:check-schema`). Schema changes, and changes to applied migrations, belong to the owner.",
+    "scope": [
+      "apps/api/**",
+      "db/**"
+    ]
+  },
+  "files-name-their-role": {
+    "statement": "A file name says what the file is with a role word after its subject: in the API one suffix of the closed list (`Controller`, `Service`, `Repository`, `Entity`, `Id`, `Request`, `Response`, `Projection`, `Event`, `Listener`, `Exception`, `ExceptionHandler`, `Config`, `Properties`, `Filter`, `Validator`, `Client`, `Port`, `Adapter`, `Job`, `Scheduler`, `Status`, `Kind`, `Type`, `Role`, `Sort`); in the app `...Screen`, `...ViewModel`, `...Repository`, `...Api`, `...Dto(s)`, `...Sheet`, `...Dialog`, `...Card`, `...Bar`, `...Row`, `...Item`, `...State`, `...Store`, `...Theme` or a similar role word; never a vague one (`Helper`, `Utils`, `Manager`, `Data`, `Info`).",
+    "scope": [
+      "apps/api/**",
+      "apps/mobile/**"
+    ]
+  },
+  "code-in-english": {
+    "statement": "The codebase is in English: identifiers, comments, logs, test names and messages that only reach logs or developers. Text a user sees (the app's UI copy and the API error messages the app displays) is product copy and keeps its language.",
+    "scope": [
+      "apps/mobile/**",
+      "apps/api/**"
+    ]
+  }
+}

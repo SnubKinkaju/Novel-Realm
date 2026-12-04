@@ -1,0 +1,435 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/checks.schema.json",
+  "mobile-gradle": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/gradle.mjs",
+      "--rule",
+      "mobile-gradle-passes",
+      "--missing",
+      "mobile-toolchain-flagged",
+      "--android",
+      "--",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug"
+    ],
+    "cwd": "apps/mobile",
+    "when": [
+      "apps/mobile/**/*.kt",
+      "apps/mobile/**/*.kts",
+      "apps/mobile/gradle/**",
+      "apps/mobile/gradle.properties",
+      "apps/mobile/app/src/**/res/**",
+      "apps/mobile/app/src/**/AndroidManifest.xml",
+      "apps/mobile/app/proguard-rules.pro"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 1500,
+    "rules": {
+      "mobile-gradle-passes": "The app compiles, its unit tests pass (`:app:testDebugUnitTest`) and Android Lint reports no error the change added (`:app:lintDebug`), accessibility included.",
+      "mobile-toolchain-flagged": {
+        "statement": "When this machine has no JDK or no Android SDK, or one Gradle cannot build with (its licences not accepted, say), the app was not built: the owner is told that it was not checked.",
+        "level": "human"
+      }
+    }
+  },
+  "mobile-detekt": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/gradle.mjs",
+      "--rule",
+      "mobile-detekt-passes",
+      "--missing",
+      "mobile-detekt-toolchain-flagged",
+      "--",
+      ":app:detekt"
+    ],
+    "cwd": "apps/mobile",
+    "when": [
+      "apps/mobile/**/*.kt",
+      "apps/mobile/**/*.kts",
+      "apps/mobile/gradle/libs.versions.toml",
+      "apps/mobile/config/detekt/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 600,
+    "rules": {
+      "mobile-detekt-passes": "detekt reports nothing the change added on the Kotlin of the app (`:app:detekt`): the limits of size-and-complexity (a function of at most 50 lines, nesting at most 3 deep, at most 4 parameters, cognitive complexity at most 12), named constants instead of magic numbers, the naming of Kotlin, and the rules of Jetpack Compose. The debt that came before is in `config/detekt/baseline.xml`.",
+      "mobile-detekt-toolchain-flagged": {
+        "statement": "When this machine has no JDK, detekt did not run: the owner is told that the Kotlin of the app was not linted.",
+        "level": "human"
+      }
+    }
+  },
+  "api-gradle": {
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/gradle.mjs",
+      "--rule",
+      "api-compiles",
+      "--missing",
+      "api-toolchain-flagged",
+      "--",
+      "compileJava",
+      "compileTestJava"
+    ],
+    "cwd": "apps/api",
+    "when": [
+      "apps/api/src/**",
+      "apps/api/build.gradle",
+      "apps/api/settings.gradle",
+      "apps/api/gradle/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 900,
+    "rules": {
+      "api-compiles": "The API and its tests compile: `compileJava` and `compileTestJava` pass.",
+      "api-toolchain-flagged": {
+        "statement": "When this machine has no JDK, the API was not built: the owner is told that it was not checked.",
+        "level": "human"
+      }
+    }
+  },
+  "mobile-folders": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/as-unit.mjs",
+      "--created",
+      "--",
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A11=closed-layer-list",
+      "A12=layers-hold-what-they-name",
+      "A14=six-files-per-folder",
+      "A15=files-or-folders-not-both",
+      "N7=no-bucket-folder",
+      "--",
+      "node",
+      "../../tools/ci/linters/jvm/check-folders.mjs",
+      "--root-package",
+      "com/novelrealm/mobile",
+      "--layers",
+      "data,di,ui",
+      "--entries",
+      "MainActivity.kt,NovelRealmApp.kt",
+      "--forbid",
+      "ui:retrofit2,okhttp3,com.novelrealm.mobile.data.remote.api",
+      "--forbid",
+      "data:androidx.compose,com.novelrealm.mobile.ui"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A11=closed-layer-list",
+      "A12=layers-hold-what-they-name",
+      "A14=six-files-per-folder",
+      "A15=files-or-folders-not-both",
+      "N7=no-bucket-folder",
+      "--",
+      "node",
+      "../../tools/ci/linters/jvm/check-folders.mjs",
+      "--root-package",
+      "com/novelrealm/mobile",
+      "--layers",
+      "data,di,ui",
+      "--entries",
+      "MainActivity.kt,NovelRealmApp.kt",
+      "--forbid",
+      "ui:retrofit2,okhttp3,com.novelrealm.mobile.data.remote.api",
+      "--forbid",
+      "data:androidx.compose,com.novelrealm.mobile.ui"
+    ],
+    "cwd": "apps/mobile",
+    "when": [
+      "apps/mobile/app/src/main/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "closed-layer-list": "The layers under `com.novelrealm.mobile` are a closed list: `data`, `di` and `ui`. The files at its root are the entry points the manifest names, `MainActivity.kt` and `NovelRealmApp.kt`. Adding a layer is the owner's decision.",
+      "layers-hold-what-they-name": "Each layer holds what its name says: `ui/` reads data through the repositories and never imports Retrofit, OkHttp or the API interfaces of `data/remote/api`; `data/` holds no Compose and never imports `ui/`.",
+      "six-files-per-folder": "A package holds at most six source files. Past that, its files group into subject packages. A long list of subpackages is fine.",
+      "files-or-folders-not-both": "A package holds source files or subpackages, not both.",
+      "no-bucket-folder": "No bucket package: `util`, `utils`, `helper`, `helpers`, `common`, `misc` or `shared` name no subject."
+    }
+  },
+  "api-packages": {
+    "warn": [
+      "node",
+      "../../tools/weaver/warnings/as-unit.mjs",
+      "--created",
+      "--",
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A11=api-modules-and-libraries",
+      "A12=api-libraries-never-import-modules",
+      "A14=api-twelve-files-per-package",
+      "A15=api-files-or-packages-not-both",
+      "A16=api-no-layer-folder",
+      "N7=api-no-bucket-package",
+      "--",
+      "node",
+      "../../tools/ci/linters/jvm/check-folders.mjs",
+      "--root-package",
+      "com/novelrealm",
+      "--layers",
+      "module,platform",
+      "--entries",
+      "ApiApplication.java",
+      "--forbid",
+      "platform:com.novelrealm.module",
+      "--max-files",
+      "12",
+      "--forbid-names",
+      "module:controller,service,repository,dto,entity,model,web,application,persistence,api,internal",
+      "--forbid-names",
+      "platform:controller,service,repository,dto,entity,model,application,persistence,api,internal"
+    ],
+    "judge": [
+      "node",
+      "../../tools/weaver/checks/diff-check.mjs",
+      "A11=api-modules-and-libraries",
+      "A12=api-libraries-never-import-modules",
+      "A14=api-twelve-files-per-package",
+      "A15=api-files-or-packages-not-both",
+      "A16=api-no-layer-folder",
+      "N7=api-no-bucket-package",
+      "--",
+      "node",
+      "../../tools/ci/linters/jvm/check-folders.mjs",
+      "--root-package",
+      "com/novelrealm",
+      "--layers",
+      "module,platform",
+      "--entries",
+      "ApiApplication.java",
+      "--forbid",
+      "platform:com.novelrealm.module",
+      "--max-files",
+      "12",
+      "--forbid-names",
+      "module:controller,service,repository,dto,entity,model,web,application,persistence,api,internal",
+      "--forbid-names",
+      "platform:controller,service,repository,dto,entity,model,application,persistence,api,internal"
+    ],
+    "cwd": "apps/api",
+    "when": [
+      "apps/api/src/main/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "api-modules-and-libraries": "The packages under `com.novelrealm` are a closed list: `module`, which holds one package per business module, and `platform`, which holds the technical libraries, with `ApiApplication.java` alone at the root. Adding another is the owner's decision.",
+      "api-libraries-never-import-modules": "A platform library never imports a business module: no file under `platform/` imports `com.novelrealm.module`. Modules use the libraries, never the reverse.",
+      "api-twelve-files-per-package": "A package holds at most twelve source files. Past that, a module splits into sub-feature packages, such as `discussion.reaction` or `catalog.chapter`.",
+      "api-files-or-packages-not-both": "A package holds source files or subpackages, not both, module roots included: a module root holds its `package-info.java` and its sub-feature packages; the sub-features other modules may use are declared with `@NamedInterface` in their own `package-info.java`.",
+      "api-no-layer-folder": "No layer folder: no package under `module/` is named `controller`, `service`, `repository`, `dto`, `entity`, `model`, `web`, `application`, `persistence`, `api` or `internal`, and none under `platform/` takes these names but `web`, the name of the `platform.web` library. A package that grows splits by sub-feature, not by layer.",
+      "api-no-bucket-package": "No bucket package: `util`, `utils`, `helper`, `helpers`, `common`, `misc` or `shared` name no subject."
+    }
+  },
+  "jvm-naming": {
+    "warn": [
+      "node",
+      "tools/weaver/warnings/as-unit.mjs",
+      "--created",
+      "--",
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "N1=jvm-file-names",
+      "N2=file-suffix-table",
+      "N3=api-files-name-their-role",
+      "Q1=unit-test-mirrors-source",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-naming.mjs",
+      "--role-suffixes",
+      "Controller,Service,Repository,Entity,Id,Request,Response,Projection,Event,Listener,Exception,ExceptionHandler,Config,Properties,Filter,Validator,Client,Port,Adapter,Job,Scheduler,Status,Kind,Type,Role,Sort,Application",
+      "--role-path",
+      "apps/api"
+    ],
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "N1=jvm-file-names",
+      "N2=file-suffix-table",
+      "N3=api-files-name-their-role",
+      "Q1=unit-test-mirrors-source",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-naming.mjs",
+      "--role-suffixes",
+      "Controller,Service,Repository,Entity,Id,Request,Response,Projection,Event,Listener,Exception,ExceptionHandler,Config,Properties,Filter,Validator,Client,Port,Adapter,Job,Scheduler,Status,Kind,Type,Role,Sort,Application",
+      "--role-path",
+      "apps/api"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/**/*.kt",
+      "apps/**/*.kts",
+      "apps/**/*.java"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "jvm-file-names": "A Kotlin or Java source file is named in UpperCamelCase after what it declares, and the folders of its package are lowercase words with no separator.",
+      "file-suffix-table": "The files of a role package carry its suffix: `remote/api/*Api`, `remote/dto/*Dto` or `*Dtos`, `repository/*Repository`, `controller/*Controller`, `exception/*Exception`.",
+      "api-files-name-their-role": "A main source file of the API, `package-info.java` aside, is named `<Subject><Role>`: a subject that names what it is about, then one role word of the closed list `Controller`, `Service`, `Repository`, `Entity`, `Id`, `Request`, `Response`, `Projection`, `Event`, `Listener`, `Exception`, `ExceptionHandler`, `Config`, `Properties`, `Filter`, `Validator`, `Client`, `Port`, `Adapter`, `Job`, `Scheduler`, `Status`, `Kind`, `Type`, `Role`, `Sort`, and `Application` for `ApiApplication` alone. A file whose role fits none of them merges into the class it serves or is renamed after its role.",
+      "unit-test-mirrors-source": "A test lives in the package of the source it tests and is named after it: `FooTest` for `Foo`, `FooRecoveryTest` for a scenario of `Foo`. A cross-cutting test that covers no single source file is named `*GateTest`."
+    }
+  },
+  "jvm-comments": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "C4=no-comment-banners",
+      "C1=comments-explain-difficulty",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-comments.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/**/*.kt",
+      "apps/**/*.kts",
+      "apps/**/*.java"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "no-comment-banners": "No decorative comment or section separator. A file that needs sections is split."
+    }
+  },
+  "jvm-english": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "L1=comments-logs-and-test-names-in-english",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-english.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/**/*.kt",
+      "apps/**/*.kts",
+      "apps/**/*.java"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "comments-logs-and-test-names-in-english": "Code is in English: comments, log messages and test names; user-visible copy is exempt."
+    }
+  },
+  "jvm-test-counts": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "H8=test-counts-kept",
+      "review:H8=moved-tests-flagged",
+      "H9=deleted-tests-flagged",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-test-counts.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/**/*.kt",
+      "apps/**/*.kts",
+      "apps/**/*.java"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "test-counts-kept": "In a modified test file, the number of test cases and assertions does not decrease.",
+      "deleted-tests-flagged": {
+        "statement": "A deleted test file or an updated snapshot is listed for the owner.",
+        "level": "human"
+      },
+      "moved-tests-flagged": {
+        "statement": "A decrease of test cases or assertions in a modified test file is listed for the owner instead of blocking when the tests moved to another file of the same change, which keeps the total, or when the same change deletes or shrinks the sources those tests cover.",
+        "level": "human"
+      }
+    }
+  },
+  "mobile-assertions": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "T6=external-data-parsed",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-assertions.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/mobile/**/*.kt"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {}
+  },
+  "markdown": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "M2=no-glyphs-in-markdown",
+      "M3=one-line-per-paragraph",
+      "M4=guide-commands-exist",
+      "--",
+      "node",
+      "tools/ci/linters/markdown/check-markdown.mjs"
+    ],
+    "cwd": ".",
+    "when": [
+      "**/*.md",
+      "apps/web/package.json",
+      "mise.toml",
+      "tools/tasks/**"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 300,
+    "rules": {
+      "no-glyphs-in-markdown": "No emoji, Unicode icon or text-art diagram in Markdown.",
+      "one-line-per-paragraph": "Each prose paragraph and simple list item is a single source line.",
+      "guide-commands-exist": "Every command a guide names exists: a mise task of `tools/tasks/`, a script of `apps/web/package.json`; `make` names nothing, the repository having no Makefile. Audits and decision records are out of scope."
+    }
+  },
+  "change-scan": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/change-scan.mjs"
+    ],
+    "cwd": ".",
+    "reads": "findings",
+    "timeoutSeconds": 120,
+    "rules": {
+      "suppressions-flagged": {
+        "statement": "Every suppression the change adds (`@Suppress`, `@SuppressWarnings`, `@SuppressLint`, `noinspection`, `ktlint-disable`, and on the web client `eslint-disable`, `@ts-expect-error`, `ast-grep-ignore`) is listed for the owner.",
+        "level": "human"
+      },
+      "no-ts-ignore": "`@ts-ignore` and `@ts-nocheck` are rejected.",
+      "no-card-numbers": "A Weaver card is never named by its number in a Markdown file or a file under `docs/`: cards are numbered in the store of each user, and on GitHub `#n` names an issue or a pull request. The text says what the card says instead.",
+      "no-exclusion-comments": "Coverage exclusion comments (`v8 ignore`, `c8 ignore`, `istanbul ignore`), duplication exclusions (`jscpd:ignore-start`, `jscpd:ignore-end`) and `prettier-ignore` are rejected.",
+      "agent-instructions-flagged": {
+        "statement": "A change to the agents' instructions (`AGENTS.md`, `CLAUDE.md`, `.agents/`, existing guides under `docs/contributing/`) stays possible and is listed for the owner.",
+        "level": "human"
+      },
+      "dependency-changes-flagged": {
+        "statement": "A change to the dependencies is listed for the owner: a Gradle build or settings file, the version catalog, the Gradle wrapper, the dependency fields of a `package.json`, a lockfile.",
+        "level": "human"
+      },
+      "package-scripts-flagged": {
+        "statement": "A change to the `scripts` of a `package.json` is listed for the owner: a script is what the checks and the guides run.",
+        "level": "human"
+      },
+      "new-contributing-guide-flagged": {
+        "statement": "A file created under `docs/contributing/` is listed for the owner, who decides what becomes a guide.",
+        "level": "human"
+      },
+      "protected-files-flagged": {
+        "statement": "A change to a file that a guard forbids agents to write is listed for the owner: a script can write what no tool call names.",
+        "level": "human"
+      }
+    }
+  }
+}

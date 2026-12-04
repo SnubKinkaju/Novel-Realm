@@ -1,0 +1,13 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/scripts.schema.json",
+  "writers": [
+    "patch",
+    "tar",
+    "unzip",
+    "git apply"
+  ],
+  "readers": [],
+  "scope": {
+    "exclude": []
+  }
+}

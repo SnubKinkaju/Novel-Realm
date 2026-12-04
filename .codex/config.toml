@@ -1,0 +1,5 @@
+# Agents run without a sandbox: the default one cuts the network, which keeps them from the real `make dev` stack.
+sandbox_mode = "danger-full-access"
+
+[shell_environment_policy]
+set = { GIT_OPTIONAL_LOCKS = "0" }

@@ -1,0 +1,40 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/reviewers.schema.json",
+  "runtime": "same",
+  "reviewers": {
+    "claude": {
+      "model": "opus",
+      "effort": "max"
+    },
+    "codex": {
+      "model": "gpt-6-astra",
+      "effort": "max"
+    }
+  },
+  "critical": {
+    "paths": [
+      "db/**",
+      "apps/api/src/main/java/com/novelrealm/platform/security/**",
+      "apps/api/src/main/java/com/novelrealm/platform/web/CorsConfig.java",
+      "apps/api/src/main/java/com/novelrealm/platform/storage/UploadsConfig.java",
+      "apps/api/src/main/java/com/novelrealm/module/account/auth/**",
+      "apps/api/src/main/java/com/novelrealm/module/account/admin/**",
+      "apps/api/src/main/java/com/novelrealm/module/**/*Repository.java",
+      "apps/api/src/main/java/com/novelrealm/module/ingestion/**",
+      "apps/api/src/main/resources/**",
+      "apps/mobile/app/src/main/java/com/novelrealm/mobile/data/**",
+      "apps/mobile/app/src/main/java/com/novelrealm/mobile/di/**",
+      "apps/mobile/app/src/main/AndroidManifest.xml",
+      "apps/mobile/app/proguard-rules.pro",
+      "tools/ci/**",
+      "tools/weaver/**"
+    ],
+    "lines": 200
+  },
+  "experiments": true,
+  "timeoutSeconds": 1800,
+  "waitSeconds": 1800,
+  "maxRefusals": 1,
+  "skill": ".weaver/skills/wv-review.md",
+  "start": "with-checks"
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/settings.schema.json",
+  "version": 5,
+  "finish": {
+    "skill": ".weaver/skills/wv-finish.md"
+  },
+  "checks": {
+    "maxRefusals": 3,
+    "totalTimeoutSeconds": 1800,
+    "parallel": 3,
+    "warnTimeoutSeconds": 30
+  },
+  "cards": {
+    "resolvePerTask": 5
+  }
+}

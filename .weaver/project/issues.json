@@ -1,0 +1,14 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/issues.schema.json",
+  "command": [
+    "gh",
+    "issue",
+    "create",
+    "--title",
+    "{title}",
+    "--body",
+    "{body}",
+    "--label",
+    "{labels}"
+  ]
+}

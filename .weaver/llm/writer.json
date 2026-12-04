@@ -1,0 +1,6 @@
+{
+  "$schema": "/home/zestones/.local/share/weaver/v0.11.0/node_modules/@weaver/engine/dist/declaration/schema/writer.schema.json",
+  "runtime": "claude",
+  "timeoutSeconds": 300,
+  "skill": ".weaver/skills/wv-card.md"
+}
