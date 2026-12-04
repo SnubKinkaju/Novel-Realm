@@ -44,6 +44,26 @@ val apiBaseUrl: String = run {
     if (trimmed.endsWith("/")) trimmed else "$trimmed/"
 }
 
+// The version of a release, which the Release workflow passes as -Pnovelrealm.version=1.3.0 (mise app:release).
+// versionCode follows from it, 1.3.0 giving 10300, so that each release installs over the last: Android refuses an
+// update whose versionCode is not higher. A build without the flag is a development build, "dev", below every release.
+val releaseVersion: String? = (project.findProperty("novelrealm.version") as String?)?.trim()
+
+val releaseVersionCode: Int = releaseVersion?.let { version ->
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(version)?.destructured
+
+    requireNotNull(parts) { "novelrealm.version must read major.minor.patch, such as 1.3.0, got \"$version\"." }
+
+    val (major, minor, patch) = parts.toList().map(String::toInt)
+
+    require(minor < 100 && patch < 100) { "novelrealm.version $version: minor and patch must stay below 100." }
+
+    major * 10_000 + minor * 100 + patch
+} ?: 1
+
+// A signing value from local.properties, else from the environment of the Release workflow, which has no such file.
+fun signingValue(key: String, variable: String): String? = localProperties.getProperty(key) ?: System.getenv(variable)
+
 android {
     namespace = "com.novelrealm.mobile"
     compileSdk {
@@ -57,22 +77,22 @@ android {
         minSdk = 26
         targetSdk = 36
 
-        // versionCode must grow with every distributed build: Android refuses to install over an equal or higher one.
-        versionCode = 4
-        versionName = "1.2"
+        versionCode = releaseVersionCode
+        versionName = releaseVersion ?: "dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
     }
 
-    // The release signing key, declared only when local.properties names it. Android installs an update only when it
-    // carries the same signature as the installed app, so losing or changing this key strands every user:
-    //   novelrealm.storeFile=keys/novelrealm.jks   (relative to the project root)
-    //   novelrealm.storePassword=...
-    //   novelrealm.keyAlias=novelrealm
-    //   novelrealm.keyPassword=...
-    val releaseKeystore = localProperties.getProperty("novelrealm.storeFile")
+    // The release signing key, declared only when local.properties or the environment names it. Android installs an
+    // update only when it carries the same signature as the installed app, so losing or changing this key strands
+    // every user. `mise release:setup` writes the four lines on the owner's machine and the secrets of the workflow:
+    //   novelrealm.storeFile=/home/me/.config/novelrealm/release.jks   (NOVELREALM_STORE_FILE; relative to the project root)
+    //   novelrealm.storePassword=...                                   (NOVELREALM_STORE_PASSWORD)
+    //   novelrealm.keyAlias=novelrealm                                 (NOVELREALM_KEY_ALIAS)
+    //   novelrealm.keyPassword=...                                     (NOVELREALM_KEY_PASSWORD)
+    val releaseKeystore = signingValue("novelrealm.storeFile", "NOVELREALM_STORE_FILE")
         ?.let { rootProject.file(it) }
         ?.takeIf { it.exists() }
 
@@ -80,9 +100,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = releaseKeystore
-                storePassword = localProperties.getProperty("novelrealm.storePassword")
-                keyAlias = localProperties.getProperty("novelrealm.keyAlias")
-                keyPassword = localProperties.getProperty("novelrealm.keyPassword")
+                storePassword = signingValue("novelrealm.storePassword", "NOVELREALM_STORE_PASSWORD")
+                keyAlias = signingValue("novelrealm.keyAlias", "NOVELREALM_KEY_ALIAS")
+                keyPassword = signingValue("novelrealm.keyPassword", "NOVELREALM_KEY_PASSWORD")
             }
         }
     }
@@ -103,7 +123,7 @@ android {
             } else {
                 logger.warn(
                     "NovelRealm: release build signed with the DEBUG key " +
-                        "(no novelrealm.storeFile in local.properties). " +
+                        "(no novelrealm.storeFile in local.properties, no NOVELREALM_STORE_FILE). " +
                         "Fine for testing on your own phone, never for distribution."
                 )
                 signingConfigs.getByName("debug")

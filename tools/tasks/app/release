@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+#MISE description="Build the signed release APK of a version, as novel-realm-<version>.apk in apps/mobile/app/build/release/"
+#USAGE arg "<version>" help="The version of the release, such as 1.3.0 (mise release:next computes it)"
+# The release key comes from local.properties, which `mise release:setup` writes on the owner's machine, or from the
+# environment in the Release workflow: NOVELREALM_STORE_BASE64, the keystore in base64, and the
+# NOVELREALM_STORE_PASSWORD, NOVELREALM_KEY_ALIAS and NOVELREALM_KEY_PASSWORD that app/build.gradle.kts reads. An APK
+# signed with the debug key is refused: that key is public, and Android would not install the APK over a release.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/android.sh
+source "$ROOT/tools/tasks/_lib/android.sh"
+
+readonly BUILT=$ROOT/apps/mobile/app/build/outputs/apk/release/app-release.apk
+readonly OUT_DIR=$ROOT/apps/mobile/app/build/release
+readonly APKSIGNER=$ANDROID_HOME/build-tools/36.0.0/apksigner
+
+# The temporary folder of the decoded keystore, global so that the EXIT trap still sees it once main has returned.
+work_dir=''
+
+# Writes the keystore of NOVELREALM_STORE_BASE64 to a temporary file named by NOVELREALM_STORE_FILE, when the
+# workflow gives one; the trap of main removes it.
+decode_keystore() {
+  [[ -n ${NOVELREALM_STORE_BASE64:-} ]] || return 0
+  base64 --decode <<< "$NOVELREALM_STORE_BASE64" > "$work_dir/release.jks" \
+    || fail "NOVELREALM_STORE_BASE64 is not base64: set the secret again with mise release:setup."
+  export NOVELREALM_STORE_FILE=$work_dir/release.jks
+}
+
+build_apk() {
+  local version=$1
+
+  (cd "$ROOT/apps/mobile" && sh gradlew :app:assembleRelease "-Pnovelrealm.version=$version" --console=plain)
+}
+
+# Fails when the APK carries the debug signature, which the build falls back to without a release key.
+check_signature() {
+  local certificates
+
+  certificates=$("$APKSIGNER" verify --print-certs "$BUILT") || fail "apksigner refuses $BUILT."
+  if grep -q 'CN=Android Debug' <<< "$certificates"; then
+    fail "The APK is signed with the debug key: no release key in local.properties or the environment" \
+      "(mise release:setup creates one)."
+  fi
+}
+
+main() {
+  local version=${usage_version:-${1:-}}
+  local apk
+
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Usage: mise app:release <major.minor.patch>, such as 1.3.0."
+
+  work_dir=$(mktemp -d)
+  trap 'rm -rf -- "$work_dir"' EXIT
+
+  decode_keystore
+  build_apk "$version"
+  check_signature
+
+  mkdir -p "$OUT_DIR"
+  apk=$OUT_DIR/novel-realm-$version.apk
+  cp -- "$BUILT" "$apk"
+  (cd "$OUT_DIR" && sha256sum -- "${apk##*/}" > "${apk##*/}.sha256")
+  echo "Release APK: $apk"
+}
+
+main "$@"

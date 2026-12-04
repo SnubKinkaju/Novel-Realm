@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+#MISE description="Once, as the owner of the repository on GitHub: the release key of the app, the secrets and settings of the Release workflow"
+#USAGE flag "--key-dir <dir>" help="Where the release key and its passwords are kept (default ~/.config/novelrealm): back this folder up"
+# Run it again at will: it keeps the key it finds, and sets the secrets and settings again.
+#
+# 1. The release key of the app, created once: Android installs an update only when it carries the signature of the
+#    installed app, so this key signs every release for good. Its passwords are random and never printed.
+# 2. local.properties names it, so that a release built on this machine is signed like the workflow's.
+# 3. The four secrets the Release workflow reads, sent to GitHub through standard input.
+# 4. The settings of Actions the Release workflow and its self-hosted runner need (docs/DEPLOYMENT.md).
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+readonly ALIAS=novelrealm
+readonly LOCAL_PROPERTIES=$ROOT/apps/mobile/local.properties
+
+# Prints the name of the repository, such as SnubKinkaju/Novel-Realm, when the account of gh administers it.
+admin_repository() {
+  local repository admin
+
+  repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner) \
+    || fail "gh is not logged in: gh auth login, with the account that owns the repository."
+  admin=$(gh api "repos/$repository" --jq .permissions.admin)
+  [[ $admin == true ]] \
+    || fail "The account of gh does not administer $repository: gh auth switch to the owner's account, then run again."
+  echo "$repository"
+}
+
+# Prints the value of a key of a .properties file.
+property() {
+  local key=$1 file=$2
+  local line
+
+  line=$(grep -m 1 "^$key=" "$file") \
+    || fail "No $key in $file: remove the folder of the key only if no release was ever signed with it."
+  echo "${line#*=}"
+}
+
+# Creates the key and the file of its passwords, unless they exist.
+ensure_key() {
+  local dir=$1
+  local password
+
+  if [[ -f $dir/release.jks ]]; then
+    echo "Release key: kept, $dir/release.jks"
+    return 0
+  fi
+
+  mkdir -p "$dir"
+  chmod 700 "$dir"
+  password=$(openssl rand -hex 24)
+  # The password reaches keytool through its environment, not its arguments, which every process of the machine sees.
+  NOVELREALM_KEY_SECRET=$password keytool -genkeypair -keystore "$dir/release.jks" -storetype PKCS12 \
+    -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=Novel Realm' \
+    -storepass:env NOVELREALM_KEY_SECRET -keypass:env NOVELREALM_KEY_SECRET > /dev/null 2>&1 \
+    || fail "keytool could not create the key: mise install installs the JDK of mise.toml."
+  (
+    umask 077
+    printf '%s\n' "novelrealm.storeFile=$dir/release.jks" "novelrealm.storePassword=$password" \
+      "novelrealm.keyAlias=$ALIAS" "novelrealm.keyPassword=$password" > "$dir/release.properties"
+  )
+  echo "Release key: created, $dir/release.jks"
+}
+
+# Replaces the signing lines of local.properties with those of the key.
+point_local_properties() {
+  local dir=$1
+  local kept=''
+
+  if [[ -f $LOCAL_PROPERTIES ]]; then
+    kept=$(grep -v -E '^novelrealm\.(storeFile|storePassword|keyAlias|keyPassword)=' "$LOCAL_PROPERTIES" || true)
+  fi
+
+  {
+    if [[ -n $kept ]]; then
+      echo "$kept"
+    fi
+
+    cat -- "$dir/release.properties"
+  } > "$LOCAL_PROPERTIES"
+
+  echo "local.properties: names the release key"
+}
+
+set_secrets() {
+  local repository=$1 dir=$2
+  local properties=$dir/release.properties
+  local value
+
+  base64 < "$dir/release.jks" | tr -d '\n' | gh secret set NOVELREALM_STORE_BASE64 --repo "$repository"
+  value=$(property novelrealm.storePassword "$properties")
+  gh secret set NOVELREALM_STORE_PASSWORD --repo "$repository" <<< "$value"
+  value=$(property novelrealm.keyAlias "$properties")
+  gh secret set NOVELREALM_KEY_ALIAS --repo "$repository" <<< "$value"
+  value=$(property novelrealm.keyPassword "$properties")
+  gh secret set NOVELREALM_KEY_PASSWORD --repo "$repository" <<< "$value"
+}
+
+# The token of the workflows reads by default and opens no pull request; a pull request from outside the repository
+# waits for the owner's approval before any workflow runs, so that no fork reaches the self-hosted runner.
+set_actions_settings() {
+  local repository=$1
+
+  gh api -X PUT "repos/$repository/actions/permissions/workflow" \
+    -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false > /dev/null
+  gh api -X PUT "repos/$repository/actions/permissions/fork-pr-contributor-approval" \
+    -f approval_policy=all_external_contributors > /dev/null
+  echo "Actions: read-only token, every outside pull request waits for approval"
+}
+
+main() {
+  local dir=${usage_key_dir:-$HOME/.config/novelrealm}
+  local repository
+
+  repository=$(admin_repository)
+  ensure_key "$dir"
+  point_local_properties "$dir"
+  set_secrets "$repository" "$dir"
+  echo "Secrets: the release key of the app, on $repository"
+  set_actions_settings "$repository"
+
+  echo
+  echo "Back up $dir now, outside this machine: without it, no release ever installs over the app again."
+}
+
+main "$@"
