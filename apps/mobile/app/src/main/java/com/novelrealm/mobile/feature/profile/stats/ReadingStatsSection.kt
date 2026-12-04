@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.profile
+package com.novelrealm.mobile.feature.profile.stats
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,8 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.account.UserStatsDto
-import com.novelrealm.mobile.ui.settings.SettingsSection
+import com.novelrealm.client.model.UserStatsResponse
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
 
 private const val LINE_ALPHA = 0.5f
 private const val DEAD_STREAK_ALPHA = 0.5f
@@ -35,8 +35,8 @@ private fun dayCount(days: Long): String = if (days <= 1) "$days jour" else "$da
 
 /** The accent colour marks a single thing, the current streak while it is alive, so that it stands out. */
 @Composable
-internal fun ReadingStats(stats: UserStatsDto) {
-    SettingsSection(title = "Statistiques") {
+internal fun ReadingStatsSection(stats: UserStatsResponse, modifier: Modifier = Modifier) {
+    SettingsSection(title = "Statistiques", modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
