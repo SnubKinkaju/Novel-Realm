@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.comment.discussion
+package com.novelrealm.mobile.feature.reader.comment.discussion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,12 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
-import com.novelrealm.mobile.ui.comments.CommentThread
-import com.novelrealm.mobile.ui.comments.CommentThreadActions
-import com.novelrealm.mobile.ui.comments.CommentThreadStyle
-import com.novelrealm.mobile.ui.comments.ThreadComment
-import com.novelrealm.mobile.ui.comments.toThreadComment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.client.model.ChapterCommentResponse
+import com.novelrealm.mobile.core.ui.comment.CommentThread
+import com.novelrealm.mobile.core.ui.comment.CommentThreadActions
+import com.novelrealm.mobile.core.ui.comment.CommentThreadStyle
+import com.novelrealm.mobile.core.ui.comment.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.toThreadComment
 
 private const val PILL_PERCENT = 50
 private const val PROGRESS_ALPHA = 0.4f
@@ -48,21 +51,6 @@ private const val WRITE_BORDER_ALPHA = 0.45f
 
 private val HeadingLetterSpacing = 2.sp
 
-/** What the chapter discussion lets the reader do; the reader screen wires each action to its ViewModel. */
-data class ChapterCommentsActions(
-    val onWrite: () -> Unit,
-    /** [mention] is true when the reply aims at a reply, whose author is then mentioned and notified. */
-    val onReply: (rootId: Long, toUserId: Long?, toPseudo: String?, mention: Boolean) -> Unit,
-    /** The root id is null when the message is itself a root. */
-    val onEdit: (comment: ChapterCommentDto, rootId: Long?) -> Unit,
-    val onDelete: (comment: ChapterCommentDto, rootId: Long?) -> Unit,
-    val onReact: (commentId: Long, emoji: String) -> Unit,
-    val onVote: (commentId: Long, value: Int) -> Unit,
-    val onLoadMore: () -> Unit,
-    val onRetry: () -> Unit,
-    val onOpenUser: (Long) -> Unit,
-)
-
 /**
  * The chapter discussion, laid in the flow of the chapter: reading on past its end leads to it. It is painted with
  * the reader's text colour [foreground] rather than the Material palette, which would look pasted over a sepia or
@@ -72,33 +60,57 @@ data class ChapterCommentsActions(
  * chapter, and a text field there would fight it for every gesture, while the keyboard would push the chapter.
  */
 @Composable
-fun ChapterCommentsSection(
-    state: ChapterCommentsUiState,
+internal fun ChapterCommentsPanel(
+    chapterId: Long,
     foreground: Color,
-    actions: ChapterCommentsActions,
+    onOpenUser: (Long) -> Unit,
+    viewModel: ChapterCommentsViewModel = viewModel(
+        key = commentsKey(chapterId),
+        factory = ChapterCommentsViewModel.factory(chapterId),
+    ),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ChapterCommentsContent(
+        uiState = uiState,
+        foreground = foreground,
+        onAction = { action ->
+            if (action is ChapterCommentsAction.OpenUser) onOpenUser(action.userId) else viewModel.onAction(action)
+        },
+    )
+}
+
+/** The key of the discussion of a chapter: its section in the page and its composer share one ViewModel. */
+internal fun commentsKey(chapterId: Long): String = "comments-$chapterId"
+
+@Composable
+internal fun ChapterCommentsContent(
+    uiState: ChapterCommentsUiState,
+    foreground: Color,
+    onAction: (ChapterCommentsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val error = state.error
+    val error = uiState.error
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeading(total = state.total, foreground = foreground)
+        SectionHeading(total = uiState.total, foreground = foreground)
         Spacer(Modifier.height(16.dp))
-        WriteButton(onClick = actions.onWrite)
+        WriteButton(onClick = { onAction(ChapterCommentsAction.StartNewThread) })
 
         when {
-            state.isLoading -> DiscussionProgress(foreground, size = 22.dp, modifier = Modifier.padding(top = 20.dp))
-            error != null -> DiscussionError(error, foreground, actions.onRetry)
-            state.threads.isEmpty() -> Text(
+            uiState.isLoading -> DiscussionProgress(foreground, size = 22.dp, modifier = Modifier.padding(top = 20.dp))
+            error != null -> DiscussionError(error, foreground, onRetry = { onAction(ChapterCommentsAction.Retry) })
+            uiState.threads.isEmpty() -> Text(
                 text = "Personne n'a encore réagi à ce chapitre.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = foreground.copy(alpha = EMPTY_ALPHA),
                 modifier = Modifier.padding(top = 18.dp),
             )
 
-            else -> DiscussionThreads(state, foreground, actions)
+            else -> DiscussionThreads(uiState, foreground, onAction)
         }
 
-        state.actionError?.let { message ->
+        uiState.actionError?.let { message ->
             Text(
                 text = message,
                 style = MaterialTheme.typography.labelMedium,
@@ -198,10 +210,14 @@ private fun DiscussionError(message: String, foreground: Color, onRetry: () -> U
 }
 
 @Composable
-private fun DiscussionThreads(state: ChapterCommentsUiState, foreground: Color, actions: ChapterCommentsActions) {
+private fun DiscussionThreads(
+    state: ChapterCommentsUiState,
+    foreground: Color,
+    onAction: (ChapterCommentsAction) -> Unit,
+) {
     Column {
         state.threads.forEach { thread ->
-            ChapterThread(thread, foreground, actions)
+            ChapterThread(thread, foreground, onAction)
         }
 
         if (!state.endReached) {
@@ -214,7 +230,10 @@ private fun DiscussionThreads(state: ChapterCommentsUiState, foreground: Color, 
                 if (state.isLoadingMore) {
                     DiscussionProgress(foreground, size = 20.dp)
                 } else {
-                    TextAction(label = "Voir plus de commentaires", onClick = actions.onLoadMore)
+                    TextAction(
+                        label = "Voir plus de commentaires",
+                        onClick = { onAction(ChapterCommentsAction.LoadMore) },
+                    )
                 }
             }
         }
@@ -227,29 +246,45 @@ private fun DiscussionThreads(state: ChapterCommentsUiState, foreground: Color, 
  * so the thread adds none, which keeps its press highlight running to the edges of the text column.
  */
 @Composable
-private fun ChapterThread(thread: ChapterCommentDto, foreground: Color, actions: ChapterCommentsActions) {
+private fun ChapterThread(
+    thread: ChapterCommentResponse,
+    foreground: Color,
+    onAction: (ChapterCommentsAction) -> Unit,
+) {
     val commentsById = remember(thread) { (listOf(thread) + thread.replies).associateBy { it.id } }
     val root = remember(thread) { thread.toThreadComment() }
 
     CommentThread(
         root = root,
-        actions = actions.forThread(commentsById),
+        actions = threadActions(commentsById, onAction),
         modifier = Modifier.padding(top = 16.dp),
         style = CommentThreadStyle(foreground = foreground, contentInset = 0.dp),
     )
 }
 
-private fun ChapterCommentsActions.forThread(commentsById: Map<Long, ChapterCommentDto>) = CommentThreadActions(
-    onReply = { target, root -> onReply(root.id, target.userId, target.pseudo, target.id != root.id) },
-    onDelete = { comment, root -> commentsById[comment.id]?.let { onDelete(it, replyRootId(comment, root)) } },
-    onOpenUser = onOpenUser,
-    onEdit = { comment, root -> commentsById[comment.id]?.let { onEdit(it, replyRootId(comment, root)) } },
-    onToggleReaction = { comment, _, emoji -> onReact(comment.id, emoji) },
-    onVote = { comment, _, value -> onVote(comment.id, value) },
-)
+private fun threadActions(
+    commentsById: Map<Long, ChapterCommentResponse>,
+    onAction: (ChapterCommentsAction) -> Unit,
+): CommentThreadActions {
+    // The root a reply hangs from, or null for the root itself.
+    val rootOfReply = { comment: ThreadComment, root: ThreadComment -> root.id.takeIf { comment.id != root.id } }
 
-/** The root a reply hangs from, or null for the root itself. */
-private fun replyRootId(comment: ThreadComment, root: ThreadComment): Long? = root.id.takeIf { comment.id != root.id }
+    return CommentThreadActions(
+        onReply = { target, root ->
+            val mention = target.id != root.id
+            onAction(ChapterCommentsAction.StartReply(root.id, target.userId, target.pseudo, mention))
+        },
+        onDelete = { comment, root ->
+            commentsById[comment.id]?.let { onAction(ChapterCommentsAction.Delete(it, rootOfReply(comment, root))) }
+        },
+        onOpenUser = { userId -> onAction(ChapterCommentsAction.OpenUser(userId)) },
+        onEdit = { comment, root ->
+            commentsById[comment.id]?.let { onAction(ChapterCommentsAction.StartEdit(it, rootOfReply(comment, root))) }
+        },
+        onToggleReaction = { comment, _, emoji -> onAction(ChapterCommentsAction.React(comment.id, emoji)) },
+        onVote = { comment, _, value -> onAction(ChapterCommentsAction.Vote(comment.id, value)) },
+    )
+}
 
 @Composable
 private fun DiscussionProgress(foreground: Color, size: Dp, modifier: Modifier = Modifier) {
