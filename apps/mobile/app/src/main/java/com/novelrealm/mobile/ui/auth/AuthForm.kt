@@ -1,16 +1,20 @@
 package com.novelrealm.mobile.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,116 +29,125 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
+import com.novelrealm.mobile.ui.theme.NovelRealmWordmark
 
-/** Champ texte standard (email, pseudo…), pleine largeur. */
+private const val SHOW_PASSWORD_LABEL = "Afficher"
+private const val HIDE_PASSWORD_LABEL = "Masquer"
+private const val SUBTITLE_ALPHA = 0.7f
+
+data class AuthField(
+    val value: String,
+    val label: String,
+    val enabled: Boolean = true,
+    val imeAction: ImeAction = ImeAction.Next,
+)
+
+enum class SubmitButtonState {
+    READY,
+    DISABLED,
+    LOADING;
+
+    companion object {
+        fun of(canSubmit: Boolean, isSubmitting: Boolean): SubmitButtonState = when {
+            isSubmitting -> LOADING
+            canSubmit -> READY
+            else -> DISABLED
+        }
+    }
+}
+
+@Composable
+fun AuthPage(
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        NovelRealmWordmark()
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = SUBTITLE_ALPHA),
+        )
+        Spacer(Modifier.height(32.dp))
+        content()
+    }
+}
+
 @Composable
 fun AuthTextField(
-    value: String,
+    field: AuthField,
     onValueChange: (String) -> Unit,
-    label: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    imeAction: ImeAction = ImeAction.Next,
-    enabled: Boolean = true,
 ) {
     OutlinedTextField(
-        value = value,
+        value = field.value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(field.label) },
         singleLine = true,
-        enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        enabled = field.enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = field.imeAction),
         modifier = modifier.fillMaxWidth(),
     )
 }
 
-/** Champ mot de passe avec bascule afficher/masquer (sans dépendance d'icônes). */
 @Composable
 fun PasswordField(
-    value: String,
+    field: AuthField,
     onValueChange: (String) -> Unit,
-    label: String,
     modifier: Modifier = Modifier,
-    imeAction: ImeAction = ImeAction.Done,
-    enabled: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(false) }
+
     OutlinedTextField(
-        value = value,
+        value = field.value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(field.label) },
         singleLine = true,
-        enabled = enabled,
+        enabled = field.enabled,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = field.imeAction),
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }, enabled = enabled) {
-                Text(if (visible) "Masquer" else "Afficher", style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = { visible = !visible }, enabled = field.enabled) {
+                Text(
+                    text = if (visible) HIDE_PASSWORD_LABEL else SHOW_PASSWORD_LABEL,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         },
         modifier = modifier.fillMaxWidth(),
     )
 }
 
-/** Bannière d'erreur (rouge doux) affichée sous le formulaire. */
-@Composable
-fun ErrorBanner(message: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-    }
-}
-
-/** Bannière informative (ton neutre/primaire), ex. « ta session a expiré ». */
-@Composable
-fun InfoBanner(message: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-    }
-}
-
-/** Bouton principal pleine largeur ; montre un spinner quand `loading`. */
 @Composable
 fun SubmitButton(
     text: String,
+    state: SubmitButtonState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    loading: Boolean = false,
 ) {
     Button(
         onClick = onClick,
-        enabled = enabled && !loading,
+        enabled = state == SubmitButtonState.READY,
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp),
     ) {
-        if (loading) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
+        if (state == SubmitButtonState.LOADING) {
+            CircularProgressIndicator(
+                modifier = Modifier.height(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
         } else {
             Text(text, style = MaterialTheme.typography.titleMedium)
         }
