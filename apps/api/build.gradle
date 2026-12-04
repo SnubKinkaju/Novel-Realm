@@ -1,6 +1,7 @@
 plugins
  {
 	id 'java'
+	id 'java-test-fixtures'
 	id 'org.springframework.boot' version '4.0.8'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -25,19 +26,14 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+	// The module annotations (@Modulithic, @ApplicationModule, @NamedInterface) of the package-info files.
+	implementation 'org.springframework.modulith:spring-modulith-api:2.0.10'
 
-	// Génère les métadonnées de config (spring-configuration-metadata.json) : l'IDE
-	// reconnaît alors nos propriétés custom `app.*` (autocomplétion + fin du warning
-	// « Unknown property »). Voir META-INF/additional-spring-configuration-metadata.json.
+	// Generates the configuration metadata (spring-configuration-metadata.json), so that the IDE knows the custom
+	// `app.*` properties. See META-INF/additional-spring-configuration-metadata.json.
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-	// (Ingestion V2 : la source chikari expose une API JSON — plus de scraping
-	// HTML. Le client HTTP est RestClient de spring-web, déjà présent, et le
-	// parsing JSON passe par Jackson 3, déjà transitif. Aucune dépendance dédiée.
-	// L'ancienne dépendance Jsoup a été retirée avec le scraper mort.)
-
-	// devtools : en dev, redémarre l'app automatiquement quand les classes
-	// compilées changent (LiveReload). "developmentOnly" => exclu du jar de prod.
+	// Restarts the API in development when its classes change; "developmentOnly" leaves it out of the production jar.
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	runtimeOnly 'org.postgresql:postgresql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
@@ -46,9 +42,34 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 
-	
+	// The tests run against a throwaway PostgreSQL built from db/init: src/testFixtures holds its shared configuration.
+	testFixturesImplementation 'org.springframework.boot:spring-boot-test'
+	testFixturesApi 'org.springframework.boot:spring-boot-testcontainers'
+	testFixturesApi 'org.testcontainers:testcontainers-postgresql'
+
+	// The architecture gates (src/test/**/*GateTest): Spring Modulith verifies the modules and their dependencies,
+	// ArchUnit the rules inside and between them.
+	testImplementation 'org.springframework.modulith:spring-modulith-core:2.0.10'
+	testImplementation 'org.springframework.modulith:spring-modulith-docs:2.0.10'
+	testImplementation 'com.tngtech.archunit:archunit:1.4.2'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// `-PgateModule=<module>` narrows the architecture gates to the violations of one module.
+	if (project.hasProperty('gateModule')) {
+		systemProperty 'gate.module', project.property('gateModule')
+	}
+	testLogging {
+		events 'failed'
+		exceptionFormat 'full'
+	}
+}
+
+// `-PdebugPort=5005` opens a debugger port on the API that bootRun starts, without waiting for one to attach:
+// docker-compose.dev.yml passes it, and the IDE attaches to it (.vscode/launch.json).
+tasks.named('bootRun') {
+	if (project.hasProperty('debugPort')) {
+		jvmArgs "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${project.property('debugPort')}"
+	}
 }

@@ -2,13 +2,16 @@ spring:
   application:
     name: novelrealm-api
 
-  # ── Connexion à la base PostgreSQL ──────────────────────────────
+  # The modules are the packages annotated with @ApplicationModule (module.*, platform.*), not the direct subpackages.
+  modulith:
+    detection-strategy: explicitly-annotated
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/novelrealm
     username: ${DB_USER:novelrealm}
     password: ${DB_PASSWORD:novelrealm}
 
-  # ── JPA / Hibernate (la couche objet ↔ base) ───────────────────
+  # The schema belongs to db/init and db/migrations, never to Hibernate.
   jpa:
     hibernate:
       ddl-auto: none
@@ -17,15 +20,13 @@ spring:
       hibernate:
         "[format_sql]": true
 
-  # ── Upload de fichiers (avatars, bannières) ────────────────────
-  # Limite « transport » du multipart ; les limites métier (2 Mo avatar,
-  # 4 Mo bannière) sont vérifiées dans FileStorageService.
+  # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner) are
+  # checked by FileStorageService.
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
 
-  # ── Envoi d'emails (SMTP Gmail) ────────────────────────────────
   mail:
     host: smtp.gmail.com
     port: 587
@@ -38,7 +39,6 @@ spring:
           starttls:
             enable: true
 
-  # ── Connexion Google (OAuth2) ──────────────────────────────────
   security:
     oauth2:
       client:
@@ -50,71 +50,54 @@ spring:
               - email
               - profile
 
-# ── Configuration applicative ───────────────────────────────────
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
-  # Dossier disque des uploads (relatif au dossier de travail de l'app).
+  # Relative to the working directory of the API.
   upload-dir: ${UPLOAD_DIR:uploads}
 
-  # ── Administration ─────────────────────────────────────────────
-  # Emails autorisés à déclencher l'ingestion (séparés par des virgules).
-  # VIDE = personne (fail-closed). Mécanisme d'intérim faute de rôles ;
-  # voir AdminGuard et docs/INGESTION_V2.md.
+  # The emails allowed to call the admin endpoints, comma-separated. Empty means nobody: the application has no roles
+  # yet. See docs/INGESTION.md.
   admin-emails: ${ADMIN_EMAILS:}
 
-  # ── Authentification JWT (mobile + web) ────────────────────────
-  # Un seul token signé (HS256) : header `Authorization: Bearer` côté mobile,
-  # cookie httpOnly côté web. Le secret DOIT faire ≥ 32 octets (256 bits).
+  # One signed token (HS256): the `Authorization: Bearer` header for the mobile app, an httpOnly cookie for the web.
+  # The secret takes at least 32 bytes (256 bits).
   #
-  # Renouvellement GLISSANT (issue #45, §1) : passé la moitié de sa vie, un
-  # token est ré-émis silencieusement à la prochaine requête. La durée
-  # ci-dessous n'est donc PAS « la session dure 7 jours » mais « 7 jours
-  # d'inactivité complète déconnectent » — un utilisateur actif reste
-  # connecté indéfiniment.
+  # The token slides: past half its life, the next request receives a new one. The expiration is therefore the
+  # inactivity that signs a user out, not the length of a session: an active user stays signed in.
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-in-prod-min-32-bytes-long!!}
-    expiration-seconds: ${JWT_EXPIRATION_SECONDS:604800}  # 7 jours d'inactivité tolérée
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:604800}  # 7 days of inactivity
     cookie-name: ${JWT_COOKIE_NAME:access_token}
-    cookie-secure: ${JWT_COOKIE_SECURE:false}             # true en prod (HTTPS)
-    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # None en prod (domaines ≠)
+    cookie-secure: ${JWT_COOKIE_SECURE:false}             # true in production (HTTPS)
+    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # None in production (distinct domains)
 
-  # ── GIF dans les commentaires (issue #45, §5) ──────────────────
-  # L'app ne parle JAMAIS au fournisseur directement : l'API fait proxy, la
-  # clé reste côté serveur. Sans clé (KLIPY_API_KEY absent du .env), la
-  # fonctionnalité est simplement désactivée — l'app masque le bouton GIF,
-  # tout le reste fonctionne. Clé gratuite : partner.klipy.com.
-  #
-  # Ce service visait Tenor jusqu'à ce que Google ferme son API aux
-  # développeurs (inscriptions closes le 13/01/2026, arrêt le 30/06/2026).
+  # GIFs in comments. The app never calls the provider: the API proxies it and keeps the key on the server. Without a
+  # key (KLIPY_API_KEY missing from .env) the feature is off: the app hides its GIF button and the rest works. A free
+  # key comes from partner.klipy.com.
   klipy:
     api-key: ${KLIPY_API_KEY:}
     base-url: https://api.klipy.com/api/v1
 
-# ── Ingestion V2 (miroir chikari.moe) ───────────────────────────
-# Job planifié qui rapatrie et maintient les light novels depuis l'API
-# JSON de chikari (/api/novels/*). Voir docs/INGESTION_V2.md.
+# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/INGESTION.md.
 novelrealm:
   ingestion:
-    enabled: ${INGESTION_ENABLED:true}          # coupe-circuit global
-    cron: ${INGESTION_CRON:0 0 3 * * *}          # 03:00 quotidien
-    delay-ms: ${INGESTION_DELAY_MS:500}          # politesse entre chapitres
+    enabled: ${INGESTION_ENABLED:true}            # turns the scheduled run off
+    cron: ${INGESTION_CRON:0 0 3 * * *}            # 03:00 every day
+    delay-ms: ${INGESTION_DELAY_MS:500}            # the pause between two chapters
     catalog-page-size: ${INGESTION_CATALOG_PAGE_SIZE:24}
-    discovery-cap: ${INGESTION_DISCOVERY_CAP:100} # débit du miroir : nouveaux titres/run
-    skip-nsfw: ${INGESTION_SKIP_NSFW:true}       # la découverte saute l'adulte
-    max-retries: ${INGESTION_MAX_RETRIES:3}      # tentatives sur 429/5xx/timeout
+    discovery-cap: ${INGESTION_DISCOVERY_CAP:100}  # the most new titles a run imports
+    skip-nsfw: ${INGESTION_SKIP_NSFW:true}         # discovery leaves the adult titles out
+    max-retries: ${INGESTION_MAX_RETRIES:3}        # retries on 429, 5xx and timeouts
     source:
       base-url: ${INGESTION_SOURCE_BASE_URL:https://chikari.moe}
       user-agent: ${INGESTION_SOURCE_USER_AGENT:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36}
 
 server:
   port: 8080
-  # Derrière un proxy (le tunnel Cloudflare, ou nginx pour le web), la requête
-  # arrive à Spring en http://api:8080/… — l'adresse INTERNE, en clair. Sans ce
-  # réglage, toute adresse que l'app fabrique elle-même repart de là : la
-  # connexion Google échoue en « redirect_uri_mismatch », parce que Spring
-  # annonce à Google cette adresse interne au lieu de l'adresse publique.
-  # « framework » = faire confiance aux en-têtes X-Forwarded-* posés par le
-  # proxy et reconstruire l'adresse publique (https://novel-api.iap.software/…).
+  # Behind a proxy (the Cloudflare tunnel, or nginx for the web), a request reaches Spring at its internal address,
+  # http://api:8080/. Without this setting, every address the API builds itself starts from there, and the Google
+  # sign-in fails with redirect_uri_mismatch. `framework` trusts the X-Forwarded-* headers of the proxy to rebuild the
+  # public address.
   forward-headers-strategy: framework
 
 logging:

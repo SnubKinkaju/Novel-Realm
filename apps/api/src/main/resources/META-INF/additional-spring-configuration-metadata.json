@@ -3,57 +3,52 @@
     {
       "name": "app.frontend-url",
       "type": "java.lang.String",
-      "description": "URL du front web : redirection après login OAuth2 et base des liens front."
+      "description": "The address of the web client: where the Google sign-in returns, and the base of the links to the web client."
     },
     {
       "name": "app.upload-dir",
       "type": "java.lang.String",
-      "description": "Dossier disque des uploads (avatars, bannières), relatif au dossier de travail de l'app."
+      "description": "The directory of the uploads (avatars, banners), relative to the working directory of the API."
     },
     {
       "name": "app.jwt.secret",
       "type": "java.lang.String",
-      "description": "Secret HMAC de signature des JWT (HS256). Doit faire au moins 32 octets (256 bits)."
+      "description": "The HMAC secret that signs the tokens (HS256), at least 32 bytes (256 bits)."
     },
     {
       "name": "app.jwt.expiration-seconds",
       "type": "java.lang.Long",
-      "description": "Durée de validité d'un JWT, en secondes.",
-      "defaultValue": 86400
+      "description": "How long a token stays valid, in seconds.",
+      "defaultValue": 604800
     },
     {
       "name": "app.jwt.cookie-name",
       "type": "java.lang.String",
-      "description": "Nom du cookie httpOnly portant le JWT (transport web).",
+      "description": "The name of the httpOnly cookie that carries the token for the web.",
       "defaultValue": "access_token"
     },
     {
       "name": "app.jwt.cookie-secure",
       "type": "java.lang.Boolean",
-      "description": "Pose le cookie JWT en Secure (transmis seulement en HTTPS). true en prod.",
+      "description": "Whether the token cookie is Secure, sent over HTTPS only: true in production.",
       "defaultValue": false
     },
     {
       "name": "app.jwt.cookie-same-site",
       "type": "java.lang.String",
-      "description": "Attribut SameSite du cookie JWT (Lax en dev même-site, None en prod cross-site).",
+      "description": "The SameSite attribute of the token cookie: Lax in development, None in production across sites.",
       "defaultValue": "Lax"
     },
     {
       "name": "app.admin-emails",
       "type": "java.lang.String",
-      "description": "Emails autorisés à déclencher l'ingestion (séparés par des virgules). Vide = personne (fail-closed)."
+      "description": "The emails allowed to call the admin endpoints, comma-separated. Empty means nobody."
     },
     {
-      "name": "novelrealm.ingestion.source.base-url",
+      "name": "novelrealm.ingestion.cron",
       "type": "java.lang.String",
-      "description": "URL de base de la source d'ingestion (API JSON chikari).",
-      "defaultValue": "https://chikari.moe"
-    },
-    {
-      "name": "novelrealm.ingestion.source.user-agent",
-      "type": "java.lang.String",
-      "description": "User-Agent envoyé à la source (un UA navigateur réel est requis : les UA de bot sont bloqués)."
+      "description": "The schedule of the ingestion run, as a Spring cron expression.",
+      "defaultValue": "0 0 3 * * *"
     }
   ]
 }

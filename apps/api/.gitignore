@@ -36,5 +36,5 @@ out/
 ### VS Code ###
 .vscode/
 
-### Uploads utilisateurs (avatars, bannieres) — servis en statique, jamais commites
+### User uploads (avatars, banners): served as static files, never committed
 uploads/

@@ -1,4 +1,4 @@
-# Évite d'envoyer ces dossiers (lourds/inutiles) dans le contexte de build Docker.
+# Keeps these heavy or useless folders out of the Docker build context.
 build/
 .gradle/
 bin/
