@@ -40,6 +40,35 @@ class NotificationRepositoryTest {
         assertEquals(ApiResult.Success(notificationPage(listOf(notification(id = 1)))), result)
     }
 
+    @Test
+    fun theCatchUpAsksTheUnreadAfterItsSeqAPageAtATime() = runTest {
+        val queries = mutableListOf<NotificationQuery>()
+        val notificationApi = FakeNotificationApi().apply {
+            onQuery = { query ->
+                queries += query
+                notificationPage(listOf(notification(id = 13)))
+            }
+        }
+
+        val result = NotificationRepository(notificationApi).unreadAfter(12)
+
+        val expected = NotificationQuery(unreadOnly = true, after = 12, page = 0, size = CATCH_UP_PAGE_SIZE)
+
+        assertEquals(listOf(expected), queries)
+        assertEquals(ApiResult.Success(listOf(notification(id = 13))), result)
+    }
+
+    @Test
+    fun theLatestSeqIsThatOfTheNewestNotificationOrZero() = runTest {
+        val notificationApi = FakeNotificationApi()
+        val repository = NotificationRepository(notificationApi)
+
+        assertEquals(ApiResult.Success(0L), repository.latestSeq())
+
+        notificationApi.onQuery = { notificationPage(listOf(notification(id = 40).copy(seq = 41))) }
+        assertEquals(ApiResult.Success(41L), repository.latestSeq())
+    }
+
     // The generated model marks its enums contextual; with no serializer registered, the enum's own one must decode.
     @Test
     fun theEnumsOfANotificationDecodeFromTheJsonOfTheServer() {
