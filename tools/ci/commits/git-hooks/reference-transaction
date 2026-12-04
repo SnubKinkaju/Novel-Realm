@@ -1,0 +1,20 @@
+#!/usr/bin/env -S bash --posix
+# Installed with `mise dev:hooks`. Agents never write to git: a ref update made by an agent is refused, whichever git ran
+# it. Only the copies Weaver gives its reviewers are exempt: they are not the repository.
+[[ ${1:-} == prepared ]] || exit 0
+
+commits=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd -P)
+. "$commits/actor.sh"
+
+refs=""
+while read -r _ _ ref; do refs="$refs $ref"; done
+refs=${refs# }
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
+
+read -r kind _ <<< "$(actor_of "$(actor_test_overlay "$common")")"
+[[ $kind == owner ]] && exit 0
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+[[ $top == "$(realpath -m -- "${XDG_CACHE_HOME:-$HOME/.cache}")/weaver/review/"* ]] && exit 0
+
+printf 'Agents never write to git: this ref update is refused (%s). Describe the change; the user commits.\n' "$refs" >&2
+exit 1

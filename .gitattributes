@@ -1,0 +1,12 @@
+# Gradle wrappers are shell scripts: they keep LF endings whatever the platform that commits them.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Generated files. GitHub collapses them in pull request diffs, and the
+# per-commit size limit (P1, tools/ci/commits/commit-checks.sh) does not count them.
+# Lockfiles and test snapshots
+package-lock.json linguist-generated
+gradle.lockfile linguist-generated
+**/__snapshots__/** linguist-generated
+*.snap linguist-generated
+
