@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.session
 
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import org.junit.Assert.assertEquals
@@ -13,19 +13,19 @@ private const val PSEUDO = "Lectrice"
 
 class SessionStoreTest {
 
-    private lateinit var tokenStorage: TokenStorage
+    private lateinit var tokenStore: TokenStore
     private var endedSessions = 0
 
     @Before
     fun setUp() {
         val storage = InMemorySharedPreferences()
-        tokenStorage = TokenStorage { storage }
+        tokenStore = TokenStore { storage }
         endedSessions = 0
     }
 
     @Test
     fun aStoredTokenOpensTheSessionAtLaunch() {
-        tokenStorage.saveSession(TOKEN, PSEUDO)
+        tokenStore.saveSession(TOKEN, PSEUDO)
 
         val session = newSession()
 
@@ -42,7 +42,7 @@ class SessionStoreTest {
 
         assertTrue(session.isAuthenticated.value)
         assertFalse(session.sessionExpired.value)
-        assertEquals(TOKEN, tokenStorage.getToken())
+        assertEquals(TOKEN, tokenStore.getToken())
         assertEquals(PSEUDO, session.pseudo.value)
     }
 
@@ -54,7 +54,7 @@ class SessionStoreTest {
 
         assertFalse(session.isAuthenticated.value)
         assertTrue(session.sessionExpired.value)
-        assertNull(tokenStorage.getToken())
+        assertNull(tokenStore.getToken())
         assertNull(session.pseudo.value)
         assertEquals(1, endedSessions)
     }
@@ -79,11 +79,11 @@ class SessionStoreTest {
 
         assertFalse(session.isAuthenticated.value)
         assertFalse(session.sessionExpired.value)
-        assertFalse(tokenStorage.hasToken())
+        assertFalse(tokenStore.hasToken())
         assertEquals(1, endedSessions)
     }
 
-    private fun newSession() = SessionStore(tokenStorage, onSessionEnded = { endedSessions++ })
+    private fun newSession() = SessionStore(tokenStore, onSessionEnded = { endedSessions++ })
 
     private fun signedInSession() = newSession().apply { onAuthenticated(TOKEN, PSEUDO) }
 }

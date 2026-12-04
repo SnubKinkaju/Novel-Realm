@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.session
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,14 +12,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * to the sign-in screen, wherever they were.
  */
 class SessionStore(
-    private val tokenStorage: TokenStorage,
+    private val tokenStore: TokenStore,
     private val onSessionEnded: () -> Unit = {},
 ) {
 
-    private val mutableIsAuthenticated = MutableStateFlow(tokenStorage.hasToken())
+    private val mutableIsAuthenticated = MutableStateFlow(tokenStore.hasToken())
     val isAuthenticated: StateFlow<Boolean> = mutableIsAuthenticated.asStateFlow()
 
-    private val mutablePseudo = MutableStateFlow(tokenStorage.getPseudo())
+    private val mutablePseudo = MutableStateFlow(tokenStore.getPseudo())
     val pseudo: StateFlow<String?> = mutablePseudo.asStateFlow()
 
     private val mutableSessionExpired = MutableStateFlow(false)
@@ -28,7 +28,7 @@ class SessionStore(
     val sessionExpired: StateFlow<Boolean> = mutableSessionExpired.asStateFlow()
 
     fun onAuthenticated(token: String, pseudo: String?) {
-        tokenStorage.saveSession(token, pseudo)
+        tokenStore.saveSession(token, pseudo)
         mutablePseudo.value = pseudo
         mutableSessionExpired.value = false
         mutableIsAuthenticated.value = true
@@ -52,7 +52,7 @@ class SessionStore(
     }
 
     private fun clearSession() {
-        tokenStorage.clear()
+        tokenStore.clear()
         mutablePseudo.value = null
         mutableIsAuthenticated.value = false
         onSessionEnded()

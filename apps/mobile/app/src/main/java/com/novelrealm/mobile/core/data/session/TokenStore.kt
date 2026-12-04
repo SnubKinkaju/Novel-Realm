@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.session
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -14,7 +14,7 @@ private const val KEY_PSEUDO = "user_pseudo"
  * The session token and the pseudo of the signed-in user, in preferences encrypted by a key of the Android Keystore,
  * so that the token is never readable on the disk.
  */
-class TokenStorage internal constructor(openStorage: () -> SharedPreferences) {
+class TokenStore internal constructor(openStorage: () -> SharedPreferences) {
 
     constructor(context: Context) : this({ openEncryptedStorage(context) })
 
