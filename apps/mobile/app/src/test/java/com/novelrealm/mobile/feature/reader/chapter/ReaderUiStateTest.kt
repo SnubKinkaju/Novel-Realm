@@ -1,6 +1,6 @@
-package com.novelrealm.mobile.ui.reader.chapter.session
+package com.novelrealm.mobile.feature.reader.chapter
 
-import com.novelrealm.mobile.data.remote.dto.library.ChapterProgressDto
+import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,7 +9,7 @@ import org.junit.Test
 private const val CHAPTER_ID = 5L
 private const val SAVED_PERCENT = 42
 
-class ReadingProgressTest {
+class ReaderUiStateTest {
 
     @Test
     fun theFirstPositionOfAChapterIsAlwaysSaved() {
@@ -31,7 +31,7 @@ class ReadingProgressTest {
 
     @Test
     fun theResumePositionIsTheSavedOneUntilTheChapterIsRead() {
-        val saved = ChapterProgressDto(chapterId = CHAPTER_ID, scrollPosition = SAVED_PERCENT)
+        val saved = ChapterProgress(chapterId = CHAPTER_ID, scrollPosition = SAVED_PERCENT)
 
         assertEquals(0, resumePercent(null))
         assertEquals(SAVED_PERCENT, resumePercent(saved))
