@@ -1,0 +1,92 @@
+package com.novelrealm.module.library.entry;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.novel.NovelCatalogService;
+import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.catalog.novel.NovelStatus;
+import com.novelrealm.module.library.category.CategoryService;
+
+class LibraryEntryServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final long USER_ID = 3L;
+    private static final NovelResponse NOVEL = new NovelResponse(
+            7L, "Title", "Author", "Description", null, NovelStatus.ONGOING, Instant.EPOCH);
+
+    private final LibraryEntryRepository entryRepository = mock(LibraryEntryRepository.class);
+    private final CategoryService categoryService = mock(CategoryService.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
+    private final LibraryEntryService service =
+            new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog);
+
+    @Test
+    void addsANovelAsPlannedWhenNoStatusIsGiven() {
+        signedIn();
+        when(entryRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        LibraryEntryResponse response = service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), null));
+
+        assertThat(response.status()).isEqualTo(ReadingStatus.PLAN_TO_READ);
+        assertThat(response.novel()).isEqualTo(NOVEL);
+    }
+
+    @Test
+    void refusesANovelAlreadyInTheLibrary() {
+        signedIn();
+        when(entryRepository.existsByUserIdAndNovelId(USER_ID, NOVEL.id())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), ReadingStatus.READING)))
+                .isInstanceOf(LibraryEntryAlreadyExistsException.class);
+        verify(entryRepository, never()).save(any());
+    }
+
+    @Test
+    void takesTheRemovedNovelOutOfEveryCategoryOfTheReader() {
+        signedIn();
+        LibraryEntryEntity entry = new LibraryEntryEntity(USER_ID, NOVEL.id(), ReadingStatus.READING);
+        when(entryRepository.findByUserIdAndNovelId(USER_ID, NOVEL.id())).thenReturn(Optional.of(entry));
+
+        service.remove(EMAIL, NOVEL.id());
+
+        verify(categoryService).removeNovelFromAllCategories(USER_ID, NOVEL.id());
+        verify(entryRepository).delete(entry);
+    }
+
+    @Test
+    void refusesToRemoveANovelTheReaderDoesNotFollow() {
+        signedIn();
+        when(entryRepository.findByUserIdAndNovelId(USER_ID, NOVEL.id())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.remove(EMAIL, NOVEL.id()))
+                .isInstanceOf(LibraryEntryNotFoundException.class)
+                .hasMessage("Ce roman (id 7) n'est pas dans votre bibliothèque");
+        verify(categoryService, never()).removeNovelFromAllCategories(anyLong(), anyLong());
+    }
+
+    @Test
+    void countsTheNovelsAReaderFollows() {
+        when(entryRepository.countByUserId(USER_ID)).thenReturn(4L);
+
+        assertThat(service.countFollowedNovels(USER_ID)).isEqualTo(4L);
+    }
+
+    private void signedIn() {
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
+        when(novelCatalog.requireNovel(NOVEL.id())).thenReturn(NOVEL);
+    }
+}
