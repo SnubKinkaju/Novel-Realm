@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.components
+package com.novelrealm.mobile.ui.placeholder
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-// État vide / erreur plein cadre, façon Mihon : un kaomoji, un message, une action optionnelle.
+private const val SAD_KAOMOJI = "(╥﹏╥)"
+
 @Composable
 fun EmptyScreen(
     message: String,
@@ -31,7 +32,7 @@ fun EmptyScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "(╥﹏╥)",
+            text = SAD_KAOMOJI,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
