@@ -5,39 +5,39 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.data.local.GifFavoritesStore
 import com.novelrealm.mobile.data.local.PreferencesStore
-import com.novelrealm.mobile.data.local.SessionManager
+import com.novelrealm.mobile.data.local.SessionStore
 import com.novelrealm.mobile.data.local.TokenStorage
-import com.novelrealm.mobile.data.remote.AuthInterceptor
-import com.novelrealm.mobile.data.remote.api.AuthApi
-import com.novelrealm.mobile.data.remote.api.CategoryApi
-import com.novelrealm.mobile.data.remote.api.ChapterApi
-import com.novelrealm.mobile.data.remote.api.CommentApi
-import com.novelrealm.mobile.data.remote.api.FavoriteApi
-import com.novelrealm.mobile.data.remote.api.GifApi
-import com.novelrealm.mobile.data.remote.api.HistoryApi
-import com.novelrealm.mobile.data.remote.api.NotificationApi
-import com.novelrealm.mobile.data.remote.api.LibraryApi
-import com.novelrealm.mobile.data.remote.api.NovelApi
-import com.novelrealm.mobile.data.remote.api.ProgressApi
-import com.novelrealm.mobile.data.remote.api.PassageApi
-import com.novelrealm.mobile.data.remote.api.QuoteApi
-import com.novelrealm.mobile.data.remote.api.ReviewApi
-import com.novelrealm.mobile.data.remote.api.UserApi
-import com.novelrealm.mobile.data.repository.AuthRepository
-import com.novelrealm.mobile.data.repository.CategoryRepository
-import com.novelrealm.mobile.data.repository.ChapterRepository
-import com.novelrealm.mobile.data.repository.CommentRepository
-import com.novelrealm.mobile.data.repository.FavoriteRepository
-import com.novelrealm.mobile.data.repository.GifRepository
-import com.novelrealm.mobile.data.repository.HistoryRepository
-import com.novelrealm.mobile.data.repository.NotificationRepository
-import com.novelrealm.mobile.data.repository.LibraryRepository
-import com.novelrealm.mobile.data.repository.NovelRepository
-import com.novelrealm.mobile.data.repository.ProgressRepository
-import com.novelrealm.mobile.data.repository.PassageRepository
-import com.novelrealm.mobile.data.repository.QuoteRepository
-import com.novelrealm.mobile.data.repository.ReviewRepository
-import com.novelrealm.mobile.data.repository.UserRepository
+import com.novelrealm.mobile.data.remote.api.account.AuthApi
+import com.novelrealm.mobile.data.remote.api.account.UserApi
+import com.novelrealm.mobile.data.remote.api.catalog.CategoryApi
+import com.novelrealm.mobile.data.remote.api.catalog.ChapterApi
+import com.novelrealm.mobile.data.remote.api.catalog.NovelApi
+import com.novelrealm.mobile.data.remote.api.discussion.CommentApi
+import com.novelrealm.mobile.data.remote.api.discussion.GifApi
+import com.novelrealm.mobile.data.remote.api.discussion.NotificationApi
+import com.novelrealm.mobile.data.remote.api.discussion.ReviewApi
+import com.novelrealm.mobile.data.remote.api.library.FavoriteApi
+import com.novelrealm.mobile.data.remote.api.library.HistoryApi
+import com.novelrealm.mobile.data.remote.api.library.LibraryApi
+import com.novelrealm.mobile.data.remote.api.library.ProgressApi
+import com.novelrealm.mobile.data.remote.api.passage.PassageApi
+import com.novelrealm.mobile.data.remote.api.passage.QuoteApi
+import com.novelrealm.mobile.data.remote.http.AuthInterceptor
+import com.novelrealm.mobile.data.repository.account.AuthRepository
+import com.novelrealm.mobile.data.repository.account.UserRepository
+import com.novelrealm.mobile.data.repository.catalog.CategoryRepository
+import com.novelrealm.mobile.data.repository.catalog.ChapterRepository
+import com.novelrealm.mobile.data.repository.catalog.NovelRepository
+import com.novelrealm.mobile.data.repository.discussion.CommentRepository
+import com.novelrealm.mobile.data.repository.discussion.GifRepository
+import com.novelrealm.mobile.data.repository.discussion.NotificationRepository
+import com.novelrealm.mobile.data.repository.discussion.ReviewRepository
+import com.novelrealm.mobile.data.repository.library.FavoriteRepository
+import com.novelrealm.mobile.data.repository.library.HistoryRepository
+import com.novelrealm.mobile.data.repository.library.LibraryRepository
+import com.novelrealm.mobile.data.repository.library.ProgressRepository
+import com.novelrealm.mobile.data.repository.passage.PassageRepository
+import com.novelrealm.mobile.data.repository.passage.QuoteRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,74 +48,53 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
-// DI manuelle (ServiceLocator) : construit le graphe réseau paresseusement.
-//
-// On n'utilise PAS Hilt : son plugin Gradle n'est pas compatible AGP 9
-// (« Android BaseExtension not found »). Pour un projet de cette taille, une DI
-// manuelle est simple et suffisante.
-//
-// init() doit être appelé une fois au démarrage (depuis NovelRealmApp) pour
-// fournir le Context applicatif nécessaire au stockage sécurisé.
+private const val JSON_MEDIA_TYPE = "application/json"
+
+/**
+ * The object graph of the app, built lazily by hand: the Gradle plugin of Hilt does not support AGP 9. [init] receives
+ * the application context once, from `NovelRealmApp`, before anything reads the graph.
+ */
 object ServiceLocator {
 
     private lateinit var appContext: Context
 
-    // À appeler dans Application.onCreate().
     fun init(context: Context) {
         appContext = context.applicationContext
     }
 
-    // Scope applicatif : pour les écritures « fire-and-forget » (sauvegarde de progression)
-    // qui doivent survivre à la destruction d'un ViewModel (sortie du lecteur).
+    /** For the writes that must outlive their ViewModel, such as the progress saved when the reader closes. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // ── Stockage sécurisé du token (#33) + état de session (#35) ──
-    val tokenStorage: TokenStorage by lazy { TokenStorage(appContext) }
+    private val tokenStorage: TokenStorage by lazy { TokenStorage(appContext) }
 
-    // Source de vérité unique « connecté / déconnecté », partagée par l'auth ET la
-    // couche réseau (l'intercepteur la notifie sur un 401 → auto-déconnexion).
-    val sessionManager: SessionManager by lazy {
-        SessionManager(tokenStorage, onSessionEnded = { preferencesStore.onSessionEnded() })
+    val sessionStore: SessionStore by lazy {
+        SessionStore(tokenStorage, onSessionEnded = { preferencesStore.onSessionEnded() })
     }
 
-    // Préférences (thème + lecture) : appliquées localement tout de suite, poussées
-    // vers le compte de façon débouncée et best-effort.
     val preferencesStore: PreferencesStore by lazy {
         PreferencesStore(
             context = appContext,
             scope = appScope,
-            pushToServer = { preferences -> userRepository.updatePreferences(preferences) },
+            pushToServer = userRepository::updatePreferences,
         )
     }
 
-    /** Favoris de GIF, stockés localement sur l'appareil. */
     val gifFavoritesStore: GifFavoritesStore by lazy { GifFavoritesStore(appContext) }
 
-    // ── Réseau ──
     private val json: Json by lazy {
         Json {
-            ignoreUnknownKeys = true   // tolère les champs inconnus (ex. `token` aplati du login)
+            ignoreUnknownKeys = true
             isLenient = true
         }
     }
 
+    // OkHttp allows 5 calls at once to a host by default, and a screen such as the novel page starts eight: the others
+    // waited for a free slot, a whole round trip more on the network of a real phone. The whole API sits on one host.
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            // OkHttp ne laisse par défaut que 5 appels simultanés vers un même hôte. Or
-            // nos écrans en lancent davantage d'un coup — la fiche d'un roman en ouvre
-            // huit en parallèle — et les surnuméraires attendaient qu'une place se
-            // libère. Sur le réseau d'un vrai téléphone, cela ajoute un aller-retour
-            // complet à l'affichage. Toute l'API tient sur un seul hôte : la limite par
-            // hôte n'a donc aucune raison d'être plus basse que la limite globale.
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests })
-            // Injecte le Bearer sur les appels authentifiés + déconnecte sur 401 (token expiré).
-            .addInterceptor(AuthInterceptor(tokenStorage, onUnauthorized = { sessionManager.onUnauthorized() }))
-            .addInterceptor(
-                HttpLoggingInterceptor().apply {
-                    level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
-                    else HttpLoggingInterceptor.Level.NONE
-                }
-            )
+            .addInterceptor(AuthInterceptor(tokenStorage, onUnauthorized = { sessionStore.onUnauthorized() }))
+            .addInterceptor(HttpLoggingInterceptor().apply { level = loggingLevel() })
             .build()
     }
 
@@ -123,12 +102,11 @@ object ServiceLocator {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
             .client(okHttpClient)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
             .build()
     }
 
-    // ── APIs ──
-    val novelApi: NovelApi by lazy { retrofit.create(NovelApi::class.java) }
+    private val novelApi: NovelApi by lazy { retrofit.create(NovelApi::class.java) }
     private val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     private val chapterApi: ChapterApi by lazy { retrofit.create(ChapterApi::class.java) }
     private val commentApi: CommentApi by lazy { retrofit.create(CommentApi::class.java) }
@@ -144,8 +122,7 @@ object ServiceLocator {
     private val notificationApi: NotificationApi by lazy { retrofit.create(NotificationApi::class.java) }
     private val gifApi: GifApi by lazy { retrofit.create(GifApi::class.java) }
 
-    // ── Repositories ──
-    val authRepository: AuthRepository by lazy { AuthRepository(authApi, sessionManager) }
+    val authRepository: AuthRepository by lazy { AuthRepository(authApi, sessionStore) }
     val novelRepository: NovelRepository by lazy { NovelRepository(novelApi) }
     val chapterRepository: ChapterRepository by lazy { ChapterRepository(chapterApi) }
     val commentRepository: CommentRepository by lazy { CommentRepository(commentApi) }
@@ -160,4 +137,7 @@ object ServiceLocator {
     val userRepository: UserRepository by lazy { UserRepository(userApi) }
     val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi) }
     val gifRepository: GifRepository by lazy { GifRepository(gifApi) }
+
+    private fun loggingLevel(): HttpLoggingInterceptor.Level =
+        if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
 }
