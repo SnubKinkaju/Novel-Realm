@@ -38,6 +38,8 @@ import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.library.CategoryRepository
 import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
+import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
 import com.novelrealm.mobile.core.data.notification.FirebasePushTokenSource
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
@@ -59,14 +61,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 private const val JSON_MEDIA_TYPE = "application/json"
 private const val UPDATES_FOLDER = "updates"
+
+/** Above the 25 s between two heartbeats of a live stream, so that only a dead connection times out. */
+private const val LIVE_READ_TIMEOUT_SECONDS = 60L
 
 /**
  * The object graph of the app, built lazily by hand: the HTTP client, the APIs, the repositories and the stores.
@@ -121,6 +128,14 @@ class AppContainer(context: Context) {
     // The APK of an update comes from GitHub: a client without the authentication interceptor, so that the session
     // token never leaves for another host than the API.
     private val downloadClient: OkHttpClient by lazy { OkHttpClient.Builder().build() }
+
+    // The client of the API without its logging, which would buffer a stream whole, waiting for an end never coming.
+    private val liveClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .apply { interceptors().removeAll { it is HttpLoggingInterceptor } }
+            .readTimeout(LIVE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
 
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
@@ -179,6 +194,13 @@ class AppContainer(context: Context) {
     val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi) }
     val gifRepository: GifRepository by lazy { GifRepository(gifApi) }
     val myCommentRepository: MyCommentRepository by lazy { MyCommentRepository(myCommentsApi) }
+
+    val chapterLiveRepository: ChapterLiveRepository by lazy {
+        ChapterLiveRepository(
+            liveApi = OkHttpChapterLiveApi(liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO),
+            scope = appScope,
+        )
+    }
 
     // The folder matches the cache-path of res/xml/update_files.xml, which the FileProvider shares with the installer.
     val releaseRepository: ReleaseRepository by lazy {
