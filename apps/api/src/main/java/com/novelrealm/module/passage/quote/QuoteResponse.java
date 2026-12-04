@@ -2,6 +2,8 @@ package com.novelrealm.module.passage.quote;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
@@ -15,7 +17,7 @@ record QuoteResponse(
         String quotedText,
         Long novelId,
         String novelTitle,
-        String novelCoverUrl,
+        @Nullable String novelCoverUrl,
         Long chapterId,
         int chapterNumber,
         String chapterTitle,

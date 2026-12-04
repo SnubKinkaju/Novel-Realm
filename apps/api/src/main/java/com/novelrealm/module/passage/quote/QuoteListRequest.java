@@ -2,6 +2,7 @@ package com.novelrealm.module.passage.quote;
 
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.BindParam;
 
 /**
@@ -10,7 +11,12 @@ import org.springframework.web.bind.annotation.BindParam;
  * days only and 0 keeps every day. A missing parameter takes its default.
  */
 record QuoteListRequest(
-        Long novelId, @BindParam("q") String search, String sort, Integer days, Integer page, Integer size) {
+        @Nullable Long novelId,
+        @BindParam("q") @Nullable String search,
+        @Nullable String sort,
+        Integer days,
+        Integer page,
+        Integer size) {
 
     static final String OLDEST_FIRST = "oldest";
     static final int DEFAULT_PAGE_SIZE = 20;

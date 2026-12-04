@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -32,12 +33,12 @@ class QuoteController {
     }
 
     @PostMapping("/chapters/{chapterId}/quotes")
-    ResponseEntity<QuoteResponse> create(
+    @ResponseStatus(HttpStatus.CREATED)
+    QuoteResponse create(
             @PathVariable Long chapterId,
             @Valid @RequestBody CreateQuoteRequest request,
             Authentication authentication) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(quoteService.create(authentication.getName(), chapterId, request));
+        return quoteService.create(authentication.getName(), chapterId, request);
     }
 
     @GetMapping("/me/quotes")
@@ -57,9 +58,8 @@ class QuoteController {
     }
 
     @DeleteMapping("/quotes/{quoteId}")
-    ResponseEntity<Void> delete(@PathVariable Long quoteId, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable Long quoteId, Authentication authentication) {
         quoteService.delete(authentication.getName(), quoteId);
-
-        return ResponseEntity.noContent().build();
     }
 }

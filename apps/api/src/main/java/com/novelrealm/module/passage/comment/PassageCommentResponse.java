@@ -3,6 +3,8 @@ package com.novelrealm.module.passage.comment;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 
@@ -14,15 +16,15 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 record PassageCommentResponse(
         Long id,
         Long userId,
-        String pseudo,
-        String avatarUrl,
+        @Nullable String pseudo,
+        @Nullable String avatarUrl,
         String body,
         boolean spoiler,
         boolean mine,
         Instant createdAt,
         List<MentionResponse> mentions,
-        String gifUrl,
-        String gifPreviewUrl,
+        @Nullable String gifUrl,
+        @Nullable String gifPreviewUrl,
         List<EmojiTallyResponse> reactions,
         List<String> myReactions,
         long likes,

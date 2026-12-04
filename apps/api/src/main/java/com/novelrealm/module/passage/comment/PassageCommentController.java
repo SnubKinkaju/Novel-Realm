@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -49,12 +50,12 @@ class PassageCommentController {
     }
 
     @PostMapping("/chapters/{chapterId}/passages/comments")
-    ResponseEntity<PassageCommentResponse> comment(
+    @ResponseStatus(HttpStatus.CREATED)
+    PassageCommentResponse comment(
             @PathVariable Long chapterId,
             @Valid @RequestBody CreatePassageCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(commentService.comment(authentication.getName(), chapterId, request));
+        return commentService.comment(authentication.getName(), chapterId, request);
     }
 
     /** An emoji on a comment of a passage, not on the block: several per reader, from the full keyboard. */
@@ -75,9 +76,8 @@ class PassageCommentController {
     }
 
     @DeleteMapping("/passages/annotations/{annotationId}")
-    ResponseEntity<Void> delete(@PathVariable Long annotationId, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable Long annotationId, Authentication authentication) {
         commentService.delete(authentication.getName(), annotationId);
-
-        return ResponseEntity.noContent().build();
     }
 }

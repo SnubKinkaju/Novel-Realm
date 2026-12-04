@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A comment on a block of the chapter, or a reply when {@code parentId} names a comment of a thread. Only the block
  * index comes from the client: the server hashes the text of the block. The body may be empty when a GIF comes with
@@ -21,19 +23,19 @@ record CreatePassageCommentRequest(
         Integer blockIndex,
 
         @Size(max = 1_000, message = "Le message ne peut pas dépasser 1000 caractères")
-        String body,
+        @Nullable String body,
 
-        Boolean spoiler,
+        @Nullable Boolean spoiler,
 
-        Long parentId,
+        @Nullable Long parentId,
 
-        List<Long> mentionedUserIds,
-
-        @Size(max = 500, message = "URL de GIF trop longue")
-        String gifUrl,
+        @Nullable List<Long> mentionedUserIds,
 
         @Size(max = 500, message = "URL de GIF trop longue")
-        String gifPreviewUrl
+        @Nullable String gifUrl,
+
+        @Size(max = 500, message = "URL de GIF trop longue")
+        @Nullable String gifPreviewUrl
 ) {
     boolean isSpoiler() {
         return Boolean.TRUE.equals(spoiler);
