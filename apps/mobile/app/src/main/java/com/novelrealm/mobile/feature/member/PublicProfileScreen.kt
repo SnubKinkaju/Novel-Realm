@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.social
+package com.novelrealm.mobile.feature.member
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,56 +26,72 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.remote.dto.account.PublicUserDto
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.date.dateLabel
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
-import com.novelrealm.mobile.ui.profilecard.ProfileBio
-import com.novelrealm.mobile.ui.profilecard.ProfileChip
-import com.novelrealm.mobile.ui.profilecard.ProfileHeader
-import com.novelrealm.mobile.ui.profilecard.ProfileHero
+import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.ui.date.dateLabel
+import com.novelrealm.mobile.core.ui.profilecard.ProfileBio
+import com.novelrealm.mobile.core.ui.profilecard.ProfileChip
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHeader
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHero
 
 private const val VIEW_MODEL_KEY_PREFIX = "public-profile-"
 private const val BACK_BUTTON_ALPHA = 0.35f
 
 @Composable
 fun PublicProfileScreen(
-    userId: Long,
-    onBack: () -> Unit,
+    route: PublicProfileRoute,
+    navigation: PublicProfileNavigation,
     modifier: Modifier = Modifier,
-    viewModel: PublicProfileViewModel = viewModel(key = VIEW_MODEL_KEY_PREFIX + userId) {
-        PublicProfileViewModel(userId, ServiceLocator.userRepository)
-    },
+    viewModel: PublicProfileViewModel = viewModel(
+        key = VIEW_MODEL_KEY_PREFIX + route.userId,
+        factory = PublicProfileViewModel.factory(route.userId),
+    ),
 ) {
-    val state by viewModel.state.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    PublicProfileContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == PublicProfileAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun PublicProfileContent(
+    uiState: PublicProfileUiState,
+    onAction: (PublicProfileAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val user = state.user
+        val user = uiState.user
 
         when {
-            state.isLoading -> LoadingScreen()
+            uiState.isLoading -> LoadingScreen()
 
             user == null -> EmptyScreen(
-                message = state.error ?: "Profil indisponible.",
+                message = uiState.error ?: "Profil indisponible.",
                 actionLabel = "Réessayer",
-                onAction = viewModel::load,
+                onAction = { onAction(PublicProfileAction.Retry) },
             )
 
-            else -> PublicProfileContent(user)
+            else -> PublicProfileDetails(user)
         }
 
-        BackButton(onBack)
+        BackButton(onBack = { onAction(PublicProfileAction.Back) })
     }
 }
 
 @Composable
-private fun PublicProfileContent(user: PublicUserDto) {
+private fun PublicProfileDetails(user: UserResponse) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -90,11 +105,13 @@ private fun PublicProfileContent(user: PublicUserDto) {
                 fontWeight = FontWeight.Bold,
             )
 
-            if (!user.bio.isNullOrBlank()) {
-                ProfileBio(bio = user.bio, modifier = Modifier.padding(top = 12.dp))
+            val bio = user.bio
+
+            if (!bio.isNullOrBlank()) {
+                ProfileBio(bio = bio, modifier = Modifier.padding(top = 12.dp))
             }
 
-            if (!user.createdAt.isNullOrBlank()) {
+            if (user.createdAt.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
                 ProfileChip(text = "Lecteur depuis le ${dateLabel(user.createdAt)}")
             }
