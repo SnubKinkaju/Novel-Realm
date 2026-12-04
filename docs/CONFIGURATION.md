@@ -1,6 +1,6 @@
 # Configuration
 
-This is the reference of how the Novel Realm stack is configured: its services and ports, the two Compose files, every environment variable, the volumes, the Spring settings of the API and the build settings of the Android app. The [README](../README.md) says how to start; this guide says what each setting does and, where it is not obvious, why.
+This is the reference of how the Novel Realm stack is configured: its services and ports, the two Compose files, every environment variable, the volumes, the Spring settings of the API and the build settings of the Android app and of the web site. The [README](../README.md) says how to start; this guide says what each setting does and, where it is not obvious, why.
 
 ## The stack at a glance
 
@@ -34,7 +34,7 @@ Inside the Compose network, services reach each other by their service name: the
 
 - PostgreSQL is published on 5433 rather than 5432, so that it does not clash with another PostgreSQL already running on the host.
 - The web client listens on port 80 inside its container in both modes (the Vite dev server is started with `--port 80`), so the host port stays 5173 whatever the mode.
-- The debugger port is bound to `127.0.0.1` only: a debugger runs arbitrary code, it must not be reachable from the network.
+- The debugger port is bound to `127.0.0.1` only, since a debugger runs the code it is sent; the reviewer rule `stack-debugger-local-only` keeps it there.
 - Each `*_PUBLISH` variable takes either a port or `address:port`. On a server, `127.0.0.1:8080` keeps the API reachable from the machine itself only, and `WEB_PUBLISH=80` serves the web client without a port in its address.
 
 ## Compose files
@@ -105,7 +105,7 @@ The recommended server values, commented out at the end of `.env.example`, are `
 | Variable | Default | What it does |
 |---|---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USER` | `localhost`, `5433`, `novelrealm` | Where the API finds the database. Compose sets `postgres`, `5432` and `novelrealm`; the defaults serve an API run on the host against the published port. |
-| `SPRING_PROFILES_ACTIVE` | none | Set to `dev` by the development override. No configuration depends on that profile today. |
+| `SPRING_PROFILES_ACTIVE` | none | Set to `dev` by the development override. The `dev` profile reads `application-dev.yml`, which serves the OpenAPI description of the API at `/v3/api-docs`. |
 | `JWT_EXPIRATION_SECONDS` | `604800` | Lifetime of a session token: 7 days. Renewal is sliding: past half its life, a token is issued again on the next request, so this is 7 days of complete inactivity rather than the length of a session. |
 | `JWT_COOKIE_NAME` | `access_token` | Name of the httpOnly cookie that carries the token for the web client. |
 | `JWT_COOKIE_SECURE` | `false` | Marks the cookie `Secure`; `true` behind HTTPS. |
@@ -126,25 +126,26 @@ The recommended server values, commented out at the end of `.env.example`, are `
 
 ## The API configuration
 
-`apps/api/src/main/resources/application.yml` is the single configuration file of the API; there is no profile-specific file. `apps/api/src/main/resources/META-INF/additional-spring-configuration-metadata.json` describes the custom `app.*` and `novelrealm.*` properties for the IDE.
+`apps/api/src/main/resources/application.yml` is the configuration of the API. `application-dev.yml` adds the one setting of the `dev` profile, which the development stack runs: it turns on `/v3/api-docs`. `apps/api/src/main/resources/META-INF/additional-spring-configuration-metadata.json` describes the custom `app.*` and `novelrealm.*` properties for the IDE.
 
-- **`spring.jpa.hibernate.ddl-auto: none`.** Hibernate never creates or alters a table. The schema belongs to the SQL of `db/`, where every change is a reviewed file; see [Database and schema](#database-and-schema).
+- **`spring.jpa.hibernate.ddl-auto: none`.** Hibernate creates and alters no table: the schema is the SQL of `db/`, where every change is a reviewed file; see [Database and schema](#database-and-schema). The reviewer rule `backend-sql-reviewed` holds this setting and the next.
 - **`spring.jpa.open-in-view: false`.** No database session stays open while the response is written: the services load what a response needs inside their transactions, and a lazy relation touched outside one fails loudly instead of firing hidden queries.
 - **SQL logging.** `hibernate.format_sql` is on and `org.hibernate.SQL` logs at `debug`: every statement appears, formatted, in the API logs.
 - **Uploads.** Multipart requests are capped at 5 MB per file and 6 MB per request; the API then applies its own limits, 2 MB for an avatar and 4 MB for a banner. The files are served publicly under `/uploads/**`, cached one hour; their names contain a UUID, so they cannot be guessed.
-- **Security.** `/api/auth/**`, the OAuth endpoints (`/oauth2/**`, `/login/**`) and `/uploads/**` are public; everything else needs a session token. A request under `/api/` without one gets a plain `401` instead of a redirect to Google. The token is read from the `Authorization: Bearer` header first (the Android app), then from the cookie (the web client); a renewed token comes back as a refreshed cookie for the web client and in the `X-Refreshed-Token` header for the app. CSRF protection is off; the `SameSite` attribute of the cookie is what limits cross-site requests. A server session exists only for the round trip of the Google sign-in.
+- **Security.** `/api/auth/**`, the OAuth endpoints (`/oauth2/**`, `/login/**`), `/uploads/**` and, where it is served, `/v3/api-docs/**` are public; everything else needs a session token. A request under `/api/` without one gets a plain `401` instead of a redirect to Google. The token is read from the `Authorization: Bearer` header first (the Android app), then from the cookie (the web client); a renewed token comes back as a refreshed cookie for the web client and in the `X-Refreshed-Token` header for the app. CSRF protection is off; the `SameSite` attribute of the cookie is what limits cross-site requests. A server session exists only for the round trip of the Google sign-in.
 - **CORS.** `/api/**` accepts the origin `http://localhost:5173` with credentials: the web client in development, which calls the API on port 8080 directly. In production nginx serves both from one origin, and the Android app is not subject to CORS.
 - **`server.forward-headers-strategy: framework`.** Behind the tunnel or nginx, requests reach Spring at its internal address `http://api:8080`. This setting trusts the `X-Forwarded-*` headers of the proxy and rebuilds the public address, without which the Google sign-in fails with `redirect_uri_mismatch`.
 - **Scheduling.** The API enables `@Scheduled` and `@Async` for the ingestion, with a dedicated single-thread executor.
+- **The OpenAPI description** (`springdoc`). `springdoc.api-docs.enabled` is `false` in `application.yml`, so production serves no description of its API; `application-dev.yml` and the test configuration (`src/test/resources/application.properties`) turn it on. The other settings keep the committed `apps/api/openapi.json` stable: OpenAPI 3.0, keys sorted and pretty-printed, the records of query parameters flattened into parameters, `application/json` as the default media type. There is no Swagger UI.
 - **Port.** `server.port: 8080`.
 - **The KLIPY address** (`app.klipy.base-url`, `https://api.klipy.com/api/v1`) and the SMTP server are fixed in the file, not variables.
 
 ## Database and schema
 
 - `db/init/01_init.sql` creates the whole schema. PostgreSQL plays the files of `db/init/` once, in alphabetical order, when it creates an empty data volume; it never plays them again on an existing database.
-- `db/migrations/` holds the changes for a database already in service, one dated file each. Every migration is idempotent (`IF NOT EXISTS`, or a `WHERE` that matches only the old data), so `mise db:migrate` plays all of them every time, after a backup, and only the missing ones take effect.
-- A structural change is therefore written twice: as a new migration, and in `db/init/01_init.sql`. `mise db:check-schema` builds a throwaway database from each path and compares their columns and indexes through `db/schema_snapshot.sql`.
-- `db/init/` and the migrations already applied are never edited: a database in service has played them.
+- `db/migrations/` holds the changes for a database already in service, one dated file each. The migrations are idempotent (`IF NOT EXISTS`, or a `WHERE` that matches only the old data), so `mise db:migrate` plays all of them every time, after a backup, and only the missing ones take effect.
+- A structural change therefore appears twice: as a new migration, and in `db/init/01_init.sql`. `mise db:check-schema` builds a throwaway database from each path and compares their columns and indexes through `db/schema_snapshot.sql`.
+- A database in service has played `db/init/` and the migrations already applied. The reviewer rules `backend-sql-semantics` and `backend-migrations-idempotent` and the guard `protected-files`, which leaves the schema and the applied migrations to the owner, hold these files.
 
 ## The Android app build
 
@@ -171,8 +172,28 @@ The rest of the build:
 - `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0), Java 11 bytecode; `mise dev:setup` installs the matching SDK packages.
 - The release build runs R8 (`isMinifyEnabled` and `isShrinkResources`).
 - Release signing reads `novelrealm.storeFile` (relative to `apps/mobile`), `novelrealm.storePassword`, `novelrealm.keyAlias` and `novelrealm.keyPassword` from `local.properties`. Without them the release build is signed with the debug key and Gradle warns: good to measure a release on your own phone, never to distribute. Keep the release key safe: Android installs an update only when it carries the signature of the installed version.
-- `versionCode` must grow with every distributed version: Android refuses to install over an equal or higher one.
-- detekt reads `apps/mobile/config/detekt/detekt.yml` on top of its defaults, with the Compose rules, and `apps/mobile/config/detekt/baseline.xml`.
+- `versionCode` numbers the distributed versions: Android installs an update only over a lower `versionCode`.
+- The client of the API is generated before every compilation by the task `generateApiClient` (the openapi-generator plugin) from `apps/api/openapi.json`, into `app/build/generated`; it is never committed, and detekt and Android Lint leave it out. A change of the contract therefore needs no step in the app: the next build uses it.
+- detekt reads `apps/mobile/config/detekt/detekt.yml` on top of its defaults, with the Compose rules, and `apps/mobile/config/detekt/baseline.xml`; the check `mobile-detekt` runs it.
+
+## The web site build
+
+The configuration of `apps/web` sits at the root of the folder, one file per tool:
+
+| File | What it sets |
+|---|---|
+| `vite.config.ts` | The React and Tailwind plugins, the alias `@` for `src/`, a dev server that listens on every interface and polls the files when `VITE_USE_POLLING` is set. |
+| `.env.development`, `.env.production` | `VITE_API_URL`, compiled into the bundle: the API on port 8080 in development, empty in production so that the bundle calls its own origin. |
+| `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `tsconfig.test.json` | The TypeScript projects of the sources, the tool configurations and the tests, all strict. |
+| `eslint.config.js`, `eslint/` | ESLint and the local plugin of the site. |
+| `ast-grep/` | The ast-grep rules and their tests. |
+| `.prettierrc`, `.prettierignore` | Prettier, which the check `web-format` applies (rule `web-prettier-formats`). |
+| `vitest.config.ts` | The unit tests in jsdom, from `__tests__/unit/`, and the coverage floor of the whole suite. |
+| `playwright.config.ts` | The end-to-end tests of `__tests__/e2e/`, one worker, against http://localhost:5173 or `E2E_BASE_URL`. |
+| `knip.jsonc`, `.dependency-cruiser.cjs`, `.jscpd.json` | Unused code, import cycles, duplicated code. |
+| `bundle-budget.json` | The gzipped ceilings of the bundle that `scripts/check-bundle-budget.mjs` checks after a build. |
+| `components.json` | Where the shadcn CLI writes its primitives, `src/components/primitives/`. |
+| `scripts/generate-api-types.mjs` | Writes `src/lib/api/schema.d.ts` from `../api/openapi.json`, or checks it with `--check`. |
 
 ## The Cloudflare tunnel
 
@@ -188,7 +209,7 @@ The `cloudflared` service opens an outbound connection to Cloudflare and keeps i
 
 ## Tooling
 
-`mise.toml` pins the JDK (Temurin 21) and Node 24 that run the builds and the checks on the host, and declares `tools/tasks/` as the folder of the tasks. VS Code is configured in `.vscode/`: recommended extensions, tasks that run the mise tasks, and the launch configuration "API: attach (stack)", which starts the stack, waits for the debugger with `mise api:debugger` and attaches to port 5005.
+`mise.toml` pins the JDK (Temurin 21) and Node 24 that run the builds and the checks on the host, the tools of the checks (oasdiff for the breaking changes of the contract, ShellCheck, shfmt and bats for the shell scripts, jactionlint and zizmor for the workflows), and declares `tools/tasks/` as the folder of the tasks. VS Code is configured in `.vscode/`: recommended extensions, tasks that run the mise tasks, and the launch configuration "API: attach (stack)", which starts the stack, waits for the debugger with `mise api:debugger` and attaches to port 5005.
 
 ## Known pitfalls
 

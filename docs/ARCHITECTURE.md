@@ -1,17 +1,19 @@
 # Architecture
 
-This guide describes how the code of Novel Realm is organised: the API as a modular monolith of business modules and technical libraries, the rules that keep it that way and the checks that enforce them, then the layers of the Android app. The [README](../README.md) says how the stack runs; [CONFIGURATION.md](CONFIGURATION.md) says how it is configured.
+This guide describes how the code of Novel Realm is organised: the API as a modular monolith of business modules and technical libraries, the OpenAPI contract it publishes, and the two clients built on it, the Android app and the web site. For each part it names the Weaver checks, the reviewer rules and the gate tests that hold its conventions; the conventions themselves are written there, in `.weaver/project/checks.json`, `.weaver/llm/rules.json` and the gate tests, not here. The [README](../README.md) says how the stack runs; [CONFIGURATION.md](CONFIGURATION.md) says how it is configured.
 
 ## The API: a modular monolith
 
-The API is one Spring Boot application, one jar and one database, split into modules that [Spring Modulith](https://docs.spring.io/spring-modulith/reference/) verifies. Under `apps/api/src/main/java/com/novelrealm/`, the root holds `ApiApplication.java` alone and two packages, a closed list:
+The API is one Spring Boot application, one jar and one database, split into modules that [Spring Modulith](https://docs.spring.io/spring-modulith/reference/) verifies. Under `apps/api/src/main/java/com/novelrealm/`, the root holds `ApiApplication.java` and two packages:
 
 | Package | Holds |
 |---|---|
 | `module/` | One package per business capability: what the product does. |
 | `platform/` | The technical libraries the modules use: HTTP conventions, security, file storage, mail. |
 
-A package is a module, or a library, when its `package-info.java` carries `@ApplicationModule`: the application sets `spring.modulith.detection-strategy: explicitly-annotated`, so no package becomes a module by accident. The annotation names the module and lists, in `allowedDependencies`, the only modules and named interfaces it may use. Every module and library is also `@NullMarked`.
+A package is a module, or a library, when its `package-info.java` carries `@ApplicationModule` (the application sets `spring.modulith.detection-strategy: explicitly-annotated`). The annotation names the module and lists, in `allowedDependencies`, the modules and named interfaces it uses; the same file carries jSpecify `@NullMarked`.
+
+What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `ModularityGateTest`, and the reviewer rules `backend-modules-and-libraries` and `backend-null-marked`.
 
 ### The business modules
 
@@ -37,7 +39,7 @@ A package is a module, or a library, when its `package-info.java` carries `@Appl
 | `platform.storage` | The uploaded files on disk (avatars, banners). |
 | `platform.mail` | Sending mail. |
 
-A library never imports a module. Business rules, such as who is an admin or what a user may do, stay in their module even when they look technical.
+The modules use the libraries, and the business decisions that look technical, such as who is an admin, sit in their module (`account.admin`). The rule `api-libraries-never-import-modules` of the check `api-packages`, the test `aPlatformLibraryNeverDependsOnAModule` of `ArchitectureGateTest` and the reviewer rule `backend-modules-and-libraries` hold that direction.
 
 ### Dependencies between modules
 
@@ -90,58 +92,141 @@ flowchart LR
   ingestion -- "novel, chapter" --> catalog
 ```
 
-The graph has no cycle, and Spring Modulith fails the build if one appears. `catalog` depends on no other module: everything else is built on top of it and of `account`.
-
-## The rules of the API
+`catalog` depends on no other module: everything else is built on top of it and of `account`. `ModularityGateTest` compares this graph with the code, cycles included.
 
 ### Inside a module
 
-- **Flat feature packages.** The controller, the service, the Spring Data repository, the entity, the request and response records, the exceptions and the exception handler of one subject live together in one package, up to twelve source files. A small module is a single package: `review` and `notification` hold their files at their root.
-- **Sub-features, never layers.** A module that outgrows one package splits by subject, such as `catalog.novel`, `catalog.chapter`, `discussion.reaction` or `account.profile`. Folders named after a layer (`controller`, `service`, `repository`, `dto`, `entity`, `model`, `application`, `persistence`, `api`, `internal`) are forbidden, and so are bucket folders (`util`, `common`, `shared`, `helper`, `misc`).
-- **Files or subpackages, not both.** A package holds source files or subpackages, never both, module roots included: the root of a split module holds only its `package-info.java` and its sub-feature packages.
-- **Every file names its role.** A main source file is named `<Subject><Role>`, with one role of a closed list: `Controller`, `Service`, `Repository`, `Entity`, `Id`, `Request`, `Response`, `Projection`, `Event`, `Listener`, `Exception`, `ExceptionHandler`, `Config`, `Properties`, `Filter`, `Validator`, `Client`, `Port`, `Adapter`, `Job`, `Scheduler`, `Status`, `Kind`, `Type`, `Role`, `Sort`, and `Application` for `ApiApplication` alone. A file that fits none merges into the class it serves.
-- **Package-private by default.** A class is public only when another sub-feature or module calls it, or when Spring or Jackson needs it.
-- **No ceremony without a reason.** No interface with a single implementation, no mapper class where a static factory on the record does (`ReviewResponse.from(...)`), no domain model beside the entities. The one port and adapter pair is the source of `ingestion` (`SourcePort`, `ChikariSourceAdapter`), which stands for a real external system.
+A small module is one package that holds the files of its subject side by side: the controller, the service, the Spring Data repository, the entity, the request and response records, the exceptions and the exception handler. `review` and `notification` are built this way. A larger module is split into sub-feature packages, one per subject, such as `catalog.novel`, `catalog.chapter`, `discussion.reaction` or `account.profile`; its root then holds only its `package-info.java`.
+
+A file is named after its subject and its role, such as `ReviewController`, `ReviewService`, `ReviewRepository` or `ReviewResponse`, and a response record builds itself with a static factory, such as `ReviewResponse.from(...)`. The source of `ingestion` is the one port and adapter pair (`SourcePort`, `ChikariSourceAdapter`), since it stands for an external system.
+
+What holds it: the check `api-packages` (rules `api-twelve-files-per-package`, `api-files-or-packages-not-both`, `api-no-layer-folder` and `api-no-bucket-package`), the check `jvm-naming` (rule `api-files-name-their-role`, whose list of role words is the `--role-suffixes` option of the check), the tests `noPackageIsALayerFolder`, `noFieldIsInjected` and `aControllerNeverDependsOnARepository` of `ArchitectureGateTest`, and the reviewer rules `backend-profile-fits`, `backend-responsibilities` and `backend-typing-reviewed`.
 
 ### Between modules
 
-- **Named interfaces.** A module reaches another only through what that module exposes: the package of a single-package module, or a sub-feature package that carries `@NamedInterface("<name>")` in its own `package-info.java`, such as `catalog :: novel`, `account :: directory` or `discussion :: authored`. A named interface holds the service others call and the records it returns.
-- **Entities never cross modules.** No entity and no Spring Data repository appears in what a module exposes: other modules get records and refer to rows by their ID.
-- **One writer per table.** Each table is written by the module that owns it. A module may read another's table in SQL for a query that needs it, such as the rating sort of `catalog` reading `review`, but never writes it.
-- **Events for side effects.** When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens: `discussion.message` publishes `MessagePostedEvent`, `ReplyPostedEvent` and `MentionPostedEvent`, and `notification` turns them into notifications in the same transaction as the message, so that one never exists without the other.
+A module reaches another through what that module exposes: the package of a single-package module, or a sub-feature package that carries `@NamedInterface("<name>")` in its own `package-info.java`, such as `catalog :: novel`, `account :: directory` or `discussion :: authored`. A named interface holds the service others call and the records it returns; other modules refer to rows by their ID.
 
-### Behaviour that does not move
+Each table belongs to one module, which writes it. A query that needs another module's table reads it in SQL, as the rating sort of `catalog` reads the reviews of `review`.
 
-The HTTP paths, the JSON bodies (error bodies included: the API does not use ProblemDetail), the status codes and the SQL schema are contracts with the clients and the database. The schema belongs to `db/`, never to Hibernate (`ddl-auto: none`), and `open-in-view` is off.
+When a fact in one module causes work in another, the owner of the fact publishes an application event and the other module listens: `discussion.message` publishes `MessagePostedEvent`, `ReplyPostedEvent` and `MentionPostedEvent`, and `notification` turns them into notifications in the same transaction as the message.
 
-### Language
+What holds it: `ModularityGateTest` (the named interfaces each module declares), the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest`, and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits`.
 
-The code is in English: identifiers, comments, log messages, test names and exception messages that only reach the logs. The error messages the app shows to its users are the product's copy and stay in French.
+### Contracts with the clients and the database
 
-### Tests
+The HTTP paths, the JSON bodies (the error body of `platform.web`, not ProblemDetail), the status codes and the SQL schema are contracts with the installed clients and the database in service. The schema lives in `db/`, and Hibernate only maps it ([CONFIGURATION.md](CONFIGURATION.md#database-and-schema)). The reviewer rules `backend-contracts-reviewed`, `backend-sql-reviewed` and `backend-sql-semantics`, the check `api-breaking` and the guard `protected-files` (the schema and its applied migrations) hold them.
 
-Tests mirror the main package and are named after the class they test, `FooTest` for `Foo`; a test that covers no single class is a `*GateTest`. A controller is tested with `@WebMvcTest` and `MockMvcTester` (status, JSON, authentication); a query that Spring Data does not derive is tested with `@DataJpaTest` against the shared PostgreSQL container of `src/testFixtures`, built from `db/init`; a service rule is tested with plain JUnit, and Mockito where a collaborator is needed.
+The language of the code, and that of the copy users read, is held by the reviewer rule `code-in-english` and the check `jvm-english`.
 
-## How the rules are enforced
+### The tests of the API
 
-| Check | What it verifies | How to run it |
+The tests sit under `apps/api/src/test/` in the package of the class they test. The gate tests, which cover no single class, sit at the root package `com.novelrealm`. `src/testFixtures` holds the shared PostgreSQL container, built from `db/init`, that the `@DataJpaTest` tests run against. The reviewer rule `backend-tests-check-behaviour` says which kind of test covers what, and the checks `jvm-naming` (rule `unit-test-mirrors-source`) and `jvm-test-counts` hold their names and their counts.
+
+### The checks of the API
+
+| Check | What it runs | How to run it |
 |---|---|---|
-| `ModularityGateTest` | Spring Modulith: each module uses only the modules and named interfaces it declares, never in a cycle. It also writes the module documentation to `build/spring-modulith-docs/`. | `./gradlew test` from `apps/api` |
-| `ArchitectureGateTest` | ArchUnit: no field injection, no entity or repository in the public methods a module exposes, no platform library depending on a module, no controller depending on a repository, no cycle between the sub-features of a module, no layer folder. | `./gradlew test` from `apps/api` |
-| `api-packages` | The package rules: `module` and `platform` only, twelve files per package at most, files or subpackages, no layer or bucket folder, no module import in `platform`. | `node ../../tools/ci/linters/jvm/check-folders.mjs` from `apps/api`, with the options of the check in `.weaver/project/checks.json` |
-| `jvm-naming` | File names, the role suffixes of the API, tests named after what they test. | `node tools/ci/linters/jvm/check-naming.mjs --base HEAD` with the options of the check |
-| `jvm-english` | Comments, log messages and test names in English. | `node tools/ci/linters/jvm/check-english.mjs --base HEAD` |
+| `ModularityGateTest` | Spring Modulith on the modules, their declared dependencies and named interfaces. It also writes the module documentation to `build/spring-modulith-docs/`. | `./gradlew test` from `apps/api` |
+| `ArchitectureGateTest` | ArchUnit on what Spring Modulith does not see: injection, what a module exposes, the direction between libraries and modules, controllers and repositories, cycles between sub-features, layer folders. | `./gradlew test` from `apps/api` |
+| `api-packages` | `tools/ci/linters/jvm/check-folders.mjs` on the packages of the API, with the options of the check. | `node ../../tools/ci/linters/jvm/check-folders.mjs` from `apps/api`, with the options of the check in `.weaver/project/checks.json` |
+| `jvm-naming` | `tools/ci/linters/jvm/check-naming.mjs` on the names of files, packages and tests. | `node tools/ci/linters/jvm/check-naming.mjs --base HEAD` with the options of the check |
+| `jvm-english` | `tools/ci/linters/jvm/check-english.mjs` on comments, log messages and test names. | `node tools/ci/linters/jvm/check-english.mjs --base HEAD` |
 
-`-PgateModule=<module>` narrows both gates to one module, such as `./gradlew test --tests '*GateTest' -PgateModule=review`. Weaver runs the checks at the end of an agent's task; [AGENTS.md](../AGENTS.md) lists the commands of the others.
+`-PgateModule=<module>` narrows both gate tests to one module, such as `./gradlew test --tests '*GateTest' -PgateModule=review`. Weaver runs the checks at the end of an agent's task; [AGENTS.md](../AGENTS.md) lists the commands of the others.
+
+## The contract
+
+The API describes itself: springdoc reads the controllers and their request and response records and builds an OpenAPI 3.0 description, which both clients are generated from: the endpoints and the bodies the clients use come from it.
+
+```mermaid
+flowchart LR
+  controllers["Controllers and records of apps/api"] -- "springdoc, OpenApiConfig" --> docs["/v3/api-docs<br>dev profile and tests"]
+  docs -- "OpenApiContractGateTest" --> spec["apps/api/openapi.json<br>committed"]
+  spec -- "openapi-generator, at every build" --> kotlin["com.novelrealm.client<br>app/build/generated"]
+  spec -- "openapi-typescript, mise web:api-types" --> types["src/lib/api/schema.d.ts<br>committed"]
+  kotlin --> app["Android app"]
+  types --> web["Web site"]
+```
+
+| Piece | Where it lives | What it does |
+|---|---|---|
+| The description | `platform.web.OpenApiConfig`, `springdoc` in `application.yml` | Names each tag after its controller and each operation after its tag and method, declares the cookie and bearer security and the error bodies, and writes a record component as `nullable` only when it carries jSpecify `@Nullable`. `/v3/api-docs` answers in the `dev` profile (`application-dev.yml`) and in the tests only: production serves no description. |
+| The committed contract | `apps/api/openapi.json` | The description as the controllers produce it, keys sorted, so that its diff is the change of the contract. `mise api:openapi` rewrites it; `mise api:breaking --base <commit>` lists, with oasdiff, what a change breaks for the installed apps. |
+| The Kotlin client | `apps/mobile/app/build.gradle.kts`, task `generateApiClient` | Retrofit interfaces in `com.novelrealm.client.api` and kotlinx.serialization models in `com.novelrealm.client.model`, generated under `app/build/generated` before each compilation and never committed. |
+| The TypeScript types | `apps/web/src/lib/api/schema.d.ts` | The paths, operations and schemas of the contract as types, generated by `scripts/generate-api-types.mjs` and committed, which the transport of `src/lib/api/` reads. |
+
+A change to a controller or a record therefore shows in three places: the diff of `openapi.json`, the build of the app wherever it uses what changed, and the type check of the web site.
+
+What holds it: `OpenApiContractGateTest` fails when `openapi.json` is not what `/v3/api-docs` answers, and `OpenApiConfigTest` covers the customizers; the Weaver checks `api-contract` (the gate test), `api-breaking` (the breaking changes, as a warning for the owner) and `web-api-types` (the generated types against the contract); and the reviewer rules `external-data-parsed` and `web-api-from-contract`.
 
 ## The Android app
 
-The app in `apps/mobile` keeps its sources in `app/src/main/java/com/novelrealm/mobile/`, in three layers and nothing else:
+The app in `apps/mobile` keeps its sources in `app/src/main/java/com/novelrealm/mobile/`, in four layers, with `MainActivity` and `NovelRealmApp`, the entry points of the manifest, at the root:
 
-| Layer | Holds | Never imports |
-|---|---|---|
-| `data` | Local storage, the remote API (Retrofit interfaces, DTOs, the authentication interceptor) and the repositories the screens call. | Compose, `ui` |
-| `di` | The hand-written service locator that builds the HTTP client, the APIs and the repositories once. | |
-| `ui` | The Compose screens and their view models, by feature, with the shared components and the theme. | Retrofit, OkHttp, `data.remote.api` |
+| Layer | Holds |
+|---|---|
+| `app` | The shell: the root and its navigation hosts, the tab bar, the notification bell. |
+| `feature/<name>` | One package per product capability (`account`, `appearance`, `auth`, `explore`, `history`, `inbox`, `library`, `member`, `novel`, `profile`, `quote`, `reader`, `review`), split by screen or panel: `feature/review/overview`, `feature/library/shelf`. |
+| `core/<concern>` | What several features share, in four concerns: `network` (`ApiResult`, the authentication interceptor, the image URLs), `data/<subject>` (the repositories and local stores, one package per API module plus `session` and `preferences`), `designsystem/<subject>` (the theme and the components that know nothing of the product) and `ui/<subject>` (the product's composables that several features share, such as the comment threads and the novel covers). |
+| `di` | `AppContainer`, the object graph built by hand: the HTTP client, the generated APIs, the repositories and the stores. |
 
-A screen reaches the network only through a repository, which returns a result instead of throwing. A package holds at most six source files, and files or subpackages, not both; the `mobile-folders` check enforces it, and detekt enforces the size and complexity limits described in [apps/mobile/README.md](../apps/mobile/README.md).
+```mermaid
+flowchart LR
+  app --> feature
+  app --> core
+  feature --> core
+  di --> core
+  feature -. "ViewModel factory" .-> di
+  app -. "ViewModel factory" .-> di
+  subgraph core["core"]
+    ui["core/ui"] --> designsystem["core/designsystem"]
+    data["core/data"] --> network["core/network"]
+  end
+  data --> client["com.novelrealm.client"]
+  di --> client
+```
+
+A screen is a set of files beside each other in its feature package: `XxxRoute` (its serializable navigation route), `XxxScreen` (the composable that collects the state), `XxxViewModel`, `XxxUiState` and the sealed `XxxAction` its ViewModel receives. A panel, `XxxPanel` such as `ChapterCommentsPanel`, is a part of a screen with a ViewModel of its own. A ViewModel reaches the repositories it needs through its companion `Factory` and `CreationExtras.appContainer()`; a repository calls a generated API and returns an `ApiResult`.
+
+What holds it: the Konsist tests `ArchitectureGateTest` (the layers and their imports) and `ScreenAnatomyGateTest` (the files of a screen) in `app/src/test/`; the Weaver checks `mobile-folders` (rules `closed-layer-list`, `layers-hold-what-they-name`, `six-files-per-folder`, `files-or-folders-not-both`, `no-layer-folder` and `no-bucket-folder`), `jvm-naming`, `mobile-detekt` (detekt with the Compose rules, `config/detekt/`) and `mobile-gradle`; and the reviewer rules `mobile-features-and-core`, `mobile-screen-anatomy`, `mobile-data-layer`, `mobile-di`, `folders-name-a-subject`, `external-data-parsed`, `state-hoisted-to-screens` and `effects-only-synchronize`. [apps/mobile/README.md](../apps/mobile/README.md) says how to run and check it.
+
+## The web site
+
+The web site in `apps/web` is a React 19 application built by Vite, in TypeScript. TanStack Query holds the server state, React Router 7 in data mode routes it, nuqs keeps the state of the URL, zod parses the data the contract leaves untyped (the error bodies, the reader settings stored with the account), and Tailwind CSS 4 with the shadcn primitives styles it. Its sources live in `src/`, in these layers, with `main.tsx`, the entry `index.html` loads, at the root:
+
+| Layer | Holds |
+|---|---|
+| `app` | The start of the application (`bootstrap/`: the query client, the providers), the router (`router/`: the route tree, the session middleware, the error boundaries) and the shell (`shell/`: the layout, the navigation bar, the footer), which `main.tsx` starts. |
+| `pages/<domain>` | One route module per page, `<name>.page.tsx`, which the router loads lazily and which composes features. |
+| `features/<domain>/<feature>` | The screens and their parts, grouped by domain, where a domain is a business module of the API: `account`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `activity`, `notification`, `ingestion`. `features/catalog/novel-detail` and `features/reading/reader` are examples. |
+| `modules/<subject>` | What no domain owns and several need, each with an `index.ts` entry: `session` (the current user and sign-out), `login` (the sign-in and sign-up forms), `preferences` (the accent, the theme and the reader settings stored with the account), `shelving` (a novel's place in the library), `reading-progress` (progress, favourites, history and stats of reading) and `reviews`. |
+| `components/<subject>` | Presentational components, such as `async-region`, `novel-cover`, `poster-card`, `popover-panel`, `select-menu`, `star-rating` or `view-toggle`; `components/primitives/` holds the shadcn primitives as its generator writes them. |
+| `hooks` | Hooks of the interface, such as `use-dismiss`. |
+| `lib/<subject>` | Code outside React: the API transport (`api/`), the queries several domains read (`queries/`), the route paths (`routing/`), dates, storage, styling and DOM helpers. |
+| `styles`, `assets` | The stylesheet and its tokens, and static files. |
+
+Inside a feature or a module, files are grouped in kind folders, `ui/` for components, `hooks/` for hooks, queries and mutations, `lib/` for helpers and mappers, then `types/`, `constants/` and `state/`, and the suffix of a file names its kind, such as `catalog.queries.ts` in `hooks/` or `novel-filter.helpers.ts` in `lib/`. The check `web-folders` holds the layers and the folders (rules `web-closed-layer-list`, `web-layers-hold-what-they-name`, `web-one-name-per-folder-kind`, `web-index-only-as-module-entry`, `web-six-files-per-folder`, `web-files-or-folders-not-both` and `web-no-bucket-folder`), the check `web-naming` the names (rules `web-kebab-case-file-names`, `web-file-suffix-table` and `web-unit-test-mirrors-source`; the suffixes of each kind folder are listed in `tools/ci/linters/web/check-naming.mjs`), and the reviewer rules `web-folders-name-a-subject` and `files-name-their-role` judge what they cannot.
+
+```mermaid
+flowchart LR
+  main["main.tsx"] --> app
+  app --> pages
+  pages --> features
+  pages --> modules
+  features --> modules
+  features --> lib
+  features --> components
+  modules --> lib
+  modules --> components
+  components --> hooks
+  components --> lib
+  lib --> schema["lib/api/schema.d.ts"]
+```
+
+The arrows are the imports each layer makes, held by the rules `web-app-imported-by-main-only`, `web-shared-layers-import-no-feature`, `web-modules-imported-by-their-entry`, `web-module-boundaries`, `web-layers-read-what-they-name` and `web-no-cross-domain-imports` of the check `web-lint`, and by `web-no-import-cycle` of the check `web-cycles`.
+
+The contract reaches a screen in three steps. `src/lib/api/` is a thin typed transport: `call(method, path, options)` checks the path, the parameters and the body against `schema.d.ts`, sends the request with the session cookie and turns a failure into an `ApiError`; `readOptions(path, options)` builds the TanStack Query definition of a GET, keyed on the path and its parameters. A feature or a module declares its queries in a `*.queries.ts` beside the operations it calls and its writes in a `*.mutations.ts`, which update or invalidate the queries they change. A component reads them through a hook and renders through `AsyncRegion` for its loading and error states. The rules `web-query-keys-beside-fetchers` (check `web-lint`), `web-api-from-contract`, `web-external-data-parsed` and `web-no-server-state-copies` hold this path.
+
+The paths of the routes are those the site has always had (`/profil`, `/historique`, `/novels/:id`), listed in `src/lib/routing/paths.constants.ts`; the reviewer rule `web-routes-keep-their-paths` keeps them.
+
+What holds it: the ESLint configuration of `apps/web` (`eslint.config.js` and the local plugin of `eslint/`), its ast-grep rules (`ast-grep/`), dependency-cruiser, knip, jscpd and the bundle budget, all run by the Weaver checks `web-format`, `web-types`, `web-lint`, `web-lint-rules`, `web-unused`, `web-cycles`, `web-tests`, `web-coverage`, `web-api-types`, `web-build`, `web-ast-grep`, `web-naming`, `web-folders`, `web-test-counts`, `web-comments`, `web-english`, `web-assertions` and `web-duplication`; and the reviewer rules whose name starts with `web-`, with the shared rules whose scope includes `apps/web`. [apps/web/README.md](../apps/web/README.md) says how to run and check it.
