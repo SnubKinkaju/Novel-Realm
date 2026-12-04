@@ -182,6 +182,7 @@ Every command is a mise task, written as one script under [tools/tasks/](tools/t
 | | `mise tools:test` | Run the tests of the repository tooling: Weaver checks, linters, commit checks, tasks. |
 | The checks | `mise tools:lint` | Run the diff checks of Weaver on a range of commits (`--base`, `--head`), as CI does. |
 | | `mise tools:commits` | Run the per-commit checks over every commit of a range, as CI does for a pull request. |
+| | `mise tools:pr-description` | Fail when the description of a pull request, read from the standard input, mentions the agent that wrote it, as CI does. |
 | | `mise lint:shell` | Lint the shell scripts a change touches with ShellCheck and shfmt (the `shell` check of Weaver). |
 | | `mise format:shell` | Format the shell scripts with shfmt; `--check` only lists them. |
 | | `mise format:spacing` | Add the blank lines between the steps of the Kotlin and Java code, as the `jvm-spacing` check asks. |

@@ -46,7 +46,7 @@ flowchart LR
 | Diff linters | every change with a base | `mise run tools:lint --base <base> --head <head>`: the diff checks Weaver declares in `.weaver/project/checks.json`, those whose files the change touches | any of them |
 | Shell | scripts, `tools/tasks/`, `.github/`, the shell configuration | `mise run lint:shell --base <base> --head <head>`, `mise run lint:workflows` | ShellCheck, shfmt, jactionlint, zizmor |
 | Tooling | `tools/`, `.weaver/` or the shared files | `mise run tools:test` | a failing test |
-| Commits | pull requests | `mise run tools:commits --base <base> --head <head>` into the job summary and one comment | never: the report lists the commits that would fail the per-commit checks |
+| Commits | pull requests | `mise run tools:pr-description` on the description, then `mise run tools:commits --base <base> --head <head>` into the job summary and one comment | a description that names the agent which wrote the change; the commits that would fail the per-commit checks are only listed |
 | CI result | always | reads the results of every job above | a failed or cancelled gate; a gate skipped because its part did not change passes |
 
 The range is the pull request's base and the merge commit, or the commit before the push and the commit pushed. Every task the workflows call exists in `tools/tasks/`: `mise tasks` lists them.

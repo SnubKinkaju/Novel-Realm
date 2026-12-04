@@ -224,7 +224,27 @@ test_p3_body() {
     git commit -q -m 'feat(web): add e' -m 'Co-Authored-By: Someone <someone@example.com>'
   expect 'P3 a lowercase co-authored-by trailer' block \
     git commit -q -m 'feat(web): add e' -m 'co-authored-by: someone <someone@example.com>'
+  expect 'P3 a session trailer' block \
+    git commit -q -m 'feat(web): add e' -m 'Claude-Session: https://claude.ai/code/session_0123'
+  expect 'P3 a trailer that links to an agent session' block \
+    git commit -q -m 'feat(web): add e' -m 'Refs: https://claude.ai/code/session_0123'
   expect 'P3 the one-line commit that follows' pass git commit -q -m 'feat(web): add e'
+}
+
+# describe <description> runs the check of a pull request description on it.
+describe() {
+  local description=$1
+
+  printf '%s\n' "$description" | bash "$COMMITS_DIR/pr-description.sh"
+}
+
+# The description of a pull request names no agent either.
+test_pr_description() {
+  expect 'PR a description without mention' pass describe $'## Summary\n\nOffer the update, as Claude-like apps do.'
+  expect 'PR a Generated with line' block \
+    describe $'## Summary\n\nOffer the update.\n\nGenerated with [Claude Code](https://claude.com/claude-code)'
+  expect 'PR a session link alone' block describe $'Offer the update.\n\nhttps://claude.ai/code/session_0123'
+  expect 'PR a Co-Authored-By line' block describe $'Offer the update.\n\nCo-Authored-By: Codex <codex@example.com>'
 }
 
 # P8: move then change.
@@ -561,6 +581,7 @@ main() {
   test_p1_web_client
   test_p3_header
   test_p3_body
+  test_pr_description
   test_p8_moves
   test_q7_fix_test
   test_h1_suppressions

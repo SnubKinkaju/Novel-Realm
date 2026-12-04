@@ -246,8 +246,8 @@ jobs:
 
       - run: mise run tools:test
 
-  # The per-commit checks over every commit of the pull request. Never fails: a commit is the owner's act, and the
-  # review of the pull request decides. The report goes to the job summary and to one sticky comment.
+  # The per-commit checks over every commit of the pull request. The report never fails: a commit is the owner's act,
+  # and the review of the pull request decides; the description that names an agent does. The report goes to the job summary and to one sticky comment.
   commits:
     name: Commits
     needs: changes
@@ -269,6 +269,13 @@ jobs:
       - uses: $/.github/actions/setup-mise
         with:
           tools: node
+
+      # The one step of this job that fails it: a description that names the agent which wrote the change (AGENTS.md).
+      # The description is read at each push, not when it alone is edited, which would run every gate again.
+      - name: Check that the description names no agent
+        env:
+          DESCRIPTION: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$DESCRIPTION" | mise run tools:pr-description
 
       # pr-commits.sh is the owner's to install (docs/CI.md): until then the report is skipped rather than failed.
       - name: Check every commit of the pull request

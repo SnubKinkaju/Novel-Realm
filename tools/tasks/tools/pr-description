@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Fail when the description of a pull request, read from the standard input, mentions the agent that wrote it"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+bash "$ROOT/tools/ci/commits/pr-description.sh"

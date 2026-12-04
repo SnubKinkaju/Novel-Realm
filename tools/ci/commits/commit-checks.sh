@@ -3,7 +3,8 @@
 #
 #   P1  a commit changes at most 400 lines under apps/mobile, and at most 400 under apps/web; files marked
 #       linguist-generated do not count
-#   P3  the message is one Conventional Commits line: trailers may follow, a body or a Co-Authored-By may not
+#   P3  the message is one Conventional Commits line: trailers may follow, a body or a mention of the agent that
+#       wrote the change may not (a Co-Authored-By, a session trailer, a session link: agent-mentions.sh)
 #   P8  move then change: a commit that moves a file changes nothing in it but its import paths
 #   Q7  a fix commit adds or changes a test file, or carries a `Test-exempt: <reason>` trailer
 #   H1  an eslint, oxlint or ast-grep suppression names its rule and gives a reason after `--`
@@ -20,6 +21,8 @@ export GIT_OPTIONAL_LOCKS=0
 
 COMMITS_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly COMMITS_DIR
+# shellcheck source=agent-mentions.sh
+source "$COMMITS_DIR/agent-mentions.sh"
 readonly P1_LIMIT=${GATES_P1_LIMIT:-400}
 readonly TYPES='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
 readonly SCOPE='[a-z0-9][a-z0-9._/-]*'
@@ -38,8 +41,7 @@ readonly TOOLING_RE='^(tools/weaver|tools/ci/commits|tools/ci/linters/(markdown|
 readonly P1_SCOPES=('apps/mobile/' 'apps/web/')
 readonly BODY_ADVICE="keep it to one line, or split the commit. Explain in the pull request, in a comment or in a \
 guide, and keep trailers such as 'Test-exempt:' if you need one"
-readonly CO_AUTHOR_REFUSAL="the message carries a Co-Authored-By trailer: commits are never co-signed, by a tool or by \
-anyone else"
+readonly AGENT_REFUSAL="commits are never co-signed and never name the tool that wrote them: remove the line"
 
 # What is compared, set by setup_staged or setup_commit: the index or a commit against its base, and where
 # .gitattributes is read.
@@ -381,6 +383,7 @@ p3_problem() {
   local header=$1
   local message=$2
   local body
+  local mention
 
   if ! [[ $header =~ $HEADER_RE ]]; then
     printf '%s\n' "header is not '<type>(<scope>)!: <subject>' with type in $TYPES"
@@ -397,9 +400,14 @@ p3_problem() {
 
     if [[ -n $body ]]; then
       printf '%s\n' "the message has a body (\"$body\"): $BODY_ADVICE"
-    # The history names the person who committed. A tool that co-signs the work claims a share of it.
-    elif [[ $message =~ (^|$'\n')[Cc]o-[Aa]uthored-[Bb]y: ]]; then
-      printf '%s\n' "$CO_AUTHOR_REFUSAL"
+    # The history names the person who committed. A tool that co-signs the work, or links to its session, claims a
+    # share of it.
+    else
+      mention=$(agent_mention "$message")
+
+      if [[ -n $mention ]]; then
+        printf '%s\n' "the message mentions the agent that wrote it (\"$mention\"): $AGENT_REFUSAL"
+      fi
     fi
   fi
 }
