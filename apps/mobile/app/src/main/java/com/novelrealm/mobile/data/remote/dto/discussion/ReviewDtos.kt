@@ -1,8 +1,7 @@
-package com.novelrealm.mobile.data.remote.dto
+package com.novelrealm.mobile.data.remote.dto.discussion
 
 import kotlinx.serialization.Serializable
 
-// Miroir de `ReviewResponse` (back) : un avis (auteur = pseudo + avatar, jamais l'email).
 @Serializable
 data class ReviewDto(
     val id: Long,
@@ -15,7 +14,7 @@ data class ReviewDto(
     val updatedAt: String? = null,
 )
 
-// Miroir de `ReviewSummaryResponse` (back). `distribution` : clés "1".."5" toujours présentes.
+/** [distribution] always holds the keys "1" to "5", each with the number of reviews of that rating. */
 @Serializable
 data class ReviewSummaryDto(
     val average: Double = 0.0,
@@ -23,7 +22,6 @@ data class ReviewSummaryDto(
     val distribution: Map<String, Long> = emptyMap(),
 )
 
-// Corps de `PUT /api/novels/{novelId}/reviews` (upsert de son propre avis).
 @Serializable
 data class UpsertReviewRequestDto(
     val rating: Int,
