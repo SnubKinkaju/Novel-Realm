@@ -1,7 +1,7 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.preferences
 
 import app.cash.turbine.test
-import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.preferences
 
 // The ids are those of the web client (apps/web/src/features/profile/preferences.ts): both clients store their settings
 // in the same `preferences` field of the account, so a setting changed on one side must be read by the other.

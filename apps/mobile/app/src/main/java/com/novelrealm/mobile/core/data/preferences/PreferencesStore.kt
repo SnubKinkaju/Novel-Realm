@@ -1,9 +1,9 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 private const val FILE_NAME = "novelrealm_prefs"
@@ -76,12 +75,12 @@ class PreferencesStore internal constructor(
      * debounce reloads the account, whose answer still holds the old value: applying it would undo the choice the user
      * just made, and the pending send, which reads the state when it leaves, would then confirm the loss to the server.
      */
-    fun hydrateFromRemote(remote: JsonElement?) {
-        val remoteObject = remote as? JsonObject ?: return
+    fun hydrateFromRemote(remote: JsonObject?) {
+        if (remote == null) return
 
-        lastRemote = remoteObject
+        lastRemote = remote
 
-        if (!hasUnsyncedLocalChange) applyRemote(remoteObject)
+        if (!hasUnsyncedLocalChange) applyRemote(remote)
     }
 
     /**

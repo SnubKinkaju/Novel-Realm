@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.local
+package com.novelrealm.mobile.core.data.preferences
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
