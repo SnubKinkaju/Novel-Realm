@@ -1,7 +1,10 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.myquotes
 
-import com.novelrealm.mobile.data.remote.dto.passage.NovelQuoteCountDto
-import com.novelrealm.mobile.data.remote.dto.passage.QuoteFiltersDto
+import com.novelrealm.client.model.NovelQuoteCountResponse
+import com.novelrealm.mobile.core.data.passage.QuoteFilter
+import com.novelrealm.mobile.feature.quote.filter.QuoteFilters
+import com.novelrealm.mobile.feature.quote.filter.QuotePeriod
+import com.novelrealm.mobile.feature.quote.filter.QuoteSort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,7 +13,7 @@ import org.junit.Test
 
 private const val NOVEL_ID = 4L
 private const val LAST_MONTH_DAYS = 30
-private val DUNE = NovelQuoteCountDto(novelId = NOVEL_ID, novelTitle = "Dune", count = 3)
+private val DUNE = NovelQuoteCountResponse(count = 3, novelId = NOVEL_ID, novelTitle = "Dune")
 
 class MyQuotesUiStateTest {
 
@@ -44,8 +47,8 @@ class MyQuotesUiStateTest {
         )
 
         assertEquals(
-            QuoteFiltersDto(NOVEL_ID, "pluie", QuoteFiltersDto.SORT_OLDEST, LAST_MONTH_DAYS),
-            state.toFiltersDto(),
+            QuoteFilter(NOVEL_ID, "pluie", QuoteFilter.SORT_OLDEST, LAST_MONTH_DAYS),
+            state.toFilter(),
         )
     }
 

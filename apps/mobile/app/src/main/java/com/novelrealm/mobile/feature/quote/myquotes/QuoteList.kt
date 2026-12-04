@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.quotes
+package com.novelrealm.mobile.feature.quote.myquotes
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,9 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.passage.QuoteDto
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
-import com.novelrealm.mobile.ui.date.dateLabel
+import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.date.dateLabel
 
 /** The next page is asked for when the last visible card comes this close to the end of the list. */
 private const val LOAD_MORE_DISTANCE = 3
@@ -59,18 +59,19 @@ private const val DELETE_ICON_ALPHA = 0.7f
 
 @Composable
 internal fun QuoteList(
-    state: MyQuotesUiState,
-    onOpenPassage: (QuoteDto) -> Unit,
-    onDelete: (QuoteDto) -> Unit,
-    onLoadMore: () -> Unit,
+    uiState: MyQuotesUiState,
+    onAction: (MyQuotesAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+    val currentOnAction by rememberUpdatedState(onAction)
 
-    LaunchedEffect(listState, state.quotes.size) {
+    LaunchedEffect(listState, uiState.quotes.size) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { last ->
-                if (last != null && last >= state.quotes.size - LOAD_MORE_DISTANCE) currentOnLoadMore()
+                if (last != null && last >= uiState.quotes.size - LOAD_MORE_DISTANCE) {
+                    currentOnAction(MyQuotesAction.LoadMore)
+                }
             }
     }
 
@@ -78,19 +79,19 @@ internal fun QuoteList(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .navigationBarsPadding(),
     ) {
-        items(items = state.quotes, key = { it.id }) { quote ->
+        items(items = uiState.quotes, key = { it.id }) { quote ->
             QuoteCard(
                 quote = quote,
-                onOpenPassage = { onOpenPassage(quote) },
-                onDelete = { onDelete(quote) },
+                onOpenPassage = { onAction(MyQuotesAction.OpenPassage(quote)) },
+                onDelete = { onAction(MyQuotesAction.Delete(quote)) },
             )
         }
 
-        if (state.isLoadingMore) {
+        if (uiState.isLoadingMore) {
             item(key = LOADING_MORE_KEY) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -106,7 +107,7 @@ internal fun QuoteList(
 }
 
 @Composable
-private fun QuoteCard(quote: QuoteDto, onOpenPassage: () -> Unit, onDelete: () -> Unit) {
+private fun QuoteCard(quote: QuoteResponse, onOpenPassage: () -> Unit, onDelete: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
 
     Surface(
@@ -149,7 +150,7 @@ private fun QuoteCard(quote: QuoteDto, onOpenPassage: () -> Unit, onDelete: () -
 }
 
 @Composable
-private fun QuoteFooter(quote: QuoteDto, onOpenPassage: () -> Unit, onDeleteRequest: () -> Unit) {
+private fun QuoteFooter(quote: QuoteResponse, onOpenPassage: () -> Unit, onDeleteRequest: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val cover = resolveImageUrl(quote.novelCoverUrl)
 
@@ -189,7 +190,7 @@ private fun QuoteFooter(quote: QuoteDto, onOpenPassage: () -> Unit, onDeleteRequ
 }
 
 @Composable
-private fun QuoteReference(quote: QuoteDto, modifier: Modifier = Modifier) {
+private fun QuoteReference(quote: QuoteResponse, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
             text = quote.novelTitle,
@@ -210,7 +211,7 @@ private fun QuoteReference(quote: QuoteDto, modifier: Modifier = Modifier) {
     }
 }
 
-private fun chapterLabel(quote: QuoteDto): String {
+private fun chapterLabel(quote: QuoteResponse): String {
     val date = dateLabel(quote.createdAt)
     val chapter = "Chapitre ${quote.chapterNumber}"
 
