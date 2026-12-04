@@ -1,7 +1,6 @@
-package com.novelrealm.mobile.ui.theme
+package com.novelrealm.mobile.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
-import com.novelrealm.mobile.data.local.AccentId
 
 val NovelBackgroundDark = Color(0xFF0A0A0C)
 val NovelSurfaceDark = Color(0xFF17171B)
@@ -33,32 +32,52 @@ data class AccentPalette(
     val active: Color,
     val light: Color,
     val container: Color,
-)
-
-val AccentId.palette: AccentPalette
-    get() = when (this) {
-        AccentId.CRIMSON -> AccentPalette(
+) {
+    companion object {
+        val Crimson = AccentPalette(
             base = Color(0xFFF43F5E), active = Color(0xFFE11D48),
             light = Color(0xFFFB7185), container = Color(0xFFFFD9DE),
         )
-        AccentId.EMBER -> AccentPalette(
+
+        val Ember = AccentPalette(
             base = Color(0xFFF97316), active = Color(0xFFEA580C),
             light = Color(0xFFFB923C), container = Color(0xFFFFE0C7),
         )
-        AccentId.AMBER -> AccentPalette(
+
+        val Amber = AccentPalette(
             base = Color(0xFFF59E0B), active = Color(0xFFD97706),
             light = Color(0xFFFBBF24), container = Color(0xFFFCEBC4),
         )
-        AccentId.EMERALD -> AccentPalette(
+
+        val Emerald = AccentPalette(
             base = Color(0xFF10B981), active = Color(0xFF059669),
             light = Color(0xFF34D399), container = Color(0xFFC9F2E2),
         )
-        AccentId.AZURE -> AccentPalette(
+
+        val Azure = AccentPalette(
             base = Color(0xFF3B82F6), active = Color(0xFF2563EB),
             light = Color(0xFF60A5FA), container = Color(0xFFD4E3FF),
         )
-        AccentId.VIOLET -> AccentPalette(
+
+        val Violet = AccentPalette(
             base = Color(0xFF8B5CF6), active = Color(0xFF7C3AED),
             light = Color(0xFFA78BFA), container = Color(0xFFE6DCFD),
         )
+
+        val Default = Crimson
+
+        // Keyed by the accent names the preferences store, which are those of the web client: the design system
+        // knows the brand's accents by name, not the preference that picks one.
+        private val byName = mapOf(
+            "crimson" to Crimson,
+            "ember" to Ember,
+            "amber" to Amber,
+            "emerald" to Emerald,
+            "azure" to Azure,
+            "violet" to Violet,
+        )
+
+        /** The accent of that name, or [Default] for a name the design system does not know. */
+        fun named(name: String): AccentPalette = byName[name] ?: Default
     }
+}

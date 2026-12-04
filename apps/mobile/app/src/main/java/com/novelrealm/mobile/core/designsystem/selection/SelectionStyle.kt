@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.selection
+package com.novelrealm.mobile.core.designsystem.selection
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable

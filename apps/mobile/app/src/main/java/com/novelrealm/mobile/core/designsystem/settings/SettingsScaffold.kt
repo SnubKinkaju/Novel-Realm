@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.settings
+package com.novelrealm.mobile.core.designsystem.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column

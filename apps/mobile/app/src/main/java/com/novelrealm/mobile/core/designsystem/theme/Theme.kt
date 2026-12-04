@@ -1,14 +1,22 @@
-package com.novelrealm.mobile.ui.theme
+package com.novelrealm.mobile.core.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.novelrealm.mobile.data.local.AccentId
-import com.novelrealm.mobile.data.local.ThemeMode
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+
+private const val WORDMARK_FIRST_PART = "Novel"
+private const val WORDMARK_SECOND_PART = "Realm"
 
 /**
  * The neutrals of the brand with the accent the user chose. Dynamic colour is left out on purpose: the app keeps its
@@ -16,16 +24,10 @@ import com.novelrealm.mobile.data.local.ThemeMode
  */
 @Composable
 fun NovelRealmTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accent: AccentId = AccentId.DEFAULT,
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: AccentPalette = AccentPalette.Default,
     content: @Composable () -> Unit,
 ) {
-    val darkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-
     MaterialTheme(
         colorScheme = if (darkTheme) darkSchemeFor(accent) else lightSchemeFor(accent),
         typography = Typography,
@@ -36,7 +38,7 @@ fun NovelRealmTheme(
 // Material 3 elevates a surface by blending `surfaceTint` into it, the primary colour by default: every elevated sheet,
 // card or menu took the tint of the accent, and turned a dirty yellow with amber. A white tint lightens the dark
 // surfaces without colouring them; the light ones are already white, and keep their relief from their shadow alone.
-private fun darkSchemeFor(accent: AccentId): ColorScheme = with(accent.palette) {
+private fun darkSchemeFor(accent: AccentPalette): ColorScheme = with(accent) {
     darkColorScheme(
         primary = light,
         onPrimary = NovelSurfaceDark,
@@ -58,7 +60,7 @@ private fun darkSchemeFor(accent: AccentId): ColorScheme = with(accent.palette) 
     )
 }
 
-private fun lightSchemeFor(accent: AccentId): ColorScheme = with(accent.palette) {
+private fun lightSchemeFor(accent: AccentPalette): ColorScheme = with(accent) {
     lightColorScheme(
         primary = base,
         onPrimary = Color.White,
@@ -77,5 +79,20 @@ private fun lightSchemeFor(accent: AccentId): ColorScheme = with(accent.palette)
         onSurfaceVariant = NovelOnSurfaceVariantLight,
         outlineVariant = NovelOutlineVariantLight,
         surfaceTint = NovelSurfaceLight,
+    )
+}
+
+@Composable
+fun NovelRealmWordmark(
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.displaySmall,
+) {
+    Text(
+        modifier = modifier,
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) { append(WORDMARK_FIRST_PART) }
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append(WORDMARK_SECOND_PART) }
+        },
+        style = style.copy(fontWeight = FontWeight.Bold),
     )
 }

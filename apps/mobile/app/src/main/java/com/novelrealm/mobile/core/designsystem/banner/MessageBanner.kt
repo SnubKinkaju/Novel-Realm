@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.banner
+package com.novelrealm.mobile.core.designsystem.banner
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.placeholder
+package com.novelrealm.mobile.core.designsystem.placeholder
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
