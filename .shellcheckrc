@@ -1,0 +1,34 @@
+# ShellCheck for every shell script of the repository (ShellCheck 0.12 or later: require-double-equals is new there).
+# The rules these lines enforce: the `shell` check of .weaver/project/checks.json.
+
+# Follow `source` into the libraries the scripts name with `# shellcheck source=<path from the script>`.
+external-sources=true
+source-path=SCRIPTDIR
+
+# [[ ]] for tests, and == for equality inside them (SC2292, SC2338).
+enable=require-double-brackets
+enable=require-double-equals
+
+# a command substitution whose failure would be masked runs on its own line (SC2312).
+enable=check-extra-masked-returns
+
+# quote even the variables that hold no blank today; a test names its operator, `-n "$x"`, not `"$x"` (SC2248, SC2244).
+enable=quote-safe-variables
+enable=avoid-nullary-conditions
+
+# an UPPER_CASE variable that nothing assigns is a typo of an environment variable (SC2154).
+enable=check-unassigned-uppercase
+
+# a `case` says what happens to the value it does not list (SC2249).
+enable=add-default-case
+
+# Smaller simplifications: `-ne` rather than `! -eq`, `command -v` rather than `which`, no `cat file | cmd`.
+enable=avoid-negated-conditions
+enable=deprecate-which
+enable=useless-use-of-cat
+
+# Left off on purpose:
+# - require-variable-braces (SC2250): "${var}" everywhere doubles the punctuation of every line for no safety; braces
+#   stay where the expansion needs them.
+# - check-set-e-suppressed (SC2310, SC2311): it flags `if predicate; then`, the clearest way to call a function that
+#   answers yes or no. A function called in a condition must not rely on errexit (reviewer rule shell-failures-checked).

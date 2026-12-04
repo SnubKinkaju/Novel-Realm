@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#MISE description="Format the shell scripts with shfmt, with the options of .editorconfig"
+#USAGE flag "--check" help="List the scripts shfmt would change, without writing them"
+# shfmt picks the scripts among the files git knows by extension and by shebang; the `ignore` sections of .editorconfig
+# leave out the Gradle wrappers.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/shell.sh
+source "$ROOT/tools/tasks/_lib/shell.sh"
+
+main() {
+  local listing
+  local scripts=()
+
+  require_shell_tools
+  cd "$ROOT"
+
+  listing=$(every_shell_script)
+  mapfile -t scripts <<< "$listing"
+
+  if [[ ${usage_check:-false} == true ]]; then
+    shfmt --list -- "${scripts[@]}"
+  else
+    shfmt --write -- "${scripts[@]}"
+  fi
+}
+
+main "$@"

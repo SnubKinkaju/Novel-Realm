@@ -1,0 +1,26 @@
+# EditorConfig: https://editorconfig.org. Read by editors, and by shfmt, which takes its options from here
+# (`mise format:shell`). Only the shell sections are set; the other languages keep their own formatters.
+root = true
+
+# Every shell script, by extension or by shebang: shfmt's [[bash]] section also matches the extensionless tasks of
+# tools/tasks/. The options are Google's style (`shfmt -i 2 -ci -bn`) plus a space after redirections and the
+# simplifications of -s: the `shell-formatted` rule of the `shell` check.
+[[bash]]
+indent_style = space
+indent_size = 2
+binary_next_line = true
+case_indent = true
+space_redirects = true
+simplify = true
+
+[*.{sh,bash,bats}]
+indent_style = space
+indent_size = 2
+binary_next_line = true
+case_indent = true
+space_redirects = true
+simplify = true
+
+# Not ours: the Gradle wrappers are generated, and stay as Gradle writes them.
+[**/gradlew]
+ignore = true

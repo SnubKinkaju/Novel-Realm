@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#MISE description="Lint the shell scripts: ShellCheck, shfmt and the layout rules, on a change or on every script"
+#USAGE flag "--base <commit>" default="HEAD" help="Judge the scripts a change touches since this commit"
+#USAGE flag "--head <commit>" help="The end of the change; the working tree when omitted"
+#USAGE flag "--all" help="Judge every script, the debt included"
+# The rules: the `shell` check of .weaver/project/checks.json. With the shell linter of tools/ci/linters/shell/,
+# ShellCheck, shfmt and the layout rules judge the lines the change adds. Until the owner installs it, ShellCheck and
+# shfmt judge each script the change touches, whole, as it is in the working tree. mise format:shell fixes what shfmt
+# reports.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/shell.sh
+source "$ROOT/tools/tasks/_lib/shell.sh"
+
+readonly LINTER=tools/ci/linters/shell/check-shell.mjs
+
+run_linter() {
+  local arguments=()
+
+  if [[ ${usage_all:-false} == true ]]; then
+    arguments=(--all)
+  else
+    arguments=(--base "${usage_base:-HEAD}")
+  fi
+
+  if [[ -n ${usage_head:-} ]]; then
+    arguments+=(--head "$usage_head")
+  fi
+
+  node "$LINTER" "${arguments[@]}"
+}
+
+# ShellCheck and shfmt on whole scripts; both run, so that one run reports both.
+run_tools() {
+  local listing status=0
+  local scripts=()
+
+  if [[ ${usage_all:-false} == true ]]; then
+    listing=$(every_shell_script)
+  else
+    listing=$(changed_shell_scripts "${usage_base:-HEAD}" "${usage_head:-}")
+  fi
+
+  if [[ -z $listing ]]; then
+    echo "No shell script to judge."
+    return 0
+  fi
+
+  mapfile -t scripts <<< "$listing"
+  shellcheck -- "${scripts[@]}" || status=1
+  shfmt --diff -- "${scripts[@]}" || status=1
+
+  if ((status == 0)); then
+    echo "${#scripts[@]} shell script(s): ShellCheck and shfmt report nothing."
+  fi
+
+  return "$status"
+}
+
+main() {
+  require_shell_tools
+  cd "$ROOT"
+
+  if [[ -f $LINTER ]]; then
+    run_linter
+  else
+    run_tools
+  fi
+}
+
+main "$@"
