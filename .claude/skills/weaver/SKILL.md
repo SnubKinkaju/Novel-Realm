@@ -30,17 +30,40 @@ When your task ends, Weaver runs the checks of the project on what you changed, 
 
 The checks of this project:
 
-- `mobile-gradle`: runs when a file of `apps/mobile/**/*.kt`, `apps/mobile/**/*.kts`, `apps/mobile/gradle/**`, `apps/mobile/gradle.properties`, `apps/mobile/app/src/**/res/**`, `apps/mobile/app/src/**/AndroidManifest.xml`, `apps/mobile/app/proguard-rules.pro` changed; it may take up to 25 min.
-- `mobile-detekt`: runs when a file of `apps/mobile/**/*.kt`, `apps/mobile/**/*.kts`, `apps/mobile/gradle/libs.versions.toml`, `apps/mobile/config/detekt/**` changed; it may take up to 10 min.
+- `mobile-gradle`: runs when a file of `apps/mobile/**/*.kt`, `apps/mobile/**/*.kts`, `apps/mobile/gradle/**`, `apps/mobile/gradle.properties`, `apps/mobile/app/src/**/res/**`, `apps/mobile/app/src/**/AndroidManifest.xml`, `apps/mobile/app/proguard-rules.pro`, `apps/api/openapi.json` changed; it may take up to 25 min.
+- `mobile-detekt`: runs when a file of `apps/mobile/**/*.kt`, `apps/mobile/**/*.kts`, `apps/mobile/gradle/libs.versions.toml`, `apps/mobile/config/detekt/**`, `apps/api/openapi.json` changed, after `mobile-gradle`; it may take up to 10 min.
 - `api-gradle`: runs when a file of `apps/api/src/**`, `apps/api/build.gradle`, `apps/api/settings.gradle`, `apps/api/gradle/**` changed; it may take up to 15 min.
+- `api-contract`: runs when a file of `apps/api/src/main/**`, `apps/api/build.gradle`, `apps/api/openapi.json` changed, after `api-gradle`; it may take up to 15 min.
+- `api-breaking`: runs when a file of `apps/api/openapi.json` changed; it may take up to 2 min.
 - `mobile-folders`: runs when a file of `apps/mobile/app/src/main/**` changed; it may take up to 5 min.
 - `api-packages`: runs when a file of `apps/api/src/main/**` changed; it may take up to 5 min.
 - `jvm-naming`: runs when a file of `apps/**/*.kt`, `apps/**/*.kts`, `apps/**/*.java` changed; it may take up to 5 min.
 - `jvm-comments`: runs when a file of `apps/**/*.kt`, `apps/**/*.kts`, `apps/**/*.java` changed; it may take up to 5 min.
+- `jvm-spacing`: runs when a file of `apps/**/*.kt`, `apps/**/*.java` changed; it may take up to 5 min.
 - `jvm-english`: runs when a file of `apps/**/*.kt`, `apps/**/*.kts`, `apps/**/*.java` changed; it may take up to 5 min.
 - `jvm-test-counts`: runs when a file of `apps/**/*.kt`, `apps/**/*.kts`, `apps/**/*.java` changed; it may take up to 5 min.
 - `mobile-assertions`: runs when a file of `apps/mobile/**/*.kt` changed; it may take up to 5 min.
+- `shell`: runs when a file of `**/*.sh`, `**/*.bash`, `**/*.bats`, `tools/tasks/**`, `tools/ci/commits/git-hooks/**`, `.github/scripts/**`, `.shellcheckrc`, `.editorconfig` changed; it may take up to 2 min.
+- `web-format`: runs when a file of `apps/web/**` changed; it may take up to 2 min.
+- `web-types`: runs when a file of `apps/web/**/*.ts`, `apps/web/**/*.tsx`, `apps/web/**/*.json` changed; it may take up to 20 min.
+- `web-lint`: runs when a file of `apps/web/**/*.ts`, `apps/web/**/*.tsx`, `apps/web/eslint/**`, `apps/web/eslint.config.js` changed; it may take up to 20 min.
+- `web-lint-rules`: runs when a file of `apps/web/eslint/**`, `apps/web/eslint.config.js`, `apps/web/ast-grep/**` changed; it may take up to 5 min.
+- `web-unused`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**`, `apps/web/scripts/**`, `apps/web/package.json`, `apps/web/knip.jsonc` changed; it may take up to 20 min.
+- `web-cycles`: runs when a file of `apps/web/src/**/*.ts`, `apps/web/src/**/*.tsx` changed; it may take up to 20 min.
+- `web-tests`: runs when a file of `apps/web/**/*.ts`, `apps/web/**/*.tsx` changed; it may take up to 20 min.
+- `web-coverage`: runs when a file of `apps/web/src/**/*.ts`, `apps/web/src/**/*.tsx` changed, after `web-tests`; it may take up to 1 min.
+- `web-api-types`: runs when a file of `apps/api/openapi.json`, `apps/web/src/lib/api/schema.d.ts`, `apps/web/scripts/generate-api-types.mjs` changed; it may take up to 5 min.
+- `web-build`: runs when a file of `apps/web/src/**`, `apps/web/index.html`, `apps/web/vite.config.ts`, `apps/web/package.json`, `apps/web/package-lock.json`, `apps/web/bundle-budget.json` changed; it may take up to 20 min.
+- `web-ast-grep`: runs when a file of `apps/web/src/**`, `apps/web/ast-grep/**` changed; it may take up to 5 min.
+- `web-naming`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
+- `web-folders`: runs when a file of `apps/web/src/**` changed; it may take up to 5 min.
+- `web-test-counts`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
+- `web-comments`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
+- `web-english`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
+- `web-assertions`: runs when a file of `apps/web/src/**`, `apps/web/__tests__/**` changed; it may take up to 5 min.
+- `web-duplication`: runs when a file of `apps/web/src/**/*.ts`, `apps/web/src/**/*.tsx` changed; it may take up to 20 min.
 - `markdown`: runs when a file of `**/*.md`, `apps/web/package.json`, `mise.toml`, `tools/tasks/**` changed; it may take up to 5 min.
+- `workflows`: runs when a file of `.github/**` changed; it may take up to 2 min.
 - `change-scan`: runs on any change; it may take up to 2 min.
 
 ### Investigate, fix and document what you find
@@ -128,4 +151,4 @@ The configuration of Weaver under `.weaver/`, its state under `.git/weaver/` and
 - `broad-kills` refuses running `killall`, running `pkill`: Kill a process by its pid. `killall` and `pkill` are refused: other working trees and the development stack run on this machine, and a pattern reaches their processes too.
 - `nested-agents` refuses running `claude`, running `codex`, running `claude-code`, running `npx claude`, running `npx codex`, running `npx @anthropic-ai/claude-code`, running `npx @openai/codex`, running `npm exec claude`, running `npm exec codex`, running `npm exec @anthropic-ai/claude-code`, running `npm exec @openai/codex`, running `pnpm dlx claude`, running `pnpm dlx codex`, running `pnpm dlx @anthropic-ai/claude-code`, running `pnpm dlx @openai/codex`, running `bunx claude`, running `bunx codex`, running `bunx @anthropic-ai/claude-code`, running `bunx @openai/codex`: One agent per session: an agent started from another one's shell would work outside every check of this one. Ask the owner to start it in a session of its own.
 - `substitute-stacks` refuses running `docker compose -p`, running `docker compose --project-name`, running `docker compose --project-directory`, running `docker-compose -p`, running `docker-compose --project-name`, running `docker-compose --project-directory`, running `initdb`, running `pg_ctl`, running `pg_ctlcluster`, running `postgres -D`: Validate against the running development stack, through its mise tasks (`mise stack:logs`, `mise stack:ps`, `mise stack:restart-api`; `mise tasks` lists them). Starting a substitute, such as a second Compose project, Testcontainers or a disposable database, is the owner's action: ask when the real stack is not enough.
-- `protected-files` refuses writing `tools/weaver/**`, writing `tools/ci/commits/**`, writing `tools/ci/linters/markdown/**`, writing `tools/ci/linters/jvm/**`, writing `db/init/**`, writing `db/migrations/**`, writing `db/schema_snapshot.sql`, writing `apps/mobile/gradle/wrapper/**`, writing `apps/mobile/config/detekt/**`, writing `apps/api/gradle/wrapper/**`, writing `.gitattributes`, writing `.github/workflows/**`: These files hold the rules agents work under and what was already applied: the checks and their configuration (the detekt limits and baseline of the app included), the commit checks, the database schema and its applied migrations, the Gradle wrappers. An agent does not edit them. Describe the change you need and why; the owner makes it.
+- `protected-files` refuses writing `tools/weaver/**`, writing `tools/ci/commits/**`, writing `tools/ci/linters/markdown/**`, writing `tools/ci/linters/jvm/**`, writing `db/init/**`, writing `db/migrations/**`, writing `db/schema_snapshot.sql`, writing `apps/mobile/gradle/wrapper/**`, writing `apps/mobile/config/detekt/**`, writing `apps/api/gradle/wrapper/**`, writing `.gitattributes`, writing `tools/ci/linters/web/**`, writing `apps/web/eslint/**`, writing `apps/web/eslint.config.js`, writing `apps/web/ast-grep/**`, writing `apps/web/tsconfig*.json`, writing `apps/web/vitest.config.ts`, writing `apps/web/playwright.config.ts`, writing `apps/web/knip.jsonc`, writing `apps/web/.dependency-cruiser.cjs`, writing `apps/web/.jscpd.json`, writing `apps/web/.prettierrc`, writing `apps/web/.prettierignore`, writing `apps/web/bundle-budget.json`, writing `apps/web/scripts/**`, writing `apps/web/src/lib/api/schema.d.ts`, writing `tools/ci/linters/shell/**`, writing `.shellcheckrc`, writing `.editorconfig`, writing `.github/**`: These files hold the rules agents work under and what was already applied: the checks and their configuration (the detekt limits and baseline of the app, and the lint, type, test and bundle configuration of the web client, included), the generated API types of the web client, which only their generator writes, the commit checks, the shell linter and its configuration (`.shellcheckrc`, `.editorconfig`), the CI workflows and the rest of `.github/`, the database schema and its applied migrations, the Gradle wrappers. An agent does not edit them. Describe the change you need and why; the owner makes it.
