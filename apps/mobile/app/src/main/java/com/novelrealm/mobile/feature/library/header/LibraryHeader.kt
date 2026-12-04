@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.library
+package com.novelrealm.mobile.feature.library.header
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.ui.novel.ReadingStatus
+import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import com.novelrealm.mobile.feature.library.overview.LibraryAction
+import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 
 private const val BADGE_LIMIT = 9
 
@@ -47,26 +49,30 @@ private val BadgeSize = 18.dp
 private val BadgeRing = 1.5.dp
 private val BadgeFontSize = 9.sp
 
-/** The status the library is filtered by, as a [ReadingStatus] id, and how to change it; null shows every status. */
-internal data class StatusFilter(val selected: String?, val onChange: (String?) -> Unit)
-
+/** The bell's count belongs to the shell, which shows the same one on the Profile tab. */
 @Composable
 internal fun LibraryHeader(
-    total: Int,
-    filter: StatusFilter,
-    bell: LibraryBell,
+    uiState: LibraryUiState,
+    unreadNotifications: Long,
+    onAction: (LibraryAction) -> Unit,
     onCreateShelf: () -> Unit,
 ) {
+    val statusFilter = uiState.statusFilter
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
     ) {
-        HeaderTitle(total = total, activeStatus = ReadingStatus.fromId(filter.selected), modifier = Modifier.weight(1f))
-        BellAction(bell = bell)
+        HeaderTitle(
+            total = uiState.entries.size,
+            activeStatus = ReadingStatus.fromId(statusFilter),
+            modifier = Modifier.weight(1f),
+        )
+
+        BellAction(unreadCount = unreadNotifications, onOpen = { onAction(LibraryAction.OpenNotifications) })
         Spacer(Modifier.width(HeaderActionGap))
-        StatusFilterButton(filter = filter)
+        StatusFilterButton(activeStatus = statusFilter, onSelect = { onAction(LibraryAction.FilterByStatus(it)) })
         Spacer(Modifier.width(HeaderActionGap))
         HeaderAction(
             icon = Icons.Filled.CreateNewFolder,
@@ -110,16 +116,16 @@ private fun HeaderTitle(total: Int, activeStatus: ReadingStatus?, modifier: Modi
  * the button at each change. Past nine it reads "9+", the exact number being on the screen it opens.
  */
 @Composable
-private fun BellAction(bell: LibraryBell) {
+private fun BellAction(unreadCount: Long, onOpen: () -> Unit) {
     Box {
         HeaderAction(
             icon = Icons.Outlined.Notifications,
             contentDescription = "Notifications",
             filled = false,
-            onClick = bell.onOpen,
+            onClick = onOpen,
         )
 
-        if (bell.unreadCount > 0) {
+        if (unreadCount > 0) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -132,7 +138,7 @@ private fun BellAction(bell: LibraryBell) {
                     .background(MaterialTheme.colorScheme.primary),
             ) {
                 Text(
-                    text = if (bell.unreadCount > BADGE_LIMIT) "$BADGE_LIMIT+" else "${bell.unreadCount}",
+                    text = if (unreadCount > BADGE_LIMIT) "$BADGE_LIMIT+" else "$unreadCount",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = BadgeFontSize),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -143,20 +149,23 @@ private fun BellAction(bell: LibraryBell) {
     }
 }
 
-/** Touching the active status again clears the filter, without going through "Tous les statuts". */
+/**
+ * [activeStatus] is a [ReadingStatus] id, null for every status. Touching the active status again clears the filter,
+ * without going through "Tous les statuts".
+ */
 @Composable
-private fun StatusFilterButton(filter: StatusFilter) {
+private fun StatusFilterButton(activeStatus: String?, onSelect: (String?) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val select: (String?) -> Unit = { status ->
         menuOpen = false
-        filter.onChange(status)
+        onSelect(status)
     }
 
     Box {
         HeaderAction(
-            icon = if (filter.selected != null) Icons.Filled.FilterListOff else Icons.Filled.FilterList,
+            icon = if (activeStatus != null) Icons.Filled.FilterListOff else Icons.Filled.FilterList,
             contentDescription = "Filtrer par statut de lecture",
-            filled = filter.selected != null,
+            filled = activeStatus != null,
             onClick = { menuOpen = true },
         )
 
@@ -164,13 +173,13 @@ private fun StatusFilterButton(filter: StatusFilter) {
             StatusFilterItem(
                 label = "Tous les statuts",
                 icon = Icons.Filled.FilterListOff,
-                selected = filter.selected == null,
+                selected = activeStatus == null,
                 onClick = { select(null) },
             )
 
             HorizontalDivider()
             ReadingStatus.entries.forEach { status ->
-                val active = status.id == filter.selected
+                val active = status.id == activeStatus
                 StatusFilterItem(
                     label = status.label,
                     icon = status.icon,

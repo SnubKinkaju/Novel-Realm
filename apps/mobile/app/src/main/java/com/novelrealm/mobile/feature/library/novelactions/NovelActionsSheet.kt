@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.library
+package com.novelrealm.mobile.feature.library.novelactions
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,11 +40,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.catalog.CategoryDto
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.ui.novel.CoverFrame
-import com.novelrealm.mobile.ui.novel.NovelCover
-import com.novelrealm.mobile.ui.selection.selectionStyle
+import com.novelrealm.client.model.CategoryDetailResponse
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.mobile.core.designsystem.selection.selectionStyle
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.feature.library.overview.LibraryAction
 
 private const val HANDLE_ALPHA = 0.3f
 private const val PILL_PERCENT = 50
@@ -57,23 +58,24 @@ private val CoverWidth = 44.dp
 private val ChipIconSize = 15.dp
 private val TileIconSize = 21.dp
 
-internal data class NovelSheet(val novel: NovelDto, val unreadCount: Long, val shelves: List<CategoryDto>)
-
-/** What the sheet does with its novel. Filing on a shelf keeps the sheet open, to file on several in a row. */
-internal data class NovelSheetActions(
-    val onToggleShelf: (novel: NovelDto, shelfId: Long) -> Unit,
-    val onCreateShelf: (NovelDto) -> Unit,
-    val onMarkAllRead: (NovelDto) -> Unit,
-    val onOpen: (NovelDto) -> Unit,
-    val onRemove: (NovelDto) -> Unit,
+internal data class NovelSheet(
+    val novel: NovelResponse,
+    val unreadCount: Long,
+    val shelves: List<CategoryDetailResponse>,
 )
 
 /**
  * Compact by design: the shelves are chips on one scrolling line and the actions three tiles side by side, so the
  * sheet keeps to a third of the screen whatever the number of shelves. The reading status is set on the novel page.
+ * [onCreateShelf] asks for a shelf to file the novel in.
  */
 @Composable
-internal fun NovelActionsSheet(sheet: NovelSheet, actions: NovelSheetActions, modifier: Modifier = Modifier) {
+internal fun NovelActionsSheet(
+    sheet: NovelSheet,
+    onAction: (LibraryAction) -> Unit,
+    onCreateShelf: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val novel = sheet.novel
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -97,25 +99,25 @@ internal fun NovelActionsSheet(sheet: NovelSheet, actions: NovelSheetActions, mo
             ShelfChips(
                 novelId = novel.id,
                 shelves = sheet.shelves,
-                onToggle = { shelfId -> actions.onToggleShelf(novel, shelfId) },
-                onCreate = { actions.onCreateShelf(novel) },
+                onToggle = { shelfId -> onAction(LibraryAction.ToggleShelf(novel.id, shelfId)) },
+                onCreate = onCreateShelf,
             )
 
             Spacer(Modifier.height(20.dp))
-            NovelActionTiles(novel = novel, actions = actions)
+            NovelActionTiles(novel = novel, onAction = onAction)
         }
     }
 }
 
-internal fun novelSubtitle(novel: NovelDto, unreadCount: Long): String =
+internal fun novelSubtitle(novel: NovelResponse, unreadCount: Long): String =
     listOfNotNull(
-        novel.author?.takeIf { it.isNotBlank() },
+        novel.author.takeIf { it.isNotBlank() },
         if (unreadCount > 0) "$unreadCount non lus" else null,
     ).joinToString(SUBTITLE_SEPARATOR).ifEmpty { "À jour" }
 
 /** The cover settles which novel an imprecise long press chose, which the title alone did not always do. */
 @Composable
-private fun SheetHeader(novel: NovelDto, unreadCount: Long) {
+private fun SheetHeader(novel: NovelResponse, unreadCount: Long) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -155,7 +157,7 @@ private fun SheetHeader(novel: NovelDto, unreadCount: Long) {
 @Composable
 private fun ShelfChips(
     novelId: Long,
-    shelves: List<CategoryDto>,
+    shelves: List<CategoryDetailResponse>,
     onToggle: (Long) -> Unit,
     onCreate: () -> Unit,
 ) {
@@ -232,7 +234,7 @@ private data class SheetTile(val icon: ImageVector, val label: String, val tone:
  * The armed label and the line under it say what goes with it.
  */
 @Composable
-private fun NovelActionTiles(novel: NovelDto, actions: NovelSheetActions) {
+private fun NovelActionTiles(novel: NovelResponse, onAction: (LibraryAction) -> Unit) {
     var confirmRemove by remember(novel.id) { mutableStateOf(false) }
     val removeTile = if (confirmRemove) {
         SheetTile(Icons.Filled.HeartBroken, "Sûr ?", TileTone.ARMED)
@@ -244,19 +246,21 @@ private fun NovelActionTiles(novel: NovelDto, actions: NovelSheetActions) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionTile(
                 tile = SheetTile(Icons.Filled.DoneAll, "Tout lu"),
-                onClick = { actions.onMarkAllRead(novel) },
+                onClick = { onAction(LibraryAction.MarkAllRead(novel.id)) },
                 modifier = Modifier.weight(1f),
             )
 
             ActionTile(
                 tile = SheetTile(Icons.AutoMirrored.Filled.OpenInNew, "Fiche"),
-                onClick = { actions.onOpen(novel) },
+                onClick = { onAction(LibraryAction.OpenNovel(novel.id)) },
                 modifier = Modifier.weight(1f),
             )
 
             ActionTile(
                 tile = removeTile,
-                onClick = { if (confirmRemove) actions.onRemove(novel) else confirmRemove = true },
+                onClick = {
+                    if (confirmRemove) onAction(LibraryAction.RemoveFromLibrary(novel.id)) else confirmRemove = true
+                },
                 modifier = Modifier.weight(1f),
             )
         }

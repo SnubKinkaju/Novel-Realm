@@ -1,6 +1,6 @@
-package com.novelrealm.mobile.ui.library
+package com.novelrealm.mobile.feature.library.header
 
-import com.novelrealm.mobile.ui.novel.ReadingStatus
+import com.novelrealm.mobile.core.ui.novel.ReadingStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
