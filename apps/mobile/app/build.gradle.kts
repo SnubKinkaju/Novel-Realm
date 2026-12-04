@@ -44,6 +44,23 @@ val apiBaseUrl: String = run {
     if (trimmed.endsWith("/")) trimmed else "$trimmed/"
 }
 
+// The Firebase app of Novel Realm, which push notifications reach the phone through. The values are public by nature,
+// every APK carries them, so they are written here; a key of local.properties (never committed) overrides each one, to
+// point a build at another Firebase project. The app reads no google-services.json and applies no google-services
+// plugin: NovelRealmApp initializes Firebase from these BuildConfig fields, and a build whose values are blank has no
+// push, nothing else missing.
+//   novelrealm.firebase.projectId, novelrealm.firebase.applicationId, novelrealm.firebase.apiKey,
+//   novelrealm.firebase.senderId
+val firebaseValues: Map<String, String> = mapOf(
+    "FIREBASE_PROJECT_ID" to ("projectId" to "novel-realm-4f080"),
+    "FIREBASE_APPLICATION_ID" to ("applicationId" to "1:1057879941740:android:84678e41ab996d6eb9ae49"),
+    "FIREBASE_API_KEY" to ("apiKey" to "AIzaSyA36E1utlRda9-yxQ6N_SFh52A0k_QpsZ0"),
+    "FIREBASE_SENDER_ID" to ("senderId" to "1057879941740"),
+).mapValues { (_, keyAndDefault) ->
+    val (key, default) = keyAndDefault
+    (localProperties.getProperty("novelrealm.firebase.$key") ?: default).trim()
+}
+
 // The version of a release, which the Release workflow passes as -Pnovelrealm.version=1.3.0 (mise app:release).
 // versionCode follows from it, 1.3.0 giving 10300, so that each release installs over the last: Android refuses an
 // update whose versionCode is not higher. A build without the flag is a development build, "dev", below every release.
@@ -83,6 +100,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
+        firebaseValues.forEach { (field, value) -> buildConfigField("String", field, "\"$value\"") }
     }
 
     // The release signing key, declared only when local.properties or the environment names it. Android installs an
@@ -244,6 +262,12 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.security.crypto)
+
+    // Push notifications: Firebase Cloud Messaging without the google-services plugin, and WorkManager for the catch-up
+    // of missed notifications and the polling of a phone without Google Play services.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.material.icons.extended)
