@@ -1,17 +1,20 @@
-package com.novelrealm.mobile.ui.profile
+package com.novelrealm.mobile.ui.inbox
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.MyCommentDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.remote.dto.discussion.MyCommentDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.account.UserRepository
+import com.novelrealm.mobile.data.repository.discussion.CommentRepository
+import com.novelrealm.mobile.data.repository.passage.PassageRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** [actionError] is the failure of a deletion, shown over the list without replacing it. */
 data class MyCommentsUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
@@ -19,31 +22,33 @@ data class MyCommentsUiState(
     val total: Long = 0,
     val isLoadingMore: Boolean = false,
     val endReached: Boolean = false,
-    /** Échec d'une action ponctuelle (suppression) — n'efface pas la liste. */
     val actionError: String? = null,
 )
 
-/**
- * « Mes commentaires » (issue #45, §4) : le flux unifié servi par le back —
- * fin de chapitre et passages déjà fusionnés et triés, l'app ne fait qu'afficher.
- *
- * La suppression passe par la route du BON type ({@code kind}) : les deux
- * familles de commentaires ne vivent pas dans la même table côté serveur, et un
- * message de passage se supprime pour de bon quand un message de chapitre passe
- * en pierre tombale. Dans les deux cas, il sort simplement de cette liste.
- */
-class MyCommentsViewModel : ViewModel() {
+/** A comment and a passage comment may share an id: they live in two tables of the server. */
+internal val MyCommentDto.feedKey: String get() = "$kind-$id"
 
-    private val userRepo = ServiceLocator.userRepository
-    private val commentRepo = ServiceLocator.commentRepository
-    private val passageRepo = ServiceLocator.passageRepository
+/**
+ * Every comment of the user, chapter and passage alike, as the server merges and sorts them. A comment is deleted by
+ * the route of its kind: a passage comment is gone for good, a chapter comment becomes a tombstone, and either way it
+ * leaves this list.
+ */
+class MyCommentsViewModel(
+    private val userRepository: UserRepository,
+    private val commentRepository: CommentRepository,
+    private val passageRepository: PassageRepository,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(MyCommentsUiState())
     val state: StateFlow<MyCommentsUiState> = _state.asStateFlow()
 
     private var nextPage = 0
+    private var opened = false
 
-    init {
+    /** Loads the feed the first time its tab opens: nobody may ever look at it, so it is not asked for before. */
+    fun open() {
+        if (opened) return
+        opened = true
         load()
     }
 
@@ -51,7 +56,7 @@ class MyCommentsViewModel : ViewModel() {
         _state.update { it.copy(isLoading = true, error = null, endReached = false) }
         nextPage = 0
         viewModelScope.launch {
-            when (val page = userRepo.getMyComments(page = 0)) {
+            when (val page = userRepository.getMyComments(page = 0)) {
                 is ApiResult.Success -> {
                     nextPage = 1
                     _state.update {
@@ -59,13 +64,11 @@ class MyCommentsViewModel : ViewModel() {
                             isLoading = false,
                             comments = page.data.content,
                             total = page.data.totalElements,
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            endReached = page.data.isLastPage,
                         )
                     }
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isLoading = false, error = page.userMessage())
-                }
+                is ApiResult.Error -> _state.update { it.copy(isLoading = false, error = page.userMessage()) }
             }
         }
     }
@@ -75,15 +78,14 @@ class MyCommentsViewModel : ViewModel() {
         if (current.isLoading || current.isLoadingMore || current.endReached) return
         _state.update { it.copy(isLoadingMore = true) }
         viewModelScope.launch {
-            when (val page = userRepo.getMyComments(page = nextPage)) {
+            when (val page = userRepository.getMyComments(page = nextPage)) {
                 is ApiResult.Success -> {
                     nextPage += 1
                     _state.update {
                         it.copy(
                             isLoadingMore = false,
-                            comments = (it.comments + page.data.content)
-                                .distinctBy { c -> "${c.kind}-${c.id}" },
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            comments = (it.comments + page.data.content).distinctBy { comment -> comment.feedKey },
+                            endReached = page.data.isLastPage,
                         )
                     }
                 }
@@ -92,30 +94,27 @@ class MyCommentsViewModel : ViewModel() {
         }
     }
 
-    /** Supprime un message — par la route de SON type — puis le retire de la liste. */
     fun delete(comment: MyCommentDto) {
         viewModelScope.launch {
             val result = if (comment.isPassage) {
-                passageRepo.delete(comment.id)
+                passageRepository.delete(comment.id)
             } else {
-                commentRepo.delete(comment.id)
+                commentRepository.delete(comment.id)
             }
             when (result) {
                 is ApiResult.Success -> _state.update { state ->
                     state.copy(
-                        comments = state.comments.filterNot {
-                            it.kind == comment.kind && it.id == comment.id
-                        },
+                        comments = state.comments.filterNot { it.feedKey == comment.feedKey },
                         total = (state.total - 1).coerceAtLeast(0),
                         actionError = null,
                     )
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(actionError = result.userMessage())
-                }
+                is ApiResult.Error -> _state.update { it.copy(actionError = result.userMessage()) }
             }
         }
     }
 
-    fun actionErrorShown() = _state.update { it.copy(actionError = null) }
+    fun actionErrorShown() {
+        _state.update { it.copy(actionError = null) }
+    }
 }
