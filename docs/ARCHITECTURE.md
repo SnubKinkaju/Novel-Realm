@@ -29,6 +29,7 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 | `activity` | The "my comments" page: everything a user wrote, under chapters and on passages, in one feed. |
 | `notification` | The notification bell, fed by the events of the discussion. |
 | `ingestion` | Fetching novels and chapters from their source, on a schedule and from the admin endpoints. See [INGESTION.md](INGESTION.md). |
+| `release` | The release of the app the server runs and the address of its APK, which the update prompt of the app reads. See [DEPLOYMENT.md](DEPLOYMENT.md#the-update-prompt-of-the-app). |
 
 ### The platform libraries
 
@@ -43,7 +44,7 @@ The modules use the libraries, and the business decisions that look technical, s
 
 ### Dependencies between modules
 
-The graph below is the one the modules declare in their `allowedDependencies`, and the one Spring Modulith reads from the code in `apps/api/build/spring-modulith-docs/` after the tests run. An arrow goes from the module that uses to the module it uses, labelled with the named interfaces it reaches. Every module but `ingestion` also declares `platform.web`; those arrows are left out.
+The graph below is the one the modules declare in their `allowedDependencies`, and the one Spring Modulith reads from the code in `apps/api/build/spring-modulith-docs/` after the tests run. An arrow goes from the module that uses to the module it uses, labelled with the named interfaces it reaches. Every module but `ingestion` and `release` also declares `platform.web`; those arrows are left out, and `release`, which uses no module, has none.
 
 ```mermaid
 flowchart LR
@@ -58,6 +59,7 @@ flowchart LR
     activity
     notification
     ingestion
+    release
   end
   subgraph platform["platform"]
     web["platform.web"]

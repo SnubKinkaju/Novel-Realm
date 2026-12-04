@@ -18,6 +18,7 @@ The client with every feature, in `apps/mobile` (Kotlin, Jetpack Compose, Materi
 - **Reader.** Four reading themes, three font families, size, line height, paragraph spacing, margins, justification, full screen. Progress and scroll position are saved per chapter, and the history lists what was read. Favourite chapters and saved quotes.
 - **Discussion.** Comments at the end of a chapter, with one level of replies, mentions, emoji reactions, votes and GIFs; comments and reactions on a single paragraph, shown in the margin of the text. Notifications of replies and mentions.
 - **Appearance.** Light, dark or system theme, and six accent colours. The settings are stored with the account, so they follow the user.
+- **Updates.** When the server runs a newer release, the app offers it, downloads its APK and hands it to the installer of Android.
 
 ### The API
 
@@ -35,9 +36,10 @@ The client with every feature, in `apps/mobile` (Kotlin, Jetpack Compose, Materi
 | `/api/chapters/{chapterId}/quotes`, `/api/me/quotes`, `/api/quotes` | Saved quotes. |
 | `/api/notifications` | Notifications and their unread count. |
 | `/api/gifs` | A proxy to KLIPY, so that its key never leaves the server; off when no key is set. |
+| `/api/releases/latest` | The release of the app the server runs and the address of its APK, for the update prompt of the app; open without a session. |
 | `/api/admin/ingestion` | Admin endpoints of the ingestion. |
 
-Every route but `/api/auth/**` requires a session token; a request without one gets `401`. Uploaded images are served under `/uploads/`.
+Every route but `/api/auth/**` and `/api/releases/latest` requires a session token; a request without one gets `401`. Uploaded images are served under `/uploads/`.
 
 ### Novel ingestion
 

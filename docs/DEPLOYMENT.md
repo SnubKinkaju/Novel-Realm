@@ -78,6 +78,20 @@ On GitHub, open Actions, then Release, then Run workflow on `main`, and pick the
 
 Users install the APK of the release. The APKs distributed before the Release workflow were signed with the debug key. Android refuses an update signed with another key, so the first release asks each user to uninstall the old app once. Their library and progress live on the server; only the settings of the device are lost.
 
+## The update prompt of the app
+
+When the app starts, it asks the API which release the server runs, through `GET /api/releases/latest`. The endpoint is open without a session, so an app too old to sign in still learns that it has to update. The server knows its version from its deployment: `docker-compose.release.yml` passes `NOVELREALM_VERSION` to the API. The APK of that version is attached to the GitHub release of the same tag, which the Release workflow publishes before it deploys. A development stack has no version and advertises no release, and a development build of the app, `dev`, never asks.
+
+When the release is newer than the app, a dialog offers it. Each choice does the following:
+
+- "Nouveautés" opens the page of the release;
+- "Plus tard" hides this release until the next one;
+- "Mettre à jour" downloads the APK from GitHub into the cache of the app, without the session token, then hands it to the installer of Android.
+
+The first time, Android asks the user to allow the app to install apps. The installer then checks that the APK carries the signature of the installed app.
+
+Set `APP_MINIMUM_VERSION` in the `.env` of the server, such as `1.4.0`, when a release breaks the older apps. An older app then shows a dialog it cannot put off. Then deploy again for the API to read it.
+
 ## Deploying again or going back
 
 Open Actions, then Deploy, then Run workflow, with the tag of the release, such as `v1.2.0`. This deploys a release again, or an earlier one to go back. On the server, `bash ~/novelrealm/tools/server/deploy.sh v1.2.0` does the same, and `~/novelrealm/.deployed` names the deployed release.
