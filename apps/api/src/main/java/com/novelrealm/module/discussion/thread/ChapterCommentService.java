@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +17,12 @@ import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
 import com.novelrealm.module.discussion.message.GifUrlValidator;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.SourceKind;
 
 @Service
 class ChapterCommentService {
@@ -30,16 +33,19 @@ class ChapterCommentService {
     private final ChapterCatalogService chapterCatalog;
     private final UserDirectoryService userDirectory;
     private final ChapterCommentDiscussionService discussion;
+    private final ApplicationEventPublisher events;
 
     ChapterCommentService(
             ChapterCommentRepository commentRepository,
             ChapterCatalogService chapterCatalog,
             UserDirectoryService userDirectory,
-            ChapterCommentDiscussionService discussion) {
+            ChapterCommentDiscussionService discussion,
+            ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
         this.discussion = discussion;
+        this.events = events;
     }
 
     /**
@@ -57,6 +63,8 @@ class ChapterCommentService {
         ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, repliedTo, request));
 
         List<MentionResponse> mentions = discussion.announce(saved, repliedTo, request.mentionedUserIds());
+
+        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.CHAPTER_COMMENT, null));
 
         return ChapterCommentResponseService.posted(saved, author, mentions);
     }

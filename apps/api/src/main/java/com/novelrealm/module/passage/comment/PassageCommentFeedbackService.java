@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -60,6 +61,9 @@ class PassageCommentFeedbackService {
             announceReaction(readerId, comment);
         }
 
+        events.publishEvent(new DiscussionChangedEvent(
+                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
+
         return after;
     }
 
@@ -72,6 +76,9 @@ class PassageCommentFeedbackService {
         if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
             announceReaction(readerId, comment);
         }
+
+        events.publishEvent(new DiscussionChangedEvent(
+                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
 
         return after;
     }

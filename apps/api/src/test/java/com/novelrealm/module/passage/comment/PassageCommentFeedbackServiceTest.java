@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -84,6 +86,7 @@ class PassageCommentFeedbackServiceTest {
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID,
                 new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, COMMENT_ID, AUTHOR_ID, CHAPTER_ID, 2, "Text")));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 2));
     }
 
     @Test
@@ -96,6 +99,7 @@ class PassageCommentFeedbackServiceTest {
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID,
                 new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, COMMENT_ID, AUTHOR_ID, CHAPTER_ID, 1, "Text")));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, null));
     }
 
     @Test
@@ -109,7 +113,8 @@ class PassageCommentFeedbackServiceTest {
         service.vote(EMAIL, COMMENT_ID, 1);
         service.vote(EMAIL, COMMENT_ID, -1);
 
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events, never()).publishEvent(any(ReactionPostedEvent.class));
+        verify(events, times(2)).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
     }
 
     private void signInOnACommentStoredAtBlock(int blockIndex, String chapterContent) {

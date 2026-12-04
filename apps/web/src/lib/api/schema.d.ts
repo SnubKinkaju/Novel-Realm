@@ -226,6 +226,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chapters/{chapterId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ChapterLive_live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chapters/{chapterId}/passages/comments": {
         parameters: {
             query?: never;
@@ -620,6 +636,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["Notification_markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NotificationStream_stream"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1215,6 +1247,11 @@ export interface components {
             novelId: number;
             title: string;
         };
+        ChapterLiveResponse: {
+            /** Format: int32 */
+            blockIndex: number | null;
+            kind: components["schemas"]["SourceKind"];
+        };
         ChapterProgressResponse: {
             /** Format: int64 */
             chapterId: number;
@@ -1436,6 +1473,12 @@ export interface components {
             /** Format: int64 */
             seq: number;
             type: components["schemas"]["NotificationType"];
+        };
+        NotificationStreamResponse: {
+            /** Format: int64 */
+            seq: number;
+            /** Format: int64 */
+            unreadCount: number;
         };
         /** @enum {string} */
         NotificationType: "COMMENT_REPLY" | "MENTION" | "NEW_CHAPTER" | "REACTION";
@@ -1768,6 +1811,7 @@ export type ChapterActivityResponse = components['schemas']['ChapterActivityResp
 export type ChapterCommentResponse = components['schemas']['ChapterCommentResponse'];
 export type ChapterDetailResponse = components['schemas']['ChapterDetailResponse'];
 export type ChapterFavoriteResponse = components['schemas']['ChapterFavoriteResponse'];
+export type ChapterLiveResponse = components['schemas']['ChapterLiveResponse'];
 export type ChapterProgressResponse = components['schemas']['ChapterProgressResponse'];
 export type ChapterResponse = components['schemas']['ChapterResponse'];
 export type CommentCountResponse = components['schemas']['CommentCountResponse'];
@@ -1794,6 +1838,7 @@ export type MarkChapterReadRequest = components['schemas']['MarkChapterReadReque
 export type MentionResponse = components['schemas']['MentionResponse'];
 export type MyCommentResponse = components['schemas']['MyCommentResponse'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
+export type NotificationStreamResponse = components['schemas']['NotificationStreamResponse'];
 export type NotificationType = components['schemas']['NotificationType'];
 export type NovelDetailResponse = components['schemas']['NovelDetailResponse'];
 export type NovelProgressSummaryResponse = components['schemas']['NovelProgressSummaryResponse'];
@@ -2553,6 +2598,51 @@ export interface operations {
             };
             /** @description Not authenticated */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChapterLive_live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chapterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events named discussion, whose data is this body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ChapterLiveResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The chapter does not exist */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3800,6 +3890,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NotificationStream_stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events named notification, whose data is this body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["NotificationStreamResponse"];
+                };
             };
             /** @description Not authenticated */
             401: {

@@ -3,6 +3,7 @@ package com.novelrealm.module.account.profile;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -33,16 +35,19 @@ class ProfileService {
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
     private final AdminAccessService adminAccessService;
+    private final ApplicationEventPublisher events;
 
     ProfileService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             FileStorageService fileStorageService,
-            AdminAccessService adminAccessService) {
+            AdminAccessService adminAccessService,
+            ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.adminAccessService = adminAccessService;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -121,6 +126,8 @@ class ProfileService {
         Stream.of(user.getAvatarUrl(), user.getBannerUrl())
                 .filter(Objects::nonNull)
                 .forEach(fileStorageService::deleteIfLocal);
+
+        events.publishEvent(new AccountDeletedEvent(user.getId()));
     }
 
     private UserEntity ownUser(String email) {

@@ -16,13 +16,16 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
@@ -46,8 +49,9 @@ class PassageCommentServiceTest {
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageCommentDiscussionService discussion = mock(PassageCommentDiscussionService.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentService service = new PassageCommentService(
-            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, discussion);
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, discussion, events);
 
     @BeforeEach
     void signIn() {
@@ -84,6 +88,7 @@ class PassageCommentServiceTest {
         assertThat(response.id()).isEqualTo(SAVED_ID);
         assertThat(response.mentions()).containsExactly(kept);
         assertThat(response.replies()).isEmpty();
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 1));
     }
 
     @Test
@@ -125,6 +130,18 @@ class PassageCommentServiceTest {
 
         verify(discussion).forget(List.of(10L, 11L, 12L));
         verify(annotationRepository).delete(root);
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
+    }
+
+    @Test
+    void deletesABlockReactionWithoutTellingTheDiscussion() {
+        PassageAnnotationEntity reaction = withId(PassageAnnotationEntity.reaction(AUTHOR.id(), ROOT_ANCHOR, "🔥"), 10L);
+        when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(reaction));
+
+        service.delete(EMAIL, 10L);
+
+        verify(annotationRepository).delete(reaction);
+        verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
     @Test

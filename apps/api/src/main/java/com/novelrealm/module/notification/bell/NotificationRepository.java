@@ -58,6 +58,9 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
 
     long countByUserIdAndReadFalse(Long userId);
 
+    @Query("select coalesce(max(x.seq), 0) from NotificationEntity x where x.userId = :userId")
+    long findLatestSeq(@Param("userId") Long userId);
+
     Optional<NotificationEntity> findByIdAndUserId(Long id, Long userId);
 
     @Modifying(clearAutomatically = true)

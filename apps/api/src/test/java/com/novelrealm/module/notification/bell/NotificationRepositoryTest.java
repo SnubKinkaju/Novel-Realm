@@ -81,6 +81,17 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    void theLatestSeqOfABellIsThatOfItsNewestNotificationAndZeroForAnEmptyBell() {
+        notify(recipient);
+        long newest = notify(recipient);
+        notify(other);
+
+        assertThat(notifications.findLatestSeq(recipient))
+                .isEqualTo(entities.find(NotificationEntity.class, newest).getSeq());
+        assertThat(notifications.findLatestSeq(actor)).isZero();
+    }
+
+    @Test
     void growsTheUnreadReactionGroupOfAMessageWithANewSeq() {
         long group = react(recipient);
         long seqBefore = entities.find(NotificationEntity.class, group).getSeq();

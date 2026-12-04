@@ -25,6 +25,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
@@ -53,7 +54,8 @@ class ChapterCommentServiceTest {
     private final ChapterCommentService service = new ChapterCommentService(
             commentRepository, mock(ChapterCatalogService.class), userDirectory,
             new ChapterCommentDiscussionService(
-                    mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events));
+                    mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
+            events);
 
     @BeforeEach
     void signIn() {
@@ -128,6 +130,13 @@ class ChapterCommentServiceTest {
     }
 
     @Test
+    void tellsTheReadersOfTheChapterThatItsDiscussionChanged() {
+        service.create(EMAIL, CHAPTER_ID, request("Hi", null));
+
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
+    }
+
+    @Test
     void refusesAReplyToAMessageOfAnotherChapter() {
         ChapterCommentEntity elsewhere = withId(new ChapterCommentEntity(99L, THREAD_AUTHOR_ID, null, "Root"), 10L);
         when(commentRepository.findById(10L)).thenReturn(Optional.of(elsewhere));
@@ -162,6 +171,7 @@ class ChapterCommentServiceTest {
                 .isInstanceOf(CommentRateLimitedException.class)
                 .hasMessageContaining("15 secondes");
         verify(commentRepository, never()).save(any());
+        verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
     private static CreateChapterCommentRequest request(String body, Long parentId) {

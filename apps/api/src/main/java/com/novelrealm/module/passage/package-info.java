@@ -6,6 +6,7 @@
         "module.discussion :: mention",
         "module.discussion :: reaction",
         "module.discussion :: vote",
+        "module.discussion :: live",
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: chapter",

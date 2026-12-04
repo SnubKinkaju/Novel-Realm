@@ -3,6 +3,7 @@ package com.novelrealm.module.passage.annotation;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -27,6 +28,14 @@ public class PassageAnchorService {
         String content = chapterCatalog.requireContent(chapterId);
 
         return new ChapterAnchors(chapterId, ChapterCatalogService.splitBlocks(content));
+    }
+
+    /** Where a stored annotation stands in the current version of its chapter, empty when its block is gone. */
+    public Optional<Integer> displayedIndexOf(PassageAnnotationEntity annotation) {
+        int resolved = anchorsOf(annotation.getChapterId())
+                .resolve(annotation.getBlockIndex(), annotation.getTextHash());
+
+        return resolved == ChapterAnchors.DEAD ? Optional.empty() : Optional.of(resolved);
     }
 
     /** The anchors of one chapter, for the time of one request. */

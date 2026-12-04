@@ -39,6 +39,7 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 | `platform.security` | The security filter chain, the JWT and its cookie, password hashing. |
 | `platform.storage` | The uploaded files on disk (avatars, banners). |
 | `platform.mail` | Sending mail. |
+| `platform.stream` | The streams of server-sent events open on the instance, grouped by topic, their heartbeat and the threads that write to them. |
 
 The modules use the libraries, and the business decisions that look technical, such as who is an admin, sit in their module (`account.admin`). The rule `api-libraries-never-import-modules` of the check `api-packages`, the test `aPlatformLibraryNeverDependsOnAModule` of `ArchitectureGateTest` and the reviewer rule `backend-modules-and-libraries` hold that direction.
 
@@ -66,6 +67,7 @@ flowchart LR
     security["platform.security"]
     storage["platform.storage"]
     mail["platform.mail"]
+    stream["platform.stream"]
   end
   account --> security
   account --> storage
@@ -80,7 +82,8 @@ flowchart LR
   review -- "novel" --> catalog
   discussion -- "directory" --> account
   discussion -- "novel, chapter" --> catalog
-  passage -- "message, mention, reaction, vote" --> discussion
+  discussion --> stream
+  passage -- "message, mention, reaction, vote, live" --> discussion
   passage -- "directory" --> account
   passage -- "novel, chapter" --> catalog
   activity -- "authored" --> discussion
@@ -91,6 +94,7 @@ flowchart LR
   notification -- "directory" --> account
   notification -- "novel, chapter" --> catalog
   notification -- "entry" --> library
+  notification --> stream
   ingestion -- "admin" --> account
   ingestion -- "novel, chapter" --> catalog
 ```
@@ -119,11 +123,20 @@ When a fact in one module causes work in another, the owner of the fact publishe
 | `MentionPostedEvent` | `discussion.message`, likewise | A message mentions someone not already told of it as a reply. | `notification.bell`, which writes a `MENTION`. |
 | `ReactionPostedEvent` | `discussion.message`, from the reactions and votes on a message under a chapter or on a passage | A reader puts an emoji, or a vote for, on the message of someone else; removing one, and a vote against, publish nothing. | `notification.bell`, which writes a `REACTION`, or grows the unread one of that message. |
 | `ChaptersAddedEvent` | `catalog.chapter`, called by the ingestion once per novel at the end of its run | A run stored chapters of a novel that had some already; never on its first import. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader whose library entry is `READING` or `PLAN_TO_READ`. |
-| `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, after the commit. |
+| `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push` and `notification.stream`, after the commit. |
+| `NotificationReadEvent` | `notification.bell` | A notification, or the whole bell, is marked read. | `notification.stream`, after the commit. |
+| `DiscussionChangedEvent` | `discussion.live`, from the messages under a chapter and on a passage, and from their reactions and votes | A message is posted, edited or deleted, or a reaction or vote on one is put, changed or removed. | `discussion.live`, after the commit. |
+| `AccountDeletedEvent` | `account.directory`, from the deletion of an account | An account is deleted. | `notification.stream`, after the commit, which closes the streams of its bell. |
 
 A message and its notifications commit together, the messages of a discussion carrying one notification per person: the reply wins over the mention, and nobody is notified of their own gesture. The reactions on a message group into one line while it is unread: each new one increments its `eventCount`, names the latest reader as its actor, and gives it a new `seq`, so that it comes back to the top of the bell and to the clients that read `after=`; once read, the next reaction opens a new line. Every writer of a notification first takes a transaction lock on the bell of the recipient, so that the seqs of one bell commit in their order and a client that reads `after=` never steps over a notification committed late; the writers of several bells take them in the order of the users. `notification.push` waits for the commit to ring the devices of the recipient through FCM, on threads of its own: a message rolled back rings nobody, and the request that posted it never waits for FCM. A reply or a mention is pushed at high priority, a reaction or new chapters at normal priority.
 
 What holds it: `ModularityGateTest` (the named interfaces each module declares), the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest`, and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits`.
+
+### Streams of server-sent events
+
+Two endpoints keep a client up to date while it has a page on screen, without polling. `GET /api/notifications/stream` carries an event `notification`, whose data is `{"seq", "unreadCount"}`: the highest seq of the bell and its badge, sent after the commit of every notification written or grown and of every mark as read, so that the client reads `after=` that seq or simply redraws its badge. `GET /api/chapters/{chapterId}/live` carries an event `discussion`, whose data is `{"kind", "blockIndex"}`: `CHAPTER_COMMENT` with a null `blockIndex`, or `PASSAGE_COMMENT` with the block where the passage comment stands today, null when its text is gone, sent after the commit of every change of a message under the chapter or on one of its passages, of its reactions and of its votes. The event only says what changed: the client reads the data again through the usual endpoints. A chapter that does not exist answers 404 without a body.
+
+Both answer `text/event-stream` with `Cache-Control: no-cache` and `X-Accel-Buffering: no`, authenticate with the bearer header of the app or the cookie of the web site, send a comment `:ping` as they open and every 25 seconds, and end after 30 minutes, when the client reconnects. A user holds at most 5 streams of the bell, one per tab or device: a sixth completes the oldest. `platform.stream` keeps the streams in memory, so an instance only reaches the clients connected to it, which is the whole audience while the API runs as one instance; it writes to them on two threads of its own, never on the thread that commits, and a stream that completes, times out, fails, or cannot be written to leaves at once. The security chain lets the async and error dispatches of a stream through, which carry no token of their own, and nothing else. The nginx of the web container passes the two paths through without buffering, cache or compression, with a read timeout above the 30 minutes of a stream.
 
 ### Contracts with the clients and the database
 

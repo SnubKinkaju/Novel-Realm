@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -30,14 +31,17 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
+    private final ApplicationEventPublisher events;
 
     NotificationService(
             NotificationRepository notificationRepository,
             UserDirectoryService userDirectory,
-            NovelCatalogService novelCatalog) {
+            NovelCatalogService novelCatalog,
+            ApplicationEventPublisher events) {
         this.notificationRepository = notificationRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
+        this.events = events;
     }
 
     /**
@@ -81,6 +85,18 @@ public class NotificationService {
         return notificationRepository.countByUserIdAndReadFalse(userDirectory.requireIdByEmail(email));
     }
 
+    /** The badge of a user, for the stream of their bell. */
+    @Transactional(readOnly = true)
+    public long unreadCountOf(Long userId) {
+        return notificationRepository.countByUserIdAndReadFalse(userId);
+    }
+
+    /** The highest seq of the notifications of a user, 0 when they have none: what a client up to date holds. */
+    @Transactional(readOnly = true)
+    public long latestSeqOf(Long userId) {
+        return notificationRepository.findLatestSeq(userId);
+    }
+
     /** @throws NotificationNotFoundException when the notification is not one of the user's */
     @Transactional
     void markRead(String email, Long notificationId) {
@@ -88,11 +104,16 @@ public class NotificationService {
         notificationRepository.findByIdAndUserId(notificationId, userId)
                 .orElseThrow(() -> new NotificationNotFoundException(notificationId))
                 .markRead();
+
+        events.publishEvent(new NotificationReadEvent(userId));
     }
 
     @Transactional
     void markAllRead(String email) {
-        notificationRepository.markAllRead(userDirectory.requireIdByEmail(email));
+        Long userId = userDirectory.requireIdByEmail(email);
+        notificationRepository.markAllRead(userId);
+
+        events.publishEvent(new NotificationReadEvent(userId));
     }
 
     private PageLabels labelsOf(List<NotificationEntity> notifications) {

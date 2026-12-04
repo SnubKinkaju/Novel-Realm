@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +14,8 @@ import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.SourceKind;
 
 /**
  * What the author of a live message under a chapter does with it: edit its text, or delete it. Its mentions are never
@@ -25,16 +28,19 @@ class OwnChapterCommentService {
     private final UserDirectoryService userDirectory;
     private final ChapterCommentResponseService responses;
     private final ChapterCommentDiscussionService discussion;
+    private final ApplicationEventPublisher events;
 
     OwnChapterCommentService(
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
             ChapterCommentResponseService responses,
-            ChapterCommentDiscussionService discussion) {
+            ChapterCommentDiscussionService discussion,
+            ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
         this.responses = responses;
         this.discussion = discussion;
+        this.events = events;
     }
 
     /**
@@ -46,6 +52,8 @@ class OwnChapterCommentService {
         Long authorId = userDirectory.requireIdByEmail(email);
         ChapterCommentEntity comment = findOwned(authorId, commentId);
         comment.setBody(body.strip());
+
+        events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
 
         List<ChapterCommentEntity> replies = liveRepliesOf(comment);
 
@@ -61,6 +69,8 @@ class OwnChapterCommentService {
 
         discussion.forget(deletedIds);
         commentRepository.delete(comment);
+
+        events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
     }
 
     private ChapterCommentEntity findOwned(Long authorId, Long commentId) {

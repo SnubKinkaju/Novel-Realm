@@ -7,14 +7,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
 import com.novelrealm.module.discussion.message.GifUrlValidator;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
@@ -37,16 +40,19 @@ class PassageCommentService {
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final PassageCommentDiscussionService discussion;
+    private final ApplicationEventPublisher events;
 
     PassageCommentService(
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
-            PassageCommentDiscussionService discussion) {
+            PassageCommentDiscussionService discussion,
+            ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.discussion = discussion;
+        this.events = events;
     }
 
     @Transactional
@@ -59,6 +65,8 @@ class PassageCommentService {
 
         List<MentionResponse> mentions = discussion.announce(
                 saved, repliedTo.orElse(null), displayed.blockIndex(), request.mentionedUserIds());
+
+        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.PASSAGE_COMMENT, displayed.blockIndex()));
 
         return PassageCommentResponseService.posted(saved, author, mentions);
     }
@@ -73,6 +81,10 @@ class PassageCommentService {
 
         if (annotation.getKind() == PassageAnnotationKind.COMMENT) {
             discussion.forget(withReplies(annotation));
+
+            events.publishEvent(new DiscussionChangedEvent(
+                    annotation.getChapterId(), SourceKind.PASSAGE_COMMENT,
+                    anchorService.displayedIndexOf(annotation).orElse(null)));
         }
 
         annotationRepository.delete(annotation);

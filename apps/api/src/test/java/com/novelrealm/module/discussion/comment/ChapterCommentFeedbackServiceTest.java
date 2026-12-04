@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -62,6 +64,7 @@ class ChapterCommentFeedbackServiceTest {
 
         assertThatThrownBy(() -> service.react(EMAIL, 10L, "🔥")).isInstanceOf(ChapterCommentNotFoundException.class);
         verify(reactions, never()).toggle(any(), anyLong(), anyLong(), anyString());
+        verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
     @Test
@@ -83,7 +86,8 @@ class ChapterCommentFeedbackServiceTest {
 
         service.react(EMAIL, COMMENT_ID, "🔥");
 
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events, never()).publishEvent(any(ReactionPostedEvent.class));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
     @Test
@@ -95,10 +99,11 @@ class ChapterCommentFeedbackServiceTest {
                 .thenReturn(new CommentVotesResponse(COMMENT_ID, 0, 1, -1));
 
         service.vote(EMAIL, COMMENT_ID, -1);
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events, never()).publishEvent(any(ReactionPostedEvent.class));
         service.vote(EMAIL, COMMENT_ID, 1);
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID, REACTED_TO));
+        verify(events, times(2)).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
     @Test
@@ -109,7 +114,7 @@ class ChapterCommentFeedbackServiceTest {
 
         service.vote(EMAIL, COMMENT_ID, 1);
 
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events, never()).publishEvent(any(ReactionPostedEvent.class));
     }
 
     private void signInOnTheMessageOf(long authorId) {

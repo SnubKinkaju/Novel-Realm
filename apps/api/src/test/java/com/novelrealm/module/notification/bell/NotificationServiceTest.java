@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -53,11 +55,14 @@ class NotificationServiceTest {
     @Mock
     private NovelCatalogService novelCatalog;
 
+    @Mock
+    private ApplicationEventPublisher events;
+
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService(notificationRepository, userDirectory, novelCatalog);
+        service = new NotificationService(notificationRepository, userDirectory, novelCatalog, events);
         lenient().when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
     }
 
@@ -167,6 +172,15 @@ class NotificationServiceTest {
         service.markRead(EMAIL, 9L);
 
         assertThat(notification.isRead()).isTrue();
+        verify(events).publishEvent(new NotificationReadEvent(USER_ID));
+    }
+
+    @Test
+    void markAllReadMarksTheWholeBellOfTheUserAndSaysSo() {
+        service.markAllRead(EMAIL);
+
+        verify(notificationRepository).markAllRead(USER_ID);
+        verify(events).publishEvent(new NotificationReadEvent(USER_ID));
     }
 
     @Test
@@ -176,6 +190,7 @@ class NotificationServiceTest {
         assertThatThrownBy(() -> service.markRead(EMAIL, 9L))
                 .isInstanceOf(NotificationNotFoundException.class)
                 .hasMessage("Notification introuvable (id 9)");
+        verify(events, never()).publishEvent(any(NotificationReadEvent.class));
     }
 
     @Test
@@ -183,6 +198,15 @@ class NotificationServiceTest {
         when(notificationRepository.countByUserIdAndReadFalse(USER_ID)).thenReturn(3L);
 
         assertThat(service.unreadCount(EMAIL)).isEqualTo(3L);
+    }
+
+    @Test
+    void theStateOfTheBellOfAUserIsItsBadgeAndItsHighestSeq() {
+        when(notificationRepository.countByUserIdAndReadFalse(USER_ID)).thenReturn(3L);
+        when(notificationRepository.findLatestSeq(USER_ID)).thenReturn(41L);
+
+        assertThat(service.unreadCountOf(USER_ID)).isEqualTo(3L);
+        assertThat(service.latestSeqOf(USER_ID)).isEqualTo(41L);
     }
 
     private void bellOf(NotificationEntity... notifications) {

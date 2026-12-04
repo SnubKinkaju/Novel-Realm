@@ -10,7 +10,8 @@
         "module.catalog :: novel",
         "module.catalog :: chapter",
         "module.library :: entry",
-        "platform.web"
+        "platform.web",
+        "platform.stream"
     })
 @NullMarked
 package com.novelrealm.module.notification;
