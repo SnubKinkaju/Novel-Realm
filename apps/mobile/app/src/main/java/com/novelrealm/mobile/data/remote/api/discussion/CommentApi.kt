@@ -1,14 +1,14 @@
-package com.novelrealm.mobile.data.remote.api
+package com.novelrealm.mobile.data.remote.api.discussion
 
-import com.novelrealm.mobile.data.remote.dto.ChapterCommentDto
-import com.novelrealm.mobile.data.remote.dto.CommentCountDto
-import com.novelrealm.mobile.data.remote.dto.CommentReactionsDto
-import com.novelrealm.mobile.data.remote.dto.CommentVotesDto
-import com.novelrealm.mobile.data.remote.dto.CreateCommentRequestDto
-import com.novelrealm.mobile.data.remote.dto.PageDto
-import com.novelrealm.mobile.data.remote.dto.ReactToCommentRequestDto
-import com.novelrealm.mobile.data.remote.dto.UpdateCommentRequestDto
-import com.novelrealm.mobile.data.remote.dto.VoteRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CommentCountDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CommentReactionsDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CommentVotesDto
+import com.novelrealm.mobile.data.remote.dto.discussion.CreateCommentRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.ReactToCommentRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.UpdateCommentRequestDto
+import com.novelrealm.mobile.data.remote.dto.discussion.VoteRequestDto
+import com.novelrealm.mobile.data.remote.dto.paging.PageDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -18,27 +18,23 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-// Messages de fin de chapitre (#41). L'auteur est toujours l'utilisateur connecté
-// (résolu côté back depuis le jeton) : aucun id utilisateur ne circule ici.
 interface CommentApi {
 
-    /** Fils du chapitre, réponses comprises. `sort` : "recent" (défaut) ou "discussed". */
+    /** The threads of a chapter, replies included. */
     @GET("api/chapters/{chapterId}/comments")
     suspend fun getComments(
         @Path("chapterId") chapterId: Long,
-        @Query("sort") sort: String = "recent",
-        @Query("page") page: Int = 0,
-        @Query("size") size: Int = 10,
+        @Query("sort") sort: String,
+        @Query("page") page: Int,
+        @Query("size") size: Int,
     ): PageDto<ChapterCommentDto>
 
-    /** Le nombre seul — affiché sous « Fin du chapitre » sans charger un message. */
     @GET("api/chapters/{chapterId}/comments/count")
     suspend fun getCount(@Path("chapterId") chapterId: Long): CommentCountDto
 
     /**
-     * Nombre de messages par chapitre pour tout un roman, en un appel.
-     * Clés = ids de chapitre en texte (JSON n'a pas de clé numérique) ; les
-     * chapitres sans message sont absents.
+     * The number of comments of each chapter of a novel, in one call. The keys are chapter ids written as text, JSON
+     * having no numeric keys, and a chapter without comments is absent.
      */
     @GET("api/novels/{novelId}/comment-counts")
     suspend fun getCountsByNovel(@Path("novelId") novelId: Long): Map<String, Long>
@@ -55,14 +51,14 @@ interface CommentApi {
         @Body body: UpdateCommentRequestDto,
     ): ChapterCommentDto
 
-    /** Pose OU retire une réaction emoji — le serveur déduit lequel d'après l'état courant. */
+    /** Adds or removes the emoji: the server decides which from the current state. */
     @PUT("api/comments/{commentId}/reactions")
     suspend fun react(
         @Path("commentId") commentId: Long,
         @Body body: ReactToCommentRequestDto,
     ): CommentReactionsDto
 
-    /** Pouce vert (+1) ou rouge (-1), ou retrait — le serveur déduit d'après l'état courant. */
+    /** Casts, switches or withdraws the vote: the server decides which from the current state. */
     @PUT("api/comments/{commentId}/vote")
     suspend fun vote(
         @Path("commentId") commentId: Long,
