@@ -9,4 +9,10 @@ package-lock.json linguist-generated
 gradle.lockfile linguist-generated
 **/__snapshots__/** linguist-generated
 *.snap linguist-generated
+# TypeScript types generated from the API contract (apps/web/scripts/generate-api-types.mjs)
+apps/web/src/lib/api/schema.d.ts linguist-generated
 
+
+# The OpenAPI description of the API, written by OpenApiContractGateTest (mise api:openapi): its diff is the change of
+# the contract, reviewed by the owner.
+/apps/api/openapi.json text eol=lf linguist-generated

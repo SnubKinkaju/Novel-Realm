@@ -1,20 +1,33 @@
 #!/usr/bin/env -S bash --posix
-# Installed with `mise dev:hooks`. Agents never write to git: a ref update made by an agent is refused, whichever git ran
-# it. Only the copies Weaver gives its reviewers are exempt: they are not the repository.
+# Installed with `mise dev:hooks`. Agents never write to git: a ref update made by an agent is refused, whichever git
+# ran it. Only the copies Weaver gives its reviewers are exempt: they are not the repository.
+set -uo pipefail # errexit off: a probe that fails lets the update through; only an agent above git is refused
+
 [[ ${1:-} == prepared ]] || exit 0
 
-commits=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd -P)
+hook=$(readlink -f -- "$0")
+commits=$(cd -- "${hook%/*}/.." && pwd -P)
+# shellcheck source=../actor.sh
 . "$commits/actor.sh"
 
-refs=""
-while read -r _ _ ref; do refs="$refs $ref"; done
+refs=''
+
+while read -r _ _ ref; do
+  refs="$refs $ref"
+done
+
 refs=${refs# }
-common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
+common=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null) || exit 0
+overlay=$(actor_test_overlay "$common")
+actor=$(actor_of "$overlay")
+read -r kind _ <<< "$actor"
 
-read -r kind _ <<< "$(actor_of "$(actor_test_overlay "$common")")"
 [[ $kind == owner ]] && exit 0
-top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
-[[ $top == "$(realpath -m -- "${XDG_CACHE_HOME:-$HOME/.cache}")/weaver/review/"* ]] && exit 0
 
-printf 'Agents never write to git: this ref update is refused (%s). Describe the change; the user commits.\n' "$refs" >&2
+top=$(git rev-parse --show-toplevel 2> /dev/null) || top=''
+cache=$(realpath -m -- "${XDG_CACHE_HOME:-${HOME:-}/.cache}")
+[[ $top == "$cache/weaver/review/"* ]] && exit 0
+
+printf 'Agents never write to git: this ref update is refused (%s). ' "$refs" >&2
+printf 'Describe the change; the user commits.\n' >&2
 exit 1
