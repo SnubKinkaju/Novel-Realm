@@ -1,0 +1,100 @@
+package com.novelrealm.module.ingestion.sync;
+
+import java.math.BigDecimal;
+import java.util.function.Consumer;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import com.novelrealm.module.catalog.novel.CatalogImportService;
+import com.novelrealm.module.catalog.chapter.ChapterImportRequest;
+import com.novelrealm.module.ingestion.source.IngestionProperties;
+import com.novelrealm.module.ingestion.source.SourceChapterEntryResponse;
+import com.novelrealm.module.ingestion.source.SourceChapterResponse;
+import com.novelrealm.module.ingestion.source.SourcePageResponse;
+import com.novelrealm.module.ingestion.source.SourcePort;
+import com.novelrealm.module.ingestion.source.SourceUnavailableException;
+
+/** The chapters of a novel at the source: listing them, and storing one in the catalogue. */
+@Service
+class ChapterDownloadService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChapterDownloadService.class);
+
+    /** The largest page the source accepts. */
+    private static final int CHAPTER_PAGE_SIZE = 100;
+
+    /** A bound on the pages of one novel, so that a source that always announces more cannot loop forever. */
+    private static final int MAX_CHAPTER_PAGES = 1000;
+
+    private static final String UNTITLED_CHAPTER = "Chapitre ";
+
+    /** What became of a chapter to download. */
+    enum Outcome {
+        STORED,
+        /** Locked or empty at the source, or stored meanwhile by another run: a later import tries it again. */
+        WITHHELD,
+        /** The source could not give it: a later run tries it again. */
+        FAILED
+    }
+
+    private final SourcePort source;
+    private final CatalogImportService catalog;
+    private final IngestionProperties properties;
+
+    ChapterDownloadService(SourcePort source, CatalogImportService catalog, IngestionProperties properties) {
+        this.source = source;
+        this.catalog = catalog;
+        this.properties = properties;
+    }
+
+    /** Hands each chapter the source lists for a novel to the visitor, page after page. */
+    void forEachListed(String slug, Consumer<SourceChapterEntryResponse> visitor) {
+        int offset = 0;
+        boolean more = true;
+        for (int pages = 0; more && pages < MAX_CHAPTER_PAGES; pages++) {
+            SourcePageResponse<SourceChapterEntryResponse> page = source.listChapters(slug, offset, CHAPTER_PAGE_SIZE);
+            page.items().forEach(visitor);
+            more = page.hasMore();
+            offset += CHAPTER_PAGE_SIZE;
+        }
+    }
+
+    /** Fetches the text of a chapter and stores it under its number in the catalogue. */
+    Outcome download(Long novelId, String slug, BigDecimal sourceNumber, int chapterNumber) {
+        try {
+            SourceChapterResponse chapter = source.fetchChapter(slug, sourceNumber);
+            if (chapter.isEmptyOrLocked()) {
+                return Outcome.WITHHELD;
+            }
+
+            String title = chapter.title().isBlank() ? UNTITLED_CHAPTER + chapterNumber : chapter.title();
+            boolean stored = catalog.addChapter(
+                    new ChapterImportRequest(novelId, chapterNumber, sourceNumber, title, chapter.body()));
+            return stored ? Outcome.STORED : Outcome.WITHHELD;
+        } catch (SourceUnavailableException ex) {
+            log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());
+            return Outcome.FAILED;
+        }
+    }
+
+    /**
+     * Waits between two downloads, to spare the source.
+     *
+     * @throws SourceUnavailableException when the thread is interrupted, which stops the import
+     */
+    void pause() {
+        long millis = properties.delayMs();
+        if (millis <= 0) {
+            return;
+        }
+
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new SourceUnavailableException("Ingestion interrupted during its pause", ex);
+        }
+    }
+}
