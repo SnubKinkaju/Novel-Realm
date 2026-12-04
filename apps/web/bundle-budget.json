@@ -1,0 +1,6 @@
+{
+  "_comment": "Gzipped kB ceilings enforced by scripts/check-bundle-budget.mjs, measured at gzip level 6. A ratchet: lower them in the commit that shrinks the bundle, raise them only with the reason in the commit. Measured on the first green build of the rewritten client (159.4 kB initial, 115.1 kB largest chunk, 263.5 kB total) with about ten percent of headroom. nginx.conf serves the bundle without compression today; level 6 is the one to configure there when it does.",
+  "initialJsGzipKb": 175,
+  "largestChunkGzipKb": 127,
+  "totalJsGzipKb": 290
+}

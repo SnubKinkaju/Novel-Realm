@@ -1,29 +1,23 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
-import path from 'path'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
+const polling = (process.env.VITE_USE_POLLING ?? '') !== ''
+
 export default defineConfig({
-  plugins: [
-    react(),       // support de React (JSX, fast refresh)
-    tailwindcss(), // active Tailwind CSS v4
-  ],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"), // permet d'importer des fichiers depuis src/ avec @/fichier
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   server: {
-    // host: true → Vite écoute sur 0.0.0.0 (toutes les interfaces), pas seulement
-    // 127.0.0.1. Indispensable sous WSL2 pour que le navigateur Windows puisse
-    // joindre le serveur via localhost:5173.
+    // Listens on every interface, not only 127.0.0.1: under WSL2 the Windows browser reaches the server through
+    // localhost:5173 only this way.
     host: true,
-    // Dans un conteneur Docker, les événements de fichiers (inotify) ne
-    // traversent pas toujours le volume monté → le hot-reload ne se déclenche
-    // pas. On active alors le "polling" (Vite vérifie les fichiers à intervalle
-    // régulier), uniquement via la variable VITE_USE_POLLING (0 impact en dev
-    // natif hors Docker).
-    watch: process.env.VITE_USE_POLLING ? { usePolling: true } : undefined,
+    // File events do not always cross a volume mounted into a container, so hot reload never fires there: polling is
+    // turned on by VITE_USE_POLLING only, and costs nothing outside Docker.
+    ...(polling ? { watch: { usePolling: true } } : {}),
   },
 })

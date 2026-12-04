@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // The tool scripts are run by a package script or a Weaver check, never imported, so knip cannot see them from the
+  // graph of the app.
+  "entry": ["scripts/*.mjs", "eslint/test/*.test.js"],
+  "ignore": [
+    // Generated from the OpenAPI document: every schema of the API, used or not.
+    "src/lib/api/schema.d.ts",
+  ],
+  // An export tagged @public is deliberate surface without a consumer yet, with its reason beside it.
+  "tags": ["-public"],
+}

@@ -1,0 +1,15 @@
+node_modules/
+package-lock.json
+package.json
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env*
+
+# Generated from the API's OpenAPI document (npm run api:types)
+src/lib/api/schema.d.ts
+
+# Markdown follows the guide rules of tools/ci/linters/markdown, one line per paragraph.
+*.md
