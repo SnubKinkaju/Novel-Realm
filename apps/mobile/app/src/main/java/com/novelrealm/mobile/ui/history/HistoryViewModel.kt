@@ -2,10 +2,10 @@ package com.novelrealm.mobile.ui.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.HistoryEntryDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.remote.dto.library.HistoryEntryDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.library.HistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,75 +20,63 @@ data class HistoryUiState(
     val endReached: Boolean = false,
 )
 
-// Historique de lecture (#35) : liste paginée triée par date, effacement par roman ou total.
-class HistoryViewModel : ViewModel() {
+class HistoryViewModel(private val historyRepository: HistoryRepository) : ViewModel() {
 
-    private val historyRepo = ServiceLocator.historyRepository
-
-    private val _state = MutableStateFlow(HistoryUiState())
-    val state: StateFlow<HistoryUiState> = _state.asStateFlow()
+    private val mutableState = MutableStateFlow(HistoryUiState())
+    val state: StateFlow<HistoryUiState> = mutableState.asStateFlow()
 
     private var nextPage = 0
 
+    /** The entries already shown stay on screen while they reload. */
     fun refresh() {
         nextPage = 0
-        _state.update { it.copy(isLoading = it.entries.isEmpty(), error = null, endReached = false) }
+        mutableState.update { it.copy(isLoading = it.entries.isEmpty(), error = null, endReached = false) }
         viewModelScope.launch {
-            when (val page = historyRepo.getHistory(page = 0)) {
+            when (val result = historyRepository.getHistory(page = 0)) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            entries = page.data.content,
-                            endReached = page.data.page >= page.data.totalPages - 1,
-                        )
+                    mutableState.update {
+                        it.copy(isLoading = false, entries = result.data.content, endReached = result.data.isLastPage)
                     }
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isLoading = false, error = page.userMessage())
-                }
+                is ApiResult.Error -> mutableState.update { it.copy(isLoading = false, error = result.userMessage()) }
             }
         }
     }
 
     fun loadMore() {
-        val current = _state.value
+        val current = state.value
         if (current.isLoading || current.isLoadingMore || current.endReached) return
-        _state.update { it.copy(isLoadingMore = true) }
+        mutableState.update { it.copy(isLoadingMore = true) }
         viewModelScope.launch {
-            when (val page = historyRepo.getHistory(page = nextPage)) {
+            when (val result = historyRepository.getHistory(page = nextPage)) {
                 is ApiResult.Success -> {
                     nextPage += 1
-                    _state.update {
+                    mutableState.update {
                         it.copy(
                             isLoadingMore = false,
-                            entries = it.entries + page.data.content,
-                            endReached = page.data.page >= page.data.totalPages - 1,
+                            entries = it.entries + result.data.content,
+                            endReached = result.data.isLastPage,
                         )
                     }
                 }
-                is ApiResult.Error -> _state.update { it.copy(isLoadingMore = false) }
+                is ApiResult.Error -> mutableState.update { it.copy(isLoadingMore = false) }
             }
         }
     }
 
     fun clearAll() {
         viewModelScope.launch {
-            when (historyRepo.clearAll()) {
-                is ApiResult.Success -> _state.update { it.copy(entries = emptyList(), endReached = true) }
-                is ApiResult.Error -> Unit
+            if (historyRepository.clearAll() is ApiResult.Success) {
+                mutableState.update { it.copy(entries = emptyList(), endReached = true) }
             }
         }
     }
 
     fun clearNovel(novelId: Long) {
         viewModelScope.launch {
-            when (historyRepo.clearNovel(novelId)) {
-                is ApiResult.Success -> _state.update { state ->
-                    state.copy(entries = state.entries.filterNot { it.novelId == novelId })
-                }
-                is ApiResult.Error -> Unit
+            if (historyRepository.clearNovel(novelId) is ApiResult.Success) {
+                mutableState.update { state -> state.copy(entries = state.entries.filterNot { it.novelId == novelId }) }
             }
         }
     }
