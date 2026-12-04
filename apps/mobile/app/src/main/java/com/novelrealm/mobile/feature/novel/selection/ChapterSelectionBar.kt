@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.selection
+package com.novelrealm.mobile.feature.novel.selection
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,8 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.ui.detail.chapters.MenuEntry
-import com.novelrealm.mobile.ui.detail.chapters.OverflowMenu
+import com.novelrealm.mobile.feature.novel.chapters.MenuEntry
+import com.novelrealm.mobile.feature.novel.chapters.OverflowMenu
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 
 /** Marking more chapters than this at once asks for a confirmation: the progress of each would be hard to restore. */
 private const val BULK_CONFIRM_THRESHOLD = 15
@@ -60,35 +61,32 @@ data class SelectionSummary(
     val allBookmarked: Boolean,
 )
 
-data class SelectionBarActions(
-    val onClose: () -> Unit,
-    val onSelectAll: () -> Unit,
-    val onInvert: () -> Unit,
-    val onMarkRead: (read: Boolean) -> Unit,
-    val onMarkUpToHere: () -> Unit,
-    val onSetBookmark: (bookmarked: Boolean) -> Unit,
-)
-
 @Composable
-fun ChapterSelectionChrome(
+internal fun ChapterSelectionBar(
     summary: SelectionSummary,
-    actions: SelectionBarActions,
+    onAction: (NovelDetailAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pendingRead by remember { mutableStateOf<Boolean?>(null) }
 
-    val requestMarkRead = { read: Boolean ->
-        if (summary.count > BULK_CONFIRM_THRESHOLD) pendingRead = read else actions.onMarkRead(read)
-    }
-
-    SelectionBar(summary, actions.copy(onMarkRead = requestMarkRead), modifier)
+    SelectionBarRow(
+        summary = summary,
+        onAction = { action ->
+            if (action is NovelDetailAction.MarkSelectedRead && summary.count > BULK_CONFIRM_THRESHOLD) {
+                pendingRead = action.read
+            } else {
+                onAction(action)
+            }
+        },
+        modifier = modifier,
+    )
 
     pendingRead?.let { read ->
         BulkReadDialog(
             read = read,
             count = summary.count,
             onConfirm = {
-                actions.onMarkRead(read)
+                onAction(NovelDetailAction.MarkSelectedRead(read))
                 pendingRead = null
             },
             onDismiss = { pendingRead = null },
@@ -97,9 +95,9 @@ fun ChapterSelectionChrome(
 }
 
 @Composable
-private fun SelectionBar(
+private fun SelectionBarRow(
     summary: SelectionSummary,
-    actions: SelectionBarActions,
+    onAction: (NovelDetailAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -115,12 +113,12 @@ private fun SelectionBar(
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
-            IconButton(onClick = actions.onClose) {
+            IconButton(onClick = { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Clear)) }) {
                 Icon(Icons.Filled.Close, contentDescription = CLOSE_LABEL)
             }
 
             SelectionCounter(summary = summary, modifier = Modifier.weight(1f))
-            IconButton(onClick = { actions.onMarkRead(true) }) {
+            IconButton(onClick = { onAction(NovelDetailAction.MarkSelectedRead(read = true)) }) {
                 Icon(
                     Icons.Filled.CheckCircle,
                     contentDescription = MARK_READ_LABEL,
@@ -128,12 +126,16 @@ private fun SelectionBar(
                 )
             }
 
-            IconButton(onClick = { actions.onMarkRead(false) }) {
+            IconButton(onClick = { onAction(NovelDetailAction.MarkSelectedRead(read = false)) }) {
                 Icon(Icons.Filled.RemoveDone, contentDescription = MARK_UNREAD_LABEL)
             }
 
-            BookmarkButton(allBookmarked = summary.allBookmarked, onSetBookmark = actions.onSetBookmark)
-            SelectionOverflowMenu(actions = actions)
+            BookmarkButton(
+                allBookmarked = summary.allBookmarked,
+                onSetBookmark = { bookmarked -> onAction(NovelDetailAction.BookmarkSelected(bookmarked)) },
+            )
+
+            SelectionOverflowMenu(onAction = onAction)
         }
     }
 }
@@ -173,12 +175,26 @@ private fun BookmarkButton(allBookmarked: Boolean, onSetBookmark: (Boolean) -> U
 
 /** The actions that do not fit in the bar: six icons in a row would crowd out the counter on a narrow screen. */
 @Composable
-private fun SelectionOverflowMenu(actions: SelectionBarActions) {
+private fun SelectionOverflowMenu(onAction: (NovelDetailAction) -> Unit) {
     OverflowMenu(contentDescription = MORE_ACTIONS_LABEL) { choose ->
-        MenuEntry(MARK_UP_TO_HERE_LABEL, Icons.Filled.DoneAll, onClick = { choose(actions.onMarkUpToHere) })
+        MenuEntry(
+            label = MARK_UP_TO_HERE_LABEL,
+            icon = Icons.Filled.DoneAll,
+            onClick = { choose { onAction(NovelDetailAction.MarkReadUpToSelection) } },
+        )
+
         HorizontalDivider()
-        MenuEntry(SELECT_ALL_LABEL, Icons.Filled.SelectAll, onClick = { choose(actions.onSelectAll) })
-        MenuEntry(INVERT_LABEL, Icons.Filled.Deselect, onClick = { choose(actions.onInvert) })
+        MenuEntry(
+            label = SELECT_ALL_LABEL,
+            icon = Icons.Filled.SelectAll,
+            onClick = { choose { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.SelectAll)) } },
+        )
+
+        MenuEntry(
+            label = INVERT_LABEL,
+            icon = Icons.Filled.Deselect,
+            onClick = { choose { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Invert)) } },
+        )
     }
 }
 
