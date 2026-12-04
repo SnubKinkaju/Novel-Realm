@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.library
+package com.novelrealm.mobile.feature.library.tabs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,9 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import com.novelrealm.mobile.data.remote.dto.catalog.CategoryDto
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.ui.novel.ReadingStatus
+import com.novelrealm.client.model.CategoryDetailResponse
+import com.novelrealm.client.model.LibraryEntryResponse
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import com.novelrealm.mobile.feature.library.shelf.LibraryDialog
 import kotlinx.coroutines.launch
 
 private const val ALL_TAB_LABEL = "Tous"
@@ -49,8 +51,8 @@ private val IndicatorHeight = 3.dp
 /** A page of the library: every followed novel, or a shelf of the user, which alone can be renamed and deleted. */
 internal data class LibraryTab(
     val label: String,
-    val novels: List<NovelDto>,
-    val shelf: CategoryDto? = null,
+    val novels: List<NovelResponse>,
+    val shelf: CategoryDetailResponse? = null,
 )
 
 /**
@@ -58,18 +60,22 @@ internal data class LibraryTab(
  * The reading status is a filter across every page rather than a page of its own: it shows, for instance, the novels
  * being read on a given shelf. A key repeated in a lazy grid crashes it, hence the `distinctBy`.
  */
-internal fun libraryTabs(state: LibraryUiState, statusFilter: String?): List<LibraryTab> {
-    val statusByNovel = state.entries.associate { it.novel.id to it.status }
+internal fun libraryTabs(
+    entries: List<LibraryEntryResponse>,
+    shelves: List<CategoryDetailResponse>,
+    statusFilter: String?,
+): List<LibraryTab> {
+    val statusByNovel = entries.associate { it.novel.id to it.status.value }
 
-    fun List<NovelDto>.filtered(): List<NovelDto> =
+    fun List<NovelResponse>.filtered(): List<NovelResponse> =
         if (statusFilter == null) this else filter { statusByNovel[it.id] == statusFilter }
 
-    val all = LibraryTab(ALL_TAB_LABEL, state.entries.map { it.novel }.distinctBy { it.id }.filtered())
-    val shelves = state.categories.map { shelf ->
+    val all = LibraryTab(ALL_TAB_LABEL, entries.map { it.novel }.distinctBy { it.id }.filtered())
+    val shelfTabs = shelves.map { shelf ->
         LibraryTab(label = shelf.name, novels = shelf.novels.distinctBy { it.id }.filtered(), shelf = shelf)
     }
 
-    return listOf(all) + shelves
+    return listOf(all) + shelfTabs
 }
 
 /**
@@ -193,7 +199,7 @@ private fun TabCount(count: Int, selected: Boolean) {
 }
 
 @Composable
-private fun ShelfBar(shelf: CategoryDto, onOpenDialog: (LibraryDialog) -> Unit) {
+private fun ShelfBar(shelf: CategoryDetailResponse, onOpenDialog: (LibraryDialog) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

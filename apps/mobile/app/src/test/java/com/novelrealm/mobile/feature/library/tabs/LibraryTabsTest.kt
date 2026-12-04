@@ -1,32 +1,31 @@
-package com.novelrealm.mobile.ui.library
+package com.novelrealm.mobile.feature.library.tabs
 
-import com.novelrealm.mobile.data.remote.dto.catalog.CategoryDto
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.data.remote.dto.library.LibraryEntryDto
-import com.novelrealm.mobile.ui.novel.ReadingStatus
+import com.novelrealm.client.model.ReadingStatus
+import com.novelrealm.mobile.core.data.library.followedNovel
+import com.novelrealm.mobile.core.data.library.libraryEntry
+import com.novelrealm.mobile.core.data.library.shelf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private val DUNE = NovelDto(id = 1, title = "Dune")
-private val SOLARIS = NovelDto(id = 2, title = "Solaris")
-private val UBIK = NovelDto(id = 3, title = "Ubik")
-private val SCIENCE_FICTION = CategoryDto(id = 10, name = "SF", novels = listOf(DUNE, UBIK, DUNE))
+private val DUNE = followedNovel(id = 1, title = "Dune")
+private val SOLARIS = followedNovel(id = 2, title = "Solaris")
+private val UBIK = followedNovel(id = 3, title = "Ubik")
+private val SCIENCE_FICTION = shelf(id = 10, name = "SF", novels = listOf(DUNE, UBIK, DUNE))
 
-private val LIBRARY = LibraryUiState(
-    entries = listOf(
-        LibraryEntryDto(DUNE, status = ReadingStatus.READING.id),
-        LibraryEntryDto(SOLARIS, status = ReadingStatus.COMPLETED.id),
-        LibraryEntryDto(UBIK, status = ReadingStatus.COMPLETED.id),
-    ),
-    categories = listOf(SCIENCE_FICTION),
+private val ENTRIES = listOf(
+    libraryEntry(DUNE, status = ReadingStatus.READING),
+    libraryEntry(SOLARIS, status = ReadingStatus.COMPLETED),
+    libraryEntry(UBIK, status = ReadingStatus.COMPLETED),
 )
+
+private val SHELVES = listOf(SCIENCE_FICTION)
 
 class LibraryTabsTest {
 
     @Test
     fun theTabsAreEveryFollowedNovelThenEachShelfOnce() {
-        val tabs = libraryTabs(LIBRARY, statusFilter = null)
+        val tabs = libraryTabs(ENTRIES, SHELVES, statusFilter = null)
 
         assertEquals(listOf("Tous", "SF"), tabs.map { it.label })
         assertEquals(listOf(DUNE, SOLARIS, UBIK), tabs[0].novels)
@@ -36,7 +35,7 @@ class LibraryTabsTest {
 
     @Test
     fun theStatusFilterAppliesToEveryTab() {
-        val tabs = libraryTabs(LIBRARY, statusFilter = ReadingStatus.COMPLETED.id)
+        val tabs = libraryTabs(ENTRIES, SHELVES, statusFilter = ReadingStatus.COMPLETED.value)
 
         assertEquals(listOf(SOLARIS, UBIK), tabs[0].novels)
         assertEquals(listOf(UBIK), tabs[1].novels)
@@ -46,7 +45,7 @@ class LibraryTabsTest {
     fun anEmptyFilteredTabSaysItIsFilteredBeforeAnythingElse() {
         val shelf = LibraryTab(label = "SF", novels = emptyList(), shelf = SCIENCE_FICTION)
 
-        val message = emptyTabMessage(shelf, libraryEmpty = true, statusFilter = ReadingStatus.PAUSED.id)
+        val message = emptyTabMessage(shelf, libraryEmpty = true, statusFilter = ReadingStatus.PAUSED.value)
 
         assertTrue(message.startsWith("Aucun roman en « En pause » ici."))
     }
