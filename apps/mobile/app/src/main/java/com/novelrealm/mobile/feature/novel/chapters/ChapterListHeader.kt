@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.chapters
+package com.novelrealm.mobile.feature.novel.chapters
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
+import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 
 private const val SORT_NEWEST_FIRST_LABEL = "Trier du plus récent au plus ancien"
 private const val SORT_OLDEST_FIRST_LABEL = "Trier du plus ancien au plus récent"
@@ -26,17 +28,11 @@ private const val MARK_ALL_READ_LABEL = "Tout marquer comme lu"
 private const val MARK_ALL_UNREAD_LABEL = "Tout marquer comme non lu"
 private const val SELECT_ALL_LABEL = "Tout sélectionner"
 
-data class ChapterListActions(
-    val onToggleOrder: () -> Unit,
-    val onMarkAllRead: (read: Boolean) -> Unit,
-    val onSelectAll: () -> Unit,
-)
-
 @Composable
-fun ChapterListHeader(
+internal fun ChapterListHeader(
     count: Int,
     ascending: Boolean,
-    actions: ChapterListActions,
+    onAction: (NovelDetailAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -52,7 +48,7 @@ fun ChapterListHeader(
             modifier = Modifier.weight(1f),
         )
 
-        IconButton(onClick = actions.onToggleOrder) {
+        IconButton(onClick = { onAction(NovelDetailAction.ToggleSortOrder) }) {
             Icon(
                 Icons.Filled.SwapVert,
                 contentDescription = if (ascending) SORT_NEWEST_FIRST_LABEL else SORT_OLDEST_FIRST_LABEL,
@@ -60,12 +56,12 @@ fun ChapterListHeader(
             )
         }
 
-        ChapterListMenu(actions = actions)
+        ChapterListMenu(onAction = onAction)
     }
 }
 
 @Composable
-private fun ChapterListMenu(actions: ChapterListActions) {
+private fun ChapterListMenu(onAction: (NovelDetailAction) -> Unit) {
     OverflowMenu(
         contentDescription = CHAPTERS_ACTIONS_LABEL,
         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -73,16 +69,20 @@ private fun ChapterListMenu(actions: ChapterListActions) {
         MenuEntry(
             label = MARK_ALL_READ_LABEL,
             icon = Icons.Filled.DoneAll,
-            onClick = { choose { actions.onMarkAllRead(true) } },
+            onClick = { choose { onAction(NovelDetailAction.MarkAllRead(read = true)) } },
         )
 
         MenuEntry(
             label = MARK_ALL_UNREAD_LABEL,
             icon = Icons.Filled.RemoveDone,
-            onClick = { choose { actions.onMarkAllRead(false) } },
+            onClick = { choose { onAction(NovelDetailAction.MarkAllRead(read = false)) } },
         )
 
         HorizontalDivider()
-        MenuEntry(SELECT_ALL_LABEL, Icons.Filled.SelectAll, onClick = { choose(actions.onSelectAll) })
+        MenuEntry(
+            label = SELECT_ALL_LABEL,
+            icon = Icons.Filled.SelectAll,
+            onClick = { choose { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.SelectAll)) } },
+        )
     }
 }

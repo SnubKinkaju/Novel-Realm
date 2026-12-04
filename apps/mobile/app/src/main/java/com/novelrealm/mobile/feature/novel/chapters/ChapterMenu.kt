@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.chapters
+package com.novelrealm.mobile.feature.novel.chapters
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 
 private const val CHAPTER_ACTIONS_LABEL = "Actions du chapitre"
 private const val MARK_READ_LABEL = "Marquer comme lu"
@@ -35,7 +36,7 @@ private const val MARK_UP_TO_HERE_LABEL = "Marquer les précédents comme lus"
 private const val MENU_ICON_ALPHA = 0.7f
 
 @Composable
-internal fun ChapterRowMenu(row: ChapterRowState, actions: ChapterRowActions) {
+internal fun ChapterRowMenu(row: ChapterRowUiState, onAction: (NovelDetailAction) -> Unit) {
     val chapterId = row.chapter.id
 
     OverflowMenu(
@@ -45,27 +46,27 @@ internal fun ChapterRowMenu(row: ChapterRowState, actions: ChapterRowActions) {
         MenuEntry(
             label = if (row.read) MARK_UNREAD_LABEL else MARK_READ_LABEL,
             icon = if (row.read) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle,
-            onClick = { choose { actions.onToggleRead(chapterId, !row.read) } },
+            onClick = { choose { onAction(NovelDetailAction.MarkChapterRead(chapterId, read = !row.read)) } },
         )
 
         MenuEntry(
             label = if (row.bookmarked) REMOVE_BOOKMARK_LABEL else ADD_BOOKMARK_LABEL,
             icon = if (row.bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-            onClick = { choose { actions.onToggleBookmark(chapterId) } },
+            onClick = { choose { onAction(NovelDetailAction.ToggleBookmark(chapterId)) } },
         )
 
         HorizontalDivider()
         MenuEntry(
             label = MARK_UP_TO_HERE_LABEL,
             icon = Icons.Filled.DoneAll,
-            onClick = { choose { actions.onMarkUpToHere(chapterId) } },
+            onClick = { choose { onAction(NovelDetailAction.MarkReadUpTo(chapterId)) } },
         )
     }
 }
 
 /** A "more" button and its menu. An entry runs its action through `choose`, which closes the menu first. */
 @Composable
-fun OverflowMenu(
+internal fun OverflowMenu(
     contentDescription: String,
     modifier: Modifier = Modifier,
     iconTint: Color = LocalContentColor.current,
@@ -88,7 +89,7 @@ fun OverflowMenu(
 }
 
 @Composable
-fun MenuEntry(
+internal fun MenuEntry(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,

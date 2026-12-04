@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.chapters
+package com.novelrealm.mobile.feature.novel.chapters
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,7 +9,7 @@ private const val DELTA = 0.001f
 /** A hundred items of 50 px under a track of 1000 px: 4000 px to scroll, and 900 px for the thumb to travel. */
 private val Geometry = FastScrollGeometry(averageItemSize = 50f, itemCount = 100, trackArea = 1000f, thumbLength = 100f)
 
-class FastScrollGeometryTest {
+class ChapterFastScrollBarTest {
 
     @Test
     fun theThumbFollowsTheScrolledShareOfTheList() {

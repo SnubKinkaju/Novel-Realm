@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.detail.chapters
+package com.novelrealm.mobile.feature.novel.chapters
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,9 +29,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDto
-import com.novelrealm.mobile.data.remote.dto.catalog.displayTitle
-import com.novelrealm.mobile.data.remote.dto.library.ChapterProgressDto
+import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.data.reading.ChapterProgress
+import com.novelrealm.mobile.core.ui.novel.displayTitle
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
+import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 
 private const val BOOKMARKED_LABEL = "Chapitre en signet"
 
@@ -46,9 +48,9 @@ private val StartedPositions = 1..99
 private val UnreadDotSize = 8.dp
 private val UnreadDotGap = 12.dp
 
-data class ChapterRowState(
-    val chapter: ChapterDto,
-    val progress: ChapterProgressDto?,
+data class ChapterRowUiState(
+    val chapter: ChapterResponse,
+    val progress: ChapterProgress?,
     val bookmarked: Boolean,
     val commentCount: Long,
     val selected: Boolean,
@@ -59,19 +61,15 @@ data class ChapterRowState(
         get() = progress?.scrollPosition?.takeIf { !read && it in StartedPositions }
 }
 
-data class ChapterRowActions(
-    val onClick: (chapterId: Long) -> Unit,
-    val onLongClick: (chapterId: Long) -> Unit,
-    val onToggleRead: (chapterId: Long, read: Boolean) -> Unit,
-    val onToggleBookmark: (chapterId: Long) -> Unit,
-    val onMarkUpToHere: (chapterId: Long) -> Unit,
-)
-
 /** The long press goes through `detectTapGestures`, `combinedClickable` being still experimental. */
 @Composable
-fun ChapterRow(row: ChapterRowState, actions: ChapterRowActions, modifier: Modifier = Modifier) {
+internal fun ChapterRow(
+    row: ChapterRowUiState,
+    onAction: (NovelDetailAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val chapterId = row.chapter.id
-    val currentActions by rememberUpdatedState(actions)
+    val currentOnAction by rememberUpdatedState(onAction)
     val background = if (row.selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = SELECTED_BACKGROUND_ALPHA)
     } else {
@@ -84,8 +82,10 @@ fun ChapterRow(row: ChapterRowState, actions: ChapterRowActions, modifier: Modif
             .background(background)
             .pointerInput(chapterId) {
                 detectTapGestures(
-                    onTap = { currentActions.onClick(chapterId) },
-                    onLongPress = { currentActions.onLongClick(chapterId) },
+                    onTap = { currentOnAction(NovelDetailAction.OpenChapter(chapterId)) },
+                    onLongPress = {
+                        currentOnAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(chapterId)))
+                    },
                 )
             }
             .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
@@ -99,7 +99,7 @@ fun ChapterRow(row: ChapterRowState, actions: ChapterRowActions, modifier: Modif
         }
 
         // Compose serves the pointer to the children first: a tap on the menu does not toggle the row as well.
-        ChapterRowMenu(row = row, actions = actions)
+        ChapterRowMenu(row = row, onAction = onAction)
     }
 }
 
@@ -119,7 +119,7 @@ private fun UnreadMarker(read: Boolean) {
 }
 
 @Composable
-private fun ChapterTitleLine(row: ChapterRowState) {
+private fun ChapterTitleLine(row: ChapterRowUiState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (row.bookmarked) {
             Icon(
@@ -144,7 +144,7 @@ private fun ChapterTitleLine(row: ChapterRowState) {
 }
 
 @Composable
-private fun ChapterDetailsLine(row: ChapterRowState) {
+private fun ChapterDetailsLine(row: ChapterRowUiState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "Chapitre ${row.chapter.chapterNumber}",
