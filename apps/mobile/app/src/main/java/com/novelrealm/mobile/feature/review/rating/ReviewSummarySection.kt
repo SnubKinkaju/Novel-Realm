@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reviews
+package com.novelrealm.mobile.feature.review.rating
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,15 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.discussion.ReviewSummaryDto
-import java.util.Locale
+import com.novelrealm.client.model.ReviewSummaryResponse
 import kotlin.math.roundToInt
+import java.util.Locale
 
 private val SummaryStarSize = 16.dp
 private val BarHeight = 8.dp
 
 @Composable
-fun ReviewSummaryBlock(summary: ReviewSummaryDto, modifier: Modifier = Modifier) {
+fun ReviewSummarySection(summary: ReviewSummaryResponse, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -40,7 +40,7 @@ fun ReviewSummaryBlock(summary: ReviewSummaryDto, modifier: Modifier = Modifier)
                 fontWeight = FontWeight.Bold,
             )
 
-            RatingStars(rating = summary.average.roundToInt(), size = SummaryStarSize)
+            RatingBar(rating = summary.average.roundToInt(), size = SummaryStarSize)
             Text(
                 text = "${summary.count} avis",
                 style = MaterialTheme.typography.bodySmall,

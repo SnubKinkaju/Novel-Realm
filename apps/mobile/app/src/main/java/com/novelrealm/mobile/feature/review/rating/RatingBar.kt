@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reviews
+package com.novelrealm.mobile.feature.review.rating
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -21,7 +21,7 @@ private const val EMPTY_STAR_ALPHA = 0.5f
 
 /** A row of five stars, read only unless [onRate] is given. */
 @Composable
-fun RatingStars(
+fun RatingBar(
     rating: Int,
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,

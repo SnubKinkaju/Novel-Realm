@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reviews
+package com.novelrealm.mobile.feature.review.rating
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,16 +21,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.discussion.ReviewDto
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
-import com.novelrealm.mobile.ui.date.dateLabel
+import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.date.dateLabel
 
 private val AvatarSize = 40.dp
 private val ReviewStarSize = 14.dp
 private const val BODY_ALPHA = 0.85f
 
 @Composable
-fun ReviewRow(review: ReviewDto, modifier: Modifier = Modifier) {
+fun ReviewRow(review: ReviewResponse, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -55,12 +55,14 @@ fun ReviewRow(review: ReviewDto, modifier: Modifier = Modifier) {
             }
 
             Spacer(Modifier.height(4.dp))
-            RatingStars(rating = review.rating, size = ReviewStarSize)
+            RatingBar(rating = review.rating, size = ReviewStarSize)
 
-            if (!review.body.isNullOrBlank()) {
+            val body = review.body
+
+            if (!body.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = review.body,
+                    text = body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = BODY_ALPHA),
                 )
