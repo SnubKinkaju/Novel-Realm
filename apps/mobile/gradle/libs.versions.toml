@@ -14,12 +14,15 @@ retrofitSerialization = "1.0.0"
 okhttp = "4.12.0"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
+turbine = "1.2.0"
 # ── #33 : stockage sécurisé du token ──
 securityCrypto = "1.1.0-alpha06"
 # ── #34 : navigation ──
 navigationCompose = "2.8.4"
 # ── #35 : chargement d'images (couvertures) ──
 coil = "2.7.0"
+detekt = "2.0.0-alpha.7"
+composeRules = "0.6.10"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -44,6 +47,8 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 # ── #33 : auth ──
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 # ── #34 : navigation + icônes ──
@@ -54,7 +59,10 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 # ── #45, §5 : décodage des GIF animés (Coil ne les anime pas sans décodeur dédié) ──
 coil-gif = { group = "io.coil-kt", name = "coil-gif", version.ref = "coil" }
 
+compose-rules-detekt = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "composeRules" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

@@ -1,0 +1,40 @@
+# The limits of the project's Kotlin code, on top of detekt's defaults (`buildUponDefaultConfig` in app/build.gradle.kts).
+# They carry the rule size-and-complexity of .weaver/llm/rules.json: a function has at most 50 lines, nesting is at
+# most 3 deep, a function takes at most 4 parameters, and cognitive complexity stays at most 12. A composable is exempt
+# from the line limit, its layout not being logic. What detekt has no rule for (15 statements, 300 lines a file) stays
+# with the reviewer. baseline.xml stays empty: a violation is fixed, never accepted.
+
+complexity:
+  CognitiveComplexMethod:
+    active: true
+    allowedComplexity: 12
+  LargeClass:
+    allowedLines: 300
+  LongMethod:
+    allowedLines: 50
+    ignoreAnnotated: ['Composable']
+  # Needs type resolution, hence the type-resolved tasks behind `:app:detekt`. A parameter with a default value
+  # counts, the `modifier` of a composable included: ignoring defaults would let a function grow without limit.
+  LongParameterList:
+    allowedFunctionParameters: 4
+    ignoreDefaultParameters: false
+  NestedBlockDepth:
+    allowedDepth: 3
+  # An implementation of a platform interface, such as the in-memory SharedPreferences, has the functions the
+  # interface declares.
+  TooManyFunctions:
+    excludes: ['**/test/**', '**/testFixtures/**', '**/androidTest/**']
+
+coroutines:
+  # The dependency graph is where dispatchers are chosen and injected from.
+  InjectDispatcher:
+    excludes: ['**/di/**']
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+style:
+  # A preview is called by the IDE, not by the code.
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']
