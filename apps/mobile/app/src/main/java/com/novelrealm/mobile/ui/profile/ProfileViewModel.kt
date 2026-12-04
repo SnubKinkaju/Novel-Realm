@@ -2,12 +2,15 @@ package com.novelrealm.mobile.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.novelrealm.mobile.data.remote.ApiResult
-import com.novelrealm.mobile.data.remote.dto.UserDto
-import com.novelrealm.mobile.data.remote.dto.UserStatsDto
-import com.novelrealm.mobile.data.remote.userMessage
-import com.novelrealm.mobile.data.repository.ImageKind
-import com.novelrealm.mobile.di.ServiceLocator
+import com.novelrealm.mobile.data.local.AppPreferences
+import com.novelrealm.mobile.data.local.PreferencesStore
+import com.novelrealm.mobile.data.remote.dto.account.UserDto
+import com.novelrealm.mobile.data.remote.dto.account.UserStatsDto
+import com.novelrealm.mobile.data.remote.http.ApiResult
+import com.novelrealm.mobile.data.remote.http.dataOrNull
+import com.novelrealm.mobile.data.remote.http.userMessage
+import com.novelrealm.mobile.data.repository.account.ImageKind
+import com.novelrealm.mobile.data.repository.account.UserRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,107 +18,137 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal const val PSEUDO_MIN_LENGTH = 3
+internal const val PSEUDO_MAX_LENGTH = 30
+internal const val PSEUDO_INPUT_LIMIT = 40
+internal const val BIO_MAX_LENGTH = 280
+
+private const val UNREADABLE_IMAGE_MESSAGE = "Image illisible. Choisis un autre fichier."
+
+/** An empty bio erases it on the server. */
+data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
+
+    val pseudoLength: Int get() = pseudo.trim().length
+
+    val pseudoError: String?
+        get() = when {
+            pseudoLength < PSEUDO_MIN_LENGTH -> "Au moins $PSEUDO_MIN_LENGTH caractères"
+            pseudoLength > PSEUDO_MAX_LENGTH -> "$PSEUDO_MAX_LENGTH caractères maximum"
+            else -> null
+        }
+
+    fun differsFrom(user: UserDto): Boolean = pseudo.trim() != user.pseudo || bio.trim() != user.bio.orEmpty().trim()
+}
+
 data class ProfileUiState(
-    val isLoading: Boolean = true,
     val error: String? = null,
-    val message: String? = null,
     val user: UserDto? = null,
     val stats: UserStatsDto? = null,
+    val draft: ProfileDraft = ProfileDraft(),
     val isSaving: Boolean = false,
-    /** Image en cours d'envoi (pour afficher un voile de chargement au bon endroit). */
     val uploading: ImageKind? = null,
-    /** Passe à true après un enregistrement réussi → l'écran d'édition peut se fermer. */
     val savedSuccessfully: Boolean = false,
-)
+) {
 
-// Profil : chargement (compte + stats), édition pseudo/bio, photo et bannière.
-// Partagé par le hub (ProfileScreen) et l'écran d'édition, chacun avec sa propre
-// instance — ils rechargent à l'affichage, donc les données restent fraîches.
-class ProfileViewModel : ViewModel() {
+    val isLoading: Boolean get() = user == null && error == null
 
-    private val userRepo = ServiceLocator.userRepository
-    private val preferencesStore = ServiceLocator.preferencesStore
+    val canSave: Boolean
+        get() = user != null && draft.pseudoError == null && draft.differsFrom(user) && !isSaving
+}
 
-    private val _state = MutableStateFlow(ProfileUiState())
-    val state: StateFlow<ProfileUiState> = _state.asStateFlow()
+/** The hub and the edit screen each hold their own instance and refresh it when shown, so that both show fresh data. */
+class ProfileViewModel(
+    private val userRepository: UserRepository,
+    private val preferencesStore: PreferencesStore,
+) : ViewModel() {
+
+    private val mutableState = MutableStateFlow(ProfileUiState())
+    val state: StateFlow<ProfileUiState> = mutableState.asStateFlow()
+
+    val preferences: StateFlow<AppPreferences> = preferencesStore.state
 
     fun refresh() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = it.user == null, error = null) }
-            val meDef = async { userRepo.getMe() }
-            val statsDef = async { userRepo.getMyStats() }
+            mutableState.update { it.copy(error = null) }
+            val statsRequest = async { userRepository.getMyStats() }
 
-            when (val me = meDef.await()) {
+            when (val account = userRepository.getMe()) {
                 is ApiResult.Success -> {
-                    // Les réglages enregistrés sur le compte (web compris) font foi.
-                    preferencesStore.hydrateFromRemote(me.data.preferences)
-                    val stats = (statsDef.await() as? ApiResult.Success)?.data
-                    _state.update { it.copy(isLoading = false, user = me.data, stats = stats) }
+                    // The settings saved on the account, from the web as well, prevail over those of the device.
+                    preferencesStore.hydrateFromRemote(account.data.preferences)
+                    val stats = statsRequest.await().dataOrNull()
+                    mutableState.update { it.withAccount(account.data, stats) }
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isLoading = false, error = me.userMessage())
-                }
+                is ApiResult.Error -> mutableState.update { it.copy(error = account.userMessage()) }
             }
         }
     }
 
-    fun saveProfile(pseudo: String, bio: String) {
-        if (_state.value.isSaving) return
-        _state.update { it.copy(isSaving = true, error = null) }
+    /** Typing past the input limit is ignored, as a text field with a maximum length would. */
+    fun editDraft(draft: ProfileDraft) {
+        if (draft.pseudo.length > PSEUDO_INPUT_LIMIT || draft.bio.length > BIO_MAX_LENGTH) return
+
+        mutableState.update { it.copy(draft = draft) }
+    }
+
+    fun saveProfile() {
+        if (mutableState.value.isSaving) return
+
+        val draft = mutableState.value.draft
+        mutableState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            // bio "" = effacée côté back ; le pseudo est validé avant l'appel.
-            when (val result = userRepo.updateProfile(pseudo = pseudo.trim(), bio = bio)) {
-                is ApiResult.Success -> _state.update {
-                    it.copy(
-                        isSaving = false,
-                        user = result.data,
-                        savedSuccessfully = true,
-                        message = "Profil mis à jour",
-                    )
+            when (val result = userRepository.updateProfile(pseudo = draft.pseudo.trim(), bio = draft.bio)) {
+                is ApiResult.Success -> mutableState.update {
+                    it.copy(isSaving = false, user = result.data, savedSuccessfully = true)
                 }
-                is ApiResult.Error -> _state.update {
-                    it.copy(isSaving = false, error = result.userMessage())
-                }
+                is ApiResult.Error -> mutableState.update { it.copy(isSaving = false, error = result.userMessage()) }
             }
         }
     }
 
     /**
-     * Envoie une nouvelle image. Les octets sont lus par l'écran (qui a le Context) —
-     * le ViewModel n'en manipule jamais, pour éviter toute fuite de Context.
+     * The screen reads the bytes, having the `Context` this ViewModel must never hold. The size is checked before
+     * sending, to spare a round trip and give a precise message; the server checks the size and the real format again.
      */
     fun uploadImage(kind: ImageKind, bytes: ByteArray, mimeType: String?) {
-        if (_state.value.uploading != null) return
-        _state.update { it.copy(uploading = kind, error = null) }
+        if (mutableState.value.uploading != null) return
+
+        val rejection = imageRejection(kind, bytes) ?: return changeImage(kind) {
+            userRepository.uploadImage(kind, bytes, mimeType)
+        }
+        mutableState.update { it.copy(error = rejection) }
+    }
+
+    fun deleteImage(kind: ImageKind) = changeImage(kind) { userRepository.deleteImage(kind) }
+
+    private fun changeImage(kind: ImageKind, request: suspend () -> ApiResult<UserDto>) {
+        if (mutableState.value.uploading != null) return
+
+        mutableState.update { it.copy(uploading = kind, error = null) }
         viewModelScope.launch {
-            when (val result = userRepo.uploadImage(kind, bytes, mimeType)) {
-                is ApiResult.Success -> _state.update {
-                    it.copy(uploading = null, user = result.data, message = "Image mise à jour")
-                }
-                is ApiResult.Error -> _state.update {
-                    it.copy(uploading = null, error = result.userMessage())
-                }
+            when (val result = request()) {
+                is ApiResult.Success -> mutableState.update { it.copy(uploading = null, user = result.data) }
+                is ApiResult.Error -> mutableState.update { it.copy(uploading = null, error = result.userMessage()) }
             }
         }
     }
+}
 
-    fun deleteImage(kind: ImageKind) {
-        if (_state.value.uploading != null) return
-        _state.update { it.copy(uploading = kind, error = null) }
-        viewModelScope.launch {
-            when (val result = userRepo.deleteImage(kind)) {
-                is ApiResult.Success -> _state.update {
-                    it.copy(uploading = null, user = result.data, message = "Image supprimée")
-                }
-                is ApiResult.Error -> _state.update {
-                    it.copy(uploading = null, error = result.userMessage())
-                }
-            }
-        }
+private fun imageRejection(kind: ImageKind, bytes: ByteArray): String? = when {
+    bytes.isEmpty() -> UNREADABLE_IMAGE_MESSAGE
+    bytes.size > kind.maxBytes -> "${kind.label} ne doit pas dépasser ${kind.maxMegabytes} Mo."
+    else -> null
+}
+
+private val ImageKind.label: String
+    get() = when (this) {
+        ImageKind.AVATAR -> "La photo de profil"
+        ImageKind.BANNER -> "La bannière"
     }
 
-    /** Efface le bandeau d'information/erreur après affichage. */
-    fun consumeFeedback() {
-        _state.update { it.copy(error = null, message = null) }
-    }
+/** The draft is seeded once per account: a refresh of the same account keeps what the user is typing. */
+private fun ProfileUiState.withAccount(account: UserDto, stats: UserStatsDto?): ProfileUiState {
+    val seededDraft = if (user?.id == account.id) draft else ProfileDraft(account.pseudo, account.bio.orEmpty())
+
+    return copy(user = account, stats = stats, draft = seededDraft)
 }
