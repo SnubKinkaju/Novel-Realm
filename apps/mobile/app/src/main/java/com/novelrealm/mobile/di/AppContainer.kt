@@ -21,6 +21,7 @@ import com.novelrealm.client.api.NovelApi
 import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.api.ProfileApi
+import com.novelrealm.client.api.PushDeviceApi
 import com.novelrealm.client.api.QuoteApi
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
@@ -37,7 +38,10 @@ import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.library.CategoryRepository
 import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.mobile.core.data.notification.FirebasePushTokenSource
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
+import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
@@ -151,8 +155,12 @@ class AppContainer(context: Context) {
     private val gifApi: GifApi by lazy { retrofit.create(GifApi::class.java) }
     private val myCommentsApi: MyCommentsApi by lazy { retrofit.create(MyCommentsApi::class.java) }
     private val releaseApi: ReleaseApi by lazy { retrofit.create(ReleaseApi::class.java) }
+    private val pushDeviceApi: PushDeviceApi by lazy { retrofit.create(PushDeviceApi::class.java) }
 
-    val authRepository: AuthRepository by lazy { AuthRepository(authApi, sessionStore) }
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(authApi, sessionStore, unregisterDevice = pushDeviceRepository::unregister)
+    }
+
     val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi) }
     val chapterRepository: ChapterRepository by lazy { ChapterRepository(chapterApi) }
     val commentRepository: CommentRepository by lazy {
@@ -184,6 +192,17 @@ class AppContainer(context: Context) {
     }
 
     val releaseStore: ReleaseStore by lazy { ReleaseStore(appContext) }
+
+    val pushStore: PushStore by lazy { PushStore(appContext) }
+
+    val pushDeviceRepository: PushDeviceRepository by lazy {
+        PushDeviceRepository(
+            pushDeviceApi = pushDeviceApi,
+            tokens = FirebasePushTokenSource(appContext),
+            store = pushStore,
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
 
     private fun loggingLevel(): HttpLoggingInterceptor.Level =
         if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE

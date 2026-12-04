@@ -1,0 +1,68 @@
+package com.novelrealm.mobile.core.data.notification
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private const val FILE_NAME = "novelrealm_push"
+private const val KEY_SEQ = "highest_seq"
+private const val KEY_TOKEN = "registered_token"
+private const val KEY_CHANNELS = "registered_channels"
+private const val KEY_PERMISSION_ASKED = "permission_asked"
+private const val NO_SEQ = -1L
+
+/**
+ * What the push notifications keep on the phone for the session: the highest seq of the notifications the app has
+ * seen, from which the catch-up asks what it missed; the token the server knows this phone by, with the channels it
+ * was last told; and whether the permission to notify was asked. Everything goes when the session ends, so that the
+ * next account starts afresh.
+ */
+class PushStore internal constructor(private val storage: SharedPreferences) {
+
+    constructor(context: Context) : this(context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE))
+
+    private val mutableHighestSeq = MutableStateFlow(storage.getLong(KEY_SEQ, NO_SEQ).takeIf { it != NO_SEQ })
+
+    /** Null until the first catch-up of the session sets where to start from; it rises with each push that arrives. */
+    val highestSeq: StateFlow<Long?> = mutableHighestSeq.asStateFlow()
+
+    private val mutablePermissionAsked = MutableStateFlow(storage.getBoolean(KEY_PERMISSION_ASKED, false))
+    val permissionAsked: StateFlow<Boolean> = mutablePermissionAsked.asStateFlow()
+
+    /** Keeps [seq] when it is higher than the one kept: pushes and the catch-up may arrive out of order. */
+    @Synchronized
+    fun recordSeq(seq: Long) {
+        if (seq <= (mutableHighestSeq.value ?: NO_SEQ)) return
+
+        storage.edit { putLong(KEY_SEQ, seq) }
+        mutableHighestSeq.value = seq
+    }
+
+    fun registeredToken(): String? = storage.getString(KEY_TOKEN, null)
+
+    /** Whether the server was last told this very [token] with these very [channels]. */
+    fun isRegistered(token: String, channels: DeviceChannels): Boolean =
+        registeredToken() == token && storage.getString(KEY_CHANNELS, null) == channels.toString()
+
+    fun saveRegistration(token: String, channels: DeviceChannels) {
+        storage.edit {
+            putString(KEY_TOKEN, token)
+            putString(KEY_CHANNELS, channels.toString())
+        }
+    }
+
+    fun markPermissionAsked() {
+        storage.edit { putBoolean(KEY_PERMISSION_ASKED, true) }
+        mutablePermissionAsked.value = true
+    }
+
+    @Synchronized
+    fun clear() {
+        storage.edit { clear() }
+        mutableHighestSeq.value = null
+        mutablePermissionAsked.value = false
+    }
+}
