@@ -1,5 +1,7 @@
 package com.novelrealm.platform.security;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -35,6 +37,10 @@ public class SecurityConfig {
      * or written to it: the principal the Google flow leaves there is a numeric subject, which would hide the token and
      * break {@code authentication.getName()}, expected to be the email. An unauthenticated API call gets a plain 401
      * rather than a redirection to the Google sign-in.
+     *
+     * <p>The async and error dispatches of a request pass: the request dispatch that started them was authorized
+     * already, {@link JwtAuthenticationFilter}, which runs once per request, does not authenticate them again, and a
+     * refusal could not be written on the response of an event stream, which is already streaming.
      */
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -48,6 +54,7 @@ public class SecurityConfig {
                 .securityContext(context -> context
                         .securityContextRepository(new RequestAttributeSecurityContextRepository()))
                 .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/releases/latest").permitAll()
                         .requestMatchers("/oauth2/**", "/login/**").permitAll()

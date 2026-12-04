@@ -70,6 +70,8 @@ jobs:
         id: compare
         env:
           BASE: ${{ inputs.base }}
+          # The output goes into a comment, where the colour codes of mise would show as raw escape sequences.
+          NO_COLOR: "1"
         run: |
           status=0
           mise run api:breaking --base "$BASE" > breaking.txt 2>&1 || status=$?

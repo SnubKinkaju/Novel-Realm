@@ -7,14 +7,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.userMessage
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
+import com.novelrealm.mobile.feature.reader.live.ANY_BLOCK
+import com.novelrealm.mobile.feature.reader.live.followDiscussion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,13 +30,15 @@ import kotlinx.coroutines.launch
  *
  * The counts of every block arrive in one request when the chapter opens; a thread is requested only when the reader
  * unfolds it. There is no optimistic update: guessing locally would replay the rules of the server, such as touching
- * the same emoji again removing it, and a disagreement would make the emoji blink under the finger.
+ * the same emoji again removing it, and a disagreement would make the emoji blink under the finger. What other readers
+ * change arrives live while the chapter is shown.
  */
 class PassageSocialViewModel(
     private val chapterId: Long,
     private val passageRepository: PassageRepository,
     private val userRepository: UserRepository,
     gifRepository: GifRepository,
+    chapterLiveRepository: ChapterLiveRepository,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(PassageSocialUiState())
@@ -43,7 +49,15 @@ class PassageSocialViewModel(
     }
 
     init {
-        if (chapterId > 0) loadActivity()
+        if (chapterId > 0) {
+            loadActivity()
+            viewModelScope.followDiscussion(
+                changes = chapterLiveRepository.changes(chapterId),
+                kind = SourceKind.PASSAGE_COMMENT,
+                watchers = mutableUiState.subscriptionCount,
+                onChanged = ::refreshPassages,
+            )
+        }
 
         viewModelScope.launch {
             val available = gifRepository.isAvailable()
@@ -108,6 +122,15 @@ class PassageSocialViewModel(
                 }
             }
         }
+    }
+
+    /** The marks of every block come in one request; the open thread is refetched only when its block changed. */
+    private fun refreshPassages(blocks: Set<Int?>) {
+        val openBlock = mutableUiState.value.threadBlock
+
+        loadActivity()
+
+        if (openBlock != null && (ANY_BLOCK in blocks || openBlock in blocks)) refreshThread(openBlock)
     }
 
     private fun reactToBlock(blockIndex: Int, emoji: String) {
@@ -238,6 +261,7 @@ class PassageSocialViewModel(
                     passageRepository = container.passageRepository,
                     userRepository = container.userRepository,
                     gifRepository = container.gifRepository,
+                    chapterLiveRepository = container.chapterLiveRepository,
                 )
             }
         }

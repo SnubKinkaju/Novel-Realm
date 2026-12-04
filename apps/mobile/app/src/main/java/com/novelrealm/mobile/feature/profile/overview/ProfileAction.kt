@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.feature.profile.overview
 
-/** The screens the hub opens. */
-enum class ProfileLink { EDIT_PROFILE, ACCOUNT, MY_QUOTES, ACTIVITY, APPEARANCE, READER_SETTINGS }
+/** The screens the hub opens; NOTIFICATIONS is the screen of Android where the app's channels are set. */
+enum class ProfileLink { EDIT_PROFILE, ACCOUNT, MY_QUOTES, ACTIVITY, APPEARANCE, READER_SETTINGS, NOTIFICATIONS }
 
 sealed interface ProfileAction {
 

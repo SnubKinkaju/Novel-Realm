@@ -47,6 +47,21 @@ class PassageAnchorServiceTest {
         assertThat(anchors.resolvesTo(4, separator, 2)).isFalse();
     }
 
+    @Test
+    void showsAStoredAnnotationOnTheBlockItStandsOnTodayAndNowhereOnceItIsGone() {
+        ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+        when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn(CONTENT);
+        PassageAnchorService service = new PassageAnchorService(chapterCatalog);
+
+        PassageAnnotationEntity moved = PassageAnnotationEntity.comment(
+                8L, new Anchor(CHAPTER_ID, 0, ChapterCatalogService.hashBlock("Third line")), null, "Text");
+        PassageAnnotationEntity gone = PassageAnnotationEntity.comment(
+                8L, new Anchor(CHAPTER_ID, 0, ChapterCatalogService.hashBlock("Gone line")), null, "Text");
+
+        assertThat(service.displayedIndexOf(moved)).contains(3);
+        assertThat(service.displayedIndexOf(gone)).isEmpty();
+    }
+
     private static ChapterAnchors anchorsOf(String content) {
         ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
         when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn(content);

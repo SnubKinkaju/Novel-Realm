@@ -31,6 +31,8 @@ dependencies {
 	// The OpenAPI description of the controllers, served at /v3/api-docs in the dev profile and the tests only, and
 	// committed as openapi.json by OpenApiContractGateTest. No Swagger UI.
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
+	// The OAuth token of the service account that sends the push notifications to FCM, through its HTTP v1 API.
+	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 
 	// Generates the configuration metadata (spring-configuration-metadata.json), so that the IDE knows the custom
 	// `app.*` properties. See META-INF/additional-spring-configuration-metadata.json.

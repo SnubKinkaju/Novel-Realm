@@ -77,6 +77,7 @@ class NovelImportServiceTest {
         assertThat(result).isEqualTo(new ImportResult("saga", true, 1, 1, 1, 1));
         verify(catalog).upsert(argThat(novel -> novel.status() == NovelStatus.COMPLETED && novel.sourceId() == 42));
         verify(catalog).recordSync(NOVEL_ID, SAGA.freshness());
+        verify(catalog).announceChapters(NOVEL_ID, List.of(3));
         assertThat(progress.snapshot().active()).isNull();
     }
 

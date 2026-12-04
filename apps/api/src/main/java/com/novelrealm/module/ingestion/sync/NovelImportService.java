@@ -1,6 +1,8 @@
 package com.novelrealm.module.ingestion.sync;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -81,6 +83,7 @@ class NovelImportService {
 
         progress.enter(ImportStatus.FINISHING, novel.title(), novel.chapterCount());
         catalog.recordSync(stored.id(), novel.freshness());
+        chapters.announce(stored.id(), slug, download.storedInRun);
         ImportResult result = download.result(stored.created());
         log.info("Import of '{}' done: +{} chapter(s) (locked or empty={}, decimal={}, failed={}).",
                 slug, result.importedChapters(), result.skippedLocked(), result.skippedDecimal(), result.failed());
@@ -93,6 +96,7 @@ class NovelImportService {
         private final Long novelId;
         private final String slug;
         private final Set<Integer> storedNumbers;
+        private final List<Integer> storedInRun = new ArrayList<>();
         private int imported;
         private int skippedLocked;
         private int skippedDecimal;
@@ -126,6 +130,7 @@ class NovelImportService {
             switch (outcome) {
                 case STORED -> {
                     storedNumbers.add(number);
+                    storedInRun.add(number);
                     imported++;
                     progress.progress(1, 0);
                 }

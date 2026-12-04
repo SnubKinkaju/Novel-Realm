@@ -36,6 +36,7 @@ export function createRoutes(client: QueryClient): RouteObject[] {
                 { path: paths.explorer, lazy: () => import('@/pages/catalog/explorer.page') },
                 { path: paths.library, lazy: () => import('@/pages/library/library.page') },
                 { path: paths.history, lazy: () => import('@/pages/reading/history.page') },
+                { path: paths.notifications, lazy: () => import('@/pages/notification/notifications.page') },
                 { path: routePatterns.novel, lazy: () => import('@/pages/catalog/novel-detail.page') },
                 { path: paths.profile, lazy: () => import('@/pages/account/profile.page') },
                 { path: paths.admin, middleware: [adminMiddleware(client)], lazy: () => import('@/pages/ingestion/admin.page') },

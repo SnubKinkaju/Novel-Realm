@@ -12,10 +12,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import com.novelrealm.PostgresContainerConfiguration;
 
 @DataJpaTest
+@RecordApplicationEvents
 @Import({PostgresContainerConfiguration.class, ChapterCatalogService.class})
 class ChapterCatalogServiceTest {
 
@@ -24,6 +27,9 @@ class ChapterCatalogServiceTest {
 
     @Autowired
     private ChapterCatalogService chapterCatalogService;
+
+    @Autowired
+    private ApplicationEvents published;
 
     @Test
     void readsAChapterWithItsText() {
@@ -91,6 +97,31 @@ class ChapterCatalogServiceTest {
     }
 
     /** A novel row for the chapters to belong to: its entity is the novel sub-feature's own. */
+    @Test
+    void announcesTheChaptersARunAddedToANovelThatHadSome() {
+        long novelId = novel(entities, "saga");
+        entities.persist(new ChapterEntity(novelId, 1, "First", "Text"));
+        ChapterEntity second = entities.persist(new ChapterEntity(novelId, 2, "Second", "Text"));
+        entities.persist(new ChapterEntity(novelId, 3, "Third", "Text"));
+
+        chapterCatalogService.announceAdded(novelId, List.of(3, 2));
+
+        assertThat(published.stream(ChaptersAddedEvent.class))
+                .containsExactly(new ChaptersAddedEvent(novelId, second.getId(), 2));
+    }
+
+    @Test
+    void announcesNothingOnTheFirstImportOfANovelNorForARunThatAddedNothing() {
+        long novelId = novel(entities, "saga");
+        entities.persist(new ChapterEntity(novelId, 1, "First", "Text"));
+        entities.persist(new ChapterEntity(novelId, 2, "Second", "Text"));
+
+        chapterCatalogService.announceAdded(novelId, List.of(1, 2));
+        chapterCatalogService.announceAdded(novelId, List.of());
+
+        assertThat(published.stream(ChaptersAddedEvent.class)).isEmpty();
+    }
+
     static long novel(TestEntityManager entities, String slug) {
         return ((Number) entities.getEntityManager()
                 .createNativeQuery("""

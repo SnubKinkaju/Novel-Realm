@@ -65,18 +65,22 @@ An import, whether it comes from discovery or from the admin endpoint, does the 
 2. On creation it links the genres, reusing a genre of the same name or creating it. The author is the first one whose role is `author`, else the first one listed, else `Inconnu`, since the column is mandatory. A status with a word that starts with `complet` or `finish`, or the word `end` or `ended`, becomes `COMPLETED`; any other, such as `suspended`, becomes `ONGOING`.
 3. It records the three freshness signals right away, so that an import interrupted later still leaves consistent signals behind.
 4. It lists the chapters by pages of 100 and, for each chapter not stored yet, fetches its body and saves it. A locked or empty chapter is not saved, so a later import tries it again. A chapter whose number is not an integer is skipped and logged, because `chapters.chapter_number` is an integer referenced by the reader, the progress and a unique constraint. A chapter without a title gets `Chapitre <number>`. The ingestion waits `delay-ms` after each chapter.
-5. At the end it records the signals again and the date of the sync, and logs its counters: chapters added, locked or empty, decimal, and failed.
+5. At the end it records the signals again and the date of the sync, announces the chapters it stored (see [New chapters reach the readers](#new-chapters-reach-the-readers)), and logs its counters: chapters added, locked or empty, decimal, and failed.
 
 Each chapter is saved in its own transaction, on purpose. A crash at chapter 1800 of 3000 leaves 1799 chapters stored, and the next import resumes from there; a single transaction around thousands of chapters would hold a long write and lose everything at the first error.
 
 ### Maintenance
 
-For each stored novel of the source, maintenance fetches the detail once. When the three freshness signals are unchanged, it records the date of the check and moves on, without a single chapter request. Otherwise it fetches the chapters whose number is above the highest number stored, then refreshes the fields of the novel (title, author, description, cover, status, NSFW flag) and its signals. Genres are left as they are.
+For each stored novel of the source, maintenance fetches the detail once. When the three freshness signals are unchanged, it records the date of the check and moves on, without a single chapter request. Otherwise it fetches the chapters whose number is above the highest number stored, then refreshes the fields of the novel (title, author, description, cover, status, NSFW flag) and its signals, and announces the chapters it stored. Genres are left as they are.
 
 Each novel is handled in its own error boundary: a title that fails is logged and counted, and the run goes on with the next one.
 
 > [!NOTE]
 > Maintenance only looks above the highest stored chapter. A chapter that was locked below that number is retried by an import of the title, from the admin endpoint, which checks every missing chapter.
+
+### New chapters reach the readers
+
+Once an import or a maintenance is done with a novel, it hands the numbers of the chapters it stored to the catalogue, which publishes one `ChaptersAddedEvent` for the novel when it held chapters before the run: the first import of a novel announces nothing. The notifications then write one `NEW_CHAPTER` line for each reader whose library entry is `READING` or `PLAN_TO_READ`, which counts the chapters of the run and opens the first of them, and ring their devices at normal priority. An announcement that fails is logged, and fails neither the novel nor the run: the chapters stay stored. Chapters stored by a run that was cut short before the end of the novel are not announced.
 
 ## Robustness
 

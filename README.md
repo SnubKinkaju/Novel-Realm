@@ -16,7 +16,7 @@ The client with every feature, in `apps/mobile` (Kotlin, Jetpack Compose, Materi
 - **Catalogue.** Explore the novels with search and genres, open the detail of a novel, read and write reviews with a rating.
 - **Library.** A reading status per novel (plan to read, reading, paused, completed) and custom categories.
 - **Reader.** Four reading themes, three font families, size, line height, paragraph spacing, margins, justification, full screen. Progress and scroll position are saved per chapter, and the history lists what was read. Favourite chapters and saved quotes.
-- **Discussion.** Comments at the end of a chapter, with one level of replies, mentions, emoji reactions, votes and GIFs; comments and reactions on a single paragraph, shown in the margin of the text. Notifications of replies and mentions.
+- **Discussion.** Comments at the end of a chapter, with one level of replies, mentions, emoji reactions, votes and GIFs; comments and reactions on a single paragraph, shown in the margin of the text. Notifications of replies, mentions, reactions and new chapters, pushed to the phone.
 - **Appearance.** Light, dark or system theme, and six accent colours. The settings are stored with the account, so they follow the user.
 - **Updates.** When the server runs a newer release, the app offers it, downloads its APK and hands it to the installer of Android.
 

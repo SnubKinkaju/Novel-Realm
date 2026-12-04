@@ -377,6 +377,23 @@
         ],
         "type": "object"
       },
+      "ChapterLiveResponse": {
+        "properties": {
+          "blockIndex": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          }
+        },
+        "required": [
+          "blockIndex",
+          "kind"
+        ],
+        "type": "object"
+      },
       "ChapterProgressResponse": {
         "properties": {
           "chapterId": {
@@ -1103,6 +1120,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "eventCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "excerpt": {
             "nullable": true,
             "type": "string"
@@ -1127,6 +1148,10 @@
           "read": {
             "type": "boolean"
           },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          },
           "type": {
             "$ref": "#/components/schemas/NotificationType"
           }
@@ -1142,13 +1167,32 @@
           "commentId",
           "commentKind",
           "createdAt",
+          "eventCount",
           "excerpt",
           "id",
           "novelCoverUrl",
           "novelId",
           "novelTitle",
           "read",
+          "seq",
           "type"
+        ],
+        "type": "object"
+      },
+      "NotificationStreamResponse": {
+        "properties": {
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unreadCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "unreadCount"
         ],
         "type": "object"
       },
@@ -1156,7 +1200,8 @@
         "enum": [
           "COMMENT_REPLY",
           "MENTION",
-          "NEW_CHAPTER"
+          "NEW_CHAPTER",
+          "REACTION"
         ],
         "type": "string"
       },
@@ -1661,6 +1706,53 @@
           "blockIndex",
           "myReactions",
           "reactions"
+        ],
+        "type": "object"
+      },
+      "PushDeviceRemovalRequest": {
+        "properties": {
+          "token": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "PushDeviceRequest": {
+        "properties": {
+          "appVersion": {
+            "maxLength": 20,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "chaptersEnabled": {
+            "type": "boolean"
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "reactionsEnabled": {
+            "type": "boolean"
+          },
+          "socialEnabled": {
+            "type": "boolean"
+          },
+          "token": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "chaptersEnabled",
+          "notificationsEnabled",
+          "reactionsEnabled",
+          "socialEnabled",
+          "token"
         ],
         "type": "object"
       },
@@ -3015,6 +3107,53 @@
         ]
       }
     },
+    "/api/chapters/{chapterId}/live": {
+      "get": {
+        "operationId": "ChapterLive_live",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterLiveResponse"
+                }
+              }
+            },
+            "description": "Events named discussion, whose data is this body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "The chapter does not exist"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ChapterLive"
+        ]
+      }
+    },
     "/api/chapters/{chapterId}/passages/comments": {
       "post": {
         "operationId": "PassageComment_comment",
@@ -4196,6 +4335,98 @@
         ]
       }
     },
+    "/api/me/devices": {
+      "post": {
+        "operationId": "PushDevice_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PushDevice"
+        ]
+      }
+    },
+    "/api/me/devices/remove": {
+      "post": {
+        "operationId": "PushDevice_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceRemovalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PushDevice"
+        ]
+      }
+    },
     "/api/me/quotes": {
       "get": {
         "operationId": "Quote_list",
@@ -4333,6 +4564,17 @@
             }
           },
           {
+            "description": "The highest seq the client holds. Above 0, the page holds only the notifications that came or grew since, in ascending seq: read page 0, move after to the last seq of the page, and ask again. 0, the default, lists the bell newest first by pages.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
             "in": "query",
             "name": "page",
             "required": false,
@@ -4409,6 +4651,39 @@
         ]
       }
     },
+    "/api/notifications/stream": {
+      "get": {
+        "operationId": "NotificationStream_stream",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationStreamResponse"
+                }
+              }
+            },
+            "description": "Events named notification, whose data is this body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "NotificationStream"
+        ]
+      }
+    },
     "/api/notifications/unread-count": {
       "get": {
         "operationId": "Notification_unreadCount",
@@ -4418,6 +4693,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UnreadCountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Notification"
+        ]
+      }
+    },
+    "/api/notifications/{id}": {
+      "get": {
+        "operationId": "Notification_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
                 }
               }
             },

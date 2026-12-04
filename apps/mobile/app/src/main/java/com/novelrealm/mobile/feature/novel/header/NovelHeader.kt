@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
@@ -150,11 +151,12 @@ private fun NovelSummary(novel: NovelDetailResponse, chapterCount: Int, modifier
             MetaLine(icon = Icons.Filled.Person, text = novel.author)
         }
 
-        Spacer(Modifier.height(5.dp))
-        MetaLine(
-            icon = if (novel.status == NovelStatus.COMPLETED) Icons.Filled.DoneAll else Icons.Filled.Schedule,
-            text = statusLine(novel.status, chapterCount),
-        )
+        val status = statusLine(novel.status, chapterCount)
+
+        if (status.isNotEmpty()) {
+            Spacer(Modifier.height(5.dp))
+            MetaLine(icon = statusIcon(novel.status), text = status)
+        }
 
         if (novel.ratingCount > 0) {
             Spacer(Modifier.height(5.dp))
@@ -184,11 +186,19 @@ private fun MetaLine(icon: ImageVector, text: String, iconTint: Color? = null) {
     }
 }
 
-private fun statusLine(status: NovelStatus, chapterCount: Int): String {
+/** A status this version of the app does not know gets the plain book, rather than the clock of an ongoing novel. */
+internal fun statusIcon(status: NovelStatus): ImageVector = when (status) {
+    NovelStatus.COMPLETED -> Icons.Filled.DoneAll
+    NovelStatus.ONGOING -> Icons.Filled.Schedule
+    NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> Icons.AutoMirrored.Filled.MenuBook
+}
+
+internal fun statusLine(status: NovelStatus, chapterCount: Int): String {
     val label = when (status) {
         NovelStatus.COMPLETED -> COMPLETED_LABEL
         NovelStatus.ONGOING -> ONGOING_LABEL
+        NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> null
     }
 
-    return if (chapterCount > 0) "$label · $chapterCount ch." else label
+    return listOfNotNull(label, "$chapterCount ch.".takeIf { chapterCount > 0 }).joinToString(" · ")
 }

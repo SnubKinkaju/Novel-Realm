@@ -8,12 +8,16 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.CreateChapterCommentRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PageResponseChapterCommentResponse
+import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.userMessage
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.reader.live.followDiscussion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,13 +32,14 @@ private const val MAX_PARTICIPANT_SUGGESTIONS = 8
 /**
  * The discussion of a chapter, shown in the flow of the chapter itself, and its composer. Mutations update the threads
  * locally, with the rules of the server, rather than reloading them: a reload would send the reader back to the top of
- * the page right after replying.
+ * the page right after replying. The changes other readers make arrive live while the discussion is shown.
  */
 class ChapterCommentsViewModel(
     private val chapterId: Long,
     private val commentRepository: CommentRepository,
     userRepository: UserRepository,
     gifRepository: GifRepository,
+    chapterLiveRepository: ChapterLiveRepository,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(ChapterCommentsUiState())
@@ -48,7 +53,16 @@ class ChapterCommentsViewModel(
 
     init {
         // The reader asks for this ViewModel before it knows its chapter: the id is then 0, with nothing to ask.
-        if (chapterId > 0) load() else mutableUiState.update { it.copy(isLoading = false) }
+        if (chapterId > 0) {
+            load()
+            viewModelScope.followDiscussion(
+                changes = chapterLiveRepository.changes(chapterId),
+                kind = SourceKind.CHAPTER_COMMENT,
+                watchers = mutableUiState.subscriptionCount,
+            ) { refreshShown() }
+        } else {
+            mutableUiState.update { it.copy(isLoading = false) }
+        }
 
         viewModelScope.launch {
             val available = gifRepository.isAvailable()
@@ -195,6 +209,35 @@ class ChapterCommentsViewModel(
         }
     }
 
+    /**
+     * Refetches the pages already shown, in place and without a spinner: a comment another reader posts then appears
+     * without sending this one back to the first page.
+     */
+    private fun refreshShown() {
+        val shownPages = nextPage
+        val current = mutableUiState.value
+
+        if (shownPages == 0 || current.isLoading || current.isLoadingMore) return
+
+        viewModelScope.launch {
+            val pages = (0 until shownPages).map { page ->
+                commentRepository.getComments(chapterId, page, COMMENT_PAGE_SIZE).dataOrNull() ?: return@launch
+            }
+
+            // A "see more" that ended meanwhile added a page these do not hold: the next change refetches it too.
+            if (nextPage != shownPages) return@launch
+
+            mutableUiState.update {
+                it.copy(
+                    threads = pages.flatMap { page -> page.content }.distinctBy { thread -> thread.id },
+                    endReached = pages.last().isLastPage,
+                )
+            }
+
+            refreshTotal()
+        }
+    }
+
     /** The total counts the replies too, which the loaded threads do not tell. */
     private fun refreshTotal() {
         viewModelScope.launch {
@@ -217,6 +260,7 @@ class ChapterCommentsViewModel(
                     commentRepository = container.commentRepository,
                     userRepository = container.userRepository,
                     gifRepository = container.gifRepository,
+                    chapterLiveRepository = container.chapterLiveRepository,
                 )
             }
         }

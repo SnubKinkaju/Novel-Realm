@@ -1,0 +1,40 @@
+package com.novelrealm.module.notification.bell;
+
+import java.time.Instant;
+
+import org.jspecify.annotations.Nullable;
+
+import com.novelrealm.module.discussion.message.SourceKind;
+
+/**
+ * A line of the bell, with what it shows and where it leads. The actor, novel and chapter fields are null when the
+ * account or the novel is gone: the notification stays readable, only less clickable.
+ *
+ * @param seq the place of the notification in the bell of its user; {@code after} on the list reads from it
+ * @param commentKind whether the discussion is under the chapter or on a passage
+ * @param blockIndex the passage as displayed when the event happened; null under a chapter
+ * @param excerpt the beginning of the message, frozen when the notification was created
+ * @param eventCount the events the line groups: the reactions and votes for on the message, the chapters of an
+ *                   ingestion run, else 1
+ */
+public record NotificationResponse(
+        Long id,
+        Long seq,
+        NotificationType type,
+        @Nullable Long actorId,
+        @Nullable String actorPseudo,
+        @Nullable String actorAvatarUrl,
+        @Nullable Long novelId,
+        @Nullable String novelTitle,
+        @Nullable String novelCoverUrl,
+        @Nullable Long chapterId,
+        @Nullable Integer chapterNumber,
+        @Nullable String chapterTitle,
+        @Nullable SourceKind commentKind,
+        @Nullable Long commentId,
+        @Nullable Integer blockIndex,
+        @Nullable String excerpt,
+        int eventCount,
+        boolean read,
+        Instant createdAt
+) {}

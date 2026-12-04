@@ -51,6 +51,7 @@ private const val TITLE_LINES = 2
 internal fun novelStatusLabel(status: NovelStatus): String = when (status) {
     NovelStatus.ONGOING -> "En cours"
     NovelStatus.COMPLETED -> "Terminé"
+    NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> "Roman"
 }
 
 /**

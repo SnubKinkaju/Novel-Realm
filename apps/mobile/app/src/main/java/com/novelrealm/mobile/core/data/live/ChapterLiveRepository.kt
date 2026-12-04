@@ -1,0 +1,95 @@
+package com.novelrealm.mobile.core.data.live
+
+import com.novelrealm.client.model.SourceKind
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.IOException
+
+private const val DISCUSSION_EVENT = "discussion"
+
+/**
+ * Something changed in the discussion of a chapter: its comments when [kind] is [SourceKind.CHAPTER_COMMENT], the
+ * reactions or comments of the passage [blockIndex] when it is [SourceKind.PASSAGE_COMMENT]. A null [blockIndex] on a
+ * passage stands for any of them. The change carries no content: the reader refetches what it shows of it.
+ */
+data class DiscussionChange(val kind: SourceKind, val blockIndex: Int?)
+
+/** The data of a `discussion` event of the stream. */
+@Serializable
+private class DiscussionEventData(val kind: SourceKind, val blockIndex: Int? = null)
+
+// After a reconnection, what changed while the stream was down is unknown: everything may have.
+private val CHANGES_MISSED = listOf(
+    DiscussionChange(SourceKind.CHAPTER_COMMENT, blockIndex = null),
+    DiscussionChange(SourceKind.PASSAGE_COMMENT, blockIndex = null),
+)
+
+/**
+ * The live changes of the discussion of a chapter, from the stream the server pushes them on.
+ *
+ * The panels of the reader that follow one chapter share one connection, opened in [scope] while one of them at least
+ * collects, and closed when none does. A connection that fails is opened again by [ReconnectionPolicy], until the
+ * server refuses the stream.
+ */
+class ChapterLiveRepository(
+    private val liveApi: ChapterLiveApi,
+    private val scope: CoroutineScope,
+) {
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private var followed: Pair<Long, Flow<DiscussionChange>>? = null
+
+    /** The changes of the discussion of [chapterId], for as long as they are collected. */
+    fun changes(chapterId: Long): Flow<DiscussionChange> = synchronized(this) {
+        followed?.takeIf { (followedId, _) -> followedId == chapterId }?.second
+            ?: follow(chapterId).shareIn(scope, SharingStarted.WhileSubscribed()).also { followed = chapterId to it }
+    }
+
+    /** The changes of [chapterId] over successive connections, each new one after the delay of the policy. */
+    internal fun follow(chapterId: Long): Flow<DiscussionChange> = flow {
+        val policy = ReconnectionPolicy()
+
+        while (relay(chapterId, policy)) delay(policy.nextDelay())
+    }
+
+    /** Relays the changes of one connection; answers whether to connect again, false once the server refused. */
+    private suspend fun FlowCollector<DiscussionChange>.relay(chapterId: Long, policy: ReconnectionPolicy): Boolean =
+        try {
+            liveApi.connect(chapterId).collect { signal ->
+                when (signal) {
+                    LiveSignal.Opened -> if (policy.opened()) CHANGES_MISSED.forEach { emit(it) }
+                    is LiveSignal.Received -> signal.event.toDiscussionChange()?.let { emit(it) }
+                }
+            }
+
+            true
+        } catch (_: IOException) {
+            true
+        } catch (_: LiveStreamRefusedException) {
+            false
+        }
+
+    // An event this version does not know, a kind it does not know (the client decodes it as
+    // UNKNOWN_DEFAULT_OPEN_API rather than failing), or data it cannot read, is skipped rather than ending the stream.
+    private fun ServerSentEvent.toDiscussionChange(): DiscussionChange? {
+        if (name != DISCUSSION_EVENT) return null
+
+        val event = try {
+            json.decodeFromString<DiscussionEventData>(data)
+        } catch (_: SerializationException) {
+            null
+        }
+
+        return event
+            ?.takeIf { it.kind != SourceKind.UNKNOWN_DEFAULT_OPEN_API }
+            ?.let { DiscussionChange(it.kind, it.blockIndex) }
+    }
+}

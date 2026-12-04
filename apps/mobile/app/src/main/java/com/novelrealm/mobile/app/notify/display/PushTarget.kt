@@ -1,0 +1,68 @@
+package com.novelrealm.mobile.app.notify.display
+
+import android.content.Intent
+import com.novelrealm.client.model.NotificationType
+import com.novelrealm.client.model.SourceKind
+
+private const val EXTRA_PREFIX = "com.novelrealm.mobile.push."
+private const val EXTRA_NOTIFICATION_ID = "${EXTRA_PREFIX}notificationId"
+private const val EXTRA_NOVEL_ID = "${EXTRA_PREFIX}novelId"
+private const val EXTRA_CHAPTER_ID = "${EXTRA_PREFIX}chapterId"
+private const val EXTRA_BLOCK = "${EXTRA_PREFIX}block"
+private const val EXTRA_OPEN_COMMENTS = "${EXTRA_PREFIX}openComments"
+private const val NONE = -1L
+
+/** Where the event of a notification happened, as the server names it; any of it may be gone. */
+data class PushPlace(
+    val novelId: Long?,
+    val chapterId: Long?,
+    val commentKind: SourceKind?,
+    val blockIndex: Int?,
+)
+
+/**
+ * Where a tap on a notification leads: the chapter in the reader, at the passage or at the discussion; the page of the
+ * novel when [chapterId] is null; nowhere but the app when [novelId] is null, the novel being gone.
+ */
+data class PushTarget(
+    val notificationId: Long,
+    val novelId: Long? = null,
+    val chapterId: Long? = null,
+    val block: Int? = null,
+    val openComments: Boolean = false,
+)
+
+/** New chapters lead to the page of the novel, a message to its place in the chapter, as the inbox does. */
+internal fun targetOf(notificationId: Long, type: NotificationType, place: PushPlace): PushTarget {
+    val novelId = place.novelId
+    val chapterId = place.chapterId.takeIf { type != NotificationType.NEW_CHAPTER }
+    val isPassage = place.commentKind == SourceKind.PASSAGE_COMMENT
+
+    return when {
+        novelId == null -> PushTarget(notificationId)
+        chapterId == null -> PushTarget(notificationId, novelId)
+        isPassage -> PushTarget(notificationId, novelId, chapterId, block = place.blockIndex)
+        else -> PushTarget(notificationId, novelId, chapterId, openComments = true)
+    }
+}
+
+fun PushTarget.writeTo(intent: Intent): Intent = intent.apply {
+    putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+    putExtra(EXTRA_NOVEL_ID, novelId ?: NONE)
+    putExtra(EXTRA_CHAPTER_ID, chapterId ?: NONE)
+    putExtra(EXTRA_BLOCK, block ?: NONE.toInt())
+    putExtra(EXTRA_OPEN_COMMENTS, openComments)
+}
+
+/** The target an intent of a notification carries; null for any other intent, such as the launcher's. */
+fun pushTargetOf(intent: Intent): PushTarget? {
+    val notificationId = intent.getLongExtra(EXTRA_NOTIFICATION_ID, NONE).takeIf { it != NONE } ?: return null
+
+    return PushTarget(
+        notificationId = notificationId,
+        novelId = intent.getLongExtra(EXTRA_NOVEL_ID, NONE).takeIf { it != NONE },
+        chapterId = intent.getLongExtra(EXTRA_CHAPTER_ID, NONE).takeIf { it != NONE },
+        block = intent.getIntExtra(EXTRA_BLOCK, NONE.toInt()).takeIf { it != NONE.toInt() },
+        openComments = intent.getBooleanExtra(EXTRA_OPEN_COMMENTS, false),
+    )
+}

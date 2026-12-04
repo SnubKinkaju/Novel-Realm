@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -17,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.NullNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -36,8 +38,9 @@ class ProfileServiceTest {
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final AdminAccessService adminAccessService = mock(AdminAccessService.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ProfileService service =
-            new ProfileService(userRepository, passwordEncoder, fileStorageService, adminAccessService);
+            new ProfileService(userRepository, passwordEncoder, fileStorageService, adminAccessService, events);
 
     private final UserEntity user = signedIn(new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL));
 
@@ -184,6 +187,7 @@ class ProfileServiceTest {
         service.deleteAccount(EMAIL);
 
         verify(userRepository).delete(user);
+        verify(events).publishEvent(new AccountDeletedEvent(1L));
         verify(fileStorageService).deleteIfLocal(OLD_AVATAR);
         verify(fileStorageService).deleteIfLocal(OLD_BANNER);
     }

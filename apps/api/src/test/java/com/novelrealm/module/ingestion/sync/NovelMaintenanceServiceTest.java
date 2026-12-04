@@ -62,6 +62,7 @@ class NovelMaintenanceServiceTest {
         assertThat(maintainer.syncExisting()).isEqualTo(new MaintenanceResult(1, 1, 0, 0, 0));
         verify(catalog).markChecked(1L);
         verify(source, never()).listChapters(any(), anyInt(), anyInt());
+        verify(catalog, never()).announceChapters(any(), any());
     }
 
     @Test
@@ -78,6 +79,7 @@ class NovelMaintenanceServiceTest {
         assertThat(maintainer.syncExisting()).isEqualTo(new MaintenanceResult(1, 0, 1, 1, 0));
         verify(catalog).addChapter(argThat(chapter -> chapter.chapterNumber() == 3));
         verify(catalog).refresh(eq(1L), argThat(novel -> novel.freshness().chapterCount() == 3));
+        verify(catalog).announceChapters(1L, List.of(3));
     }
 
     @Test

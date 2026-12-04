@@ -7,6 +7,7 @@ export const paths = {
   explorer: '/explorer',
   library: '/novels',
   history: '/historique',
+  notifications: '/notifications',
   novel: (novelId: number | string) => `/novels/${String(novelId)}`,
   chapter: (novelId: number | string, chapterId: number | string) => `/novels/${String(novelId)}/chapters/${String(chapterId)}`,
   profile: '/profil',

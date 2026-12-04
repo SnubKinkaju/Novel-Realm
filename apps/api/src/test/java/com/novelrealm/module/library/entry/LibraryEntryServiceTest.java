@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,15 @@ class LibraryEntryServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final LibraryEntryService service =
             new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog);
+
+    @Test
+    void theNewChaptersOfANovelConcernItsReadersAndThoseWhoPlanToReadIt() {
+        when(entryRepository.findUserIdsByNovelIdAndStatusIn(
+                NOVEL.id(), EnumSet.of(ReadingStatus.READING, ReadingStatus.PLAN_TO_READ)))
+                .thenReturn(List.of(USER_ID));
+
+        assertThat(service.readerIdsAwaitingChapters(NOVEL.id())).containsExactly(USER_ID);
+    }
 
     @Test
     void addsANovelAsPlannedWhenNoStatusIsGiven() {

@@ -2,6 +2,7 @@ package com.novelrealm.module.passage.comment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -50,7 +52,7 @@ class PassageCommentDiscussionServiceTest {
                 new MentionResponse(THREAD_AUTHOR_ID, "author", "author"),
                 new MentionResponse(MENTIONED_ID, "friend", "friend")));
 
-        List<MentionResponse> kept = service.announce(reply, 1, MENTIONED);
+        List<MentionResponse> kept = service.announce(reply, root, 1, MENTIONED);
 
         assertThat(kept).extracting(MentionResponse::userId).containsExactly(THREAD_AUTHOR_ID, MENTIONED_ID);
         verify(events).publishEvent(new ReplyPostedEvent(THREAD_AUTHOR_ID, message));
@@ -59,11 +61,30 @@ class PassageCommentDiscussionServiceTest {
     }
 
     @Test
+    void tellsTheThreadAuthorAndTheAuthorOfTheReplyAnsweredOnceEach() {
+        PassageAnnotationEntity root = comment(10L, THREAD_AUTHOR_ID, null);
+        PassageAnnotationEntity answered = comment(11L, MENTIONED_ID, root);
+        PassageAnnotationEntity reply = comment(20L, AUTHOR_ID, root);
+        MessagePostedEvent message =
+                new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, 20L, AUTHOR_ID, CHAPTER_ID, 1, "Hi");
+        when(mentions.attach(message, MENTIONED)).thenReturn(List.of(
+                new MentionResponse(THREAD_AUTHOR_ID, "author", "author"),
+                new MentionResponse(MENTIONED_ID, "friend", "friend")));
+
+        service.announce(reply, answered, 1, MENTIONED);
+
+        InOrder inOrder = inOrder(events);
+        inOrder.verify(events).publishEvent(new ReplyPostedEvent(THREAD_AUTHOR_ID, message));
+        inOrder.verify(events).publishEvent(new ReplyPostedEvent(MENTIONED_ID, message));
+        verify(events, never()).publishEvent(any(MentionPostedEvent.class));
+    }
+
+    @Test
     void sendsNoReplyForACommentThatOpensAThread() {
         PassageAnnotationEntity root = comment(20L, AUTHOR_ID, null);
         when(mentions.attach(any(), any())).thenReturn(List.of());
 
-        service.announce(root, 0, List.of());
+        service.announce(root, null, 0, List.of());
 
         verify(events, never()).publishEvent(any(Object.class));
     }

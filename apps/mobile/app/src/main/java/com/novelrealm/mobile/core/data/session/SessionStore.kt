@@ -27,12 +27,16 @@ class SessionStore(
     /** True only when the session ended on a 401, so that the sign-in screen can say why. */
     val sessionExpired: StateFlow<Boolean> = mutableSessionExpired.asStateFlow()
 
-    fun onAuthenticated(token: String, pseudo: String?) {
+    fun onAuthenticated(token: String, pseudo: String?, userId: Long? = null) {
         tokenStore.saveSession(token, pseudo)
+        userId?.let(tokenStore::saveUserId)
         mutablePseudo.value = pseudo
         mutableSessionExpired.value = false
         mutableIsAuthenticated.value = true
     }
+
+    /** The id of the signed-in user, which a push names its recipient by; null when the session predates it. */
+    fun userId(): Long? = tokenStore.getUserId()
 
     fun onLoggedOut() {
         clearSession()

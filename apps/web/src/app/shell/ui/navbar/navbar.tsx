@@ -1,8 +1,9 @@
-import { BookOpen01Icon, Cancel01Icon, Menu01Icon, Notification03Icon } from '@hugeicons/core-free-icons'
+import { BookOpen01Icon, Cancel01Icon, Menu01Icon } from '@hugeicons/core-free-icons'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '@/components/icon/ui/icon'
 import { paths } from '@/lib/routing/paths.constants'
+import { NotificationBell } from '@/modules/notifications'
 import { useSession } from '@/modules/session'
 import { useSearchShortcut } from '../../hooks/use-search-shortcut'
 import { useSignOutAndLeave } from '../../hooks/use-sign-out'
@@ -54,14 +55,7 @@ export function Navbar() {
         <div className='flex items-center gap-2'>
           <NavbarSearch term={term} onTermChange={setTerm} onSearch={search} shortcut={searchField} />
 
-          <button
-            type='button'
-            aria-label='Notifications'
-            title='Notifications (bientôt)'
-            className='hidden size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground md:grid'
-          >
-            <Icon icon={Notification03Icon} size={20} />
-          </button>
+          {user !== null && <NotificationBell />}
 
           {user !== null && <NavbarAccountMenu user={user} onSignOut={signOut} />}
 

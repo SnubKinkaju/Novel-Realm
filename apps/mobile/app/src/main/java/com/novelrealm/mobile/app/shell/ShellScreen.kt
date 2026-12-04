@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
@@ -78,6 +80,11 @@ fun ShellScreen(
     // The count may have changed on a switch of tab or on the way back from a full-screen screen, which recomposes the
     // shell: the server is asked then, rather than polled.
     LaunchedEffect(currentDestination?.route) {
+        viewModel.onAction(NotificationBellAction.Refresh)
+    }
+
+    // Back from another app, the shade among them, where the user may have opened or dismissed notifications.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.onAction(NotificationBellAction.Refresh)
     }
 

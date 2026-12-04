@@ -2,6 +2,7 @@ package com.novelrealm.module.catalog.chapter;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,12 @@ interface ChapterRepository extends JpaRepository<ChapterEntity, Long> {
     int findMaxChapterNumber(@Param("novelId") Long novelId);
 
     boolean existsByNovelIdAndChapterNumber(Long novelId, Integer chapterNumber);
+
+    long countByNovelId(Long novelId);
+
+    @Query("select c.id from ChapterEntity c where c.novelId = :novelId and c.chapterNumber = :chapterNumber")
+    Optional<Long> findIdByNovelIdAndChapterNumber(
+            @Param("novelId") Long novelId, @Param("chapterNumber") Integer chapterNumber);
 
     /** The numbers alone, so that listing the chapters of a novel does not load their text. */
     @Query("select c.chapterNumber from ChapterEntity c where c.novelId = :novelId")

@@ -23,6 +23,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
@@ -39,11 +40,13 @@ class OwnChapterCommentServiceTest {
     private final MentionService mentions = mock(MentionService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final OwnChapterCommentService service = new OwnChapterCommentService(
             commentRepository,
             userDirectory,
             new ChapterCommentResponseService(userDirectory, mentions, reactions, votes),
-            new ChapterCommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)));
+            new ChapterCommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)),
+            events);
 
     @BeforeEach
     void signIn() {
@@ -63,6 +66,7 @@ class OwnChapterCommentServiceTest {
         assertThat(response.body()).isEqualTo("New text");
         assertThat(response.mine()).isTrue();
         assertThat(response.replies()).extracting(ChapterCommentResponse::id).containsExactly(11L);
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
     @Test
@@ -72,6 +76,7 @@ class OwnChapterCommentServiceTest {
         assertThatThrownBy(() -> service.update(EMAIL, 10L, "Text"))
                 .isInstanceOf(CommentNotOwnedException.class)
                 .hasMessage("Vous ne pouvez modifier que vos propres commentaires");
+        verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
     @Test
@@ -98,6 +103,7 @@ class OwnChapterCommentServiceTest {
         verify(votes).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(commentRepository).delete(root);
         verify(commentRepository, never()).findRepliesOf(any());
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
     private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {

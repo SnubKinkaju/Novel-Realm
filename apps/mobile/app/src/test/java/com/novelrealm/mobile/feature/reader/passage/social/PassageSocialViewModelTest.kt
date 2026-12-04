@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -60,6 +61,7 @@ class PassageSocialViewModelTest {
         passageRepository = PassageRepository(passageActivityApi, FakePassageCommentApi()),
         userRepository = userRepository(profileApi),
         gifRepository = GifRepository(gifApi),
+        chapterLiveRepository = chapterLiveRepository(),
     )
 
     private fun <T> answer(value: T): T = failure?.let { throw it } ?: value

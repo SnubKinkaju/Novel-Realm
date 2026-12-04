@@ -1,0 +1,73 @@
+package com.novelrealm.module.notification.device;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import org.jspecify.annotations.Nullable;
+
+interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
+
+    Optional<PushDeviceEntity> findByToken(String token);
+
+    /**
+     * Registers a device, or updates the one of its token, in one statement: two first registrations of a token at
+     * once, as a sign-in and a renewed token can be, meet in the unique index instead of failing on it.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            INSERT INTO push_device (user_id, token, notifications_enabled, social_enabled, reactions_enabled,
+                                     chapters_enabled, app_version, created_at, last_seen_at)
+            VALUES (:userId, :token, :notificationsEnabled, :socialEnabled, :reactionsEnabled,
+                    :chaptersEnabled, :appVersion, :now, :now)
+            ON CONFLICT (token) DO UPDATE SET
+                user_id = EXCLUDED.user_id,
+                notifications_enabled = EXCLUDED.notifications_enabled,
+                social_enabled = EXCLUDED.social_enabled,
+                reactions_enabled = EXCLUDED.reactions_enabled,
+                chapters_enabled = EXCLUDED.chapters_enabled,
+                app_version = EXCLUDED.app_version,
+                last_seen_at = EXCLUDED.last_seen_at
+            """,
+            nativeQuery = true)
+    void upsert(
+            @Param("userId") Long userId,
+            @Param("token") String token,
+            @Param("notificationsEnabled") boolean notificationsEnabled,
+            @Param("socialEnabled") boolean socialEnabled,
+            @Param("reactionsEnabled") boolean reactionsEnabled,
+            @Param("chaptersEnabled") boolean chaptersEnabled,
+            @Param("appVersion") @Nullable String appVersion,
+            @Param("now") Instant now);
+
+    /** Forgets the devices of a user past the most recently seen ones. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            DELETE FROM push_device
+            WHERE user_id = :userId
+              AND id NOT IN (SELECT id FROM push_device
+                             WHERE user_id = :userId
+                             ORDER BY last_seen_at DESC, id DESC
+                             LIMIT :kept)
+            """,
+            nativeQuery = true)
+    int deleteAllButLatestSeen(@Param("userId") Long userId, @Param("kept") int kept);
+
+    List<PushDeviceEntity> findByUserId(Long userId);
+
+    @Modifying
+    @Query("delete from PushDeviceEntity x where x.token = :token")
+    int deleteByToken(@Param("token") String token);
+
+    @Modifying
+    @Query("delete from PushDeviceEntity x where x.token = :token and x.userId = :userId")
+    int deleteByTokenAndUserId(@Param("token") String token, @Param("userId") Long userId);
+
+    @Modifying
+    @Query("delete from PushDeviceEntity x where x.lastSeenAt < :before")
+    int deleteUnseenSince(@Param("before") Instant before);
+}

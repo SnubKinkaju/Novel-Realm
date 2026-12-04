@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.profile.overview
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +73,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.onAction(ProfileAction.Refresh) }
 
@@ -78,20 +84,24 @@ fun ProfileScreen(
             when (action) {
                 ProfileAction.Refresh -> viewModel.onAction(action)
                 ProfileAction.Logout -> navigation.onLogout()
-                is ProfileAction.Open -> navigation.open(action.link)
+                is ProfileAction.Open -> navigation.open(action.link, context)
             }
         },
         modifier = modifier,
     )
 }
 
-private fun ProfileNavigation.open(link: ProfileLink) = when (link) {
+private fun ProfileNavigation.open(link: ProfileLink, context: Context) = when (link) {
     ProfileLink.EDIT_PROFILE -> onEditProfile()
     ProfileLink.ACCOUNT -> onOpenAccount()
     ProfileLink.MY_QUOTES -> onOpenMyQuotes()
     ProfileLink.ACTIVITY -> onOpenActivity()
     ProfileLink.APPEARANCE -> onOpenAppearance()
     ProfileLink.READER_SETTINGS -> onOpenReaderSettings()
+    // Each kind of notification is a channel of Android, which the user turns on and off in its settings.
+    ProfileLink.NOTIFICATIONS -> context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+    )
 }
 
 @Composable
@@ -282,6 +292,16 @@ private fun PersonalizationSection(preferences: AppPreferences, onOpen: (Profile
                 subtitle = "${reader.fontSize} sp · ${reader.font.label} · ${reader.theme.label}",
             ),
             onClick = { onOpen(ProfileLink.READER_SETTINGS) },
+        )
+
+        SettingsDivider()
+        SettingsRow(
+            label = SettingsLabel(
+                icon = Icons.Filled.Notifications,
+                title = "Notifications",
+                subtitle = "Réponses, réactions et nouveaux chapitres",
+            ),
+            onClick = { onOpen(ProfileLink.NOTIFICATIONS) },
         )
     }
 }

@@ -9,10 +9,12 @@ import androidx.security.crypto.MasterKey
 private const val FILE_NAME = "novelrealm_secure_prefs"
 private const val KEY_TOKEN = "jwt_token"
 private const val KEY_PSEUDO = "user_pseudo"
+private const val KEY_USER_ID = "user_id"
+private const val NO_USER_ID = -1L
 
 /**
- * The session token and the pseudo of the signed-in user, in preferences encrypted by a key of the Android Keystore,
- * so that the token is never readable on the disk.
+ * The session token, the pseudo and the id of the signed-in user, in preferences encrypted by a key of the Android
+ * Keystore, so that the token is never readable on the disk.
  */
 class TokenStore internal constructor(openStorage: () -> SharedPreferences) {
 
@@ -30,6 +32,13 @@ class TokenStore internal constructor(openStorage: () -> SharedPreferences) {
     fun getToken(): String? = storage.getString(KEY_TOKEN, null)
 
     fun getPseudo(): String? = storage.getString(KEY_PSEUDO, null)
+
+    fun saveUserId(userId: Long) {
+        storage.edit { putLong(KEY_USER_ID, userId) }
+    }
+
+    /** Null for a session opened by a version of the app that did not keep the id yet. */
+    fun getUserId(): Long? = storage.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
 
     fun hasToken(): Boolean = !getToken().isNullOrBlank()
 

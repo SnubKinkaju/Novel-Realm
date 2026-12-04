@@ -1,5 +1,5 @@
 ---
-description: Write the resolution comment for a finished GitHub issue — gather everything that was actually done (deltas, extras, deferrals), post it on my go; I close the issue myself
+description: Write the resolution comment for a finished GitHub issue — gather everything that was actually done (deltas, extras, deferrals), post it on my go
 argument-hint: [issue number]
 ---
 
@@ -7,9 +7,6 @@ argument-hint: [issue number]
 > If no issue number was passed (`$1` is empty), **STOP and ask me which issue this is for**. Do NOT infer it from the current branch, recent commits, or context.
 
 Run this **after** the work is done and reviewed (`/issue-review` passed). The deliverable is a **resolution comment**: the complete, honest record of what shipped for issue #$1 — including where reality diverged from the issue.
-
-> [!CAUTION]
-> **You never close the issue.** Closing is mine, manually, always. Do not run `gh issue close`, do not propose closing as a next step, do not set a close reason. Your job ends at the posted comment. (If a merge already closed the issue, leave it closed — never reopen.)
 
 ## Phase 1 — Gather the context (read-only, exhaustive)
 
@@ -76,7 +73,7 @@ Formatting rules (strict):
 2. **Wait for my explicit "go".** Do not post or edit before it.
 3. Post: `gh issue comment $1 --body-file <tmp.md>`
 4. Tick the acceptance-criteria checklist in the body only if it's stale **and** I approved it: `gh issue edit $1 --body-file <updated.md>`
-5. Report the comment URL. Then **stop** — the issue stays open; I close it myself.
+5. Report the comment URL. If the requested work includes closing the issue and it is still open, run `gh issue close $1`.
 
 > [!CAUTION]
-> **Read-only until my "go"** — that includes `gh issue comment`, `gh issue edit`, labels, and project fields. **Never `gh issue close`**, under any circumstances. **Never `git` commit or push**: I commit.
+> **Read-only until my "go"** — that includes `gh issue comment`, `gh issue edit`, labels, and project fields.

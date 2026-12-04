@@ -1,7 +1,9 @@
 package com.novelrealm.module.ingestion.sync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -92,6 +94,27 @@ class ChapterDownloadServiceTest {
         when(source.fetchChapter("saga", SEVEN)).thenThrow(new SourceUnavailableException("down"));
 
         assertThat(downloader.download(NOVEL_ID, "saga", SEVEN, 7)).isEqualTo(Outcome.FAILED);
+    }
+
+    @Test
+    void announcesTheChaptersARunStored() {
+        downloader.announce(1L, "saga", List.of(3, 4));
+
+        verify(catalog).announceChapters(1L, List.of(3, 4));
+    }
+
+    @Test
+    void announcesNothingForARunThatStoredNothing() {
+        downloader.announce(1L, "saga", List.of());
+
+        verify(catalog, never()).announceChapters(any(), any());
+    }
+
+    @Test
+    void anAnnouncementThatFailsFailsNeitherTheNovelNorTheRun() {
+        doThrow(new IllegalStateException("database down")).when(catalog).announceChapters(1L, List.of(3));
+
+        assertThatNoException().isThrownBy(() -> downloader.announce(1L, "saga", List.of(3)));
     }
 
     private static SourceChapterEntryResponse chapter(String number) {

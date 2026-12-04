@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The update prompt hands the APK of a new release to the installer of Android (app/update). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 13 and later ask the user before an app shows notifications (app/notify/permission). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".NovelRealmApp"
@@ -21,10 +23,12 @@
             The app is edge-to-edge and pads its input panels with the keyboard inset. Without adjustResize the system
             picks adjustPan, which slides the whole window up: the panel then adds the keyboard inset on top of that
             shift, and leaves a gap the height of the keyboard. adjustResize keeps the inset the only source of truth.
+            singleTop: the tap on a notification reaches the running activity in onNewIntent rather than stacking another.
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.NovelRealm">
@@ -34,6 +38,39 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Receives the push notifications of Firebase Cloud Messaging (app/notify). -->
+        <service
+            android:name=".app.notify.delivery.NovelRealmMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!--
+            Firebase is initialized by NovelRealmApp from the values of BuildConfig, without the google-services plugin:
+            the provider of Firebase would look for the resources of that plugin first, and find none.
+        -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+
+        <!--
+            WorkManager is initialized on demand by NovelRealmApp, a Configuration.Provider, with the factory that builds
+            the workers of the catch-up: the default initializer would build them by reflection, without what they need.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <!-- Shares the downloaded APK of an update with the installer, which cannot read the cache of the app. -->
         <provider

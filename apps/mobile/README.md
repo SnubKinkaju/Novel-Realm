@@ -9,8 +9,8 @@ The native Android client of Novel Realm, written in Kotlin with Jetpack Compose
 - Keep a library with a reading status per novel (plan to read, reading, paused, completed) and custom categories.
 - Read chapters with a configurable reader: four themes, three font families, size, line height, paragraph spacing, margins, justification, full screen and keep-screen-on. The progress and the scroll position are saved, and the history lists the chapters read.
 - Mark favourite chapters, save quotes from the text, and find them again from the profile.
-- Discuss: comments at the end of a chapter with replies, mentions, emoji reactions, votes and GIFs; comments and reactions on single paragraphs, inside the text.
-- Receive notifications of replies and mentions.
+- Discuss: comments at the end of a chapter with replies, mentions, emoji reactions, votes and GIFs; comments and reactions on single paragraphs, inside the text. What other readers post or react appears live while the chapter is open.
+- Receive the replies, mentions, reactions and new chapters in the inbox, and as push notifications on the phone, even with the app closed: one Android channel per kind, which the user turns off in the settings of Android.
 - Edit the profile (avatar, banner), change the password, delete the account, see other readers' public profiles, and choose the theme mode and the accent colour.
 
 [docs/DESIGN.md](../../docs/DESIGN.md) describes its visual identity.
@@ -24,7 +24,7 @@ The native Android client of Novel Realm, written in Kotlin with Jetpack Compose
 | Language | Kotlin 2.2, Jetpack Compose, Material 3 |
 | Build | Android Gradle Plugin 9.1 with its built-in Kotlin support, Gradle 9.3 through the wrapper |
 | SDK | `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0) |
-| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage) |
+| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage); Firebase Cloud Messaging (push notifications) and WorkManager (the catch-up of missed notifications, and polling on a phone without Google Play services) |
 | Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device |
 
 The exact versions live in `gradle/libs.versions.toml`.
@@ -40,6 +40,10 @@ mise app:logs       # follow the logs of the app (logcat)
 ```
 
 `mise app:run` starts the emulator itself when needed, or uses a phone plugged in over USB with debugging on. It runs `adb reverse tcp:8080 tcp:8080`, so that `localhost:8080` on the device is the API of the stack, and builds the app for `http://localhost:8080/`. `mise app:run --api <url>` builds it for another API.
+
+### Push notifications
+
+Firebase is initialized by hand from four values compiled into the app, without the google-services plugin nor its JSON file: the project id, the application id, the API key and the sender id of the Firebase project of Novel Realm, written as defaults in `app/build.gradle.kts`. They are public by nature, since every APK carries them. The keys `novelrealm.firebase.projectId`, `novelrealm.firebase.applicationId`, `novelrealm.firebase.apiKey` and `novelrealm.firebase.senderId` of `local.properties` override them; a build where one is blank has no push, and works otherwise. The server sends pushes only when it holds the credentials of the same Firebase project.
 
 ### The address of the API
 
@@ -64,7 +68,7 @@ The sources live in `app/src/main/java/com/novelrealm/mobile/`, in these layers.
 
 | Layer | Content |
 |---|---|
-| `app` | The shell: the root, the NavHosts, the tab bar and the bell. |
+| `app` | The shell: the root, the NavHosts, the tab bar and the bell; `app/notify`, the push notifications: the messaging service, the channels, the catch-up workers and the request of the permission. |
 | `feature/<name>` | One package per product capability: its screens, their ViewModels, states and actions, and the components only they use. |
 | `core/network` | `ApiResult` and `safeApiCall`, the authentication interceptor, the image URLs. |
 | `core/data/<subject>` | The repositories and the local stores, one package per API module (`account`, `activity`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `notification`), plus `session` (the encrypted token) and `preferences`. |

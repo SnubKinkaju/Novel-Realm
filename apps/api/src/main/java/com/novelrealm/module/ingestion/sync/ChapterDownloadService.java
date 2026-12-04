@@ -1,6 +1,7 @@
 package com.novelrealm.module.ingestion.sync;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.function.Consumer;
 
 import org.slf4j.Logger;
@@ -16,7 +17,10 @@ import com.novelrealm.module.ingestion.source.SourcePageResponse;
 import com.novelrealm.module.ingestion.source.SourcePort;
 import com.novelrealm.module.ingestion.source.SourceUnavailableException;
 
-/** The chapters of a novel at the source: listing them, and storing one in the catalogue. */
+/**
+ * The chapters of a novel at the source: listing them, storing one in the catalogue, and announcing those a run
+ * stored.
+ */
 @Service
 class ChapterDownloadService {
 
@@ -79,6 +83,22 @@ class ChapterDownloadService {
             log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());
 
             return Outcome.FAILED;
+        }
+    }
+
+    /**
+     * Has the catalogue tell the readers of a novel of the chapters a run stored. The chapters are stored whatever
+     * comes of it: a failure is logged, and fails neither the novel nor the run.
+     */
+    void announce(Long novelId, String slug, Collection<Integer> storedNumbers) {
+        if (storedNumbers.isEmpty()) {
+            return;
+        }
+
+        try {
+            catalog.announceChapters(novelId, storedNumbers);
+        } catch (RuntimeException ex) {
+            log.error("New chapters of '{}' not announced: {}", slug, ex.getMessage(), ex);
         }
     }
 

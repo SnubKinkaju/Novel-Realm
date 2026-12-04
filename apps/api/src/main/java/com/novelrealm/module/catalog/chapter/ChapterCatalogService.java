@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import java.util.stream.IntStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,9 +53,11 @@ public class ChapterCatalogService {
     private static final String HASH_ALGORITHM = "SHA-256";
 
     private final ChapterRepository chapterRepository;
+    private final ApplicationEventPublisher events;
 
-    ChapterCatalogService(ChapterRepository chapterRepository) {
+    ChapterCatalogService(ChapterRepository chapterRepository, ApplicationEventPublisher events) {
         this.chapterRepository = chapterRepository;
+        this.events = events;
     }
 
     /** @throws ChapterNotFoundException when the chapter does not exist */
@@ -136,6 +140,24 @@ public class ChapterCatalogService {
                     imported.novelId());
             return false;
         }
+    }
+
+    /**
+     * Tells the other modules, in one event, of the chapters a run of the ingestion stored for a novel. A novel that
+     * holds no chapter but these was imported for the first time, and nothing is told.
+     *
+     * @param chapterNumbers the numbers of the chapters the run stored
+     */
+    @Transactional
+    public void announceAdded(Long novelId, Collection<Integer> chapterNumbers) {
+        if (chapterNumbers.isEmpty() || chapterRepository.countByNovelId(novelId) <= chapterNumbers.size()) {
+            return;
+        }
+
+        int firstNumber = Collections.min(chapterNumbers);
+        chapterRepository.findIdByNovelIdAndChapterNumber(novelId, firstNumber)
+                .ifPresent(firstChapterId -> events.publishEvent(
+                        new ChaptersAddedEvent(novelId, firstChapterId, chapterNumbers.size())));
     }
 
     /** The blocks of a chapter, in order. */

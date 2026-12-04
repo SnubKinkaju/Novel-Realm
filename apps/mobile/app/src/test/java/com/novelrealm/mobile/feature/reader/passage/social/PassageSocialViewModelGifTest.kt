@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -55,5 +56,6 @@ class PassageSocialViewModelGifTest {
         gifRepository = GifRepository(
             FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(gifsAvailable) } },
         ),
+        chapterLiveRepository = chapterLiveRepository(),
     )
 }

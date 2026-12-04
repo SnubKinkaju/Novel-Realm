@@ -1,4 +1,7 @@
-/** The notification bell, fed by the events of the discussion. */
+/**
+ * The notification bell, fed by the events of the discussion and the new chapters of the catalogue, the devices of the
+ * users, and the push that rings them.
+ */
 @ApplicationModule(
     displayName = "Notification",
     allowedDependencies = {
@@ -6,7 +9,9 @@
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: chapter",
-        "platform.web"
+        "module.library :: entry",
+        "platform.web",
+        "platform.stream"
     })
 @NullMarked
 package com.novelrealm.module.notification;

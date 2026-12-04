@@ -60,6 +60,14 @@ describe('the route tree', () => {
     expect(router.state.location.pathname).toBe('/historique')
   })
 
+  it('opens the notifications of an account, and only of an account', async () => {
+    const member = await routerAt('/notifications', MEMBER)
+    const visitor = await routerAt('/notifications', null)
+
+    expect(member.router.state.location.pathname).toBe('/notifications')
+    expect(visitor.router.state.location.pathname).toBe('/login')
+  })
+
   it('guards again on each navigation inside the signed-in branch', async () => {
     const { client, router } = await routerAt('/historique', MEMBER)
 

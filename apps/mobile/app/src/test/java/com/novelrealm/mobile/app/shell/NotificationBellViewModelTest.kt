@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import com.novelrealm.client.model.UnreadCountResponse
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.notification.PushStore
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -17,7 +19,10 @@ class NotificationBellViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val notificationApi = FakeNotificationApi()
-    private val viewModel = NotificationBellViewModel(NotificationRepository(notificationApi))
+    private val pushStore = PushStore(InMemorySharedPreferences())
+
+    // Built once the rule set the main dispatcher: it starts to follow the pushes at once.
+    private val viewModel by lazy { NotificationBellViewModel(NotificationRepository(notificationApi), pushStore) }
 
     @Test
     fun refreshShowsTheUnreadCountOfTheServer() = runTest {
@@ -28,6 +33,16 @@ class NotificationBellViewModelTest {
             viewModel.onAction(NotificationBellAction.Refresh)
             assertEquals(4L, awaitItem().unreadCount)
         }
+    }
+
+    @Test
+    fun aPushThatArrivesAsksTheCountAgain() = runTest {
+        notificationApi.onUnreadCount = { UnreadCountResponse(2) }
+        assertEquals(0L, viewModel.uiState.value.unreadCount)
+
+        pushStore.recordSeq(51)
+
+        assertEquals(2L, viewModel.uiState.value.unreadCount)
     }
 
     @Test

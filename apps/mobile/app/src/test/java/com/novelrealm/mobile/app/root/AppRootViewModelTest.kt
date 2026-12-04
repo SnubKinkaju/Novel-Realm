@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.app.root
 
+import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.data.account.FakeAuthApi
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
+import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
@@ -16,6 +19,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +36,8 @@ class AppRootViewModelTest {
     private var logoutFailure: Exception? = null
     private val authApi = FakeAuthApi().apply { onLogout = { logoutFailure?.let { throw it } } }
     private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val markedRead = mutableListOf<Long>()
+    private val notificationApi = FakeNotificationApi().apply { onMarkRead = { markedRead += it } }
 
     @Test
     fun theRootFollowsTheSessionWhereverItEnds() = runTest {
@@ -74,8 +80,30 @@ class AppRootViewModelTest {
         assertFalse(session.sessionExpired.value)
     }
 
-    private fun newViewModel(preferences: PreferencesStore) =
-        AppRootViewModel(AuthRepository(authApi, session), session, preferences)
+    // A notification tapped while signed out waits for the sign-in, then opens and is read once there.
+    @Test
+    fun aTappedNotificationWaitsForTheNavigationThenIsRead() = runTest {
+        val viewModel = newViewModel(newPreferences(backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
+
+        viewModel.onAction(AppRootAction.OpenNotification(target))
+        assertEquals(target, viewModel.uiState.value.pendingTarget)
+        assertEquals(emptyList<Long>(), markedRead)
+
+        viewModel.onAction(AppRootAction.NotificationOpened(target))
+
+        assertNull(viewModel.uiState.value.pendingTarget)
+        assertEquals(listOf(30L), markedRead)
+    }
+
+    private fun newViewModel(preferences: PreferencesStore) = AppRootViewModel(
+        authRepository = AuthRepository(authApi, session),
+        sessionStore = session,
+        preferencesStore = preferences,
+        notificationRepository = NotificationRepository(notificationApi),
+    )
 
     private fun newPreferences(scope: CoroutineScope) =
         PreferencesStore(InMemorySharedPreferences(), scope) { ApiResult.Success(Unit) }

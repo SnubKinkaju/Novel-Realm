@@ -21,6 +21,7 @@ import com.novelrealm.client.api.NovelApi
 import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.api.ProfileApi
+import com.novelrealm.client.api.PushDeviceApi
 import com.novelrealm.client.api.QuoteApi
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
@@ -37,7 +38,12 @@ import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.library.CategoryRepository
 import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
+import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
+import com.novelrealm.mobile.core.data.notification.FirebasePushTokenSource
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
+import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
@@ -55,14 +61,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 private const val JSON_MEDIA_TYPE = "application/json"
 private const val UPDATES_FOLDER = "updates"
+
+/** Above the 25 s between two heartbeats of a live stream, so that only a dead connection times out. */
+private const val LIVE_READ_TIMEOUT_SECONDS = 60L
 
 /**
  * The object graph of the app, built lazily by hand: the HTTP client, the APIs, the repositories and the stores.
@@ -118,6 +129,14 @@ class AppContainer(context: Context) {
     // token never leaves for another host than the API.
     private val downloadClient: OkHttpClient by lazy { OkHttpClient.Builder().build() }
 
+    // The client of the API without its logging, which would buffer a stream whole, waiting for an end never coming.
+    private val liveClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .apply { interceptors().removeAll { it is HttpLoggingInterceptor } }
+            .readTimeout(LIVE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
@@ -151,8 +170,12 @@ class AppContainer(context: Context) {
     private val gifApi: GifApi by lazy { retrofit.create(GifApi::class.java) }
     private val myCommentsApi: MyCommentsApi by lazy { retrofit.create(MyCommentsApi::class.java) }
     private val releaseApi: ReleaseApi by lazy { retrofit.create(ReleaseApi::class.java) }
+    private val pushDeviceApi: PushDeviceApi by lazy { retrofit.create(PushDeviceApi::class.java) }
 
-    val authRepository: AuthRepository by lazy { AuthRepository(authApi, sessionStore) }
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(authApi, sessionStore, unregisterDevice = pushDeviceRepository::unregister)
+    }
+
     val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi) }
     val chapterRepository: ChapterRepository by lazy { ChapterRepository(chapterApi) }
     val commentRepository: CommentRepository by lazy {
@@ -172,6 +195,13 @@ class AppContainer(context: Context) {
     val gifRepository: GifRepository by lazy { GifRepository(gifApi) }
     val myCommentRepository: MyCommentRepository by lazy { MyCommentRepository(myCommentsApi) }
 
+    val chapterLiveRepository: ChapterLiveRepository by lazy {
+        ChapterLiveRepository(
+            liveApi = OkHttpChapterLiveApi(liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO),
+            scope = appScope,
+        )
+    }
+
     // The folder matches the cache-path of res/xml/update_files.xml, which the FileProvider shares with the installer.
     val releaseRepository: ReleaseRepository by lazy {
         ReleaseRepository(
@@ -184,6 +214,17 @@ class AppContainer(context: Context) {
     }
 
     val releaseStore: ReleaseStore by lazy { ReleaseStore(appContext) }
+
+    val pushStore: PushStore by lazy { PushStore(appContext) }
+
+    val pushDeviceRepository: PushDeviceRepository by lazy {
+        PushDeviceRepository(
+            pushDeviceApi = pushDeviceApi,
+            tokens = FirebasePushTokenSource(appContext),
+            store = pushStore,
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
 
     private fun loggingLevel(): HttpLoggingInterceptor.Level =
         if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE

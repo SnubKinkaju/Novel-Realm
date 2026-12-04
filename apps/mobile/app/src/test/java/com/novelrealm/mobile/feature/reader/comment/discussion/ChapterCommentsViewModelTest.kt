@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -205,6 +206,7 @@ class ChapterCommentsViewModelTest {
         gifRepository = GifRepository(
             FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(gifAvailable) } },
         ),
+        chapterLiveRepository = chapterLiveRepository(),
     )
 
     private fun <T> answer(result: () -> T): T {
