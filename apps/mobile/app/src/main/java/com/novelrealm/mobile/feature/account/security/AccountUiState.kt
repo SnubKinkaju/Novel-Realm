@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.security
 
 internal const val PASSWORD_MIN_LENGTH = 8
 
@@ -31,3 +31,15 @@ data class AccountUiState(
 
     val canChangePassword: Boolean get() = passwordForm.isComplete && !isChangingPassword
 }
+
+internal fun AccountUiState.withPasswordForm(form: PasswordForm): AccountUiState =
+    copy(passwordForm = form, passwordError = null, passwordChanged = false)
+
+internal fun AccountUiState.changingPassword(): AccountUiState =
+    copy(isChangingPassword = true, passwordError = null, passwordChanged = false)
+
+internal fun AccountUiState.passwordChanged(): AccountUiState =
+    copy(isChangingPassword = false, passwordChanged = true, passwordForm = PasswordForm())
+
+internal fun AccountUiState.passwordRefused(message: String): AccountUiState =
+    copy(isChangingPassword = false, passwordError = message)

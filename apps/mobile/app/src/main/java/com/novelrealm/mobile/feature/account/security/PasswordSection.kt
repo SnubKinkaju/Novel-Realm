@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.security
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.ui.banner.ErrorBanner
-import com.novelrealm.mobile.ui.banner.InfoBanner
-import com.novelrealm.mobile.ui.settings.SettingsSection
+import com.novelrealm.mobile.core.designsystem.banner.ErrorBanner
+import com.novelrealm.mobile.core.designsystem.banner.InfoBanner
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
 
 private val FIELD_SHAPE = RoundedCornerShape(14.dp)
 

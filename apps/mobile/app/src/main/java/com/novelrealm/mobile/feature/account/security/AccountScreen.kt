@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.security
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,13 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.banner.InfoBanner
-import com.novelrealm.mobile.ui.settings.IconTile
-import com.novelrealm.mobile.ui.settings.SettingsScaffold
-import com.novelrealm.mobile.ui.settings.SettingsSection
-import com.novelrealm.mobile.ui.settings.SettingsTopBar
+import com.novelrealm.mobile.core.designsystem.banner.InfoBanner
+import com.novelrealm.mobile.core.designsystem.settings.IconTile
+import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
+import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
+import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
+import com.novelrealm.mobile.feature.account.deletion.DangerZoneSection
+import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog
 
 /**
  * The security of the account: the change of the password, and the deletion of the account. The server has no reset by
@@ -39,22 +40,38 @@ import com.novelrealm.mobile.ui.settings.SettingsTopBar
  */
 @Composable
 fun AccountScreen(
-    onBack: () -> Unit,
-    onAccountDeletion: () -> Unit,
+    navigation: AccountNavigation,
     modifier: Modifier = Modifier,
-    viewModel: AccountViewModel = viewModel {
-        AccountViewModel(ServiceLocator.userRepository, ServiceLocator.sessionStore)
-    },
+    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    val currentOnAccountDeletion by rememberUpdatedState(onAccountDeletion)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnAccountDeleted by rememberUpdatedState(navigation.onAccountDeleted)
 
-    LaunchedEffect(state.accountDeleted) {
-        if (state.accountDeleted) currentOnAccountDeletion()
+    LaunchedEffect(uiState.accountDeleted) {
+        if (uiState.accountDeleted) currentOnAccountDeleted()
     }
 
-    SettingsScaffold(topBar = SettingsTopBar(title = "Sécurité", onBack = onBack), modifier = modifier) {
+    AccountContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == AccountAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun AccountContent(
+    uiState: AccountUiState,
+    onAction: (AccountAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    SettingsScaffold(
+        topBar = SettingsTopBar(title = "Sécurité", onBack = { onAction(AccountAction.Back) }),
+        modifier = modifier,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -62,16 +79,16 @@ fun AccountScreen(
         ) {
             Spacer(Modifier.height(8.dp))
 
-            if (state.isGoogleAccount) {
+            if (uiState.isGoogleAccount) {
                 InfoBanner(
                     "Ton compte utilise la connexion Google : le mot de passe se gère directement chez Google.",
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             } else {
                 PasswordSection(
-                    state = state,
-                    onFormChange = viewModel::editPasswordForm,
-                    onSubmit = viewModel::changePassword,
+                    state = uiState,
+                    onFormChange = { onAction(AccountAction.EditPasswordForm(it)) },
+                    onSubmit = { onAction(AccountAction.ChangePassword) },
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -79,9 +96,9 @@ fun AccountScreen(
             }
 
             Spacer(Modifier.height(28.dp))
-            DangerZone(
-                isDeleting = state.isDeleting,
-                error = state.deleteError,
+            DangerZoneSection(
+                isDeleting = uiState.isDeleting,
+                error = uiState.deleteError,
                 onDeleteRequest = { showDeleteDialog = true },
             )
 
@@ -92,11 +109,11 @@ fun AccountScreen(
 
     if (showDeleteDialog) {
         DeleteAccountDialog(
-            pseudo = state.pseudo,
-            isDeleting = state.isDeleting,
+            pseudo = uiState.pseudo,
+            isDeleting = uiState.isDeleting,
             onConfirm = {
                 showDeleteDialog = false
-                viewModel.deleteAccount()
+                onAction(AccountAction.DeleteAccount)
             },
             onDismiss = { showDeleteDialog = false },
         )

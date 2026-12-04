@@ -1,16 +1,14 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.security
 
-import com.novelrealm.mobile.data.local.SessionStore
-import com.novelrealm.mobile.data.local.TokenStorage
-import com.novelrealm.mobile.data.remote.api.account.FakeUserApi
-import com.novelrealm.mobile.data.remote.dto.account.ChangePasswordRequestDto
-import com.novelrealm.mobile.data.remote.dto.account.UserDto
-import com.novelrealm.mobile.data.repository.account.UserRepository
+import com.novelrealm.client.model.AuthProviderType
+import com.novelrealm.client.model.ChangePasswordRequest
+import com.novelrealm.mobile.core.data.account.FakeProfileApi
+import com.novelrealm.mobile.core.data.account.user
+import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import java.io.IOException
-import java.net.HttpURLConnection.HTTP_CONFLICT
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import kotlinx.coroutines.test.runTest
 import okhttp3.Protocol
 import okhttp3.Request
@@ -23,10 +21,13 @@ import org.junit.Rule
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.IOException
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 private const val CURRENT_PASSWORD = "ancien-secret"
 private const val NEW_PASSWORD = "nouveau-secret"
-private val ACCOUNT = UserDto(id = 1, pseudo = "Lia", email = "lia@example.org")
+private val ACCOUNT = user(id = 1, pseudo = "Lia", email = "lia@example.org")
 private val FILLED_FORM = PasswordForm(CURRENT_PASSWORD, NEW_PASSWORD, NEW_PASSWORD)
 
 class AccountViewModelTest {
@@ -37,29 +38,29 @@ class AccountViewModelTest {
     private var account = ACCOUNT
     private var passwordFailure: Exception? = null
     private var deletionFailure: Exception? = null
-    private var lastPasswordChange: ChangePasswordRequestDto? = null
+    private var lastPasswordChange: ChangePasswordRequest? = null
 
-    private val userApi = FakeUserApi().apply {
-        onGetMe = { account }
+    private val profileApi = FakeProfileApi().apply {
+        onMe = { account }
         onChangePassword = { body ->
             lastPasswordChange = body
             passwordFailure?.let { throw it }
         }
 
-        onDeleteAccount = { deletionFailure?.let { throw it } }
+        onDeleteMe = { deletionFailure?.let { throw it } }
     }
 
-    private val sessionStore = SessionStore(TokenStorage { InMemorySharedPreferences() }).apply {
+    private val sessionStore = SessionStore(TokenStore { InMemorySharedPreferences() }).apply {
         onAuthenticated(token = "jeton", pseudo = ACCOUNT.pseudo)
     }
 
-    private fun createViewModel() = AccountViewModel(UserRepository(userApi), sessionStore)
+    private fun createViewModel() = AccountViewModel(userRepository(profileApi = profileApi), sessionStore)
 
     @Test
     fun theScreenKnowsThePseudoToTypeAndWhetherTheAccountHasAPassword() = runTest {
-        account = ACCOUNT.copy(provider = "GOOGLE")
+        account = ACCOUNT.copy(provider = AuthProviderType.GOOGLE)
 
-        val state = createViewModel().state.value
+        val state = createViewModel().uiState.value
 
         assertEquals("Lia", state.pseudo)
         assertTrue(state.isGoogleAccount)
@@ -68,30 +69,31 @@ class AccountViewModelTest {
     @Test
     fun aSuccessfulChangeEmptiesTheFormAndTypingAgainClearsTheOutcome() = runTest {
         val viewModel = createViewModel()
-        viewModel.editPasswordForm(FILLED_FORM)
+        viewModel.onAction(AccountAction.EditPasswordForm(FILLED_FORM))
 
-        viewModel.changePassword()
+        viewModel.onAction(AccountAction.ChangePassword)
 
-        assertEquals(ChangePasswordRequestDto(CURRENT_PASSWORD, NEW_PASSWORD), lastPasswordChange)
-        assertTrue(viewModel.state.value.passwordChanged)
-        assertEquals(PasswordForm(), viewModel.state.value.passwordForm)
+        val expected = ChangePasswordRequest(currentPassword = CURRENT_PASSWORD, newPassword = NEW_PASSWORD)
+        assertEquals(expected, lastPasswordChange)
+        assertTrue(viewModel.uiState.value.passwordChanged)
+        assertEquals(PasswordForm(), viewModel.uiState.value.passwordForm)
 
-        viewModel.editPasswordForm(PasswordForm(currentPassword = "a"))
-        assertFalse(viewModel.state.value.passwordChanged)
+        viewModel.onAction(AccountAction.EditPasswordForm(PasswordForm(currentPassword = "a")))
+        assertFalse(viewModel.uiState.value.passwordChanged)
     }
 
     @Test
-    fun anUnauthorizedAnswerMeansAWrongCurrentPasswordAndKeepsTheForm() = runTest {
-        passwordFailure = httpError(HTTP_UNAUTHORIZED)
+    fun aForbiddenAnswerMeansAWrongCurrentPasswordAndKeepsTheForm() = runTest {
+        passwordFailure = httpError(HTTP_FORBIDDEN)
 
         val viewModel = createViewModel()
-        viewModel.editPasswordForm(FILLED_FORM)
+        viewModel.onAction(AccountAction.EditPasswordForm(FILLED_FORM))
 
-        viewModel.changePassword()
+        viewModel.onAction(AccountAction.ChangePassword)
 
-        assertEquals(WRONG_PASSWORD_MESSAGE, viewModel.state.value.passwordError)
-        assertEquals(FILLED_FORM, viewModel.state.value.passwordForm)
-        assertFalse(viewModel.state.value.isChangingPassword)
+        assertEquals(WRONG_PASSWORD_MESSAGE, viewModel.uiState.value.passwordError)
+        assertEquals(FILLED_FORM, viewModel.uiState.value.passwordForm)
+        assertFalse(viewModel.uiState.value.isChangingPassword)
     }
 
     @Test
@@ -99,13 +101,13 @@ class AccountViewModelTest {
         passwordFailure = httpError(HTTP_CONFLICT)
 
         val viewModel = createViewModel()
-        viewModel.editPasswordForm(FILLED_FORM)
+        viewModel.onAction(AccountAction.EditPasswordForm(FILLED_FORM))
 
-        viewModel.changePassword()
+        viewModel.onAction(AccountAction.ChangePassword)
 
         assertEquals(
             "Ce compte utilise la connexion Google : le mot de passe se gère chez Google.",
-            viewModel.state.value.passwordError,
+            viewModel.uiState.value.passwordError,
         )
     }
 
@@ -113,9 +115,9 @@ class AccountViewModelTest {
     fun deletingTheAccountEndsTheSession() = runTest {
         val viewModel = createViewModel()
 
-        viewModel.deleteAccount()
+        viewModel.onAction(AccountAction.DeleteAccount)
 
-        assertTrue(viewModel.state.value.accountDeleted)
+        assertTrue(viewModel.uiState.value.accountDeleted)
         assertFalse(sessionStore.isAuthenticated.value)
     }
 
@@ -125,12 +127,12 @@ class AccountViewModelTest {
 
         val viewModel = createViewModel()
 
-        viewModel.deleteAccount()
+        viewModel.onAction(AccountAction.DeleteAccount)
 
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.state.value.deleteError)
-        assertFalse(viewModel.state.value.accountDeleted)
+        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.deleteError)
+        assertFalse(viewModel.uiState.value.accountDeleted)
         assertTrue(sessionStore.isAuthenticated.value)
-        assertNull(viewModel.state.value.passwordError)
+        assertNull(viewModel.uiState.value.passwordError)
     }
 }
 

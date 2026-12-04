@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.security
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
