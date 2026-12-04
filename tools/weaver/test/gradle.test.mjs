@@ -46,7 +46,9 @@ function gradle(base, head, { path, args = ['--rule', 'mobile-compiles', '--miss
       writeFileSync(join(fixture.top, 'apps/mobile/local.properties'), `sdk.dir=${join(fixture.top, 'sdk')}\n`)
     }
 
-    const env = { ...fixture.env, PATH: path, JAVA_HOME: '' }
+    // The SDK of this machine stays out, as the JDK does: a CI runner sets ANDROID_HOME.
+    const { ANDROID_HOME: _home, ANDROID_SDK_ROOT: _root, ...inherited } = fixture.env
+    const env = { ...inherited, PATH: path, JAVA_HOME: '' }
 
     return runCheck({ ...fixture, env }, GRADLE, args, join(fixture.top, 'apps/mobile'))
   } finally {
