@@ -103,6 +103,10 @@ CREATE TABLE IF NOT EXISTS library_entry (
     PRIMARY KEY (user_id, novel_id)
 );
 
+-- Les lecteurs d'un roman, prévenus de ses nouveaux chapitres.
+CREATE INDEX IF NOT EXISTS idx_library_entry_novel
+    ON library_entry (novel_id);
+
 -- Étagères créées par l'utilisateur pour ranger sa bibliothèque.
 CREATE TABLE IF NOT EXISTS categories (
     id       BIGSERIAL PRIMARY KEY,
@@ -364,11 +368,17 @@ CREATE INDEX IF NOT EXISTS idx_comment_vote_source
 -- comment_id est sans FK (table polymorphe) ; actor/novel/chapter sont
 -- nullables ET en cascade : un compte ou un roman supprimé emporte ses
 -- notifications, qui n'auraient plus rien à ouvrir.
+-- seq ordonne les notifications et sert de curseur aux clients ; une
+-- notification groupée (les réactions à un commentaire) prend un nouveau
+-- seq quand elle grandit. Détail : db/migrations/2026-12-04_push_notifications.sql
+CREATE SEQUENCE IF NOT EXISTS notification_seq;
+
 CREATE TABLE IF NOT EXISTS notification (
     id            BIGSERIAL PRIMARY KEY,
+    seq           BIGINT NOT NULL DEFAULT nextval('notification_seq'),
     user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type          VARCHAR(30) NOT NULL
-                  CHECK (type IN ('COMMENT_REPLY', 'MENTION', 'NEW_CHAPTER')),
+                  CHECK (type IN ('COMMENT_REPLY', 'MENTION', 'NEW_CHAPTER', 'REACTION')),
     actor_id      BIGINT REFERENCES users(id)    ON DELETE CASCADE,
     novel_id      BIGINT REFERENCES novels(id)   ON DELETE CASCADE,
     chapter_id    BIGINT REFERENCES chapters(id) ON DELETE CASCADE,
@@ -378,13 +388,41 @@ CREATE TABLE IF NOT EXISTS notification (
     block_index   INT,                                     -- passages : index à l'événement
     excerpt       VARCHAR(200),
     is_read       BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at    TIMESTAMP NOT NULL
+    event_count   INT NOT NULL DEFAULT 1,                  -- réactions ou chapitres d'un groupe
+    created_at    TIMESTAMP NOT NULL,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER SEQUENCE notification_seq OWNED BY notification.seq;
 
 -- Le badge : COUNT des non-lues, à chaque retour de l'app au premier plan.
 CREATE INDEX IF NOT EXISTS idx_notification_user_read
     ON notification (user_id, is_read);
 
--- La liste : les miennes, les plus récentes d'abord.
-CREATE INDEX IF NOT EXISTS idx_notification_user_created
-    ON notification (user_id, created_at DESC);
+-- La liste et le curseur : les miennes, par seq.
+CREATE INDEX IF NOT EXISTS idx_notification_user_seq
+    ON notification (user_id, seq DESC);
+
+-- Le groupe non lu des réactions à un commentaire, que rejoint une nouvelle réaction.
+CREATE INDEX IF NOT EXISTS idx_notification_open_reaction
+    ON notification (user_id, comment_kind, comment_id)
+    WHERE type = 'REACTION' AND NOT is_read;
+
+-- Les appareils qu'on sonne par FCM. Un jeton est unique : l'enregistrer
+-- depuis un autre compte le réattribue. L'appareil dit s'il affiche les
+-- notifications et quels canaux sont actifs.
+CREATE TABLE IF NOT EXISTS push_device (
+    id                     BIGSERIAL PRIMARY KEY,
+    user_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token                  VARCHAR(512) NOT NULL UNIQUE,
+    notifications_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
+    social_enabled         BOOLEAN NOT NULL DEFAULT TRUE,   -- réponses et mentions
+    reactions_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
+    chapters_enabled       BOOLEAN NOT NULL DEFAULT TRUE,
+    app_version            VARCHAR(20),
+    created_at             TIMESTAMPTZ NOT NULL,
+    last_seen_at           TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_device_user
+    ON push_device (user_id);
