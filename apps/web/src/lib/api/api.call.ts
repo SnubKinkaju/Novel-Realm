@@ -57,7 +57,8 @@ interface RawOptions {
   body?: unknown
 }
 
-function fillPath(template: string, params: Record<string, string | number> | undefined): string {
+/** A path of the contract with its parameters in place, such as `/api/chapters/12` for `/api/chapters/{id}`. */
+export function fillPath(template: string, params: Record<string, string | number> | undefined): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(params?.[key])))
 }
 
