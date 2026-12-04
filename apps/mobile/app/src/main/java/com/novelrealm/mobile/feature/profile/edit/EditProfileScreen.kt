@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.profile
+package com.novelrealm.mobile.feature.profile.edit
 
 import android.content.ContentResolver
 import android.net.Uri
@@ -23,20 +23,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.repository.account.ImageKind
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.banner.ErrorBanner
-import com.novelrealm.mobile.ui.banner.InfoBanner
-import com.novelrealm.mobile.ui.settings.SettingsScaffold
-import com.novelrealm.mobile.ui.settings.SettingsTopBar
+import com.novelrealm.mobile.core.data.account.ImageKind
+import com.novelrealm.mobile.core.designsystem.banner.ErrorBanner
+import com.novelrealm.mobile.core.designsystem.banner.InfoBanner
+import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
+import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
+import com.novelrealm.mobile.feature.profile.overview.AccountPlaceholder
 
 private const val BIO_MIN_LINES = 4
 
@@ -44,65 +44,83 @@ private val FIELD_SHAPE = RoundedCornerShape(14.dp)
 private val IMAGE_FORMATS_NOTICE = "Formats acceptés : JPG, PNG ou WebP. " +
     "Photo ${ImageKind.AVATAR.maxMegabytes} Mo max, bannière ${ImageKind.BANNER.maxMegabytes} Mo max."
 
-/**
- * The edition of the profile. An image is sent as soon as it is picked, with no draft image to manage, while the pseudo
- * and the bio wait for the save button; the screen closes once they are saved.
- */
+/** The edition of the profile; the screen closes once the pseudo and the bio are saved. */
 @Composable
 fun EditProfileScreen(
-    onBack: () -> Unit,
+    navigation: EditProfileNavigation,
     modifier: Modifier = Modifier,
-    viewModel: ProfileViewModel = viewModel {
-        ProfileViewModel(ServiceLocator.userRepository, ServiceLocator.preferencesStore)
-    },
+    viewModel: EditProfileViewModel = viewModel(factory = EditProfileViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
-    val currentOnBack by rememberUpdatedState(onBack)
-    val resolver = LocalContext.current.contentResolver
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnBack by rememberUpdatedState(navigation.onBack)
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
-    LaunchedEffect(state.savedSuccessfully) {
-        if (state.savedSuccessfully) currentOnBack()
+    LaunchedEffect(Unit) { viewModel.onAction(EditProfileAction.Refresh) }
+    LaunchedEffect(uiState.savedSuccessfully) {
+        if (uiState.savedSuccessfully) currentOnBack()
     }
 
+    EditProfileContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == EditProfileAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun EditProfileContent(
+    uiState: EditProfileUiState,
+    onAction: (EditProfileAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val resolver = LocalContext.current.contentResolver
     // The system photo picker needs no permission: the user chooses the image themselves.
     val imagePickers = ImageKind.entries.associateWith { kind ->
         rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-            uri?.let {
-                val image = readImage(resolver, it)
-                viewModel.uploadImage(kind, image.bytes, image.mimeType)
-            }
+            uri?.let { onAction(EditProfileAction.UploadImage(kind, readImage(resolver, it))) }
         }
     }
 
-    SettingsScaffold(topBar = SettingsTopBar(title = "Modifier le profil", onBack = onBack), modifier = modifier) {
-        AccountContent(state = state, onRetry = viewModel::refresh) { user ->
+    SettingsScaffold(
+        topBar = SettingsTopBar(title = "Modifier le profil", onBack = { onAction(EditProfileAction.Back) }),
+        modifier = modifier,
+    ) {
+        val user = uiState.user
+
+        if (user == null) {
+            AccountPlaceholder(error = uiState.error, onRetry = { onAction(EditProfileAction.Refresh) })
+        } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
             ) {
-                ProfileImageEditor(
+                ProfileImageHeader(
                     user = user,
-                    uploading = state.uploading,
+                    uploading = uiState.uploading,
                     onPick = { kind ->
                         imagePickers.getValue(kind).launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                     },
-                    onRemove = viewModel::deleteImage,
+                    onRemove = { onAction(EditProfileAction.DeleteImage(it)) },
                 )
 
-                ProfileForm(state = state, onDraftChange = viewModel::editDraft, onSave = viewModel::saveProfile)
+                ProfileForm(
+                    uiState = uiState,
+                    onDraftChange = { onAction(EditProfileAction.EditDraft(it)) },
+                    onSave = { onAction(EditProfileAction.Save) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ProfileForm(state: ProfileUiState, onDraftChange: (ProfileDraft) -> Unit, onSave: () -> Unit) {
-    val draft = state.draft
+private fun ProfileForm(uiState: EditProfileUiState, onDraftChange: (ProfileDraft) -> Unit, onSave: () -> Unit) {
+    val draft = uiState.draft
 
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-        state.error?.let {
+        uiState.error?.let {
             ErrorBanner(it)
             Spacer(Modifier.height(16.dp))
         }
@@ -144,7 +162,7 @@ private fun ProfileForm(state: ProfileUiState, onDraftChange: (ProfileDraft) -> 
         )
 
         Spacer(Modifier.height(24.dp))
-        SaveButton(isSaving = state.isSaving, enabled = state.canSave, onClick = onSave)
+        SaveButton(isSaving = uiState.isSaving, enabled = uiState.canSave, onClick = onSave)
         Spacer(Modifier.height(12.dp))
         InfoBanner(IMAGE_FORMATS_NOTICE)
         Spacer(Modifier.height(32.dp))
@@ -174,11 +192,9 @@ private fun SaveButton(isSaving: Boolean, enabled: Boolean, onClick: () -> Unit)
     }
 }
 
-private class PickedImage(val bytes: ByteArray, val mimeType: String?)
-
 /**
  * Profile images stay small, the server capping them at a few megabytes, so they are read whole into memory. An
- * unreadable image is passed on empty: the ViewModel rejects it with the message the user sees.
+ * unreadable image is passed on empty.
  */
 private fun readImage(resolver: ContentResolver, uri: Uri): PickedImage {
     val bytes = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()

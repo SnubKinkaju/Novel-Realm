@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.profile
+package com.novelrealm.mobile.feature.profile.edit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,11 +30,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.account.UserDto
-import com.novelrealm.mobile.data.repository.account.ImageKind
-import com.novelrealm.mobile.ui.profilecard.AvatarFrame
-import com.novelrealm.mobile.ui.profilecard.AvatarPicture
-import com.novelrealm.mobile.ui.profilecard.BannerPicture
+import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.core.data.account.ImageKind
+import com.novelrealm.mobile.core.ui.profilecard.AvatarFrame
+import com.novelrealm.mobile.core.ui.profilecard.AvatarPicture
+import com.novelrealm.mobile.core.ui.profilecard.BannerPicture
 
 private const val VEIL_ALPHA = 0.28f
 private const val HINT_ALPHA = 0.9f
@@ -47,8 +47,8 @@ private val REMOVE_PHOTO_OFFSET = (-44).dp
 private val NO_REMOVE_BUTTON_GAP = 12.dp
 
 @Composable
-internal fun ProfileImageEditor(
-    user: UserDto,
+internal fun ProfileImageHeader(
+    user: UserResponse,
     uploading: ImageKind?,
     onPick: (ImageKind) -> Unit,
     onRemove: (ImageKind) -> Unit,
@@ -122,7 +122,7 @@ private fun BannerEditor(bannerUrl: String?, isUploading: Boolean, onPick: () ->
 }
 
 @Composable
-private fun AvatarEditor(user: UserDto, isUploading: Boolean, onPick: () -> Unit) {
+private fun AvatarEditor(user: UserResponse, isUploading: Boolean, onPick: () -> Unit) {
     Box(modifier = Modifier.offset(y = AVATAR_OVERLAP)) {
         AvatarFrame(size = AVATAR_SIZE) {
             Box(
