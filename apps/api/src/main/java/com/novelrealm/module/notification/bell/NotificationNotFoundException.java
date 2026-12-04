@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 /**
  * A notification that does not exist or belongs to another user: both answer the same 404, so that the existence of

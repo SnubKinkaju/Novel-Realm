@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import java.util.Collection;
 import java.util.List;
@@ -18,7 +18,7 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.notification.NotificationRepository.ChapterTitleProjection;
+import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
 
 /** The bell of the signed-in user: its pages, its badge, and marking it read. */
 @Service

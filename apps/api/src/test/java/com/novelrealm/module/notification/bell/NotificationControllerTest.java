@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doThrow;

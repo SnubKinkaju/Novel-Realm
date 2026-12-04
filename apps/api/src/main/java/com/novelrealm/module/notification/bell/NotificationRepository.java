@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import java.util.Collection;
 import java.util.List;

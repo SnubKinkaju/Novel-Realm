@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import java.time.Instant;
 import jakarta.persistence.Column;

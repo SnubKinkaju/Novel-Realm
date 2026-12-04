@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,7 +31,7 @@ import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
-import com.novelrealm.module.notification.NotificationRepository.ChapterTitleProjection;
+import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {

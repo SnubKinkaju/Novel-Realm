@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;

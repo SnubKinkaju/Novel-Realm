@@ -1,4 +1,4 @@
-package com.novelrealm.module.notification;
+package com.novelrealm.module.notification.bell;
 
 public enum NotificationType {
     /** Someone replied to a thread of the recipient. */
