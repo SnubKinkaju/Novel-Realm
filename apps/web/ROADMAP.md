@@ -1,201 +1,159 @@
-# 🗺️ Roadmap fonctionnelle — Novel Realm (front)
+# Roadmap of the web site
 
-> Inventaire **exhaustif** des fonctionnalités qui manquent pour arriver à une application
-> de lecture de web-novels vraiment **complète** (type Royal Road / ScribbleHub /
-> LightNovelWorld / WebNovel).
->
-> Ce document est une **liste d'idées priorisées**, pas un engagement. On coche au fur
-> et à mesure. Chaque item indique sa priorité et, si besoin, ce qu'il faut côté back.
+The features the web site of Novel Realm could still gain to become a complete reader of web novels, in the manner of Royal Road, ScribbleHub or WebNovel. This is a list of prioritised ideas, not a commitment: an item is ticked off by moving it to [In place](#in-place) when it ships.
 
-## Légende
+Each item carries a priority, and two marks where they apply:
 
-| Tag | Sens |
-|-----|------|
-| 🔴 **Cœur** | Indispensable pour se dire « complet » |
-| 🟡 **Confort** | Améliore nettement l'expérience |
-| 🟢 **Ambition** | Différenciant / plateforme aboutie |
-| ⚙️ | Nécessite (ou dépend de) du travail **back** |
-| 📌 | Déjà suivi par une **issue** GitHub |
+| Mark | Meaning |
+|---|---|
+| Core | Needed to call the site complete. |
+| Comfort | Clearly improves the experience. |
+| Ambition | Sets the site apart, or makes it a platform. |
+| API | Needs work in the API first, or depends on it. |
+| Issue | Already tracked by a GitHub issue. |
 
----
+## In place
 
-## ✅ Déjà en place (rappel)
+What the site already does, so that the rest of the list reads as what is missing:
 
-Pour que la liste « manquant » ait du sens, voici ce qui **existe déjà** :
+- **Accounts.** Sign-up, sign-in with an email and a password or with Google, sign-out, the session cookie renewed by the API, pages guarded by the session.
+- **Catalogue.** A home page with featured novels, a "continue reading" shelf and shelves by genre; an explorer with search, genre and status filters, sorts and infinite scrolling; the detail of a novel with its rating, its chapters marked as read, and a "continue reading" button.
+- **Reviews.** A rating and a text per reader on each novel, the average and the distribution of the ratings.
+- **Library.** Following a novel, a reading status per novel with a filter by status, custom categories, a grid or a list view.
+- **Reader.** The chapter text, previous and next chapter, a progress rail, marking a chapter as read, the scroll position saved and restored, favourite chapters, and the reading settings: four themes, typography and layout, stored with the account.
+- **History.** The chapters read, paged, sorted by date or by novel, filtered by novel, with a purge.
+- **Profile.** Avatar, banner, pseudo and bio, reading statistics, the theme and the accent colour, password change and account deletion.
+- **Administration.** The admin page of the ingestion: import a novel from its source and follow the imports live.
+- **Foundations.** The generated types of the API contract, TanStack Query for every request, unit tests with Vitest, end-to-end tests with Playwright, an error page for the routes.
 
-- **Auth** : inscription, connexion, déconnexion, Google OAuth, sessions par cookie, routes protégées.
-- **Catalogue** (`/`) : recherche titre/auteur, filtre par genre + statut, tri (récents / titre / popularité).
-- **Détail roman** (`/novels/:id`) : couverture, statut, auteur, résumé, liste des chapitres avec ✓ lus, bouton « Continuer la lecture ».
-- **Lecteur** (`/novels/:id/chapters/:id`) : contenu, navigation préc./suivant, « marquer comme lu », **reprise** (sauvegarde + restauration de la position de défilement).
-- **Bibliothèque** (`/novels`) : suivre un roman, **étagères/catégories** (créer, renommer, supprimer, ranger un roman via le menu « + »).
-- **Progression** : chapitres lus, position de reprise (%), badge « chapitres restants ».
-- **Historique** (`/historique`) : liste paginée, tri date/roman, filtre par roman, reprise, purge totale / par roman.
-- **Profil** (`/profil`) : infos de compte en lecture seule.
+## 1. Reading and the reader
 
----
+The heart of the product, where readers stay or leave.
 
-## 1. 📖 Lecture & lecteur
+- Core: a quick table of contents from the reader, with a jump to any chapter and a search among chapters.
+- Core: keyboard navigation in the reader (arrows for the previous and next chapter, `j` and `k` to scroll).
+- Comfort: the estimated reading time of a chapter, remaining and total.
+- Comfort: an immersive mode that hides the navigation bar while scrolling.
+- Comfort: endless scrolling across chapters, loading the next one at the bottom of the page.
+- Comfort: a paged mode, like an e-reader, beside scrolling.
+- Comfort: named bookmarks inside a chapter. API.
+- Ambition: personal highlights and notes on passages. API.
+- Ambition: text to speech, to listen to a chapter.
+- Ambition: automatic scrolling at an adjustable speed.
+- Ambition: illustrations inside the text, which depends on the format of the content. API, Issue #16.
 
-Le cœur du produit. C'est là que se joue la rétention.
+## 2. Discovery and the catalogue
 
-- 🔴 **Préférences de lecture** : taille de police, interligne, largeur de colonne, choix de police (serif / sans / dyslexie). Persistées côté user. ⚙️
-- 🔴 **Thèmes de lecture** : clair / sombre / sépia + réglage de luminosité.
-- 🔴 **Table des matières rapide** depuis le lecteur (dropdown/panneau) + **saut à un chapitre** (recherche de chapitre).
-- 🔴 **Navigation clavier** dans le lecteur (`←` / `→` chapitre, `j`/`k` défilement).
-- 🟡 **Barre de progression de lecture** en haut du chapitre (%) + **temps de lecture estimé** (restant / total).
-- 🟡 **Mode immersif / plein écran** : masquer la navbar au scroll, UI minimale.
-- 🟡 **Défilement infini inter-chapitres** : charger automatiquement le chapitre suivant en bas de page.
-- 🟡 **Mode pagination** (pages « façon liseuse ») en alternative au scroll.
-- 🟡 **Marque-pages** dans un chapitre (position nommée, retrouvée plus tard). ⚙️
-- 🟢 **Surlignage & notes** personnelles sur des passages. ⚙️
-- 🟢 **Synthèse vocale (TTS)** : écouter le chapitre.
-- 🟢 **Auto-scroll** à vitesse réglable.
-- 🟢 **Illustrations inline** (images dans le contenu) — dépend du format de contenu. ⚙️ 📌 (#16)
+- Core: a richer detail page: number of readers, date of the last update, tags. API.
+- Core: a "latest chapters of the novels I follow" shelf on the home page. API, Issue #14.
+- Comfort: advanced search: several genres (all or any), excluded genres, filters on chapter count, length, year and minimum rating.
+- Comfort: search that ignores accents (`unaccent`), postponed in the API. API.
+- Comfort: more sorts: best rated, trending, recently updated, chapter count. API.
+- Comfort: similar novels on the detail page, and recommendations from what the reader read. API.
+- Comfort: an author page with all their novels, and landing pages per genre or tag.
+- Comfort: completion in the search bar, and recent searches.
+- Ambition: rankings of the week and the month. API.
+- Ambition: editorial collections and themed selections. API.
+- Ambition: tags beside the genres, to search and filter by. API, related to issue #16.
 
----
+## 3. The library
 
-## 2. 🧭 Découverte & catalogue
+- Core: sorting the library by last update, progress or title.
+- Comfort: search inside the library.
+- Comfort: a "new chapters" badge per novel since the last visit. API.
+- Comfort: pinned novels at the top of the library.
+- Ambition: reordering the shelves by drag and drop, with a custom order. API.
+- Ambition: import and export of the library as JSON or CSV. API.
 
-- 🔴 **Pagination du catalogue** : aujourd'hui le front demande `size=60` en dur. Brancher la vraie pagination (ou infinite scroll) sur `PageResponse`.
-- 🔴 **Page de détail enrichie** : note moyenne, nombre de lecteurs, nombre de chapitres, date de dernière mise à jour, tags. ⚙️
-- 🔴 **Accueil éditorialisé** : carrousels « Reprendre la lecture », « Derniers chapitres des romans suivis », « Populaires », « Nouveautés ». ⚙️ 📌 (#14)
-- 🟡 **Recherche avancée** : multi-genres (ET/OU), **exclure** des genres, filtre par nombre de chapitres / longueur / année / note minimale.
-- 🟡 **Recherche insensible aux accents** (`unaccent`) — repérée comme reportée côté back. ⚙️
-- 🟡 **Tris supplémentaires** : mieux notés, tendance (trending), mis à jour récemment, nombre de chapitres. ⚙️
-- 🟡 **Romans similaires** sur la page détail + **recommandations** « parce que vous avez lu X ». ⚙️
-- 🟡 **Page auteur** (tous les romans d'un auteur) et **pages genre / tag** (landing dédiée).
-- 🟡 **Auto-complétion** dans la barre de recherche + **recherches récentes**.
-- 🟢 **Classements / leaderboards** (top semaine / mois). ⚙️
-- 🟢 **Collections éditoriales** (« à la une », sélections thématiques). ⚙️
-- 🟢 **Système de tags** en plus des genres (rechercher, filtrer). ⚙️ 📌 (#16 apparenté)
+## 4. Notifications and new chapters
 
----
+The Android app already has the notification bell of replies and mentions; the site has none yet.
 
-## 3. 📚 Bibliothèque & organisation
+- Core: the notification bell and its list, as in the app. API exists.
+- Core: notifications of new chapters for the novels followed. API.
+- Comfort: a "new" badge on the cards of followed novels. API.
+- Comfort: notification preferences, global and per novel. API.
+- Comfort: emails of new chapters and a weekly summary, the API already sending mail. API.
+- Ambition: browser push notifications, as a PWA. API.
+- Ambition: an activity feed of the novels followed.
 
-- 🔴 **Statuts de lecture dans l'UI** : « en cours / terminé / en pause / abandonné / à lire ». Le back (`LibraryEntry.ReadingStatus`) existe déjà, mais le sélecteur a été retiré → **le réintroduire proprement** (par carte + filtre par statut).
-- 🔴 **Tri & filtre de la bibliothèque** : par statut, dernière mise à jour, progression, alphabétique.
-- 🟡 **Recherche dans sa bibliothèque**.
-- 🟡 **Vue liste ↔ grille** (basculable).
-- 🟡 **Badge « nouveaux chapitres »** depuis la dernière visite, par roman. ⚙️
-- 🟡 **Favoris / épinglés** (mise en avant en haut).
-- 🟢 **Réorganisation drag & drop** dans les étagères (+ ordre personnalisé). ⚙️
-- 🟢 **Import / export** de la bibliothèque (JSON / CSV). ⚙️
+## 5. Community
 
----
+The Android app already has chapter comments with replies, mentions, reactions, votes and GIFs, comments on single paragraphs, quotes and public profiles; the site has none of them yet.
 
-## 4. 🔔 Notifications & suivi des sorties
+- Core: chapter comments, as in the app. API exists.
+- Comfort: comments and reactions on paragraphs, as in the app. API exists.
+- Comfort: public profiles of other readers, and the "my comments" page, as in the app. API exists.
+- Comfort: spoiler tags in comments and reviews.
+- Comfort: reporting a comment or a review, into a moderation queue. API.
+- Ambition: following other readers. API.
+- Ambition: public reading lists to share. API.
+- Ambition: sharing a novel, with an OpenGraph card. API.
+- Ambition: a forum per novel. API.
 
-- 🔴 **Notifications de nouveaux chapitres** pour les romans suivis (cloche in-app + centre de notifications). ⚙️
-- 🟡 **Badge « nouveau »** sur les cartes des romans suivis. ⚙️
-- 🟡 **Préférences de notification** globales et par roman. ⚙️
-- 🟡 **Emails** : nouveau chapitre, résumé hebdo (le back a déjà un `EmailService`). ⚙️
-- 🟢 **Web Push** (notifications navigateur, PWA). ⚙️
-- 🟢 **Flux d'activité** (« feed ») des romans suivis.
+## 6. Account and profile
 
----
+- Core: forgotten password and reset by email. API.
+- Core: email verification at sign-up. API.
+- Comfort: export of the account's data. API.
+- Comfort: active sessions, to see and revoke them. API.
+- Ambition: gamification: badges, levels, reading goals.
+- Ambition: two-factor authentication. API.
 
-## 5. 💬 Social & communauté
+## 7. Writing and publishing
 
-- 🔴 **Notes & avis (reviews)** sur les romans : étoiles + texte, note moyenne agrégée. ⚙️
-- 🔴 **Commentaires par chapitre**. ⚙️
-- 🟡 **Votes / likes** sur romans, chapitres, commentaires. ⚙️
-- 🟡 **Balises spoiler** dans les commentaires/avis.
-- 🟡 **Signalement de contenu** (commentaire, avis) → file de modération. ⚙️
-- 🟢 **Commentaires inline par paragraphe** (façon Wattpad). ⚙️
-- 🟢 **Profils publics** + **suivre d'autres lecteurs**. ⚙️
-- 🟢 **Listes de lecture publiques** partageables. ⚙️
-- 🟢 **Partage** (lien, réseaux sociaux, carte OpenGraph par roman).
-- 🟢 **Forums / discussions** par roman. ⚙️
+Only if the project aims at a platform for authors.
 
----
+- Ambition: an author space: publish a novel, a chapter editor. API.
+- Ambition: drafts and scheduled publication. API.
+- Ambition: an author dashboard: views, readers, followers. API.
+- Ambition: monetisation: premium chapters, tips, subscriptions. API.
 
-## 6. 👤 Compte & profil
+## 8. Administration and moderation
 
-- 🔴 **Édition du profil** : pseudo, bio, **avatar** (upload). ⚙️
-- 🔴 **Changer le mot de passe**. ⚙️
-- 🔴 **Mot de passe oublié / réinitialisation** (par email). ⚙️
-- 🔴 **Vérification de l'email** à l'inscription. ⚙️
-- 🟡 **Préférences persistées** (thème, langue, réglages de lecture) synchronisées entre appareils. ⚙️
-- 🟡 **Suppression de compte** + **export des données** (RGPD). ⚙️
-- 🟡 **Sessions actives** : voir / révoquer les connexions. ⚙️
-- 🟢 **Statistiques de lecture** : chapitres lus, temps passé, séries (streaks), rythme. ⚙️ *(hors scope #15, mais logique suite de l'historique)*
-- 🟢 **Gamification** : badges, niveaux, objectifs de lecture.
-- 🟢 **Double authentification (2FA)**. ⚙️
+- Comfort: roles and permissions (admin, moderator, reader). API.
+- Comfort: a back office to manage novels, genres, tags and users. API.
+- Ambition: a moderation queue for comments, reviews and reports. API.
+- Ambition: a dashboard of usage: readers, popular novels. API.
 
----
+## 9. Content and data model
 
-## 7. ✍️ Création & publication *(si on vise une plateforme d'auteurs)*
+Foundations that unlock several features above.
 
-- 🟢 **Espace auteur** : publier un roman, éditeur de chapitres (markdown/riche). ⚙️
-- 🟢 **Brouillons + programmation** de publication. ⚙️
-- 🟢 **Tableau de bord auteur** : vues, lecteurs, abonnés, revenus. ⚙️
-- 🟢 **Monétisation** : chapitres premium, pourboires, abonnements. ⚙️
+- Core: volumes, to group chapters. API, Issue #16.
+- Core: rich content: Markdown or HTML, author notes, images. API, Issue #16.
+- Comfort: tags and source metadata (original language, year, translator, source address). API, partly issue #17.
+- Comfort: audit columns (`created_by`, `updated_at`). API, Issue #17.
+- Ambition: locked or premium chapters.
 
----
+## 10. Quality, accessibility and languages
 
-## 8. 🛠️ Administration & modération
+- Core: global feedback of actions, with toasts for success and failure, where most errors are shown inline today.
+- Core: a dedicated not-found page, where an unknown address now redirects to the home page.
+- Core: accessibility everywhere: visible focus, ARIA on menus and dialogs, full keyboard navigation, contrast.
+- Comfort: an English interface beside the French one, with a language selector.
+- Comfort: consistent loading states, skeletons everywhere and no layout shift.
+- Ambition: a PWA that installs and reads the chapters of followed novels offline. API.
+- Ambition: search engine optimisation of the public pages: meta tags, OpenGraph, perhaps server rendering.
 
-- 🟡 **Rôles & permissions** (admin / modérateur / lecteur). ⚙️
-- 🟡 **Back-office admin** : gérer romans, genres, tags, utilisateurs. ⚙️
-- 🟡 **Déclencher / suivre l'ingestion** depuis l'UI (scraping LightNovelWorld). ⚙️
-- 🟢 **File de modération** (commentaires, avis, signalements). ⚙️
-- 🟢 **Analytics** : tableau de bord d'usage (lecteurs, romans populaires). ⚙️
+## 11. Technical foundations
 
----
+Not features for the reader, but what makes the rest simpler and sturdier.
 
-## 9. 🧱 Contenu & modèle de données ⚙️ 📌
+- Comfort: optimistic updates for the library, the progress and "mark as read", for an instant interface.
+- Comfort: a reusable confirmation dialog, generalising the one that purges the history.
+- Comfort: legal pages in the footer: legal notice, privacy, terms of use.
+- Ambition: Storybook for the shared components and the primitives of `src/components/`.
+- Ambition: finer handling of network errors: retries, an offline mode, a "connection lost" banner.
 
-Fondations qui débloquent plusieurs features ci-dessus.
+## Suggested next steps
 
-- 🔴 **Tomes / volumes** : regrouper les chapitres en volumes. 📌 (#16)
-- 🔴 **Contenu riche & format** : markdown/HTML, notes d'auteur, images. 📌 (#16)
-- 🟡 **Tags**, **métadonnées source** (langue d'origine, année, traducteur, URL source). 📌 (#17 en partie)
-- 🟡 **Fondations données** : migrations Flyway, colonnes d'audit (`created_by`, `updated_at`…). 📌 (#17)
-- 🟢 **Chapitres verrouillés / premium** (accès conditionnel).
+A pragmatic order for the most visible gain:
 
----
-
-## 10. ♿ Qualité, accessibilité & i18n
-
-- 🔴 **Feedback des actions** : système de **toasts** global (succès/erreur) — aujourd'hui les erreurs sont surtout inline.
-- 🔴 **Page 404 dédiée** (aujourd'hui toute route inconnue redirige vers l'accueil) + **error boundary** (page d'erreur propre).
-- 🔴 **Accessibilité (a11y)** : focus visibles partout, ARIA sur menus/modales, navigation clavier complète, contrastes.
-- 🟡 **Internationalisation (i18n)** : FR/EN, sélecteur de langue (l'app est 100 % FR en dur aujourd'hui).
-- 🟡 **Toggle de thème** clair/sombre côté utilisateur (le design gère le sombre, mais pas de bascule exposée).
-- 🟡 **États de chargement cohérents** : skeletons partout (déjà partiellement fait), pas de « saut » de layout.
-- 🟢 **PWA / hors-ligne** : installable, service worker, **lecture des chapitres suivis en offline**. ⚙️
-- 🟢 **SEO** des pages publiques (landing, pages roman) : meta/OpenGraph, éventuel SSR.
-
----
-
-## 11. ⚡ Fondations techniques front (DX / robustesse)
-
-Pas des « features utilisateur », mais ce qui rend tout le reste plus simple et fiable.
-
-- 🔴 **Cache & data-fetching** : adopter **TanStack Query** (cache, revalidation, retry, invalidation, `isLoading`/`isError`). Aujourd'hui chaque hook refait un `fetch` manuel avec `useEffect` + drapeau `active`.
-- 🟡 **Mises à jour optimistes** (biblio, progression, « marquer lu ») pour une UI instantanée.
-- 🟡 **Composant de confirmation réutilisable** (généraliser la modale de purge de l'historique).
-- 🟡 **Footer** + pages légales (mentions, confidentialité, CGU).
-- 🟢 **Tests** : unitaires (Vitest) sur les hooks/services + **e2e** (Playwright) sur les parcours clés.
-- 🟢 **Storybook** pour le design system (`components/ui`).
-- 🟢 **Gestion fine des erreurs réseau** : retry, mode hors-ligne, bannière « connexion perdue ».
-
----
-
-## 🎯 Prochaines étapes recommandées (proposition d'ordre)
-
-Un chemin pragmatique pour maximiser l'effet « produit complet » :
-
-1. **Accueil éditorialisé** (reprise + derniers chapitres suivis) — 📌 #14, déjà cadré côté back.
-2. **Statuts de lecture dans la bibliothèque** (réactiver le back existant) + **tri/filtre biblio**.
-3. **Préférences de lecture** (police, taille, thème, largeur) + **table des matières** dans le lecteur.
-4. **Toasts + page 404 + error boundary** (petits, gros impact perçu).
-5. **Notes/avis + commentaires par chapitre** (première brique sociale). ⚙️
-6. **Notifications de nouveaux chapitres** pour les romans suivis. ⚙️
-7. **Édition du profil + avatar + mot de passe oublié**. ⚙️
-8. **Tomes/volumes & contenu riche** (débloque le lecteur avancé). 📌 #16
-9. **TanStack Query** en refactor transverse quand le nombre d'écrans grossit.
-
-> 💡 Les items marqués ⚙️ demandent d'abord (ou en parallèle) un endpoint côté back.
-> Les items 📌 sont déjà tracés sur le board GitHub (#14, #16, #17).
+1. The chapter comments and the notification bell of the app, whose API already exists.
+2. A table of contents and keyboard navigation in the reader.
+3. Toasts and a not-found page: small, with a large perceived effect.
+4. Sorting and search in the library.
+5. Notifications of new chapters for the novels followed. API.
+6. Forgotten password and email verification. API.
+7. Volumes and rich content, which unlock the advanced reader. API, Issue #16.
