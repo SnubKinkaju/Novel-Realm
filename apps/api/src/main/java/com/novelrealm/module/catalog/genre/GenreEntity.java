@@ -1,4 +1,4 @@
-package com.novelrealm.model;
+package com.novelrealm.module.catalog.genre;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "genres")
-public class Genre {
+public class GenreEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -17,10 +17,10 @@ public class Genre {
     @Column(nullable = false, unique = true)
     private String name;
 
-    protected Genre() {
+    protected GenreEntity() {
     }
 
-    public Genre(String name) {
+    public GenreEntity(String name) {
         this.name = name;
     }
 
@@ -30,9 +30,5 @@ public class Genre {
 
     public String getName() {
         return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 }

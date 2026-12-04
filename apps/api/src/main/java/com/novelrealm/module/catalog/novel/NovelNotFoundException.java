@@ -1,4 +1,4 @@
-package com.novelrealm.exception.novel;
+package com.novelrealm.module.catalog.novel;
 
 public class NovelNotFoundException extends RuntimeException {
 
@@ -7,5 +7,4 @@ public class NovelNotFoundException extends RuntimeException {
     public NovelNotFoundException(Long id) {
         super("Aucun novel trouvé avec l'id " + id);
     }
-
 }

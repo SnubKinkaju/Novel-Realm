@@ -1,4 +1,4 @@
-package com.novelrealm.exception.chapter;
+package com.novelrealm.module.catalog.chapter;
 
 public class ChapterNotFoundException extends RuntimeException {
 
@@ -7,5 +7,4 @@ public class ChapterNotFoundException extends RuntimeException {
     public ChapterNotFoundException(Long id) {
         super("Aucun chapitre trouvé avec l'id " + id);
     }
-
 }

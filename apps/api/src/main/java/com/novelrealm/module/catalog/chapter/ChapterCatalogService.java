@@ -1,0 +1,225 @@
+package com.novelrealm.module.catalog.chapter;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The chapters as readers and the other modules see them, the text of a chapter apart from its summary, being large;
+ * and the blocks of a chapter that a passage anchor stands on.
+ *
+ * <p>A block is a non-blank line of the content, stripped of its surrounding spaces. The mobile app applies the same
+ * rule ({@code ReaderScreen.ChapterBody}): both must stay identical, otherwise a block index does not name the same
+ * text on both sides, so a change of the rule is made here and there in the same change.
+ *
+ * <p>The hash of a block is computed on the text with its runs of spaces collapsed, so that a reformatting of the
+ * source does not kill the anchors. It keeps {@value #BLOCK_HASH_LENGTH} hexadecimal characters: 64 bits tell apart
+ * the few hundred blocks of a chapter and stay short to store.
+ */
+@Service
+public class ChapterCatalogService {
+
+    static final int BLOCK_HASH_LENGTH = 16;
+
+    private static final Logger log = LoggerFactory.getLogger(ChapterCatalogService.class);
+
+    /**
+     * How far from the stored index a block is looked for before the whole chapter: a chapter ingested again usually
+     * gains or loses a few blocks.
+     */
+    private static final int NEIGHBOUR_RADIUS = 5;
+
+    private static final String LINE_BREAK = "\n";
+    private static final String SPACES = "\\s+";
+    private static final String SINGLE_SPACE = " ";
+    private static final String HASH_ALGORITHM = "SHA-256";
+
+    private final ChapterRepository chapterRepository;
+
+    ChapterCatalogService(ChapterRepository chapterRepository) {
+        this.chapterRepository = chapterRepository;
+    }
+
+    /** @throws ChapterNotFoundException when the chapter does not exist */
+    @Transactional(readOnly = true)
+    public ChapterResponse requireChapter(Long chapterId) {
+        return ChapterResponse.from(requireEntity(chapterId));
+    }
+
+    /** @throws ChapterNotFoundException when the chapter does not exist */
+    @Transactional(readOnly = true)
+    public String requireContent(Long chapterId) {
+        return requireEntity(chapterId).getContent();
+    }
+
+    /** The chapters that exist among these ids, by id: an unknown id has no entry. */
+    @Transactional(readOnly = true)
+    public Map<Long, ChapterResponse> chaptersByIds(Collection<Long> chapterIds) {
+        return chapterRepository.findAllById(chapterIds).stream()
+                .map(ChapterResponse::from)
+                .collect(Collectors.toUnmodifiableMap(ChapterResponse::id, Function.identity()));
+    }
+
+    /** The texts of the chapters that exist among these ids, by id: an unknown id has no entry. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> contentsByIds(Collection<Long> chapterIds) {
+        return chapterRepository.findContentByIdIn(chapterIds).stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        ChapterRepository.ContentProjection::getId,
+                        ChapterRepository.ContentProjection::getContent));
+    }
+
+    /** The chapters of a novel in reading order. */
+    @Transactional(readOnly = true)
+    public List<ChapterResponse> chaptersOfNovel(Long novelId) {
+        return chapterRepository.findByNovelIdOrderByChapterNumber(novelId).stream()
+                .map(ChapterResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<NovelChapterCountProjection> countChaptersPerNovel() {
+        return chapterRepository.countChaptersPerNovel();
+    }
+
+    /** The numbers of the chapters stored for a novel. */
+    @Transactional(readOnly = true)
+    public Set<Integer> chapterNumbers(Long novelId) {
+        return Set.copyOf(chapterRepository.findChapterNumbersByNovelId(novelId));
+    }
+
+    /** The highest chapter number stored for a novel, 0 when it has none. */
+    @Transactional(readOnly = true)
+    public int highestChapterNumber(Long novelId) {
+        return chapterRepository.findMaxChapterNumber(novelId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasChapter(Long novelId, int chapterNumber) {
+        return chapterRepository.existsByNovelIdAndChapterNumber(novelId, chapterNumber);
+    }
+
+    /**
+     * Stores a chapter without a transaction: the save commits on its own, and the unique constraint of a chapter that
+     * a concurrent run stored first surfaces from it, where it can be caught, rather than from the commit of an
+     * enclosing transaction. An import cut short so keeps the chapters it stored.
+     *
+     * @return false when another run stored the same chapter first
+     */
+    public boolean addChapter(ChapterImportRequest imported) {
+        ChapterEntity chapter = new ChapterEntity(imported.novelId(), imported.chapterNumber(), imported.title(),
+                imported.content());
+        chapter.setSourceNumber(imported.sourceNumber());
+
+        try {
+            chapterRepository.save(chapter);
+            return true;
+        } catch (DataIntegrityViolationException ex) {
+            log.debug("Chapter {} of novel {} already stored by a concurrent run, skipped.", imported.chapterNumber(),
+                    imported.novelId());
+            return false;
+        }
+    }
+
+    /** The blocks of a chapter, in order. */
+    public static List<String> splitBlocks(String content) {
+        List<String> blocks = new ArrayList<>();
+        if (content == null) {
+            return blocks;
+        }
+
+        for (String line : content.split(LINE_BREAK)) {
+            String trimmed = line.strip();
+            if (!trimmed.isEmpty()) {
+                blocks.add(trimmed);
+            }
+        }
+        return blocks;
+    }
+
+    /** The hash of a block, blind to changes of spacing. */
+    public static String hashBlock(String block) {
+        String normalized = block == null ? "" : block.strip().replaceAll(SPACES, SINGLE_SPACE);
+        try {
+            byte[] digest = MessageDigest.getInstance(HASH_ALGORITHM)
+                    .digest(normalized.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, BLOCK_HASH_LENGTH);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /**
+     * Where the block an anchor names sits in the current version of the chapter: at its stored index, else among its
+     * neighbours, else anywhere. When the hash matches nowhere the anchor is dead: losing the passage is better than
+     * pointing at a text that is not the original.
+     */
+    public static BlockResolution resolveBlock(List<String> blocks, int storedIndex, String storedHash) {
+        if (storedHash == null || blocks.isEmpty()) {
+            return BlockResolution.dead();
+        }
+
+        OptionalInt found = findNear(blocks, storedIndex, storedHash);
+        if (found.isEmpty()) {
+            found = IntStream.range(0, blocks.size()).filter(index -> matches(blocks, index, storedHash)).findFirst();
+        }
+        return found.isPresent() ? new BlockResolution(true, found.getAsInt()) : BlockResolution.dead();
+    }
+
+    /** The stored index first, then the neighbours one step further each time, the earlier one first. */
+    private static OptionalInt findNear(List<String> blocks, int storedIndex, String storedHash) {
+        if (matches(blocks, storedIndex, storedHash)) {
+            return OptionalInt.of(storedIndex);
+        }
+
+        for (int radius = 1; radius <= NEIGHBOUR_RADIUS; radius++) {
+            if (matches(blocks, storedIndex - radius, storedHash)) {
+                return OptionalInt.of(storedIndex - radius);
+            }
+            if (matches(blocks, storedIndex + radius, storedHash)) {
+                return OptionalInt.of(storedIndex + radius);
+            }
+        }
+        return OptionalInt.empty();
+    }
+
+    private static boolean matches(List<String> blocks, int index, String storedHash) {
+        return index >= 0 && index < blocks.size() && hashBlock(blocks.get(index)).equals(storedHash);
+    }
+
+    /** @throws ChapterNotFoundException when the chapter does not exist */
+    @Transactional(readOnly = true)
+    ChapterDetailResponse requireDetail(Long chapterId) {
+        return ChapterDetailResponse.from(requireEntity(chapterId));
+    }
+
+    private ChapterEntity requireEntity(Long chapterId) {
+        return chapterRepository.findById(chapterId).orElseThrow(() -> new ChapterNotFoundException(chapterId));
+    }
+
+    /** Whether the block of an anchor was found, and at which index. */
+    public record BlockResolution(boolean alive, int blockIndex) {
+
+        private static final int NO_INDEX = -1;
+
+        public static BlockResolution dead() {
+            return new BlockResolution(false, NO_INDEX);
+        }
+    }
+}

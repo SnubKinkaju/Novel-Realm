@@ -1,0 +1,35 @@
+package com.novelrealm.module.catalog.chapter;
+
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+interface ChapterRepository extends JpaRepository<ChapterEntity, Long> {
+
+    List<ChapterEntity> findByNovelIdOrderByChapterNumber(Long novelId);
+
+    @Query("select coalesce(max(c.chapterNumber), 0) from ChapterEntity c where c.novelId = :novelId")
+    int findMaxChapterNumber(@Param("novelId") Long novelId);
+
+    boolean existsByNovelIdAndChapterNumber(Long novelId, Integer chapterNumber);
+
+    /** The numbers alone, so that listing the chapters of a novel does not load their text. */
+    @Query("select c.chapterNumber from ChapterEntity c where c.novelId = :novelId")
+    List<Integer> findChapterNumbersByNovelId(@Param("novelId") Long novelId);
+
+    @Query("select new com.novelrealm.module.catalog.chapter.NovelChapterCountProjection(c.novelId, count(c)) "
+            + "from ChapterEntity c group by c.novelId")
+    List<NovelChapterCountProjection> countChaptersPerNovel();
+
+    @Query("select c.id as id, c.content as content from ChapterEntity c where c.id in :ids")
+    List<ContentProjection> findContentByIdIn(@Param("ids") Collection<Long> ids);
+
+    interface ContentProjection {
+        Long getId();
+
+        String getContent();
+    }
+}
