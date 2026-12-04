@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.auth
+package com.novelrealm.mobile.feature.auth.login
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.novelrealm.mobile.ui.theme.NovelRealmTheme
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,48 +26,36 @@ class LoginScreenTest {
 
     @Test
     fun theButtonSubmitsTheCredentialsOnceBothAreTyped() {
-        var submitted: Pair<String, String>? = null
-        var acknowledgedExpiries = 0
-        showLoginScreen(
-            AuthFormState(),
-            LoginActions(
-                onSubmit = { email, password -> submitted = email to password },
-                onSwitchToRegister = {},
-                onAcknowledgeExpiry = { acknowledgedExpiries++ },
-            ),
-        )
-
+        val actions = mutableListOf<LoginAction>()
+        showLoginContent(LoginUiState(), onAction = { actions += it })
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsNotEnabled()
 
         composeRule.onNodeWithText("Email").performTextInput(EMAIL)
         composeRule.onNodeWithText("Mot de passe").performTextInput(PASSWORD)
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsEnabled().performClick()
 
-        assertEquals(EMAIL to PASSWORD, submitted)
-        assertEquals(1, acknowledgedExpiries)
+        assertEquals(listOf(LoginAction.Submit(EMAIL, PASSWORD)), actions)
     }
 
     @Test
     fun anExpiredSessionIsExplained() {
-        val actions = LoginActions(onSubmit = { _, _ -> }, onSwitchToRegister = {})
-        showLoginScreen(AuthFormState(), actions, sessionExpired = true)
+        showLoginContent(LoginUiState(sessionExpired = true))
 
         composeRule.onNodeWithText(EXPIRED_NOTICE).assertExists()
     }
 
     @Test
     fun anErrorReplacesTheExpiryNotice() {
-        val actions = LoginActions(onSubmit = { _, _ -> }, onSwitchToRegister = {})
-        showLoginScreen(AuthFormState(error = "Email ou mot de passe incorrect."), actions, sessionExpired = true)
+        showLoginContent(LoginUiState(error = "Email ou mot de passe incorrect.", sessionExpired = true))
 
         composeRule.onNodeWithText("Email ou mot de passe incorrect.").assertExists()
         composeRule.onNodeWithText(EXPIRED_NOTICE).assertDoesNotExist()
     }
 
-    private fun showLoginScreen(form: AuthFormState, actions: LoginActions, sessionExpired: Boolean = false) {
+    private fun showLoginContent(uiState: LoginUiState, onAction: (LoginAction) -> Unit = {}) {
         composeRule.setContent {
             NovelRealmTheme {
-                LoginScreen(form = form, actions = actions, sessionExpired = sessionExpired)
+                LoginContent(uiState = uiState, onAction = onAction)
             }
         }
     }
