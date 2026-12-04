@@ -228,7 +228,9 @@ Backups: `mise db:backup` writes a compressed dump of the database and an archiv
 
 ## Production and the Cloudflare tunnel
 
-`mise stack:prod` runs the same three services from their production images: the API as a jar on a JRE, the web client built and served by nginx, which also relays `/api/` and `/uploads/` to the API. On a server, set in `.env` before the first start:
+A server runs the releases that the Release workflow publishes: the owner starts a release by hand on GitHub, which builds the signed APK and the images, publishes them as a GitHub release, and deploys them on the server through its self-hosted runner. `mise server:install <host>` sets a server up in one command, and a daily backup keeps its data. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers releasing, setting up and moving a server, and going back to an earlier release.
+
+`mise stack:prod` runs the same three services from their production images, built on the machine: the API as a jar on a JRE, the web client built and served by nginx, which also relays `/api/` and `/uploads/` to the API. On a server, set in `.env` before the first start:
 
 - `DB_PASSWORD`, which PostgreSQL reads only when it creates its volume;
 - `FRONTEND_URL`, the public address of the web client, used by the emails and the Google sign-in;
@@ -251,6 +253,7 @@ Every commit, by a person or for an agent, goes through the per-commit checks of
 | [docs/INGESTION.md](docs/INGESTION.md) | How novels are fetched from their source and kept up to date, and its admin endpoints. |
 | [docs/DESIGN.md](docs/DESIGN.md) | The visual identity of the Android app: theme, accents, navigation, reader. |
 | [docs/CI.md](docs/CI.md) | The GitHub Actions workflows: what runs on a pull request, the conventions of the workflows, what the owner sets on GitHub. |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Releases and deployment: the Release workflow, the signed APK and the images, setting a server up, deploying, going back, backups, moving to a new server. |
 | [apps/mobile/README.md](apps/mobile/README.md) | The Android app: running it, checking it, its structure. |
 | [apps/web/README.md](apps/web/README.md) | The web site: running it, checking it, its structure and its tests. |
 | [apps/web/ROADMAP.md](apps/web/ROADMAP.md) | Ideas for the web site, by theme and priority. |

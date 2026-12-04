@@ -31,9 +31,11 @@ flowchart LR
 | `ci-api.yml` | The API: compilation, every test with Testcontainers on the runner's Docker, the OpenAPI contract gate; the breaking changes of the contract as a warning and a comment | called by `ci.yml` |
 | `ci-mobile.yml` | The app: detekt, then compilation, unit tests with the Konsist gates and Android Lint, even when detekt failed | called by `ci.yml` |
 | `ci-web.yml` | The web client: Prettier, types, ESLint and its structure checks; vitest with coverage; API types, build and bundle budget | called by `ci.yml` |
-| `ci-images.yml` | The production images of `docker-compose.yml` build; nothing is pushed, the server builds its own | called by `ci.yml` |
+| `ci-images.yml` | The production images of `docker-compose.yml` build; nothing is pushed, `release.yml` pushes the images of a release | called by `ci.yml` |
 | `workflow-security.yml` | zizmor on the workflows and actions, with its online audits | pull request or push touching `.github/` |
 | `e2e-web.yml` | Playwright against the development stack, started with a throwaway `.env` | by hand |
+| `release.yml` | A release: the next version, the signed APK, the images pushed to GHCR, the tag and the GitHub release, then `deploy.yml` ([DEPLOYMENT.md](DEPLOYMENT.md)) | by hand, on `main` |
+| `deploy.yml` | Deploys a release on the server, through its self-hosted runner | called by `release.yml`; by hand, with a tag |
 
 | Job of `ci.yml` | Runs when | Commands | Fails on |
 |---|---|---|---|
@@ -55,10 +57,10 @@ The workflows and composite actions of `.github/` are judged by Weaver and by th
 
 ## What the owner sets on GitHub
 
-No secret is needed: every job uses the `GITHUB_TOKEN` with the permissions it declares.
+Every job uses the `GITHUB_TOKEN` with the permissions it declares. The one secrets are the release key of the app, which the APK job of `release.yml` reads, and `mise release:setup` sets them ([DEPLOYMENT.md](DEPLOYMENT.md#setting-it-up-once)).
 
 - Branch protection or a ruleset on `main`: require the status check `CI result` (shown as `CI / CI result`) and pull requests. Do not require the review of the code owners while there is a single maintainer: GitHub does not let one approve their own pull request.
-- Settings, Actions, General: workflow permissions "Read repository contents", "Allow GitHub Actions to create and approve pull requests" off. "Require actions to be pinned to a full-length commit SHA" can be turned on.
+- Settings, Actions, General: workflow permissions "Read repository contents", "Allow GitHub Actions to create and approve pull requests" off, and the approval of the workflows of every outside contributor, since the server runs a self-hosted runner; `mise release:setup` sets these three. "Require actions to be pinned to a full-length commit SHA" can be turned on.
 - Settings, Code security: Dependabot alerts and Dependabot security updates on. `.github/dependabot.yml` opens weekly version updates for the GitHub Actions only, after a cooldown of 7 days; the Gradle, npm and Docker dependencies get only the security pull requests. Merge Dependabot pull requests with squash: their commit messages carry a body, which the per-commit checks refuse.
 - `.github/CODEOWNERS`: replace `OWNER_LOGIN` with the owner's GitHub login, at sign included.
 
