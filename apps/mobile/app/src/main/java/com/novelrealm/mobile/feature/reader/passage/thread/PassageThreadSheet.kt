@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.thread
+package com.novelrealm.mobile.feature.reader.passage.thread
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,11 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.passage.PassageCommentDto
-import com.novelrealm.mobile.ui.reader.passage.composer.PassageComposer
-import com.novelrealm.mobile.ui.reader.passage.composer.PassageComposerActions
-import com.novelrealm.mobile.ui.reader.passage.social.PassageSocialUiState
-import com.novelrealm.mobile.ui.theme.NovelCommentSheetDark
+import com.novelrealm.mobile.core.designsystem.theme.NovelCommentSheetDark
+import com.novelrealm.mobile.feature.reader.passage.composer.PassageComposerSection
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
 
 private const val PASSAGE_TITLE = "Ce passage"
 private const val EMPTY_DISCUSSION_TITLE = "Discussion"
@@ -46,40 +45,27 @@ private const val DIVIDER_ALPHA = 0.08f
 
 private val SheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 
-data class PassageThreadActions(
-    val onQuote: () -> Unit,
-    val onClose: () -> Unit,
-    val comments: ThreadCommentActions,
-    val composer: PassageComposerActions,
-)
-
-data class ThreadCommentActions(
-    val onReply: (PassageCommentDto) -> Unit,
-    val onDelete: (PassageCommentDto) -> Unit,
-    val onReact: (annotationId: Long, emoji: String) -> Unit,
-    val onVote: (annotationId: Long, value: Int) -> Unit,
-    val onOpenUser: (userId: Long) -> Unit,
-)
-
 /**
  * The sheet of a passage: its discussion and the input, at once, with no intermediate menu, since the reader touches
  * a mark to read what was said. The passage itself is not repeated: it is right behind the sheet, where it was touched.
  */
 @Composable
 fun PassageThreadSheet(
-    state: PassageSocialUiState,
+    uiState: PassageSocialUiState,
     showComments: Boolean,
-    actions: PassageThreadActions,
+    onAction: (PassageSocialAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sheet = rememberSheetDismissState()
-    val connection = remember(sheet, actions.onClose) { SheetDismissConnection(sheet, actions.onClose) }
+    val connection = remember(sheet, onAction) {
+        SheetDismissConnection(sheet, onDismiss = { onAction(PassageSocialAction.CloseThread) })
+    }
 
     // Keyed on the open block rather than run once: the enter-exit animation may reuse the sheet when it reopens right
     // after closing, with a stale offset that would keep it off screen. Only an opening docks it: docking on closing
     // would jump the sheet back under the finger before it slides out.
-    LaunchedEffect(state.threadBlock) {
-        if (state.threadBlock != null) sheet.dock()
+    LaunchedEffect(uiState.threadBlock) {
+        if (uiState.threadBlock != null) sheet.dock()
     }
 
     Surface(
@@ -96,22 +82,22 @@ fun PassageThreadSheet(
             .dismissibleSheet(sheet, connection)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
     ) {
-        ThreadSheetContent(state = state, showComments = showComments, actions = actions, sheet = sheet)
+        ThreadSheetContent(uiState = uiState, showComments = showComments, onAction = onAction, sheet = sheet)
     }
 }
 
 @Composable
 private fun ThreadSheetContent(
-    state: PassageSocialUiState,
+    uiState: PassageSocialUiState,
     showComments: Boolean,
-    actions: PassageThreadActions,
+    onAction: (PassageSocialAction) -> Unit,
     sheet: SheetDismissState,
 ) {
     // The sheet carries the keyboard inset: the content only keeps clear of the navigation bar.
     Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
         ThreadSheetHeader(
-            title = if (showComments) commentCountTitle(state.thread.size) else PASSAGE_TITLE,
-            actions = actions,
+            title = if (showComments) commentCountTitle(uiState.thread.size) else PASSAGE_TITLE,
+            onAction = onAction,
             sheet = sheet,
         )
 
@@ -124,19 +110,19 @@ private fun ThreadSheetContent(
         )
 
         if (showComments) {
-            ThreadComments(
-                loading = state.threadLoading,
-                thread = state.thread,
-                actions = actions.comments,
+            ThreadCommentList(
+                loading = uiState.threadLoading,
+                thread = uiState.thread,
+                onAction = onAction,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        state.error?.let { message -> ThreadErrorBanner(message = message) }
+        uiState.error?.let { message -> ThreadErrorBanner(message = message) }
 
         if (showComments) {
             Spacer(Modifier.height(4.dp))
-            PassageComposer(state = state, actions = actions.composer)
+            PassageComposerSection(uiState = uiState, onAction = onAction)
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.thread
+package com.novelrealm.mobile.feature.reader.passage.thread
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.passage.PassageCommentDto
-import com.novelrealm.mobile.ui.comments.CommentThread
-import com.novelrealm.mobile.ui.comments.CommentThreadActions
-import com.novelrealm.mobile.ui.comments.toThreadComment
+import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.ui.comment.CommentThread
+import com.novelrealm.mobile.core.ui.comment.CommentThreadActions
+import com.novelrealm.mobile.core.ui.comment.toThreadComment
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 
 private const val EMPTY_THREAD_TEXT = "Personne n'a encore réagi à ce passage."
 private const val ERROR_MAX_LINES = 3
@@ -31,10 +32,10 @@ private const val ERROR_MAX_LINES = 3
  * the press highlight of a comment spans the sheet: [CommentThread] insets its own content, the other states their own.
  */
 @Composable
-internal fun ThreadComments(
+internal fun ThreadCommentList(
     loading: Boolean,
-    thread: List<PassageCommentDto>,
-    actions: ThreadCommentActions,
+    thread: List<PassageCommentResponse>,
+    onAction: (PassageSocialAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -60,7 +61,7 @@ internal fun ThreadComments(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             )
 
-            else -> thread.forEach { root -> PassageCommentThread(root = root, actions = actions) }
+            else -> thread.forEach { root -> PassageCommentThread(root = root, onAction = onAction) }
         }
     }
 }
@@ -70,17 +71,17 @@ internal fun ThreadComments(
  * everywhere. The table by id hands the screen back the comment it expects, without passing it through the display.
  */
 @Composable
-private fun PassageCommentThread(root: PassageCommentDto, actions: ThreadCommentActions) {
+private fun PassageCommentThread(root: PassageCommentResponse, onAction: (PassageSocialAction) -> Unit) {
     val commentsById = remember(root) { (listOf(root) + root.replies).associateBy { comment -> comment.id } }
 
     CommentThread(
         root = remember(root) { root.toThreadComment() },
         actions = CommentThreadActions(
-            onReply = { target, _ -> commentsById[target.id]?.let(actions.onReply) },
-            onDelete = { comment, _ -> commentsById[comment.id]?.let(actions.onDelete) },
-            onOpenUser = actions.onOpenUser,
-            onToggleReaction = { comment, _, emoji -> actions.onReact(comment.id, emoji) },
-            onVote = { comment, _, value -> actions.onVote(comment.id, value) },
+            onReply = { target, _ -> commentsById[target.id]?.let { onAction(PassageSocialAction.StartReply(it)) } },
+            onDelete = { comment, _ -> commentsById[comment.id]?.let { onAction(PassageSocialAction.Delete(it)) } },
+            onOpenUser = { userId -> onAction(PassageSocialAction.OpenUser(userId)) },
+            onToggleReaction = { comment, _, emoji -> onAction(PassageSocialAction.ReactToComment(comment.id, emoji)) },
+            onVote = { comment, _, value -> onAction(PassageSocialAction.VoteComment(comment.id, value)) },
         ),
         modifier = Modifier.padding(bottom = 16.dp),
     )

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.thread
+package com.novelrealm.mobile.feature.reader.passage.thread
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween

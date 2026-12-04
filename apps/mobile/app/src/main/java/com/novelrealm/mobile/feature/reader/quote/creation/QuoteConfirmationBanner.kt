@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.overlay
+package com.novelrealm.mobile.feature.reader.quote.creation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -23,7 +23,7 @@ private const val CONFIRMATION_MILLIS = 2200L
 
 /** A brief pill above the bottom of the reader: a quote is a discreet gesture, worth neither a dialog nor a screen. */
 @Composable
-fun BoxScope.QuoteConfirmation(
+fun BoxScope.QuoteConfirmationBanner(
     message: String?,
     onExpire: () -> Unit,
     modifier: Modifier = Modifier,

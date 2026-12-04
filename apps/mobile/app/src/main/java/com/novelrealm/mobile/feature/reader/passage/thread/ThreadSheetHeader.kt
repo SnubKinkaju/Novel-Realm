@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.passage.thread
+package com.novelrealm.mobile.feature.reader.passage.thread
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 
 private const val QUOTE_DESCRIPTION = "Citer"
 private const val CLOSE_DESCRIPTION = "Fermer"
@@ -33,7 +34,7 @@ private const val PILL_CORNER_PERCENT = 50
 @Composable
 internal fun ThreadSheetHeader(
     title: String,
-    actions: PassageThreadActions,
+    onAction: (PassageSocialAction) -> Unit,
     sheet: SheetDismissState,
     modifier: Modifier = Modifier,
 ) {
@@ -41,7 +42,7 @@ internal fun ThreadSheetHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
-            .sheetHandleDrag(sheet, actions.onClose),
+            .sheetHandleDrag(sheet, onDismiss = { onAction(PassageSocialAction.CloseThread) }),
     ) {
         Box(
             modifier = Modifier
@@ -71,14 +72,14 @@ internal fun ThreadSheetHeader(
                 icon = Icons.Filled.FormatQuote,
                 description = QUOTE_DESCRIPTION,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = actions.onQuote,
+                onClick = { onAction(PassageSocialAction.QuoteThreadBlock) },
             )
 
             HeaderIcon(
                 icon = Icons.Filled.Close,
                 description = CLOSE_DESCRIPTION,
                 tint = MaterialTheme.colorScheme.onSurface,
-                onClick = actions.onClose,
+                onClick = { onAction(PassageSocialAction.CloseThread) },
             )
         }
     }
