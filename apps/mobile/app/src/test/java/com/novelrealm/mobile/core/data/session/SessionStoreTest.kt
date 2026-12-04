@@ -83,6 +83,18 @@ class SessionStoreTest {
         assertEquals(1, endedSessions)
     }
 
+    @Test
+    fun theIdOfTheUserLastsAsLongAsTheSession() {
+        val session = newSession()
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+
+        assertEquals(7L, newSession().userId())
+
+        session.onLoggedOut()
+
+        assertNull(session.userId())
+    }
+
     private fun newSession() = SessionStore(tokenStore, onSessionEnded = { endedSessions++ })
 
     private fun signedInSession() = newSession().apply { onAuthenticated(TOKEN, PSEUDO) }

@@ -10,10 +10,14 @@ import com.novelrealm.mobile.core.network.safeApiCall
 /**
  * Signs the user in and out. The session lives in the shared [SessionStore], so that an expiry the network layer
  * detects and a sign-in or sign-out the user asks for change the same observable state.
+ *
+ * [unregisterDevice] runs first on a sign-out, while the token still authenticates the calls: the server then stops
+ * sending the push notifications of the account to this phone.
  */
 class AuthRepository(
     private val authApi: AuthApi,
     private val session: SessionStore,
+    private val unregisterDevice: suspend () -> Unit = {},
 ) {
 
     suspend fun login(email: String, password: String): ApiResult<Unit> {
@@ -21,7 +25,7 @@ class AuthRepository(
 
         return when (val result = safeApiCall { authApi.login(request) }) {
             is ApiResult.Success -> {
-                session.onAuthenticated(result.data.token, result.data.pseudo)
+                session.onAuthenticated(result.data.token, result.data.pseudo, result.data.id)
                 ApiResult.Success(Unit)
             }
             is ApiResult.Error -> result
@@ -40,6 +44,7 @@ class AuthRepository(
 
     /** Tells the server on a best-effort basis: the local session closes even offline, whatever the call returns. */
     suspend fun logout() {
+        unregisterDevice()
         safeApiCall { authApi.logout() }
         session.onLoggedOut()
     }
