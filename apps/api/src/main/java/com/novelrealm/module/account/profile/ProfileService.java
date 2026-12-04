@@ -1,0 +1,152 @@
+package com.novelrealm.module.account.profile;
+
+import java.util.Objects;
+import java.util.stream.Stream;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.JsonNode;
+
+import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.auth.InvalidCredentialsException;
+import com.novelrealm.module.account.user.AuthProviderType;
+import com.novelrealm.module.account.user.UserEntity;
+import com.novelrealm.module.account.user.UserNotFoundException;
+import com.novelrealm.module.account.user.UserRepository;
+import com.novelrealm.module.account.user.UserResponse;
+import com.novelrealm.platform.storage.FileStorageService;
+
+/** The signed-in user's own account: the profile, the password, the pictures, and the deletion of the account. */
+@Service
+class ProfileService {
+
+    static final int PSEUDO_MIN_LENGTH = 3;
+    static final int PSEUDO_MAX_LENGTH = 30;
+    static final int PREFERENCES_MAX_LENGTH = 20_000;
+
+    static final String PSEUDO_OUT_OF_BOUNDS = "Le pseudo doit faire entre 3 et 30 caractères";
+    static final String PREFERENCES_NOT_AN_OBJECT = "Préférences invalides (objet JSON attendu)";
+    static final String PREFERENCES_TOO_LARGE = "Préférences trop volumineuses";
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final FileStorageService fileStorageService;
+    private final AdminAccessService adminAccessService;
+
+    ProfileService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            FileStorageService fileStorageService,
+            AdminAccessService adminAccessService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.fileStorageService = fileStorageService;
+        this.adminAccessService = adminAccessService;
+    }
+
+    @Transactional(readOnly = true)
+    UserResponse ownProfile(String email) {
+        return ownResponse(ownUser(email));
+    }
+
+    /** Applies the fields the request carries and leaves the others; an empty bio clears the bio. */
+    @Transactional
+    UserResponse updateProfile(String email, UpdateProfileRequest request) {
+        requireObjectOrNull(request.preferences());
+        UserEntity user = ownUser(email);
+
+        if (request.pseudo() != null) {
+            user.setPseudo(validPseudo(request.pseudo()));
+        }
+        if (request.bio() != null) {
+            String bio = request.bio().strip();
+            user.setBio(bio.isEmpty() ? null : bio);
+        }
+        if (request.preferences() != null) {
+            user.setPreferences(storedPreferences(request.preferences()));
+        }
+        return ownResponse(user);
+    }
+
+    /**
+     * @throws PasswordChangeNotAllowedException when the account is a Google one, without a local password
+     * @throws InvalidCredentialsException when the current password is wrong
+     */
+    @Transactional
+    void changePassword(String email, ChangePasswordRequest request) {
+        UserEntity user = ownUser(email);
+        if (user.getProvider() == AuthProviderType.GOOGLE || user.getPassword() == null) {
+            throw new PasswordChangeNotAllowedException();
+        }
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new InvalidCredentialsException();
+        }
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+    }
+
+    @Transactional
+    UserResponse replaceImage(String email, ProfileImageKind kind, MultipartFile file) {
+        UserEntity user = ownUser(email);
+        String previous = kind.urlOf(user);
+        kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
+        fileStorageService.deleteIfLocal(previous);
+        return ownResponse(user);
+    }
+
+    @Transactional
+    UserResponse removeImage(String email, ProfileImageKind kind) {
+        UserEntity user = ownUser(email);
+        fileStorageService.deleteIfLocal(kind.urlOf(user));
+        kind.setUrl(user, null);
+        return ownResponse(user);
+    }
+
+    /**
+     * Deletes the account for good, with its uploaded pictures. Everything else that belongs to the user (library,
+     * shelves, progress, favorites, reviews) goes with it through the {@code ON DELETE CASCADE} foreign keys.
+     */
+    @Transactional
+    void deleteAccount(String email) {
+        UserEntity user = ownUser(email);
+        userRepository.delete(user);
+        Stream.of(user.getAvatarUrl(), user.getBannerUrl())
+                .filter(Objects::nonNull)
+                .forEach(fileStorageService::deleteIfLocal);
+    }
+
+    private UserEntity ownUser(String email) {
+        return userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException(email));
+    }
+
+    private UserResponse ownResponse(UserEntity user) {
+        return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
+    }
+
+    private static void requireObjectOrNull(JsonNode preferences) {
+        if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
+            throw new InvalidProfileFieldException(PREFERENCES_NOT_AN_OBJECT);
+        }
+    }
+
+    private static String validPseudo(String pseudo) {
+        String cleaned = pseudo.strip();
+        if (cleaned.length() < PSEUDO_MIN_LENGTH || cleaned.length() > PSEUDO_MAX_LENGTH) {
+            throw new InvalidProfileFieldException(PSEUDO_OUT_OF_BOUNDS);
+        }
+        return cleaned;
+    }
+
+    /** An explicit JSON {@code null} clears the preferences. */
+    private static String storedPreferences(JsonNode preferences) {
+        if (preferences.isNull()) {
+            return null;
+        }
+        String serialized = preferences.toString();
+        if (serialized.length() > PREFERENCES_MAX_LENGTH) {
+            throw new InvalidProfileFieldException(PREFERENCES_TOO_LARGE);
+        }
+        return serialized;
+    }
+}

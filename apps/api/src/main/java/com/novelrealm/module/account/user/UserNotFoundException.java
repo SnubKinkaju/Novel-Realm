@@ -1,4 +1,4 @@
-package com.novelrealm.exception.user;
+package com.novelrealm.module.account.user;
 
 public class UserNotFoundException extends RuntimeException {
 

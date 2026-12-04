@@ -1,4 +1,6 @@
-package com.novelrealm.model;
+package com.novelrealm.module.account.user;
+
+import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,22 +12,21 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import java.time.Instant;
 
 @Entity
 @Table(name = "users")
-public class User {
+public class UserEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     @Column(nullable = false)
     private String pseudo;
 
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = true)
     private String password;
 
     @Column(nullable = false, updatable = false)
@@ -33,54 +34,40 @@ public class User {
 
     @Column(nullable = false)
     private Instant updatedAt;
-   
-    public enum AuthProvider {
-        LOCAL,
-        GOOGLE
-    }
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private AuthProvider provider;
+    private AuthProviderType provider;
 
-    // ── Profil (issue #17) ──────────────────────────────────────────
-    // Bio courte affichée sur la page profil (nullable).
-    @Column(name = "bio")
     private String bio;
 
-    // Avatar : chemin local (/uploads/avatars/…) ou URL externe (photo Google).
-    @Column(name = "avatar_url")
+    // A local path under /uploads/avatars/, or the external URL of the Google picture.
     private String avatarUrl;
 
-    // Bannière de profil (optionnelle), même stratégie que l'avatar.
-    @Column(name = "banner_url")
     private String bannerUrl;
 
-    // Préférences JSON opaques (accent de l'app, réglages du lecteur…).
-    @Column(name = "preferences")
+    // An opaque JSON object of the clients, such as the accent colour and the reader settings.
     private String preferences;
 
-    protected User() {}
+    protected UserEntity() {}
 
-    public User(String pseudo, String email, String password, AuthProvider provider) {
+    public UserEntity(String pseudo, String email, String password, AuthProviderType provider) {
         this.pseudo = pseudo;
         this.email = email;
         this.password = password;
         this.provider = provider;
     }
-    
+
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
     }
 
-
     @PreUpdate
     void onUpdate() {
         this.updatedAt = Instant.now();
     }
-
 
     public Long getId() {
         return id;
@@ -88,6 +75,10 @@ public class User {
 
     public String getPseudo() {
         return pseudo;
+    }
+
+    public void setPseudo(String pseudo) {
+        this.pseudo = pseudo;
     }
 
     public String getEmail() {
@@ -98,28 +89,16 @@ public class User {
         return password;
     }
 
-    public AuthProvider getProvider() {
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public AuthProviderType getProvider() {
         return provider;
     }
 
     public Instant getCreatedAt() {
         return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setPseudo(String pseudo) {
-        this.pseudo = pseudo;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
     }
 
     public String getBio() {
@@ -153,5 +132,4 @@ public class User {
     public void setPreferences(String preferences) {
         this.preferences = preferences;
     }
-
 }

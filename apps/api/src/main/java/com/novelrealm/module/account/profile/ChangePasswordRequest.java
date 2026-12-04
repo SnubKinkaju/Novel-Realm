@@ -1,10 +1,9 @@
-package com.novelrealm.dto.user;
+package com.novelrealm.module.account.profile;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Corps du PUT /api/users/me/password. */
-public record ChangePasswordRequest(
+record ChangePasswordRequest(
         @NotBlank(message = "Le mot de passe actuel est obligatoire")
         String currentPassword,
 

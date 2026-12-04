@@ -1,0 +1,65 @@
+package com.novelrealm.module.account.directory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.novelrealm.module.account.user.AuthProviderType;
+import com.novelrealm.module.account.user.UserEntity;
+import com.novelrealm.module.account.user.UserNotFoundException;
+import com.novelrealm.module.account.user.UserRepository;
+
+class UserDirectoryServiceTest {
+
+    private static final String EMAIL = "alice@example.com";
+    private static final String AVATAR = "/uploads/avatars/a.png";
+
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final UserDirectoryService directory = new UserDirectoryService(userRepository);
+
+    @Test
+    void theCardOfAnEmailCarriesTheIdThePseudoAndTheAvatar() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(1L, "Alice")));
+
+        assertThat(directory.requireCardByEmail(EMAIL)).isEqualTo(new UserCardProjection(1L, "Alice", AVATAR));
+        assertThat(directory.requireIdByEmail(EMAIL)).isEqualTo(1L);
+    }
+
+    @Test
+    void anUnknownEmailOrIdIsNotFound() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(userRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> directory.requireIdByEmail(EMAIL))
+                .isInstanceOf(UserNotFoundException.class)
+                .hasMessage("Aucun utilisateur trouvé avec l'email alice@example.com");
+        assertThatThrownBy(() -> directory.requireCard(9L))
+                .isInstanceOf(UserNotFoundException.class)
+                .hasMessage("Aucun utilisateur trouvé avec l'id 9");
+    }
+
+    @Test
+    void theCardsByIdsHoldOnlyTheUsersThatExist() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user(2L, "Bob")));
+        when(userRepository.findAllById(List.of(1L, 2L, 9L))).thenReturn(List.of(user(1L, "Alice"), user(2L, "Bob")));
+
+        assertThat(directory.requireCard(2L).pseudo()).isEqualTo("Bob");
+        assertThat(directory.cardsByIds(List.of(1L, 2L, 9L)))
+                .containsOnlyKeys(1L, 2L)
+                .containsEntry(1L, new UserCardProjection(1L, "Alice", AVATAR));
+    }
+
+    private static UserEntity user(Long id, String pseudo) {
+        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase() + "@example.com", "hash", AuthProviderType.LOCAL);
+        ReflectionTestUtils.setField(user, "id", id);
+        user.setAvatarUrl(AVATAR);
+        return user;
+    }
+}

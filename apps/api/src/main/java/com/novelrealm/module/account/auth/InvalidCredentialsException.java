@@ -1,4 +1,4 @@
-package com.novelrealm.exception.auth;
+package com.novelrealm.module.account.auth;
 
 public class InvalidCredentialsException extends RuntimeException {
 
