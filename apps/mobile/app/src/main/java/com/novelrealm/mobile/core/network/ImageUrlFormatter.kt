@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.remote.http
+package com.novelrealm.mobile.core.network
 
 import com.novelrealm.mobile.BuildConfig
 

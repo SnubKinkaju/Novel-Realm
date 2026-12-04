@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.data.remote.http
+package com.novelrealm.mobile.core.network
 
 import com.novelrealm.mobile.BuildConfig
 import org.junit.Assert.assertEquals
@@ -7,7 +7,7 @@ import org.junit.Test
 
 private const val EXTERNAL_COVER = "https://covers.example.org/dune.jpg"
 
-class ImageUrlTest {
+class ImageUrlFormatterTest {
 
     @Test
     fun missingPathHasNoUrl() {

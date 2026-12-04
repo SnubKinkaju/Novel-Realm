@@ -1,6 +1,5 @@
-package com.novelrealm.mobile.data.remote.http
+package com.novelrealm.mobile.core.network
 
-import com.novelrealm.mobile.data.local.TokenStorage
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -18,12 +17,6 @@ class AuthInterceptor(
     private val adoptToken: (String) -> Unit,
     private val onUnauthorized: () -> Unit,
 ) : Interceptor {
-
-    constructor(tokenStorage: TokenStorage, onUnauthorized: () -> Unit) : this(
-        readToken = tokenStorage::getToken,
-        adoptToken = { token -> tokenStorage.saveSession(token, tokenStorage.getPseudo()) },
-        onUnauthorized = onUnauthorized,
-    )
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
