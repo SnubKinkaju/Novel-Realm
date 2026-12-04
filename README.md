@@ -178,6 +178,7 @@ Every command is a mise task, written as one script under [tools/tasks/](tools/t
 | This machine | `mise dev:setup` | Set up this clone: each step is recommended, and asked for first. |
 | | `mise dev:doctor` | Tell what this machine lacks to run the stack, the app and the checks. |
 | | `mise dev:hooks` | Point git at the versioned commit hooks of this clone. |
+| | `mise dev:free` | Free the memory the builds hold once they are done: the Gradle and Kotlin daemons, and the emulator with `--emulator`. |
 | | `mise tools:test` | Run the tests of the repository tooling: Weaver checks, linters, commit checks, tasks. |
 | The checks | `mise tools:lint` | Run the diff checks of Weaver on a range of commits (`--base`, `--head`), as CI does. |
 | | `mise tools:commits` | Run the per-commit checks over every commit of a range, as CI does for a pull request. |
