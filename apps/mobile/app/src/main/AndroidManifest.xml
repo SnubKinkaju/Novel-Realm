@@ -16,18 +16,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NovelRealm">
         <!--
-            adjustResize n'est pas décoratif : c'est lui qui rend les insets fiables.
-
-            L'app est en edge-to-edge (enableEdgeToEdge dans MainActivity) et cale ses
-            panneaux de saisie sur l'inset du clavier. Sans cette déclaration, le mode
-            par défaut (adjustUnspecified) laisse le système choisir, et il choisit
-            adjustPan : la fenêtre ENTIÈRE glisse vers le haut. Le panneau de rédaction
-            ajoutait alors sa propre marge de clavier par-dessus ce décalage déjà
-            appliqué — son en-tête sortait par le haut de l'écran, et une bande vide de
-            la hauteur exacte du clavier s'ouvrait entre le champ et le clavier.
-
-            adjustResize redimensionne au lieu de déplacer : l'inset redevient la seule
-            source de vérité, et la marge du panneau redevient juste.
+            The app is edge-to-edge and pads its input panels with the keyboard inset. Without adjustResize the system
+            picks adjustPan, which slides the whole window up: the panel then adds the keyboard inset on top of that
+            shift, and leaves a gap the height of the keyboard. adjustResize keeps the inset the only source of truth.
         -->
         <activity
             android:name=".MainActivity"

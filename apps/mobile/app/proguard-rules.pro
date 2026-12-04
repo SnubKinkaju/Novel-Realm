@@ -38,7 +38,7 @@
 # Le type de retour de chaque méthode d'API est lu par réflexion sur la signature
 # générique : sans elle, Retrofit ne sait plus quoi désérialiser.
 -keepattributes Signature, Exceptions
--keep,allowobfuscation interface com.novelrealm.mobile.data.remote.api.*
+-keep,allowobfuscation interface com.novelrealm.mobile.data.remote.api.**
 
 # ── Annotations absentes à l'exécution ──────────────────────────────────────
 # Tink — le moteur de chiffrement derrière EncryptedSharedPreferences, donc

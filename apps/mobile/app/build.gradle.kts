@@ -4,39 +4,17 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.detekt)
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Adresse de l'API, réglable SANS modifier ce fichier (donc sans rien commiter).
-//
-//  Priorité : -Pnovelrealm.baseUrl=…  >  local.properties  >  valeur par défaut.
-//  `local.properties` n'est jamais versionné : chacun y met l'adresse qui
-//  correspond à sa façon de tester.
-//
-//  Le drapeau AVANT le fichier, et pas l'inverse : `local.properties` décrit une
-//  habitude de poste (« ici je développe sur l'émulateur »), le drapeau décrit
-//  UNE invocation précise (« ce build-ci part sur un téléphone »). Dans l'autre
-//  sens, un `novelrealm.baseUrl` oublié dans le fichier gagnait sur tout, y
-//  compris sur un `assembleRelease` explicite : l'APK partait avec une adresse
-//  de réseau local et ne se connectait à rien hors de la maison — le tout sans
-//  le moindre avertissement, puisque l'adresse était valide.
-//
-//  Le DÉFAUT est la PRODUCTION : https://novel-api.iap.software/, l'API exposée
-//  par le tunnel Cloudflare (service `cloudflared` du docker-compose, démarré
-//  par `make tunnel`). C'est volontaire : un APK part sur un téléphone qui n'est
-//  ni sur le Wi-Fi de la maison ni relié en USB — une adresse locale par défaut
-//  produirait une app qui ne se connecte à rien dès qu'elle quitte le bureau.
-//  Le développement, lui, sait qu'il doit se déclarer :
-//
-//  • Émulateur              → http://10.0.2.2:8080/   (10.0.2.2 = « localhost » du PC)
-//  • Téléphone en USB       → http://localhost:8080/  + `adb reverse tcp:8080 tcp:8080`
-//  • Téléphone en Wi-Fi     → http://<IP-LAN-du-PC>:8080/  (pare-feu à ouvrir)
-//
-//  ⚠ Ces trois-là sont en http:// : ils ne marchent que grâce au
-//  `usesCleartextTraffic="true"` du AndroidManifest. La production, elle, est en
-//  https:// — c'est Cloudflare qui fournit le certificat, rien à faire côté app.
-// ─────────────────────────────────────────────────────────────────────────────
-// Vide si le fichier n'existe pas — chaque lecture rend alors simplement `null`.
+// The base URL of the API, set without editing this file. Precedence: -Pnovelrealm.baseUrl, then local.properties
+// (never committed), then production. The flag wins over the file because it describes one build, while the file
+// describes a habit of the machine: the other way round, a forgotten local address would ship in a release APK.
+// Production is the default so that an installed APK works away from the home network:
+//   emulator         http://10.0.2.2:8080/
+//   phone over USB   http://localhost:8080/ with `adb reverse tcp:8080 tcp:8080`
+//   phone over Wi-Fi http://<LAN-IP-of-the-machine>:8080/
+// These local addresses are plain http and rely on usesCleartextTraffic in the manifest.
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
@@ -48,21 +26,17 @@ val apiBaseUrl: String = run {
 
     val trimmed = raw.trim()
 
-    // Un schéma manquant ne se voit PAS à la compilation : l'app se construit, s'installe,
-    // puis meurt au lancement sur un « Expected URL scheme 'http' or 'https' » — trace
-    // obfusquée en release, donc illisible. Autant refuser ici, où le message peut dire
-    // quoi corriger et où.
+    // Without a scheme the app builds and installs, then crashes at launch with an obfuscated trace: fail here instead.
     require(trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
         """
-        novelrealm.baseUrl doit commencer par http:// ou https:// — reçu : « $trimmed »
-        À corriger dans local.properties (jamais versionné), par exemple :
-          novelrealm.baseUrl=http://localhost:8080/   téléphone USB (+ adb reverse tcp:8080 tcp:8080)
-          novelrealm.baseUrl=http://10.0.2.2:8080/    émulateur
+        novelrealm.baseUrl must start with http:// or https://, got "$trimmed".
+        Fix it in local.properties (never committed), for example:
+          novelrealm.baseUrl=http://localhost:8080/   phone over USB (with adb reverse tcp:8080 tcp:8080)
+          novelrealm.baseUrl=http://10.0.2.2:8080/    emulator
         """.trimIndent()
     }
 
-    // Retrofit EXIGE une URL de base terminée par « / » (sinon il lève une exception
-    // au démarrage) : on la remet si elle manque, plutôt que de planter à l'exécution.
+    // Retrofit refuses a base URL that does not end with a slash.
     if (trimmed.endsWith("/")) trimmed else "$trimmed/"
 }
 
@@ -79,39 +53,21 @@ android {
         minSdk = 26
         targetSdk = 36
 
-        // versionCode DOIT augmenter à chaque version distribuée : c'est lui, et lui
-        // seul, qui dit à Android « ceci est une mise à jour ». Un appareil refuse
-        // d'installer par-dessus un versionCode égal ou supérieur — et sans mise à jour
-        // possible, la seule issue devient la désinstallation, qui, elle, efface les
-        // données locales. versionName ne sert qu'à l'affichage.
+        // versionCode must grow with every distributed build: Android refuses to install over an equal or higher one.
         versionCode = 4
-        versionName = "1.2"       // API jointe par le tunnel Cloudflare (accès hors du Wi-Fi maison)
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Voir le calcul de `apiBaseUrl` en haut du fichier : réglable via
-        // local.properties (novelrealm.baseUrl), sans rien modifier ici.
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    //  Clé de signature de distribution — déclarée seulement si elle est fournie.
-    //
-    //  Android n'accepte une mise à jour QUE si elle porte la même signature que la
-    //  version installée. Publier avec une clé, puis en changer, laisse chaque
-    //  utilisateur sur une impasse : plus aucune mise à jour ne s'installe, il faut
-    //  désinstaller — et la désinstallation, elle, efface les données locales.
-    //  Cette clé se garde donc précieusement : la perdre, c'est perdre la capacité de
-    //  mettre l'app à jour, définitivement.
-    //
-    //  Comme l'adresse de l'API, elle se règle dans local.properties (jamais versionné,
-    //  et il ne DOIT pas l'être — il contiendrait les mots de passe de la clé) :
-    //
-    //      novelrealm.storeFile=cles/novelrealm.jks      (chemin relatif à la racine)
-    //      novelrealm.storePassword=…
-    //      novelrealm.keyAlias=novelrealm
-    //      novelrealm.keyPassword=…
-    // ─────────────────────────────────────────────────────────────────────────
+    // The release signing key, declared only when local.properties names it. Android installs an update only when it
+    // carries the same signature as the installed app, so losing or changing this key strands every user:
+    //   novelrealm.storeFile=keys/novelrealm.jks   (relative to the project root)
+    //   novelrealm.storePassword=...
+    //   novelrealm.keyAlias=novelrealm
+    //   novelrealm.keyPassword=...
     val releaseKeystore = localProperties.getProperty("novelrealm.storeFile")
         ?.let { rootProject.file(it) }
         ?.takeIf { it.exists() }
@@ -129,11 +85,6 @@ android {
 
     buildTypes {
         release {
-            // R8 : retire le code mort et raccourcit le graphe de classes. C'est ce qui
-            // sépare vraiment un build de développement d'un build livré —
-            // `material-icons-extended` à lui seul embarque des milliers d'icônes dont
-            // l'app en utilise une trentaine, et chaque classe qui survit est une classe
-            // à charger au premier affichage d'un écran.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -141,18 +92,15 @@ android {
                 "proguard-rules.pro"
             )
 
-            // Sans vraie clé, on retombe sur celle de debug : c'est ce qui permet
-            // d'installer et de MESURER un build release depuis un poste de dev — sans
-            // aucune signature, `assembleRelease` produit un APK non signé, donc non
-            // installable. Mais un APK signé debug ne doit jamais être distribué : la
-            // clé de debug est publique, partagée par tous les postes, et elle expire.
+            // Without a release key, fall back to the debug key so that a release build can be installed and measured
+            // on a development phone. Such an APK must never be distributed: the debug key is public and expires.
             signingConfig = if (releaseKeystore != null) {
                 signingConfigs.getByName("release")
             } else {
                 logger.warn(
-                    "NovelRealm : build release signé avec la clé de DEBUG " +
-                        "(aucun novelrealm.storeFile dans local.properties). " +
-                        "Bon pour tester sur son propre téléphone, jamais pour distribuer."
+                    "NovelRealm: release build signed with the DEBUG key " +
+                        "(no novelrealm.storeFile in local.properties). " +
+                        "Fine for testing on your own phone, never for distribution."
                 )
                 signingConfigs.getByName("debug")
             }
@@ -166,9 +114,28 @@ android {
         compose = true
         buildConfig = true
     }
+    // What the unit tests share, such as the rule that swaps the main dispatcher, lives in src/testFixtures: a file of
+    // src/test is a test of one source file, and the naming check holds it to that.
+    testFixtures {
+        enable = true
+    }
+}
+
+// The limits of the project's Kotlin code, on top of detekt's defaults: config/detekt/detekt.yml.
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    baseline = rootProject.file("config/detekt/baseline.xml")
+}
+
+// The plain detekt task runs without type resolution, which skips the rules that need it, LongParameterList among
+// them: `detekt` also runs the type-resolved analysis of the app, its unit tests and their fixtures.
+tasks.named("detekt") {
+    dependsOn("detektDebug", "detektDebugUnitTest", "detektDebugTestFixtures")
 }
 
 dependencies {
+    detektPlugins(libs.compose.rules.detekt)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -178,7 +145,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
 
-    // ── #32 : réseau, sérialisation, coroutines, ViewModel Compose ──
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.retrofit)
@@ -187,20 +153,27 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
 
-    // ── #33 : stockage sécurisé du JWT (EncryptedSharedPreferences) ──
     implementation(libs.androidx.security.crypto)
 
-    // ── #34 : navigation à onglets + jeu d'icônes Material complet ──
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.material.icons.extended)
 
-    // ── #35 : chargement d'images (couvertures) ──
     implementation(libs.coil.compose)
-    // ── #45, §5 : GIF animés dans les commentaires. Coil affiche un GIF figé
-    // sans ce décodeur ; l'ImageLoader qui l'utilise est construit dans GifImage.kt.
+    // Without this decoder Coil shows a GIF frozen on its first frame; GifImage.kt builds the ImageLoader that uses it.
     implementation(libs.coil.gif)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // The Compose compiler plugin applies to every source set, test fixtures included, and needs the runtime there.
+    testFixturesImplementation(platform(libs.androidx.compose.bom))
+    testFixturesImplementation(libs.androidx.compose.ui)
+    testFixturesImplementation(libs.junit)
+    testFixturesImplementation(libs.kotlinx.coroutines.test)
+    // The API fakes of src/testFixtures implement the Retrofit interfaces, whose signatures use these types.
+    testFixturesImplementation(libs.retrofit)
+    testFixturesImplementation(libs.okhttp)
+    testFixturesImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.turbine)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -2,11 +2,9 @@
 <resources>
 
     <!--
-      Thème de la FENÊTRE Android — ce n'est PAS le thème de l'interface : les couleurs
-      de l'app sont gérées par Compose (NovelRealmTheme). Son seul rôle utile est le fond
-      affiché pendant le lancement, avant que Compose n'ait dessiné quoi que ce soit.
-      On le fait suivre le mode sombre du système (voir values-night) pour éviter un
-      flash blanc au démarrage.
+      The theme of the Android window, not of the interface, whose colours Compose sets (NovelRealmTheme). It only
+      sets the background shown at launch, before Compose draws, and follows the system dark mode (values-night) to
+      avoid a white flash.
     -->
     <style name="Theme.NovelRealm" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/novel_background_light</item>

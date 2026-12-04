@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Fond de la fenêtre au lancement, avant que Compose ne dessine. Mêmes valeurs que
-         NovelBackgroundLight / NovelBackgroundDark dans ui/theme/Color.kt. -->
+    <!-- The window background at launch, before Compose draws. Same values as NovelBackgroundLight and
+         NovelBackgroundDark in ui/theme/Color.kt. -->
     <color name="novel_background_light">#FFFAFAFA</color>
     <color name="novel_background_dark">#FF0A0A0C</color>
 </resources>
