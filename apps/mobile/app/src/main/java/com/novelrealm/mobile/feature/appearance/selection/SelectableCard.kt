@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.appearance
+package com.novelrealm.mobile.feature.appearance.selection
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,9 +30,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.local.AccentId
-import com.novelrealm.mobile.data.local.ThemeMode
-import com.novelrealm.mobile.ui.theme.palette
+import com.novelrealm.mobile.core.data.preferences.AccentId
+import com.novelrealm.mobile.core.data.preferences.ThemeMode
+import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 
 private const val SELECTED_DESCRIPTION = "Sélectionné"
 private val CARD_SHAPE = RoundedCornerShape(18.dp)
@@ -40,7 +40,7 @@ private val CARD_SHAPE = RoundedCornerShape(18.dp)
 private data class CardSelection(val selected: Boolean, val selectedBorderColor: Color)
 
 @Composable
-fun ThemeModeCard(
+internal fun ThemeModeCard(
     mode: ThemeMode,
     selected: Boolean,
     onClick: () -> Unit,
@@ -77,13 +77,13 @@ fun ThemeModeCard(
 }
 
 @Composable
-fun AccentSwatch(
+internal fun AccentSwatch(
     accent: AccentId,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = accent.palette
+    val palette = AccentPalette.named(accent.id)
 
     SelectableCard(
         selection = CardSelection(selected = selected, selectedBorderColor = palette.base),

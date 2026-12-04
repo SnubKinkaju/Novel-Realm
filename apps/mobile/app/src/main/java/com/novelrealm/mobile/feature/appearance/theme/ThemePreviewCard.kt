@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.appearance
+package com.novelrealm.mobile.feature.appearance.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +30,7 @@ private const val PILL_CORNER_PERCENT = 50
 
 /** A miniature novel card, drawn with the theme in force: the preview of a choice is the app itself. */
 @Composable
-fun ThemePreviewCard(modifier: Modifier = Modifier) {
+internal fun ThemePreviewCard(modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.appearance
+package com.novelrealm.mobile.feature.appearance.theme
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,17 +14,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.data.local.AccentId
-import com.novelrealm.mobile.data.local.ThemeMode
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.settings.SettingsScaffold
-import com.novelrealm.mobile.ui.settings.SettingsTopBar
+import com.novelrealm.mobile.core.data.preferences.AccentId
+import com.novelrealm.mobile.core.data.preferences.ThemeMode
+import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
+import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
+import com.novelrealm.mobile.feature.appearance.selection.AccentSwatch
+import com.novelrealm.mobile.feature.appearance.selection.ThemeModeCard
 
 private const val ACCENTS_PER_ROW = 3
 private val THEME_MODE_ORDER = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
@@ -33,13 +34,31 @@ private const val ACCOUNT_SYNC_NOTICE =
 
 @Composable
 fun AppearanceScreen(
-    onBack: () -> Unit,
+    navigation: AppearanceNavigation,
     modifier: Modifier = Modifier,
-    viewModel: AppearanceViewModel = viewModel { AppearanceViewModel(ServiceLocator.preferencesStore) },
+    viewModel: AppearanceViewModel = viewModel(factory = AppearanceViewModel.Factory),
 ) {
-    val preferences by viewModel.preferences.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    SettingsScaffold(topBar = SettingsTopBar(title = "Apparence", onBack = onBack), modifier = modifier) {
+    AppearanceContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == AppearanceAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun AppearanceContent(
+    uiState: AppearanceUiState,
+    onAction: (AppearanceAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsScaffold(
+        topBar = SettingsTopBar(title = "Apparence", onBack = { onAction(AppearanceAction.Back) }),
+        modifier = modifier,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -50,11 +69,14 @@ fun AppearanceScreen(
 
             Spacer(Modifier.height(28.dp))
             SectionLabel("Thème")
-            ThemeModeRow(selected = preferences.themeMode, onSelect = viewModel::selectThemeMode)
+            ThemeModeRow(
+                selected = uiState.themeMode,
+                onSelect = { onAction(AppearanceAction.SelectThemeMode(it)) },
+            )
 
             Spacer(Modifier.height(28.dp))
             SectionLabel("Couleur d'accent")
-            AccentGrid(selected = preferences.accent, onSelect = viewModel::selectAccent)
+            AccentGrid(selected = uiState.accent, onSelect = { onAction(AppearanceAction.SelectAccent(it)) })
 
             Spacer(Modifier.height(12.dp))
             Text(
