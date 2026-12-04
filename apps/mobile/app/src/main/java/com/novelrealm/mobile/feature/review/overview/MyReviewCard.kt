@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reviews
+package com.novelrealm.mobile.feature.review.overview
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.feature.review.rating.RatingBar
 
 private const val TITLE = "Ton avis"
 private const val BODY_LABEL = "Ton commentaire (optionnel)"
@@ -35,15 +36,8 @@ data class MyReviewForm(
     val canSave: Boolean,
 )
 
-data class MyReviewActions(
-    val onRate: (rating: Int) -> Unit,
-    val onBodyChange: (body: String) -> Unit,
-    val onSave: () -> Unit,
-    val onDelete: () -> Unit,
-)
-
 @Composable
-fun MyReviewCard(form: MyReviewForm, actions: MyReviewActions, modifier: Modifier = Modifier) {
+internal fun MyReviewCard(form: MyReviewForm, onAction: (ReviewsAction) -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -52,36 +46,36 @@ fun MyReviewCard(form: MyReviewForm, actions: MyReviewActions, modifier: Modifie
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = TITLE, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
-            RatingStars(rating = form.rating, size = RatingPickerSize, onRate = actions.onRate)
+            RatingBar(rating = form.rating, size = RatingPickerSize, onRate = { onAction(ReviewsAction.Rate(it)) })
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = form.body,
-                onValueChange = actions.onBodyChange,
+                onValueChange = { onAction(ReviewsAction.ChangeBody(it)) },
                 label = { Text(BODY_LABEL) },
                 minLines = BODY_MIN_LINES,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.height(12.dp))
-            ReviewButtons(form = form, actions = actions)
+            ReviewButtons(form = form, onAction = onAction)
         }
     }
 }
 
 @Composable
-private fun ReviewButtons(form: MyReviewForm, actions: MyReviewActions) {
+private fun ReviewButtons(form: MyReviewForm, onAction: (ReviewsAction) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.weight(1f))
 
         if (form.published) {
-            TextButton(onClick = actions.onDelete) {
+            TextButton(onClick = { onAction(ReviewsAction.Delete) }) {
                 Text(DELETE_LABEL, color = MaterialTheme.colorScheme.error)
             }
 
             Spacer(Modifier.width(8.dp))
         }
 
-        Button(onClick = actions.onSave, enabled = form.canSave) {
+        Button(onClick = { onAction(ReviewsAction.Save) }, enabled = form.canSave) {
             Text(if (form.published) UPDATE_LABEL else PUBLISH_LABEL)
         }
     }

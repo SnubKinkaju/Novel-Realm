@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reviews
+package com.novelrealm.mobile.feature.review.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,17 +24,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.di.ServiceLocator
-import com.novelrealm.mobile.ui.paging.LoadMoreNearEnd
-import com.novelrealm.mobile.ui.placeholder.EmptyScreen
-import com.novelrealm.mobile.ui.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
+import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.feature.review.rating.ReviewRow
+import com.novelrealm.mobile.feature.review.rating.ReviewSummarySection
 
 private const val TITLE = "Avis"
 private const val BACK_LABEL = "Retour"
@@ -47,15 +48,30 @@ private val TopBarHeight = 56.dp
 
 @Composable
 fun ReviewsScreen(
-    novelId: Long,
-    onBack: () -> Unit,
+    navigation: ReviewsNavigation,
     modifier: Modifier = Modifier,
-    viewModel: ReviewsViewModel = viewModel { ReviewsViewModel(novelId, ServiceLocator.reviewRepository) },
+    viewModel: ReviewsViewModel = viewModel(factory = ReviewsViewModel.Factory),
 ) {
-    val state by viewModel.state.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ReviewsContent(
+        uiState = uiState,
+        onAction = { action ->
+            if (action == ReviewsAction.Back) navigation.onBack() else viewModel.onAction(action)
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ReviewsContent(
+    uiState: ReviewsUiState,
+    onAction: (ReviewsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val listState = rememberLazyListState()
 
-    LoadMoreNearEnd(listState = listState, onLoadMore = viewModel::loadMore)
+    LoadMoreEffect(listState = listState, onLoadMore = { onAction(ReviewsAction.LoadMore) })
 
     Column(
         modifier = modifier
@@ -63,25 +79,16 @@ fun ReviewsScreen(
             .background(MaterialTheme.colorScheme.background)
             .imePadding(),
     ) {
-        ReviewsTopBar(onBack = onBack)
+        ReviewsTopBar(onBack = { onAction(ReviewsAction.Back) })
 
         when {
-            state.isLoading -> LoadingScreen()
-            state.error != null && state.reviews.isEmpty() -> EmptyScreen(
-                message = state.error.orEmpty(),
+            uiState.isLoading -> LoadingScreen()
+            uiState.error != null && uiState.reviews.isEmpty() -> EmptyScreen(
+                message = uiState.error,
                 actionLabel = RETRY_LABEL,
-                onAction = viewModel::load,
+                onAction = { onAction(ReviewsAction.Retry) },
             )
-            else -> ReviewList(
-                state = state,
-                listState = listState,
-                actions = MyReviewActions(
-                    onRate = viewModel::setMyRating,
-                    onBodyChange = viewModel::setMyBody,
-                    onSave = viewModel::saveMyReview,
-                    onDelete = viewModel::deleteMyReview,
-                ),
-            )
+            else -> ReviewList(uiState = uiState, listState = listState, onAction = onAction)
         }
     }
 }
@@ -106,15 +113,15 @@ private fun ReviewsTopBar(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions: MyReviewActions) {
+private fun ReviewList(uiState: ReviewsUiState, listState: LazyListState, onAction: (ReviewsAction) -> Unit) {
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         item(key = "summary") {
-            state.summary?.let { ReviewSummaryBlock(summary = it) }
+            uiState.summary?.let { ReviewSummarySection(summary = it) }
         }
 
-        item(key = "mine") { MyReviewCard(form = state.myReviewForm, actions = actions) }
+        item(key = "mine") { MyReviewCard(form = uiState.myReviewForm, onAction = onAction) }
 
-        if (state.reviews.isEmpty()) {
+        if (uiState.reviews.isEmpty()) {
             item {
                 Text(
                     text = NO_REVIEW_MESSAGE,
@@ -125,7 +132,7 @@ private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions:
             }
         }
 
-        items(items = state.reviews, key = { it.id }) { review ->
+        items(items = uiState.reviews, key = { it.id }) { review ->
             ReviewRow(review = review)
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -133,7 +140,7 @@ private fun ReviewList(state: ReviewsUiState, listState: LazyListState, actions:
             )
         }
 
-        if (state.isLoadingMore) {
+        if (uiState.isLoadingMore) {
             item {
                 Box(
                     modifier = Modifier
