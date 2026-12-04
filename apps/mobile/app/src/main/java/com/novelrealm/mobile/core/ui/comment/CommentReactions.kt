@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,9 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.novelrealm.mobile.ui.date.relativeTimeLabel
-import com.novelrealm.mobile.ui.emoji.EmojiPickerSheet
-import com.novelrealm.mobile.ui.emoji.ReactionBarInline
+import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
+import com.novelrealm.mobile.core.ui.emoji.EmojiPickerSheet
+import com.novelrealm.mobile.core.ui.emoji.ReactionBarInline
 
 private const val PILL_PERCENT = 50
 private const val CHIP_ALPHA = 0.07f

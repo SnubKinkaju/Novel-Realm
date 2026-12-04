@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.novel
+package com.novelrealm.mobile.core.ui.novel
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

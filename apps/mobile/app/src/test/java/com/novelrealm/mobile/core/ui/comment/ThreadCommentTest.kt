@@ -1,9 +1,9 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
-import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
-import com.novelrealm.mobile.data.remote.dto.discussion.MentionDto
-import com.novelrealm.mobile.data.remote.dto.passage.EmojiTallyDto
-import com.novelrealm.mobile.data.remote.dto.passage.PassageCommentDto
+import com.novelrealm.client.model.EmojiTallyResponse
+import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.passage.passageComment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,22 +16,24 @@ class ThreadCommentTest {
 
     @Test
     fun aChapterCommentKeepsItsRepliesAndMarksTheReactionsOfTheReader() {
-        val dto = ChapterCommentDto(
-            id = 10,
+        val comment = chapterComment(id = 10).copy(
             userId = ROOT_AUTHOR,
             pseudo = "Alice",
             body = null,
             deleted = true,
             edited = true,
-            reactions = listOf(EmojiTallyDto("🔥", 3), EmojiTallyDto("😂", 1)),
+            reactions = listOf(
+                EmojiTallyResponse(count = 3, emoji = "🔥"),
+                EmojiTallyResponse(count = 1, emoji = "😂"),
+            ),
             myReactions = listOf("😂"),
             likes = 4,
             dislikes = 1,
             myVote = -1,
-            replies = listOf(ChapterCommentDto(id = 11, body = "Oui")),
+            replies = listOf(chapterComment(id = 11, body = "Oui")),
         )
 
-        val thread = dto.toThreadComment()
+        val thread = comment.toThreadComment()
 
         assertEquals("", thread.body)
         assertEquals(true, thread.deleted)
@@ -50,9 +52,9 @@ class ThreadCommentTest {
 
     @Test
     fun aPassageCommentKeepsItsSpoilerFlag() {
-        val dto = PassageCommentDto(id = 20, body = "Il meurt", spoiler = true, myReactions = listOf("😢"))
+        val comment = passageComment(id = 20, body = "Il meurt").copy(spoiler = true, myReactions = listOf("😢"))
 
-        val thread = dto.toThreadComment()
+        val thread = comment.toThreadComment()
 
         assertEquals(true, thread.spoiler)
         assertEquals("Il meurt", thread.body)
@@ -61,22 +63,22 @@ class ThreadCommentTest {
 
     @Test
     fun aReplyAimedAtSomeoneElseThanTheRootNamesThatPerson() {
-        val reply = reply(mention = MentionDto(userId = THIRD_READER, handle = "carole", pseudo = "Carole"))
+        val reply = reply(mention = MentionResponse(handle = "carole", pseudo = "Carole", userId = THIRD_READER))
 
         assertEquals("Carole", replyTargetOf(reply, root()))
     }
 
     @Test
     fun aDeletedAccountIsNamedByTheHandleWrittenInTheMessage() {
-        val reply = reply(mention = MentionDto(userId = THIRD_READER, handle = "carole", pseudo = null))
+        val reply = reply(mention = MentionResponse(handle = "carole", pseudo = "", userId = THIRD_READER))
 
         assertEquals("carole", replyTargetOf(reply, root()))
     }
 
     @Test
     fun aReplyToTheRootAuthorOrToItselfGetsNoLabel() {
-        val toRoot = reply(mention = MentionDto(userId = ROOT_AUTHOR, handle = "alice", pseudo = "Alice"))
-        val toItself = reply(mention = MentionDto(userId = REPLY_AUTHOR, handle = "bob", pseudo = "Bob"))
+        val toRoot = reply(mention = MentionResponse(handle = "alice", pseudo = "Alice", userId = ROOT_AUTHOR))
+        val toItself = reply(mention = MentionResponse(handle = "bob", pseudo = "Bob", userId = REPLY_AUTHOR))
         val withoutMention = reply(mention = null)
 
         assertNull(replyTargetOf(toRoot, root()))
@@ -87,7 +89,7 @@ class ThreadCommentTest {
     private fun root() =
         ThreadComment(id = 1, userId = ROOT_AUTHOR, pseudo = "Alice", avatarUrl = null, body = "Racine")
 
-    private fun reply(mention: MentionDto?) = ThreadComment(
+    private fun reply(mention: MentionResponse?) = ThreadComment(
         id = 2,
         userId = REPLY_AUTHOR,
         pseudo = "Bob",

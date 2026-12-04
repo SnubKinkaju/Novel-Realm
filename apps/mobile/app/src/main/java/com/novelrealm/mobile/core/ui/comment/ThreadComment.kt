@@ -1,9 +1,9 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
-import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
-import com.novelrealm.mobile.data.remote.dto.discussion.MentionDto
-import com.novelrealm.mobile.data.remote.dto.passage.EmojiTallyDto
-import com.novelrealm.mobile.data.remote.dto.passage.PassageCommentDto
+import com.novelrealm.client.model.ChapterCommentResponse
+import com.novelrealm.client.model.EmojiTallyResponse
+import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.client.model.PassageCommentResponse
 
 /** An emoji reaction on a message: the emoji, how many readers set it, and whether the reader is one of them. */
 data class ThreadReaction(
@@ -13,7 +13,7 @@ data class ThreadReaction(
 )
 
 /**
- * A message of a thread, whatever table it comes from. End-of-chapter and passage comments have different DTOs but
+ * A message of a thread, whatever table it comes from. End-of-chapter and passage comments have different models but
  * share one thread, the same on every screen: they meet here.
  */
 data class ThreadComment(
@@ -22,7 +22,7 @@ data class ThreadComment(
     val pseudo: String?,
     val avatarUrl: String?,
     val body: String,
-    val mentions: List<MentionDto> = emptyList(),
+    val mentions: List<MentionResponse> = emptyList(),
     val gifUrl: String? = null,
     val gifPreviewUrl: String? = null,
     val createdAt: String? = null,
@@ -39,7 +39,7 @@ data class ThreadComment(
     val replies: List<ThreadComment> = emptyList(),
 )
 
-fun ChapterCommentDto.toThreadComment(): ThreadComment = ThreadComment(
+fun ChapterCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
     id = id,
     userId = userId,
     pseudo = pseudo,
@@ -59,7 +59,7 @@ fun ChapterCommentDto.toThreadComment(): ThreadComment = ThreadComment(
     replies = replies.map { it.toThreadComment() },
 )
 
-fun PassageCommentDto.toThreadComment(): ThreadComment = ThreadComment(
+fun PassageCommentResponse.toThreadComment(): ThreadComment = ThreadComment(
     id = id,
     userId = userId,
     pseudo = pseudo,
@@ -90,10 +90,10 @@ internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? =
         ?.let(::mentionDisplayName)
 
 /** The current pseudo, or failing that (account deleted since) the handle as it was written in the message. */
-private fun mentionDisplayName(mention: MentionDto): String? =
-    mention.pseudo?.takeIf { it.isNotBlank() } ?: mention.handle.takeIf { it.isNotBlank() }
+private fun mentionDisplayName(mention: MentionResponse): String? =
+    mention.pseudo.takeIf { it.isNotBlank() } ?: mention.handle.takeIf { it.isNotBlank() }
 
-private fun threadReactions(tallies: List<EmojiTallyDto>, myEmojis: List<String>): List<ThreadReaction> {
+private fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {
     val mine = myEmojis.toSet()
 
     return tallies.map { ThreadReaction(it.emoji, it.count, it.emoji in mine) }

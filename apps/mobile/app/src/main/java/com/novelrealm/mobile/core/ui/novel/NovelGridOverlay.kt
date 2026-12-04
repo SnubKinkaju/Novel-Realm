@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.novel
+package com.novelrealm.mobile.core.ui.novel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

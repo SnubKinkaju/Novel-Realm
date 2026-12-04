@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

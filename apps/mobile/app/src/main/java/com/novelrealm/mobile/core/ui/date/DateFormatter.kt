@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.date
+package com.novelrealm.mobile.core.ui.date
 
 import java.time.Clock
 import java.time.Duration

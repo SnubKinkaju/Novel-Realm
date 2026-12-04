@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.emoji
+package com.novelrealm.mobile.core.ui.emoji
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

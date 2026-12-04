@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.paging
+package com.novelrealm.mobile.core.ui.paging
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -14,20 +14,20 @@ private const val PREFETCH_DISTANCE = 4
 
 /** Asks for the next page once the list shows one of its last items. */
 @Composable
-fun LoadMoreNearEnd(listState: LazyListState, onLoadMore: () -> Unit) = LoadMoreNearEnd(onLoadMore) {
+fun LoadMoreEffect(listState: LazyListState, onLoadMore: () -> Unit) = LoadMoreEffect(onLoadMore) {
     val layout = listState.layoutInfo
     isNearEnd(lastVisible = layout.visibleItemsInfo.lastOrNull()?.index, total = layout.totalItemsCount)
 }
 
 /** Asks for the next page once the grid shows one of its last items. */
 @Composable
-fun LoadMoreNearEnd(gridState: LazyGridState, onLoadMore: () -> Unit) = LoadMoreNearEnd(onLoadMore) {
+fun LoadMoreEffect(gridState: LazyGridState, onLoadMore: () -> Unit) = LoadMoreEffect(onLoadMore) {
     val layout = gridState.layoutInfo
     isNearEnd(lastVisible = layout.visibleItemsInfo.lastOrNull()?.index, total = layout.totalItemsCount)
 }
 
 @Composable
-private fun LoadMoreNearEnd(onLoadMore: () -> Unit, nearEnd: () -> Boolean) {
+private fun LoadMoreEffect(onLoadMore: () -> Unit, nearEnd: () -> Boolean) {
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     val reachedEnd by remember { derivedStateOf(nearEnd) }
     LaunchedEffect(reachedEnd) { if (reachedEnd) currentOnLoadMore() }

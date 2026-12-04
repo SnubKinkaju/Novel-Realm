@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.mention
+package com.novelrealm.mobile.core.ui.mention
 
 private const val MENTION_TRIGGER = '@'
 

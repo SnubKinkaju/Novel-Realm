@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,9 +40,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.ui.gif.CommentGif
-import com.novelrealm.mobile.ui.mention.MentionText
-import com.novelrealm.mobile.ui.mention.MentionedText
+import com.novelrealm.mobile.core.ui.gif.CommentGif
+import com.novelrealm.mobile.core.ui.mention.MentionText
+import com.novelrealm.mobile.core.ui.mention.MentionedText
 
 private const val PRESSED_SCALE = 0.98f
 private const val PRESSED_HIGHLIGHT_ALPHA = 0.06f
@@ -127,10 +127,10 @@ private fun LiveComment(
     actions: CommentActions,
 ) {
     var revealed by remember { mutableStateOf(!comment.spoiler) }
-    var openDialog by remember { mutableStateOf<CommentDialog?>(null) }
+    var openDialog by remember { mutableStateOf<CommentDialogKind?>(null) }
     val gestures = MessageGestures(
         onTap = actions.onReply,
-        onLongPress = { openDialog = CommentDialog.ActionMenu },
+        onLongPress = { openDialog = CommentDialogKind.ActionMenu },
     ).takeIf { revealed }
 
     PressableRow(appearance, gestures) {
@@ -159,7 +159,7 @@ private fun LiveComment(
         }
     }
 
-    CommentDialogHost(
+    CommentDialog(
         dialog = openDialog,
         actions = actions,
         onDialogChange = { openDialog = it },

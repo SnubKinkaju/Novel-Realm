@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.novel
+package com.novelrealm.mobile.core.ui.novel
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook

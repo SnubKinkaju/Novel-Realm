@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.mention
+package com.novelrealm.mobile.core.ui.mention
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,12 +14,12 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import com.novelrealm.mobile.data.remote.dto.discussion.MentionDto
+import com.novelrealm.client.model.MentionResponse
 
 private const val USER_LINK_TAG_PREFIX = "user:"
 
 @Immutable
-data class MentionedText(val body: String, val mentions: List<MentionDto>)
+data class MentionedText(val body: String, val mentions: List<MentionResponse>)
 
 @Composable
 fun MentionText(

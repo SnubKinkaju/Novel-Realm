@@ -1,16 +1,16 @@
-package com.novelrealm.mobile.ui.date
+package com.novelrealm.mobile.core.ui.date
 
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 private val NOW: Instant = Instant.parse("2026-03-12T15:00:00Z")
 private val CLOCK: Clock = Clock.fixed(NOW, ZoneOffset.UTC)
 
-class DatesTest {
+class DateFormatterTest {
 
     @Test
     fun parseInstantReadsUtcAndOffsetTimestamps() {

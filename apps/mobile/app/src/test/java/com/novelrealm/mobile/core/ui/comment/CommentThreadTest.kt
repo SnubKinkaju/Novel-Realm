@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

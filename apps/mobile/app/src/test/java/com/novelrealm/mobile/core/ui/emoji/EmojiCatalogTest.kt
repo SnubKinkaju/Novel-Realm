@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.emoji
+package com.novelrealm.mobile.core.ui.emoji
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

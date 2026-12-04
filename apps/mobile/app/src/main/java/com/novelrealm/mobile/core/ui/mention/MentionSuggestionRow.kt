@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.mention
+package com.novelrealm.mobile.core.ui.mention
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,8 +24,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
+import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.mobile.core.network.resolveImageUrl
 
 private const val PILL_CORNER_PERCENT = 50
 private const val CHIP_BACKGROUND_ALPHA = 0.1f
@@ -39,8 +39,8 @@ private val AVATAR_SIZE = 22.dp
  */
 @Composable
 fun MentionSuggestionRow(
-    suggestions: List<UserSearchDto>,
-    onPick: (UserSearchDto) -> Unit,
+    suggestions: List<UserSearchResponse>,
+    onPick: (UserSearchResponse) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (suggestions.isEmpty()) return
@@ -59,7 +59,7 @@ fun MentionSuggestionRow(
 }
 
 @Composable
-private fun SuggestionChip(user: UserSearchDto, onClick: () -> Unit) {
+private fun SuggestionChip(user: UserSearchResponse, onClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.primary.copy(alpha = CHIP_BACKGROUND_ALPHA),
         shape = RoundedCornerShape(PILL_CORNER_PERCENT),
@@ -84,7 +84,7 @@ private fun SuggestionChip(user: UserSearchDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SuggestionAvatar(user: UserSearchDto) {
+private fun SuggestionAvatar(user: UserSearchResponse) {
     val avatar = resolveImageUrl(user.avatarUrl)
 
     if (avatar != null) {

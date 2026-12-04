@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.gif
+package com.novelrealm.mobile.core.ui.gif
 
 import android.os.Build
 import androidx.compose.foundation.background

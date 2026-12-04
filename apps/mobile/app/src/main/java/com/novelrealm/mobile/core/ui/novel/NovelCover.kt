@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.novel
+package com.novelrealm.mobile.core.ui.novel
 
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
+import com.novelrealm.mobile.core.network.resolveImageUrl
 
 const val COVER_RATIO_BOOK = 2f / 3f
 const val COVER_RATIO_SQUARE = 1f

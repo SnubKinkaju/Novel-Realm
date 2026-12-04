@@ -1,6 +1,6 @@
-package com.novelrealm.mobile.ui.mention
+package com.novelrealm.mobile.core.ui.mention
 
-import com.novelrealm.mobile.data.remote.dto.discussion.MentionDto
+import com.novelrealm.client.model.MentionResponse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,7 +11,7 @@ class MentionSpanTest {
 
     @Test
     fun findMentionSpansMarksEveryOccurrenceInReadingOrder() {
-        val spans = findMentionSpans("@Ana salue @Ana", listOf(MentionDto(userId = JEAN_ID, handle = "Ana")))
+        val spans = findMentionSpans("@Ana salue @Ana", listOf(mention(JEAN_ID, "Ana")))
 
         assertEquals(listOf(MentionSpan(0, 4, JEAN_ID), MentionSpan(11, 15, JEAN_ID)), spans)
     }
@@ -19,8 +19,8 @@ class MentionSpanTest {
     @Test
     fun findMentionSpansGivesTheLongerHandleTheOverlappingText() {
         val mentions = listOf(
-            MentionDto(userId = JEAN_ID, handle = "Jean"),
-            MentionDto(userId = JEAN_PIERRE_ID, handle = "Jean-Pierre"),
+            mention(JEAN_ID, "Jean"),
+            mention(JEAN_PIERRE_ID, "Jean-Pierre"),
         )
 
         val spans = findMentionSpans("@Jean-Pierre et @Jean", mentions)
@@ -31,8 +31,8 @@ class MentionSpanTest {
     @Test
     fun findMentionSpansSkipsBlankHandlesAndHandlesAbsentFromTheBody() {
         val mentions = listOf(
-            MentionDto(userId = JEAN_ID, handle = " "),
-            MentionDto(userId = JEAN_PIERRE_ID, handle = "Zoé"),
+            mention(JEAN_ID, " "),
+            mention(JEAN_PIERRE_ID, "Zoé"),
         )
 
         assertEquals(emptyList<MentionSpan>(), findMentionSpans("@ Jean", mentions))
@@ -40,8 +40,11 @@ class MentionSpanTest {
 
     @Test
     fun findMentionSpansMatchesHandlesLiterallyEvenWithRegexCharacters() {
-        val spans = findMentionSpans("salut @a.b*", listOf(MentionDto(userId = JEAN_ID, handle = "a.b*")))
+        val spans = findMentionSpans("salut @a.b*", listOf(mention(JEAN_ID, "a.b*")))
 
         assertEquals(listOf(MentionSpan(6, 11, JEAN_ID)), spans)
     }
+
+    private fun mention(userId: Long, handle: String) =
+        MentionResponse(handle = handle, pseudo = handle, userId = userId)
 }

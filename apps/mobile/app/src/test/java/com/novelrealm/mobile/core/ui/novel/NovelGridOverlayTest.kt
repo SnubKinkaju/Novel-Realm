@@ -1,10 +1,10 @@
-package com.novelrealm.mobile.ui.novel
+package com.novelrealm.mobile.core.ui.novel
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class NovelGridOverlaysTest {
+class NovelGridOverlayTest {
 
     @Test
     fun unreadCountLabelCapsPastNineHundredNinetyNine() {

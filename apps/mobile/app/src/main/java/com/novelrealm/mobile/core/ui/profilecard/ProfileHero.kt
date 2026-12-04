@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.profilecard
+package com.novelrealm.mobile.core.ui.profilecard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
+import com.novelrealm.mobile.core.network.resolveImageUrl
 
 private const val UNKNOWN_INITIAL = "?"
 private const val FADE_START = 0f

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -28,19 +28,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
-/** The dialog a message may open: its action menu, or the confirmation of its deletion. */
-internal enum class CommentDialog { ActionMenu, DeleteConfirmation }
-
 @Composable
-internal fun CommentDialogHost(
-    dialog: CommentDialog?,
+internal fun CommentDialog(
+    dialog: CommentDialogKind?,
     actions: CommentActions,
-    onDialogChange: (CommentDialog?) -> Unit,
+    onDialogChange: (CommentDialogKind?) -> Unit,
 ) {
     val close = { onDialogChange(null) }
 
     when (dialog) {
-        CommentDialog.ActionMenu -> CommentActionMenu(
+        CommentDialogKind.ActionMenu -> CommentActionMenu(
             onReply = {
                 close()
                 actions.onReply()
@@ -51,11 +48,11 @@ internal fun CommentDialogHost(
                     edit()
                 }
             },
-            onDelete = actions.onDelete?.let { { onDialogChange(CommentDialog.DeleteConfirmation) } },
+            onDelete = actions.onDelete?.let { { onDialogChange(CommentDialogKind.DeleteConfirmation) } },
             onDismiss = close,
         )
 
-        CommentDialog.DeleteConfirmation -> DeleteConfirmationDialog(
+        CommentDialogKind.DeleteConfirmation -> DeleteConfirmationDialog(
             onConfirm = {
                 close()
                 actions.onDelete?.invoke()
@@ -66,6 +63,9 @@ internal fun CommentDialogHost(
         null -> Unit
     }
 }
+
+/** The dialog a message may open: its action menu, or the confirmation of its deletion. */
+internal enum class CommentDialogKind { ActionMenu, DeleteConfirmation }
 
 /** A small floating panel, centred over a dimmed page so that the message aimed at stands apart. */
 @Composable

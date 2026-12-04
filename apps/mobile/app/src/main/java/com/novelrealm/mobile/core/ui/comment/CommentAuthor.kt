@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.comments
+package com.novelrealm.mobile.core.ui.comment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.http.resolveImageUrl
+import com.novelrealm.mobile.core.network.resolveImageUrl
 
 private const val AUTHOR_ALPHA = 0.62f
 private const val REPLY_ARROW_ALPHA = 0.4f

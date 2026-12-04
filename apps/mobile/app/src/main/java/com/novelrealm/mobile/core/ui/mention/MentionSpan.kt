@@ -1,6 +1,6 @@
-package com.novelrealm.mobile.ui.mention
+package com.novelrealm.mobile.core.ui.mention
 
-import com.novelrealm.mobile.data.remote.dto.discussion.MentionDto
+import com.novelrealm.client.model.MentionResponse
 
 internal data class MentionSpan(val start: Int, val end: Int, val userId: Long) {
 
@@ -14,7 +14,7 @@ internal data class MentionSpan(val start: Int, val end: Int, val userId: Long) 
  * message says. Longer handles are placed first so that "@Jean-Pierre" is not eaten by "@Jean". A plain `indexOf`
  * rather than a regular expression, since a pseudo may hold any character a regex would interpret.
  */
-internal fun findMentionSpans(body: String, mentions: List<MentionDto>): List<MentionSpan> =
+internal fun findMentionSpans(body: String, mentions: List<MentionResponse>): List<MentionSpan> =
     mentions
         .filter { it.handle.isNotBlank() }
         .sortedByDescending { it.handle.length }
@@ -23,7 +23,7 @@ internal fun findMentionSpans(body: String, mentions: List<MentionDto>): List<Me
         }
         .sortedBy { it.start }
 
-private fun occurrences(body: String, mention: MentionDto): List<MentionSpan> {
+private fun occurrences(body: String, mention: MentionResponse): List<MentionSpan> {
     val needle = "@${mention.handle}"
     val firstIndex = body.indexOf(needle).takeIf { it >= 0 }
 
