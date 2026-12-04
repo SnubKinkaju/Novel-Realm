@@ -1,0 +1,125 @@
+package com.novelrealm.mobile.feature.reader.passage.social
+
+import app.cash.turbine.test
+import com.novelrealm.client.model.BlockActivityResponse
+import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.client.model.ReactToPassageRequest
+import com.novelrealm.mobile.core.data.account.FakeProfileApi
+import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.FakeGifApi
+import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
+import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
+import com.novelrealm.mobile.core.data.passage.PassageRepository
+import com.novelrealm.mobile.core.data.passage.blockActivity
+import com.novelrealm.mobile.core.data.passage.chapterActivity
+import com.novelrealm.mobile.core.data.passage.emojiTally
+import com.novelrealm.mobile.core.data.passage.passageReaction
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+
+private const val CHAPTER_ID = 7L
+private const val BLOCK = 3
+private const val FIRE = "🔥"
+private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifie ta connexion."
+
+class PassageSocialViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private var activity = chapterActivity()
+    private var reaction = passageReaction(BLOCK)
+    private var failure: Exception? = null
+
+    private var activityRequests = 0
+    private val reactions = mutableListOf<ReactToPassageRequest>()
+
+    private val passageActivityApi = FakePassageActivityApi().apply {
+        onActivity = {
+            activityRequests++
+            answer(activity)
+        }
+
+        onReact = { body ->
+            reactions += body
+            answer(reaction)
+        }
+    }
+
+    private val profileApi = FakeProfileApi().apply { onMe = { throw IOException("offline") } }
+    private val gifApi = FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(true) } }
+
+    private fun viewModel(chapterId: Long = CHAPTER_ID) = PassageSocialViewModel(
+        chapterId = chapterId,
+        passageRepository = PassageRepository(passageActivityApi, FakePassageCommentApi()),
+        userRepository = userRepository(profileApi),
+        gifRepository = GifRepository(gifApi),
+    )
+
+    private fun <T> answer(value: T): T = failure?.let { throw it } ?: value
+
+    @Test
+    fun theActivityOfTheChapterLoadsWhenItOpens() = runTest {
+        val block = blockActivity(BLOCK, commentCount = 2)
+        activity = chapterActivity(blocks = listOf(block), orphanedComments = 4)
+
+        val state = viewModel().uiState.value
+
+        assertEquals(mapOf(BLOCK to block), state.activity)
+        assertEquals(4L, state.orphanedComments)
+        assertEquals(true, state.gifAvailable)
+    }
+
+    @Test
+    fun withoutAChapterNoActivityIsRequested() = runTest {
+        viewModel(chapterId = 0)
+
+        assertEquals(0, activityRequests)
+    }
+
+    @Test
+    fun theRainPlaysWhenAnEmojiIsAddedButNotWhenItIsRemoved() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            assertNull(awaitItem().celebration)
+
+            reaction = passageReaction(BLOCK, listOf(FIRE), listOf(emojiTally(FIRE, 1)))
+            viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
+            assertEquals(FIRE, awaitItem().celebration)
+
+            viewModel.onAction(PassageSocialAction.CelebrationShown)
+            assertNull(awaitItem().celebration)
+
+            reaction = passageReaction(BLOCK)
+            viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
+
+            val removed = awaitItem()
+            assertNull(removed.celebration)
+            assertEquals(emptyMap<Int, BlockActivityResponse>(), removed.activity)
+        }
+
+        assertEquals(List(2) { ReactToPassageRequest(BLOCK, FIRE) }, reactions)
+    }
+
+    @Test
+    fun aFailedReactionToABlockIsShownOnThePageUntilItIsSeen() = runTest {
+        failure = IOException()
+
+        val viewModel = viewModel()
+
+        viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
+
+        assertEquals(NETWORK_ERROR, viewModel.uiState.value.reactionError)
+        assertNull(viewModel.uiState.value.error)
+
+        viewModel.onAction(PassageSocialAction.ReactionErrorShown)
+        assertNull(viewModel.uiState.value.reactionError)
+    }
+}
