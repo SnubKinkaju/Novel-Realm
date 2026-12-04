@@ -1,0 +1,75 @@
+package com.novelrealm.platform.security;
+
+import java.time.Duration;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+/**
+ * Carries the token of a signed-in user without a server session: in an httpOnly cookie for the web client, and in the
+ * body or a header for the mobile client.
+ */
+@Service
+public class TokenService {
+
+    /**
+     * The response header of a token renewed by the sliding expiry. The mobile client swaps its token when it sees it,
+     * and reads it under this exact name ({@code AuthInterceptor.REFRESHED_TOKEN_HEADER}).
+     */
+    static final String REFRESHED_TOKEN_HEADER = "X-Refreshed-Token";
+
+    private static final String COOKIE_PATH = "/";
+    private static final String CLEARED_COOKIE_VALUE = "";
+
+    private final JwtService jwtService;
+    private final JwtProperties properties;
+
+    TokenService(JwtService jwtService, JwtProperties properties) {
+        this.jwtService = jwtService;
+        this.properties = properties;
+    }
+
+    /** Issues a token for this email, sets it in the cookie, and returns it for the clients that read the body. */
+    public String issue(String email, HttpServletResponse response) {
+        String token = jwtService.generate(email);
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie(token, properties.lifetime()).toString());
+        return token;
+    }
+
+    /**
+     * Issues a fresh token to a signed-in user, in both transports: the server cannot tell which client calls, and a
+     * cookie the mobile client ignores harms nobody.
+     */
+    void refresh(String email, HttpServletResponse response) {
+        response.setHeader(REFRESHED_TOKEN_HEADER, issue(email, response));
+    }
+
+    /**
+     * Clears the token cookie and the security context; the mobile client drops its token itself. A session left by
+     * the Google sign-in flow is invalidated too.
+     */
+    public void revoke(HttpServletRequest request, HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie(CLEARED_COOKIE_VALUE, Duration.ZERO).toString());
+        SecurityContextHolder.clearContext();
+    }
+
+    private ResponseCookie cookie(String value, Duration maxAge) {
+        return ResponseCookie.from(properties.cookieName(), value)
+                .httpOnly(true)
+                .secure(properties.cookieSecure())
+                .path(COOKIE_PATH)
+                .maxAge(maxAge)
+                .sameSite(properties.cookieSameSite())
+                .build();
+    }
+}
