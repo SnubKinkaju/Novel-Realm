@@ -1,12 +1,11 @@
-package com.novelrealm.mobile.data.remote.api
+package com.novelrealm.mobile.data.remote.api.library
 
-import com.novelrealm.mobile.data.remote.dto.ChapterFavoriteDto
+import com.novelrealm.mobile.data.remote.dto.library.ChapterFavoriteDto
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 
-// Signets de chapitres de l'utilisateur courant.
 interface FavoriteApi {
 
     @GET("api/favorites/novels/{novelId}")

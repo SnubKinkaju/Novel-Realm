@@ -1,16 +1,15 @@
-package com.novelrealm.mobile.data.remote.api
+package com.novelrealm.mobile.data.remote.api.library
 
-import com.novelrealm.mobile.data.remote.dto.BatchMarkChaptersReadRequestDto
-import com.novelrealm.mobile.data.remote.dto.ChapterProgressDto
-import com.novelrealm.mobile.data.remote.dto.MarkChapterReadRequestDto
-import com.novelrealm.mobile.data.remote.dto.NovelProgressSummaryDto
-import com.novelrealm.mobile.data.remote.dto.SaveChapterPositionRequestDto
+import com.novelrealm.mobile.data.remote.dto.library.BatchMarkChaptersReadRequestDto
+import com.novelrealm.mobile.data.remote.dto.library.ChapterProgressDto
+import com.novelrealm.mobile.data.remote.dto.library.MarkChapterReadRequestDto
+import com.novelrealm.mobile.data.remote.dto.library.NovelProgressSummaryDto
+import com.novelrealm.mobile.data.remote.dto.library.SaveChapterPositionRequestDto
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
-// Progression de lecture de l'utilisateur courant (lu/non-lu + position de reprise).
 interface ProgressApi {
 
     @GET("api/progress/novels/{novelId}")
