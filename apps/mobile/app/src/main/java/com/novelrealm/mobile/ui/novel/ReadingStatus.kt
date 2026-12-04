@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.util
+package com.novelrealm.mobile.ui.novel
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -8,10 +8,8 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * Statuts de lecture d'un roman suivi (`ReadingStatus` côté back).
- *
- * Regroupés ici parce que la bibliothèque ET la fiche d'un roman doivent afficher les
- * mêmes libellés, icônes et ordre — les dupliquer, c'était les voir diverger.
+ * The reading statuses of a followed novel (`ReadingStatus` on the server), in display order. The library and the novel
+ * page share them so that their labels, icons and order cannot diverge.
  */
 enum class ReadingStatus(
     val id: String,
@@ -25,8 +23,5 @@ enum class ReadingStatus(
 
     companion object {
         fun fromId(id: String?): ReadingStatus? = entries.firstOrNull { it.id == id }
-
-        /** Libellé affichable d'un statut brut venu du serveur. */
-        fun labelOf(id: String?): String = fromId(id)?.label ?: "Suivi"
     }
 }
