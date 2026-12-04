@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.app.root
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -8,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.shell.ShellNavigation
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
@@ -44,11 +48,26 @@ import com.novelrealm.mobile.feature.review.overview.ReviewsScreen
 
 /**
  * The root navigation of the signed-in app: the tab shell at the base, and the screens that open full screen over it,
- * hiding the bottom bar. Each screen reaches another through its navigation callbacks, wired here.
+ * hiding the bottom bar. Each screen reaches another through its navigation callbacks, wired here. A tapped
+ * notification opens its [pendingTarget] over the shell, so that going back leads to the app, then [onOpenTarget]
+ * reports it opened.
  */
 @Composable
-fun AppNavHost(onLogout: () -> Unit, modifier: Modifier = Modifier) {
+fun AppNavHost(
+    onLogout: () -> Unit,
+    pendingTarget: PushTarget?,
+    onOpenTarget: (PushTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val navController = rememberNavController()
+    val currentOnOpenTarget by rememberUpdatedState(onOpenTarget)
+
+    LaunchedEffect(pendingTarget) {
+        if (pendingTarget != null) {
+            routeOf(pendingTarget)?.let { route -> navController.navigate(route) }
+            currentOnOpenTarget(pendingTarget)
+        }
+    }
 
     NavHost(navController = navController, startDestination = ShellRoute, modifier = modifier) {
         composable<ShellRoute> {
@@ -121,5 +140,19 @@ private fun NavGraphBuilder.contentDestinations(navController: NavHostController
                 onOpenUser = { userId -> navController.navigate(PublicProfileRoute(userId)) },
             ),
         )
+    }
+}
+
+/** The reader at the passage or the discussion of the notification, or the page of the novel; nothing once gone. */
+private fun routeOf(target: PushTarget): Any? {
+    val novelId = target.novelId
+    val chapterId = target.chapterId
+    val block = target.block
+
+    return when {
+        novelId == null -> null
+        chapterId == null -> NovelDetailRoute(novelId)
+        block != null -> ReaderRoute(novelId, chapterId, block = block)
+        else -> ReaderRoute(novelId, chapterId, openComments = target.openComments)
     }
 }

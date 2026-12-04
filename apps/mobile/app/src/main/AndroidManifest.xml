@@ -23,10 +23,12 @@
             The app is edge-to-edge and pads its input panels with the keyboard inset. Without adjustResize the system
             picks adjustPan, which slides the whole window up: the panel then adds the keyboard inset on top of that
             shift, and leaves a gap the height of the keyboard. adjustResize keeps the inset the only source of truth.
+            singleTop: the tap on a notification reaches the running activity in onNewIntent rather than stacking another.
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.NovelRealm">
