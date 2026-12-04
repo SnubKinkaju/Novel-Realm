@@ -2,70 +2,61 @@ package com.novelrealm.mobile.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
+private const val FILE_NAME = "novelrealm_secure_prefs"
+private const val KEY_TOKEN = "jwt_token"
+private const val KEY_PSEUDO = "user_pseudo"
+
 /**
- * Stockage sécurisé du JWT (#33).
- *
- * Le token est écrit dans des `EncryptedSharedPreferences` : le contenu du fichier
- * est chiffré (AES) par une clé maître conservée dans l'**Android Keystore**, donc
- * le token n'est jamais lisible en clair sur le disque, même sur un appareil rooté.
- *
- * Lecture/écriture **défensive** : si le fichier chiffré devient illisible (clé
- * absente après restauration d'une sauvegarde, corruption…), on le réinitialise
- * plutôt que de laisser l'app crasher — l'utilisateur devra simplement se reconnecter.
+ * The session token and the pseudo of the signed-in user, in preferences encrypted by a key of the Android Keystore,
+ * so that the token is never readable on the disk.
  */
-class TokenStorage(private val context: Context) {
+class TokenStorage internal constructor(openStorage: () -> SharedPreferences) {
 
-    private val prefs: SharedPreferences by lazy { openPrefs() }
+    constructor(context: Context) : this({ openEncryptedStorage(context) })
 
-    /** Mémorise la session après un login réussi. */
+    private val storage: SharedPreferences by lazy(openStorage)
+
     fun saveSession(token: String, pseudo: String?) {
-        prefs.edit()
-            .putString(KEY_TOKEN, token)
-            .putString(KEY_PSEUDO, pseudo)
-            .apply()
+        storage.edit {
+            putString(KEY_TOKEN, token)
+            putString(KEY_PSEUDO, pseudo)
+        }
     }
 
-    fun getToken(): String? = prefs.getString(KEY_TOKEN, null)
+    fun getToken(): String? = storage.getString(KEY_TOKEN, null)
 
-    /** Pseudo mémorisé, pour saluer l'utilisateur sans rappeler l'API au démarrage. */
-    fun getPseudo(): String? = prefs.getString(KEY_PSEUDO, null)
+    fun getPseudo(): String? = storage.getString(KEY_PSEUDO, null)
 
     fun hasToken(): Boolean = !getToken().isNullOrBlank()
 
-    /** Déconnexion : oublie tout. */
     fun clear() {
-        prefs.edit().clear().apply()
+        storage.edit { clear() }
+    }
+}
+
+// The encrypted file becomes unreadable when the Keystore lost its key, after a backup is restored on another device
+// for instance, and the crypto library then throws exceptions of many kinds. Starting from an empty file only costs
+// the user a new sign-in, where letting it through would crash the app at every launch.
+private fun openEncryptedStorage(context: Context): SharedPreferences =
+    runCatching { createEncryptedStorage(context) }.getOrElse {
+        context.deleteSharedPreferences(FILE_NAME)
+        createEncryptedStorage(context)
     }
 
-    private fun openPrefs(): SharedPreferences =
-        try {
-            createEncryptedPrefs()
-        } catch (e: Exception) {
-            // Fichier chiffré illisible → on repart d'une base propre.
-            context.deleteSharedPreferences(FILE_NAME)
-            createEncryptedPrefs()
-        }
+private fun createEncryptedStorage(context: Context): SharedPreferences {
+    val masterKey = MasterKey.Builder(context)
+        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+        .build()
 
-    private fun createEncryptedPrefs(): SharedPreferences {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-
-        return EncryptedSharedPreferences.create(
-            context,
-            FILE_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }
-
-    private companion object {
-        const val FILE_NAME = "novelrealm_secure_prefs"
-        const val KEY_TOKEN = "jwt_token"
-        const val KEY_PSEUDO = "user_pseudo"
-    }
+    return EncryptedSharedPreferences.create(
+        context,
+        FILE_NAME,
+        masterKey,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
 }
