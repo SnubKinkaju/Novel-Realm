@@ -1,27 +1,21 @@
-package com.novelrealm.mobile.ui.components
+package com.novelrealm.mobile.ui.emoji
+
+import java.text.Normalizer
 
 /**
- * Catalogue d'emojis pour le sélecteur complet (bouton « + » des réactions).
+ * The emojis of the full picker, behind the "+" of the reactions.
  *
- * <p><b>Pourquoi une liste en dur ?</b> Android n'offre pas de sélecteur d'emoji
- * qu'on ouvre à la demande hors d'un champ de saisie, et embarquer une librairie
- * de picker imposerait une dépendance et un style qu'on ne maîtrise pas. Une liste
- * tenue à la main reste modeste, cohérente avec le reste de l'app, et se cherche par
- * mots-clés (voir [keywords]) plutôt que par un défilement interminable.
- *
- * <p>Le jeu n'est pas exhaustif — inutile : on vise les réactions à un message de
- * lecture, pas l'expression de tout l'Unicode. Chaque emoji porte quelques mots-clés
- * FR pour que « rire », « feu » ou « cœur » tombent juste.
+ * A hand-kept list because Android offers no emoji picker to open outside a text field, and a picker library would
+ * impose a dependency and a style of its own. It aims at reactions to a reading, not at all of Unicode, and it is
+ * searched through a few French keywords per emoji rather than by endless scrolling.
  */
 object EmojiCatalog {
 
-    /** Une catégorie du sélecteur : un libellé d'onglet et ses emojis. */
     data class Category(val label: String, val emojis: List<String>)
 
     /**
-     * Les six emojis de la barre rapide (appui long) — miroir de
-     * `PassageRepository.EMOJIS`, dans le même ordre. Réutilisés tels quels pour la
-     * réaction éclair, avant même d'ouvrir le sélecteur complet.
+     * The quick reaction bar. It must stay equal to the API's `QUICK_EMOJIS`, order included: the order is the display
+     * order, so that an emoji keeps its place when the counts move.
      */
     val QUICK = listOf("❤️", "😂", "🤯", "😭", "🔥", "😱")
 
@@ -90,11 +84,6 @@ object EmojiCatalog {
         ),
     )
 
-    /**
-     * Recherche par mot-clé. On indexe quelques termes FR par emoji ; un terme absent
-     * de l'index laisse simplement l'emoji hors du résultat, ce n'est pas une erreur.
-     * La recherche est insensible aux accents et à la casse (voir [normalize]).
-     */
     private val keywords: Map<String, List<String>> = mapOf(
         "😂" to listOf("rire", "mdr", "lol", "drole", "pleure de rire"),
         "🤣" to listOf("rire", "mdr", "roule", "explose"),
@@ -132,28 +121,26 @@ object EmojiCatalog {
         "🌈" to listOf("arc en ciel", "couleur"),
     )
 
-    /** Tous les emojis, catégories aplaties — utile pour une recherche globale. */
-    private val all: List<String> = CATEGORIES.flatMap { it.emojis }.distinct()
+    private val allEmojis: List<String> = CATEGORIES.flatMap { it.emojis }.distinct()
+
+    private val combiningMarks = Regex("\\p{Mn}+")
 
     /**
-     * Les emojis correspondant à [rawQuery]. Une requête vide ne renvoie rien : le
-     * sélecteur montre alors ses catégories plutôt qu'une liste plate. On cherche à la
-     * fois dans les mots-clés indexés et dans le glyphe lui-même (coller un emoji dans
-     * la barre le retrouve).
+     * The emojis whose keywords contain [rawQuery], ignoring case and accents, or that are the pasted glyph itself. A
+     * blank query finds nothing, so that the picker shows its categories instead.
      */
     fun search(rawQuery: String): List<String> {
-        val q = normalize(rawQuery)
-        if (q.isBlank()) return emptyList()
-        return all.filter { emoji ->
-            emoji == rawQuery.trim() ||
-                keywords[emoji]?.any { normalize(it).contains(q) } == true
+        val query = normalize(rawQuery)
+        if (query.isBlank()) return emptyList()
+
+        val glyph = rawQuery.trim()
+        return allEmojis.filter { emoji ->
+            emoji == glyph || keywords[emoji].orEmpty().any { keyword -> normalize(keyword).contains(query) }
         }
     }
 
-    /** Minuscule + sans accents, pour que « éclair » et « eclair » tombent pareil. */
-    private fun normalize(s: String): String {
-        val lowered = s.trim().lowercase()
-        val decomposed = java.text.Normalizer.normalize(lowered, java.text.Normalizer.Form.NFD)
-        return decomposed.replace(Regex("\\p{Mn}+"), "")
+    private fun normalize(text: String): String {
+        val decomposed = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD)
+        return decomposed.replace(combiningMarks, "")
     }
 }
