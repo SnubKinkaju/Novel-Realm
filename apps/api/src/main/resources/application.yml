@@ -71,6 +71,13 @@ app:
     cookie-secure: ${JWT_COOKIE_SECURE:false}             # true in production (HTTPS)
     cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # None in production (distinct domains)
 
+  # The release this server runs, which the update prompt of the app reads (module.release). tools/server/deploy.sh
+  # passes the version through docker-compose.release.yml; a development stack has none and advertises no release.
+  # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/DEPLOYMENT.md.
+  release:
+    version: ${NOVELREALM_VERSION:}
+    minimum-version: ${APP_MINIMUM_VERSION:}
+
   # GIFs in comments. The app never calls the provider: the API proxies it and keeps the key on the server. Without a
   # key (KLIPY_API_KEY missing from .env) the feature is off: the app hides its GIF button and the rest works. A free
   # key comes from partner.klipy.com.

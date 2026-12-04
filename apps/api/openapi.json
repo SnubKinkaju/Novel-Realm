@@ -816,6 +816,33 @@
         ],
         "type": "string"
       },
+      "LatestReleaseResponse": {
+        "properties": {
+          "apkUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "minimumVersion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "notesUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "apkUrl",
+          "minimumVersion",
+          "notesUrl",
+          "version"
+        ],
+        "type": "object"
+      },
       "LibraryEntryResponse": {
         "properties": {
           "addedAt": {
@@ -5425,6 +5452,39 @@
         },
         "tags": [
           "Quote"
+        ]
+      }
+    },
+    "/api/releases/latest": {
+      "get": {
+        "operationId": "Release_latest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestReleaseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Release"
         ]
       }
     },

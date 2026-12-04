@@ -11,6 +11,9 @@ services:
   api:
     image: ${NOVELREALM_IMAGES:-ghcr.io/snubkinkaju/novel-realm}-api:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
     restart: unless-stopped
+    # The release the API advertises to the update prompt of the app.
+    environment:
+      NOVELREALM_VERSION: ${NOVELREALM_VERSION}
 
   web:
     image: ${NOVELREALM_IMAGES:-ghcr.io/snubkinkaju/novel-realm}-web:${NOVELREALM_VERSION:?the version to deploy, such as 1.3.0}
