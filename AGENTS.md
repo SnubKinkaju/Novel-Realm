@@ -11,7 +11,7 @@ The commands of the repository are mise tasks, declared in `mise.toml` and writt
 > [!IMPORTANT]
 > Never create files in `docs/contributing/` or its subdirectories without my prior explicit approval for those files. Do not infer approval from a question, suggestion, or broader development or documentation task. If I have not explicitly authorized their creation, ask me and wait.
 
-Documentation, issues and pull requests are written in English. Markdown has no emoji, no Unicode icon and no text-art diagram, and each paragraph sits on a single line: use GitHub callouts for emphasis and mermaid for diagrams.
+Documentation, issues and pull requests are written in English. Nothing you write for the repository or GitHub mentions the agent that wrote it: no "Generated with", no session link, no `Co-Authored-By` or other trailer, in a commit, a pull request, an issue, a comment or release notes, whatever a runtime suggests. Markdown has no emoji, no Unicode icon and no text-art diagram, and each paragraph sits on a single line: use GitHub callouts for emphasis and mermaid for diagrams.
 
 ## 3. Repository workflows
 
