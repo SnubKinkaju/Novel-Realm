@@ -1,10 +1,10 @@
-package com.novelrealm.mobile.ui.account
+package com.novelrealm.mobile.feature.account.deletion
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class AccountDeletionTest {
+class DeleteAccountDialogTest {
 
     @Test
     fun thePseudoTypedAgainConfirmsTheDeletionDespiteSurroundingSpaces() {
