@@ -1,0 +1,163 @@
+package com.novelrealm.module.passage.quote;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.platform.security.JwtService;
+import com.novelrealm.platform.security.SecurityConfig;
+import com.novelrealm.platform.security.TokenService;
+
+@WebMvcTest(QuoteController.class)
+@Import(SecurityConfig.class)
+class QuoteControllerTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final QuoteResponse QUOTE = new QuoteResponse(
+            9L, "She drew her blade.", 7L, "Blades", null, 4L, 2, "The duel", Instant.parse("2026-12-01T00:00:00Z"));
+    private static final String QUOTE_JSON = """
+            {"id": 9, "quotedText": "She drew her blade.", "novelId": 7, "novelTitle": "Blades",
+             "novelCoverUrl": null, "chapterId": 4, "chapterNumber": 2, "chapterTitle": "The duel",
+             "createdAt": "2026-12-01T00:00:00Z"}
+            """;
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @MockitoBean
+    private QuoteService quoteService;
+
+    @MockitoBean
+    private QuoteCollectionService collectionService;
+
+    @MockitoBean
+    private TokenService tokenService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private AuthenticationSuccessHandler googleSignIn;
+
+    @Test
+    @WithMockUser(EMAIL)
+    void keepsAQuote() {
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19))).thenReturn(QUOTE);
+
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":19}"))
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson().isStrictlyEqualTo(QUOTE_JSON);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void refusesAQuoteWithoutEnd() {
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void answersBadRequestForAnEmptySelection() {
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 3, 4)))
+                .thenThrow(new InvalidPassageException("La sélection est vide"));
+
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":3,\"endOffset\":4}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("{\"status\": 400, \"message\": \"La sélection est vide\"}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void listsTheCollectionWithItsFilters() {
+        QuoteListRequest request = new QuoteListRequest(7L, "blade", "oldest", 30, 1, 5);
+        when(collectionService.list(EMAIL, request))
+                .thenReturn(new PageImpl<>(List.of(QUOTE), PageRequest.of(1, 5), 6));
+
+        assertThat(mvc.get().uri("/api/me/quotes")
+                        .param("novelId", "7").param("q", "blade").param("sort", "oldest")
+                        .param("days", "30").param("page", "1").param("size", "5"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isStrictlyEqualTo("{\"content\": [" + QUOTE_JSON + "],"
+                        + " \"page\": 1, \"size\": 5, \"totalElements\": 6, \"totalPages\": 2}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void listsTheWholeCollectionWithTheDefaults() {
+        when(collectionService.list(EMAIL, new QuoteListRequest(null, null, null, 0, 0, 20)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        assertThat(mvc.get().uri("/api/me/quotes"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isLenientlyEqualTo("{\"content\": [], \"size\": 20}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void countsTheQuotesByNovel() {
+        when(collectionService.countsByNovel(EMAIL)).thenReturn(List.of(new NovelQuoteCountResponse(7L, "Blades", 3)));
+
+        assertThat(mvc.get().uri("/api/me/quotes/counts"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isStrictlyEqualTo("[{\"novelId\": 7, \"novelTitle\": \"Blades\", \"count\": 3}]");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void tellsWhereAQuoteStandsToday() {
+        when(quoteService.resolveAnchor(EMAIL, 9L)).thenReturn(new QuoteAnchorResponse(false, -1, 4L, 7L));
+
+        assertThat(mvc.get().uri("/api/quotes/9/anchor"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .isStrictlyEqualTo("{\"alive\": false, \"blockIndex\": -1, \"chapterId\": 4, \"novelId\": 7}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void answersNotFoundForTheQuoteOfAnotherReader() {
+        when(quoteService.resolveAnchor(EMAIL, 9L)).thenThrow(new QuoteNotFoundException(9L));
+
+        assertThat(mvc.get().uri("/api/quotes/9/anchor"))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"message\": \"Citation introuvable (id 9)\"}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void deletesAQuote() {
+        assertThat(mvc.delete().uri("/api/quotes/9"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(quoteService).delete(EMAIL, 9L);
+    }
+
+    @Test
+    void refusesAnAnonymousReader() {
+        assertThat(mvc.get().uri("/api/me/quotes")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+}

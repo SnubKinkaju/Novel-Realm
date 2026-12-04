@@ -1,17 +1,13 @@
-package com.novelrealm.dto.passage;
+package com.novelrealm.module.passage.quote;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Création d'une citation. Le client envoie des <b>coordonnées</b>, jamais le texte.
- *
- * <p>C'est le serveur qui extrait le passage du chapitre, calcule l'empreinte du bloc
- * et fige le texte. Ainsi le texte cité correspond forcément au chapitre — un client
- * ne peut pas ranger dans sa collection une phrase qui n'y a jamais été — et
- * l'empreinte est calculée en un seul endroit, donc jamais en désaccord.
+ * A quote to keep, given by coordinates and never by its text: the server cuts the text out of the chapter, so that a
+ * quote always matches what the chapter says. The offsets count inside the block, start included and end excluded.
  */
-public record CreateQuoteRequest(
+record CreateQuoteRequest(
         @NotNull(message = "Le bloc est obligatoire")
         @Min(value = 0, message = "Index de bloc invalide")
         Integer blockIndex,

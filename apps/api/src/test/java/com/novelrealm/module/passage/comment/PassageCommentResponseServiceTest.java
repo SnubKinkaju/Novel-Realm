@@ -1,0 +1,105 @@
+package com.novelrealm.module.passage.comment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.discussion.reaction.CommentReactionService;
+import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+import com.novelrealm.module.discussion.vote.CommentVoteService;
+import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+
+class PassageCommentResponseServiceTest {
+
+    private static final long READER_ID = 3L;
+    private static final long WRITER_ID = 8L;
+    private static final long GONE_ID = 9L;
+    private static final Anchor ANCHOR = new Anchor(4L, 0, "hash");
+
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentReactionService reactions = mock(CommentReactionService.class);
+    private final CommentVoteService votes = mock(CommentVoteService.class);
+    private final PassageCommentResponseService service = new PassageCommentResponseService(
+            userDirectory, mock(MentionService.class), reactions, votes);
+
+    @Test
+    void nestsTheRepliesUnderTheirRootTheOldestFirstWithTheirFeedback() {
+        PassageAnnotationEntity root = comment(10L, READER_ID, null);
+        PassageAnnotationEntity laterReply = comment(12L, WRITER_ID, root);
+        PassageAnnotationEntity reply = comment(11L, WRITER_ID, root);
+        when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of(
+                READER_ID, new UserCardProjection(READER_ID, "reader", null),
+                WRITER_ID, new UserCardProjection(WRITER_ID, "writer", null)));
+        when(reactions.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID))).thenReturn(Map.of(
+                11L, new CommentReactionsResponse(11L, List.of(new EmojiTallyResponse("🔥", 2)), List.of("🔥"))));
+        when(votes.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID)))
+                .thenReturn(Map.of(10L, new CommentVotesResponse(10L, 3, 1, 1)));
+
+        List<PassageCommentResponse> threads = service.threads(List.of(root, laterReply, reply), READER_ID);
+
+        assertThat(threads).singleElement().satisfies(thread -> {
+            assertThat(thread.mine()).isTrue();
+            assertThat(thread.likes()).isEqualTo(3);
+            assertThat(thread.dislikes()).isEqualTo(1);
+            assertThat(thread.myVote()).isEqualTo(1);
+            assertThat(thread.replies()).extracting(PassageCommentResponse::id).containsExactly(11L, 12L);
+        });
+        PassageCommentResponse firstReply = threads.getFirst().replies().getFirst();
+        assertThat(firstReply.pseudo()).isEqualTo("writer");
+        assertThat(firstReply.mine()).isFalse();
+        assertThat(firstReply.reactions()).containsExactly(new EmojiTallyResponse("🔥", 2));
+        assertThat(firstReply.myReactions()).containsExactly("🔥");
+    }
+
+    @Test
+    void showsABlankAuthorForAUserDeletedBetweenTheTwoReads() {
+        when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of());
+
+        List<PassageCommentResponse> threads = service.threads(List.of(comment(10L, GONE_ID, null)), READER_ID);
+
+        assertThat(threads).singleElement().satisfies(thread -> {
+            assertThat(thread.userId()).isEqualTo(GONE_ID);
+            assertThat(thread.pseudo()).isNull();
+            assertThat(thread.reactions()).isEmpty();
+            assertThat(thread.likes()).isZero();
+        });
+    }
+
+    @Test
+    void answersACommentJustPostedWithItsMentionsAndNoFeedback() {
+        UserCardProjection author = new UserCardProjection(READER_ID, "reader", "https://avatars/reader.png");
+        MentionResponse mention = new MentionResponse(WRITER_ID, "writer", "writer");
+
+        PassageCommentResponse posted =
+                PassageCommentResponseService.posted(comment(10L, READER_ID, null), author, List.of(mention));
+
+        assertThat(posted.mine()).isTrue();
+        assertThat(posted.avatarUrl()).isEqualTo("https://avatars/reader.png");
+        assertThat(posted.mentions()).containsExactly(mention);
+        assertThat(posted.myVote()).isZero();
+    }
+
+    private static PassageAnnotationEntity comment(long id, long userId, PassageAnnotationEntity parent) {
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(userId, ANCHOR, parent, "Text");
+        ReflectionTestUtils.setField(comment, "id", id);
+        ReflectionTestUtils.setField(comment, "createdAt", Instant.ofEpochSecond(id));
+        return comment;
+    }
+}

@@ -1,0 +1,55 @@
+package com.novelrealm.module.passage.annotation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.Test;
+
+import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+
+class PassageAnchorServiceTest {
+
+    private static final long CHAPTER_ID = 4L;
+    private static final String CONTENT = "First line\n\n  Second line  \nSeparator\nThird line\nSeparator";
+
+    private final ChapterAnchors anchors = anchorsOf(CONTENT);
+
+    @Test
+    void anchorsTheBlockTheReaderPointsAtByItsTrimmedText() {
+        Anchor anchor = anchors.requireAnchor(1);
+
+        assertThat(anchor).isEqualTo(new Anchor(CHAPTER_ID, 1, ChapterCatalogService.hashBlock("Second line")));
+    }
+
+    @Test
+    void refusesABlockOutsideTheChapter() {
+        assertThatThrownBy(() -> anchors.requireAnchor(5))
+                .isInstanceOf(InvalidPassageException.class)
+                .hasMessage("Ce passage n'existe pas dans ce chapitre");
+        assertThatThrownBy(() -> anchors.requireAnchor(-1)).isInstanceOf(InvalidPassageException.class);
+    }
+
+    @Test
+    void movesAnAnchorWrittenAtAnotherIndexOntoItsBlock() {
+        assertThat(anchors.resolve(0, ChapterCatalogService.hashBlock("Third line"))).isEqualTo(3);
+        assertThat(anchors.resolve(0, ChapterCatalogService.hashBlock("Gone line"))).isEqualTo(ChapterAnchors.DEAD);
+    }
+
+    @Test
+    void tellsIdenticalBlocksApartByTheirStoredIndex() {
+        String separator = ChapterCatalogService.hashBlock("Separator");
+
+        assertThat(anchors.resolvesTo(2, separator, 2)).isTrue();
+        assertThat(anchors.resolvesTo(4, separator, 2)).isFalse();
+    }
+
+    private static ChapterAnchors anchorsOf(String content) {
+        ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+        when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn(content);
+        return new PassageAnchorService(chapterCatalog).anchorsOf(CHAPTER_ID);
+    }
+}

@@ -1,0 +1,171 @@
+package com.novelrealm.module.passage.activity;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
+
+/**
+ * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
+ * when the chapter opens, and the reactions a reader toggles on a block. The anchors resolve on the current text, so
+ * that a chapter ingested again shows its marks on the right paragraphs; an anchor whose block is gone points nowhere.
+ */
+@Service
+class PassageActivityService {
+
+    /** The quick bar of the double tap, shared with the reactions on comments; the full keyboard offers the rest. */
+    static final List<String> QUICK_EMOJIS = List.of("❤️", "😂", "🤯", "😭", "🔥", "😱");
+
+    private final PassageAnnotationRepository annotationRepository;
+    private final PassageAnchorService anchorService;
+    private final UserDirectoryService userDirectory;
+
+    PassageActivityService(
+            PassageAnnotationRepository annotationRepository,
+            PassageAnchorService anchorService,
+            UserDirectoryService userDirectory) {
+        this.annotationRepository = annotationRepository;
+        this.anchorService = anchorService;
+        this.userDirectory = userDirectory;
+    }
+
+    @Transactional(readOnly = true)
+    ChapterActivityResponse activity(String email, Long chapterId) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
+
+        Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
+        long orphanedComments = addComments(anchors, annotationRepository.tallyComments(chapterId), activityByBlock);
+        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId), activityByBlock);
+
+        return new ChapterActivityResponse(
+                activityByBlock.entrySet().stream()
+                        .map(block -> block.getValue().toResponse(block.getKey()))
+                        .toList(),
+                orphanedComments);
+    }
+
+    /**
+     * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
+     * block.
+     *
+     * @throws InvalidPassageException when the block is not in the chapter or the string is not an emoji
+     */
+    @Transactional
+    PassageReactionResponse react(String email, Long chapterId, ReactToPassageRequest request) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
+        Anchor anchor = anchors.requireAnchor(request.blockIndex());
+        String emoji = EmojiValidator.sanitize(request.emoji())
+                .orElseThrow(() -> new InvalidPassageException("Ce n'est pas un emoji valide"));
+
+        annotationRepository.findReaction(anchor, userId, emoji).ifPresentOrElse(
+                annotationRepository::delete,
+                () -> annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji)));
+        // Counted again from the database, or the chip would jump back under the finger.
+        annotationRepository.flush();
+
+        return reactionsOf(anchors, anchor, userId);
+    }
+
+    /** Adds the comments on live passages, and returns how many hang on passages gone from the chapter. */
+    private static long addComments(
+            ChapterAnchors anchors,
+            List<CommentTallyProjection> tallies,
+            Map<Integer, BlockActivity> activityByBlock) {
+        long orphanedComments = 0;
+        for (CommentTallyProjection tally : tallies) {
+            int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
+            if (blockIndex == ChapterAnchors.DEAD) {
+                orphanedComments += tally.getTotal();
+            } else {
+                activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity()).addComments(tally.getTotal());
+            }
+        }
+        return orphanedComments;
+    }
+
+    /** Adds the reactions on live passages; those on a passage gone are dropped, having nothing left to read. */
+    private static void addReactions(
+            ChapterAnchors anchors,
+            List<ReactionTallyProjection> tallies,
+            Map<Integer, BlockActivity> activityByBlock) {
+        for (ReactionTallyProjection tally : tallies) {
+            int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
+            if (blockIndex != ChapterAnchors.DEAD) {
+                activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity())
+                        .addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0);
+            }
+        }
+    }
+
+    private PassageReactionResponse reactionsOf(ChapterAnchors anchors, Anchor anchor, Long userId) {
+        BlockActivity activity = new BlockActivity();
+        annotationRepository.tallyReactions(anchor.chapterId(), userId).stream()
+                .filter(tally -> anchor.textHash().equals(tally.getTextHash()))
+                .filter(tally -> anchors.resolvesTo(tally.getBlockIndex(), tally.getTextHash(), anchor.blockIndex()))
+                .forEach(tally -> activity.addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
+        return activity.toReactionResponse(anchor.blockIndex());
+    }
+
+    /**
+     * The activity of one block while the rows of a chapter add up. Emojis come from the full keyboard, so they sort
+     * by count, most first, then by the emoji itself: the order stays the same from one call to the next.
+     */
+    private static final class BlockActivity {
+
+        private static final Comparator<Map.Entry<String, Long>> MOST_USED_FIRST =
+                Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey());
+
+        private long comments;
+        private final Map<String, Long> countsByEmoji = new LinkedHashMap<>();
+        private final List<String> myReactions = new ArrayList<>();
+
+        void addComments(long count) {
+            comments += count;
+        }
+
+        void addReaction(String emoji, long count, boolean mine) {
+            if (emoji == null) {
+                return;
+            }
+
+            countsByEmoji.merge(emoji, count, Long::sum);
+            if (mine) {
+                myReactions.add(emoji);
+            }
+        }
+
+        BlockActivityResponse toResponse(int blockIndex) {
+            return new BlockActivityResponse(blockIndex, comments, tallies(), List.copyOf(myReactions));
+        }
+
+        PassageReactionResponse toReactionResponse(int blockIndex) {
+            return new PassageReactionResponse(blockIndex, List.copyOf(myReactions), tallies());
+        }
+
+        private List<EmojiTallyResponse> tallies() {
+            return countsByEmoji.entrySet().stream()
+                    .sorted(MOST_USED_FIRST)
+                    .map(entry -> new EmojiTallyResponse(entry.getKey(), entry.getValue()))
+                    .toList();
+        }
+    }
+}

@@ -1,0 +1,138 @@
+package com.novelrealm.module.passage.annotation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
+
+@DataJpaTest
+@Import(PostgresContainerConfiguration.class)
+class PassageAnnotationRepositoryTest {
+
+    private static final String HEART = "❤️";
+    private static final String FIRE = "🔥";
+
+    @Autowired
+    private TestEntityManager entities;
+
+    @Autowired
+    private PassageAnnotationRepository annotations;
+
+    private long reader;
+    private long other;
+    private Anchor anchor;
+    private Anchor moved;
+
+    @BeforeEach
+    void seed() {
+        reader = user("reader");
+        other = user("other");
+        long chapter = chapter();
+        anchor = new Anchor(chapter, 2, "hash-a");
+        moved = new Anchor(chapter, 2, "hash-b");
+    }
+
+    @Test
+    void talliesTheReactionsOfAChapterByPassageAndEmojiWithTheReadersOwn() {
+        entities.persist(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        entities.persist(PassageAnnotationEntity.reaction(other, anchor, FIRE));
+        entities.persist(PassageAnnotationEntity.reaction(other, moved, HEART));
+        entities.persist(PassageAnnotationEntity.comment(other, anchor, null, "Not a reaction"));
+        entities.flush();
+
+        List<ReactionTallyProjection> tallies = annotations.tallyReactions(anchor.chapterId(), reader);
+
+        assertThat(tallies)
+                .extracting(ReactionTallyProjection::getTextHash, ReactionTallyProjection::getEmoji,
+                        ReactionTallyProjection::getTotal, ReactionTallyProjection::getMine)
+                .containsExactlyInAnyOrder(
+                        tuple("hash-a", HEART, 2L, 1L),
+                        tuple("hash-a", FIRE, 1L, 0L),
+                        tuple("hash-b", HEART, 1L, 0L));
+    }
+
+    @Test
+    void talliesTheCommentsOfAChapterByPassage() {
+        entities.persist(PassageAnnotationEntity.comment(reader, anchor, null, "One"));
+        entities.persist(PassageAnnotationEntity.comment(other, anchor, null, "Two"));
+        entities.persist(PassageAnnotationEntity.comment(other, moved, null, "Three"));
+        entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        entities.flush();
+
+        List<CommentTallyProjection> tallies = annotations.tallyComments(anchor.chapterId());
+
+        assertThat(tallies)
+                .extracting(CommentTallyProjection::getBlockIndex, CommentTallyProjection::getTextHash,
+                        CommentTallyProjection::getTotal)
+                .containsExactlyInAnyOrder(tuple(2, "hash-a", 2L), tuple(2, "hash-b", 1L));
+    }
+
+    @Test
+    void findsTheThreadOfAPassageByTextHashOldestFirst() {
+        PassageAnnotationEntity root = persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Root"));
+        PassageAnnotationEntity reply = persisted(PassageAnnotationEntity.comment(other, anchor, root, "Reply"));
+        persisted(PassageAnnotationEntity.comment(other, moved, null, "Elsewhere"));
+        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+
+        List<PassageAnnotationEntity> thread = annotations.findThread(anchor.chapterId(), anchor.textHash());
+
+        assertThat(thread).extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
+    }
+
+    @Test
+    void findsTheReactionOfTheReaderWithThisEmojiOnThePassage() {
+        PassageAnnotationEntity mine = persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+
+        assertThat(annotations.findReaction(anchor, reader, HEART)).map(PassageAnnotationEntity::getId)
+                .contains(mine.getId());
+        assertThat(annotations.findReaction(moved, reader, HEART)).isEmpty();
+    }
+
+    @Test
+    void listsTheIdsOfTheRepliesOfAThread() {
+        PassageAnnotationEntity root = persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Root"));
+        PassageAnnotationEntity reply = persisted(PassageAnnotationEntity.comment(other, anchor, root, "Reply"));
+        persisted(PassageAnnotationEntity.comment(other, anchor, null, "Another root"));
+
+        assertThat(annotations.findReplyIds(root.getId())).containsExactly(reply.getId());
+    }
+
+    private PassageAnnotationEntity persisted(PassageAnnotationEntity annotation) {
+        return entities.persistAndFlush(annotation);
+    }
+
+    private long user(String pseudo) {
+        return ((Number) entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO users (pseudo, email, provider, created_at, updated_at)
+                        VALUES (:pseudo, :pseudo || '@example.com', 'LOCAL', now(), now()) RETURNING id
+                        """)
+                .setParameter("pseudo", pseudo)
+                .getSingleResult()).longValue();
+    }
+
+    private long chapter() {
+        return ((Number) entities.getEntityManager().createNativeQuery("""
+                        WITH novel AS (
+                            INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                            VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT id, 1, 'Chapter', 'Text', now(), now() FROM novel RETURNING id
+                        """)
+                .getSingleResult()).longValue();
+    }
+}

@@ -1,0 +1,146 @@
+package com.novelrealm.module.passage.comment;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.GifUrlValidator;
+import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
+import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+
+/**
+ * Posting and deleting the comments hooked to a passage. A thread is one level deep, and a deleted comment takes its
+ * replies, its mentions, reactions and votes along.
+ */
+@Service
+class PassageCommentService {
+
+    /** Shorter than under a chapter: a reader reacts to two lines in a row, the limit only stops a burst. */
+    private static final Duration MIN_INTERVAL = Duration.ofSeconds(8);
+
+    private final PassageAnnotationRepository annotationRepository;
+    private final PassageAnchorService anchorService;
+    private final UserDirectoryService userDirectory;
+    private final PassageCommentDiscussionService discussion;
+
+    PassageCommentService(
+            PassageAnnotationRepository annotationRepository,
+            PassageAnchorService anchorService,
+            UserDirectoryService userDirectory,
+            PassageCommentDiscussionService discussion) {
+        this.annotationRepository = annotationRepository;
+        this.anchorService = anchorService;
+        this.userDirectory = userDirectory;
+        this.discussion = discussion;
+    }
+
+    @Transactional
+    PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
+        UserCardProjection author = userDirectory.requireCardByEmail(email);
+        Anchor displayed = anchorService.anchorsOf(chapterId).requireAnchor(request.blockIndex());
+        Optional<PassageAnnotationEntity> thread = findThreadRoot(chapterId, request.parentId());
+        PassageAnnotationEntity saved = annotationRepository.save(compose(author.id(), thread, displayed, request));
+
+        List<MentionResponse> mentions =
+                discussion.announce(saved, displayed.blockIndex(), request.mentionedUserIds());
+        return PassageCommentResponseService.posted(saved, author, mentions);
+    }
+
+    /** Deletes a comment or a block reaction of the reader; a comment is never edited, being short. */
+    @Transactional
+    void delete(String email, Long annotationId) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        PassageAnnotationEntity annotation = annotationRepository.findByIdAndUserId(annotationId, userId)
+                .filter(found -> isDeletedByItsAuthor(found.getKind()))
+                .orElseThrow(() -> new PassageAnnotationNotFoundException(annotationId));
+
+        if (annotation.getKind() == PassageAnnotationKind.COMMENT) {
+            discussion.forget(withReplies(annotation));
+        }
+        annotationRepository.delete(annotation);
+    }
+
+    /**
+     * The root of the thread a reply joins. A reply to a reply joins the same root rather than failing: for the reader
+     * the gesture is the same, and the thread stays one level deep whatever the client sends.
+     */
+    private Optional<PassageAnnotationEntity> findThreadRoot(Long chapterId, Long parentId) {
+        if (parentId == null) {
+            return Optional.empty();
+        }
+
+        PassageAnnotationEntity parent = annotationRepository.findByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
+                .filter(candidate -> candidate.getChapterId().equals(chapterId))
+                .orElseThrow(() -> new PassageAnnotationNotFoundException(parentId));
+        return Optional.of(parent.isRoot() ? parent : parent.getParent());
+    }
+
+    private PassageAnnotationEntity compose(
+            Long authorId, Optional<PassageAnnotationEntity> thread, Anchor displayed,
+            CreatePassageCommentRequest request) {
+        String body = Objects.requireNonNullElse(request.body(), "").strip();
+        Optional<String> gifUrl = GifUrlValidator.requireProviderUrl(request.gifUrl());
+        Optional<String> gifPreviewUrl = GifUrlValidator.requireProviderUrl(request.gifPreviewUrl());
+        requireReadable(body, gifUrl.isPresent());
+        requireNotFlooding(authorId);
+
+        // A reply takes the anchor of its thread: it belongs to the same passage and comes back in the same query.
+        Anchor anchor = thread.map(PassageAnnotationEntity::anchor).orElse(displayed);
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(authorId, anchor, thread.orElse(null), body);
+        if (request.isSpoiler()) {
+            comment.hideAsSpoiler();
+        }
+        gifUrl.ifPresent(url -> comment.attachGif(url, gifPreviewUrl.orElse(url)));
+        return comment;
+    }
+
+    private static void requireReadable(String body, boolean withGif) {
+        if (body.isEmpty() && !withGif) {
+            throw new InvalidPassageException("Le message ne peut pas être vide");
+        }
+        if (body.length() > PassageAnnotationEntity.MAX_BODY_LENGTH) {
+            throw new InvalidPassageException(
+                    "Le message ne peut pas dépasser " + PassageAnnotationEntity.MAX_BODY_LENGTH + " caractères");
+        }
+    }
+
+    private void requireNotFlooding(Long authorId) {
+        Instant since = Instant.now().minus(MIN_INTERVAL);
+        if (annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
+                authorId, PassageAnnotationKind.COMMENT, since)) {
+            throw new CommentRateLimitedException(MIN_INTERVAL.toSeconds());
+        }
+    }
+
+    /** The comment and, for a root, its replies, which the database deletes with it. */
+    private List<Long> withReplies(PassageAnnotationEntity comment) {
+        List<Long> ids = new ArrayList<>();
+        ids.add(comment.getId());
+        if (comment.isRoot()) {
+            ids.addAll(annotationRepository.findReplyIds(comment.getId()));
+        }
+        return ids;
+    }
+
+    private static boolean isDeletedByItsAuthor(PassageAnnotationKind kind) {
+        return switch (kind) {
+            case COMMENT, REACTION -> true;
+            case HIGHLIGHT, QUOTE -> false;
+        };
+    }
+}

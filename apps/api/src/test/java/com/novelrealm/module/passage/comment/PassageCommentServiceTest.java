@@ -1,0 +1,152 @@
+package com.novelrealm.module.passage.comment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
+import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
+import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+
+class PassageCommentServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final UserCardProjection AUTHOR = new UserCardProjection(3L, "reader", null);
+    private static final long THREAD_AUTHOR_ID = 8L;
+    private static final long MENTIONED_ID = 9L;
+    private static final long CHAPTER_ID = 4L;
+    private static final long SAVED_ID = 20L;
+    private static final Anchor ROOT_ANCHOR = new Anchor(CHAPTER_ID, 0, ChapterCatalogService.hashBlock("First"));
+
+    private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
+    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final PassageCommentDiscussionService discussion = mock(PassageCommentDiscussionService.class);
+    private final PassageCommentService service = new PassageCommentService(
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, discussion);
+
+    @BeforeEach
+    void signIn() {
+        when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn("First\nSecond");
+        when(annotationRepository.save(any())).thenAnswer(call -> withId(call.getArgument(0), SAVED_ID));
+    }
+
+    @Test
+    void joinsAReplyToTheRootOfItsThreadOnTheAnchorOfTheThread() {
+        PassageAnnotationEntity root = withId(comment(THREAD_AUTHOR_ID, null, "Root"), 10L);
+        PassageAnnotationEntity reply = withId(comment(MENTIONED_ID, root, "Reply"), 11L);
+        when(annotationRepository.findByIdAndKind(11L, PassageAnnotationKind.COMMENT)).thenReturn(Optional.of(reply));
+
+        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request(" Hello @someone ", 11L));
+
+        ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
+        verify(annotationRepository).save(saved.capture());
+        assertThat(saved.getValue().getParent()).isSameAs(root);
+        assertThat(saved.getValue().anchor()).isEqualTo(ROOT_ANCHOR);
+        assertThat(response.body()).isEqualTo("Hello @someone");
+        assertThat(response.mine()).isTrue();
+    }
+
+    @Test
+    void announcesTheCommentFromTheBlockTheReaderDisplayedWithTheMentionsKept() {
+        MentionResponse kept = new MentionResponse(MENTIONED_ID, "friend", "friend");
+        when(discussion.announce(any(), eq(1), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID)))).thenReturn(List.of(kept));
+
+        PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, request("Hi @friend", null));
+
+        assertThat(response.id()).isEqualTo(SAVED_ID);
+        assertThat(response.mentions()).containsExactly(kept);
+        assertThat(response.replies()).isEmpty();
+    }
+
+    @Test
+    void refusesAMessageWithNeitherTextNorGif() {
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("   ", null)))
+                .isInstanceOf(InvalidPassageException.class)
+                .hasMessage("Le message ne peut pas être vide");
+        verify(annotationRepository, never()).save(any());
+    }
+
+    @Test
+    void refusesAReplyToACommentOfAnotherChapter() {
+        PassageAnnotationEntity elsewhere = withId(
+                PassageAnnotationEntity.comment(THREAD_AUTHOR_ID, new Anchor(99L, 0, "hash"), null, "Root"), 10L);
+        when(annotationRepository.findByIdAndKind(10L, PassageAnnotationKind.COMMENT))
+                .thenReturn(Optional.of(elsewhere));
+
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", 10L)))
+                .isInstanceOf(PassageAnnotationNotFoundException.class);
+    }
+
+    @Test
+    void refusesACommentPostedTooSoonAfterThePrevious() {
+        when(annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
+                eq(AUTHOR.id()), eq(PassageAnnotationKind.COMMENT), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", null)))
+                .isInstanceOf(CommentRateLimitedException.class)
+                .hasMessageContaining("8 secondes");
+    }
+
+    @Test
+    void forgetsTheDiscussionOfADeletedThreadAndOfItsReplies() {
+        PassageAnnotationEntity root = withId(comment(AUTHOR.id(), null, "Root"), 10L);
+        when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(root));
+        when(annotationRepository.findReplyIds(10L)).thenReturn(List.of(11L, 12L));
+
+        service.delete(EMAIL, 10L);
+
+        verify(discussion).forget(List.of(10L, 11L, 12L));
+        verify(annotationRepository).delete(root);
+    }
+
+    @Test
+    void refusesToDeleteAQuoteAsAPassageAnnotation() {
+        PassageAnnotationEntity quote = withId(
+                PassageAnnotationEntity.quote(AUTHOR.id(), ROOT_ANCHOR, new Quotation(0, 5, "First")), 10L);
+        when(annotationRepository.findByIdAndUserId(anyLong(), anyLong())).thenReturn(Optional.of(quote));
+
+        assertThatThrownBy(() -> service.delete(EMAIL, 10L)).isInstanceOf(PassageAnnotationNotFoundException.class);
+        verify(annotationRepository, never()).delete(any());
+    }
+
+    private static CreatePassageCommentRequest request(String body, Long parentId) {
+        return new CreatePassageCommentRequest(
+                1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null);
+    }
+
+    private static PassageAnnotationEntity comment(long userId, PassageAnnotationEntity parent, String body) {
+        return PassageAnnotationEntity.comment(userId, ROOT_ANCHOR, parent, body);
+    }
+
+    private static PassageAnnotationEntity withId(PassageAnnotationEntity annotation, long id) {
+        ReflectionTestUtils.setField(annotation, "id", id);
+        return annotation;
+    }
+}

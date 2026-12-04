@@ -1,8 +1,8 @@
-package com.novelrealm.exception.passage;
+package com.novelrealm.module.passage.annotation;
 
 /**
- * Levée quand une annotation de passage ne désigne rien d'exploitable : bloc hors du
- * chapitre, message vide ou trop long, emoji hors du jeu autorisé. → 400.
+ * A passage annotation names nothing usable: a block outside the chapter, an empty or too long message or selection,
+ * no emoji. Answers 400.
  */
 public class InvalidPassageException extends RuntimeException {
 

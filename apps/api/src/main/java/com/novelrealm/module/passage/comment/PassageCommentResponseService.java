@@ -1,0 +1,116 @@
+package com.novelrealm.module.passage.comment;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.discussion.reaction.CommentReactionService;
+import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.vote.CommentVoteService;
+import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+
+/**
+ * Turns passage comments into their responses, with their authors, mentions, reactions and votes loaded in one batch
+ * per kind for the whole thread, never one query per message.
+ */
+@Service
+class PassageCommentResponseService {
+
+    private final UserDirectoryService userDirectory;
+    private final MentionService mentions;
+    private final CommentReactionService reactions;
+    private final CommentVoteService votes;
+
+    PassageCommentResponseService(
+            UserDirectoryService userDirectory,
+            MentionService mentions,
+            CommentReactionService reactions,
+            CommentVoteService votes) {
+        this.userDirectory = userDirectory;
+        this.mentions = mentions;
+        this.reactions = reactions;
+        this.votes = votes;
+    }
+
+    /** The root comments among these, each with its replies, oldest first. */
+    List<PassageCommentResponse> threads(List<PassageAnnotationEntity> comments, Long readerId) {
+        List<Long> ids = comments.stream().map(PassageAnnotationEntity::getId).toList();
+        List<Long> authorIds = comments.stream().map(PassageAnnotationEntity::getUserId).distinct().toList();
+        Feedback feedback = new Feedback(
+                readerId,
+                userDirectory.cardsByIds(authorIds),
+                mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, ids),
+                reactions.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId),
+                votes.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId));
+
+        Map<Long, List<PassageAnnotationEntity>> repliesByRoot = comments.stream()
+                .filter(comment -> !comment.isRoot())
+                .collect(Collectors.groupingBy(reply -> reply.getParent().getId()));
+        return comments.stream()
+                .filter(PassageAnnotationEntity::isRoot)
+                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
+                .toList();
+    }
+
+    /** A comment just posted by {@code author}, which carries no reaction nor vote yet. */
+    static PassageCommentResponse posted(
+            PassageAnnotationEntity comment, UserCardProjection author, List<MentionResponse> kept) {
+        Feedback feedback = new Feedback(
+                author.id(), Map.of(author.id(), author), Map.of(comment.getId(), kept), Map.of(), Map.of());
+        return toResponse(comment, List.of(), feedback);
+    }
+
+    private static PassageCommentResponse toResponse(
+            PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies, Feedback feedback) {
+        Long id = comment.getId();
+        UserCardProjection author = feedback.authorOf(comment);
+        CommentReactionsResponse commentReactions =
+                feedback.reactions().getOrDefault(id, CommentReactionsResponse.none(id));
+        CommentVotesResponse commentVotes = feedback.votes().getOrDefault(id, CommentVotesResponse.none(id));
+        List<PassageCommentResponse> replyResponses = replies.stream()
+                .sorted(Comparator.comparing(PassageAnnotationEntity::getCreatedAt))
+                .map(reply -> toResponse(reply, List.of(), feedback))
+                .toList();
+
+        return new PassageCommentResponse(
+                id,
+                author.id(),
+                author.pseudo(),
+                author.avatarUrl(),
+                comment.getBody(),
+                comment.isSpoiler(),
+                author.id().equals(feedback.readerId()),
+                comment.getCreatedAt(),
+                feedback.mentions().getOrDefault(id, List.of()),
+                comment.getGifUrl(),
+                comment.getGifPreviewUrl(),
+                commentReactions.reactions(),
+                commentReactions.myReactions(),
+                commentVotes.likes(),
+                commentVotes.dislikes(),
+                commentVotes.myVote(),
+                replyResponses);
+    }
+
+    private record Feedback(
+            Long readerId,
+            Map<Long, UserCardProjection> authors,
+            Map<Long, List<MentionResponse>> mentions,
+            Map<Long, CommentReactionsResponse> reactions,
+            Map<Long, CommentVotesResponse> votes) {
+
+        /** The card of the author, blank for an author deleted between the two reads. */
+        UserCardProjection authorOf(PassageAnnotationEntity comment) {
+            return authors.getOrDefault(comment.getUserId(), new UserCardProjection(comment.getUserId(), null, null));
+        }
+    }
+}

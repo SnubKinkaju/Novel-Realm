@@ -1,0 +1,32 @@
+package com.novelrealm.module.passage.comment;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+
+/**
+ * A comment on a passage as it shows: its author by pseudo and avatar, never by email. {@code mine} comes from the
+ * token, so the client needs not know its own id. {@code replies} is filled on root comments only, threads being one
+ * level deep. {@code myVote} is +1, -1, or 0 when the reader did not vote.
+ */
+record PassageCommentResponse(
+        Long id,
+        Long userId,
+        String pseudo,
+        String avatarUrl,
+        String body,
+        boolean spoiler,
+        boolean mine,
+        Instant createdAt,
+        List<MentionResponse> mentions,
+        String gifUrl,
+        String gifPreviewUrl,
+        List<EmojiTallyResponse> reactions,
+        List<String> myReactions,
+        long likes,
+        long dislikes,
+        int myVote,
+        List<PassageCommentResponse> replies
+) {}

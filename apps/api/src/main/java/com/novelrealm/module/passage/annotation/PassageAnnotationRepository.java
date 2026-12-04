@@ -1,0 +1,103 @@
+package com.novelrealm.module.passage.annotation;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+
+/**
+ * The comments and reactions on the passages of the chapters. A passage is the pair of a block index and a text hash,
+ * not the index alone: two annotations on the same index may aim at different texts when the chapter was ingested
+ * again between them, so the counts group by both and the service resolves each anchor.
+ */
+public interface PassageAnnotationRepository extends JpaRepository<PassageAnnotationEntity, Long> {
+
+    @Query("""
+            select a.blockIndex as blockIndex,
+                   a.textHash   as textHash,
+                   a.emoji      as emoji,
+                   count(a)     as total,
+                   sum(case when a.userId = :userId then 1 else 0 end) as mine
+            from PassageAnnotationEntity a
+            where a.chapterId = :chapterId
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.REACTION
+            group by a.blockIndex, a.textHash, a.emoji
+            """)
+    List<ReactionTallyProjection> tallyReactions(@Param("chapterId") Long chapterId, @Param("userId") Long userId);
+
+    @Query("""
+            select a.blockIndex as blockIndex,
+                   a.textHash   as textHash,
+                   count(a)     as total
+            from PassageAnnotationEntity a
+            where a.chapterId = :chapterId
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
+            group by a.blockIndex, a.textHash
+            """)
+    List<CommentTallyProjection> tallyComments(@Param("chapterId") Long chapterId);
+
+    /**
+     * The thread of a passage, oldest first. It is looked up by text hash, since the index shifts when the chapter is
+     * ingested again; the service then sets aside the threads of identical blocks elsewhere in the chapter.
+     */
+    @Query("""
+            select a from PassageAnnotationEntity a
+            where a.chapterId = :chapterId
+              and a.textHash = :textHash
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
+            order by a.createdAt asc
+            """)
+    List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash);
+
+    @Query("""
+            select a from PassageAnnotationEntity a
+            where a.chapterId = :#{#anchor.chapterId()}
+              and a.textHash = :#{#anchor.textHash()}
+              and a.userId = :userId
+              and a.emoji = :emoji
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.REACTION
+            """)
+    Optional<PassageAnnotationEntity> findReaction(
+            @Param("anchor") Anchor anchor, @Param("userId") Long userId, @Param("emoji") String emoji);
+
+    boolean existsByUserIdAndKindAndCreatedAtAfter(Long userId, PassageAnnotationKind kind, Instant since);
+
+    @Query("select a.id from PassageAnnotationEntity a where a.parent.id = :rootId")
+    List<Long> findReplyIds(@Param("rootId") Long rootId);
+
+    List<PassageAnnotationEntity> findByUserIdAndKindOrderByCreatedAtDesc(
+            Long userId, PassageAnnotationKind kind, Pageable pageable);
+
+    long countByUserIdAndKind(Long userId, PassageAnnotationKind kind);
+
+    Optional<PassageAnnotationEntity> findByIdAndUserId(Long id, Long userId);
+
+    Optional<PassageAnnotationEntity> findByIdAndKind(Long id, PassageAnnotationKind kind);
+
+    interface ReactionTallyProjection {
+        int getBlockIndex();
+
+        String getTextHash();
+
+        String getEmoji();
+
+        long getTotal();
+
+        /** 1 when the reader put this emoji, 0 otherwise: the table holds one row at most per reader and emoji. */
+        long getMine();
+    }
+
+    interface CommentTallyProjection {
+        int getBlockIndex();
+
+        String getTextHash();
+
+        long getTotal();
+    }
+}

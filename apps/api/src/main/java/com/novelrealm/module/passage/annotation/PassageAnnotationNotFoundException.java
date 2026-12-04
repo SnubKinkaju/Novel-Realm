@@ -1,6 +1,6 @@
-package com.novelrealm.exception.passage;
+package com.novelrealm.module.passage.annotation;
 
-/** Annotation de passage introuvable, ou n'appartenant pas à l'utilisateur. → 404. */
+/** The passage annotation does not exist, or does not belong to the reader. Answers 404. */
 public class PassageAnnotationNotFoundException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
