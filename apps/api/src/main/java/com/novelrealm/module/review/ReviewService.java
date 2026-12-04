@@ -1,0 +1,104 @@
+package com.novelrealm.module.review;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.novel.NovelCatalogService;
+
+/** The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. */
+@Service
+class ReviewService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
+
+    private final ReviewRepository reviewRepository;
+    private final UserDirectoryService userDirectory;
+    private final NovelCatalogService novelCatalog;
+
+    ReviewService(
+            ReviewRepository reviewRepository, UserDirectoryService userDirectory, NovelCatalogService novelCatalog) {
+        this.reviewRepository = reviewRepository;
+        this.userDirectory = userDirectory;
+        this.novelCatalog = novelCatalog;
+    }
+
+    @Transactional(readOnly = true)
+    Page<ReviewResponse> listForNovel(Long novelId, int page, int size) {
+        novelCatalog.requireNovel(novelId);
+        PageRequest request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
+        Page<ReviewEntity> reviews = reviewRepository.findByNovelId(novelId, request);
+
+        Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
+        Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
+        return reviews.map(review -> ReviewResponse.from(review, authors.get(review.getUserId())));
+    }
+
+    @Transactional(readOnly = true)
+    ReviewResponse getOwn(String email, Long novelId) {
+        UserCardProjection author = userDirectory.requireCardByEmail(email);
+        return ReviewResponse.from(requireReview(author.id(), novelId), author);
+    }
+
+    /** A blank text is stored as no text: a review without a comment and one with an empty comment are the same. */
+    @Transactional
+    ReviewResponse upsert(String email, Long novelId, UpsertReviewRequest request) {
+        UserCardProjection author = userDirectory.requireCardByEmail(email);
+        novelCatalog.requireNovel(novelId);
+        short rating = request.rating().shortValue();
+        String body = normalizeBody(request.body());
+
+        Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), novelId);
+        existing.ifPresent(review -> review.revise(rating, body));
+        ReviewEntity review = existing.orElseGet(() -> new ReviewEntity(author.id(), novelId, rating, body));
+
+        // The flush runs the update callback now, so that the response carries the new update time.
+        return ReviewResponse.from(reviewRepository.saveAndFlush(review), author);
+    }
+
+    @Transactional
+    void deleteOwn(String email, Long novelId) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        reviewRepository.delete(requireReview(userId, novelId));
+    }
+
+    @Transactional(readOnly = true)
+    ReviewSummaryResponse summarizeWithDistribution(Long novelId) {
+        novelCatalog.requireNovel(novelId);
+        Map<Integer, Long> counts = reviewRepository.countByRating(novelId).stream()
+                .collect(Collectors.toMap(
+                        ReviewRepository.RatingBucket::getRating,
+                        ReviewRepository.RatingBucket::getCount));
+
+        Map<Integer, Long> distribution = new LinkedHashMap<>();
+        for (int rating = UpsertReviewRequest.HIGHEST_RATING; rating >= UpsertReviewRequest.LOWEST_RATING; rating--) {
+            distribution.put(rating, counts.getOrDefault(rating, 0L));
+        }
+
+        ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(novelId);
+        return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution);
+    }
+
+    private ReviewEntity requireReview(Long userId, Long novelId) {
+        return reviewRepository.findByUserIdAndNovelId(userId, novelId)
+                .orElseThrow(() -> new ReviewNotFoundException(novelId));
+    }
+
+    private static String normalizeBody(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        return body.strip();
+    }
+}

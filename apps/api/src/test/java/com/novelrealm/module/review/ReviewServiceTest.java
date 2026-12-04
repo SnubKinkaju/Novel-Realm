@@ -1,0 +1,139 @@
+package com.novelrealm.module.review;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import com.novelrealm.module.account.directory.UserCardProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.novel.NovelCatalogService;
+
+class ReviewServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final long NOVEL_ID = 7L;
+    private static final UserCardProjection AUTHOR =
+            new UserCardProjection(3L, "reader", "/uploads/avatars/reader.png");
+
+    private final ReviewRepository reviewRepository = mock(ReviewRepository.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final ReviewService service =
+            new ReviewService(reviewRepository, userDirectory, mock(NovelCatalogService.class));
+
+    @Test
+    void createsAReviewWithABlankTextAsNoText() {
+        when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
+        ArgumentCaptor<ReviewEntity> saved = ArgumentCaptor.forClass(ReviewEntity.class);
+        when(reviewRepository.saveAndFlush(saved.capture())).thenAnswer(call -> call.getArgument(0));
+
+        ReviewResponse response = service.upsert(EMAIL, NOVEL_ID, new UpsertReviewRequest(4, "   "));
+
+        assertThat(saved.getValue().getUserId()).isEqualTo(AUTHOR.id());
+        assertThat(saved.getValue().getNovelId()).isEqualTo(NOVEL_ID);
+        assertThat(response.body()).isNull();
+        assertThat(response.rating()).isEqualTo(4);
+        assertThat(response.pseudo()).isEqualTo(AUTHOR.pseudo());
+    }
+
+    @Test
+    void revisesTheExistingReviewOfTheReaderRatherThanAddingOne() {
+        ReviewEntity existing = new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 2, "Meh");
+        when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.of(existing));
+        when(reviewRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        ReviewResponse response = service.upsert(EMAIL, NOVEL_ID, new UpsertReviewRequest(5, "  Better now  "));
+
+        assertThat(existing.getRating()).isEqualTo((short) 5);
+        assertThat(response.body()).isEqualTo("Better now");
+    }
+
+    @Test
+    void refusesToShowAReviewTheReaderNeverWrote() {
+        when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getOwn(EMAIL, NOVEL_ID)).isInstanceOf(ReviewNotFoundException.class);
+    }
+
+    @Test
+    void refusesToDeleteAReviewTheReaderNeverWrote() {
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.deleteOwn(EMAIL, NOVEL_ID)).isInstanceOf(ReviewNotFoundException.class);
+        verify(reviewRepository, never()).delete(any());
+    }
+
+    @Test
+    void listsTheNewestReviewsFirstInABoundedPageWithTheirAuthors() {
+        PageRequest bounded = PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "createdAt"));
+        ReviewEntity review = new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null);
+        when(reviewRepository.findByNovelId(NOVEL_ID, bounded)).thenReturn(new PageImpl<>(List.of(review), bounded, 1));
+        when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
+
+        Page<ReviewResponse> page = service.listForNovel(NOVEL_ID, -1, 500);
+
+        assertThat(page.getContent()).singleElement().satisfies(response -> {
+            assertThat(response.pseudo()).isEqualTo(AUTHOR.pseudo());
+            assertThat(response.rating()).isEqualTo(3);
+        });
+    }
+
+    @Test
+    void distributesTheRatingsOverTheFiveStarsFromTheHighest() {
+        when(reviewRepository.countByRating(NOVEL_ID)).thenReturn(List.of(bucket(5, 2), bucket(1, 1)));
+        when(reviewRepository.summarizeByNovelId(NOVEL_ID)).thenReturn(summary(11.0 / 3, 3));
+
+        ReviewSummaryResponse response = service.summarizeWithDistribution(NOVEL_ID);
+
+        assertThat(response.distribution()).containsExactly(
+                Map.entry(5, 2L), Map.entry(4, 0L), Map.entry(3, 0L), Map.entry(2, 0L), Map.entry(1, 1L));
+        assertThat(response.count()).isEqualTo(3);
+    }
+
+    private static ReviewRepository.RatingBucket bucket(int rating, long count) {
+        return new ReviewRepository.RatingBucket() {
+            @Override
+            public int getRating() {
+                return rating;
+            }
+
+            @Override
+            public long getCount() {
+                return count;
+            }
+        };
+    }
+
+    private static ReviewRepository.RatingSummary summary(double average, long count) {
+        return new ReviewRepository.RatingSummary() {
+            @Override
+            public double getAverage() {
+                return average;
+            }
+
+            @Override
+            public long getCount() {
+                return count;
+            }
+        };
+    }
+}
