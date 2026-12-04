@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -22,8 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,97 +28,94 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.data.remote.dto.NotificationDto
-import com.novelrealm.mobile.data.remote.resolveImageUrl
-import com.novelrealm.mobile.ui.components.EmptyScreen
-import com.novelrealm.mobile.ui.components.LoadingScreen
-import com.novelrealm.mobile.ui.notifications.NotificationsViewModel
-import com.novelrealm.mobile.ui.util.relativeTimeLabel
+import com.novelrealm.mobile.data.remote.dto.discussion.NotificationDto
+import com.novelrealm.mobile.data.remote.http.resolveImageUrl
+import com.novelrealm.mobile.ui.date.relativeTimeLabel
+import com.novelrealm.mobile.ui.notifications.NotificationsUiState
+
+private const val UNKNOWN_ACTOR = "Quelqu'un"
+private const val UNKNOWN_INITIAL = "?"
+private const val VERB_ALPHA = 0.85f
+
+private val AvatarSize = 44.dp
+private val StampSize = 19.dp
+private val StampRing = 1.5.dp
+private val StampIconSize = 11.dp
+private val UnreadDotSize = 8.dp
+
+private val AllReadText = EmptyFeedText(
+    icon = Icons.Outlined.NotificationsNone,
+    title = "Tout est lu",
+    subtitle = "Aucune notification non lue.",
+)
+
+private val NothingYetText = EmptyFeedText(
+    icon = Icons.Outlined.NotificationsNone,
+    title = "Rien pour l'instant",
+    subtitle = "Les réponses à tes commentaires et les mentions de ton pseudo arriveront ici.",
+)
+
+internal data class AlertsActions(
+    val onShowUnreadOnly: (Boolean) -> Unit,
+    val onMarkAllRead: () -> Unit,
+    val onRetry: () -> Unit,
+    val onLoadMore: () -> Unit,
+    val onOpen: (NotificationDto) -> Unit,
+)
+
+/** The verb is in the present, "te mentionne", which agrees with everyone where the past would choose a gender. */
+private enum class AlertKind(val verb: String, val icon: ImageVector) {
+    MENTION(" te mentionne", Icons.Filled.AlternateEmail),
+    NEW_CHAPTER(" a publié un chapitre", Icons.Filled.NewReleases),
+    REPLY(" a répondu à ton message", Icons.AutoMirrored.Filled.Reply),
+    ;
+
+    companion object {
+        fun of(type: String): AlertKind = entries.firstOrNull { it.name == type } ?: REPLY
+    }
+}
 
 /**
- * Onglet « Reçues » (issue #45, §3) — réponses à mes commentaires et mentions de
- * mon pseudo, les plus récentes en tête.
- *
- * Chaque carte répond à trois questions dans cet ordre : **qui** (l'avatar,
- * timbré de l'icône de l'événement), **quoi** (la phrase, puis l'extrait cité
- * pour reconnaître son propre fil), **où** (roman · chapitre · quand). L'appui
- * marque comme lue et emmène à l'endroit exact — passage précis ou discussion de
- * fin de chapitre.
+ * The "Reçues" tab: the replies to the comments of the user and the mentions of their pseudo, the most recent first.
+ * A card answers who (the avatar, stamped with the kind of event), what (the sentence, then the excerpt quoted), and
+ * where (novel · chapter · when), in that order.
  */
 @Composable
-internal fun AlertsList(
-    viewModel: NotificationsViewModel,
+internal fun InboxAlerts(
+    state: NotificationsUiState,
+    actions: AlertsActions,
     listState: LazyListState,
-    onOpenChapter: (novelId: Long, chapterId: Long, blockIndex: Int, openComments: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsState()
-
-    InboxToolbar(
-        left = {
-            FilterPill(
-                label = "Toutes",
-                selected = !state.unreadOnly,
-                onClick = { viewModel.setUnreadOnly(false) },
-            )
-            Spacer(Modifier.width(8.dp))
-            FilterPill(
-                label = "Non lues",
-                selected = state.unreadOnly,
-                onClick = { viewModel.setUnreadOnly(true) },
-            )
-        },
-        right = {
-            if (state.unreadCount > 0) {
-                ToolbarAction(label = "Tout lire", onClick = viewModel::markAllRead)
-            }
-        },
-    )
-
-    when {
-        state.isLoading -> LoadingScreen()
-        state.error != null -> EmptyScreen(
-            message = state.error ?: "",
-            actionLabel = "Réessayer",
-            onAction = viewModel::load,
+    Column(modifier = modifier) {
+        InboxToolbar(
+            start = {
+                FilterPill(label = "Toutes", selected = !state.unreadOnly) { actions.onShowUnreadOnly(false) }
+                Spacer(Modifier.width(8.dp))
+                FilterPill(label = "Non lues", selected = state.unreadOnly) { actions.onShowUnreadOnly(true) }
+            },
+            end = {
+                if (state.unreadCount > 0) ToolbarAction(label = "Tout lire", onClick = actions.onMarkAllRead)
+            },
         )
-        state.notifications.isEmpty() -> InboxEmpty(
-            icon = Icons.Outlined.NotificationsNone,
-            title = if (state.unreadOnly) "Tout est lu" else "Rien pour l'instant",
-            subtitle = if (state.unreadOnly) "Aucune notification non lue."
-            else "Les réponses à tes commentaires et les mentions de ton pseudo arriveront ici.",
-        )
-        else -> LazyColumn(
-            state = listState,
-            contentPadding = ListContentPadding,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            dayGroupedItems(
+        InboxFeed(
+            page = FeedPage(
                 items = state.notifications,
+                isLoading = state.isLoading,
+                error = state.error,
+                isLoadingMore = state.isLoadingMore,
+                endReached = state.endReached,
+            ),
+            spec = FeedSpec(
                 key = { it.id },
                 dateOf = { it.createdAt },
-            ) { notification ->
-                AlertCard(
-                    notification = notification,
-                    onClick = {
-                        viewModel.markRead(notification)
-                        val novelId = notification.novelId
-                        val chapterId = notification.chapterId
-                        if (novelId != null && chapterId != null) {
-                            val passage = notification.commentKind == "PASSAGE_COMMENT"
-                            onOpenChapter(
-                                novelId,
-                                chapterId,
-                                if (passage) notification.blockIndex ?: -1 else -1,
-                                !passage,
-                            )
-                        }
-                    },
-                )
-            }
-
-            if (!state.endReached) {
-                loadMoreItem(isLoading = state.isLoadingMore, onClick = viewModel::loadMore)
-            }
+                empty = if (state.unreadOnly) AllReadText else NothingYetText,
+                onRetry = actions.onRetry,
+                onLoadMore = actions.onLoadMore,
+            ),
+            listState = listState,
+        ) { notification ->
+            AlertCard(notification = notification, onClick = { actions.onOpen(notification) })
         }
     }
 }
@@ -131,136 +124,124 @@ internal fun AlertsList(
 private fun AlertCard(notification: NotificationDto, onClick: () -> Unit) {
     InboxCard(onClick = onClick, highlighted = !notification.read) {
         Row {
-            ActorBadge(notification)
+            ActorBadge(notification = notification)
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Headline(notification)
-
-                val excerpt = notification.excerpt
-                if (!excerpt.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    QuoteRail(text = excerpt)
-                }
-
-                Spacer(Modifier.height(8.dp))
-                MetaLine(
-                    text = buildString {
-                        notification.novelTitle?.let { append(it) }
-                        notification.chapterNumber?.let {
-                            if (isNotEmpty()) append("  ·  ")
-                            append("Chap. $it")
-                        }
-                        val time = relativeTimeLabel(notification.createdAt)
-                        if (time.isNotEmpty()) {
-                            if (isNotEmpty()) append("  ·  ")
-                            append(time)
-                        }
-                    },
-                )
-            }
-
-            // Le point de non-lu : dernier élément de la ligne, aligné sur la
-            // phrase. Le fond teinté le double déjà — mais lui seul reste visible
-            // en plein soleil.
+            AlertText(notification = notification, modifier = Modifier.weight(1f))
             if (!notification.read) {
                 Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .padding(top = 5.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                )
+                UnreadDot()
             }
         }
     }
 }
 
-/**
- * La phrase, avec le pseudo en gras : c'est le nom qu'on cherche en balayant la
- * liste, pas le verbe.
- */
+@Composable
+private fun AlertText(notification: NotificationDto, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Headline(notification = notification)
+
+        val excerpt = notification.excerpt
+        if (!excerpt.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            QuoteRail(text = excerpt)
+        }
+
+        Spacer(Modifier.height(8.dp))
+        MetaLine(
+            text = metaText(
+                notification.novelTitle,
+                notification.chapterNumber?.let { "Chap. $it" },
+                relativeTimeLabel(notification.createdAt),
+            ),
+        )
+    }
+}
+
+/** The tinted fill already marks an unread card, but only the dot stays visible in full sunlight. */
+@Composable
+private fun UnreadDot() {
+    Box(
+        modifier = Modifier
+            .padding(top = 5.dp)
+            .size(UnreadDotSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+    )
+}
+
 @Composable
 private fun Headline(notification: NotificationDto) {
-    val actor = notification.actorPseudo?.takeIf { it.isNotBlank() } ?: "Quelqu'un"
-    // Présent et non passé composé : « te mentionne » s'accorde avec tout le
-    // monde, là où « t'a mentionné(e) » obligerait à choisir.
-    val verb = when (notification.type) {
-        "MENTION" -> " te mentionne"
-        "NEW_CHAPTER" -> " a publié un chapitre"
-        else -> " a répondu à ton message"
-    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = actor,
+            text = notification.actorPseudo?.takeIf { it.isNotBlank() } ?: UNKNOWN_ACTOR,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = verb,
+            text = AlertKind.of(notification.type).verb,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = VERB_ALPHA),
         )
     }
 }
 
-/** « Qui » et « quoi » en une seule image : l'avatar, timbré de l'icône de l'événement. */
 @Composable
 private fun ActorBadge(notification: NotificationDto) {
     Box {
-        val avatar = resolveImageUrl(notification.actorAvatarUrl)
-        if (avatar != null) {
-            AsyncImage(
-                model = avatar,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape),
-            )
-        } else {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Text(
-                    text = notification.actorPseudo.orEmpty().take(1).uppercase().ifBlank { "?" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        // Le timbre déborde légèrement de l'avatar et porte un liseré de la
-        // couleur de la carte : sans ce détour, il se confond avec l'avatar dès
-        // que celui-ci est sombre.
+        ActorAvatar(avatarUrl = notification.actorAvatarUrl, pseudo = notification.actorPseudo)
+        KindStamp(kind = AlertKind.of(notification.type), modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun ActorAvatar(avatarUrl: String?, pseudo: String?) {
+    val avatar = resolveImageUrl(avatarUrl)
+    if (avatar != null) {
+        AsyncImage(
+            model = avatar,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(AvatarSize)
+                .clip(CircleShape),
+        )
+    } else {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(19.dp)
+                .size(AvatarSize)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(1.5.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            Icon(
-                imageVector = typeIcon(notification.type),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(11.dp),
+            Text(
+                text = pseudo.orEmpty().take(1).uppercase().ifBlank { UNKNOWN_INITIAL },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-private fun typeIcon(type: String): ImageVector = when (type) {
-    "MENTION" -> Icons.Filled.AlternateEmail
-    "NEW_CHAPTER" -> Icons.Filled.NewReleases
-    else -> Icons.AutoMirrored.Filled.Reply
+/** Ringed with the colour of the card: without the ring, the stamp melts into any dark avatar. */
+@Composable
+private fun KindStamp(kind: AlertKind, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(StampSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(StampRing)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+    ) {
+        Icon(
+            imageVector = kind.icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(StampIconSize),
+        )
+    }
 }
