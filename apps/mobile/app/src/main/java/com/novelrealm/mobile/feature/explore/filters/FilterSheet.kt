@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.filters
+package com.novelrealm.mobile.feature.explore.filters
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,9 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.ui.selection.selectionStyle
-import com.novelrealm.mobile.ui.settings.SegmentedChoice
-import com.novelrealm.mobile.ui.settings.SegmentedChoices
+import com.novelrealm.mobile.core.designsystem.selection.selectionStyle
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoice
+import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoices
+import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
 
 /** Four segments side by side would cut their labels on a narrow screen: the sorts go two by two. */
 private const val SORTS_PER_ROW = 2
@@ -41,8 +42,8 @@ private const val ROUND_HANDLE_PERCENT = 50
 
 @Composable
 internal fun FilterSheet(
-    filters: ExploreFilters,
-    actions: FilterActions,
+    filter: ExploreFilter,
+    onAction: (ExploreAction) -> Unit,
     onReset: () -> Unit,
 ) {
     Surface(
@@ -58,18 +59,18 @@ internal fun FilterSheet(
                 .padding(bottom = 24.dp),
         ) {
             SheetHandle()
-            SheetTitle(resetEnabled = filters.isActive, onReset = onReset)
+            SheetTitle(resetEnabled = filter.isActive, onReset = onReset)
             SheetLabel("Trier par")
-            SortOptions(selected = filters.sort, onSortSelect = actions.onSortSelect)
+            SortOptions(selected = filter.sort, onSortSelect = { onAction(ExploreAction.SelectSort(it)) })
             SheetLabel("Statut")
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 SegmentedChoice(
                     choices = SegmentedChoices(
                         options = ExploreStatus.entries.toList(),
-                        selected = filters.status,
+                        selected = filter.status,
                         label = { it.label },
                     ),
-                    onSelect = actions.onStatusSelect,
+                    onSelect = { onAction(ExploreAction.SelectStatus(it)) },
                 )
             }
         }

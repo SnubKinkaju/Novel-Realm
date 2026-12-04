@@ -1,6 +1,7 @@
-package com.novelrealm.mobile.ui.explore.filters
+package com.novelrealm.mobile.feature.explore.filters
 
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelFiltersDto
+import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.core.data.catalog.NovelFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,25 +11,25 @@ import org.junit.Test
 private const val FANTASY_ID = 3L
 private const val ROMANCE_ID = 4L
 
-class ExploreFiltersTest {
+class ExploreFilterTest {
 
     @Test
     fun theDefaultCatalogueIsNotFiltered() {
-        assertFalse(ExploreFilters().isActive)
-        assertFalse(ExploreFilters(query = "   ").isActive)
+        assertFalse(ExploreFilter().isActive)
+        assertFalse(ExploreFilter(query = "   ").isActive)
     }
 
     @Test
     fun anyChoiceAwayFromTheDefaultIsAFilter() {
-        assertTrue(ExploreFilters(query = "dune").isActive)
-        assertTrue(ExploreFilters(genreId = FANTASY_ID).isActive)
-        assertTrue(ExploreFilters(sort = ExploreSort.RATING).isActive)
-        assertTrue(ExploreFilters(status = ExploreStatus.ONGOING).isActive)
+        assertTrue(ExploreFilter(query = "dune").isActive)
+        assertTrue(ExploreFilter(genreId = FANTASY_ID).isActive)
+        assertTrue(ExploreFilter(sort = ExploreSort.RATING).isActive)
+        assertTrue(ExploreFilter(status = ExploreStatus.ONGOING).isActive)
     }
 
     @Test
     fun choosingTheSelectedGenreAgainClearsIt() {
-        val fantasy = ExploreFilters().withGenreToggled(FANTASY_ID)
+        val fantasy = ExploreFilter().withGenreToggled(FANTASY_ID)
 
         assertEquals(FANTASY_ID, fantasy.genreId)
         assertEquals(ROMANCE_ID, fantasy.withGenreToggled(ROMANCE_ID).genreId)
@@ -37,7 +38,7 @@ class ExploreFiltersTest {
 
     @Test
     fun theRequestCarriesTheIdsTheServerExpects() {
-        val filters = ExploreFilters(
+        val filters = ExploreFilter(
             query = "dune",
             genreId = FANTASY_ID,
             sort = ExploreSort.POPULARITY,
@@ -45,10 +46,10 @@ class ExploreFiltersTest {
         )
 
         assertEquals(
-            NovelFiltersDto(query = "dune", genreId = FANTASY_ID, status = "COMPLETED", sort = "popularity"),
+            NovelFilter(query = "dune", genreId = FANTASY_ID, status = NovelStatus.COMPLETED, sort = "popularity"),
             filters.toRequest(),
         )
 
-        assertNull(ExploreFilters().toRequest().status)
+        assertNull(ExploreFilter().toRequest().status)
     }
 }

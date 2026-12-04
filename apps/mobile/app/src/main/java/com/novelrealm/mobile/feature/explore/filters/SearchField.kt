@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.filters
+package com.novelrealm.mobile.feature.explore.filters
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

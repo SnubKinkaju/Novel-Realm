@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.catalog
+package com.novelrealm.mobile.feature.explore.results
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -27,12 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.ui.explore.editorial.NovelCardActions
-import com.novelrealm.mobile.ui.explore.editorial.novelStatusLabel
-import com.novelrealm.mobile.ui.novel.NovelGridActions
-import com.novelrealm.mobile.ui.novel.NovelGridCard
-import com.novelrealm.mobile.ui.novel.NovelGridItem
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.mobile.core.ui.novel.NovelGridActions
+import com.novelrealm.mobile.core.ui.novel.NovelGridCard
+import com.novelrealm.mobile.core.ui.novel.NovelGridItem
+import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
+import com.novelrealm.mobile.feature.explore.catalog.ExploreUiState
+import com.novelrealm.mobile.feature.explore.editorial.novelStatusLabel
 
 private const val EMPTY_KEY = "empty"
 private const val LOADING_MORE_KEY = "loading-more"
@@ -47,31 +49,36 @@ private const val STAGGERED_CARDS = 12
 private const val ENTRY_RISE_PIXELS = 26f
 private const val END_ALPHA = 0.6f
 
-internal fun LazyGridScope.resultItems(state: ExploreUiState, followedNovelIds: Set<Long>, actions: ExploreActions) {
-    if (state.novels.isEmpty() && !state.isLoading) {
+internal fun LazyGridScope.fullSpan(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+}
+
+/** The cards of the catalogue, then what its end shows: nothing found, the next page loading, failed, or the end. */
+internal fun LazyGridScope.catalogResultItems(uiState: ExploreUiState, onAction: (ExploreAction) -> Unit) {
+    if (uiState.novels.isEmpty() && !uiState.isLoading) {
         fullSpan(EMPTY_KEY) {
-            EmptyResults(filtersActive = state.filters.isActive, onClear = actions.filters.onClear)
+            EmptyResults(filterActive = uiState.filter.isActive, onClear = { onAction(ExploreAction.ClearFilters) })
         }
     } else {
-        itemsIndexed(state.novels) { index, novel ->
+        itemsIndexed(uiState.novels) { index, novel ->
             StaggeredCard(index = index) {
-                CatalogCard(novel = novel, inLibrary = novel.id in followedNovelIds, actions = actions.novels)
+                CatalogCard(novel = novel, inLibrary = novel.id in uiState.followedNovelIds, onAction = onAction)
             }
         }
     }
 
-    if (state.isLoadingMore) fullSpan(LOADING_MORE_KEY) { LoadingMore() }
-    state.pageError?.let { message ->
-        fullSpan(PAGE_ERROR_KEY) { PageError(message = message, onRetry = actions.onLoadMore) }
+    if (uiState.isLoadingMore) fullSpan(LOADING_MORE_KEY) { LoadingMore() }
+    uiState.pageError?.let { message ->
+        fullSpan(PAGE_ERROR_KEY) { PageError(message = message, onRetry = { onAction(ExploreAction.LoadMore) }) }
     }
 
-    if (state.endReached && state.pageError == null && state.novels.isNotEmpty()) {
+    if (uiState.endReached && uiState.pageError == null && uiState.novels.isNotEmpty()) {
         fullSpan(END_KEY) { EndOfCatalogue() }
     }
 }
 
 @Composable
-private fun CatalogCard(novel: NovelDto, inLibrary: Boolean, actions: NovelCardActions) {
+private fun CatalogCard(novel: NovelResponse, inLibrary: Boolean, onAction: (ExploreAction) -> Unit) {
     NovelGridItem(
         card = NovelGridCard(
             title = novel.title,
@@ -81,8 +88,8 @@ private fun CatalogCard(novel: NovelDto, inLibrary: Boolean, actions: NovelCardA
             inLibrary = inLibrary,
         ),
         actions = NovelGridActions(
-            onClick = { actions.onNovelClick(novel.id) },
-            onToggleLibrary = { actions.onToggleLibrary(novel.id) },
+            onClick = { onAction(ExploreAction.OpenNovel(novel.id)) },
+            onToggleLibrary = { onAction(ExploreAction.ToggleLibrary(novel.id)) },
         ),
     )
 }
@@ -159,7 +166,7 @@ private fun EndOfCatalogue() {
 }
 
 @Composable
-private fun EmptyResults(filtersActive: Boolean, onClear: () -> Unit) {
+private fun EmptyResults(filterActive: Boolean, onClear: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -167,7 +174,7 @@ private fun EmptyResults(filtersActive: Boolean, onClear: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 40.dp),
     ) {
         Text(
-            text = if (filtersActive) {
+            text = if (filterActive) {
                 "Aucun roman ne correspond.\nEssaie d'élargir la recherche."
             } else {
                 "Le catalogue est vide pour l'instant."
@@ -177,7 +184,7 @@ private fun EmptyResults(filtersActive: Boolean, onClear: () -> Unit) {
             textAlign = TextAlign.Center,
         )
 
-        if (filtersActive) {
+        if (filterActive) {
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = onClear) { Text("Réinitialiser les filtres") }
         }

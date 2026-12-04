@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.filters
+package com.novelrealm.mobile.feature.explore.filters
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,14 +18,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.GenreDto
-import com.novelrealm.mobile.ui.selection.selectionStyle
+import com.novelrealm.client.model.GenreResponse
+import com.novelrealm.mobile.core.designsystem.selection.selectionStyle
 
 private const val ALL_GENRES_KEY = "all"
 
 @Composable
-internal fun GenreStrip(
-    genres: List<GenreDto>,
+internal fun GenreRow(
+    genres: List<GenreResponse>,
     selectedGenreId: Long?,
     onGenreSelect: (Long?) -> Unit,
 ) {
@@ -34,7 +34,7 @@ internal fun GenreStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = ALL_GENRES_KEY) {
-            GenrePill(
+            GenreChip(
                 label = "Tous",
                 selected = selectedGenreId == null,
                 onClick = { onGenreSelect(null) },
@@ -42,7 +42,7 @@ internal fun GenreStrip(
         }
 
         items(items = genres.distinctBy { it.id }, key = { it.id }) { genre ->
-            GenrePill(
+            GenreChip(
                 label = genre.name,
                 selected = genre.id == selectedGenreId,
                 onClick = { onGenreSelect(genre.id) },
@@ -52,7 +52,7 @@ internal fun GenreStrip(
 }
 
 @Composable
-private fun GenrePill(
+private fun GenreChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,

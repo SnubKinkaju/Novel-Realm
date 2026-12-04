@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.filters
+package com.novelrealm.mobile.feature.explore.filters
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +23,15 @@ import androidx.compose.ui.unit.dp
 
 private const val TAG_ALPHA = 0.14f
 
-/** The sort and the status chosen in the sheet, each removed with a tap; the genre strip above shows the genre. */
+/** The sort and the status chosen in the sheet, each removed with a tap; the genre row above shows the genre. */
 @Composable
-internal fun ActiveFilterRow(filters: ExploreFilters, actions: FilterActions) {
-    val sortActive = filters.sort != ExploreSort.DEFAULT
-    val statusActive = filters.status != ExploreStatus.ALL
+internal fun ActiveFilterRow(
+    filter: ExploreFilter,
+    onSortSelect: (ExploreSort) -> Unit,
+    onStatusSelect: (ExploreStatus) -> Unit,
+) {
+    val sortActive = filter.sort != ExploreSort.DEFAULT
+    val statusActive = filter.status != ExploreStatus.ALL
 
     if (!sortActive && !statusActive) return
 
@@ -39,11 +43,11 @@ internal fun ActiveFilterRow(filters: ExploreFilters, actions: FilterActions) {
             .padding(bottom = 10.dp),
     ) {
         if (sortActive) {
-            RemovableTag(label = filters.sort.label, onRemove = { actions.onSortSelect(ExploreSort.DEFAULT) })
+            RemovableTag(label = filter.sort.label, onRemove = { onSortSelect(ExploreSort.DEFAULT) })
         }
 
         if (statusActive) {
-            RemovableTag(label = filters.status.label, onRemove = { actions.onStatusSelect(ExploreStatus.ALL) })
+            RemovableTag(label = filter.status.label, onRemove = { onStatusSelect(ExploreStatus.ALL) })
         }
     }
 }
