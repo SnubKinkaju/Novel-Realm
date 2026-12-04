@@ -1,5 +1,7 @@
 package com.novelrealm.module.catalog.browsing;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.novel.NovelStatus;
 
 /**
@@ -13,5 +15,11 @@ import com.novelrealm.module.catalog.novel.NovelStatus;
  * @param page    the page, from 0 (the default)
  * @param size    the page size, 20 by default, between 1 and 100
  */
-record NovelSearchRequest(String q, Long genreId, NovelStatus status, String sort, Integer page, Integer size) {
+record NovelSearchRequest(
+        @Nullable String q,
+        @Nullable Long genreId,
+        @Nullable NovelStatus status,
+        @Nullable String sort,
+        @Nullable Integer page,
+        @Nullable Integer size) {
 }

@@ -3,6 +3,8 @@ package com.novelrealm.module.catalog.novel;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.genre.GenreResponse;
 
 /**
@@ -14,7 +16,7 @@ public record NovelDetailResponse(
         String title,
         String author,
         String description,
-        String coverImageUrl,
+        @Nullable String coverImageUrl,
         NovelStatus status,
         Instant createdAt,
         List<GenreResponse> genres,
