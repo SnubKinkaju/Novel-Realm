@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Install the debug app on the emulator or the phone plugged in, pointed at the local API, and launch it"
+#MISE depends=["app:emulator"]
+#USAGE flag "--api <url>" default="http://localhost:8080/" help="The API the app is built for"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+source "$root/tools/tasks/_lib/android.sh"
+
+# The app reaches the API of the stack through adb reverse: one address serves the emulator and a phone over USB.
+api=${usage_api:-http://localhost:8080/}
+
+[ "$("$adb" get-state 2>/dev/null)" = device ] || fail "No device: mise app:emulator, or plug a phone in."
+"$adb" reverse tcp:8080 tcp:8080
+(cd "$root/apps/mobile" && sh gradlew :app:installDebug "-Pnovelrealm.baseUrl=$api" --console=plain)
+"$adb" shell am start -n "$app_id/.MainActivity"

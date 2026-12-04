@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#MISE description="Wait until the API of the stack accepts a debugger on port 5005, so the IDE can attach"
+#USAGE flag "--timeout <seconds>" default="180" help="How long the API is given"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# A published port answers before the JVM listens on it, and the IDE gives up at the first failed handshake: this
+# waits for a JDWP handshake that succeeds.
+port=${DEBUG_PORT:-5005}
+timeout_seconds=${usage_timeout:-180}
+deadline=$((SECONDS + timeout_seconds))
+
+handshake() {
+  timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port && printf JDWP-Handshake >&3 && head -c 14 <&3" 2>/dev/null
+}
+
+until [ "$(handshake || true)" = JDWP-Handshake ]; do
+  [ "$SECONDS" -lt "$deadline" ] || fail "The API debugger (port $port) does not answer after ${timeout_seconds}s: see mise stack:logs api."
+  sleep 1
+done
+
+# The JVM listens again once the probe's connection closes: leave it that moment before the IDE connects.
+sleep 1
+echo "API debugger ready on port $port."

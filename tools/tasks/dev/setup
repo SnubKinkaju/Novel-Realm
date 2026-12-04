@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+#MISE description="Set up this clone for development: each step is recommended, and asked for first"
+#MISE raw=true
+#USAGE flag "--yes" help="Take every step without asking"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+source "$root/tools/tasks/_lib/android.sh"
+
+take_all=${usage_yes:-false}
+
+# Whether to take a recommended step: yes unless refused. Without a terminal to ask and without --yes, it is skipped.
+offer() {
+  local answer
+
+  [ "$take_all" = true ] && return 0
+  if [ ! -t 0 ]; then
+    echo "  Skipped: no terminal to ask (--yes takes every step)."
+    return 1
+  fi
+
+  printf '  %s [Y/n] ' "$1"
+  read -r answer || answer=n
+  case "$answer" in
+    '' | y | Y | yes) return 0 ;;
+    *)
+      echo "  Skipped."
+      return 1
+      ;;
+  esac
+}
+
+step() {
+  echo
+  echo "== $1"
+}
+
+step "Tools"
+echo "  mise installed the tools that mise.toml pins (JDK 21, Node) before running this task."
+
+step "Environment (.env)"
+if [ -f "$root/.env" ]; then
+  echo "  .env exists: kept as it is."
+elif offer "Create .env from .env.example, with a random JWT secret?"; then
+  secret=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')
+  sed "s|^JWT_SECRET=.*|JWT_SECRET=$secret|" "$root/.env.example" >"$root/.env"
+  echo "  .env created. Fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in it: the API does not start without them."
+fi
+
+step "Commit hooks"
+if [ "$(git -C "$root" config core.hooksPath)" = tools/ci/commits/git-hooks ]; then
+  echo "  Already on."
+elif offer "Run the checks of the repository on each commit of this clone?"; then
+  bash "$root/tools/ci/commits/install.sh"
+fi
+
+step "Android SDK, to build the app ($sdk, about 1 GB)"
+missing_packages=()
+for package in "${sdk_packages[@]}"; do
+  [ -d "$sdk/${package//;//}" ] || missing_packages+=("$package")
+done
+if [ "${#missing_packages[@]}" -eq 0 ]; then
+  echo "  Installed."
+else
+  echo "  Installing accepts the Android SDK license: https://developer.android.com/studio/terms"
+  if offer "Install ${missing_packages[*]}?"; then
+    install_sdk_packages "${missing_packages[@]}"
+  fi
+fi
+if [ -d "$sdk/platform-tools" ] && ! grep -qs '^sdk\.dir=' "$root/apps/mobile/local.properties"; then
+  # For the builds run outside mise: the IDE, and the checks Weaver runs.
+  echo "sdk.dir=$sdk" >>"$root/apps/mobile/local.properties"
+  echo "  apps/mobile/local.properties points at the SDK."
+fi
+
+step "Android emulator, to run the app ($avd, about 1.5 GB)"
+if avd_exists; then
+  echo "  $avd exists."
+elif [ ! -d "$sdk/platform-tools" ]; then
+  echo "  Skipped: it needs the Android SDK of the step above."
+else
+  if [ "$(uname -s)" = Linux ] && [ ! -w /dev/kvm ]; then
+    echo "  /dev/kvm is not writable: the emulator will not start until virtualisation is on and you join the kvm group."
+  fi
+  if offer "Install the emulator and create the virtual device $avd?"; then
+    install_sdk_packages emulator "$system_image"
+    create_avd
+    echo "  $avd created: mise app:run starts it and runs the app."
+  fi
+fi
+
+step "What is left"
+bash "$root/tools/tasks/dev/doctor" || true

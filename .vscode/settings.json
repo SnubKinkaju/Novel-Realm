@@ -1,0 +1,66 @@
+{
+    "files.watcherExclude": {
+        "**/.git/objects/**": true,
+        "**/.git/subtree-cache/**": true,
+        ".git/weaver/**": true,
+        ".cache/**": true,
+        "**/.gradle/**": true,
+        "**/.kotlin/**": true,
+        "**/build/**": true,
+        "**/bin/**": true,
+        "**/node_modules/*/**": true,
+        "**/dist/**": true,
+        "apps/api/uploads/**": true
+    },
+    "files.exclude": {
+        ".cache": true,
+        "**/.gradle": true,
+        "**/.kotlin": true,
+        "**/.settings": true,
+        "**/.project": true,
+        "**/.classpath": true,
+        "**/.factorypath": true
+    },
+    "search.exclude": {
+        ".cache": true,
+        "**/.gradle": true,
+        "**/.kotlin": true,
+        "**/build": true,
+        "**/bin": true,
+        "**/node_modules": true,
+        "**/dist": true,
+        "apps/api/uploads": true,
+        "apps/mobile/config/detekt/baseline.xml": true
+    },
+    "files.associations": {
+        "*.gradle.kts": "kotlin",
+        "libs.versions.toml": "toml"
+    },
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "editor.formatOnSave": false,
+    "[kotlin]": {
+        "editor.tabSize": 4,
+        "editor.rulers": [120]
+    },
+    "[java]": {
+        "editor.rulers": [120]
+    },
+    "[markdown]": {
+        "editor.wordWrap": "on",
+        "files.trimTrailingWhitespace": false
+    },
+    "java.import.exclusions": [
+        "**/node_modules/**",
+        "**/.metadata/**",
+        "**/archetype-resources/**",
+        "**/META-INF/maven/**",
+        "**/apps/mobile/**",
+        "**/apps/web/**"
+    ],
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.debug.settings.hotCodeReplace": "auto",
+    "spring-boot.ls.problem.application-properties.enabled": true,
+    "gradle.nestedProjects": true
+}

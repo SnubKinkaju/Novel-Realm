@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Start the stack in development mode (hot reload, API debugger on port 5005), in the background"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+compose_dev up --build -d
+echo "Started in development mode. Web: http://localhost:5173  API: http://localhost:8080  Debugger: localhost:5005"
+echo "Logs: mise stack:logs   Stop: mise stack:down"

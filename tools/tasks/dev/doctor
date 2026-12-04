@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+#MISE description="Tell what this machine still lacks to run the stack, the app and the checks, and how to get it"
+set -uo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+source "$root/tools/tasks/_lib/android.sh"
+
+lacking=0
+
+ok() {
+  printf '  ok        %s\n' "$1"
+}
+
+# A lack that keeps the stack from running: the doctor ends in failure.
+lacks() {
+  printf '  MISSING   %s\n            %s\n' "$1" "$2"
+  lacking=$((lacking + 1))
+}
+
+# A lack that only one part of the work needs, such as the app.
+advise() {
+  printf '  optional  %s\n            %s\n' "$1" "$2"
+}
+
+filled() {
+  grep -qsE "^$1=.+" "$root/.env"
+}
+
+echo "Stack"
+if ! command -v docker >/dev/null; then
+  lacks "Docker" "Install Docker Engine (or Docker Desktop): https://docs.docker.com/get-docker/"
+elif ! docker info >/dev/null 2>&1; then
+  lacks "Docker daemon" "Start Docker, and on Linux add yourself to the docker group."
+elif ! docker compose version >/dev/null 2>&1; then
+  lacks "Docker Compose v2" "Install the compose plugin: https://docs.docker.com/compose/install/"
+else
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null), Compose $(docker compose version --short 2>/dev/null)"
+fi
+
+if [ ! -f "$root/.env" ]; then
+  lacks ".env" "mise dev:setup creates it from .env.example."
+else
+  ok ".env"
+  filled JWT_SECRET && ok "JWT_SECRET" || lacks "JWT_SECRET in .env" "Any random string of 32 bytes or more: the API signs its sessions with it."
+  if filled GOOGLE_CLIENT_ID && filled GOOGLE_CLIENT_SECRET; then
+    ok "Google sign-in client"
+  else
+    lacks "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env" "The API stops at startup without them: .env.example says where to get them."
+  fi
+fi
+
+echo
+echo "Tools"
+if java -version 2>&1 | grep -qE 'version "21[."]'; then
+  ok "JDK 21"
+else
+  lacks "JDK 21" "mise install (mise.toml pins it)."
+fi
+if command -v node >/dev/null; then ok "Node $(node -v)"; else lacks "Node" "mise install (mise.toml pins it)."; fi
+if [ "$(git -C "$root" config core.hooksPath)" = tools/ci/commits/git-hooks ]; then
+  ok "Commit hooks"
+else
+  advise "Commit hooks" "mise dev:hooks: each commit then runs the checks of the repository."
+fi
+
+echo
+echo "Android app ($sdk)"
+missing_packages=()
+for package in "${sdk_packages[@]}"; do
+  [ -d "$sdk/${package//;//}" ] || missing_packages+=("$package")
+done
+if [ "${#missing_packages[@]}" -eq 0 ]; then
+  ok "SDK packages: ${sdk_packages[*]}"
+else
+  advise "SDK packages: ${missing_packages[*]}" "mise dev:setup installs them."
+fi
+if grep -qs '^sdk\.dir=' "$root/apps/mobile/local.properties"; then
+  ok "apps/mobile/local.properties"
+else
+  advise "apps/mobile/local.properties" "mise dev:setup writes its sdk.dir, for the builds run outside mise (the IDE, the checks)."
+fi
+if avd_exists; then ok "Virtual device $avd"; else advise "Virtual device $avd" "mise dev:setup creates it."; fi
+if [ "$(uname -s)" = Linux ] && [ ! -w /dev/kvm ]; then
+  advise "KVM" "The emulator needs /dev/kvm: enable virtualisation in the firmware, and join the kvm group."
+fi
+
+echo
+if [ "$lacking" -eq 0 ]; then
+  echo "Ready: mise stack:up starts the stack."
+else
+  echo "$lacking thing(s) missing for the stack."
+  exit 1
+fi

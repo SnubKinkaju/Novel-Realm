@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Start the production stack with the Cloudflare tunnel: the API becomes reachable from outside"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# Without a token cloudflared would start, refuse an empty --token and fill the logs with restarts: stop here instead.
+grep -qs '^CLOUDFLARE_TUNNEL_TOKEN=.' "$root/.env" ||
+  fail "No CLOUDFLARE_TUNNEL_TOKEN in .env: create one in Cloudflare (Zero Trust > Networks > Tunnels), as .env.example explains."
+
+# The tunnel sits in the "tunnel" profile of the compose file: without the flag Compose ignores the service.
+compose --profile tunnel up --build -d
+echo
+compose --profile tunnel ps --format '  {{.Service}}\t{{.Status}}'
+echo
+# "Registered tunnel connection" in the logs is the only reliable sign: the container runs with an invalid token too.
+echo "  Connected? mise stack:tunnel-logs, and look for \"Registered tunnel connection\"."
+echo "  Public API: https://novel-api.iap.software/api/..."

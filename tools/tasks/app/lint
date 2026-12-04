@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Run detekt on the Kotlin of the app"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+source "$root/tools/tasks/_lib/android.sh"
+
+cd "$root/apps/mobile" && sh gradlew :app:detekt --console=plain

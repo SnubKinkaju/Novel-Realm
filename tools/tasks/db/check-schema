@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#MISE description="Check that db/init/ and db/migrations/ describe the same schema"
+# A new database gets its schema from db/init/01_init.sql, played once when its volume is created; a database in
+# service gets it from db/migrations/, which never replays the init. Two paths, and nothing but care keeps them at the
+# same place: this builds one throwaway database from the init, another from the init then every migration, and
+# compares their columns, indexes and constraints. What a migration adds, changes or drops shows; what the init has
+# and no migration makes does not, since both databases start from the init.
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+psql_in() {
+  # The idempotent migrations notice every object they find already there: only warnings and errors matter here.
+  compose exec -T -e PGOPTIONS=-cclient_min_messages=warning postgres psql -U novelrealm -v ON_ERROR_STOP=1 -q -d "$1"
+}
+
+work=$(mktemp -d)
+cleanup() {
+  for database in nr_check_init nr_check_migr; do
+    echo "DROP DATABASE IF EXISTS $database;" | psql_in postgres >/dev/null 2>&1 || true
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+for database in nr_check_init nr_check_migr; do
+  echo "DROP DATABASE IF EXISTS $database;" | psql_in postgres >/dev/null
+  echo "CREATE DATABASE $database;" | psql_in postgres >/dev/null
+  psql_in "$database" <"$root/db/init/01_init.sql" >/dev/null
+done
+
+for migration in "$root"/db/migrations/*.sql; do
+  psql_in nr_check_migr <"$migration" >/dev/null
+done
+
+psql_in nr_check_init -tA <"$root/db/schema_snapshot.sql" | tr -d '\r' >"$work/init.txt"
+psql_in nr_check_migr -tA <"$root/db/schema_snapshot.sql" | tr -d '\r' >"$work/migr.txt"
+
+if [ ! -s "$work/init.txt" ] || [ ! -s "$work/migr.txt" ]; then
+  fail "The introspection returned nothing: the check is NOT conclusive (do not read it as identical schemas)."
+fi
+
+if diff -u "$work/init.txt" "$work/migr.txt" >"$work/diff.txt"; then
+  echo "Identical schemas, $(wc -l <"$work/init.txt") objects compared: a new install gets the schema of a migrated database."
+else
+  echo "db/init/01_init.sql and db/migrations/ differ:"
+  echo "  - made by the init, changed or dropped by a migration -> db/init/01_init.sql is behind"
+  echo "  + made by the migrations                               -> MISSING from db/init/01_init.sql"
+  grep -E '^[-+][^-+]' "$work/diff.txt" | sed 's/^/    /'
+  exit 1
+fi

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Follow the logs of the stack, or of the services named"
+#USAGE arg "[service]..." help="postgres, api, web or cloudflared; every service when none is named"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+# shellcheck disable=SC2086
+compose_dev logs -f ${usage_service:-}

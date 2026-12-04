@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Compile the API and its tests"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$root/apps/api" && ./gradlew compileJava compileTestJava --console=plain

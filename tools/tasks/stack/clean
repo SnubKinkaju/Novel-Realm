@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Stop everything and DELETE the volumes: the database and the uploads of the production stack are erased"
+#MISE raw=true
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+echo "This erases for good:"
+echo "  - the whole database: accounts, libraries, progress, quotes"
+echo "  - the files uploaded to the production stack (its uploads volume): avatars, banners"
+echo "  - the Gradle cache of the API container, downloaded again at the next start"
+echo "The development uploads, in apps/api/uploads/, are kept."
+echo
+echo "Current content of the database:"
+compose exec -T postgres psql -U novelrealm -d novelrealm -tAc \
+  "select '  ' || (select count(*) from users) || ' accounts, ' || (select count(*) from novels) || ' novels, ' || (select count(*) from passage_annotation) || ' annotations'" \
+  2>/dev/null || echo "  (database unreachable: what would be lost cannot be told)"
+echo
+echo "When in doubt, mise db:backup first."
+confirm_word erase
+compose_dev down -v

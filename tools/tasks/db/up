@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Start PostgreSQL alone"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+compose up -d postgres

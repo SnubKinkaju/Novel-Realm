@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests of the repository tooling: Weaver checks, linters, commit checks, tasks"
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$root"
+node --test tools/weaver/test/*.test.mjs tools/ci/linters/markdown/test/*.test.mjs tools/ci/linters/jvm/test/*.test.mjs
+bash tools/ci/commits/test/run.sh
+bash tools/tasks/_test/run.sh

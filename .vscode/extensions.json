@@ -1,0 +1,19 @@
+{
+    "recommendations": [
+        "hverlin.mise-vscode",
+        "vscjava.vscode-java-pack",
+        "vmware.vscode-boot-dev-pack",
+        "vscjava.vscode-gradle",
+        "JetBrains.kotlin-server",
+        "redhat.vscode-xml",
+        "tamasfe.even-better-toml",
+        "docker.docker",
+        "bierner.markdown-mermaid"
+    ],
+    "unwantedRecommendations": [
+        "fwcd.kotlin",
+        "mathiasfrohlich.kotlin",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+    ]
+}

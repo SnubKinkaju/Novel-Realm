@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Follow the logs of the app (logcat)"
+#MISE raw=true
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+source "$root/tools/tasks/_lib/android.sh"
+
+# Right after app:run, the process of the app may not be up yet: it is given a few seconds.
+pid=''
+deadline=$((SECONDS + 10))
+
+until [ -n "$pid" ] || [ "$SECONDS" -ge "$deadline" ]; do
+  pid=$("$adb" shell pidof -s "$app_id" 2>/dev/null | tr -d '\r' || true)
+  [ -n "$pid" ] || sleep 1
+done
+
+[ -n "$pid" ] || fail "The app does not run: mise app:run."
+exec "$adb" logcat --pid="$pid"

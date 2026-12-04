@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "API: attach (stack)",
+            "type": "java",
+            "request": "attach",
+            "hostName": "localhost",
+            "port": 5005,
+            "projectName": "api",
+            "preLaunchTask": "API: up and ready to debug"
+        }
+    ]
+}

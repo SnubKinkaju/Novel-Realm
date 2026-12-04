@@ -1,0 +1,115 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Stack: up",
+            "detail": "PostgreSQL, the API with its debugger port 5005, and the web client, with hot reload",
+            "type": "shell",
+            "command": "mise stack:up",
+            "problemMatcher": []
+        },
+        {
+            "label": "Stack: logs",
+            "type": "shell",
+            "command": "mise stack:logs",
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "Stack: restart the API",
+            "type": "shell",
+            "command": "mise stack:restart-api",
+            "problemMatcher": [],
+            "detail": "Restarts the API in the stack, which recompiles the code changed since it started"
+        },
+        {
+            "label": "Stack: down",
+            "type": "shell",
+            "command": "mise stack:down",
+            "problemMatcher": []
+        },
+        {
+            "label": "API: wait for the debugger",
+            "detail": "Waits until the API of the stack accepts a debugger on port 5005",
+            "type": "shell",
+            "command": "mise api:debugger",
+            "problemMatcher": []
+        },
+        {
+            "label": "API: up and ready to debug",
+            "dependsOn": [
+                "Stack: up",
+                "API: wait for the debugger"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "API: compile with its tests",
+            "type": "shell",
+            "command": "mise api:build",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "App: start the emulator",
+            "type": "shell",
+            "command": "mise app:emulator",
+            "problemMatcher": []
+        },
+        {
+            "label": "App: run on the device",
+            "detail": "Installs the debug app on the emulator or the phone plugged in, pointed at the local API",
+            "type": "shell",
+            "command": "mise app:run",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "App: logs (logcat)",
+            "type": "shell",
+            "command": "mise app:logs",
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "App: detekt",
+            "type": "shell",
+            "command": "mise app:lint",
+            "problemMatcher": {
+                "owner": "detekt",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^e: (.+\\.kts?):(\\d+):(\\d+) (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "message": 4
+                }
+            }
+        },
+        {
+            "label": "App: unit tests and Android Lint",
+            "type": "shell",
+            "command": "mise app:test",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Weaver: every check",
+            "type": "shell",
+            "command": "weaver check",
+            "problemMatcher": []
+        },
+        {
+            "label": "Dev: doctor",
+            "detail": "What this machine still lacks, and how to get it",
+            "type": "shell",
+            "command": "mise dev:doctor",
+            "problemMatcher": []
+        }
+    ]
+}

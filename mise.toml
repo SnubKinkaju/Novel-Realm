@@ -1,0 +1,8 @@
+# The tools and the commands of the repository. `mise tasks` lists the commands; README.md says how to start.
+[tools]
+java = "temurin-21"
+node = "24"
+
+[task_config]
+# One file per command, in a folder per subject: tools/tasks/db/backup is `mise db:backup`.
+includes = ["tools/tasks"]
