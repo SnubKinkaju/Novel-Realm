@@ -34,6 +34,7 @@ class UserService {
     @Transactional(readOnly = true)
     List<UserSearchResponse> search(String requesterEmail, String query) {
         String cleaned = query == null ? "" : query.strip();
+
         if (cleaned.isEmpty()) {
             return List.of();
         }

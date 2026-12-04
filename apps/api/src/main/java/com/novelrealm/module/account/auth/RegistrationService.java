@@ -53,6 +53,7 @@ class RegistrationService {
         return userRepository.findByEmail(email).orElseGet(() -> {
             UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
             user.setAvatarUrl(pictureUrl);
+
             return createAccount(user);
         });
     }
@@ -60,11 +61,13 @@ class RegistrationService {
     /** A welcome mail that fails does not fail the account. */
     private UserEntity createAccount(UserEntity user) {
         UserEntity saved = userRepository.save(user);
+
         try {
             welcomeMailService.send(saved.getEmail(), saved.getPseudo());
         } catch (RuntimeException exception) {
             log.warn("Failed to send the welcome email: {}", exception.getMessage());
         }
+
         return saved;
     }
 }

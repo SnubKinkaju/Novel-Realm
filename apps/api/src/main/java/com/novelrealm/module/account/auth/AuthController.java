@@ -45,6 +45,7 @@ class AuthController {
     @PostMapping("/logout")
     ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         tokenService.revoke(request, response);
+
         return ResponseEntity.noContent().build();
     }
 }

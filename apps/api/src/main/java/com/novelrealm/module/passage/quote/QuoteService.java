@@ -51,6 +51,7 @@ class QuoteService {
 
         Anchor anchor = new Anchor(chapterId, request.blockIndex(), ChapterCatalogService.hashBlock(block));
         PassageAnnotationEntity saved = quoteRepository.save(PassageAnnotationEntity.quote(userId, anchor, quotation));
+
         return QuoteResponse.from(saved, chapter, novelCatalog.requireNovel(chapter.novelId()));
     }
 
@@ -74,9 +75,11 @@ class QuoteService {
     /** The block the app displays at this index; a mismatch means the app and the API split the chapter apart. */
     private static String requireBlock(String content, int blockIndex) {
         List<String> blocks = ChapterCatalogService.splitBlocks(content);
+
         if (blockIndex < 0 || blockIndex >= blocks.size()) {
             throw new InvalidPassageException("Ce passage n'existe pas dans ce chapitre");
         }
+
         return blocks.get(blockIndex);
     }
 
@@ -84,23 +87,28 @@ class QuoteService {
     private static Quotation select(String block, int startOffset, int endOffset) {
         int start = Math.clamp(startOffset, 0, block.length());
         int end = Math.clamp(endOffset, 0, block.length());
+
         if (end <= start) {
             throw new InvalidPassageException(EMPTY_SELECTION);
         }
 
         String text = block.substring(start, end).strip();
+
         if (text.isEmpty()) {
             throw new InvalidPassageException(EMPTY_SELECTION);
         }
+
         if (text.length() > PassageAnnotationEntity.MAX_QUOTED_LENGTH) {
             throw new InvalidPassageException(
                     "Une citation ne peut pas dépasser " + PassageAnnotationEntity.MAX_QUOTED_LENGTH + " caractères");
         }
+
         return new Quotation(start, end, text);
     }
 
     private PassageAnnotationEntity findOwn(String email, Long quoteId) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         return quoteRepository.findByIdAndUserIdAndKind(quoteId, userId, PassageAnnotationKind.QUOTE)
                 .orElseThrow(() -> new QuoteNotFoundException(quoteId));
     }

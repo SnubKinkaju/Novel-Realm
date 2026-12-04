@@ -16,9 +16,11 @@ class ChapterFavoriteId implements Serializable {
         if (this == other) {
             return true;
         }
+
         if (!(other instanceof ChapterFavoriteId that)) {
             return false;
         }
+
         return Objects.equals(userId, that.userId) && Objects.equals(chapterId, that.chapterId);
     }
 

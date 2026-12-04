@@ -126,6 +126,7 @@ class ChapterCommentRepositoryTest {
 
     private ChapterCommentEntity deleted(ChapterCommentEntity comment) {
         comment.softDelete();
+
         return entities.persistAndFlush(comment);
     }
 

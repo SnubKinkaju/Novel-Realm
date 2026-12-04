@@ -26,8 +26,10 @@ class IngestionScheduler {
     void scheduledSync() {
         if (!properties.enabled()) {
             log.debug("Ingestion disabled (novelrealm.ingestion.enabled=false): run skipped.");
+
             return;
         }
+
         syncService.runExclusively();
     }
 }

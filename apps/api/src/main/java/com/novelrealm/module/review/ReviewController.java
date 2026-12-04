@@ -58,6 +58,7 @@ class ReviewController {
     @DeleteMapping("/me")
     ResponseEntity<Void> deleteMine(@PathVariable Long novelId, Authentication authentication) {
         reviewService.deleteOwn(authentication.getName(), novelId);
+
         return ResponseEntity.noContent().build();
     }
 }

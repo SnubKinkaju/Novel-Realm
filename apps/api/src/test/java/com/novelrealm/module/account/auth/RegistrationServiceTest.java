@@ -99,6 +99,7 @@ class RegistrationServiceTest {
 
     private static UserEntity withId(UserEntity user) {
         ReflectionTestUtils.setField(user, "id", 1L);
+
         return user;
     }
 }

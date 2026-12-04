@@ -59,9 +59,11 @@ class ChikariClient {
                 return fetch(uri, description);
             } catch (RestClientResponseException ex) {
                 int status = ex.getStatusCode().value();
+
                 if (!isRetryable(status) || attempt >= maxRetries) {
                     throw new SourceUnavailableException("Source answered " + status + " for " + description, ex);
                 }
+
                 backoff(attempt, description, String.valueOf(status));
             } catch (SourceUnavailableException ex) {
                 throw ex;
@@ -69,6 +71,7 @@ class ChikariClient {
                 if (attempt >= maxRetries) {
                     throw new SourceUnavailableException("Source out of reach for " + description, ex);
                 }
+
                 backoff(attempt, description, ex.getClass().getSimpleName());
             }
         }
@@ -82,6 +85,7 @@ class ChikariClient {
         if (body == null || body.isMissingNode()) {
             throw new SourceUnavailableException("Empty answer of the source for " + description);
         }
+
         return body;
     }
 
@@ -89,6 +93,7 @@ class ChikariClient {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         factory.setReadTimeout(READ_TIMEOUT);
+
         return factory;
     }
 
@@ -100,10 +105,12 @@ class ChikariClient {
     private static void backoff(int attempt, String description, String cause) {
         long millis = Math.min(MAX_BACKOFF_MILLIS, FIRST_BACKOFF_MILLIS * (1L << attempt));
         log.warn("Unstable source ({}) on {}: retrying in {} ms", cause, description, millis);
+
         try {
             Thread.sleep(millis);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+
             throw new SourceUnavailableException("Interrupted while waiting to retry " + description, ex);
         }
     }

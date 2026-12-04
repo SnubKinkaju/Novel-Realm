@@ -62,6 +62,7 @@ class ChikariClientTest {
 
     private ChikariClient client(int maxRetries) {
         String baseUrl = "http://" + LOOPBACK + ":" + server.getAddress().getPort();
+
         return new ChikariClient(new IngestionProperties(true, 0, 24, 10, true, maxRetries,
                 new IngestionProperties.Source(baseUrl, "agent")));
     }
@@ -70,6 +71,7 @@ class ChikariClientTest {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
+
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
         }

@@ -50,6 +50,7 @@ class PassageAnchorServiceTest {
     private static ChapterAnchors anchorsOf(String content) {
         ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
         when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn(content);
+
         return new PassageAnchorService(chapterCatalog).anchorsOf(CHAPTER_ID);
     }
 }

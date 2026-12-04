@@ -192,6 +192,7 @@ class ProfileServiceTest {
     private UserEntity signedIn(UserEntity signedIn) {
         ReflectionTestUtils.setField(signedIn, "id", 1L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(signedIn));
+
         return signedIn;
     }
 

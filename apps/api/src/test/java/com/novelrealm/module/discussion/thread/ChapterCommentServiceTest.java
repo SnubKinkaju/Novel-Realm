@@ -150,11 +150,13 @@ class ChapterCommentServiceTest {
 
     private static ChapterCommentEntity persisted(ChapterCommentEntity comment) {
         ReflectionTestUtils.invokeMethod(comment, "onCreate");
+
         return withId(comment, SAVED_ID);
     }
 
     private static ChapterCommentEntity withId(ChapterCommentEntity comment, long id) {
         ReflectionTestUtils.setField(comment, "id", id);
+
         return comment;
     }
 }

@@ -147,6 +147,7 @@ class PassageCommentServiceTest {
 
     private static PassageAnnotationEntity withId(PassageAnnotationEntity annotation, long id) {
         ReflectionTestUtils.setField(annotation, "id", id);
+
         return annotation;
     }
 }

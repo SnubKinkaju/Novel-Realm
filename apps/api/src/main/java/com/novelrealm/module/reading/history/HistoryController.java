@@ -30,12 +30,14 @@ class HistoryController {
     @DeleteMapping
     ResponseEntity<Void> clearAll(Authentication authentication) {
         historyService.clearAll(authentication.getName());
+
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/novels/{novelId}")
     ResponseEntity<Void> clearNovel(@PathVariable Long novelId, Authentication authentication) {
         historyService.clearNovel(authentication.getName(), novelId);
+
         return ResponseEntity.noContent().build();
     }
 }

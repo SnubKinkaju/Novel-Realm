@@ -33,6 +33,7 @@ class ChapterCommentCountService {
     @Transactional(readOnly = true)
     long count(Long chapterId) {
         chapterCatalog.requireChapter(chapterId);
+
         return commentRepository.countByChapterIdAndDeletedAtIsNull(chapterId);
     }
 
@@ -41,6 +42,7 @@ class ChapterCommentCountService {
     Map<Long, Long> countsByNovel(Long novelId) {
         novelCatalog.requireNovel(novelId);
         List<Long> chapterIds = chapterCatalog.chaptersOfNovel(novelId).stream().map(ChapterResponse::id).toList();
+
         if (chapterIds.isEmpty()) {
             return Map.of();
         }

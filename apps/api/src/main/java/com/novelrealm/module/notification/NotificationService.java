@@ -48,6 +48,7 @@ class NotificationService {
 
         Page<NotificationEntity> notifications = notificationRepository.findForUser(userId, unreadOnly, pageable);
         PageLabels labels = labelsOf(notifications.getContent());
+
         return notifications.map(labels::describe);
     }
 
@@ -100,6 +101,7 @@ class NotificationService {
             Optional<UserCardProjection> actor = find(actors, notification.getActorId());
             Optional<NovelResponse> novel = find(novels, notification.getNovelId());
             Optional<ChapterTitleProjection> chapter = find(chapters, notification.getChapterId());
+
             return new NotificationResponse(
                     notification.getId(),
                     notification.getType(),

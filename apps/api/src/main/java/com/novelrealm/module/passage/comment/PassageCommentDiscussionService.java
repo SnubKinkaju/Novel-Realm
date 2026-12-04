@@ -53,9 +53,11 @@ class PassageCommentDiscussionService {
         List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
 
         Long threadAuthorId = saved.isRoot() ? null : saved.getParent().getUserId();
+
         if (threadAuthorId != null) {
             events.publishEvent(new ReplyPostedEvent(threadAuthorId, message));
         }
+
         kept.stream()
                 .map(MentionResponse::userId)
                 .filter(userId -> !userId.equals(threadAuthorId))

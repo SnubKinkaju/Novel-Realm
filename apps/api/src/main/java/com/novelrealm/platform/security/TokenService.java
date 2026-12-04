@@ -39,6 +39,7 @@ public class TokenService {
     public String issue(String email, HttpServletResponse response) {
         String token = jwtService.generate(email);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(token, properties.lifetime()).toString());
+
         return token;
     }
 
@@ -56,9 +57,11 @@ public class TokenService {
      */
     public void revoke(HttpServletRequest request, HttpServletResponse response) {
         HttpSession session = request.getSession(false);
+
         if (session != null) {
             session.invalidate();
         }
+
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(CLEARED_COOKIE_VALUE, Duration.ZERO).toString());
         SecurityContextHolder.clearContext();
     }

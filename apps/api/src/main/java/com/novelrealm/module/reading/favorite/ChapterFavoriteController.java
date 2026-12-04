@@ -37,12 +37,14 @@ class ChapterFavoriteController {
     @PostMapping("/chapters/{chapterId}")
     ResponseEntity<ChapterFavoriteResponse> add(@PathVariable Long chapterId, Authentication authentication) {
         ChapterFavoriteResponse favorite = favoriteService.add(authentication.getName(), chapterId);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(favorite);
     }
 
     @DeleteMapping("/chapters/{chapterId}")
     ResponseEntity<Void> remove(@PathVariable Long chapterId, Authentication authentication) {
         favoriteService.remove(authentication.getName(), chapterId);
+
         return ResponseEntity.noContent().build();
     }
 }

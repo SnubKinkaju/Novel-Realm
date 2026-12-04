@@ -37,6 +37,7 @@ public class JwtService {
                 .expiresAt(now.plus(lifetime))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 

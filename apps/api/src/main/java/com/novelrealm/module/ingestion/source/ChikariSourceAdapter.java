@@ -59,9 +59,11 @@ class ChikariSourceAdapter implements SourcePort {
     public SourcePageResponse<SourceNovelResponse> listCatalog(String sort, int offset, int limit) {
         JsonNode root = client.get(uri -> {
             uri.path(NOVELS).queryParam(OFFSET, offset).queryParam(LIMIT, limit);
+
             if (sort != null && !sort.isBlank()) {
                 uri.queryParam(SORT, sort.strip());
             }
+
             return uri.build();
         }, "catalog (offset=" + offset + ")");
 
@@ -96,10 +98,12 @@ class ChikariSourceAdapter implements SourcePort {
                 .build(slug), "chapters of '" + slug + "' (offset=" + offset + ")");
 
         List<SourceChapterEntryResponse> items = new ArrayList<>();
+
         for (JsonNode chapter : root.path(ITEMS)) {
             decimal(chapter.path(NUMBER)).ifPresent(
                     number -> items.add(new SourceChapterEntryResponse(number, chapter.path(TITLE).asString(""))));
         }
+
         return page(root, items, offset, limit);
     }
 
@@ -123,16 +127,21 @@ class ChikariSourceAdapter implements SourcePort {
      */
     static String pickAuthor(JsonNode authors) {
         String firstNamed = null;
+
         for (JsonNode author : authors) {
             String name = author.path(NAME).asString("");
+
             if (name.isBlank()) {
                 continue;
             }
+
             if (AUTHOR_ROLE.equalsIgnoreCase(author.path("role").asString(""))) {
                 return name;
             }
+
             firstNamed = firstNamed == null ? name : firstNamed;
         }
+
         return firstNamed != null ? firstNamed : UNKNOWN_AUTHOR;
     }
 
@@ -142,6 +151,7 @@ class ChikariSourceAdapter implements SourcePort {
 
     static Optional<BigDecimal> decimal(JsonNode node) {
         String raw = node.isNull() ? "" : node.asString("");
+
         if (raw.isBlank()) {
             return Optional.empty();
         }
@@ -186,12 +196,15 @@ class ChikariSourceAdapter implements SourcePort {
 
     private static List<String> genreNames(JsonNode genres) {
         List<String> names = new ArrayList<>();
+
         for (JsonNode genre : genres) {
             String name = genre.path(NAME).asString("");
+
             if (!name.isBlank()) {
                 names.add(name);
             }
         }
+
         return names;
     }
 }

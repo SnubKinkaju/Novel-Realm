@@ -52,6 +52,7 @@ class ProfileController {
             @Valid @RequestBody ChangePasswordRequest request,
             Authentication authentication) {
         profileService.changePassword(authentication.getName(), request);
+
         return ResponseEntity.noContent().build();
     }
 
@@ -63,6 +64,7 @@ class ProfileController {
             HttpServletResponse response) {
         profileService.deleteAccount(authentication.getName());
         tokenService.revoke(request, response);
+
         return ResponseEntity.noContent().build();
     }
 

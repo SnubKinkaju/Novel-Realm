@@ -48,6 +48,7 @@ class HistoryService {
             case DATE -> progressService.historyByDate(userId, request.novelId(), page);
             case NOVEL -> progressService.historyByNovel(userId, request.novelId(), page);
         };
+
         return toResponses(progress);
     }
 
@@ -70,6 +71,7 @@ class HistoryService {
 
         return progress.map(entry -> {
             ChapterResponse chapter = chapters.get(entry.chapterId());
+
             return HistoryEntryResponse.from(entry, chapter, novels.get(chapter.novelId()));
         });
     }

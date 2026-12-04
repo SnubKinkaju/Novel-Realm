@@ -30,12 +30,14 @@ public class ChapterFavoriteService {
     @Transactional
     ChapterFavoriteResponse add(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         if (favoriteRepository.existsByUserIdAndChapterId(userId, chapterId)) {
             throw new ChapterAlreadyFavoritedException(chapterId);
         }
 
         ChapterResponse chapter = chapterCatalog.requireChapter(chapterId);
         ChapterFavoriteEntity favorite = favoriteRepository.save(new ChapterFavoriteEntity(userId, chapterId));
+
         return ChapterFavoriteResponse.from(favorite, chapter);
     }
 
@@ -51,6 +53,7 @@ public class ChapterFavoriteService {
     @Transactional(readOnly = true)
     List<ChapterFavoriteResponse> listForNovel(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         return toResponses(favoriteRepository.findInNovelNewestFirst(userId, novelId));
     }
 
@@ -58,6 +61,7 @@ public class ChapterFavoriteService {
     @Transactional(readOnly = true)
     List<ChapterFavoriteResponse> listForUser(String email) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         return toResponses(favoriteRepository.findByUserIdOrderByFavoritedAtDesc(userId));
     }
 

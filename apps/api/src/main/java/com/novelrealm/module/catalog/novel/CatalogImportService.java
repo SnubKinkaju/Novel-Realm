@@ -61,6 +61,7 @@ public class CatalogImportService {
 
         applyFields(novel, imported);
         novel.setFreshness(imported.freshness());
+
         return new NovelImportResponse(novelRepository.save(novel).getId(), known.isEmpty());
     }
 
@@ -116,6 +117,7 @@ public class CatalogImportService {
         if (!novelRepository.existsById(imported.novelId())) {
             throw new NovelNotFoundException(imported.novelId());
         }
+
         return chapterCatalogService.addChapter(imported);
     }
 
@@ -131,6 +133,7 @@ public class CatalogImportService {
 
         NovelEntity novel = legacy.orElseGet(() -> create(imported));
         novel.attachSource(imported.source(), imported.sourceId(), imported.sourceSlug());
+
         return novel;
     }
 
@@ -138,21 +141,27 @@ public class CatalogImportService {
         NovelEntity novel = new NovelEntity(freeSlug(imported), orEmpty(imported.title()),
                 orEmpty(imported.author()), imported.status());
         novel.setGenres(findOrCreateGenres(imported.genres()));
+
         return novel;
     }
 
     /** The fields a source keeps up to date. A blank author and a missing cover leave the stored ones. */
     private static void applyFields(NovelEntity novel, NovelImportRequest imported) {
         novel.setTitle(orEmpty(imported.title()));
+
         if (!imported.author().isBlank()) {
             novel.setAuthor(imported.author());
         }
+
         novel.setDescription(orEmpty(imported.description()));
+
         if (imported.coverUrl() != null) {
             novel.setCoverImageUrl(imported.coverUrl());
         }
+
         novel.setStatus(imported.status());
         novel.setNsfw(imported.nsfw());
+
         if (novel.getSourceSlug() == null) {
             novel.setSourceSlug(imported.sourceSlug());
         }
@@ -162,16 +171,20 @@ public class CatalogImportService {
     private String freeSlug(NovelImportRequest imported) {
         String desired = imported.sourceSlug();
         String base = desired == null || desired.isBlank() ? FALLBACK_SLUG : desired;
+
         if (!novelRepository.existsBySlug(base)) {
             return base;
         }
 
         String sourced = base + SLUG_SEPARATOR + imported.source();
         String candidate = sourced;
+
         for (int number = FIRST_NUMBERED_SLUG; novelRepository.existsBySlug(candidate); number++) {
             candidate = sourced + SLUG_SEPARATOR + number;
         }
+
         log.info("Slug '{}' already taken, using '{}'.", base, candidate);
+
         return candidate;
     }
 

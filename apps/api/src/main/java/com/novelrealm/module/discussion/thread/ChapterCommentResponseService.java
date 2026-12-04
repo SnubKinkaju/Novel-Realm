@@ -54,6 +54,7 @@ class ChapterCommentResponseService {
         List<ChapterCommentEntity> messages = Stream.concat(
                 roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
         Feedback feedback = load(messages, readerId);
+
         return roots.stream()
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
                 .toList();
@@ -70,6 +71,7 @@ class ChapterCommentResponseService {
     private Feedback load(List<ChapterCommentEntity> messages, Long readerId) {
         List<Long> ids = messages.stream().map(ChapterCommentEntity::getId).toList();
         List<Long> authorIds = messages.stream().map(ChapterCommentEntity::getUserId).distinct().toList();
+
         return new Feedback(
                 readerId,
                 userDirectory.cardsByIds(authorIds),

@@ -67,6 +67,7 @@ class UserServiceTest {
 
     private static UserEntity withId(UserEntity user, Long id) {
         ReflectionTestUtils.setField(user, "id", id);
+
         return user;
     }
 }

@@ -152,6 +152,7 @@ class NotificationRepositoryTest {
     private Query nativeQuery(String sql, Map<String, Object> parameters) {
         Query query = entities.getEntityManager().createNativeQuery(sql);
         parameters.forEach(query::setParameter);
+
         return query;
     }
 }

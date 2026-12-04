@@ -127,6 +127,7 @@ class GifServiceTest {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
+
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(bytes);
         }

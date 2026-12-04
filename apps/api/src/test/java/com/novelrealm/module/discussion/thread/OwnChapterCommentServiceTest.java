@@ -105,6 +105,7 @@ class OwnChapterCommentServiceTest {
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", Instant.EPOCH);
         ReflectionTestUtils.setField(comment, "updatedAt", Instant.EPOCH);
+
         return comment;
     }
 }

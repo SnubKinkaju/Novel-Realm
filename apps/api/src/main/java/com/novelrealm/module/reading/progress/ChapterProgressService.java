@@ -39,6 +39,7 @@ public class ChapterProgressService {
     ChapterProgressResponse setRead(String email, Long chapterId, boolean read) {
         ChapterProgressEntity progress = findOrStart(userDirectory.requireIdByEmail(email), chapterId);
         progress.setRead(read);
+
         return ChapterProgressResponse.from(progressRepository.saveAndFlush(progress));
     }
 
@@ -47,9 +48,11 @@ public class ChapterProgressService {
     ChapterProgressResponse savePosition(String email, Long chapterId, int percent) {
         ChapterProgressEntity progress = findOrStart(userDirectory.requireIdByEmail(email), chapterId);
         progress.setScrollPosition(percent);
+
         if (percent >= SaveChapterPositionRequest.END_OF_CHAPTER) {
             progress.setRead(true);
         }
+
         return ChapterProgressResponse.from(progressRepository.saveAndFlush(progress));
     }
 
@@ -76,6 +79,7 @@ public class ChapterProgressService {
     @Transactional(readOnly = true)
     List<ChapterProgressResponse> getNovelProgress(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         return progressRepository.findInNovel(userId, novelId).stream()
                 .map(ChapterProgressResponse::from)
                 .toList();
@@ -137,6 +141,7 @@ public class ChapterProgressService {
         return progressRepository.findByUserIdAndChapterId(userId, chapterId)
                 .orElseGet(() -> {
                     chapterCatalog.requireChapter(chapterId);
+
                     return new ChapterProgressEntity(userId, chapterId);
                 });
     }

@@ -53,6 +53,7 @@ class ChapterDownloadService {
     void forEachListed(String slug, Consumer<SourceChapterEntryResponse> visitor) {
         int offset = 0;
         boolean more = true;
+
         for (int pages = 0; more && pages < MAX_CHAPTER_PAGES; pages++) {
             SourcePageResponse<SourceChapterEntryResponse> page = source.listChapters(slug, offset, CHAPTER_PAGE_SIZE);
             page.items().forEach(visitor);
@@ -65,6 +66,7 @@ class ChapterDownloadService {
     Outcome download(Long novelId, String slug, BigDecimal sourceNumber, int chapterNumber) {
         try {
             SourceChapterResponse chapter = source.fetchChapter(slug, sourceNumber);
+
             if (chapter.isEmptyOrLocked()) {
                 return Outcome.WITHHELD;
             }
@@ -75,6 +77,7 @@ class ChapterDownloadService {
             return stored ? Outcome.STORED : Outcome.WITHHELD;
         } catch (SourceUnavailableException ex) {
             log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());
+
             return Outcome.FAILED;
         }
     }
@@ -86,6 +89,7 @@ class ChapterDownloadService {
      */
     void pause() {
         long millis = properties.delayMs();
+
         if (millis <= 0) {
             return;
         }
@@ -94,6 +98,7 @@ class ChapterDownloadService {
             Thread.sleep(millis);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+
             throw new SourceUnavailableException("Ingestion interrupted during its pause", ex);
         }
     }

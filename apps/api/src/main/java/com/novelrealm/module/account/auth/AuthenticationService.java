@@ -44,6 +44,7 @@ class AuthenticationService {
         }
 
         String token = tokenService.issue(user.getEmail(), response);
+
         return new LoginResponse(UserResponse.own(user, adminAccessService.isAdmin(user.getEmail())), token);
     }
 }

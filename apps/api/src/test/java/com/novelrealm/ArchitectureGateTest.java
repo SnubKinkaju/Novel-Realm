@@ -99,6 +99,7 @@ class ArchitectureGateTest {
                 if (method.getModifiers().contains(JavaModifier.SYNTHETIC)) {
                     return;
                 }
+
                 Stream.concat(Stream.of(method.getReturnType()), method.getParameterTypes().stream())
                         .map(JavaType::getAllInvolvedRawTypes)
                         .flatMap(Set::stream)

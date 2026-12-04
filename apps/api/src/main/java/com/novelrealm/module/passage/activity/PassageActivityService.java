@@ -91,14 +91,17 @@ class PassageActivityService {
             List<CommentTallyProjection> tallies,
             Map<Integer, BlockActivity> activityByBlock) {
         long orphanedComments = 0;
+
         for (CommentTallyProjection tally : tallies) {
             int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
+
             if (blockIndex == ChapterAnchors.DEAD) {
                 orphanedComments += tally.getTotal();
             } else {
                 activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity()).addComments(tally.getTotal());
             }
         }
+
         return orphanedComments;
     }
 
@@ -109,6 +112,7 @@ class PassageActivityService {
             Map<Integer, BlockActivity> activityByBlock) {
         for (ReactionTallyProjection tally : tallies) {
             int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
+
             if (blockIndex != ChapterAnchors.DEAD) {
                 activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity())
                         .addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0);
@@ -148,6 +152,7 @@ class PassageActivityService {
             }
 
             countsByEmoji.merge(emoji, count, Long::sum);
+
             if (mine) {
                 myReactions.add(emoji);
             }

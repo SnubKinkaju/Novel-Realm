@@ -21,11 +21,13 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ValidationErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
         Map<String, String> errors = new HashMap<>();
+
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             errors.put(error.getField(), error.getDefaultMessage());
         }
 
         HttpStatus status = HttpStatus.BAD_REQUEST;
+
         return ResponseEntity.status(status).body(new ValidationErrorResponse(status.value(), VALIDATION_FAILED, errors));
     }
 

@@ -43,9 +43,11 @@ class NovelDiscoveryService {
 
     DiscoverResult discoverNew() {
         int maxToAdd = properties.discoveryCap();
+
         if (maxToAdd <= 0) {
             return new DiscoverResult(0, 0, 0);
         }
+
         log.info("Discovery: up to {} new title(s) to add.", maxToAdd);
 
         Discovery discovery = new Discovery(maxToAdd);
@@ -62,6 +64,7 @@ class NovelDiscoveryService {
             return Optional.of(source.listCatalog(NEWEST_FIRST, offset, properties.catalogPageSize()));
         } catch (SourceUnavailableException ex) {
             log.warn("Discovery: catalog out of reach (offset={}), run stopped ({}).", offset, ex.getMessage());
+
             return Optional.empty();
         }
     }
@@ -86,11 +89,14 @@ class NovelDiscoveryService {
         void browseCatalogue() {
             int offset = 0;
             boolean more = true;
+
             while (more && wantsMore()) {
                 Optional<SourcePageResponse<SourceNovelResponse>> page = catalogPage(offset);
+
                 if (page.isEmpty()) {
                     return;
                 }
+
                 browse(page.get());
                 more = page.get().hasMore();
                 offset += properties.catalogPageSize();
@@ -100,9 +106,11 @@ class NovelDiscoveryService {
         private void browse(SourcePageResponse<SourceNovelResponse> page) {
             for (SourceNovelResponse card : page.items()) {
                 scanned++;
+
                 if (!wantsMore()) {
                     return;
                 }
+
                 if (isWanted(card)) {
                     importSafely(card.slug());
                 }
@@ -111,6 +119,7 @@ class NovelDiscoveryService {
 
         private boolean isWanted(SourceNovelResponse card) {
             boolean skippedAsAdult = properties.skipNsfw() && card.nsfw();
+
             return !skippedAsAdult && !catalog.isImported(source.sourceKey(), card.sourceId());
         }
 

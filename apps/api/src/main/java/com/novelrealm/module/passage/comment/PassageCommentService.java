@@ -72,6 +72,7 @@ class PassageCommentService {
         if (annotation.getKind() == PassageAnnotationKind.COMMENT) {
             discussion.forget(withReplies(annotation));
         }
+
         annotationRepository.delete(annotation);
     }
 
@@ -102,6 +103,7 @@ class PassageCommentService {
         // A reply takes the anchor of its thread: it belongs to the same passage and comes back in the same query.
         Anchor anchor = thread.map(PassageAnnotationEntity::anchor).orElse(displayed);
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(authorId, anchor, thread.orElse(null), body);
+
         if (request.isSpoiler()) {
             comment.hideAsSpoiler();
         }
@@ -113,6 +115,7 @@ class PassageCommentService {
         if (body.isEmpty() && !withGif) {
             throw new InvalidPassageException("Le message ne peut pas être vide");
         }
+
         if (body.length() > PassageAnnotationEntity.MAX_BODY_LENGTH) {
             throw new InvalidPassageException(
                     "Le message ne peut pas dépasser " + PassageAnnotationEntity.MAX_BODY_LENGTH + " caractères");
@@ -121,6 +124,7 @@ class PassageCommentService {
 
     private void requireNotFlooding(Long authorId) {
         Instant since = Instant.now().minus(MIN_INTERVAL);
+
         if (annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
                 authorId, PassageAnnotationKind.COMMENT, since)) {
             throw new CommentRateLimitedException(MIN_INTERVAL.toSeconds());
@@ -131,9 +135,11 @@ class PassageCommentService {
     private List<Long> withReplies(PassageAnnotationEntity comment) {
         List<Long> ids = new ArrayList<>();
         ids.add(comment.getId());
+
         if (comment.isRoot()) {
             ids.addAll(annotationRepository.findReplyIds(comment.getId()));
         }
+
         return ids;
     }
 

@@ -40,14 +40,17 @@ class MailServiceTest {
         if (part.isMimeType("text/html")) {
             return (String) part.getContent();
         }
+
         if (part.getContent() instanceof Multipart multipart) {
             for (int index = 0; index < multipart.getCount(); index++) {
                 String html = html(multipart.getBodyPart(index));
+
                 if (!html.isEmpty()) {
                     return html;
                 }
             }
         }
+
         return "";
     }
 }

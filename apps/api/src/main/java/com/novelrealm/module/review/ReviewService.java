@@ -48,6 +48,7 @@ class ReviewService {
     @Transactional(readOnly = true)
     ReviewResponse getOwn(String email, Long novelId) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
+
         return ReviewResponse.from(requireReview(author.id(), novelId), author);
     }
 
@@ -82,11 +83,13 @@ class ReviewService {
                         ReviewRepository.RatingBucket::getCount));
 
         Map<Integer, Long> distribution = new LinkedHashMap<>();
+
         for (int rating = UpsertReviewRequest.HIGHEST_RATING; rating >= UpsertReviewRequest.LOWEST_RATING; rating--) {
             distribution.put(rating, counts.getOrDefault(rating, 0L));
         }
 
         ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(novelId);
+
         return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution);
     }
 
@@ -99,6 +102,7 @@ class ReviewService {
         if (body == null || body.isBlank()) {
             return null;
         }
+
         return body.strip();
     }
 }

@@ -25,6 +25,7 @@ public record SourceFreshnessProjection(Integer chapterCount, BigDecimal latestN
         if (first == null || second == null) {
             return first == second;
         }
+
         return first.compareTo(second) == 0;
     }
 }

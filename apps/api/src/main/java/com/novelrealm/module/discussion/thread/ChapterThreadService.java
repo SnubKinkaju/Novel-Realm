@@ -63,9 +63,11 @@ class ChapterThreadService {
 
         Map<Long, List<ChapterCommentEntity>> repliesByRoot = new HashMap<>();
         List<Long> rootIds = roots.stream().map(ChapterCommentEntity::getId).toList();
+
         for (ChapterCommentEntity reply : commentRepository.findRepliesOf(rootIds)) {
             repliesByRoot.computeIfAbsent(reply.getParent().getId(), rootId -> new ArrayList<>()).add(reply);
         }
+
         return repliesByRoot;
     }
 }

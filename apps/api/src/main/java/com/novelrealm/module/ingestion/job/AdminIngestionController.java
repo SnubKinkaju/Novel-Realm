@@ -35,12 +35,14 @@ class AdminIngestionController {
         adminAccess.require(authentication);
         IngestionJobResponse response = ingestionService.queueImport(slug);
         HttpStatus status = response.accepted() ? HttpStatus.ACCEPTED : HttpStatus.SERVICE_UNAVAILABLE;
+
         return ResponseEntity.status(status).body(response);
     }
 
     @GetMapping("/status")
     IngestionStatusResponse status(Authentication authentication) {
         adminAccess.require(authentication);
+
         return ingestionService.status();
     }
 
@@ -48,6 +50,7 @@ class AdminIngestionController {
     @PostMapping("/sync")
     ResponseEntity<IngestionJobResponse> triggerSync(Authentication authentication) {
         adminAccess.require(authentication);
+
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ingestionService.startFullSync());
     }
 }

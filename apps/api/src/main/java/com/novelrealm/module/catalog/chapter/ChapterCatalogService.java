@@ -129,6 +129,7 @@ public class ChapterCatalogService {
 
         try {
             chapterRepository.save(chapter);
+
             return true;
         } catch (DataIntegrityViolationException ex) {
             log.debug("Chapter {} of novel {} already stored by a concurrent run, skipped.", imported.chapterNumber(),
@@ -140,22 +141,26 @@ public class ChapterCatalogService {
     /** The blocks of a chapter, in order. */
     public static List<String> splitBlocks(String content) {
         List<String> blocks = new ArrayList<>();
+
         if (content == null) {
             return blocks;
         }
 
         for (String line : content.split(LINE_BREAK)) {
             String trimmed = line.strip();
+
             if (!trimmed.isEmpty()) {
                 blocks.add(trimmed);
             }
         }
+
         return blocks;
     }
 
     /** The hash of a block, blind to changes of spacing. */
     public static String hashBlock(String block) {
         String normalized = block == null ? "" : block.strip().replaceAll(SPACES, SINGLE_SPACE);
+
         try {
             byte[] digest = MessageDigest.getInstance(HASH_ALGORITHM)
                     .digest(normalized.getBytes(StandardCharsets.UTF_8));
@@ -176,9 +181,11 @@ public class ChapterCatalogService {
         }
 
         OptionalInt found = findNear(blocks, storedIndex, storedHash);
+
         if (found.isEmpty()) {
             found = IntStream.range(0, blocks.size()).filter(index -> matches(blocks, index, storedHash)).findFirst();
         }
+
         return found.isPresent() ? new BlockResolution(true, found.getAsInt()) : BlockResolution.dead();
     }
 
@@ -192,10 +199,12 @@ public class ChapterCatalogService {
             if (matches(blocks, storedIndex - radius, storedHash)) {
                 return OptionalInt.of(storedIndex - radius);
             }
+
             if (matches(blocks, storedIndex + radius, storedHash)) {
                 return OptionalInt.of(storedIndex + radius);
             }
         }
+
         return OptionalInt.empty();
     }
 

@@ -117,6 +117,7 @@ class NotificationListenerTest {
     private long insert(String sql, Map<String, Object> parameters) {
         var query = entities.getEntityManager().createNativeQuery(sql);
         parameters.forEach(query::setParameter);
+
         return ((Number) query.getSingleResult()).longValue();
     }
 }

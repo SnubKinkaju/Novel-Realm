@@ -64,10 +64,12 @@ class UserStatsService {
         LocalDate day = days.contains(today) ? today : today.minusDays(1);
 
         long streak = 0;
+
         while (days.contains(day)) {
             streak++;
             day = day.minusDays(1);
         }
+
         return streak;
     }
 
@@ -76,12 +78,14 @@ class UserStatsService {
         long longest = 0;
         long current = 0;
         LocalDate previous = null;
+
         for (LocalDate day : readingDays) {
             boolean continues = previous != null && previous.plusDays(1).equals(day);
             current = continues ? current + 1 : 1;
             longest = Math.max(longest, current);
             previous = day;
         }
+
         return longest;
     }
 }

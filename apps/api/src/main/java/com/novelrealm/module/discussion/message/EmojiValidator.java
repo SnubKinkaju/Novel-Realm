@@ -34,11 +34,13 @@ public final class EmojiValidator {
     public static Optional<String> sanitize(String raw) {
         String emoji = raw == null ? "" : raw.strip();
         int[] codePoints = emoji.codePoints().toArray();
+
         if (codePoints.length == 0 || codePoints.length > MAX_EMOJI_CODE_POINTS) {
             return Optional.empty();
         }
 
         boolean anyEmoji = false;
+
         for (int codePoint : codePoints) {
             if (isEmojiScalar(codePoint)) {
                 anyEmoji = true;
@@ -46,6 +48,7 @@ public final class EmojiValidator {
                 return Optional.empty();
             }
         }
+
         return anyEmoji ? Optional.of(emoji) : Optional.empty();
     }
 
@@ -53,6 +56,7 @@ public final class EmojiValidator {
     // bare digit must be.
     private static boolean isEmojiScalar(int codePoint) {
         int type = Character.getType(codePoint);
+
         return type == Character.OTHER_SYMBOL
                 || type == Character.MATH_SYMBOL
                 || within(codePoint, PICTOGRAPHS_FIRST, PICTOGRAPHS_LAST)

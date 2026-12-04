@@ -100,6 +100,7 @@ public class NovelCatalogService {
         if (words == null || words.isBlank()) {
             return null;
         }
+
         return LIKE_WILDCARD + words.strip().toLowerCase() + LIKE_WILDCARD;
     }
 

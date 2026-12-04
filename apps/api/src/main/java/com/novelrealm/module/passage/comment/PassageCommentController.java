@@ -77,6 +77,7 @@ class PassageCommentController {
     @DeleteMapping("/passages/annotations/{annotationId}")
     ResponseEntity<Void> delete(@PathVariable Long annotationId, Authentication authentication) {
         commentService.delete(authentication.getName(), annotationId);
+
         return ResponseEntity.noContent().build();
     }
 }

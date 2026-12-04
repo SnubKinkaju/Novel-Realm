@@ -59,6 +59,7 @@ public class FileStorageService {
         if (file == null || file.isEmpty()) {
             throw new InvalidUploadException(MISSING_FILE);
         }
+
         if (file.getSize() > maximumMegabytes * BYTES_PER_MEGABYTE) {
             throw new InvalidUploadException(TOO_LARGE.formatted(maximumMegabytes));
         }
@@ -69,6 +70,7 @@ public class FileStorageService {
 
         String fileName = FILE_NAME.formatted(ownerId, UUID.randomUUID(), extension);
         write(root.resolve(directory), fileName, bytes);
+
         return PUBLIC_PREFIX + directory + "/" + fileName;
     }
 
@@ -80,7 +82,9 @@ public class FileStorageService {
         if (publicUrl == null || !publicUrl.startsWith(PUBLIC_PREFIX)) {
             return;
         }
+
         Path target = root.resolve(publicUrl.substring(PUBLIC_PREFIX.length())).normalize();
+
         if (!target.startsWith(root)) {
             return;
         }
@@ -127,6 +131,7 @@ public class FileStorageService {
 
         boolean matches(byte[] bytes) {
             int end = offset + expected.length;
+
             return bytes.length >= end && Arrays.equals(bytes, offset, end, expected, 0, expected.length);
         }
     }

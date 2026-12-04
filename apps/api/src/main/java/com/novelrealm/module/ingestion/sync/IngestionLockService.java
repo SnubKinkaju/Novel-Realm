@@ -43,17 +43,20 @@ class IngestionLockService {
         try (Connection connection = dataSource.getConnection()) {
             if (!tryLock(connection)) {
                 log.info("Ingestion already running elsewhere (lock {} held): run skipped.", INGESTION_SYNC_KEY);
+
                 return false;
             }
 
             try {
                 action.run();
+
                 return true;
             } finally {
                 unlock(connection);
             }
         } catch (SQLException ex) {
             log.error("Ingestion lock out of reach ({}): run skipped.", ex.getMessage(), ex);
+
             return false;
         }
     }
@@ -61,6 +64,7 @@ class IngestionLockService {
     private static boolean tryLock(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(TRY_LOCK)) {
             statement.setLong(1, INGESTION_SYNC_KEY);
+
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() && result.getBoolean(1);
             }

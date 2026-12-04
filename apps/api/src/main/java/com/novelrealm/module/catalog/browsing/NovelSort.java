@@ -17,6 +17,7 @@ enum NovelSort {
         }
 
         String requested = value.toLowerCase(Locale.ROOT);
+
         return Arrays.stream(values())
                 .filter(sort -> sort.name().toLowerCase(Locale.ROOT).equals(requested))
                 .findFirst()

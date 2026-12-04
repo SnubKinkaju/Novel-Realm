@@ -64,6 +64,7 @@ class GifService {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         factory.setReadTimeout(READ_TIMEOUT);
+
         return factory;
     }
 
@@ -88,17 +89,20 @@ class GifService {
 
         JsonNode data = requestData(request);
         List<GifResponse> results = new ArrayList<>();
+
         for (JsonNode item : data.path("data")) {
             gifOf(item).ifPresent(results::add);
         }
 
         // KLIPY pages by number; the client keeps the opaque cursor it had, the next number as a string.
         String next = data.path("has_next").asBoolean(false) ? String.valueOf(request.page() + 1) : END_OF_RESULTS;
+
         return new GifPageResponse(results, next);
     }
 
     private JsonNode requestData(KlipyRequest request) {
         JsonNode root;
+
         try {
             root = restClient.get()
                     .uri(builder -> request.toUri(builder, apiKey))
@@ -111,6 +115,7 @@ class GifService {
         if (root == null || !root.path("result").asBoolean(false)) {
             throw new GifUnavailableException(PROVIDER_FAILED);
         }
+
         return root.path("data");
     }
 
@@ -124,6 +129,7 @@ class GifService {
         JsonNode small = item.path("file").path("sm");
         JsonNode animated = small.path("gif");
         String url = animated.path("url").asString("");
+
         if (url.isEmpty()) {
             return Optional.empty();
         }
@@ -141,6 +147,7 @@ class GifService {
         if (cursor == null || cursor.isBlank()) {
             return FIRST_PAGE;
         }
+
         try {
             return Math.max(FIRST_PAGE, Integer.parseInt(cursor.strip()));
         } catch (NumberFormatException notAPage) {
@@ -161,6 +168,7 @@ class GifService {
             if (query != null && !query.isBlank()) {
                 builder.queryParam("q", query.strip());
             }
+
             return builder.build(apiKey);
         }
     }

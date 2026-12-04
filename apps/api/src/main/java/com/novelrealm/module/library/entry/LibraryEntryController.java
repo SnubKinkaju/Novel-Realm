@@ -50,6 +50,7 @@ class LibraryEntryController {
     @DeleteMapping("/{novelId}")
     ResponseEntity<Void> remove(@PathVariable Long novelId, Authentication authentication) {
         libraryEntryService.remove(authentication.getName(), novelId);
+
         return ResponseEntity.noContent().build();
     }
 }

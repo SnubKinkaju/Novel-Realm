@@ -95,6 +95,7 @@ public class PassageAnnotationEntity {
         annotation.startOffset = quotation.startOffset();
         annotation.endOffset = quotation.endOffset();
         annotation.quotedText = quotation.text();
+
         return annotation;
     }
 
@@ -105,6 +106,7 @@ public class PassageAnnotationEntity {
         annotation.parent = parent;
         annotation.body = body;
         annotation.isPrivate = false;
+
         return annotation;
     }
 
@@ -113,6 +115,7 @@ public class PassageAnnotationEntity {
         PassageAnnotationEntity annotation = anchored(PassageAnnotationKind.REACTION, userId, anchor);
         annotation.emoji = emoji;
         annotation.isPrivate = false;
+
         return annotation;
     }
 
@@ -123,6 +126,7 @@ public class PassageAnnotationEntity {
         annotation.chapterId = anchor.chapterId();
         annotation.blockIndex = anchor.blockIndex();
         annotation.textHash = anchor.textHash();
+
         return annotation;
     }
 

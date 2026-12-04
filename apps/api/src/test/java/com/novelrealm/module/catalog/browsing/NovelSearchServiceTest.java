@@ -76,12 +76,14 @@ class NovelSearchServiceTest {
     private Pageable pageOf(NovelSearchRequest request) {
         service.search(request);
         Pageable searched = searchedPage();
+
         return PageRequest.of(searched.getPageNumber(), searched.getPageSize());
     }
 
     private Pageable searchedPage() {
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(catalog, atLeastOnce()).search(any(), any(), any(), pageable.capture());
+
         return pageable.getValue();
     }
 

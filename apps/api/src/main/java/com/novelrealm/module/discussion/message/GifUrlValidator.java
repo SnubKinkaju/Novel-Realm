@@ -28,9 +28,11 @@ public final class GifUrlValidator {
 
         String url = raw.strip();
         URI uri = parse(url);
+
         if (!SCHEME.equals(uri.getScheme()) || !isProviderHost(uri.getHost())) {
             throw new InvalidCommentException("Seuls les GIF du sélecteur sont acceptés");
         }
+
         return Optional.of(url);
     }
 

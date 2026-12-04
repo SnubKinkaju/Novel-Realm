@@ -14,6 +14,7 @@ enum HistorySort {
         if (parameter == null) {
             return DATE;
         }
+
         return NOVEL.name().equals(parameter.toUpperCase(Locale.ROOT)) ? NOVEL : DATE;
     }
 }

@@ -82,6 +82,7 @@ class PassageCommentDiscussionServiceTest {
     private static PassageAnnotationEntity comment(long id, long userId, PassageAnnotationEntity parent) {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(userId, ANCHOR, parent, "Hi");
         ReflectionTestUtils.setField(comment, "id", id);
+
         return comment;
     }
 }

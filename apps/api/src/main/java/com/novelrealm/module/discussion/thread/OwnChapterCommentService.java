@@ -48,6 +48,7 @@ class OwnChapterCommentService {
         comment.setBody(body.strip());
 
         List<ChapterCommentEntity> replies = liveRepliesOf(comment);
+
         return responses.threads(List.of(comment), Map.of(comment.getId(), replies), authorId).getFirst();
     }
 
@@ -69,6 +70,7 @@ class OwnChapterCommentService {
         if (!comment.getUserId().equals(authorId)) {
             throw new CommentNotOwnedException();
         }
+
         return comment;
     }
 

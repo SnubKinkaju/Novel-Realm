@@ -35,6 +35,7 @@ class JwtServiceTest {
     private static JwtService jwtService(String secret) {
         JwtProperties properties = new JwtProperties(secret, LIFETIME_SECONDS, "access_token", true, "None");
         JwtConfig config = new JwtConfig(properties);
+
         return new JwtService(config.jwtEncoder(), config.jwtDecoder(), properties);
     }
 }

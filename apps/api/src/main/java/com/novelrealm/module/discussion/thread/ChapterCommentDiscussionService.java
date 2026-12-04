@@ -51,9 +51,11 @@ class ChapterCommentDiscussionService {
         List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
 
         Long threadAuthorId = liveThreadAuthorOf(saved);
+
         if (threadAuthorId != null) {
             events.publishEvent(new ReplyPostedEvent(threadAuthorId, message));
         }
+
         kept.stream()
                 .map(MentionResponse::userId)
                 .filter(userId -> !userId.equals(threadAuthorId))
@@ -71,6 +73,7 @@ class ChapterCommentDiscussionService {
     /** The author of the thread a reply joins, unless the root is a tombstone that left the conversation. */
     private static Long liveThreadAuthorOf(ChapterCommentEntity comment) {
         ChapterCommentEntity root = comment.getParent();
+
         return root == null || root.isDeleted() ? null : root.getUserId();
     }
 }

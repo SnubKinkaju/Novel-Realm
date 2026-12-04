@@ -63,9 +63,11 @@ class MyCommentResponseService {
 
     private static String excerptOf(String block) {
         String cleaned = Objects.requireNonNullElse(block, "").strip();
+
         if (cleaned.length() <= EXCERPT_LENGTH) {
             return cleaned;
         }
+
         return cleaned.substring(0, EXCERPT_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
     }
 
@@ -74,6 +76,7 @@ class MyCommentResponseService {
 
         boolean contain(Long chapterId) {
             ChapterResponse chapter = chapters.get(chapterId);
+
             return chapter != null && novels.containsKey(chapter.novelId());
         }
 
@@ -107,6 +110,7 @@ class MyCommentResponseService {
         /** Where the passage stands in the current text, or null for a chapter comment or a passage gone. */
         private Integer resolvedBlockIndex(AuthoredCommentProjection comment) {
             List<String> chapterBlocks = blocks.get(comment.chapterId());
+
             if (!comment.onPassage() || chapterBlocks == null) {
                 return null;
             }

@@ -59,6 +59,7 @@ class NovelImportService {
     ImportResult importNovel(String slug) {
         log.info("Import of '{}': fetching its detail.", slug);
         progress.start(slug);
+
         try {
             return importTracked(slug);
         } finally {
@@ -105,11 +106,14 @@ class NovelImportService {
 
         void take(SourceChapterEntryResponse chapter) {
             OptionalInt number = chapter.chapterNumber();
+
             if (number.isEmpty()) {
                 skippedDecimal++;
                 progress.progress(0, 1);
+
                 return;
             }
+
             if (storedNumbers.contains(number.getAsInt())) {
                 return;
             }

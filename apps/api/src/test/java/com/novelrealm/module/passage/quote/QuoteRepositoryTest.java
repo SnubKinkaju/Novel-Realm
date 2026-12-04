@@ -114,6 +114,7 @@ class QuoteRepositoryTest {
                 .setParameter("id", quote.getId())
                 .executeUpdate();
         entities.clear();
+
         return quote.getId();
     }
 

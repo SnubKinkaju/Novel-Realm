@@ -105,6 +105,7 @@ class CatalogImportServiceTest {
             assertThat(novel.slug()).isEqualTo("saga");
             assertThat(novel.freshness().sameAs(FRESHNESS)).isTrue();
         });
+
         assertThat(stored(novelId).getLastSyncedAt()).isNotNull();
     }
 
@@ -160,6 +161,7 @@ class CatalogImportServiceTest {
     private NovelEntity stored(Long novelId) {
         entities.flush();
         entities.clear();
+
         return entities.getEntityManager()
                 .createQuery("select n from NovelEntity n left join fetch n.genres where n.id = :id", NovelEntity.class)
                 .setParameter("id", novelId)

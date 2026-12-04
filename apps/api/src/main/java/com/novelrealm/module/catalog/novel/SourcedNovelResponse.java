@@ -10,6 +10,7 @@ public record SourcedNovelResponse(Long id, String slug, SourceFreshnessProjecti
 
     static SourcedNovelResponse from(NovelEntity novel) {
         String slug = novel.getSourceSlug() != null ? novel.getSourceSlug() : novel.getSlug();
+
         return new SourcedNovelResponse(novel.getId(), slug, novel.getFreshness());
     }
 }

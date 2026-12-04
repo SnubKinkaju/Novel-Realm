@@ -49,6 +49,7 @@ class ChapterCommentController {
     ResponseEntity<PageResponse<ChapterCommentResponse>> list(
             @PathVariable Long chapterId, @ModelAttribute ThreadPageRequest request, Authentication authentication) {
         String email = authentication == null ? null : authentication.getName();
+
         return ResponseEntity.ok(PageResponse.from(threadService.listThreads(email, chapterId, request)));
     }
 
@@ -82,6 +83,7 @@ class ChapterCommentController {
     @DeleteMapping("/comments/{commentId}")
     ResponseEntity<Void> delete(@PathVariable Long commentId, Authentication authentication) {
         ownCommentService.delete(authentication.getName(), commentId);
+
         return ResponseEntity.noContent().build();
     }
 }

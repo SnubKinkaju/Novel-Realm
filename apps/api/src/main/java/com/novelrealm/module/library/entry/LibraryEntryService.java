@@ -48,12 +48,14 @@ public class LibraryEntryService {
     LibraryEntryResponse add(String email, AddLibraryEntryRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
         NovelResponse novel = novelCatalog.requireNovel(request.novelId());
+
         if (libraryEntryRepository.existsByUserIdAndNovelId(userId, novel.id())) {
             throw new LibraryEntryAlreadyExistsException(novel.id());
         }
 
         ReadingStatus status = Objects.requireNonNullElse(request.status(), ReadingStatus.PLAN_TO_READ);
         LibraryEntryEntity entry = libraryEntryRepository.save(new LibraryEntryEntity(userId, novel.id(), status));
+
         return toResponse(entry, novel);
     }
 
@@ -61,6 +63,7 @@ public class LibraryEntryService {
     LibraryEntryResponse updateStatus(String email, Long novelId, ReadingStatus status) {
         LibraryEntryEntity entry = requireOwnedEntry(userDirectory.requireIdByEmail(email), novelId);
         entry.setStatus(status);
+
         return toResponse(entry, novelCatalog.requireNovel(novelId));
     }
 

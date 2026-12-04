@@ -29,6 +29,7 @@ public class AdminAccessService {
         if (email == null || email.isBlank()) {
             return false;
         }
+
         return adminEmails.contains(normalize(email));
     }
 
@@ -43,6 +44,7 @@ public class AdminAccessService {
         if (adminEmails == null || adminEmails.isBlank()) {
             return Set.of();
         }
+
         return Arrays.stream(adminEmails.split(SEPARATOR))
                 .filter(email -> !email.isBlank())
                 .map(AdminAccessService::normalize)

@@ -30,6 +30,7 @@ public class MailService {
     /** @throws org.springframework.mail.MailException when the message cannot be built or sent */
     public void sendHtml(String toAddress, String subject, String html) {
         MimeMessage message = mailSender.createMimeMessage();
+
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, MULTIPART, StandardCharsets.UTF_8.name());
             helper.setFrom(fromAddress);

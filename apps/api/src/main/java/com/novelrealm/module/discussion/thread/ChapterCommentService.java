@@ -56,6 +56,7 @@ class ChapterCommentService {
         ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, request));
 
         List<MentionResponse> mentions = discussion.announce(saved, request.mentionedUserIds());
+
         return ChapterCommentResponseService.posted(saved, author, mentions);
     }
 
@@ -63,6 +64,7 @@ class ChapterCommentService {
         String body = Objects.requireNonNullElse(request.body(), "").strip();
         Optional<String> gifUrl = GifUrlValidator.requireProviderUrl(request.gifUrl());
         Optional<String> gifPreviewUrl = GifUrlValidator.requireProviderUrl(request.gifPreviewUrl());
+
         if (body.isEmpty() && gifUrl.isEmpty()) {
             throw new InvalidCommentException("Le message ne peut pas être vide");
         }

@@ -55,6 +55,7 @@ class CategoryController {
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
         categoryService.delete(authentication.getName(), id);
+
         return ResponseEntity.noContent().build();
     }
 
@@ -70,6 +71,7 @@ class CategoryController {
     ResponseEntity<Void> removeNovel(
             @PathVariable Long id, @PathVariable Long novelId, Authentication authentication) {
         categoryService.removeNovel(authentication.getName(), id, novelId);
+
         return ResponseEntity.noContent().build();
     }
 }

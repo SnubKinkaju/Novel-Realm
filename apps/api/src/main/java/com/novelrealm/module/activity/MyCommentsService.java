@@ -57,6 +57,7 @@ class MyCommentsService {
 
         long total = chapterComments.count(userId) + passageComments.count(userId);
         int totalPages = (int) Math.ceil((double) total / safeSize);
+
         return new PageResponse<>(responses.describe(slice), safePage, safeSize, total, totalPages);
     }
 }

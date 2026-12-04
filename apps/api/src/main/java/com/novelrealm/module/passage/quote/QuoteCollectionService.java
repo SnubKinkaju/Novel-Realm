@@ -65,6 +65,7 @@ class QuoteCollectionService {
                 chapters.values().stream().map(ChapterResponse::novelId).distinct().toList());
         return quotes.map(quote -> {
             ChapterResponse chapter = chapters.get(quote.getChapterId());
+
             return QuoteResponse.from(quote, chapter, novels.get(chapter.novelId()));
         });
     }
@@ -81,6 +82,7 @@ class QuoteCollectionService {
                 count -> chapters.get(count.getChapterId()).novelId(),
                 Collectors.summingLong(ChapterQuoteCountProjection::getCount)));
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(countsByNovel.keySet());
+
         return countsByNovel.entrySet().stream()
                 .map(count -> new NovelQuoteCountResponse(
                         count.getKey(), novels.get(count.getKey()).title(), count.getValue()))
@@ -92,6 +94,7 @@ class QuoteCollectionService {
     private Page<PassageAnnotationEntity> findQuotes(Long userId, QuoteListRequest request, Pageable pageable) {
         String pattern = likePattern(request.search());
         Instant since = since(request.days());
+
         if (request.novelId() == null) {
             return quoteRepository.findQuotes(new QuoteSearch(userId, List.of(), pattern, since), pageable);
         }
@@ -102,12 +105,14 @@ class QuoteCollectionService {
         if (chapterIds.isEmpty()) {
             return Page.empty(pageable);
         }
+
         return quoteRepository.findQuotesInChapters(new QuoteSearch(userId, chapterIds, pattern, since), pageable);
     }
 
     /** The order asked for, the id breaking ties: quotes of the same second would otherwise move between pages. */
     private static Sort order(QuoteListRequest request) {
         Sort.Direction direction = request.oldestFirst() ? Sort.Direction.ASC : Sort.Direction.DESC;
+
         return Sort.by(direction, "createdAt", "id");
     }
 
@@ -125,9 +130,11 @@ class QuoteCollectionService {
         }
 
         String escaped = search.strip().toLowerCase(Locale.ROOT).replace(LIKE_ESCAPE, LIKE_ESCAPE + LIKE_ESCAPE);
+
         for (String wildcard : LIKE_WILDCARDS) {
             escaped = escaped.replace(wildcard, LIKE_ESCAPE + wildcard);
         }
+
         return EVERY_TEXT + escaped + EVERY_TEXT;
     }
 }

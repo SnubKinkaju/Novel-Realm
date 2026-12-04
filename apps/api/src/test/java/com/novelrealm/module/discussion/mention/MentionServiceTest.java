@@ -48,6 +48,7 @@ class MentionServiceTest {
     void answerFromTheDirectory() {
         when(userDirectory.cardsByIds(anyCollection())).thenAnswer(invocation -> {
             Collection<?> ids = invocation.getArgument(0);
+
             return directory.entrySet().stream()
                     .filter(entry -> ids.contains(entry.getKey()))
                     .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -125,6 +126,7 @@ class MentionServiceTest {
                 .setParameter("email", pseudo + "@example.com")
                 .getSingleResult()).longValue();
         directory.put(id, new UserCardProjection(id, pseudo, null));
+
         return id;
     }
 }

@@ -41,6 +41,7 @@ public class CategoryService {
                 .distinct()
                 .toList();
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(novelIds);
+
         return categories.stream()
                 .map(category -> toDetail(category, novels))
                 .toList();
@@ -54,9 +55,11 @@ public class CategoryService {
     @Transactional
     CategoryDetailResponse create(String email, String name) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         if (categoryRepository.existsByUserIdAndName(userId, name)) {
             throw new CategoryNameAlreadyUsedException(name);
         }
+
         return toDetail(categoryRepository.save(new CategoryEntity(userId, name)));
     }
 
@@ -65,11 +68,13 @@ public class CategoryService {
     CategoryDetailResponse rename(String email, Long categoryId, String name) {
         CategoryEntity category = requireOwnedCategory(email, categoryId);
         boolean nameChanges = !category.getName().equals(name);
+
         if (nameChanges && categoryRepository.existsByUserIdAndName(category.getUserId(), name)) {
             throw new CategoryNameAlreadyUsedException(name);
         }
 
         category.setName(name);
+
         return toDetail(category);
     }
 
@@ -84,6 +89,7 @@ public class CategoryService {
         CategoryEntity category = requireOwnedCategory(email, categoryId);
         novelCatalog.requireNovel(novelId);
         category.addNovel(novelId);
+
         return toDetail(category);
     }
 
@@ -104,6 +110,7 @@ public class CategoryService {
 
     private CategoryEntity requireOwnedCategory(String email, Long categoryId) {
         Long userId = userDirectory.requireIdByEmail(email);
+
         return categoryRepository.findByIdAndUserId(categoryId, userId)
                 .orElseThrow(() -> new CategoryNotFoundException(categoryId));
     }

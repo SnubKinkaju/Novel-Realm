@@ -62,6 +62,7 @@ class PassageThreadServiceTest {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(
                 8L, new Anchor(CHAPTER_ID, blockIndex, SEPARATOR), null, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
+
         return comment;
     }
 }

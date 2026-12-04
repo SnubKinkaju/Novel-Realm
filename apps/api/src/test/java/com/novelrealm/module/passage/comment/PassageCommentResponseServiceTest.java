@@ -61,6 +61,7 @@ class PassageCommentResponseServiceTest {
             assertThat(thread.myVote()).isEqualTo(1);
             assertThat(thread.replies()).extracting(PassageCommentResponse::id).containsExactly(11L, 12L);
         });
+
         PassageCommentResponse firstReply = threads.getFirst().replies().getFirst();
         assertThat(firstReply.pseudo()).isEqualTo("writer");
         assertThat(firstReply.mine()).isFalse();
@@ -100,6 +101,7 @@ class PassageCommentResponseServiceTest {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(userId, ANCHOR, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", Instant.ofEpochSecond(id));
+
         return comment;
     }
 }

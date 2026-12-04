@@ -86,6 +86,7 @@ class ChapterThreadServiceTest {
             assertThat(root.mine()).isFalse();
             assertThat(root.edited()).isFalse();
         });
+
         verify(userDirectory, never()).requireIdByEmail(any());
     }
 
@@ -98,6 +99,7 @@ class ChapterThreadServiceTest {
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", WRITTEN_AT);
         ReflectionTestUtils.setField(comment, "updatedAt", WRITTEN_AT);
+
         return comment;
     }
 }

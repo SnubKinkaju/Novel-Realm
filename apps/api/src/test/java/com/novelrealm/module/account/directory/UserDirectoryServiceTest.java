@@ -60,6 +60,7 @@ class UserDirectoryServiceTest {
         UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase() + "@example.com", "hash", AuthProviderType.LOCAL);
         ReflectionTestUtils.setField(user, "id", id);
         user.setAvatarUrl(AVATAR);
+
         return user;
     }
 }

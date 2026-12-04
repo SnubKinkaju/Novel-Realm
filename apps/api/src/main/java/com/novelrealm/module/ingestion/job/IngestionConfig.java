@@ -38,6 +38,7 @@ class IngestionConfig {
         executor.setThreadNamePrefix(THREAD_PREFIX);
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
+
         return executor;
     }
 }

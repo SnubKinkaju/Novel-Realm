@@ -59,6 +59,7 @@ class QuoteController {
     @DeleteMapping("/quotes/{quoteId}")
     ResponseEntity<Void> delete(@PathVariable Long quoteId, Authentication authentication) {
         quoteService.delete(authentication.getName(), quoteId);
+
         return ResponseEntity.noContent().build();
     }
 }

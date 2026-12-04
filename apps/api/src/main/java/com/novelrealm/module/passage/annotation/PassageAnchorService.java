@@ -25,6 +25,7 @@ public class PassageAnchorService {
     /** @throws com.novelrealm.module.catalog.chapter.ChapterNotFoundException when the chapter does not exist */
     public ChapterAnchors anchorsOf(Long chapterId) {
         String content = chapterCatalog.requireContent(chapterId);
+
         return new ChapterAnchors(chapterId, ChapterCatalogService.splitBlocks(content));
     }
 
@@ -53,6 +54,7 @@ public class PassageAnchorService {
             if (blockIndex < 0 || blockIndex >= blocks.size()) {
                 throw new InvalidPassageException("Ce passage n'existe pas dans ce chapitre");
             }
+
             return new Anchor(chapterId, blockIndex, ChapterCatalogService.hashBlock(blocks.get(blockIndex)));
         }
 

@@ -45,6 +45,7 @@ class MyCommentResponseServiceTest {
             assertThat(response.blockIndex()).isNull();
             assertThat(response.passageExcerpt()).isNull();
         });
+
         verify(chapterCatalog, never()).contentsByIds(anyCollection());
     }
 

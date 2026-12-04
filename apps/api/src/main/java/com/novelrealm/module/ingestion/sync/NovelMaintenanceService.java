@@ -75,15 +75,18 @@ class NovelMaintenanceService {
 
     private void maintain(SourcedNovelResponse stored, Tally tally) {
         SourceNovelResponse current = source.fetchNovel(stored.slug());
+
         if (stored.freshness().sameAs(current.freshness())) {
             catalog.markChecked(stored.id());
             tally.unchanged++;
+
             return;
         }
 
         int added = pullNewChapters(stored);
         tally.importedChapters += added;
         catalog.refresh(stored.id(), current.toImport(source.sourceKey()));
+
         if (added > 0) {
             tally.updated++;
         }
@@ -97,6 +100,7 @@ class NovelMaintenanceService {
                 imported.incrementAndGet();
             }
         });
+
         return imported.get();
     }
 
@@ -107,6 +111,7 @@ class NovelMaintenanceService {
      */
     private boolean pullIfNew(SourcedNovelResponse stored, SourceChapterEntryResponse chapter, int highest) {
         OptionalInt number = chapter.chapterNumber();
+
         if (number.isEmpty() || number.getAsInt() <= highest
                 || catalog.hasChapter(stored.id(), number.getAsInt())) {
             return false;
@@ -114,6 +119,7 @@ class NovelMaintenanceService {
 
         Outcome outcome = chapters.download(stored.id(), stored.slug(), chapter.number(), number.getAsInt());
         chapters.pause();
+
         return outcome == Outcome.STORED;
     }
 

@@ -57,6 +57,7 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         boolean anonymous = SecurityContextHolder.getContext().getAuthentication() == null;
+
         if (anonymous) {
             resolveToken(request).ifPresent(token -> authenticate(token, request, response));
         }
@@ -84,11 +85,13 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void slideExpiry(Jwt jwt, HttpServletResponse response) {
         Instant issuedAt = jwt.getIssuedAt();
         Instant expiresAt = jwt.getExpiresAt();
+
         if (issuedAt == null || expiresAt == null) {
             return;
         }
 
         Instant halfLife = issuedAt.plus(Duration.between(issuedAt, expiresAt).dividedBy(HALVES));
+
         if (Instant.now().isAfter(halfLife)) {
             tokenService.refresh(jwt.getSubject(), response);
         }
@@ -96,13 +99,17 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private Optional<String> resolveToken(HttpServletRequest request) {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             return Optional.of(header.substring(BEARER_PREFIX.length()));
         }
+
         Cookie[] cookies = request.getCookies();
+
         if (cookies == null) {
             return Optional.empty();
         }
+
         return Arrays.stream(cookies)
                 .filter(cookie -> cookieName.equals(cookie.getName()))
                 .map(Cookie::getValue)

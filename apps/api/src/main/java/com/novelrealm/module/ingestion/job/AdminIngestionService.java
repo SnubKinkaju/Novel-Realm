@@ -34,18 +34,22 @@ class AdminIngestionService {
      */
     IngestionJobResponse queueImport(String slug) {
         progress.enqueue(slug);
+
         try {
             job.launchImport(slug);
         } catch (TaskRejectedException ex) {
             progress.dequeue(slug);
+
             return new IngestionJobResponse(false, source.sourceKey(), slug, QUEUE_FULL);
         }
+
         return new IngestionJobResponse(true, source.sourceKey(), slug,
                 "Import de « " + slug + " » ajouté à la file. Suis la progression ci-dessous.");
     }
 
     IngestionJobResponse startFullSync() {
         job.launchFullSync();
+
         return new IngestionJobResponse(true, source.sourceKey(), FULL_SYNC_TARGET, FULL_SYNC_STARTED);
     }
 

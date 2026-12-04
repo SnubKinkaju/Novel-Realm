@@ -16,9 +16,11 @@ class LibraryEntryId implements Serializable {
         if (this == other) {
             return true;
         }
+
         if (!(other instanceof LibraryEntryId that)) {
             return false;
         }
+
         return Objects.equals(userId, that.userId) && Objects.equals(novelId, that.novelId);
     }
 

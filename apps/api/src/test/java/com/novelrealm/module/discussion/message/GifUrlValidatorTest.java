@@ -38,6 +38,7 @@ class GifUrlValidatorTest {
         "https://klipy.com.evil.example/sm.gif",
         "/relative/sm.gif"
     })
+
     void refusesAUrlFromElsewhere(String url) {
         assertThatThrownBy(() -> GifUrlValidator.requireProviderUrl(url))
                 .isInstanceOf(InvalidCommentException.class)

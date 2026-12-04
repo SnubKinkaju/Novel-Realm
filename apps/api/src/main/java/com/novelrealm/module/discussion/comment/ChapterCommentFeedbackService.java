@@ -34,6 +34,7 @@ class ChapterCommentFeedbackService {
     @Transactional
     CommentReactionsResponse react(String email, Long commentId, String emoji) {
         requireLiveComment(commentId);
+
         return reactions.toggle(SourceKind.CHAPTER_COMMENT, commentId, userDirectory.requireIdByEmail(email), emoji);
     }
 
@@ -41,6 +42,7 @@ class ChapterCommentFeedbackService {
     @Transactional
     CommentVotesResponse vote(String email, Long commentId, int value) {
         requireLiveComment(commentId);
+
         return votes.vote(SourceKind.CHAPTER_COMMENT, commentId, userDirectory.requireIdByEmail(email), value);
     }
 

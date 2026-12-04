@@ -42,6 +42,7 @@ public class MentionService {
     @Transactional
     public List<MentionResponse> attach(MessagePostedEvent message, List<Long> mentionedUserIds) {
         List<Long> candidates = candidatesOf(mentionedUserIds, message.authorId());
+
         if (candidates.isEmpty()) {
             return List.of();
         }
@@ -73,6 +74,7 @@ public class MentionService {
                 .map(CommentMentionEntity::getMentionedUserId)
                 .collect(Collectors.toSet());
         Map<Long, UserCardProjection> cards = userIds.isEmpty() ? Map.of() : userDirectory.cardsByIds(userIds);
+
         return mentions.stream()
                 .filter(mention -> cards.containsKey(mention.getMentionedUserId()))
                 .collect(Collectors.groupingBy(
@@ -107,6 +109,7 @@ public class MentionService {
             throw new InvalidMentionException(
                     "Un message ne peut pas mentionner plus de " + MAX_MENTIONS + " personnes");
         }
+
         return candidates;
     }
 

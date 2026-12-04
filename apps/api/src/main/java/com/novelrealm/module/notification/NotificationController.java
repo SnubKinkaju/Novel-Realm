@@ -42,12 +42,14 @@ class NotificationController {
     @PostMapping("/{id}/read")
     ResponseEntity<Void> markRead(@PathVariable Long id, Authentication authentication) {
         notificationService.markRead(authentication.getName(), id);
+
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/read-all")
     ResponseEntity<Void> markAllRead(Authentication authentication) {
         notificationService.markAllRead(authentication.getName());
+
         return ResponseEntity.noContent().build();
     }
 }

@@ -60,13 +60,16 @@ class ProfileService {
         if (request.pseudo() != null) {
             user.setPseudo(validPseudo(request.pseudo()));
         }
+
         if (request.bio() != null) {
             String bio = request.bio().strip();
             user.setBio(bio.isEmpty() ? null : bio);
         }
+
         if (request.preferences() != null) {
             user.setPreferences(storedPreferences(request.preferences()));
         }
+
         return ownResponse(user);
     }
 
@@ -77,12 +80,15 @@ class ProfileService {
     @Transactional
     void changePassword(String email, ChangePasswordRequest request) {
         UserEntity user = ownUser(email);
+
         if (user.getProvider() == AuthProviderType.GOOGLE || user.getPassword() == null) {
             throw new PasswordChangeNotAllowedException();
         }
+
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new InvalidCredentialsException();
         }
+
         user.setPassword(passwordEncoder.encode(request.newPassword()));
     }
 
@@ -92,6 +98,7 @@ class ProfileService {
         String previous = kind.urlOf(user);
         kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
         fileStorageService.deleteIfLocal(previous);
+
         return ownResponse(user);
     }
 
@@ -100,6 +107,7 @@ class ProfileService {
         UserEntity user = ownUser(email);
         fileStorageService.deleteIfLocal(kind.urlOf(user));
         kind.setUrl(user, null);
+
         return ownResponse(user);
     }
 
@@ -132,9 +140,11 @@ class ProfileService {
 
     private static String validPseudo(String pseudo) {
         String cleaned = pseudo.strip();
+
         if (cleaned.length() < PSEUDO_MIN_LENGTH || cleaned.length() > PSEUDO_MAX_LENGTH) {
             throw new InvalidProfileFieldException(PSEUDO_OUT_OF_BOUNDS);
         }
+
         return cleaned;
     }
 
@@ -143,10 +153,13 @@ class ProfileService {
         if (preferences.isNull()) {
             return null;
         }
+
         String serialized = preferences.toString();
+
         if (serialized.length() > PREFERENCES_MAX_LENGTH) {
             throw new InvalidProfileFieldException(PREFERENCES_TOO_LARGE);
         }
+
         return serialized;
     }
 }

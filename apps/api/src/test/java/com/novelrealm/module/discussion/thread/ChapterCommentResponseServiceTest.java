@@ -54,6 +54,7 @@ class ChapterCommentResponseServiceTest {
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", WRITTEN_AT);
         ReflectionTestUtils.setField(comment, "updatedAt", updatedAt);
+
         return comment;
     }
 }

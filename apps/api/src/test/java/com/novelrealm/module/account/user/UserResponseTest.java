@@ -43,6 +43,7 @@ class UserResponseTest {
         ReflectionTestUtils.setField(user, "id", 7L);
         user.setAvatarUrl("/uploads/avatars/a.png");
         user.setPreferences(preferences);
+
         return user;
     }
 }

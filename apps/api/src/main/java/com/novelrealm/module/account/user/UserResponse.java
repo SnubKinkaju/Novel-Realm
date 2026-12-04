@@ -57,6 +57,7 @@ public record UserResponse(
         if (preferences == null || preferences.isBlank()) {
             return null;
         }
+
         try {
             return JsonMapper.shared().readTree(preferences);
         } catch (JacksonException exception) {

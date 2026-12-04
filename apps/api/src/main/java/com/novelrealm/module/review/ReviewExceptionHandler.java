@@ -13,6 +13,7 @@ class ReviewExceptionHandler {
     @ExceptionHandler(ReviewNotFoundException.class)
     ResponseEntity<ErrorResponse> handleReviewNotFound(ReviewNotFoundException exception) {
         ErrorResponse error = new ErrorResponse(HttpStatus.NOT_FOUND.value(), exception.getMessage());
+
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 }

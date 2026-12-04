@@ -93,6 +93,7 @@ class NovelSyncServiceTest {
     private void lockIsFree() {
         when(ingestionLock.runIfFree(any())).thenAnswer(call -> {
             call.<Runnable>getArgument(0).run();
+
             return true;
         });
     }

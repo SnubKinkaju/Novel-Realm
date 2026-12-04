@@ -39,6 +39,7 @@ class PassageCommentFeedbackService {
     @Transactional
     CommentReactionsResponse react(String email, Long annotationId, String emoji) {
         requireComment(annotationId);
+
         return reactions.toggle(
                 SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email), emoji);
     }
@@ -46,6 +47,7 @@ class PassageCommentFeedbackService {
     @Transactional
     CommentVotesResponse vote(String email, Long annotationId, int value) {
         requireComment(annotationId);
+
         return votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email), value);
     }
 

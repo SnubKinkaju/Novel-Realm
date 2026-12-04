@@ -86,12 +86,15 @@ class NotificationEntity {
 
     static String excerptOf(String body) {
         String stripped = body == null ? "" : body.strip();
+
         if (stripped.isEmpty()) {
             return GIF_ONLY_EXCERPT;
         }
+
         if (stripped.length() <= MAX_EXCERPT_LENGTH) {
             return stripped;
         }
+
         return stripped.substring(0, MAX_EXCERPT_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
     }
 
