@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.ingestion.sync.IngestionStatusResponse;
@@ -31,6 +34,8 @@ class AdminIngestionController {
 
     /** Imports or completes one novel now, without waiting for the schedule; 503 when the queue is full. */
     @PostMapping("/novels/{slug}")
+    @ApiResponse(responseCode = "202", description = "Queued", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "503", description = "The queue is full", useReturnTypeSchema = true)
     ResponseEntity<IngestionJobResponse> importNovel(@PathVariable String slug, Authentication authentication) {
         adminAccess.require(authentication);
         IngestionJobResponse response = ingestionService.queueImport(slug);
@@ -48,9 +53,10 @@ class AdminIngestionController {
 
     /** Starts a full run, discovery then maintenance, now. */
     @PostMapping("/sync")
-    ResponseEntity<IngestionJobResponse> triggerSync(Authentication authentication) {
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    IngestionJobResponse triggerSync(Authentication authentication) {
         adminAccess.require(authentication);
 
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ingestionService.startFullSync());
+        return ingestionService.startFullSync();
     }
 }

@@ -3,12 +3,14 @@ package com.novelrealm.module.ingestion.sync;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The ingestion now, for the admin page: the import running and the imports waiting. It keeps no history.
  *
  * @param active the import running, null when none is
  */
-public record IngestionStatusResponse(ActiveImport active, List<QueuedImport> queue) {
+public record IngestionStatusResponse(@Nullable ActiveImport active, List<QueuedImport> queue) {
 
     /**
      * @param title   the slug until the detail of the novel arrives
