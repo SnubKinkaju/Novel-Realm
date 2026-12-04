@@ -1,0 +1,82 @@
+package com.novelrealm.mobile.app.root
+
+import com.novelrealm.mobile.core.data.account.AuthRepository
+import com.novelrealm.mobile.core.data.account.FakeAuthApi
+import com.novelrealm.mobile.core.data.preferences.AccentId
+import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.data.preferences.ThemeMode
+import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+
+private const val TOKEN = "header.payload.signature"
+private const val PSEUDO = "Lectrice"
+
+class AppRootViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private var logoutFailure: Exception? = null
+    private val authApi = FakeAuthApi().apply { onLogout = { logoutFailure?.let { throw it } } }
+    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+
+    @Test
+    fun theRootFollowsTheSessionWhereverItEnds() = runTest {
+        val viewModel = newViewModel(newPreferences(backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        assertFalse(viewModel.uiState.value.isSignedIn)
+
+        session.onAuthenticated(TOKEN, PSEUDO)
+        assertTrue(viewModel.uiState.value.isSignedIn)
+
+        session.onUnauthorized()
+        assertFalse(viewModel.uiState.value.isSignedIn)
+    }
+
+    @Test
+    fun theWholeAppTakesTheThemeOfThePreferences() = runTest {
+        val preferences = newPreferences(backgroundScope)
+        val viewModel = newViewModel(preferences)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        preferences.setThemeMode(ThemeMode.DARK)
+        preferences.setAccent(AccentId.AMBER)
+
+        assertEquals(
+            AppRootUiState(isSignedIn = false, themeMode = ThemeMode.DARK, accent = AccentId.AMBER),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun signingOutEndsTheSessionEvenWhenTheServerIsUnreachable() = runTest {
+        val viewModel = newViewModel(newPreferences(backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        session.onAuthenticated(TOKEN, PSEUDO)
+        logoutFailure = IOException("offline")
+
+        viewModel.onAction(AppRootAction.SignOut)
+
+        assertFalse(viewModel.uiState.value.isSignedIn)
+        assertFalse(session.sessionExpired.value)
+    }
+
+    private fun newViewModel(preferences: PreferencesStore) =
+        AppRootViewModel(AuthRepository(authApi, session), session, preferences)
+
+    private fun newPreferences(scope: CoroutineScope) =
+        PreferencesStore(InMemorySharedPreferences(), scope) { ApiResult.Success(Unit) }
+}
