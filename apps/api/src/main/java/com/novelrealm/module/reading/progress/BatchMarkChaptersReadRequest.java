@@ -1,14 +1,11 @@
-package com.novelrealm.dto.progress;
+package com.novelrealm.module.reading.progress;
 
 import java.util.List;
+
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * Corps de la requête « marquer plusieurs chapitres lus / non lus » (sélection
- * multiple : tout sélectionner, sélectionner en dessous, etc.).
- */
-public record BatchMarkChaptersReadRequest(
+record BatchMarkChaptersReadRequest(
         @NotEmpty(message = "La liste des chapitres est obligatoire")
         List<Long> chapterIds,
 

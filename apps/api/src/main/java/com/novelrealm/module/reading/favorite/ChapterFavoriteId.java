@@ -1,0 +1,29 @@
+package com.novelrealm.module.reading.favorite;
+
+import java.io.Serializable;
+import java.util.Objects;
+
+/** The key of {@link ChapterFavoriteEntity}: its fields bear the names of the entity's {@code @Id} attributes. */
+class ChapterFavoriteId implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private Long userId;
+    private Long chapterId;
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof ChapterFavoriteId that)) {
+            return false;
+        }
+        return Objects.equals(userId, that.userId) && Objects.equals(chapterId, that.chapterId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(userId, chapterId);
+    }
+}

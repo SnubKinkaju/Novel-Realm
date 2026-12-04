@@ -1,0 +1,88 @@
+package com.novelrealm.module.reading.favorite;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterResponse;
+
+class ChapterFavoriteServiceTest {
+
+    private static final String EMAIL = "reader@example.com";
+    private static final long USER_ID = 3L;
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth");
+
+    private final ChapterFavoriteRepository favoriteRepository = mock(ChapterFavoriteRepository.class);
+    private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterFavoriteService service =
+            new ChapterFavoriteService(favoriteRepository, userDirectory, chapterCatalog);
+
+    @BeforeEach
+    void signIn() {
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
+    }
+
+    @Test
+    void refusesAChapterAlreadyFavorited() {
+        when(favoriteRepository.existsByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.add(EMAIL, CHAPTER.id()))
+                .isInstanceOf(ChapterAlreadyFavoritedException.class);
+        verify(favoriteRepository, never()).save(any());
+    }
+
+    @Test
+    void describesAFavoriteWithItsChapter() {
+        when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
+        when(favoriteRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        ChapterFavoriteResponse favorite = service.add(EMAIL, CHAPTER.id());
+
+        assertThat(favorite).isEqualTo(new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null));
+    }
+
+    @Test
+    void refusesToRemoveAChapterNotFavorited() {
+        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.remove(EMAIL, CHAPTER.id()))
+                .isInstanceOf(ChapterFavoriteNotFoundException.class);
+        verify(favoriteRepository, never()).delete(any());
+    }
+
+    @Test
+    void removesTheFavoriteOfTheReader() {
+        ChapterFavoriteEntity favorite = new ChapterFavoriteEntity(USER_ID, CHAPTER.id());
+        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(Optional.of(favorite));
+
+        service.remove(EMAIL, CHAPTER.id());
+
+        verify(favoriteRepository).delete(favorite);
+    }
+
+    @Test
+    void listsTheFavoritesOfANovelInTheOrderOfTheQuery() {
+        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth");
+        when(favoriteRepository.findInNovelNewestFirst(USER_ID, 7L)).thenReturn(List.of(
+                new ChapterFavoriteEntity(USER_ID, other.id()), new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
+        when(chapterCatalog.chaptersByIds(any())).thenReturn(Map.of(CHAPTER.id(), CHAPTER, other.id(), other));
+
+        List<ChapterFavoriteResponse> favorites = service.listForNovel(EMAIL, 7L);
+
+        assertThat(favorites).extracting(ChapterFavoriteResponse::title).containsExactly("The Fifth", "The Fourth");
+    }
+}
