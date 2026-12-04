@@ -19,7 +19,9 @@ import { onlyAdded } from '../lib/base.mjs'
 import { run } from '../lib/run.mjs'
 import { printFindings, unitOfWork } from '../lib/unit.mjs'
 
-const GRADLE_OPTIONS = ['--console=plain', '--warning-mode=none']
+// --continue: a task that fails does not hide the next one, so one run reports every analysis (detekt of the sources,
+// of the tests and of their fixtures).
+const GRADLE_OPTIONS = ['--console=plain', '--warning-mode=none', '--continue']
 // What Gradle says when the toolchain it found cannot build: the same failure on the base and the end would pass for
 // nothing added, though nothing was built.
 const UNUSABLE_TOOLCHAIN = /^.*(?:licen[cs]es (?:have|has) not been accepted|SDK location not found|No matching toolchains found|Could not determine java version).*$/m
