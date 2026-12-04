@@ -92,6 +92,22 @@ novelrealm:
       base-url: ${INGESTION_SOURCE_BASE_URL:https://chikari.moe}
       user-agent: ${INGESTION_SOURCE_USER_AGENT:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36}
 
+# The OpenAPI description of the controllers (platform/web/OpenApiConfig). /v3/api-docs is served in the dev profile
+# (application-dev.yml) and in the tests only: production publishes no description of its API. The settings keep the
+# committed apps/api/openapi.json stable: OpenAPI 3.0, keys sorted, records of query parameters flattened.
+springdoc:
+  api-docs:
+    enabled: false
+    version: openapi_3_0
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+  default-flat-param-object: true
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+  model-converters:
+    java-nullable-property-customizer:
+      enabled: true
+
 server:
   port: 8080
   # Behind a proxy (the Cloudflare tunnel, or nginx for the web), a request reaches Spring at its internal address,

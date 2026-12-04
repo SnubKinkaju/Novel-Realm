@@ -1,0 +1,4 @@
+# The development stack (docker-compose.dev.yml) serves the OpenAPI description at /v3/api-docs.
+springdoc:
+  api-docs:
+    enabled: true

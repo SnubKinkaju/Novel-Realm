@@ -2,7 +2,7 @@ plugins
  {
 	id 'java'
 	id 'java-test-fixtures'
-	id 'org.springframework.boot' version '4.0.8'
+	id 'org.springframework.boot' version '4.1.3'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -27,7 +27,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
 	// The module annotations (@Modulithic, @ApplicationModule, @NamedInterface) of the package-info files.
-	implementation 'org.springframework.modulith:spring-modulith-api:2.0.10'
+	implementation 'org.springframework.modulith:spring-modulith-api:2.1.3'
+	// The OpenAPI description of the controllers, served at /v3/api-docs in the dev profile and the tests only, and
+	// committed as openapi.json by OpenApiContractGateTest. No Swagger UI.
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
 
 	// Generates the configuration metadata (spring-configuration-metadata.json), so that the IDE knows the custom
 	// `app.*` properties. See META-INF/additional-spring-configuration-metadata.json.
@@ -49,8 +52,8 @@ dependencies {
 
 	// The architecture gates (src/test/**/*GateTest): Spring Modulith verifies the modules and their dependencies,
 	// ArchUnit the rules inside and between them.
-	testImplementation 'org.springframework.modulith:spring-modulith-core:2.0.10'
-	testImplementation 'org.springframework.modulith:spring-modulith-docs:2.0.10'
+	testImplementation 'org.springframework.modulith:spring-modulith-core:2.1.3'
+	testImplementation 'org.springframework.modulith:spring-modulith-docs:2.1.3'
 	testImplementation 'com.tngtech.archunit:archunit:1.4.2'
 }
 
@@ -60,6 +63,12 @@ tasks.named('test') {
 	if (project.hasProperty('gateModule')) {
 		systemProperty 'gate.module', project.property('gateModule')
 	}
+	// `-PwriteOpenApi` makes OpenApiContractGateTest rewrite openapi.json instead of comparing it (mise api:openapi).
+	// The file is an input, so that a hand edit of it runs the test again.
+	if (project.hasProperty('writeOpenApi')) {
+		systemProperty 'openapi.write', 'true'
+	}
+	inputs.files('openapi.json').withPropertyName('openApiContract')
 	testLogging {
 		events 'failed'
 		exceptionFormat 'full'
