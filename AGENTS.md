@@ -21,7 +21,7 @@ Custom task workflows are documented in [.agents/skills/](.agents/skills/). Chec
 
 Agent work in this repository is supervised by Weaver, through the hooks of Claude Code and Codex. Everything it enforces is declared under [.weaver/](.weaver/settings.json): what is refused before a tool runs in `project/guards.json`, the checks that run when a task ends and the rules each stands behind in `project/checks.json`, the rules a reviewer judges in `llm/rules.json`.
 
-- Weaver refuses some actions before they run: editing a protected file (the checks and their tools, the commit checks, the schema and its applied migrations, the Gradle wrappers), any git command that writes, installing or changing a dependency, `killall` and `pkill`, starting another agent such as `claude` or `codex`, starting a substitute stack or database. The refusal carries the rule it applies.
+- Weaver refuses some actions before they run: editing a protected file (the checks and their tools, the commit checks, the schema and its applied migrations, the Gradle wrappers), any git command that writes, installing or changing a dependency, `killall` and `pkill`, starting a substitute stack or database. The refusal carries the rule it applies.
 - When a refusal blocks you, do not look for another way to perform the action. Explain what you need and why; I perform it myself if I agree.
 - Creating a file under `docs/contributing/`, changing a Gradle build file, the version catalog or a `package.json`, or changing these instructions is not refused: it is listed for me at the end of the task, and I decide.
 - Plans, probes and scripts of your own go in `.cache/agents/`, which git ignores and no review reads. Do not create a file at the repository root.
