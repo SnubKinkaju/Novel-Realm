@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.AddReaction
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -65,31 +66,64 @@ private val AllReadText = EmptyFeedText(
 private val NothingYetText = EmptyFeedText(
     icon = Icons.Outlined.NotificationsNone,
     title = "Rien pour l'instant",
-    subtitle = "Les réponses à tes commentaires et les mentions de ton pseudo arriveront ici.",
+    subtitle = "Les réponses, les mentions et les réactions à tes messages, et les nouveaux chapitres, arriveront ici.",
 )
 
-/** The verb is in the present, "te mentionne", which agrees with everyone where the past would choose a gender. */
-private enum class AlertKind(val verb: String, val icon: ImageVector) {
-    MENTION(" te mentionne", Icons.Filled.AlternateEmail),
-    NEW_CHAPTER(" a publié un chapitre", Icons.Filled.NewReleases),
-    REPLY(" a répondu à ton message", Icons.AutoMirrored.Filled.Reply),
+private enum class AlertKind(val icon: ImageVector) {
+    MENTION(Icons.Filled.AlternateEmail),
+    NEW_CHAPTER(Icons.Filled.NewReleases),
+    REACTION(Icons.Filled.AddReaction),
+    REPLY(Icons.AutoMirrored.Filled.Reply),
 
     // A kind a newer server sends that this version of the app does not know yet: the card still shows, plainly.
-    OTHER(" a réagi", Icons.Outlined.NotificationsNone),
+    OTHER(Icons.Outlined.NotificationsNone),
     ;
 
     companion object {
         fun of(type: NotificationType): AlertKind = when (type) {
             NotificationType.MENTION -> MENTION
             NotificationType.NEW_CHAPTER -> NEW_CHAPTER
+            NotificationType.REACTION -> REACTION
             NotificationType.COMMENT_REPLY -> REPLY
             NotificationType.UNKNOWN_DEFAULT_OPEN_API -> OTHER
         }
     }
 }
 
+/** The headline of a card: the name of who acted, in bold, then what they did; new chapters have no one acting. */
+internal data class AlertHeadline(val actor: String?, val text: String)
+
 /**
- * The "Reçues" tab: the replies to the comments of the user and the mentions of their pseudo, the most recent first.
+ * The verbs are in the present, "te mentionne", or with "avoir", which agree with everyone where the past with "être"
+ * would choose a gender. Grouped reactions name the latest person and count the others; a kind this version does not
+ * know says only that there is something new, rather than guess what.
+ */
+internal fun alertHeadline(type: NotificationType, actorPseudo: String?, eventCount: Int): AlertHeadline {
+    val actor = actorPseudo?.takeIf { it.isNotBlank() }
+    val someone = actor ?: UNKNOWN_ACTOR
+
+    return when (type) {
+        NotificationType.MENTION -> AlertHeadline(someone, " te mentionne")
+        NotificationType.COMMENT_REPLY -> AlertHeadline(someone, " a répondu à ton message")
+        NotificationType.REACTION -> AlertHeadline(someone, reactionText(eventCount))
+        NotificationType.NEW_CHAPTER ->
+            AlertHeadline(null, if (eventCount > 1) "$eventCount nouveaux chapitres" else "Nouveau chapitre")
+        NotificationType.UNKNOWN_DEFAULT_OPEN_API -> somethingNew(actor)
+    }
+}
+
+private fun somethingNew(actor: String?): AlertHeadline =
+    if (actor != null) AlertHeadline(actor, " a du nouveau pour toi") else AlertHeadline(null, "Du nouveau pour toi")
+
+private fun reactionText(eventCount: Int): String = when {
+    eventCount > 2 -> " et ${eventCount - 1} autres ont réagi à ton message"
+    eventCount == 2 -> " et 1 autre ont réagi à ton message"
+    else -> " a réagi à ton message"
+}
+
+/**
+ * The "Reçues" tab: the replies to the comments of the user, the mentions of their pseudo, the reactions to their
+ * messages and the new chapters of their library, the most recent first.
  * A card answers who (the avatar, stamped with the kind of event), what (the sentence, then the excerpt quoted), and
  * where (novel · chapter · when), in that order.
  */
@@ -194,17 +228,22 @@ private fun UnreadDot() {
 
 @Composable
 private fun Headline(notification: NotificationResponse) {
+    val headline = alertHeadline(notification.type, notification.actorPseudo, notification.eventCount)
+
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = notification.actorPseudo?.takeIf { it.isNotBlank() } ?: UNKNOWN_ACTOR,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        headline.actor?.let { actor ->
+            Text(
+                text = actor,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
 
         Text(
-            text = AlertKind.of(notification.type).verb,
+            text = headline.text,
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (headline.actor == null) FontWeight.Bold else null,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = VERB_ALPHA),
         )
     }

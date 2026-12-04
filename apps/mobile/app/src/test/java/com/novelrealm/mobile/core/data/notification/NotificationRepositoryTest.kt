@@ -13,7 +13,7 @@ private val SERVER_PAGE = """
     {"content":[{"id":5,"seq":12,"type":"MENTION","actorId":2,"actorPseudo":"Bob","actorAvatarUrl":null,"novelId":1,
     "novelTitle":"Roman","novelCoverUrl":null,"chapterId":10,"chapterNumber":3,"chapterTitle":"Trois",
     "commentKind":"PASSAGE_COMMENT","commentId":8,"blockIndex":4,"excerpt":"Salut","read":false,
-    "createdAt":"2026-12-01T10:00:00Z"}],"page":0,"size":20,"totalElements":1,"totalPages":1}
+    "createdAt":"2026-12-01T10:00:00Z","eventCount":1}],"page":0,"size":20,"totalElements":1,"totalPages":1}
 """.trimIndent()
 
 // The settings of the Json of the app (di/AppContainer).
@@ -49,10 +49,10 @@ class NotificationRepositoryTest {
         assertEquals(SourceKind.PASSAGE_COMMENT, notification.commentKind)
     }
 
-    // An installed app keeps its inbox when a newer server sends a type it does not know yet, such as REACTION.
+    // An installed app keeps its inbox when a newer server sends a type it does not know yet.
     @Test
     fun aTypeANewerServerAddsDecodesAsUnknownInsteadOfFailingThePage() {
-        val page = SERVER_PAGE.replace("\"MENTION\"", "\"REACTION\"")
+        val page = SERVER_PAGE.replace("\"MENTION\"", "\"BADGE_EARNED\"")
 
         val notification = JSON.decodeFromString<PageResponseNotificationResponse>(page).content.single()
 

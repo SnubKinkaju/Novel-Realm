@@ -16,6 +16,7 @@ fun notification(id: Long, read: Boolean = false): NotificationResponse = Notifi
     commentId = null,
     commentKind = null,
     createdAt = "",
+    eventCount = 1,
     excerpt = null,
     id = id,
     novelCoverUrl = null,
