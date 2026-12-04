@@ -1,10 +1,14 @@
+import dev.detekt.gradle.Detekt
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.openapi.generator)
 }
 
 // The base URL of the API, set without editing this file. Precedence: -Pnovelrealm.baseUrl, then local.properties
@@ -134,6 +138,68 @@ tasks.named("detekt") {
     dependsOn("detektDebug", "detektDebugUnitTest", "detektDebugTestFixtures")
 }
 
+// The client of the API, generated at every build from the contract the API commits, apps/api/openapi.json: Retrofit
+// interfaces in com.novelrealm.client.api, kotlinx.serialization models in com.novelrealm.client.model. It lands under
+// build/generated, is never committed, and is registered as generated sources, which Android Lint leaves out; the
+// detekt tasks leave it out below. The app owns its Retrofit, OkHttp and Json, so of the generator's supporting files
+// only CollectionFormats.kt, which the interfaces import, is kept.
+val apiContract = layout.projectDirectory.file("../../api/openapi.json")
+
+val generateApiClient = tasks.register<GenerateTask>("generateApiClient") {
+    group = "openapi tools"
+    description = "Generates the Kotlin client of the API from apps/api/openapi.json."
+    generatorName = "kotlin"
+    library = "jvm-retrofit2"
+    inputSpec = apiContract
+    packageName = "com.novelrealm.client"
+    apiPackage = "com.novelrealm.client.api"
+    modelPackage = "com.novelrealm.client.model"
+    removeOperationIdPrefix = true
+    cleanupOutput = true
+    generateApiTests = false
+    generateModelTests = false
+    generateApiDocumentation = false
+    generateModelDocumentation = false
+    globalProperties = mapOf("apis" to "", "models" to "", "supportingFiles" to "CollectionFormats.kt")
+    configOptions = mapOf(
+        "serializationLibrary" to "kotlinx_serialization",
+        "useCoroutines" to "true",
+        // `suspend fun list(): List<LibraryEntryResponse>`: a failure throws HttpException, which safeApiCall catches.
+        "useResponseAsReturnType" to "false",
+        // Instants stay ISO strings, as in the hand-written DTOs, and need no contextual serializer.
+        "dateLibrary" to "string",
+        "enumPropertyNaming" to "UPPERCASE",
+        // The files sit at the root of the directory that AGP registers as a source folder.
+        "sourceFolder" to "",
+    )
+    // A free-form JSON object, such as the preferences of a user, is a JsonObject rather than an `Any` that
+    // kotlinx.serialization cannot decode.
+    typeMappings = mapOf("object" to "JsonObject")
+    importMappings = mapOf("JsonObject" to "kotlinx.serialization.json.JsonObject")
+}
+
+// AGP sets the output directory, build/generated/kotlin/generateApiClient, the same for every variant.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.kotlin?.addGeneratedSourceDirectory(generateApiClient, GenerateTask::outputDir)
+    }
+}
+
+tasks.withType<Detekt>().configureEach {
+    exclude("com/novelrealm/client/**")
+}
+
+// Left out of what detekt reports on, the client must still resolve in its type-resolved analysis: without it, every
+// call into the client is unresolved, and the rules that need types report false findings on the code that uses it, a
+// redundant `suspend` among them. The tasks read it from the compiled classes of the app. The plugin sets their
+// libraries once the project is evaluated, so this adds to them afterwards; the plain detekt task has none.
+afterEvaluate {
+    val compileDebugKotlin = tasks.named<KotlinJvmCompile>("compileDebugKotlin")
+    tasks.withType<Detekt>().matching { it.name != "detekt" }.configureEach {
+        libraries.from(compileDebugKotlin.flatMap { it.destinationDirectory })
+    }
+}
+
 dependencies {
     detektPlugins(libs.compose.rules.detekt)
     implementation(libs.androidx.core.ktx)
@@ -146,6 +212,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
@@ -174,6 +241,8 @@ dependencies {
     testFixturesImplementation(libs.okhttp)
     testFixturesImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.turbine)
+    // The architecture gate tests (ArchitectureGateTest, ScreenAnatomyGateTest) read the sources with Konsist.
+    testImplementation(libs.konsist)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

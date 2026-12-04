@@ -33,8 +33,40 @@ coroutines:
 naming:
   FunctionNaming:
     ignoreAnnotated: ['Composable']
+  # A file whose main declaration is a class is named after it.
+  MatchingDeclarationName:
+    active: true
 
 style:
   # A preview is called by the IDE, not by the code.
   UnusedPrivateFunction:
     ignoreAnnotated: ['Preview']
+  # State is collected with the lifecycle of the screen. Needs type resolution.
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: 'androidx.compose.runtime.collectAsState'
+        reason: 'collect with collectAsStateWithLifecycle'
+
+# The screen anatomy of docs/ARCHITECTURE.md, "The Android app": the rules of compose-rules it rests on, pinned even
+# where they are active by default. ScreenAnatomyGateTest carries the rest.
+Compose:
+  # A Screen never passes its ViewModel down, and takes it as a default parameter.
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true
+  ModifierMissing:
+    active: true
+    checkModifiersForVisibility: only_public
+  # None today: a new CompositionLocal is the owner's decision.
+  CompositionLocalAllowlist:
+    active: true
+  PreviewPublic:
+    active: true
+  ParameterNaming:
+    active: true
+  MutableStateParam:
+    active: true
+  MutableParams:
+    active: true

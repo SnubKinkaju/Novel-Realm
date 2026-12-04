@@ -1,6 +1,6 @@
 # Novel Realm for Android
 
-The native Android client of Novel Realm, written in Kotlin with Jetpack Compose and Material 3. It is the primary client of the project: it talks to the Spring Boot API of `apps/api` over `/api/**`, and its interface is in French.
+The native Android client of Novel Realm, written in Kotlin with Jetpack Compose and Material 3. It is the client with every feature of the project, beside the web site of `apps/web`: it talks to the Spring Boot API of `apps/api` over `/api/**`, through a client generated from the API's contract, and its interface is in French.
 
 ## What it does
 
@@ -24,7 +24,8 @@ The native Android client of Novel Realm, written in Kotlin with Jetpack Compose
 | Language | Kotlin 2.2, Jetpack Compose, Material 3 |
 | Build | Android Gradle Plugin 9.1 with its built-in Kotlin support, Gradle 9.3 through the wrapper |
 | SDK | `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0) |
-| Libraries | Retrofit and OkHttp with kotlinx.serialization, Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage) |
+| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage) |
+| Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device |
 
 The exact versions live in `gradle/libs.versions.toml`.
 
@@ -51,22 +52,30 @@ From the repository root:
 | Command | What it runs |
 |---|---|
 | `mise app:lint` | detekt on the Kotlin of the app, with the Compose rules: `config/detekt/detekt.yml` on top of the defaults. |
-| `mise app:test` | The unit tests and Android Lint. |
+| `mise app:test` | The unit tests, the Konsist gates of `app/src/test/` and Android Lint. |
 
-detekt enforces a function of at most 50 lines (composables apart, their layout not being logic) and 4 parameters, a class of at most 300 lines, a nesting depth of 3 and a cognitive complexity of 12. The reviewer judges what detekt has no rule for: at most 15 statements in a function and 300 lines in a file. A new violation is fixed, never added to `config/detekt/baseline.xml`.
+The limits of size and complexity are configured in `config/detekt/detekt.yml`, which the Weaver check `mobile-detekt` runs (rule `mobile-detekt-passes`); `config/detekt/baseline.xml` holds the debt that came before it. The guard `protected-files` keeps both files to the owner, and the reviewer rule `size-and-complexity` judges what detekt has no rule for.
 
-A release build runs from this folder with `./gradlew :app:assembleRelease`; without a release key in `local.properties` it is signed with the debug key, which is fine for your own phone and never for distribution.
+A release build runs from this folder with `./gradlew :app:assembleRelease`; without a release key in `local.properties` it is signed with the debug key, which serves to measure a release on your own phone; [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md#the-android-app-build) says how a distributed build is signed.
 
 ## Structure
 
-The sources live in `app/src/main/java/com/novelrealm/mobile/`, in three layers and nothing else:
+The sources live in `app/src/main/java/com/novelrealm/mobile/`, in these layers. `MainActivity` and `NovelRealmApp` sit at the root of the package.
 
-| Layer | Content | May not import |
-|---|---|---|
-| `data` | Local storage (the encrypted token, the preferences, the favourite GIFs), the remote API (Retrofit interfaces, DTOs, the authentication interceptor) and the repositories that the screens call. | Compose, `ui` |
-| `di` | A hand-written service locator that builds the HTTP client, the APIs and the repositories once, at application start. | |
-| `ui` | The Compose screens and their view models, grouped by feature, with the shared components and the theme. | Retrofit, OkHttp, the remote API interfaces |
+| Layer | Content |
+|---|---|
+| `app` | The shell: the root, the NavHosts, the tab bar and the bell. |
+| `feature/<name>` | One package per product capability: its screens, their ViewModels, states and actions, and the components only they use. |
+| `core/network` | `ApiResult` and `safeApiCall`, the authentication interceptor, the image URLs. |
+| `core/data/<subject>` | The repositories and the local stores, one package per API module (`account`, `activity`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `notification`), plus `session` (the encrypted token) and `preferences`. |
+| `core/designsystem/<subject>` | The theme and the components that know nothing of the product: placeholders, banners, the sheet scrim, the settings rows, the selection style. |
+| `core/ui/<subject>` | The composables of the product that several features share: novel covers and grid items, comment threads, mentions, emoji, GIF images, paging, dates, the profile card. They take values and lambdas. |
+| `di` | `AppContainer`, the object graph built by hand: the HTTP client, the APIs, the repositories and the stores. A ViewModel factory reaches it with `CreationExtras.appContainer()`. |
 
-`MainActivity` and the `Application` class sit at the root of the package. A screen reaches the network only through a repository, and a repository returns its results wrapped in a result type rather than throwing.
+A screen reaches the network through the repositories of `core/data`, which return their results wrapped in `ApiResult`. A screen is its `Route`, `Screen`, `ViewModel`, `UiState` and `Action` side by side in its feature package; [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#the-android-app) draws how the layers depend on each other.
+
+The client of the API is generated at every build from the contract the API commits, `apps/api/openapi.json`: the Retrofit interfaces land in `com.novelrealm.client.api` and the kotlinx.serialization models in `com.novelrealm.client.model`, under `app/build/generated`, never committed. `AppContainer` creates the interfaces, the repositories of `core/data` call them, and the features read the generated models. A breaking change of the contract therefore fails the build of the app wherever the app uses what changed.
+
+`ArchitectureGateTest` (the layers and their imports) and `ScreenAnatomyGateTest` (the files of a screen), Konsist tests in `app/src/test/`, hold this structure with the Weaver checks `mobile-folders` and `jvm-naming` and the reviewer rules `mobile-features-and-core`, `mobile-screen-anatomy`, `mobile-data-layer`, `mobile-di` and `folders-name-a-subject`.
 
 Unit tests live in `app/src/test/`, instrumented tests in `app/src/androidTest/`.
