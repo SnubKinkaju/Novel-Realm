@@ -5,7 +5,6 @@ import java.util.List;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,10 +52,9 @@ class CategoryController {
     }
 
     @DeleteMapping("/{id}")
-    ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable Long id, Authentication authentication) {
         categoryService.delete(authentication.getName(), id);
-
-        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/novels")
@@ -68,10 +66,9 @@ class CategoryController {
     }
 
     @DeleteMapping("/{id}/novels/{novelId}")
-    ResponseEntity<Void> removeNovel(
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeNovel(
             @PathVariable Long id, @PathVariable Long novelId, Authentication authentication) {
         categoryService.removeNovel(authentication.getName(), id, novelId);
-
-        return ResponseEntity.noContent().build();
     }
 }
