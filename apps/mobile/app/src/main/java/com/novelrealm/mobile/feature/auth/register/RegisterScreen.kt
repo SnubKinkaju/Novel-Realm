@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.auth
+package com.novelrealm.mobile.feature.auth.register
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,37 +16,55 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.ui.banner.ErrorBanner
-import com.novelrealm.mobile.ui.theme.NovelRealmTheme
-
-// The bounds of the server's validation, checked here only to spare a round trip: the server stays the judge.
-private val PSEUDO_LENGTH = 3..30
-private const val MINIMUM_PASSWORD_LENGTH = 8
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.banner.ErrorBanner
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.feature.auth.form.AuthField
+import com.novelrealm.mobile.feature.auth.form.AuthLayout
+import com.novelrealm.mobile.feature.auth.form.AuthTextField
+import com.novelrealm.mobile.feature.auth.form.PasswordField
+import com.novelrealm.mobile.feature.auth.form.SubmitButton
+import com.novelrealm.mobile.feature.auth.form.SubmitButtonStatus
 
 @Composable
 fun RegisterScreen(
-    form: AuthFormState,
-    onSubmit: (pseudo: String, email: String, password: String) -> Unit,
-    onSwitchToLogin: () -> Unit,
+    navigation: RegisterNavigation,
+    modifier: Modifier = Modifier,
+    viewModel: RegisterViewModel = viewModel(factory = RegisterViewModel.Factory),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    RegisterContent(
+        uiState = uiState,
+        onAction = { action ->
+            viewModel.onAction(action)
+
+            if (action == RegisterAction.OpenLogin) navigation.onOpenLogin()
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun RegisterContent(
+    uiState: RegisterUiState,
+    onAction: (RegisterAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pseudo by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    val pseudoValid = pseudo.trim().length in PSEUDO_LENGTH
-    val passwordValid = password.length >= MINIMUM_PASSWORD_LENGTH
-    val canSubmit = pseudoValid && email.isNotBlank() && passwordValid && !form.isSubmitting
-
-    AuthPage(subtitle = "Crée ton compte ✨", modifier = modifier) {
+    AuthLayout(subtitle = "Crée ton compte ✨", modifier = modifier) {
         AuthTextField(
-            field = AuthField(value = pseudo, label = "Pseudo (3 à 30 caractères)", enabled = !form.isSubmitting),
+            field = AuthField(value = pseudo, label = "Pseudo (3 à 30 caractères)", enabled = !uiState.isSubmitting),
             onValueChange = { pseudo = it },
         )
 
         Spacer(Modifier.height(16.dp))
         AuthTextField(
-            field = AuthField(value = email, label = "Email", enabled = !form.isSubmitting),
+            field = AuthField(value = email, label = "Email", enabled = !uiState.isSubmitting),
             onValueChange = { email = it },
             keyboardType = KeyboardType.Email,
         )
@@ -56,13 +74,13 @@ fun RegisterScreen(
             field = AuthField(
                 value = password,
                 label = "Mot de passe (8 caractères min.)",
-                enabled = !form.isSubmitting,
+                enabled = !uiState.isSubmitting,
                 imeAction = ImeAction.Done,
             ),
             onValueChange = { password = it },
         )
 
-        form.error?.let { error ->
+        uiState.error?.let { error ->
             Spacer(Modifier.height(16.dp))
             ErrorBanner(error)
         }
@@ -70,14 +88,17 @@ fun RegisterScreen(
         Spacer(Modifier.height(24.dp))
         SubmitButton(
             text = "Créer mon compte",
-            state = SubmitButtonState.of(canSubmit = canSubmit, isSubmitting = form.isSubmitting),
-            onClick = { onSubmit(pseudo, email, password) },
+            status = SubmitButtonStatus.of(
+                canSubmit = uiState.canSubmit(pseudo, email, password),
+                isSubmitting = uiState.isSubmitting,
+            ),
+            onClick = { onAction(RegisterAction.Submit(pseudo, email, password)) },
         )
 
         Spacer(Modifier.height(8.dp))
         TextButton(
-            onClick = onSwitchToLogin,
-            enabled = !form.isSubmitting,
+            onClick = { onAction(RegisterAction.OpenLogin) },
+            enabled = !uiState.isSubmitting,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Déjà un compte ? Se connecter")
@@ -87,8 +108,8 @@ fun RegisterScreen(
 
 @Preview(showBackground = true)
 @Composable
-private fun RegisterScreenPreview() {
+private fun RegisterContentPreview() {
     NovelRealmTheme {
-        RegisterScreen(form = AuthFormState(), onSubmit = { _, _, _ -> }, onSwitchToLogin = {})
+        RegisterContent(uiState = RegisterUiState(), onAction = {})
     }
 }
