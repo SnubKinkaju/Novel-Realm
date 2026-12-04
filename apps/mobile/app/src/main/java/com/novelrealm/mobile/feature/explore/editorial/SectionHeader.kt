@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.editorial
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding

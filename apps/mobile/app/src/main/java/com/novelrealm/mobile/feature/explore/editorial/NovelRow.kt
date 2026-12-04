@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.editorial
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,10 +26,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.ui.novel.COVER_RATIO_BOOK
-import com.novelrealm.mobile.ui.novel.CoverFrame
-import com.novelrealm.mobile.ui.novel.NovelCover
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
 
 private const val VEIL_START = 0.6f
 private const val VEIL_END = 1f
@@ -39,9 +40,9 @@ private const val TITLE_LINES = 2
 /** The grid already insets its rows by 16 dp: the 4 dp here bring the first poster to 20 dp. */
 @Composable
 internal fun NovelRow(
-    novels: List<NovelDto>,
+    novels: List<NovelResponse>,
     followedNovelIds: Set<Long>,
-    actions: NovelCardActions,
+    onAction: (ExploreAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -53,8 +54,8 @@ internal fun NovelRow(
             NovelRowCard(
                 novel = novel,
                 inLibrary = novel.id in followedNovelIds,
-                onClick = { actions.onNovelClick(novel.id) },
-                onToggleLibrary = { actions.onToggleLibrary(novel.id) },
+                onClick = { onAction(ExploreAction.OpenNovel(novel.id)) },
+                onToggleLibrary = { onAction(ExploreAction.ToggleLibrary(novel.id)) },
             )
         }
     }
@@ -62,7 +63,7 @@ internal fun NovelRow(
 
 @Composable
 private fun NovelRowCard(
-    novel: NovelDto,
+    novel: NovelResponse,
     inLibrary: Boolean,
     onClick: () -> Unit,
     onToggleLibrary: () -> Unit,
@@ -111,7 +112,7 @@ private fun NovelRowCard(
             modifier = Modifier.padding(horizontal = 2.dp),
         )
 
-        novel.author?.takeIf { it.isNotBlank() }?.let { author ->
+        novel.author.takeIf { it.isNotBlank() }?.let { author ->
             Spacer(Modifier.height(2.dp))
             Text(
                 text = author,

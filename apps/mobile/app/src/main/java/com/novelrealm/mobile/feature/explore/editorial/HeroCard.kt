@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.editorial
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,9 +26,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
-import com.novelrealm.mobile.ui.novel.CoverFrame
-import com.novelrealm.mobile.ui.novel.NovelCover
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
 import kotlin.math.abs
 
 internal val HeroShape = RoundedCornerShape(24.dp)
@@ -46,13 +48,9 @@ private const val SEPARATOR_ALPHA = 0.5f
 private const val BADGE_ALPHA = 0.18f
 private const val TITLE_LINES = 2
 
-private const val ONGOING = "ONGOING"
-private const val COMPLETED = "COMPLETED"
-
-internal fun novelStatusLabel(status: String?): String? = when (status) {
-    ONGOING -> "En cours"
-    COMPLETED -> "Terminé"
-    else -> null
+internal fun novelStatusLabel(status: NovelStatus): String = when (status) {
+    NovelStatus.ONGOING -> "En cours"
+    NovelStatus.COMPLETED -> "Terminé"
 }
 
 /**
@@ -60,14 +58,14 @@ internal fun novelStatusLabel(status: String?): String? = when (status) {
  * slides as the page leaves, and the cover moves slower than the swipe, for depth.
  */
 @Composable
-internal fun HeroSlide(
-    novel: NovelDto,
+internal fun HeroCard(
+    novel: NovelResponse,
     inLibrary: Boolean,
     pageOffset: Float,
-    actions: NovelCardActions,
+    onAction: (ExploreAction) -> Unit,
 ) {
     val offset = pageOffset.coerceIn(-1f, 1f)
-    val openNovel = { actions.onNovelClick(novel.id) }
+    val openNovel = { onAction(ExploreAction.OpenNovel(novel.id)) }
 
     Box(
         modifier = Modifier
@@ -87,7 +85,7 @@ internal fun HeroSlide(
         Box(modifier = Modifier.matchParentSize().background(heroScrim()))
         HeartButton(
             inLibrary = inLibrary,
-            onToggle = { actions.onToggleLibrary(novel.id) },
+            onToggle = { onAction(ExploreAction.ToggleLibrary(novel.id)) },
             size = HeartSize.HERO,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -116,7 +114,7 @@ private fun heroScrim(): Brush = Brush.verticalGradient(
 )
 
 @Composable
-private fun HeroCaption(novel: NovelDto, onDiscover: () -> Unit, modifier: Modifier = Modifier) {
+private fun HeroCaption(novel: NovelResponse, onDiscover: () -> Unit, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,7 +146,7 @@ private fun HeroCaption(novel: NovelDto, onDiscover: () -> Unit, modifier: Modif
         )
 
         Spacer(Modifier.height(7.dp))
-        HeroByline(author = novel.author?.takeIf { it.isNotBlank() }, status = novelStatusLabel(novel.status))
+        HeroByline(author = novel.author.takeIf { it.isNotBlank() }, status = novelStatusLabel(novel.status))
         Spacer(Modifier.height(16.dp))
         HeroCallToAction(label = "Découvrir", onClick = onDiscover)
     }

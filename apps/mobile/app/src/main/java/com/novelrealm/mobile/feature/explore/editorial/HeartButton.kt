@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.editorial
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.explore.editorial
+package com.novelrealm.mobile.feature.explore.editorial
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -25,7 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.data.remote.dto.catalog.NovelDto
+import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
 import kotlinx.coroutines.delay
 
 private const val AUTO_ADVANCE_MILLIS = 5000L
@@ -37,9 +38,9 @@ private const val IDLE_DOT_ALPHA = 0.45f
  */
 @Composable
 internal fun NovelHeroCarousel(
-    novels: List<NovelDto>,
+    novels: List<NovelResponse>,
     followedNovelIds: Set<Long>,
-    actions: NovelCardActions,
+    onAction: (ExploreAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pagerState = rememberPagerState(pageCount = { novels.size })
@@ -55,11 +56,11 @@ internal fun NovelHeroCarousel(
                 .clip(HeroShape),
         ) { page ->
             val novel = novels[page]
-            HeroSlide(
+            HeroCard(
                 novel = novel,
                 inLibrary = novel.id in followedNovelIds,
                 pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction,
-                actions = actions,
+                onAction = onAction,
             )
         }
 
