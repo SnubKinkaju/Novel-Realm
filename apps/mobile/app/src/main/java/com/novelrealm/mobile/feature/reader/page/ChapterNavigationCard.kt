@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.page
+package com.novelrealm.mobile.feature.reader.page
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,8 +30,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDto
-import com.novelrealm.mobile.data.remote.dto.catalog.displayTitle
+import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.ui.novel.displayTitle
+import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 
 private val CardShape = RoundedCornerShape(16.dp)
 
@@ -65,7 +66,7 @@ private data class CardLook(val container: Color, val content: Color, val border
 @Composable
 internal fun ColumnScope.ChapterNavigation(
     content: ChapterPageContent,
-    actions: ChapterPageActions,
+    onAction: (ReaderAction) -> Unit,
     inset: Dp,
 ) {
     val previous = content.previous
@@ -77,13 +78,15 @@ internal fun ColumnScope.ChapterNavigation(
     Spacer(Modifier.height(22.dp))
     Column(modifier = Modifier.padding(horizontal = inset)) {
         if (previous != null) {
-            ChapterNavigationCard(previous, ChapterDirection.PREVIOUS, foreground, actions.onOpenPrevious)
+            ChapterNavigationCard(previous, ChapterDirection.PREVIOUS, foreground) {
+                onAction(ReaderAction.OpenPrevious)
+            }
         }
 
         if (previous != null && next != null) Spacer(Modifier.height(10.dp))
 
         if (next != null) {
-            ChapterNavigationCard(next, ChapterDirection.NEXT, foreground, actions.onOpenNext)
+            ChapterNavigationCard(next, ChapterDirection.NEXT, foreground) { onAction(ReaderAction.OpenNext) }
         }
     }
 }
@@ -94,7 +97,7 @@ internal fun ColumnScope.ChapterNavigation(
  */
 @Composable
 private fun ChapterNavigationCard(
-    chapter: ChapterDto,
+    chapter: ChapterResponse,
     direction: ChapterDirection,
     foreground: Color,
     onClick: () -> Unit,
@@ -153,7 +156,7 @@ private fun CardArrow(direction: ChapterDirection, tint: Color) {
 
 @Composable
 private fun CardTitle(
-    chapter: ChapterDto,
+    chapter: ChapterResponse,
     direction: ChapterDirection,
     color: Color,
     modifier: Modifier = Modifier,

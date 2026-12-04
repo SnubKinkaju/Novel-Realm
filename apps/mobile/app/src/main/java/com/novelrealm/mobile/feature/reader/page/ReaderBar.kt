@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.ui.reader.chapter.controls
+package com.novelrealm.mobile.feature.reader.page
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 
 val ReaderTopBarHeight = 56.dp
 
@@ -53,15 +54,6 @@ data class ReaderBarsContent(
     val hasNext: Boolean,
 )
 
-data class ReaderBarsActions(
-    val onBack: () -> Unit,
-    val onToggleSettings: () -> Unit,
-    val onToggleFavorite: () -> Unit,
-    val onOpenPrevious: () -> Unit,
-    val onOpenNext: () -> Unit,
-    val onSeek: (Float) -> Unit,
-)
-
 /** The share of the chapter read, from 0 to 1, with an unmeasured page counting as its top. */
 fun percentFraction(percent: Int): Float = percent.coerceAtLeast(0) / FULL_PERCENT
 
@@ -70,7 +62,7 @@ fun percentFraction(percent: Int): Float = percent.coerceAtLeast(0) / FULL_PERCE
 fun ReaderTopBar(
     visible: Boolean,
     content: ReaderBarsContent,
-    actions: ReaderBarsActions,
+    onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -92,12 +84,12 @@ fun ReaderTopBar(
                         .height(ReaderTopBarHeight)
                         .fillMaxWidth(),
                 ) {
-                    IconButton(onClick = actions.onBack) {
+                    IconButton(onClick = { onAction(ReaderAction.Back) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
                     }
 
                     TopBarTitle(content = content, modifier = Modifier.weight(1f))
-                    IconButton(onClick = actions.onToggleSettings) {
+                    IconButton(onClick = { onAction(ReaderAction.ToggleSettings) }) {
                         Icon(
                             Icons.Filled.Tune,
                             contentDescription = "Réglages de lecture",
@@ -105,7 +97,7 @@ fun ReaderTopBar(
                         )
                     }
 
-                    BookmarkButton(isFavorite = content.isFavorite, onClick = actions.onToggleFavorite)
+                    BookmarkButton(isFavorite = content.isFavorite, onClick = { onAction(ReaderAction.ToggleFavorite) })
                 }
 
                 ProgressHairline(percent = content.percent)
@@ -118,7 +110,7 @@ fun ReaderTopBar(
 fun ReaderBottomBar(
     visible: Boolean,
     content: ReaderBarsContent,
-    actions: ReaderBarsActions,
+    onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -138,17 +130,17 @@ fun ReaderBottomBar(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = actions.onOpenPrevious, enabled = content.hasPrevious) {
+                    IconButton(onClick = { onAction(ReaderAction.OpenPrevious) }, enabled = content.hasPrevious) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Chapitre précédent")
                     }
 
                     Slider(
                         value = percentFraction(content.percent),
-                        onValueChange = actions.onSeek,
+                        onValueChange = { fraction -> onAction(ReaderAction.Seek(fraction)) },
                         modifier = Modifier.weight(1f),
                     )
 
-                    IconButton(onClick = actions.onOpenNext, enabled = content.hasNext) {
+                    IconButton(onClick = { onAction(ReaderAction.OpenNext) }, enabled = content.hasNext) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Chapitre suivant")
                     }
                 }

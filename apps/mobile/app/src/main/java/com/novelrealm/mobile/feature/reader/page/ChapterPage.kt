@@ -1,9 +1,8 @@
-package com.novelrealm.mobile.ui.reader.chapter.page
+package com.novelrealm.mobile.feature.reader.page
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,17 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDetailDto
-import com.novelrealm.mobile.data.remote.dto.catalog.ChapterDto
-import com.novelrealm.mobile.data.remote.dto.catalog.displayTitle
-import com.novelrealm.mobile.data.remote.dto.passage.BlockActivityDto
-import com.novelrealm.mobile.ui.reader.appearance.ReaderStyle
-import com.novelrealm.mobile.ui.reader.chapter.controls.ReaderTopBarHeight
-import com.novelrealm.mobile.ui.reader.comment.discussion.ChapterCommentsActions
-import com.novelrealm.mobile.ui.reader.comment.discussion.ChapterCommentsUiState
-
-/** Below this opacity a fading highlight is no longer drawn. */
-private const val VISIBLE_HIGHLIGHT_ALPHA = 0.01f
+import com.novelrealm.client.model.ChapterDetailResponse
+import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.ui.novel.displayTitle
+import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.passage.text.ChapterTextPanel
+import com.novelrealm.mobile.feature.reader.passage.text.readingMinutes
+import com.novelrealm.mobile.feature.reader.passage.text.wordCount
+import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
 data class PageDisplay(
     val style: ReaderStyle,
@@ -40,45 +36,21 @@ data class PageDisplay(
     val showInTextReactions: Boolean,
 )
 
-/** The block highlighted after "go to passage", and how visible its fading highlight still is. */
-data class BlockHighlight(val block: Int = NO_BLOCK, val alpha: Float = 0f) {
-
-    /** The highlight opacity of a block, or null when the block is not highlighted. */
-    fun alphaOf(index: Int): Float? = alpha.takeIf { index == block && alpha > VISIBLE_HIGHLIGHT_ALPHA }
-}
-
 data class ChapterPageContent(
-    val chapter: ChapterDetailDto,
-    val previous: ChapterDto?,
-    val next: ChapterDto?,
-    val comments: ChapterCommentsUiState,
-    val activity: Map<Int, BlockActivityDto>,
-    /** Passage messages whose anchor no longer finds its paragraph. */
-    val orphanedComments: Long,
+    val chapter: ChapterDetailResponse,
+    val previous: ChapterResponse?,
+    val next: ChapterResponse?,
     val display: PageDisplay,
-    val highlight: BlockHighlight,
-)
-
-data class ChapterPageActions(
-    val onOpenPrevious: () -> Unit,
-    val onOpenNext: () -> Unit,
-    /** The tap of the page, which the paragraphs reproduce since they catch their own gestures. */
-    val onSurfaceTap: () -> Unit,
-    val onBlockOffset: (index: Int, y: Int) -> Unit,
-    val onOpenThread: (index: Int) -> Unit,
-    val onReactToBlock: (index: Int, emoji: String) -> Unit,
-    val onReactionErrorShown: () -> Unit,
-    val comments: ChapterCommentsActions,
 )
 
 @Composable
 fun ChapterPage(
     content: ChapterPageContent,
-    actions: ChapterPageActions,
+    screen: ReaderScreenState,
+    onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val text = content.chapter.content
-    val paragraphs = remember(text) { readerBlocks(text) }
     val words = remember(text) { wordCount(text) }
 
     Column(modifier = modifier.padding(horizontal = content.display.style.horizontalPadding)) {
@@ -87,49 +59,20 @@ fun ChapterPage(
         ChapterHeading(chapter = content.chapter, wordCount = words, foreground = content.display.style.foreground)
 
         Spacer(Modifier.height(26.dp))
-        ChapterParagraphs(paragraphs = paragraphs, content = content, actions = actions)
+        ChapterTextPanel(screen = screen, display = content.display)
 
         Spacer(Modifier.height(44.dp))
-        ChapterEnd(content = content, actions = actions)
+        ChapterEndSection(content = content, chapterId = screen.chapterId, onAction = onAction)
 
         Spacer(Modifier.height(28.dp))
         Spacer(Modifier.navigationBarsPadding())
     }
 }
 
-/**
- * The paragraphs sit directly in the scrolling column: the offset each one reports is then its scroll target, which
- * "go to passage" relies on.
- */
-@Composable
-private fun ColumnScope.ChapterParagraphs(
-    paragraphs: List<String>,
-    content: ChapterPageContent,
-    actions: ChapterPageActions,
-) {
-    // Switching the reactions off closes the bar or picker left open, and switching them on starts closed.
-    val reactions = remember(content.display.showInTextReactions) { ParagraphReactionsState() }
-
-    paragraphs.forEachIndexed { index, text ->
-        if (index > 0) Spacer(Modifier.height(content.display.style.paragraphSpacing))
-        ChapterParagraph(
-            paragraph = ParagraphContent(
-                index = index,
-                text = text,
-                highlightAlpha = content.highlight.alphaOf(index),
-                activity = content.activity[index],
-            ),
-            display = content.display,
-            reactions = reactions,
-            actions = actions,
-        )
-    }
-}
-
 /** A short gradient stroke parts the title from the text, without the stiffness of a full-width divider. */
 @Composable
 private fun ChapterHeading(
-    chapter: ChapterDetailDto,
+    chapter: ChapterDetailResponse,
     wordCount: Int,
     foreground: Color,
 ) {
