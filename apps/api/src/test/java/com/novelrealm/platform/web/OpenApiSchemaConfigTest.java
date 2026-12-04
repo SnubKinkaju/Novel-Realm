@@ -1,0 +1,74 @@
+package com.novelrealm.platform.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+
+class OpenApiSchemaConfigTest {
+
+    @Test
+    void everyPropertyOfAnAnsweredBodyIsRequiredEvenANullableOne() {
+        OpenAPI openApi = api(Map.of(
+                "PageResponseNoteResponse", new ObjectSchema()
+                        .addProperty("content", new ArraySchema().items(reference("NoteResponse"))),
+                "NoteResponse", new ObjectSchema()
+                        .addProperty("id", new IntegerSchema())
+                        .addProperty("coverUrl", new StringSchema().nullable(true))));
+
+        OpenApiSchemaConfig.requireProperties(openApi);
+
+        assertThat(schema(openApi, "PageResponseNoteResponse").getRequired()).containsExactly("content");
+        assertThat(schema(openApi, "NoteResponse").getRequired()).containsExactlyInAnyOrder("id", "coverUrl");
+    }
+
+    @Test
+    void aBodyOnlySentRequiresItsPropertiesThatAreNotNullable() {
+        OpenAPI openApi = api(Map.of(
+                "PageResponseNoteResponse", new ObjectSchema().addProperty("page", new IntegerSchema()),
+                "AddNoteRequest", new ObjectSchema()
+                        .addProperty("novelId", new IntegerSchema())
+                        .addProperty("text", new StringSchema().nullable(true))
+                        .addProperty("status", new Schema<>().nullable(true).allOf(List.of(reference("NoteStatus"))))));
+
+        OpenApiSchemaConfig.requireProperties(openApi);
+
+        assertThat(schema(openApi, "AddNoteRequest").getRequired()).containsExactly("novelId");
+    }
+
+    private static OpenAPI api(Map<String, Schema> schemas) {
+        Operation list = new Operation().responses(new ApiResponses().addApiResponse("200", new ApiResponse()
+                .content(new Content().addMediaType(MediaType.APPLICATION_JSON_VALUE,
+                        new io.swagger.v3.oas.models.media.MediaType()
+                                .schema(reference("PageResponseNoteResponse"))))));
+        return new OpenAPI()
+                .paths(new Paths().addPathItem("/api/notes", new PathItem().get(list)))
+                .components(new Components().schemas(new LinkedHashMap<>(schemas)));
+    }
+
+    private static Schema<?> reference(String name) {
+        return new Schema<>().$ref("#/components/schemas/" + name);
+    }
+
+    private static Schema<?> schema(OpenAPI openApi, String name) {
+        return openApi.getComponents().getSchemas().get(name);
+    }
+}
