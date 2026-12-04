@@ -9,13 +9,22 @@ set -euo pipefail
 # shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
-# Runs on the server: reads the token, clones the repository unless the clone exists, then runs its setup.
+# Runs on the server: reads the token, clones the repository unless the clone exists, moves a clone that has deployed
+# nothing yet to the main of GitHub (once a release is deployed, deploy.sh alone moves it), then runs its setup.
 # shellcheck disable=SC2016 # expanded by the shell of the server.
 readonly REMOTE='set -euo pipefail
 read -r RUNNER_TOKEN
 export RUNNER_TOKEN REPOSITORY_URL=https://github.com/$2
 dir=${1:-$HOME/novelrealm}
 if [[ ! -d $dir/.git ]]; then git clone --quiet "$REPOSITORY_URL" "$dir"; fi
+if [[ ! -f $dir/.deployed ]]; then
+  git -C "$dir" fetch --quiet origin main
+  git -C "$dir" checkout --quiet --detach origin/main
+fi
+if [[ ! -f $dir/tools/server/setup.sh ]]; then
+  echo "No tools/server/setup.sh on the main of GitHub: push main, then run mise server:install again." >&2
+  exit 1
+fi
 bash "$dir/tools/server/setup.sh" "${@:3}"'
 
 registration_token() {
