@@ -2,11 +2,13 @@ package com.novelrealm.module.reading.history;
 
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A page of the reading history, from the query parameters: {@code novelId} keeps one novel when present, {@code sort}
  * names a {@link HistorySort}; a missing parameter takes its default.
  */
-record HistoryPageRequest(Long novelId, String sort, Integer page, Integer size) {
+record HistoryPageRequest(@Nullable Long novelId, @Nullable String sort, Integer page, Integer size) {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
 

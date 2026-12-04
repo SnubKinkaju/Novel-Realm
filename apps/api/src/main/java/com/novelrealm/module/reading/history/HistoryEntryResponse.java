@@ -2,6 +2,8 @@ package com.novelrealm.module.reading.history;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.reading.progress.ChapterProgressResponse;
@@ -16,7 +18,7 @@ record HistoryEntryResponse(
         String chapterTitle,
         Long novelId,
         String novelTitle,
-        String novelCoverImageUrl,
+        @Nullable String novelCoverImageUrl,
         boolean read,
         int scrollPosition,
         Instant readAt

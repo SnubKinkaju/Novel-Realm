@@ -1,5 +1,6 @@
 package com.novelrealm.module.reading.history;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -7,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.platform.web.PageResponse;
@@ -28,16 +30,14 @@ class HistoryController {
     }
 
     @DeleteMapping
-    ResponseEntity<Void> clearAll(Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void clearAll(Authentication authentication) {
         historyService.clearAll(authentication.getName());
-
-        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/novels/{novelId}")
-    ResponseEntity<Void> clearNovel(@PathVariable Long novelId, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void clearNovel(@PathVariable Long novelId, Authentication authentication) {
         historyService.clearNovel(authentication.getName(), novelId);
-
-        return ResponseEntity.noContent().build();
     }
 }

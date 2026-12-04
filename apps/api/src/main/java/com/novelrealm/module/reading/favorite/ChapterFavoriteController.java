@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The favorite chapters of the signed-in reader: the user always comes from the authentication, never from the URL. */
@@ -35,16 +36,14 @@ class ChapterFavoriteController {
     }
 
     @PostMapping("/chapters/{chapterId}")
-    ResponseEntity<ChapterFavoriteResponse> add(@PathVariable Long chapterId, Authentication authentication) {
-        ChapterFavoriteResponse favorite = favoriteService.add(authentication.getName(), chapterId);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(favorite);
+    @ResponseStatus(HttpStatus.CREATED)
+    ChapterFavoriteResponse add(@PathVariable Long chapterId, Authentication authentication) {
+        return favoriteService.add(authentication.getName(), chapterId);
     }
 
     @DeleteMapping("/chapters/{chapterId}")
-    ResponseEntity<Void> remove(@PathVariable Long chapterId, Authentication authentication) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void remove(@PathVariable Long chapterId, Authentication authentication) {
         favoriteService.remove(authentication.getName(), chapterId);
-
-        return ResponseEntity.noContent().build();
     }
 }
