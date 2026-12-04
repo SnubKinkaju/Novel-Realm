@@ -1,8 +1,8 @@
-package com.novelrealm.mobile.ui.reader.comment.discussion
+package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
-import com.novelrealm.mobile.data.remote.dto.discussion.GifDto
+import com.novelrealm.mobile.core.data.account.mentionCandidate
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.discussion.gif
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,8 +10,8 @@ import org.junit.Test
 
 class ChapterCommentsUiStateTest {
 
-    private val gif = GifDto(id = "g", url = "https://gif/anim.gif", previewUrl = "https://gif/still.png")
-    private val edit = ComposerTarget.Edit(ChapterCommentDto(id = 1, body = "Avant"), rootId = null)
+    private val gif = gif(id = "g", url = "https://gif/anim.gif").copy(previewUrl = "https://gif/still.png")
+    private val edit = ComposerTarget.Edit(chapterComment(id = 1, body = "Avant"), rootId = null)
 
     @Test
     fun aBlankDraftCannotBeSentUnlessAGifCarriesTheNewMessage() {
@@ -38,7 +38,7 @@ class ChapterCommentsUiStateTest {
     fun openingTheComposerClearsThePreviousAttempt() {
         val previous = ChapterCommentsUiState(
             sendError = "Échec",
-            mentionSuggestions = listOf(UserSearchDto(1, "Alice")),
+            mentionSuggestions = listOf(mentionCandidate(1, "Alice")),
             attachedGif = gif,
         )
 
@@ -59,8 +59,8 @@ class ChapterCommentsUiStateTest {
 
     @Test
     fun aPublishedReplyClosesTheComposerAndCountsOneMoreMessage() {
-        val root = ChapterCommentDto(id = 2, body = "Racine")
-        val created = ChapterCommentDto(id = 3, body = "Réponse")
+        val root = chapterComment(id = 2, body = "Racine")
+        val created = chapterComment(id = 3, body = "Réponse")
         val sending = ChapterCommentsUiState(
             threads = listOf(root),
             total = 1,
@@ -77,7 +77,7 @@ class ChapterCommentsUiStateTest {
 
     @Test
     fun aSavedEditClosesTheComposerAndReplacesTheMessage() {
-        val saved = ChapterCommentDto(id = 1, body = "Après", edited = true)
+        val saved = chapterComment(id = 1, body = "Après").copy(edited = true)
         val sending = ChapterCommentsUiState(
             threads = listOf(edit.comment),
             composerOpen = true,
@@ -91,7 +91,7 @@ class ChapterCommentsUiStateTest {
 
     @Test
     fun aDeletionNeverTakesTheTotalBelowZero() {
-        val state = ChapterCommentsUiState(threads = listOf(ChapterCommentDto(id = 1)), total = 0)
+        val state = ChapterCommentsUiState(threads = listOf(chapterComment(id = 1)), total = 0)
 
         assertEquals(ChapterCommentsUiState(threads = emptyList(), total = 0), state.withDeleted(1, rootId = null))
     }

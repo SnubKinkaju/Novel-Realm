@@ -1,31 +1,32 @@
-package com.novelrealm.mobile.ui.reader.comment.discussion
+package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.data.remote.dto.account.UserSearchDto
-import com.novelrealm.mobile.data.remote.dto.discussion.ChapterCommentDto
-import com.novelrealm.mobile.data.remote.dto.discussion.CommentReactionsDto
-import com.novelrealm.mobile.data.remote.dto.discussion.CommentVotesDto
-import com.novelrealm.mobile.data.remote.dto.passage.EmojiTallyDto
+import com.novelrealm.client.model.ChapterCommentResponse
+import com.novelrealm.client.model.CommentReactionsResponse
+import com.novelrealm.client.model.CommentVotesResponse
+import com.novelrealm.client.model.EmojiTallyResponse
+import com.novelrealm.mobile.core.data.account.mentionCandidate
+import com.novelrealm.mobile.core.data.discussion.chapterComment
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ChapterCommentTreeTest {
+class ChapterCommentListTest {
 
-    private val lonelyRoot = ChapterCommentDto(id = 1, userId = 10, pseudo = "Alice", body = "Seul", mine = true)
-    private val reply = ChapterCommentDto(id = 21, userId = 30, pseudo = "Carole", body = "Réponse")
+    private val lonelyRoot = chapterComment(id = 1, body = "Seul").copy(userId = 10, pseudo = "Alice", mine = true)
+    private val reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
     private val answeredRoot =
-        ChapterCommentDto(id = 2, userId = 20, pseudo = "Bob", body = "Racine", replies = listOf(reply))
+        chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", replies = listOf(reply))
     private val threads = listOf(lonelyRoot, answeredRoot)
 
     @Test
     fun theNextPageSkipsTheThreadsAlreadyShown() {
-        val next = listOf(answeredRoot, ChapterCommentDto(id = 3))
+        val next = listOf(answeredRoot, chapterComment(id = 3))
 
         assertEquals(listOf(1L, 2L, 3L), threads.withNextPage(next).map { it.id })
     }
 
     @Test
     fun aNewThreadGoesFirstAndAReplyEndsItsThread() {
-        val created = ChapterCommentDto(id = 4, body = "Nouveau")
+        val created = chapterComment(id = 4, body = "Nouveau")
 
         val newThreads = threads.withCreated(created, rootId = null)
         val answered = threads.withCreated(created, rootId = 2).single { it.id == 2L }
@@ -53,27 +54,24 @@ class ChapterCommentTreeTest {
     }
 
     @Test
-    fun aDeletedRootWithRepliesBecomesATombstoneThatKeepsThem() {
-        val tombstone = threads.withoutComment(commentId = 2, rootId = null).single { it.id == 2L }
-
-        assertEquals(
-            answeredRoot.copy(body = null, deleted = true, mine = false, pseudo = null, avatarUrl = null),
-            tombstone,
-        )
+    fun aDeletedRootWithRepliesTakesItsWholeThread() {
+        assertEquals(listOf(1L), threads.withoutComment(commentId = 2, rootId = null).map { it.id })
+        assertEquals(1 + answeredRoot.replies.size, threads.messagesRemovedBy(commentId = 2, rootId = null))
     }
 
     @Test
     fun aDeletedReplyLeavesItsThread() {
         val thread = threads.withoutComment(commentId = 21, rootId = 2).single { it.id == 2L }
 
-        assertEquals(emptyList<ChapterCommentDto>(), thread.replies)
+        assertEquals(emptyList<ChapterCommentResponse>(), thread.replies)
     }
 
     @Test
     fun reactionsAndVotesReachTheMessageTheyConcernAtEitherLevel() {
-        val tallies = listOf(EmojiTallyDto("🔥", 2))
-        val onReply = threads.withReactions(CommentReactionsDto(commentId = 21, tallies, myReactions = listOf("🔥")))
-        val onRoot = threads.withVotes(CommentVotesDto(commentId = 1, likes = 3, dislikes = 1, myVote = 1))
+        val tallies = listOf(EmojiTallyResponse(count = 2, emoji = "🔥"))
+        val reactions = CommentReactionsResponse(commentId = 21, myReactions = listOf("🔥"), reactions = tallies)
+        val onReply = threads.withReactions(reactions)
+        val onRoot = threads.withVotes(CommentVotesResponse(commentId = 1, dislikes = 1, likes = 3, myVote = 1))
 
         assertEquals(tallies, onReply.single { it.id == 2L }.replies.single().reactions)
         assertEquals(listOf("🔥"), onReply.single { it.id == 2L }.replies.single().myReactions)
@@ -84,18 +82,18 @@ class ChapterCommentTreeTest {
 
     @Test
     fun participantsLeaveOutTheReaderTombstonesAndRepeats() {
-        val tombstone = ChapterCommentDto(id = 5, userId = 40, pseudo = "Dan", deleted = true)
-        val repeat = ChapterCommentDto(id = 6, userId = 20, pseudo = "Bob", body = "Encore")
-        val anonymous = ChapterCommentDto(id = 7, userId = null, pseudo = "Personne")
+        val tombstone = chapterComment(id = 5).copy(userId = 40, pseudo = "Dan", deleted = true)
+        val repeat = chapterComment(id = 6, body = "Encore").copy(userId = 20, pseudo = "Bob")
+        val anonymous = chapterComment(id = 7).copy(userId = null, pseudo = "Personne")
 
         val participants = (threads + tombstone + repeat + anonymous).participants(limit = 8)
 
-        assertEquals(listOf(UserSearchDto(20, "Bob"), UserSearchDto(30, "Carole")), participants)
+        assertEquals(listOf(mentionCandidate(20, "Bob"), mentionCandidate(30, "Carole")), participants)
     }
 
     @Test
     fun participantsStopAtTheLimit() {
-        val crowd = (1L..12L).map { ChapterCommentDto(id = it, userId = it, pseudo = "Lecteur $it") }
+        val crowd = (1L..12L).map { chapterComment(id = it).copy(userId = it, pseudo = "Lecteur $it") }
 
         assertEquals((1L..8L).toList(), crowd.participants(limit = 8).map { it.id })
     }
