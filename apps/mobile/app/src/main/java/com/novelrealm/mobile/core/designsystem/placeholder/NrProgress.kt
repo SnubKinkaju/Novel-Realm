@@ -12,7 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.loopsAnimations
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -28,7 +28,7 @@ fun NrProgress(modifier: Modifier = Modifier, decorative: Boolean = false, owner
     val target = modifier.size(NrSize.iconState)
     val semantics = if (decorative) Modifier.clearAndSetSemantics {} else Modifier.progressSemantics()
 
-    if (owner.motion == NrMotion.Full) {
+    if (loopsAnimations(owner)) {
         CircularProgressIndicator(modifier = target.then(semantics), color = ink, strokeWidth = NrLayout.focusStroke)
     } else {
         Canvas(target.then(semantics)) {

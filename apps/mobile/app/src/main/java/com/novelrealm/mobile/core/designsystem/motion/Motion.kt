@@ -8,6 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -17,6 +20,17 @@ private const val POP_FROM_SCALE = 0.7f
 
 @Composable
 fun rememberReducedMotion(owner: NrAppearance = materialAppearance()): Boolean = owner.motion != NrMotion.Full
+
+/**
+ * Whether an endless animation, a pulse or a spinner, may run: with full motion, and while its screen is started. A
+ * screen kept composed under another one is stopped, and a loop there would wake every frame for nobody.
+ */
+@Composable
+fun loopsAnimations(owner: NrAppearance = materialAppearance()): Boolean {
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+
+    return owner.motion == NrMotion.Full && state.isAtLeast(Lifecycle.State.STARTED)
+}
 
 fun <T> responsiveSpring(reducedMotion: Boolean): AnimationSpec<T> =
     (if (reducedMotion) NrMotion.Instant else NrMotion.Full).controlSpring()

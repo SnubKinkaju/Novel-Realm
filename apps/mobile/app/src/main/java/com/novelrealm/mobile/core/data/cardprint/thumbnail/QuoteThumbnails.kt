@@ -61,7 +61,7 @@ class QuoteThumbnails internal constructor(
         cards[key]?.let { return it }
 
         val text = SceneText(request.passage, request.signature)
-        val pictures = pictures(request, card)
+        val pictures = pictures(request, card, full = false)
 
         media.prepare {
             set.show(pictures.first, pictures.second)
@@ -74,7 +74,7 @@ class QuoteThumbnails internal constructor(
         val set = scenes() ?: return null
         val card = design(request)
         val text = SceneText(request.passage, request.signature)
-        val pictures = pictures(request, card)
+        val pictures = pictures(request, card, full = true)
         val pages = media.prepare {
             set.show(pictures.first, pictures.second)
             set.pages(card, text)
@@ -104,14 +104,14 @@ class QuoteThumbnails internal constructor(
 
     /**
      * The cover of the passage and the photo the card shows, when it has one: the one on this device, else the one the
-     * server keeps.
+     * server keeps; [full] for the pages sent at their full size.
      */
-    private suspend fun pictures(request: ThumbnailRequest, card: QuoteCard): Pair<Bitmap?, Bitmap?> {
+    private suspend fun pictures(request: ThumbnailRequest, card: QuoteCard, full: Boolean): Pair<Bitmap?, Bitmap?> {
         val onPhoto = card.picture.source == PictureSource.PHOTO
         val local = store?.takeIf { onPhoto }?.let { CardArtwork(media, it.photos).photo(card.picture)?.bitmap }
-        val remote = request.photoUrl?.takeIf { onPhoto && local == null }?.let { picture(it) }
+        val remote = request.photoUrl?.takeIf { onPhoto && local == null }?.let { picture(it, full) }
 
-        return cover(request.passage.cover) to (local ?: remote)
+        return request.passage.cover?.let { picture(it, full) } to (local ?: remote)
     }
 
     private suspend fun archive(): CardArchive? = store?.let {
@@ -122,12 +122,15 @@ class QuoteThumbnails internal constructor(
         }
     }
 
-    private suspend fun cover(url: String?): Bitmap? = url?.let { picture(it) }
-
-    private suspend fun picture(url: String): Bitmap? {
+    /**
+     * A thumbnail is a few hundred pixels wide: a picture enlarged to 1920 pixels for it gave no detail, and cost a
+     * decode of 50 to 90 ms on the printing path, 11 to 15 MB, and a collection. Only the full pages take one.
+     */
+    private suspend fun picture(url: String, full: Boolean): Bitmap? {
         val resolved = resolveImageUrl(url) ?: return null
+        val key = if (full) "$resolved$FULL_SIZE" else resolved
 
-        return covers.get(resolved) ?: media.image(resolved)?.also { covers.put(resolved, it) }
+        return covers.get(key) ?: media.image(resolved, enlarge = full)?.also { covers.put(key, it) }
     }
 
     private suspend fun scenes(): SceneSet? = scenes ?: try {
@@ -138,6 +141,7 @@ class QuoteThumbnails internal constructor(
 
     companion object {
         private const val CARD_CACHE_BYTES = 16 * 1024 * 1024
+        private const val FULL_SIZE = "#full"
         private const val COVER_CACHE_COUNT = 8
 
         /** The printer of a profile; [account] is the owner's, whose own cards apply, and null for a visitor. */

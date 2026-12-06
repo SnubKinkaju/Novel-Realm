@@ -37,6 +37,12 @@ fun rememberImageSeed(url: String?): Int? {
     return seed.value?.color
 }
 
+/**
+ * Gives the samples the seed of the picture at [url] kept from an earlier launch, so that a page showing it in its
+ * colours draws them from its first frame rather than a frame recoloured once the picture is sampled again.
+ */
+fun knowImageSeed(url: String, color: Int) = imageSeeds.put(url, SampledSeed(color))
+
 private suspend fun sample(context: Context, url: String,
     dispatcher: CoroutineDispatcher = Dispatchers.Default): Result<Int?> {
     val request = ImageRequest.Builder(context).data(url).size(SAMPLE_SIZE).allowHardware(false).build()

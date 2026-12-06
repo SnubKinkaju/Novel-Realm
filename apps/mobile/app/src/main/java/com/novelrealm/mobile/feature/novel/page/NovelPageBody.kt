@@ -4,6 +4,7 @@ package com.novelrealm.mobile.feature.novel.page
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,32 +33,49 @@ import com.novelrealm.mobile.feature.novel.header.NovelHeader
 @Composable
 internal fun NovelPageBody(data: NovelPageData, list: LazyListState, padding: PaddingValues,
     onAction: (NovelDetailAction) -> Unit) {
-    val page = data.page
-    val day = rememberLocalDay()
     val direction = LocalLayoutDirection.current
-    val top = padding.calculateTopPadding()
-    val showInfo = !page.searchOpen
     val edges = Modifier.fillMaxSize().padding(start = padding.calculateStartPadding(direction),
         end = padding.calculateEndPadding(direction))
-    val wide = usesTwoNovelPanes()
-    BoxWithConstraints(edges) {
-        val infoWidth = (maxWidth / 2).coerceAtMost(450.dp)
-        val embeddedHeader = showInfo && !wide
-        val chapterTop = if (embeddedHeader) 0.dp else top
-        Row(Modifier.fillMaxSize()) {
-            if (wide && showInfo) {
-                LazyColumn(Modifier.width(infoWidth),
-                    contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
-                    novelInformation(data, top, wide = true, onAction)
-                }
-            }
+    val body = NovelBody(data, list, padding, onAction)
 
-            VerticalFastScroller(list, Modifier.weight(1f), topContentPadding = top) {
-                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = chapterTop,
-                    bottom = padding.calculateBottomPadding())) {
-                    chapterItems(data, day, top.takeIf { embeddedHeader }, onAction)
-                }
+    // Only the two panes of a tablet need the width; a phone's page is not composed again inside its measure.
+    if (usesTwoNovelPanes()) {
+        BoxWithConstraints(edges) { NovelPanes(body, infoWidth = (maxWidth / 2).coerceAtMost(450.dp)) }
+    } else {
+        Row(edges) { ChapterPane(body, embeddedHeader = !data.page.searchOpen) }
+    }
+}
+
+/** What both layouts of the page show. */
+private class NovelBody(val data: NovelPageData, val list: LazyListState, val padding: PaddingValues,
+    val onAction: (NovelDetailAction) -> Unit)
+
+@Composable
+private fun NovelPanes(body: NovelBody, infoWidth: Dp) {
+    val showInfo = !body.data.page.searchOpen
+
+    Row(Modifier.fillMaxSize()) {
+        if (showInfo) {
+            LazyColumn(Modifier.width(infoWidth),
+                contentPadding = PaddingValues(bottom = body.padding.calculateBottomPadding())) {
+                novelInformation(body.data, body.padding.calculateTopPadding(), wide = true, body.onAction)
             }
+        }
+
+        ChapterPane(body, embeddedHeader = false)
+    }
+}
+
+@Composable
+private fun RowScope.ChapterPane(body: NovelBody, embeddedHeader: Boolean) {
+    val day = rememberLocalDay()
+    val top = body.padding.calculateTopPadding()
+    val chapterTop = if (embeddedHeader) 0.dp else top
+
+    VerticalFastScroller(body.list, Modifier.weight(1f), topContentPadding = top) {
+        LazyColumn(Modifier.fillMaxSize(), state = body.list, contentPadding = PaddingValues(top = chapterTop,
+            bottom = body.padding.calculateBottomPadding())) {
+            chapterItems(body.data, day, top.takeIf { embeddedHeader }, body.onAction)
         }
     }
 }

@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.loopsAnimations
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -47,7 +47,7 @@ private const val DIMMED = 0.72f
 
 @Composable
 fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
-    val pulse = rememberSkeletonPulse(owner.motion)
+    val pulse = rememberSkeletonPulse(owner)
     val bone = Modifier.background(MaterialTheme.colorScheme.outlineVariant, NrShape.small)
     // The bones never overlap, so the pulse may fade each of them rather than a layer drawn off screen at every frame.
     // The clip keeps the bones that overflow a short region inside it, as Modifier.alpha did.
@@ -94,7 +94,7 @@ private fun SkeletonLines() {
 
 /** The pulse of the loading placeholders, read when they draw, so that a step of it neither composes nor lays out. */
 @Composable
-internal fun rememberSkeletonPulse(motion: NrMotion): State<Float> = if (motion == NrMotion.Full) {
+internal fun rememberSkeletonPulse(owner: NrAppearance): State<Float> = if (loopsAnimations(owner)) {
     rememberInfiniteTransition(label = "loading pulse").animateFloat(
         initialValue = 1f, targetValue = DIMMED,
         animationSpec = infiniteRepeatable(tween(Duration.pulse), RepeatMode.Reverse), label = "loading pulse",

@@ -4,7 +4,12 @@ package com.novelrealm.mobile.core.designsystem.appbar
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -61,11 +66,12 @@ fun AppBar(title: String?, modifier: Modifier = Modifier, options: AppBarOptions
     AppBar(titleContent = { AppBarTitle(title, subtitle = subtitle) }, modifier = modifier, options = options)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppBar(titleContent: @Composable () -> Unit, modifier: Modifier = Modifier, options: AppBarOptions =
     AppBarOptions()) {
-    val windowInsets = options.windowInsets ?: TopAppBarDefaults.windowInsets
+    val windowInsets = options.windowInsets ?: TopAppBarDefaults.windowInsets.union(
+        WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
     val resting = options.backgroundColor ?: if (options.isActionMode) {
         MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
     } else pageChromeColor()

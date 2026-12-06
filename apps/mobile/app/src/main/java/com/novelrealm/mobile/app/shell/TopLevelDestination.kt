@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -33,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
 import com.novelrealm.mobile.app.recents.RecentsRoute
 import com.novelrealm.mobile.core.ui.avatar.AccountTabIcon
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.navigation.isRoute
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
 import com.novelrealm.mobile.feature.library.overview.LibraryRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
@@ -94,7 +94,7 @@ internal fun NavHostController.navigateToTab(destination: TopLevelDestination) {
 }
 
 internal fun NavDestination?.isTab(destination: TopLevelDestination): Boolean =
-    this?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+    this?.hierarchy?.any { it.isRoute(destination.route::class) } == true
 
 internal fun tabDirection(from: NavDestination, to: NavDestination): Int {
     val tabs = TopLevelDestination.entries

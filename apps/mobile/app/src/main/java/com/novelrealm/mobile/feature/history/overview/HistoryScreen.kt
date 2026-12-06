@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.HistoryEntryResponse
@@ -63,8 +64,11 @@ fun HistoryScreen(
     val connected = networkAvailable()
     val seen = produceState(false, navigation.shown) { value = snapshotFlow(navigation.shown).first { it } }.value
 
-    LaunchedEffect(viewModel, connected, seen) {
+    // On each start too: the shell stays composed under the reader, and a chapter read there belongs in the list.
+    LifecycleStartEffect(viewModel, connected, seen) {
         if (seen) viewModel.onAction(if (connected) HistoryAction.Resume else HistoryAction.Disconnected)
+
+        onStopOrDispose {}
     }
 
     HistoryContent(ui, {

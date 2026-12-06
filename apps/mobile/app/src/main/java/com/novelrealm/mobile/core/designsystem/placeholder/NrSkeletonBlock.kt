@@ -13,7 +13,7 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 /** One loading block the size of what it stands for, such as a card being drawn; it pulses like [NrSkeleton]. */
 @Composable
 fun NrSkeletonBlock(modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
-    val pulse = rememberSkeletonPulse(owner.motion)
+    val pulse = rememberSkeletonPulse(owner)
     val color = MaterialTheme.colorScheme.surfaceVariant
 
     Box(modifier.clearAndSetSemantics { contentDescription = "Chargement" }.drawBehind {

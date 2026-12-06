@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.pager
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +42,7 @@ import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 import com.novelrealm.mobile.feature.profile.overview.memberSinceLabel
 import com.novelrealm.mobile.feature.profile.overview.pinnedTop
 import com.novelrealm.mobile.feature.profile.overview.profilePadding
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -116,23 +122,63 @@ internal fun ProfileBody(spec: ProfileBodySpec, chrome: ProfileChrome, padding: 
     }
 
     val tabs = pages.map { CountedTab(it.tab.title) }
+    val staging = rememberPagerStaging()
+
     NrCollapsingPager(collapsing, NrCollapsingSlots(header, {
         NrPagerTabRow(NrPagerTabs(tabs, pager, Color.Unspecified, collapsing.collapsed) { spec.refreshes.top(it) })
     }, { bottom ->
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1,
-            key = { pages[it].tab.kind }, verticalAlignment = Alignment.Top) { index ->
-
-            val requests = remember(index, pager) {
-                ProfilePageRequests(spec.refreshes.topsOf(index), spec.refreshes.reloadsOf(index, pager)) {
-                    spec.refreshes.report(index, it)
-                }
-            }
-
-            val args = tabArgs(spec, profile, bottom, requests).copy(onRefreshing = requests.report)
-            ProfilePageContent(pages[index], args, profile.sharedShelves, Modifier.fillMaxSize())
-        }
+        if (staging.pages) ProfilePager(PagerSlot(spec, profile, pages, pager), staging.ahead, bottom)
+        else Box(Modifier.fillMaxSize())
     }, pinned), padding.calculateBottomPadding(), Modifier.profilePadding(padding))
 }
+
+/** What the pager of a profile shows: the profile and its pages. */
+private data class PagerSlot(val spec: ProfileBodySpec, val profile: MemberProfileResponse,
+    val pages: List<ProfileTabPage>, val pager: PagerState)
+
+@Composable
+private fun ProfilePager(slot: PagerSlot, ahead: Int, bottom: PaddingValues) {
+    val (spec, profile, pages, pager) = slot
+
+    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = ahead,
+        key = { pages[it].tab.kind }, verticalAlignment = Alignment.Top) { index ->
+
+        val requests = remember(index, pager) {
+            ProfilePageRequests(spec.refreshes.topsOf(index), spec.refreshes.reloadsOf(index, pager)) {
+                spec.refreshes.report(index, it)
+            }
+        }
+
+        val args = tabArgs(spec, profile, bottom, requests).copy(onRefreshing = requests.report)
+        ProfilePageContent(pages[index], args, profile.sharedShelves, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * When the pager comes in: the header and the tab row take the frame the profile arrives in, the pages the next one,
+ * so that the two do not make one frame of 60 ms; the page beside the shown one is composed ahead, for a swipe, once
+ * the shown one has settled, rather than in that same frame with a second request to the server.
+ */
+private class PagerStaging {
+    var pages by mutableStateOf(false)
+    var ahead by mutableIntStateOf(0)
+}
+
+@Composable
+private fun rememberPagerStaging(): PagerStaging {
+    val staging = remember { PagerStaging() }
+
+    LaunchedEffect(staging) {
+        withFrameNanos { }
+        staging.pages = true
+        delay(NEIGHBOUR_DELAY_MILLIS)
+        staging.ahead = 1
+    }
+
+    return staging
+}
+
+private const val NEIGHBOUR_DELAY_MILLIS = 1_000L
 
 private data class ProfilePageRequests(val scrollToTop: Flow<Unit>, val reloads: Flow<Unit>,
     val report: (Boolean) -> Unit)

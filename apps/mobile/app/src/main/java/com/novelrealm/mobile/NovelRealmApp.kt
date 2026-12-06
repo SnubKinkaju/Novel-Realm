@@ -19,6 +19,7 @@ import com.novelrealm.mobile.app.notify.delivery.PushSources
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
 import com.novelrealm.mobile.app.notify.direct.MessageVisibility
 import com.novelrealm.mobile.app.startup.DeferredStart
+import com.novelrealm.mobile.app.startup.warmTextStack
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
@@ -77,6 +78,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         super.onCreate()
         initializeFirebase()
         appContainer = AppContainer(this)
+        appContainer.appScope.launch { warmTextStack() }
         registerActivityLifecycleCallbacks(visibility)
         appContainer.appScope.launch { appContainer.sessionStore.restore() }
         // As Mihon's PreferencesPreload: the library's last pages are read while the activity starts, not after it.

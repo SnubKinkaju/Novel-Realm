@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,13 +30,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.createGraph
 import androidx.navigation.toRoute
 import com.novelrealm.mobile.app.recents.RecentsNavigation
 import com.novelrealm.mobile.app.recents.RecentsRoute
@@ -45,6 +46,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.navigation.isRoute
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
@@ -104,14 +106,17 @@ fun ShellScreen(
         }
     }
 
+    val tabs = remember {
+        ShellTabs({ unread.value }, requests::getValue, { selecting = it }, { bell.value }, { messages.value })
+    }
+
     val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bar else null)
     FeedRequestEffect(navigation, navController)
 
     NrScreen(frame, modifier = modifier) { innerPadding ->
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
             if (showNavigation && rail) bar()
-            ShellNavHost(navController, navigation, ShellTabs({ unread.value }, requests::getValue,
-                { selecting = it }, { bell.value }, { messages.value }), motion)
+            ShellNavHost(navController, ShellGraphInputs(navigation, tabs, motion))
         }
     }
 }
@@ -154,22 +159,32 @@ private class DestroyedOwner : LifecycleOwner {
     }
 }
 
+/**
+ * The graph is built once per controller: rebuilding it, at each new [ShellTabs] or [ShellNavigation], looked every
+ * route's serializer up again, 4 to 10 ms a time. Its destinations read the current [inputs] when they compose.
+ */
 @Composable
-private fun RowScope.ShellNavHost(controller: NavHostController, navigation: ShellNavigation, tabs: ShellTabs,
-    motion: NrMotion) {
+private fun RowScope.ShellNavHost(controller: NavHostController, inputs: ShellGraphInputs) {
     val axis = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val current = rememberUpdatedState(inputs)
+    val graph = remember(controller) {
+        controller.createGraph(startDestination = TopLevelDestination.Library.route) {
+            libraryTasks(controller)
+            tabDestinations(current, controller)
+        }
+    }
 
     NavHost(
         navController = controller,
-        startDestination = TopLevelDestination.Library.route,
+        graph = graph,
         modifier = Modifier.weight(1f),
-        enterTransition = { motion.shellEnter(initialState.destination, targetState.destination, axis) },
-        exitTransition = { motion.shellExit(initialState.destination, targetState.destination, axis) },
-    ) {
-        libraryTasks(controller)
-        tabDestinations(navigation = navigation, tabs = tabs, controller = controller, motion = motion)
-    }
+        enterTransition = { current.value.motion.shellEnter(initialState.destination, targetState.destination, axis) },
+        exitTransition = { current.value.motion.shellExit(initialState.destination, targetState.destination, axis) },
+    )
 }
+
+/** What the shell's destinations read when they compose: its navigation, what it hands its tabs, and the motion. */
+private data class ShellGraphInputs(val navigation: ShellNavigation, val tabs: ShellTabs, val motion: NrMotion)
 
 /** Use the library entry's scope so opening another task preserves the selection and server versions. */
 private fun NavGraphBuilder.libraryTasks(controller: NavHostController) {
@@ -186,21 +201,19 @@ private fun NavGraphBuilder.libraryTasks(controller: NavHostController) {
     }
 }
 
-private fun NavGraphBuilder.tabDestinations(
-    navigation: ShellNavigation,
-    tabs: ShellTabs,
-    controller: NavHostController,
-    motion: NrMotion,
-) {
-    val onOpenNovel: (Long) -> Unit = { novelId -> navigation.onOpen(NovelDetailRoute(novelId)) }
-
+private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, controller: NavHostController) {
+    val open: (Any) -> Unit = { route -> inputs.value.navigation.onOpen(route) }
+    val onOpenNovel: (Long) -> Unit = { novelId -> open(NovelDetailRoute(novelId)) }
+    val openReader = { novel: Long, chapter: Long -> open(ReaderRoute(novel, chapter)) }
     val openExplore = { controller.navigateToTab(TopLevelDestination.Explore) }
 
     screen<LibraryRoute>(controller) { nav ->
+        val (_, tabs, motion) = inputs.value
+
         motion.LibraryScreen(
             navigation = LibraryNavigation(
                 onOpenNovel = onOpenNovel,
-                onOpenChapter = { novel, chapter -> navigation.onOpen(ReaderRoute(novel, chapter)) },
+                onOpenChapter = openReader,
                 onOpenExplore = openExplore,
                 onTask = { route -> nav.navigate(route) { launchSingleTop = true } },
                 onSelectionChanged = tabs.selection,
@@ -212,7 +225,7 @@ private fun NavGraphBuilder.tabDestinations(
     }
 
     composable<RecentsRoute> {
-        val openReader = { novel: Long, chapter: Long -> navigation.onOpen(ReaderRoute(novel, chapter)) }
+        val tabs = inputs.value.tabs
 
         RecentsScreen(RecentsNavigation(
             updates = UpdatesNavigation(onOpenNovel, openReader, onSelectionChanged = tabs.selection),
@@ -223,18 +236,24 @@ private fun NavGraphBuilder.tabDestinations(
     }
 
     screen<ExploreRoute>(controller) { nav ->
+        val tabs = inputs.value.tabs
+
         ExploreScreen(navigation = ExploreNavigation(
-            onOpenNovel, onOpenReader = { id -> navigation.onOpen(PublicProfileRoute(id)) },
+            onOpenNovel, onOpenReader = { id -> open(PublicProfileRoute(id)) },
             onEditShelves = { nav.navigate(LibraryTaskRoute.Manage) },
-                scrollToTop = tabs.topRequest(TopLevelDestination.Explore),
+            scrollToTop = tabs.topRequest(TopLevelDestination.Explore),
             bell = tabs.bell,
         ))
     }
 
-    feedDestinations(navigation.onOpen, tabs.topRequest(TopLevelDestination.Feed), tabs.bell, tabs.messages)
+    // The tabs' holder lives as long as the shell, so the Fil's graph may keep the one it is built with.
+    val feed = inputs.value.tabs
+    feedDestinations(open, feed.topRequest(TopLevelDestination.Feed), feed.bell, feed.messages)
 
     composable<ProfileRoute> {
-        ProfileScreen(navigation = profileNavigation(navigation.onOpen).copy(scrollToTop = tabs.topRequest(
+        val tabs = inputs.value.tabs
+
+        ProfileScreen(navigation = profileNavigation(open).copy(scrollToTop = tabs.topRequest(
             TopLevelDestination.Profile), bell = tabs.bell))
     }
 }
@@ -263,6 +282,6 @@ private fun keyboardOpen(): Boolean = WindowInsets.isImeVisible
 
 private fun NavDestination?.showsTabBar(selecting: Boolean): Boolean = when {
     this == null -> true
-    hasRoute<LibraryRoute>() || hasRoute<RecentsRoute>() -> !selecting
-    else -> !hasRoute<LibraryTaskRoute>()
+    isRoute<LibraryRoute>() || isRoute<RecentsRoute>() -> !selecting
+    else -> !isRoute<LibraryTaskRoute>()
 }

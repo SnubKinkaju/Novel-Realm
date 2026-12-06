@@ -4,6 +4,7 @@ package com.novelrealm.mobile.core.designsystem.frame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,7 +70,7 @@ fun NrScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun StandardFrame(
     frame: NrFrame.Page,
@@ -79,7 +81,9 @@ private fun StandardFrame(
     val bar = frame.topBar?.let { it.copy(mode = it.mode ?: frame.defaultMode) }
     val hero = bar?.mode as? NrBarMode.Hero
     val colors = MaterialTheme.colorScheme
-    val safe = WindowInsets.safeDrawing.union(WindowInsets.ime)
+    // The bars' own size even while hidden: the reader hides them, and as they come back over the page left under it,
+    // a padding that followed them would lay the whole page out again at every frame, sliding it down.
+    val safe = WindowInsets.safeDrawing.union(WindowInsets.ime).union(WindowInsets.systemBarsIgnoringVisibility)
     val topSides =
         if (hero == null) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal
     val bottomColor = if (frame.bottomBar == null) colors.background else colors.surface
@@ -137,7 +141,7 @@ private fun pagePadding(measured: PaddingValues, feedback: NrScreenFeedback, ove
         bottom = measured.calculateBottomPadding() + feedback.bottomObstruction,
     )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PageHeader(bar: NrTopBarSpec?, behavior: TopAppBarScrollBehavior, feedback: NrScreenFeedback,
     overlays: Boolean) {
@@ -146,7 +150,7 @@ private fun PageHeader(bar: NrTopBarSpec?, behavior: TopAppBarScrollBehavior, fe
             val hero = (bar.mode as? NrBarMode.Hero)?.takeIf { overlays }
             val look = heroBarLook(hero != null, hero != null && hero.visibleHeight > NrSize.bar)
             // A hero page draws under the status bar, so its bar keeps the status bar's height itself, banner or not.
-            val insets = if (bar.mode is NrBarMode.Hero) WindowInsets.statusBars else WindowInsets(0)
+            val insets = if (bar.mode is NrBarMode.Hero) WindowInsets.statusBarsIgnoringVisibility else WindowInsets(0)
             AppBar(titleContent = { AppBarTitle(bar.title, Modifier.alpha(look.titleAlpha)) }, options =
                 AppBarOptions(navigateUp = bar.onBack, actions = { bar.actions() }, scrollBehavior = behavior,
                     backgroundColor = look.background, windowInsets = insets, contentColor = look.content)

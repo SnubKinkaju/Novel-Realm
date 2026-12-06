@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.systemMotion
+import com.novelrealm.mobile.core.designsystem.seedtheme.knowImageSeed
 import com.novelrealm.mobile.core.designsystem.seedtheme.rememberImageSeed
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -112,11 +113,18 @@ fun AppRootScreen(
 @Composable
 private fun rememberOwnSeed(banner: OwnBanner?, onSample: (String, Int?) -> Unit): Int? {
     val url = banner?.url
-    val sampled = rememberImageSeed(resolveImageUrl(url).takeIf { banner?.seed == null })
+    val known = banner?.seed
+    val sampled = rememberImageSeed(resolveImageUrl(url).takeIf { known == null })
     val report by rememberUpdatedState(onSample)
 
     LaunchedEffect(url, sampled) {
         if (url != null && sampled != null) report(url, sampled)
+    }
+
+    LaunchedEffect(url, known) {
+        val resolved = resolveImageUrl(url)
+
+        if (resolved != null && known != null) knowImageSeed(resolved, known)
     }
 
     return banner?.seed ?: sampled

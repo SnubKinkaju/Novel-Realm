@@ -1,14 +1,10 @@
 package com.novelrealm.mobile.feature.profile.comments
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,10 +27,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.client.model.MentionResponse
@@ -154,12 +155,11 @@ private fun CommentQuote(comment: MemberCommentResponse) {
     val excerpt = comment.passageExcerpt
 
     when {
-        excerpt != null -> Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(PassageBarWidth).fillMaxHeight().clip(NrShape.pill)
-                .background(MaterialTheme.colorScheme.primary))
-            Spacer(Modifier.width(NrSpace.sm))
-            Muted { Text(excerpt, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
-                maxLines = PASSAGE_LINES, overflow = TextOverflow.Ellipsis) }
+        excerpt != null -> {
+            val bar = MaterialTheme.colorScheme.primary
+
+            Muted { Text(excerpt, Modifier.passageBar(bar), style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic, maxLines = PASSAGE_LINES, overflow = TextOverflow.Ellipsis) }
         }
         comment.reply -> Muted {
             Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
@@ -170,6 +170,17 @@ private fun CommentQuote(comment: MemberCommentResponse) {
         }
     }
 }
+
+/**
+ * The bar beside a quoted passage, drawn behind the text rather than as a box of its height: a row of intrinsic
+ * height measured each excerpt twice.
+ */
+private fun Modifier.passageBar(color: Color): Modifier = drawBehind {
+    val width = PassageBarWidth.toPx()
+    val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+
+    drawRoundRect(color, Offset(start, 0f), Size(width, size.height), CornerRadius(width / 2))
+}.padding(start = PassageBarWidth + NrSpace.sm)
 
 /**
  * The text of a comment with its mentions and its GIF. It stays behind this one call so that the comment component of

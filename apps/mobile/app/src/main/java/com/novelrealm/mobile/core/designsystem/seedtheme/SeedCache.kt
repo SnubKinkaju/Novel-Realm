@@ -16,6 +16,10 @@ class SeedCache(capacity: Int) {
 
     fun peek(key: String): SampledSeed? = synchronized(seeds) { seeds[key] }
 
+    fun put(key: String, seed: SampledSeed) {
+        synchronized(seeds) { seeds[key] = seed }
+    }
+
     suspend fun get(key: String, sample: suspend () -> Result<Int?>): SampledSeed? {
         peek(key)?.let { return it }
 

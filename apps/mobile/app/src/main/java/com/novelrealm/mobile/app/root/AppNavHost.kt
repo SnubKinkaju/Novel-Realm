@@ -8,9 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -35,9 +35,16 @@ import com.novelrealm.mobile.app.shell.ShellScreen
 import com.novelrealm.mobile.app.shell.feedNavigation
 import com.novelrealm.mobile.app.shell.profileNavigation
 import com.novelrealm.mobile.app.statebanner.AppStatePanel
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
+import com.novelrealm.mobile.core.ui.navigation.RetainedLayers
+import com.novelrealm.mobile.core.ui.navigation.RetainedScreens
+import com.novelrealm.mobile.core.ui.navigation.isRoute
+import com.novelrealm.mobile.core.ui.navigation.rememberRetainedScreens
+import com.novelrealm.mobile.core.ui.navigation.retainedScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
@@ -117,7 +124,7 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
             val route = routeOf(pendingTarget)
 
             if (pendingTarget.conversationId == null && route != InboxRoute &&
-                navController.currentDestination?.hasRoute<ShellRoute>() == true) {
+                navController.currentDestination?.isRoute<ShellRoute>() == true) {
                 navController.navigate(InboxRoute)
             }
 
@@ -133,33 +140,43 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
 
     val current by navController.currentBackStackEntryAsState()
+    val retained = rememberRetainedScreens(navController)
 
     Box(modifier.fillMaxSize()) {
-        AppStatePanel(immersive = current?.destination?.hasRoute<ReaderRoute>() == true) {
-            NavHost(
-                navController = navController, startDestination = ShellRoute, modifier = Modifier.fillMaxSize(),
-                enterTransition = { motion.enter(direction) }, exitTransition = { motion.exit(direction) },
-                popEnterTransition = { motion.enter(-direction) }, popExitTransition = { motion.exit(-direction) },
-            ) {
-                screen<ShellRoute>(navController) { nav ->
-                    ShellScreen(
-                        motion = motion,
-                        navigation = ShellNavigation(onOpen = { nav.openOrSend(it, send) },
-                            feedRequest = nav.entry.savedStateHandle.getStateFlow(SHOW_FEED, false),
-                            feedShown = { nav.entry.savedStateHandle[SHOW_FEED] = false }),
-                    )
+        AppStatePanel(immersive = current?.destination?.isRoute<ReaderRoute>() == true) {
+            Box(Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController, startDestination = ShellRoute, modifier = Modifier.fillMaxSize(),
+                    enterTransition = { motion.enter(direction) }, exitTransition = { motion.exit(direction) },
+                    popEnterTransition = { motion.enter(-direction) }, popExitTransition = { motion.exit(-direction) },
+                ) {
+                    retainedScreen<ShellRoute>(retained) { nav -> ShellEntry(nav, motion, send) }
+
+                    preferenceDestinations(navController, onLogout)
+                    settingsDestinations(navController, onLogout, appearance, sendTo)
+                    memberDestinations(navController, send)
+                    contentDestinations(navController, retained, appearance, sendTo)
+                    messageDestinations(navController)
                 }
 
-                preferenceDestinations(navController, onLogout)
-                settingsDestinations(navController, onLogout, appearance, sendTo)
-                memberDestinations(navController, send)
-                contentDestinations(navController, appearance, sendTo)
-                messageDestinations(navController)
+                RetainedLayers(retained, Modifier.zIndex(-1f))
             }
         }
 
         SendToLayer(sending.value, navController) { sending.value = null }
     }
+}
+
+/** The tab shell, whose navigation is kept as long as its entry, so that its graph is never built again. */
+@Composable
+private fun ShellEntry(nav: EntryNavigator, motion: NrMotion, send: (SendItem) -> Unit) {
+    val navigation = remember(nav) {
+        ShellNavigation(onOpen = { nav.openOrSend(it, send) },
+            feedRequest = nav.entry.savedStateHandle.getStateFlow(SHOW_FEED, false),
+            feedShown = { nav.entry.savedStateHandle[SHOW_FEED] = false })
+    }
+
+    ShellScreen(motion = motion, navigation = navigation)
 }
 
 private fun NavGraphBuilder.settingsDestinations(navController: NavHostController, onLogout: () -> Unit,
@@ -239,9 +256,9 @@ private fun NavGraphBuilder.memberDestinations(navController: NavHostController,
     }
 }
 
-private fun NavGraphBuilder.contentDestinations(navController: NavHostController, appearance: NrAppearance,
-    sendTo: (MessageShareResponse) -> Unit) {
-    screen<NovelDetailRoute>(navController) { nav ->
+private fun NavGraphBuilder.contentDestinations(navController: NavHostController, retained: RetainedScreens,
+    appearance: NrAppearance, sendTo: (MessageShareResponse) -> Unit) {
+    retainedScreen<NovelDetailRoute>(retained) { nav ->
         NovelDetailScreen(
             navigation = NovelDetailNavigation(
                 onBack = nav.back,

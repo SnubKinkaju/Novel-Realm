@@ -4,7 +4,10 @@ package com.novelrealm.mobile.core.designsystem.scaffold
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -37,7 +40,7 @@ data class ScaffoldBars(val topBar: @Composable (TopAppBarScrollBehavior) -> Uni
 data class ScaffoldOptions(val contentWindowInsets: WindowInsets? = null, val containerColor: Color = Color.Unspecified,
     val topBarScrollBehavior: TopAppBarScrollBehavior? = null, val contentColor: Color = Color.Unspecified)
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun Scaffold(modifier: Modifier = Modifier, bars: ScaffoldBars = ScaffoldBars(), options: ScaffoldOptions =
     ScaffoldOptions(),
@@ -46,7 +49,9 @@ fun Scaffold(modifier: Modifier = Modifier, bars: ScaffoldBars = ScaffoldBars(),
     val topBarScrollBehavior = options.topBarScrollBehavior ?: TopAppBarDefaults.pinnedScrollBehavior(
         rememberTopAppBarState())
     val containerColor = options.containerColor.takeOrElse { MaterialTheme.colorScheme.background }
-    val contentWindowInsets = options.contentWindowInsets ?: ScaffoldDefaults.contentWindowInsets
+    // As NrScreen's frame: the bars' size even while the reader hides them, so a page under it stays still.
+    val contentWindowInsets = options.contentWindowInsets ?:
+        ScaffoldDefaults.contentWindowInsets.union(WindowInsets.systemBarsIgnoringVisibility)
     var fabHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 

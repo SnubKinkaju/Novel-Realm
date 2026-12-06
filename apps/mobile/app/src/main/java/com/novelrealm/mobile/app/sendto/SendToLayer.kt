@@ -12,12 +12,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
+import com.novelrealm.mobile.core.ui.navigation.isRoute
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
@@ -55,7 +55,7 @@ internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit) = 
 @Composable
 internal fun BoxScope.SendToLayer(item: SendItem?, navController: NavHostController, onClose: () -> Unit) {
     val entry by navController.currentBackStackEntryAsState()
-    val tabs = entry?.destination?.hasRoute<ShellRoute>() == true
+    val tabs = entry?.destination?.isRoute<ShellRoute>() == true
     val place = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         .padding(bottom = if (tabs) TabBarHeight else NrSpace.none)
 
