@@ -36,7 +36,8 @@ class AuthenticationService {
      * @throws InvalidCredentialsException when the email is unknown, the password wrong, or the account a Google one
      */
     LoginResponse login(LoginRequest request, HttpServletResponse response) {
-        UserEntity user = userRepository.findByEmail(request.email()).orElseThrow(InvalidCredentialsException::new);
+        String email = UserEntity.normalizeEmail(request.email());
+        UserEntity user = userRepository.findByEmail(email).orElseThrow(InvalidCredentialsException::new);
         boolean passwordMatches = user.getProvider() != AuthProviderType.GOOGLE
                 && passwordEncoder.matches(request.password(), user.getPassword());
         if (!passwordMatches) {

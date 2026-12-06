@@ -1,6 +1,7 @@
 package com.novelrealm.module.account.user;
 
 import java.time.Instant;
+import java.util.Locale;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -53,9 +54,17 @@ public class UserEntity {
 
     public UserEntity(String pseudo, String email, String password, AuthProviderType provider) {
         this.pseudo = pseudo;
-        this.email = email;
+        this.email = normalizeEmail(email);
         this.password = password;
         this.provider = provider;
+    }
+
+    /**
+     * The form an email is stored and compared in: one account per address, whatever case it is typed in. Accounts
+     * created before this rule may hold another case, which is why {@link UserRepository} compares in lowercase.
+     */
+    public static String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     @PrePersist

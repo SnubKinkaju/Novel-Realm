@@ -1,6 +1,7 @@
 package com.novelrealm.module.account.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +43,32 @@ class UserRepositoryTest {
         assertThat(loaded.getBannerUrl()).isEqualTo("/uploads/banners/b.png");
         assertThat(loaded.getPreferences()).contains("gold");
         assertThat(loaded.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void anAccountIsFoundWhateverTheCaseOfItsStoredEmailAndOfTheLookup() {
+        Long legacy = legacyAccount("Legacy@Example.com");
+
+        assertThat(users.findByEmail("legacy@example.com")).map(UserEntity::getId).contains(legacy);
+        assertThat(users.findByEmail("LEGACY@example.COM")).map(UserEntity::getId).contains(legacy);
+        assertThat(users.existsByEmail("legacy@EXAMPLE.com")).isTrue();
+        assertThat(users.visibleProfile("legacy@example.com", legacy)).map(UserEntity::getId).contains(legacy);
+        assertThat(users.visibleProfiles("LEGACY@example.com")).extracting(UserEntity::getId).contains(legacy);
+    }
+
+    @Test
+    void theDatabaseRefusesASecondAccountWhoseEmailDiffersOnlyByCase() {
+        legacyAccount("Twin@Example.com");
+
+        assertThatThrownBy(() -> legacyAccount("twin@example.com")).hasStackTraceContaining("users_email_lower_key");
+    }
+
+    @Test
+    void aNewAccountStoresItsEmailInLowercaseWithoutItsSpaces() {
+        UserEntity user = entities.persistAndFlush(
+                new UserEntity("Spaced", " Spaced@Example.COM ", "hash", AuthProviderType.LOCAL));
+
+        assertThat(user.getEmail()).isEqualTo("spaced@example.com");
     }
 
     @Test
@@ -116,6 +143,16 @@ class UserRepositoryTest {
                 AuthProviderType.LOCAL);
 
         return entities.persistAndFlush(user).getId();
+    }
+
+    /** An account created before the emails were stored in lowercase. */
+    private Long legacyAccount(String email) {
+        Object id = entities.getEntityManager().createNativeQuery("""
+                INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
+                VALUES ('Legacy', :email, 'hash', 'LOCAL', now(), now()) RETURNING id
+                """).setParameter("email", email).getSingleResult();
+
+        return ((Number) id).longValue();
     }
 
     private static List<String> pseudos(List<UserEntity> candidates) {

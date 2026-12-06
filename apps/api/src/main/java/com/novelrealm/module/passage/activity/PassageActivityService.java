@@ -64,7 +64,8 @@ class PassageActivityService {
 
     /**
      * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
-     * block.
+     * block. The toggles of one reader run one after the other: two taps at once would both find nothing to remove,
+     * and both store the emoji.
      *
      * @throws InvalidPassageException when the block is not in the chapter or the string is not an emoji
      */
@@ -76,13 +77,33 @@ class PassageActivityService {
         String emoji = EmojiValidator.sanitize(request.emoji())
                 .orElseThrow(() -> new InvalidPassageException("Ce n'est pas un emoji valide"));
 
-        annotationRepository.findReaction(anchor, userId, emoji).ifPresentOrElse(
-                annotationRepository::delete,
-                () -> annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji)));
+        userDirectory.lockWriter(userId);
+
+        List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
+                .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
+                .filter(reaction -> anchors.resolvesTo(
+                        reaction.getBlockIndex(), reaction.getTextHash(), anchor.blockIndex()))
+                .toList();
+
+        if (onThisBlock.isEmpty()) {
+            annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
+        } else {
+            annotationRepository.deleteAll(onThisBlock);
+        }
+
         // Counted again from the database, or the chip would jump back under the finger.
         annotationRepository.flush();
 
         return reactionsOf(anchors, anchor, userId);
+    }
+
+    /**
+     * The emoji of a stored reaction as the validator qualifies it today. Rows stored before may hold {@code ❤} for
+     * {@code ❤️}: they count as the same reaction, and the reader's toggle removes them. A stored string the validator
+     * no longer accepts stays as it is.
+     */
+    private static String qualified(String stored) {
+        return stored == null ? null : EmojiValidator.sanitize(stored).orElse(stored);
     }
 
     /** Adds the comments on live passages, and returns how many hang on passages gone from the chapter. */
@@ -146,14 +167,18 @@ class PassageActivityService {
             comments += count;
         }
 
-        void addReaction(String emoji, long count, boolean mine) {
+        void addReaction(String storedEmoji, long count, boolean mine) {
+            String emoji = qualified(storedEmoji);
+
             if (emoji == null) {
                 return;
             }
 
             countsByEmoji.merge(emoji, count, Long::sum);
 
-            if (mine) {
+            // Two rows of the reader may land here: two anchors resolving to this block after the chapter was ingested
+            // again, or two forms of one emoji stored before the emojis were qualified.
+            if (mine && !myReactions.contains(emoji)) {
                 myReactions.add(emoji);
             }
         }

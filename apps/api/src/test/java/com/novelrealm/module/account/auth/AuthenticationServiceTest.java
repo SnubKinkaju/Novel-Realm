@@ -53,6 +53,18 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void loginLooksTheAccountUpWhateverCaseTheMemberTypes() {
+        UserEntity user = new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
+        when(tokenService.issue(EMAIL, response)).thenReturn(TOKEN);
+
+        LoginResponse login = service.login(new LoginRequest(" ALICE@example.com ", PASSWORD), response);
+
+        assertThat(login.token()).isEqualTo(TOKEN);
+    }
+
+    @Test
     void loginRefusesAnUnknownEmailAWrongPasswordAndAGoogleAccount() {
         when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail(EMAIL))

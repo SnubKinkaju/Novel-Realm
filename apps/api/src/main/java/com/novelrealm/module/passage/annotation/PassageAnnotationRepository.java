@@ -55,16 +55,20 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             """)
     List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash);
 
+    /**
+     * The reactions of the reader, every emoji, on every block of the chapter holding this text. Identical blocks
+     * share the hash, and an anchor written before the chapter was ingested again may hold another index, so the
+     * service keeps those that resolve to the block the reader tapped. The emoji is compared there too: a row stored
+     * before the emojis were qualified may hold {@code ❤} where the reader now sends {@code ❤️}.
+     */
     @Query("""
             select a from PassageAnnotationEntity a
             where a.chapterId = :#{#anchor.chapterId()}
               and a.textHash = :#{#anchor.textHash()}
               and a.userId = :userId
-              and a.emoji = :emoji
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.REACTION
             """)
-    Optional<PassageAnnotationEntity> findReaction(
-            @Param("anchor") Anchor anchor, @Param("userId") Long userId, @Param("emoji") String emoji);
+    List<PassageAnnotationEntity> findReactions(@Param("anchor") Anchor anchor, @Param("userId") Long userId);
 
     boolean existsByUserIdAndKindAndCreatedAtAfter(Long userId, PassageAnnotationKind kind, Instant since);
 
@@ -89,7 +93,7 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
 
         long getTotal();
 
-        /** 1 when the reader put this emoji, 0 otherwise: the table holds one row at most per reader and emoji. */
+        /** 1 when the reader put this emoji, 0 otherwise: one row at most per reader, anchor and emoji. */
         long getMine();
     }
 

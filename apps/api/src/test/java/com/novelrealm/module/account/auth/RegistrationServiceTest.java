@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -46,6 +47,47 @@ class RegistrationServiceTest {
                 .isInstanceOf(EmailAlreadyUsedException.class)
                 .hasMessage("L'email alice@example.com est déjà utilisé");
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRefusesACaseVariantOfAnEmailAlreadyUsed() {
+        when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Mallory", " Alice@Example.COM ", PASSWORD)))
+                .isInstanceOf(EmailAlreadyUsedException.class)
+                .hasMessage("L'email alice@example.com est déjà utilisé");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerStoresTheEmailInLowercaseWithoutItsSpaces() {
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
+
+        UserResponse response = service.register(new RegisterRequest("Alice", " Alice@Example.COM ", PASSWORD));
+
+        assertThat(response.email()).isEqualTo(EMAIL);
+        verify(welcomeMailService).send(EMAIL, "Alice");
+    }
+
+    @Test
+    void aRegistrationThatLosesARaceOnTheEmailIsRefusedAsAnEmailAlreadyUsed() {
+        when(userRepository.existsByEmail(EMAIL)).thenReturn(false, true);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
+        when(userRepository.save(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("users_email"));
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD)))
+                .isInstanceOf(EmailAlreadyUsedException.class);
+        verifyNoInteractions(welcomeMailService);
+    }
+
+    @Test
+    void aViolationThatLeavesTheAddressFreeIsNotReportedAsAnEmailAlreadyUsed() {
+        DataIntegrityViolationException tooLong = new DataIntegrityViolationException("value too long");
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
+        when(userRepository.save(any(UserEntity.class))).thenThrow(tooLong);
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD))).isSameAs(tooLong);
     }
 
     @Test
@@ -95,6 +137,17 @@ class RegistrationServiceTest {
         assertThat(created.getPassword()).isNull();
         assertThat(created.getAvatarUrl()).isEqualTo(PICTURE);
         verify(welcomeMailService).send(EMAIL, "Alice G");
+    }
+
+    @Test
+    void aGoogleSignInThatLosesARaceOnItsFirstVisitSignsInTheAccountTheOtherOneCreated() {
+        UserEntity winner = withId(new UserEntity("Alice G", EMAIL, null, AuthProviderType.GOOGLE));
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty())
+                .thenReturn(Optional.of(winner));
+        when(userRepository.save(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("users_email"));
+
+        assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE)).isSameAs(winner);
+        verifyNoInteractions(welcomeMailService);
     }
 
     private static UserEntity withId(UserEntity user) {

@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at  TIMESTAMP NOT NULL
 );
 
+-- One account per address whatever its case (#115): the API looks every address up with lower(email).
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
+
 -- ──────────────────────────── Catalogue ─────────────────────────────
 CREATE TABLE IF NOT EXISTS novels (
     id              BIGSERIAL PRIMARY KEY,
@@ -325,13 +328,19 @@ CREATE INDEX IF NOT EXISTS idx_passage_annotation_chapter_block
 CREATE INDEX IF NOT EXISTS idx_passage_annotation_chapter_kind_block
     ON passage_annotation (chapter_id, kind, block_index);
 
--- Les réactions de bloc sont MULTI-EMOJI (comme sur Discord) : un lecteur peut
--- cumuler 👍 et 🔥 sur le même paragraphe, une ligne REACTION par emoji. Il n'y
--- a donc PAS d'index d'unicité « une réaction par passage » — il a existé puis
--- a été retiré (db/migrations/2026-08-22_block_reactions_multi.sql). Poser deux
--- fois le même emoji est empêché côté service (le geste est un bascule), pas par
--- une contrainte. L'agrégat s'appuie sur idx_passage_annotation_chapter_kind_block
--- ci-dessus.
+-- Block reactions are multi-emoji, as on Discord: a reader may put 👍 and 🔥 on
+-- the same paragraph, one REACTION row per emoji, so there is no "one reaction
+-- per passage" index any more (db/migrations/2026-08-22_block_reactions_multi.sql).
+-- The same emoji twice on one anchor is refused here, as the last guard behind
+-- the service, which locks the reader and toggles: two taps at once would
+-- otherwise both insert (db/migrations/2026-12-17_block_reaction_once.sql). The
+-- block index is part of the key, so two paragraphs with the same text each hold
+-- their own reaction. The emoji is compared without its presentation selectors:
+-- ❤ and ❤️ are one reaction. The tallies use idx_passage_annotation_chapter_kind_block.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_passage_annotation_reaction_once
+    ON passage_annotation (chapter_id, user_id, block_index, text_hash,
+                           (regexp_replace(emoji, U&'[\FE0E\FE0F]', '', 'g')))
+    WHERE kind = 'REACTION';
 
 -- Fil d'un passage, du plus ancien au plus récent : une discussion se lit
 -- dans l'ordre où elle s'est tenue. Interrogé par EMPREINTE — cherché à

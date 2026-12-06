@@ -2,6 +2,7 @@ package com.novelrealm.module.account.auth;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -33,29 +34,56 @@ class RegistrationService {
         this.adminAccessService = adminAccessService;
     }
 
-    /** @throws EmailAlreadyUsedException when an account already signs in with this email */
+    /**
+     * @throws EmailAlreadyUsedException when an account already signs in with this email, whatever its case, including
+     *     one created by a concurrent registration that the unique index of the email refused
+     */
     UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new EmailAlreadyUsedException(request.email());
+        String email = UserEntity.normalizeEmail(request.email());
+
+        if (userRepository.existsByEmail(email)) {
+            throw new EmailAlreadyUsedException(email);
         }
 
         String hashedPassword = passwordEncoder.encode(request.password());
-        UserEntity user = createAccount(
-                new UserEntity(request.pseudo(), request.email(), hashedPassword, AuthProviderType.LOCAL));
-        return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
+
+        try {
+            UserEntity user =
+                    createAccount(new UserEntity(request.pseudo(), email, hashedPassword, AuthProviderType.LOCAL));
+
+            return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
+        } catch (DataIntegrityViolationException exception) {
+            throw takenAddressOr(email, exception);
+        }
     }
 
     /**
      * The account of this Google email, created on its first sign-in without a password, with the Google picture as
-     * its avatar. An existing account of the same email, local or Google, is the one signed in.
+     * its avatar. An existing account of the same email, local or Google and whatever its case, is the one signed in.
      */
     UserEntity googleAccount(String email, String pseudo, String pictureUrl) {
-        return userRepository.findByEmail(email).orElseGet(() -> {
-            UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
-            user.setAvatarUrl(pictureUrl);
+        return userRepository.findByEmail(email).orElseGet(() -> createGoogleAccount(email, pseudo, pictureUrl));
+    }
 
+    /** Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. */
+    private UserEntity createGoogleAccount(String email, String pseudo, String pictureUrl) {
+        UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
+        user.setAvatarUrl(pictureUrl);
+
+        try {
             return createAccount(user);
-        });
+        } catch (DataIntegrityViolationException exception) {
+            return userRepository.findByEmail(email).orElseThrow(() -> exception);
+        }
+    }
+
+    /** A violation that leaves the address free, such as an address longer than its column, is not a taken one. */
+    private RuntimeException takenAddressOr(String email, DataIntegrityViolationException violation) {
+        if (userRepository.existsByEmail(email)) {
+            return new EmailAlreadyUsedException(email);
+        }
+
+        return violation;
     }
 
     /** A welcome mail that fails does not fail the account. */

@@ -1,6 +1,7 @@
 package com.novelrealm.module.passage.annotation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -23,6 +25,8 @@ class PassageAnnotationRepositoryTest {
 
     private static final String HEART = "❤️";
     private static final String FIRE = "🔥";
+    /** The heart as stored before the emojis were qualified, without its emoji presentation selector. */
+    private static final String BARE_HEART = "\u2764";
 
     @Autowired
     private TestEntityManager entities;
@@ -93,14 +97,35 @@ class PassageAnnotationRepositoryTest {
     }
 
     @Test
-    void findsTheReactionOfTheReaderWithThisEmojiOnThePassage() {
+    void findsTheReactionsOfTheReaderOnEveryBlockHoldingTheText() {
         PassageAnnotationEntity mine = persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        PassageAnnotationEntity onTheTwin = persisted(PassageAnnotationEntity.reaction(reader, twin(anchor), HEART));
+        PassageAnnotationEntity anotherEmoji = persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
         persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
-        persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+        persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Not a reaction"));
 
-        assertThat(annotations.findReaction(anchor, reader, HEART)).map(PassageAnnotationEntity::getId)
-                .contains(mine.getId());
-        assertThat(annotations.findReaction(moved, reader, HEART)).isEmpty();
+        assertThat(annotations.findReactions(anchor, reader)).extracting(PassageAnnotationEntity::getId)
+                .containsExactlyInAnyOrder(mine.getId(), onTheTwin.getId(), anotherEmoji.getId());
+        assertThat(annotations.findReactions(moved, reader)).isEmpty();
+    }
+
+    @Test
+    void refusesTheSameReactionOfTheReaderTwiceOnOneAnchor() {
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        persisted(PassageAnnotationEntity.reaction(reader, twin(anchor), HEART));
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+
+        assertThatThrownBy(() -> annotations.saveAndFlush(PassageAnnotationEntity.reaction(reader, anchor, HEART)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void refusesTheBareFormOfAReactionTheReaderHolds() {
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+
+        assertThatThrownBy(() -> annotations.saveAndFlush(PassageAnnotationEntity.reaction(reader, anchor, BARE_HEART)))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -110,6 +135,11 @@ class PassageAnnotationRepositoryTest {
         persisted(PassageAnnotationEntity.comment(other, anchor, null, "Another root"));
 
         assertThat(annotations.findReplyIds(root.getId())).containsExactly(reply.getId());
+    }
+
+    /** The same text further down the chapter, as a repeated scene separator. */
+    private static Anchor twin(Anchor anchor) {
+        return new Anchor(anchor.chapterId(), anchor.blockIndex() + 10, anchor.textHash());
     }
 
     private PassageAnnotationEntity persisted(PassageAnnotationEntity annotation) {

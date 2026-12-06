@@ -13,18 +13,21 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     Long lockWriter(@Param("id") Long id);
 
+    @Query("SELECT u FROM UserEntity u WHERE lower(u.email) = lower(:email)")
     Optional<UserEntity> findByEmail(String email);
 
-    boolean existsByEmail(String email);
+    default boolean existsByEmail(String email) {
+        return findByEmail(email).isPresent();
+    }
 
     @Query(value = """
-            SELECT u.* FROM users u JOIN users v ON v.email = :email
+            SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
             WHERE social_can_read(v.id, u.id) ORDER BY u.id
             """, nativeQuery = true)
     List<UserEntity> visibleProfiles(String email);
 
     @Query(value = """
-            SELECT u.* FROM users u JOIN users v ON v.email = :email
+            SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
             WHERE u.id = :id AND social_can_read(v.id, u.id)
             """, nativeQuery = true)
     Optional<UserEntity> visibleProfile(String email, Long id);
