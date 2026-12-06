@@ -7,6 +7,8 @@ services:
     environment:
       # No configuration reads this profile yet: it only shows in the startup log of the API.
       SPRING_PROFILES_ACTIVE: dev
+      # The web client of the development stack is served over plain http, where a browser drops a Secure cookie.
+      JWT_COOKIE_SECURE: "false"
     # Opens the JDWP port the IDE attaches to (.vscode/launch.json, "API: attach (stack)"). Published on 127.0.0.1
     # only: a debugger runs arbitrary code.
     command: ["./gradlew", "bootRun", "--no-daemon", "-PdebugPort=5005"]

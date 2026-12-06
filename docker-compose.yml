@@ -45,6 +45,13 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
+      # The session cookie of the web client is Secure, sent over HTTPS only: the stack serves production, behind the
+      # HTTPS of Cloudflare. The development override sets false. SameSite stays Lax: nginx serves the web client and
+      # relays its /api/ on one origin.
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-true}
+      JWT_COOKIE_SAMESITE: ${JWT_COOKIE_SAMESITE:-Lax}
+      JWT_COOKIE_NAME: ${JWT_COOKIE_NAME:-access_token}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-604800}
       # Comma-separated emails allowed on the admin endpoints; empty means nobody.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       # The scheduled ingestion run is off in the stack: novels are imported by hand through the admin endpoints.
