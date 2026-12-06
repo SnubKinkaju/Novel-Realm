@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS users (
     banner_url  VARCHAR(500),                          -- bannière de profil (optionnelle)
     preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
     created_at  TIMESTAMP NOT NULL,
-    updated_at  TIMESTAMP NOT NULL
+    updated_at  TIMESTAMP NOT NULL,
+    -- the tokens issued before are refused: set at creation and at each password change (2026-12-18_session_validity)
+    sessions_valid_from TIMESTAMPTZ NOT NULL DEFAULT 'epoch'
 );
 
 -- One account per address whatever its case (#115): the API looks every address up with lower(email).
@@ -568,10 +570,13 @@ CREATE TABLE IF NOT EXISTS social_follow (
 CREATE INDEX IF NOT EXISTS social_follow_incoming ON social_follow (followed_id, status, id DESC);
 CREATE INDEX IF NOT EXISTS social_follow_outgoing ON social_follow (follower_id, status, id DESC);
 
+-- created_at orders the list of the members a reader blocked, where the block is undone.
+-- Detail: db/migrations/2026-12-18_social_privacy.sql
 CREATE TABLE IF NOT EXISTS social_restriction (
     owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     kind varchar(5) NOT NULL CHECK (kind IN ('BLOCK', 'MUTE')),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     CHECK (owner_id <> member_id),
     PRIMARY KEY (owner_id, member_id, kind)
 );
@@ -663,21 +668,27 @@ CREATE TABLE IF NOT EXISTS social_reply (
 );
 CREATE INDEX IF NOT EXISTS social_reply_thread ON social_reply (post_id, id);
 
+-- A report is about a member, a post, or a reply under a post, which keeps its post too; removed content leaves its
+-- report with a NULL id. Detail of REPLY: db/migrations/2026-12-18_social_privacy.sql
 CREATE TABLE IF NOT EXISTS social_report (
     id bigserial PRIMARY KEY,
     reporter_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
-    kind varchar(6) NOT NULL CHECK (kind IN ('MEMBER', 'POST')),
+    kind varchar(6) NOT NULL CONSTRAINT social_report_kind_check CHECK (kind IN ('MEMBER', 'POST', 'REPLY')),
     post_id bigint REFERENCES social_post ON DELETE SET NULL,
+    reply_id bigint REFERENCES social_reply ON DELETE SET NULL,
     reason varchar(1000),
     reason_code varchar(16) CHECK (reason_code IN ('SPOILER', 'HARASSMENT', 'INAPPROPRIATE', 'SPAM', 'OTHER')),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     reviewed_at timestamptz,
-    CHECK (reporter_id <> member_id AND (kind = 'POST' OR post_id IS NULL)),
+    CONSTRAINT social_report_shape_check CHECK (reporter_id <> member_id
+        AND (kind IN ('POST', 'REPLY') OR post_id IS NULL)
+        AND (kind = 'REPLY' OR reply_id IS NULL)),
     CONSTRAINT social_report_reason_check CHECK (reason_code IS NOT NULL OR reason IS NOT NULL)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS social_report_member ON social_report (reporter_id, member_id) WHERE kind = 'MEMBER';
 CREATE UNIQUE INDEX IF NOT EXISTS social_report_post ON social_report (reporter_id, post_id) WHERE kind = 'POST';
+CREATE UNIQUE INDEX IF NOT EXISTS social_report_reply ON social_report (reporter_id, reply_id) WHERE kind = 'REPLY';
 
 CREATE TABLE IF NOT EXISTS social_notice (
     id bigserial PRIMARY KEY,
