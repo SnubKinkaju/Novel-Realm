@@ -58,15 +58,26 @@ data class LibraryUiState(
     val canLoadMore: Boolean
         get() = !loading && !loadingMore && result.let { it != null && criteria.page + 1 < it.items.totalPages }
 
-    val selectedItems: List<LibraryItemResponse> get() = items.filter { it.novel.id in selection }
+    /** The loaded novels the grid shows, those the « Téléchargés » filter accepts: every selection reads them. */
+    val visibleItems: List<LibraryItemResponse> by lazy { downloads.shown(items) }
+
+    val selectedItems: List<LibraryItemResponse> get() = visibleItems.filter { it.novel.id in selection }
 }
 
 data class LibraryNotice(val id: String, val text: String, val undo: List<LibraryUndo> = emptyList(),
     val retry: Boolean = false)
 
-/** The library with its downloads, its loaded novels kept to those the « Téléchargés » filter accepts. */
+/** The library with its downloads: a novel the « Téléchargés » filter now hides leaves the selection. */
 internal fun LibraryUiState.withDownloads(downloads: LibraryDownloadUiState): LibraryUiState =
-    copy(downloads = downloads, items = if (downloads.filtering) items.filter(downloads::accepts) else items)
+    copy(downloads = downloads).keepingVisibleSelection()
+
+/** The state with its selection and its range anchor kept to the novels the grid shows. */
+internal fun LibraryUiState.keepingVisibleSelection(): LibraryUiState {
+    val visible = visibleItems.mapTo(HashSet()) { it.novel.id }
+
+    return copy(selection = selection.filterTo(LinkedHashSet()) { it in visible },
+        rangeAnchor = rangeAnchor?.takeIf { it.novelId in visible })
+}
 
 /** The shelves and the addition preference just asked, each kept from before when its request failed. */
 internal fun LibraryUiState.withOverview(shelves: ApiResult<ShelfSummaryResponse>,
@@ -106,7 +117,7 @@ internal fun LibraryUiState.select(novelId: Long, range: Boolean = false): Libra
 }
 
 private fun LibraryUiState.rangeTo(novelId: Long): Set<Long> {
-    val ids = items.map { it.novel.id }
+    val ids = visibleItems.map { it.novel.id }
     val anchor = rangeAnchor?.takeIf {
         it.scope == criteria.scope && it.categoryId == criteria.categoryId && it.novelId in selection
     }
@@ -119,9 +130,9 @@ private fun LibraryUiState.rangeTo(novelId: Long): Set<Long> {
     return selection + ids.subList(minOf(start, end), maxOf(start, end) + 1)
 }
 
-internal fun LibraryUiState.allSelected(): Set<Long> = items.mapTo(linkedSetOf()) { it.novel.id }
+internal fun LibraryUiState.allSelected(): Set<Long> = visibleItems.mapTo(linkedSetOf()) { it.novel.id }
 
-internal fun LibraryUiState.inverted(): Set<Long> = items.asSequence().map { it.novel.id }
+internal fun LibraryUiState.inverted(): Set<Long> = visibleItems.asSequence().map { it.novel.id }
     .filterNot { it in selection }.toCollection(linkedSetOf())
 
 /**

@@ -13,8 +13,14 @@ import kotlinx.serialization.json.Json
 class PostDraftStore(private val root: File, private val account: () -> String?, private val slot: String) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun load(): PostDraft? = synchronized(this) {
-        val file = file() ?: return null
+    /** The account signed in now, whose slot the calls that name none use. */
+    fun owner(): String? = account()
+
+    fun load(): PostDraft? = load(account())
+
+    /** The draft in the slot of [owner], who may have signed out since: the outbox keeps a post with its author. */
+    fun load(owner: String?): PostDraft? = synchronized(this) {
+        val file = file(owner) ?: return null
 
         try {
             if (file.exists()) json.decodeFromString<PostDraft>(file.readText()) else null
@@ -26,11 +32,13 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
     }
 
     /** Keeps [draft], or forgets the kept one and its images when nothing worth keeping is left. */
-    fun save(draft: PostDraft) {
+    fun save(draft: PostDraft) = save(draft, account())
+
+    fun save(draft: PostDraft, owner: String?) {
         if (draft.isEmpty) {
-            discard()
+            discard(load(owner), owner)
         } else {
-            synchronized(this) { file()?.let { write(it, draft) } }
+            synchronized(this) { file(owner)?.let { write(it, draft) } }
         }
     }
 
@@ -46,8 +54,10 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
     }
 
     /** Forgets the draft; its images go with it unless [keepImages], when the outbox still needs them. */
-    fun discard(draft: PostDraft? = load(), keepImages: Boolean = false) {
-        synchronized(this) { file()?.delete() }
+    fun discard(draft: PostDraft? = load(), keepImages: Boolean = false) = discard(draft, account(), keepImages)
+
+    fun discard(draft: PostDraft?, owner: String?, keepImages: Boolean = false) {
+        synchronized(this) { file(owner)?.delete() }
 
         if (!keepImages) draft?.images?.forEach { File(it.path).delete() }
     }
@@ -60,5 +70,5 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
 
     private fun flag() = File(root, "spoiler-hint")
 
-    private fun file(): File? = account()?.let { File(root, "$slot-${it.hashCode().toUInt()}.json") }
+    private fun file(owner: String?): File? = owner?.let { File(root, "$slot-${it.hashCode().toUInt()}.json") }
 }

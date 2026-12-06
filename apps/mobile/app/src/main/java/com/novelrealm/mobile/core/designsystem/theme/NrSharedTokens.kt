@@ -62,6 +62,7 @@ object NrSharedTokens {
         const val normal = 180
         const val enter = 240
         const val exit = 160
+        const val fadeThrough = 200
         const val pulse = 900
     }
 

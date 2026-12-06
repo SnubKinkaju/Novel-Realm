@@ -3,7 +3,9 @@ package com.novelrealm.mobile.feature.library.overview
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.ShelfScopeType
+import com.novelrealm.mobile.core.data.download.DownloadedFilter
 import com.novelrealm.mobile.core.data.library.followedNovel
+import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -47,6 +49,20 @@ class LibraryUiStateTest {
         assertEquals(setOf(2L, 4L, 5L), some.selectCategory(invert = true).select(4, range = true).selection)
         assertNull(some.selectCategory(invert = false).rangeAnchor)
         assertEquals(listOf(1L, 3L), some.selectedItems.map { it.novel.id })
+    }
+
+    @Test
+    fun withTheDownloadedFilterSelectionsCoverOnlyTheShownNovels() {
+        val downloads = LibraryDownloadUiState(counts = mapOf(1L to 2, 3L to 1), filter = DownloadedFilter.INCLUDE)
+        val everything = state.select(1).select(2).select(3).select(4).select(5)
+        val filtered = everything.withDownloads(downloads)
+
+        assertEquals(setOf(1L, 3L), filtered.selection)
+        assertNull(state.select(4).withDownloads(downloads).rangeAnchor)
+        assertEquals(setOf(1L, 3L), filtered.allSelected())
+        assertEquals(setOf(3L), filtered.select(3).inverted())
+        assertEquals(setOf(1L, 3L), state.withDownloads(downloads).select(1).select(3, range = true).selection)
+        assertEquals(listOf(1L, 3L), filtered.selectedItems.map { it.novel.id })
     }
 
     @Test

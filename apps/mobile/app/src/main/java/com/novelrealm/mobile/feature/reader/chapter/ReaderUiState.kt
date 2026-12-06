@@ -32,7 +32,7 @@ private const val POSITION_SAVE_STEP = 3
 data class ReaderNotice(val id: Long, val message: String)
 
 data class ReaderUiState(
-    /** What the reader was opened for, which applies to the chapter it names only. */
+    /** What the reader was opened for, which applies to the chapter it names until the reader shows another. */
     val route: ReaderRoute = ReaderRoute(novelId = 0L, chapterId = 0L),
     val isLoading: Boolean = true,
     /** A neighbour is loading in place of the current chapter, which stays on screen with its bars meanwhile. */

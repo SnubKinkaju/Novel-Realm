@@ -28,4 +28,8 @@ data class LibraryDownloadUiState(
             DownloadedFilter.EXCLUDE -> !downloaded
         }
     }
+
+    /** The novels of [items] the grid shows. */
+    fun shown(items: List<LibraryItemResponse>): List<LibraryItemResponse> =
+        if (filtering) items.filter(::accepts) else items
 }

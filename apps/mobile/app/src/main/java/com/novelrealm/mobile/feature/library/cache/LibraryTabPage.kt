@@ -48,8 +48,5 @@ internal fun LibraryUiState.keepingOnlyOpenTab(): LibraryUiState =
     copy(tabPages = tabPages.filterKeys { it == criteria.tabKey })
 
 /** The novels a tab other than the open one shows, or null when it was never loaded. */
-internal fun LibraryUiState.keptItems(tabKey: String): List<LibraryItemResponse>? {
-    val kept = tabPages[tabKey]?.items ?: return null
-
-    return if (downloads.filtering) kept.filter(downloads::accepts) else kept
-}
+internal fun LibraryUiState.keptItems(tabKey: String): List<LibraryItemResponse>? =
+    tabPages[tabKey]?.items?.let(downloads::shown)

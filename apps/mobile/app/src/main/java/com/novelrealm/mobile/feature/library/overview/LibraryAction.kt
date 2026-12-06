@@ -4,6 +4,7 @@ import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadAction
+import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
 import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
 import com.novelrealm.mobile.feature.library.shelves.LibraryTask
 
@@ -32,4 +33,5 @@ sealed interface LibraryAction {
     data object OpenExplore : LibraryAction
     data class OpenTask(val task: LibraryTask) : LibraryAction
     data class Downloads(val action: LibraryDownloadAction) : LibraryAction
+    data class ShowDownloads(val downloads: LibraryDownloadUiState) : LibraryAction
 }

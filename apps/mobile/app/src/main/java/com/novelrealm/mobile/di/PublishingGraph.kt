@@ -57,6 +57,6 @@ class PublishingGraph internal constructor(
 
     val outbox by lazy {
         PostOutboxRepository(scope, PostDraftStore(folder, account, "outbox"),
-            OutboxServers(repository, publications, cards))
+            OutboxServers(repository, publications, cards), sessions.isAuthenticated)
     }
 }

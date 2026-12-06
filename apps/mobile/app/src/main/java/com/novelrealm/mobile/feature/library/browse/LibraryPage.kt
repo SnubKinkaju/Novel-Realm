@@ -41,10 +41,10 @@ internal fun LibraryPage(pages: LibraryPages, tab: LibraryTab, onEvent: (PageEve
     if (current) VisibleCovers(grid, state, onEvent)
 
     if (current && state.canLoadMore && state.pageError == null) {
-        LoadMoreEffect(grid, state.items.size) { onEvent(PageEvent.LoadMore) }
+        LoadMoreEffect(grid, state.visibleItems.size) { onEvent(PageEvent.LoadMore) }
     }
 
-    val items = if (current) state.items.takeIf { it.isNotEmpty() || state.result != null } else {
+    val items = if (current) state.visibleItems.takeIf { it.isNotEmpty() || state.result != null } else {
         state.keptItems(tab.key)
     }
 
@@ -106,8 +106,8 @@ internal sealed interface PageEvent {
 @Composable
 private fun VisibleCovers(grid: LazyGridState, state: LibraryUiState, onEvent: (PageEvent) -> Unit) {
     val latest by rememberUpdatedState(onEvent)
-    val eligible = remember(state.items) {
-        state.items.filter { it.totalChapters > it.readChapters }.mapTo(mutableSetOf()) { it.novel.id }
+    val eligible = remember(state.visibleItems) {
+        state.visibleItems.filter { it.totalChapters > it.readChapters }.mapTo(mutableSetOf()) { it.novel.id }
     }
 
     val enabled = state.display.coverPlay && !state.selecting

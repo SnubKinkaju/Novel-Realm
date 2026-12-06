@@ -95,6 +95,9 @@ internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotific
             }
         }
 
+        // The view model selects among the novels its downloads show; until it holds these, the frame shows them too.
+        LaunchedEffect(viewModel, downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
+
         val shown = remember(state, downloads) { state.withDownloads(downloads) }
         LibraryContent(shown, dispatch, navigation, modifier)
     }

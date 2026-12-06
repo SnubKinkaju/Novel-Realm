@@ -2,6 +2,8 @@ package com.novelrealm.mobile.app.shell
 
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TopLevelDestinationTest {
@@ -30,5 +32,16 @@ class TopLevelDestinationTest {
         val move = tabMove(TopLevelDestination.Profile, TopLevelDestination.Profile)
 
         assertEquals(TabMove.ScrollToTop, move)
+    }
+
+    @Test
+    fun goingFromOneTabToAnotherSwitchesTab() {
+        assertTrue(switchesTab(TopLevelDestination.Library, TopLevelDestination.Recents))
+    }
+
+    @Test
+    fun aScreenPushedInsideATabIsNoSwitchOfTab() {
+        assertFalse(switchesTab(TopLevelDestination.Feed, TopLevelDestination.Feed))
+        assertFalse(switchesTab(TopLevelDestination.Library, null))
     }
 }

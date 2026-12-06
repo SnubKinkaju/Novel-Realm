@@ -118,12 +118,10 @@ internal class LibraryPaging(
 
 private fun LibraryUiState.withPage(first: LibraryCriteria, page: LibraryBrowseResponse): LibraryUiState {
     val items = page.items.content.distinctBy { it.novel.id }
-    val visible = items.map { it.novel.id }.toSet()
 
     return copy(result = page, items = items, criteria = first.copy(page = page.items.page), loading = false,
-        refreshing = false, error = null, lastSyncMillis = System.currentTimeMillis(),
-        rangeAnchor = rangeAnchor?.takeIf { it.novelId in visible },
-        selection = selection.filterTo(LinkedHashSet()) { it in visible }).keepingPage()
+        refreshing = false, error = null, lastSyncMillis = System.currentTimeMillis()).keepingVisibleSelection()
+        .keepingPage()
 }
 
 internal fun LibraryUiState.selectCategory(invert: Boolean) =

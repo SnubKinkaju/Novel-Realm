@@ -122,6 +122,7 @@ class LibraryViewModel internal constructor(
                 state.update { it.copy(display = action.display) }
             }
             is LibraryAction.ApplyBatch -> apply(action.action)
+            is LibraryAction.ShowDownloads -> state.update { it.withDownloads(action.downloads) }
             else -> shelves.edit(state.value, action)
         }
     }

@@ -4,6 +4,7 @@ package com.novelrealm.mobile.core.designsystem.navigation
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
@@ -47,12 +48,7 @@ fun <T> NavigationBar(items: NavigationItems<T>, modifier: Modifier = Modifier, 
     } else {
         BoxWithConstraints(modifier.fillMaxWidth()) {
             val cell = (maxWidth / destinations.size.coerceAtLeast(1) - 4.dp).coerceAtLeast(1.dp)
-            val measurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val style = MaterialTheme.typography.labelMedium
-            val fitted = remember(destinations.map { it.title }, measurer, cell, style, density) {
-                measurer.fit(destinations.map { it.title }, style, with(density) { cell.toPx() }.toInt(), density)
-            }
+            val fitted = rememberFittedLabel(destinations.map { it.title }, cell)
 
             androidx.compose.material3.NavigationBar(windowInsets = windowInsets) {
                 destinations.forEach { item ->
@@ -64,6 +60,32 @@ fun <T> NavigationBar(items: NavigationItems<T>, modifier: Modifier = Modifier, 
                             style = fitted, textAlign = TextAlign.Center) })
                 }
             }
+        }
+    }
+}
+
+private data class FitKey(val titles: List<String>, val style: TextStyle, val width: Int, val density: Float,
+    val fontScale: Float)
+
+/**
+ * The fitted label styles of the process. The bar of the tabs is composed afresh at each return from a full-screen
+ * screen, and measuring its five labels again cost a few milliseconds of that frame. Composition runs on the main
+ * thread only, and the keys are a handful: one per width and font scale the bar was shown at.
+ */
+private val fittedLabels = HashMap<FitKey, TextStyle>()
+
+/** The label style of the bar, measured once per process for each width and font scale. */
+@Composable
+private fun rememberFittedLabel(titles: List<String>, cell: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.labelMedium
+
+    return remember(titles, measurer, cell, style, density) {
+        val width = with(density) { cell.toPx() }.toInt()
+
+        fittedLabels.getOrPut(FitKey(titles, style, width, density.density, density.fontScale)) {
+            measurer.fit(titles, style, width, density)
         }
     }
 }

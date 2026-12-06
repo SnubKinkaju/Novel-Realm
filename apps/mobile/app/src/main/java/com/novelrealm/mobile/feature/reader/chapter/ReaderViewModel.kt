@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
  * from the same store as Profile › Reading, so that a change made from the reader shows there at once.
  */
 class ReaderViewModel(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val chapterRepository: ChapterRepository,
     private val progressRepository: ProgressRepository,
     private val favoriteRepository: FavoriteRepository,
@@ -47,7 +47,7 @@ class ReaderViewModel(
     private val chapterActivity: ChapterActivityRepository,
 ) : ViewModel() {
 
-    private val reading = MutableStateFlow(ReaderUiState(route = savedStateHandle.readerRoute()))
+    private val reading = MutableStateFlow(ReaderUiState(route = savedStateHandle.readingRoute()))
 
     val uiState: StateFlow<ReaderUiState> = combine(reading, preferencesStore.state) { state, preferences ->
         state.copy(preferences = preferences.reader)
@@ -68,7 +68,7 @@ class ReaderViewModel(
     private val writes = Mutex()
     private var noticeId = 0L
     private var opened: Long? = null
-    private var requestedChapter = reading.value.route.chapterId
+    private var requestedChapter = savedStateHandle.readingChapter(reading.value.route)
     private var load: Job? = null
     private var prefetching: Pair<Long, Job>? = null
 
@@ -176,17 +176,18 @@ class ReaderViewModel(
 
     private fun showChapter(chapterId: Long, chapter: ChapterDetailResponse) {
         val saved = progress.entries[chapterId]
+        val route = savedStateHandle.showReading(chapterId, reading.value.route)
         progress.beginChapter(chapterId)
         opened = null
 
         reading.update {
             it.copy(
+                route = route,
                 isLoading = false,
                 loadingAdjacent = false,
                 error = null,
                 chapter = chapter,
-                initialPercent = if (it.route.fromTop && chapterId == it.route.chapterId) 0
-                else resumePercent(saved),
+                initialPercent = if (route.fromTop && chapterId == route.chapterId) 0 else resumePercent(saved),
                 isFavorite = chapterId in favorites.ids,
                 isRead = saved?.read == true,
             ).withNeighbours()

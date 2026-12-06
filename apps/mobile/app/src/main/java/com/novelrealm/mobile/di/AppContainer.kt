@@ -141,6 +141,7 @@ class AppContainer(context: Context) {
             preferencesStore.onSessionEnded()
             notificationRepository.onSessionEnded()
             chapterActivityRepository.forget()
+            publishing.outbox.onSessionEnded()
         })
     }
 

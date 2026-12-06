@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -40,21 +43,22 @@ private const val TITLE_WIDTH = 0.75f
 
 private const val META_WIDTH = 0.48f
 
+private const val DIMMED = 0.72f
+
 @Composable
 fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
-    val alpha = if (owner.motion == NrMotion.Full) {
-        rememberInfiniteTransition(label = "loading region").animateFloat(
-            initialValue = 1f, targetValue = 0.72f,
-            animationSpec = infiniteRepeatable(tween(Duration.pulse), RepeatMode.Reverse), label = "loading pulse",
-        ).value
-    } else {
-        1f
+    val pulse = rememberSkeletonPulse(owner.motion)
+    val bone = Modifier.background(MaterialTheme.colorScheme.outlineVariant, NrShape.small)
+    // The bones never overlap, so the pulse may fade each of them rather than a layer drawn off screen at every frame.
+    // The clip keeps the bones that overflow a short region inside it, as Modifier.alpha did.
+    val pulsing = Modifier.graphicsLayer {
+        alpha = pulse.value
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        clip = true
     }
 
-    val bone = Modifier.background(MaterialTheme.colorScheme.outlineVariant, NrShape.small)
-
     BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription =
-        "Chargement" }.alpha(alpha).fillMaxWidth()) {
+        "Chargement" }.then(pulsing).fillMaxWidth()) {
         val gutter = NrLayout.pageGutter(maxWidth)
         val columns =
             ((maxWidth - gutter * 2 + NrLayout.gridGap) / (NrSize.gridMin + NrLayout.gridGap)).toInt().coerceAtLeast(1)
@@ -86,4 +90,15 @@ private fun SkeletonLines() {
         Box(Modifier.fillMaxWidth(TITLE_WIDTH).height(NrSpace.lg).then(bone))
         Box(Modifier.fillMaxWidth(META_WIDTH).height(NrSpace.md).then(bone))
     }
+}
+
+/** The pulse of the loading placeholders, read when they draw, so that a step of it neither composes nor lays out. */
+@Composable
+internal fun rememberSkeletonPulse(motion: NrMotion): State<Float> = if (motion == NrMotion.Full) {
+    rememberInfiniteTransition(label = "loading pulse").animateFloat(
+        initialValue = 1f, targetValue = DIMMED,
+        animationSpec = infiniteRepeatable(tween(Duration.pulse), RepeatMode.Reverse), label = "loading pulse",
+    )
+} else {
+    rememberUpdatedState(1f)
 }

@@ -30,6 +30,9 @@ data class ReaderRoute(
 ) {
     /** Whether [chapterId] is only looked at for one of its comments: opening it for that is not reading it. */
     fun visitsComment(chapterId: Long): Boolean = commentId != NO_COMMENT && chapterId == this.chapterId
+
+    /** The route once the reader showed another chapter: a return to [chapterId] opens it as any neighbour. */
+    fun withoutTarget(): ReaderRoute = ReaderRoute(novelId, chapterId)
 }
 
 data class ReaderNavigation(
@@ -55,3 +58,27 @@ internal fun SavedStateHandle.readerRoute(): ReaderRoute = ReaderRoute(
     openComments = get<Boolean>(ReaderRoute::openComments.name) ?: false,
     commentId = get<Long>(ReaderRoute::commentId.name) ?: NO_COMMENT,
 )
+
+// The reader moves between chapters without changing its route, and the navigation restores only the route after the
+// death of the process: the reader keeps where it is under keys of its own, apart from the route's argument names.
+private const val READING_CHAPTER_KEY = "readingChapterId"
+private const val TARGET_LEFT_KEY = "routeTargetLeft"
+
+/** The route as the reader left it: without its target once another chapter was shown. */
+internal fun SavedStateHandle.readingRoute(): ReaderRoute =
+    readerRoute().let { if (get<Boolean>(TARGET_LEFT_KEY) == true) it.withoutTarget() else it }
+
+/** The chapter the reader showed last, or the route's before it showed any. */
+internal fun SavedStateHandle.readingChapter(route: ReaderRoute): Long =
+    get<Long>(READING_CHAPTER_KEY) ?: route.chapterId
+
+/** Keeps [chapterId] as the chapter being read, and returns the route that applies to it. */
+internal fun SavedStateHandle.showReading(chapterId: Long, route: ReaderRoute): ReaderRoute {
+    set(READING_CHAPTER_KEY, chapterId)
+
+    if (chapterId == route.chapterId) return route
+
+    set(TARGET_LEFT_KEY, true)
+
+    return route.withoutTarget()
+}

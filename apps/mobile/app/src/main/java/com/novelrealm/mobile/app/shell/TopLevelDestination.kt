@@ -1,6 +1,8 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.app.shell
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CollectionsBookmark
@@ -20,6 +22,11 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.enter
+import com.novelrealm.mobile.core.designsystem.motion.exit
+import com.novelrealm.mobile.core.designsystem.motion.tabEnter
+import com.novelrealm.mobile.core.designsystem.motion.tabExit
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationBar
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationItems
 import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
@@ -94,3 +101,16 @@ internal fun tabDirection(from: NavDestination, to: NavDestination): Int {
 
     return if (tabs.indexOfFirst { to.isTab(it) } >= tabs.indexOfFirst { from.isTab(it) }) 1 else -1
 }
+
+private fun NavDestination.tab(): TopLevelDestination? = TopLevelDestination.entries.firstOrNull { isTab(it) }
+
+/** Whether a move goes from one tab to another, rather than to or from a screen pushed inside a tab. */
+internal fun switchesTab(from: TopLevelDestination?, to: TopLevelDestination?): Boolean =
+    from != null && to != null && from != to
+
+/** As in Mihon, a switch of tab fades through in place, and a screen pushed inside a tab slides along the axis. */
+internal fun NrMotion.shellEnter(from: NavDestination, to: NavDestination, axis: Int): EnterTransition =
+    if (switchesTab(from.tab(), to.tab())) tabEnter() else enter(axis * tabDirection(from, to))
+
+internal fun NrMotion.shellExit(from: NavDestination, to: NavDestination, axis: Int): ExitTransition =
+    if (switchesTab(from.tab(), to.tab())) tabExit() else exit(axis * tabDirection(from, to))

@@ -16,9 +16,11 @@ import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 @Composable
 internal fun LibrarySelectionBar(state: LibraryUiState, categories: () -> Unit, remove: () -> Unit,
     send: (LibraryAction) -> Unit) {
-    val ready = state.selection.isNotEmpty() && !state.busy
-    val mark = { read: Boolean -> send(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(state.selection.toList(),
-        read))) }
+    val ready = state.selectedItems.isNotEmpty() && !state.busy
+    val mark = { read: Boolean ->
+        send(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(state.selectedItems.map { it.novel.id }, read)))
+    }
+
     SelectionActionBar(state.selecting, listOf(
         SelectionCommand("Définir la catégorie", Icons.AutoMirrored.Rounded.Label, categories, ready),
         SelectionCommand("Marquer comme lu", Icons.Rounded.DoneAll, { mark(true) }, ready),

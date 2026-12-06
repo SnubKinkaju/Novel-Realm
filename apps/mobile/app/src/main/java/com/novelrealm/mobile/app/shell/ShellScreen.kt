@@ -43,8 +43,6 @@ import com.novelrealm.mobile.app.recents.RecentsScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.motion.enter
-import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
@@ -164,8 +162,8 @@ private fun RowScope.ShellNavHost(controller: NavHostController, navigation: She
         navController = controller,
         startDestination = TopLevelDestination.Library.route,
         modifier = Modifier.weight(1f),
-        enterTransition = { motion.enter(axis * tabDirection(initialState.destination, targetState.destination)) },
-        exitTransition = { motion.exit(axis * tabDirection(initialState.destination, targetState.destination)) },
+        enterTransition = { motion.shellEnter(initialState.destination, targetState.destination, axis) },
+        exitTransition = { motion.shellExit(initialState.destination, targetState.destination, axis) },
     ) {
         libraryTasks(controller)
         tabDestinations(navigation = navigation, tabs = tabs, controller = controller, motion = motion)

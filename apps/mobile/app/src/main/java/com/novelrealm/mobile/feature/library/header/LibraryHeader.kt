@@ -37,8 +37,8 @@ internal fun LibraryHeader(state: LibraryUiState, query: String?, actions: Libra
     val (change, filter, send) = actions
 
     if (state.selecting) {
-        SelectionAppBar(SelectionBarOptions(state.selection.size, { send(LibraryAction.EndSelection) }, WindowInsets(
-            0))) {
+        SelectionAppBar(SelectionBarOptions(state.selectedItems.size, { send(LibraryAction.EndSelection) },
+            WindowInsets(0))) {
             SelectionScopeActions({ send(LibraryAction.SelectScope(invert = false)) },
                 onInvert = { send(LibraryAction.SelectScope(invert = true)) })
         }
@@ -65,7 +65,7 @@ private fun LibraryOverflow(state: LibraryUiState, send: (LibraryAction) -> Unit
             DropdownMenuItem({ Text("Ouvrir un roman au hasard") }, {
                 open = false
                 send(LibraryAction.OpenRandom)
-            }, enabled = state.items.isNotEmpty())
+            }, enabled = state.visibleItems.isNotEmpty())
 
             DropdownMenuItem({ Text("Modifier les catégories") }, {
                 open = false
