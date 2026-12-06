@@ -6432,7 +6432,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Created */
+            /** @description Bookmarked already */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterFavoriteResponse"];
+                };
+            };
+            /** @description Bookmarked */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6845,7 +6854,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description In the library already */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntryResponse"];
+                };
+            };
+            /** @description Added */
             201: {
                 headers: {
                     [name: string]: unknown;

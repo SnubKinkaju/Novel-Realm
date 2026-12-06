@@ -52,13 +52,17 @@ class ReviewService {
         return ReviewResponse.from(requireReview(author.id(), novelId), author);
     }
 
-    /** A blank text is stored as no text: a review without a comment and one with an empty comment are the same. */
+    /**
+     * A blank text is stored as no text: a review without a comment and one with an empty comment are the same. The
+     * author is locked before the read, so that two first reviews at once revise one row instead of racing to insert it.
+     */
     @Transactional
     ReviewResponse upsert(String email, Long novelId, UpsertReviewRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         novelCatalog.requireNovel(novelId);
         short rating = request.rating().shortValue();
         String body = normalizeBody(request.body());
+        userDirectory.lockWriter(author.id());
 
         Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), novelId);
         existing.ifPresent(review -> review.revise(rating, body));
@@ -68,9 +72,12 @@ class ReviewService {
         return ReviewResponse.from(reviewRepository.saveAndFlush(review), author);
     }
 
+    /** Locked as {@link #upsert} is, so that neither revises nor deletes a review another call has just deleted. */
     @Transactional
     void deleteOwn(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(userId);
+
         reviewRepository.delete(requireReview(userId, novelId));
     }
 

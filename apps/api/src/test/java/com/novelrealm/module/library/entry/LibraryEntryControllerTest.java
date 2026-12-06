@@ -60,7 +60,8 @@ class LibraryEntryControllerTest {
 
     @Test
     void addsANovelWithCreated() {
-        when(libraryEntryService.add(EMAIL, new AddLibraryEntryRequest(7L, ReadingStatus.READING))).thenReturn(ENTRY);
+        when(libraryEntryService.add(EMAIL, new AddLibraryEntryRequest(7L, ReadingStatus.READING)))
+                .thenReturn(new LibraryEntryService.EntryAddition(ENTRY, true));
 
         assertThat(mvc.post().uri("/api/library").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -70,15 +71,15 @@ class LibraryEntryControllerTest {
     }
 
     @Test
-    void answersConflictForANovelAlreadyFollowed() {
-        when(libraryEntryService.add(any(), any())).thenThrow(new LibraryEntryAlreadyExistsException(7L));
+    void answersTheEntryWithOkForANovelAlreadyFollowed() {
+        when(libraryEntryService.add(any(), any())).thenReturn(new LibraryEntryService.EntryAddition(ENTRY, false));
 
         assertThat(mvc.post().uri("/api/library").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"novelId\":7}"))
-                .hasStatus(HttpStatus.CONFLICT)
+                .hasStatus(HttpStatus.OK)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 409, "message": "Ce roman (id 7) est déjà dans votre bibliothèque"}
+                        {"novel": {"id": 7}, "status": "READING", "addedAt": "2026-01-02T03:04:05Z"}
                         """);
     }
 

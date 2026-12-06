@@ -11,8 +11,6 @@ interface ChapterFavoriteRepository extends JpaRepository<ChapterFavoriteEntity,
 
     Optional<ChapterFavoriteEntity> findByUserIdAndChapterId(Long userId, Long chapterId);
 
-    boolean existsByUserIdAndChapterId(Long userId, Long chapterId);
-
     long countByUserId(Long userId);
 
     List<ChapterFavoriteEntity> findByUserIdOrderByFavoritedAtDesc(Long userId);

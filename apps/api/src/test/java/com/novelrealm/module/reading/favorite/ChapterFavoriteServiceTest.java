@@ -37,11 +37,15 @@ class ChapterFavoriteServiceTest {
     }
 
     @Test
-    void refusesAChapterAlreadyFavorited() {
-        when(favoriteRepository.existsByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(true);
+    void answersTheBookmarkOfAChapterBookmarkedAlready() {
+        when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
+        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id()))
+                .thenReturn(Optional.of(new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
 
-        assertThatThrownBy(() -> service.add(EMAIL, CHAPTER.id()))
-                .isInstanceOf(ChapterAlreadyFavoritedException.class);
+        ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
+
+        assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null), false));
         verify(favoriteRepository, never()).save(any());
     }
 
@@ -50,9 +54,11 @@ class ChapterFavoriteServiceTest {
         when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
         when(favoriteRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        ChapterFavoriteResponse favorite = service.add(EMAIL, CHAPTER.id());
+        ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
 
-        assertThat(favorite).isEqualTo(new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null));
+        assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null), true));
+        verify(userDirectory).lockWriter(USER_ID);
     }
 
     @Test

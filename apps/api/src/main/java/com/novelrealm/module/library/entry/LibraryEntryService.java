@@ -4,6 +4,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -56,21 +57,24 @@ public class LibraryEntryService {
                 .toList();
     }
 
+    /** Idempotent: a novel in the library already answers its entry as it is, whatever status the request asks. */
     @Transactional
-    LibraryEntryResponse add(String email, AddLibraryEntryRequest request) {
+    EntryAddition add(String email, AddLibraryEntryRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
         memberships.lock(userId);
         NovelResponse novel = novelCatalog.requireNovel(request.novelId());
 
-        if (libraryEntryRepository.existsByUserIdAndNovelId(userId, novel.id())) {
-            throw new LibraryEntryAlreadyExistsException(novel.id());
+        Optional<LibraryEntryEntity> existing = libraryEntryRepository.findByUserIdAndNovelId(userId, novel.id());
+
+        if (existing.isPresent()) {
+            return new EntryAddition(toResponse(existing.get(), novel), false);
         }
 
         memberships.clearLinks(userId, novel.id());
         ReadingStatus status = Objects.requireNonNullElse(request.status(), ReadingStatus.PLAN_TO_READ);
         LibraryEntryEntity entry = libraryEntryRepository.save(new LibraryEntryEntity(userId, novel.id(), status));
 
-        return toResponse(entry, novel);
+        return new EntryAddition(toResponse(entry, novel), true);
     }
 
     @Transactional
@@ -102,6 +106,10 @@ public class LibraryEntryService {
     @Transactional(readOnly = true)
     public List<Long> readerIdsAwaitingChapters(Long novelId) {
         return libraryEntryRepository.findUserIdsByNovelIdAndStatusIn(novelId, AWAITING_CHAPTERS);
+    }
+
+    /** The entry of a novel, and whether it was {@code created} now or in the library already. */
+    record EntryAddition(LibraryEntryResponse entry, boolean created) {
     }
 
     private LibraryEntryEntity requireOwnedEntry(Long userId, Long novelId) {

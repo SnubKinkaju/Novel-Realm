@@ -58,7 +58,7 @@ class ChapterFavoriteControllerTest {
 
     @Test
     void addsAFavoriteWithCreated() {
-        when(favoriteService.add(EMAIL, 21L)).thenReturn(FAVORITE);
+        when(favoriteService.add(EMAIL, 21L)).thenReturn(new ChapterFavoriteService.FavoriteAddition(FAVORITE, true));
 
         assertThat(mvc.post().uri("/api/favorites/chapters/21").with(csrf()))
                 .hasStatus(HttpStatus.CREATED)
@@ -66,13 +66,12 @@ class ChapterFavoriteControllerTest {
     }
 
     @Test
-    void answersConflictForAChapterAlreadyFavorited() {
-        when(favoriteService.add(EMAIL, 21L)).thenThrow(new ChapterAlreadyFavoritedException(21L));
+    void answersTheBookmarkWithOkForAChapterBookmarkedAlready() {
+        when(favoriteService.add(EMAIL, 21L)).thenReturn(new ChapterFavoriteService.FavoriteAddition(FAVORITE, false));
 
         assertThat(mvc.post().uri("/api/favorites/chapters/21").with(csrf()))
-                .hasStatus(HttpStatus.CONFLICT)
-                .bodyJson().isLenientlyEqualTo("""
-                        {"status": 409, "message": "Ce chapitre (id 21) est déjà dans vos favoris"}""");
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isStrictlyEqualTo(FAVORITE_JSON);
     }
 
     @Test

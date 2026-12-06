@@ -8437,6 +8437,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterFavoriteResponse"
+                }
+              }
+            },
+            "description": "Bookmarked already"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -8445,7 +8455,7 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "Bookmarked"
           },
           "401": {
             "description": "Not authenticated"
@@ -8883,6 +8893,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryEntryResponse"
+                }
+              }
+            },
+            "description": "In the library already"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -8891,7 +8911,7 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "Added"
           },
           "400": {
             "content": {
