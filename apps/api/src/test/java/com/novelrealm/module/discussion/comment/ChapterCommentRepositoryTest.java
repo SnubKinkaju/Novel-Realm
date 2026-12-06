@@ -36,11 +36,12 @@ class ChapterCommentRepositoryTest {
     private long reader;
     private long chapter;
     private long otherChapter;
+    private long novel;
 
     @BeforeEach
     void seed() {
         reader = user();
-        long novel = novel();
+        novel = novel();
         chapter = chapter(novel, 1);
         otherChapter = chapter(novel, 2);
     }
@@ -139,6 +140,29 @@ class ChapterCommentRepositoryTest {
 
         assertThat(counts).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
                 .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L));
+    }
+
+    @Test
+    void countsTheMessagesOfEveryChapterOfANovelByItsNovelAsByItsChapters() {
+        long hidden = user("hidden");
+        ChapterCommentEntity root = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(chapter, root, "2026-12-01T01:00:00Z");
+        deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
+        ChapterCommentEntity hiddenRoot = comment(hidden, otherChapter, null, "2026-12-01T03:00:00Z");
+        comment(otherChapter, hiddenRoot, "2026-12-01T04:00:00Z");
+        comment(otherChapter, null, "2026-12-01T05:00:00Z");
+        comment(chapter(insert("""
+                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                VALUES ('other-novel', 'Other', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                """), 1), null, "2026-12-01T06:00:00Z");
+
+        List<ChapterCommentCount> byNovel = comments.countByNovel(novel, List.of(hidden));
+        List<ChapterCommentCount> byChapters = comments.countByChapters(List.of(chapter, otherChapter), List.of(hidden));
+
+        assertThat(byNovel).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
+                .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L))
+                .containsExactlyInAnyOrderElementsOf(byChapters.stream()
+                        .map(count -> tuple(count.getChapterId(), count.getCount())).toList());
     }
 
     @Test

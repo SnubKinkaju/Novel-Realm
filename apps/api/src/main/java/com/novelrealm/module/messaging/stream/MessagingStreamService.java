@@ -33,10 +33,11 @@ public class MessagingStreamService {
 
     /**
      * Opens a stream of the user, which replaces the stream the same device opened before: a device that reconnects
-     * never evicts the user's other devices, as a limit by count did once the streams it left behind added up.
+     * never evicts the user's other devices, as a limit by count did once the streams it left behind added up. The
+     * stream of a device also carries the discussion of the chapters it follows (module discussion, live).
      */
     public SseEmitter open(long user, @Nullable String device) {
-        return streams.open("messaging:" + user, device, DEVICES_PER_USER);
+        return streams.open("messaging:" + user, EventStreamService.deviceOf(user, device), DEVICES_PER_USER);
     }
 
     public void changed(ConversationAccessProjection context, @Nullable Long message, EventKind kind, boolean peer) {

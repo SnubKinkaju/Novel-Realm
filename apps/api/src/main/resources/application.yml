@@ -10,15 +10,22 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/novelrealm
     username: ${DB_USER:novelrealm}
     password: ${DB_PASSWORD:novelrealm}
+    # Ten connections, Hikari's default, held on purpose: in the load test of 2026-12-06 a pool of 30 or 40 only moved
+    # the wait into PostgreSQL and made the p95 worse on 4 cores.
+    hikari:
+      maximum-pool-size: 10
+
+  # Platform threads, 200 at most, held on purpose: with virtual threads every request waited for the pool at once,
+  # and the API died of OutOfMemoryError at 12,800 test users in the load test.
+  threads:
+    virtual:
+      enabled: false
 
   # The schema belongs to db/init and db/migrations, never to Hibernate.
   jpa:
     hibernate:
       ddl-auto: none
     open-in-view: false
-    properties:
-      hibernate:
-        "[format_sql]": true
 
   # The scheduled jobs of every module (the heartbeat of the streams, the purges, the nightly ingestion) share this
   # scheduler. The ingestion hands its run to a thread of its own; the second thread keeps one slow job from holding
@@ -165,7 +172,9 @@ server:
     enabled: true
     mime-types: application/json
     min-response-size: 1KB
-
-logging:
-  level:
-    "[org.hibernate.SQL]": debug
+  # Every open app holds a server-sent event stream, which keeps its connection: Tomcat's default of 8,192 connections
+  # refused every new one, a sign-in included, once 8,192 streams were open. Each stream also keeps about 107 KB of
+  # heap, so the heap must follow this number: 20,000 streams held in a 3 GB heap in the load test, which the 4 GB
+  # memory limit of docker-compose.yml and the MaxRAMPercentage of the Dockerfile give. See docs/operations/configuration.md.
+  tomcat:
+    max-connections: ${SERVER_MAX_CONNECTIONS:20000}

@@ -34,7 +34,7 @@ public class NovelResumeService {
         this.repository = repository;
     }
 
-    /** Resolve catalog order and reader progress from one snapshot so concurrent edits cannot mix versions. */
+    /** Resolve catalog order and reader progress together; the progress of a chapter the list lacks is left out. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public NovelResumeResponse resolve(long userId, long novelId) {
         novels.requireNovel(novelId);
@@ -45,7 +45,10 @@ public class NovelResumeService {
         }
 
         Map<Long, ChapterResponse> byId = chapters.stream().collect(Collectors.toMap(ChapterResponse::id, Function.identity()));
-        List<ChapterProgressEntity> rows = repository.findInNovel(userId, novelId);
+        // The list may come from memory (ChapterIndexService): a chapter stored since has no place in it yet, and its
+        // progress waits for the next reading of the list.
+        List<ChapterProgressEntity> rows = repository.findInNovel(userId, novelId).stream()
+                .filter(row -> byId.containsKey(row.getChapterId())).toList();
         Map<Long, ChapterProgressEntity> progress = rows.stream()
                 .collect(Collectors.toMap(ChapterProgressEntity::getChapterId, Function.identity()));
         List<ChapterResponse> unread = chapters.stream()

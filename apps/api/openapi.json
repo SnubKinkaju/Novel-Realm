@@ -703,12 +703,17 @@
             "nullable": true,
             "type": "integer"
           },
+          "chapterId": {
+            "format": "int64",
+            "type": "integer"
+          },
           "kind": {
             "$ref": "#/components/schemas/SourceKind"
           }
         },
         "required": [
           "blockIndex",
+          "chapterId",
           "kind"
         ],
         "type": "object"
@@ -7594,6 +7599,53 @@
       }
     },
     "/api/chapters/{chapterId}/live": {
+      "delete": {
+        "operationId": "ChapterLive_unfollow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The id of the installation that opened the messaging stream (GET /api/messaging/stream)",
+            "in": "query",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 0,
+              "pattern": "[A-Za-z0-9-]+",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The stream of the device no longer follows the chapter"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ChapterLive"
+        ]
+      },
       "get": {
         "operationId": "ChapterLive_live",
         "parameters": [
@@ -7623,6 +7675,59 @@
           },
           "404": {
             "description": "The chapter does not exist"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ChapterLive"
+        ]
+      },
+      "put": {
+        "operationId": "ChapterLive_follow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The id of the installation that opened the messaging stream (GET /api/messaging/stream)",
+            "in": "query",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 0,
+              "pattern": "[A-Za-z0-9-]+",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The stream of the device follows the chapter"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "The chapter does not exist"
+          },
+          "409": {
+            "description": "The device has no stream open: it follows the chapter again once its stream is open"
           },
           "default": {
             "content": {

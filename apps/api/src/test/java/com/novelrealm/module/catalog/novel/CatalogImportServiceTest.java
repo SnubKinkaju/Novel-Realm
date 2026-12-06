@@ -15,11 +15,13 @@ import org.springframework.context.annotation.Import;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterIndexService;
 import com.novelrealm.module.catalog.chapter.ChapterImportRequest;
 import com.novelrealm.module.catalog.genre.GenreEntity;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CatalogImportService.class, ChapterCatalogService.class})
+@Import({PostgresContainerConfiguration.class, CatalogImportService.class, ChapterCatalogService.class,
+        ChapterIndexService.class})
 class CatalogImportServiceTest {
 
     private static final String SOURCE = "chikari";

@@ -19,7 +19,7 @@ import com.novelrealm.PostgresContainerConfiguration;
 
 @DataJpaTest
 @RecordApplicationEvents
-@Import({PostgresContainerConfiguration.class, ChapterCatalogService.class})
+@Import({PostgresContainerConfiguration.class, ChapterCatalogService.class, ChapterIndexService.class})
 class ChapterCatalogServiceTest {
 
     @Autowired
@@ -94,6 +94,18 @@ class ChapterCatalogServiceTest {
                 .isEqualByComparingTo("1");
 
         assertThat(chapterCatalogService.addChapter(first)).isFalse();
+    }
+
+    @Test
+    void aChapterTheIngestionStoresShowsInTheListOfItsNovelAtOnce() {
+        long novelId = novel(entities, "saga");
+        chapterCatalogService.addChapter(new ChapterImportRequest(novelId, 1, BigDecimal.ONE, "Opening", "Text"));
+        assertThat(chapterCatalogService.chaptersOfNovel(novelId)).hasSize(1);
+
+        chapterCatalogService.addChapter(new ChapterImportRequest(novelId, 2, BigDecimal.TWO, "Bridge", "Text"));
+
+        assertThat(chapterCatalogService.chaptersOfNovel(novelId)).extracting(ChapterResponse::title)
+                .containsExactly("Opening", "Bridge");
     }
 
     /** A novel row for the chapters to belong to: its entity is the novel sub-feature's own. */

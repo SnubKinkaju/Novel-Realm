@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -20,8 +24,11 @@ class EventStreamServiceTest {
 
     private static final String BELL = "notifications:1";
     private static final String OTHER_BELL = "notifications:2";
+    private static final String CHAPTER = "chapter:7";
     private static final int LIMIT = 5;
     private static final String PING = ":ping\n\n";
+    /** Enough rounds for a follow and a leave of the same topic to meet within a few milliseconds. */
+    private static final int RACE_ROUNDS = 20_000;
 
     private final List<RecordingEmitter> emitters = new ArrayList<>();
     private final EventStreamService streams = new EventStreamService(Runnable::run) {
@@ -188,6 +195,118 @@ class EventStreamServiceTest {
         assertThat(tab.completed).isTrue();
         assertThat(otherUser.completed).isTrue();
         assertThat(streams.openStreams(OTHER_BELL)).isZero();
+    }
+
+    @Test
+    void theStreamOfADeviceFollowsATopicUntilTheDeviceLeavesIt() {
+        RecordingEmitter phone = open(BELL, "phone");
+
+        boolean followed = streams.follow("phone", CHAPTER, LIMIT);
+        streams.publish(CHAPTER, "discussion", () -> "first");
+        streams.unfollow("phone", CHAPTER);
+        streams.publish(CHAPTER, "discussion", () -> "second");
+
+        assertThat(followed).isTrue();
+        assertThat(phone.sent).containsExactly("event:discussion\ndata:first\n\n");
+        assertThat(streams.openStreams(CHAPTER)).isZero();
+    }
+
+    @Test
+    void aDeviceWithoutAnOpenStreamFollowsNothing() {
+        open(BELL, "phone");
+
+        assertThat(streams.follow("tablet", CHAPTER, LIMIT)).isFalse();
+        assertThat(streams.openStreams(CHAPTER)).isZero();
+    }
+
+    @Test
+    void aStreamThatEndsLeavesTheTopicsItFollowsAndItsDeviceFollowsNothingMore() {
+        RecordingEmitter phone = open(BELL, "phone");
+        streams.follow("phone", CHAPTER, LIMIT);
+
+        phone.completionCallback.run();
+
+        assertThat(streams.openStreams(CHAPTER)).isZero();
+        assertThat(streams.follow("phone", CHAPTER, LIMIT)).isFalse();
+    }
+
+    @Test
+    void aDeviceThatReconnectsFollowsWithItsNewStreamOnly() {
+        RecordingEmitter before = open(BELL, "phone");
+        streams.follow("phone", CHAPTER, LIMIT);
+        RecordingEmitter after = open(BELL, "phone");
+
+        streams.follow("phone", CHAPTER, LIMIT);
+        streams.publish(CHAPTER, "discussion", () -> "changed");
+
+        assertThat(before.sent).isEmpty();
+        assertThat(after.sent).containsExactly("event:discussion\ndata:changed\n\n");
+        assertThat(streams.openStreams(CHAPTER)).isEqualTo(1);
+    }
+
+    @Test
+    void pastTheLimitADeviceLeavesTheTopicItFollowedFirst() {
+        open(BELL, "phone");
+
+        streams.follow("phone", "chapter:1", 2);
+        streams.follow("phone", "chapter:2", 2);
+        streams.follow("phone", "chapter:3", 2);
+
+        assertThat(streams.openStreams("chapter:1")).isZero();
+        assertThat(streams.openStreams("chapter:2")).isEqualTo(1);
+        assertThat(streams.openStreams("chapter:3")).isEqualTo(1);
+    }
+
+    @Test
+    void aDeviceThatFollowsATopicAsTheLastOtherLeavesItStaysInIt() throws Exception {
+        open(BELL, "phone");
+        open(OTHER_BELL, "tablet");
+        CyclicBarrier together = new CyclicBarrier(2);
+        int lost = 0;
+
+        try (ExecutorService devices = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < RACE_ROUNDS; round++) {
+                streams.follow("phone", CHAPTER, LIMIT);
+
+                Future<?> leaving = devices.submit(() -> {
+                    together.await();
+                    streams.unfollow("phone", CHAPTER);
+
+                    return null;
+                });
+
+                Future<?> following = devices.submit(() -> {
+                    together.await();
+
+                    return streams.follow("tablet", CHAPTER, LIMIT);
+                });
+
+                leaving.get();
+                following.get();
+
+                lost += streams.openStreams(CHAPTER) == 1 ? 0 : 1;
+                streams.unfollow("tablet", CHAPTER);
+            }
+        }
+
+        assertThat(lost).isZero();
+    }
+
+    @Test
+    void theHeartbeatPingsAStreamOnceWhateverTheTopicsItFollows() {
+        RecordingEmitter phone = open(BELL, "phone");
+        streams.follow("phone", CHAPTER, LIMIT);
+        streams.follow("phone", "chapter:8", LIMIT);
+
+        streams.heartbeat();
+
+        assertThat(phone.sent).containsExactly(PING);
+    }
+
+    @Test
+    void theDevicesOfTwoUsersNeverMeetEvenUnderTheSameId() {
+        assertThat(EventStreamService.deviceOf(1, "phone")).isNotEqualTo(EventStreamService.deviceOf(2, "phone"));
+        assertThat(EventStreamService.deviceOf(1, null)).isNull();
     }
 
     @Test

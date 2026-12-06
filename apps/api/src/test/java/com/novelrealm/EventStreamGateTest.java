@@ -115,6 +115,29 @@ class EventStreamGateTest {
     }
 
     @Test
+    void theMessagingStreamOfTheAppCarriesTheDiscussionOfTheChapterItsDeviceFollows() throws Exception {
+        String bearer = "Bearer " + token();
+        HttpRequest stream = HttpRequest.newBuilder(uri("/api/messaging/stream?device=phone"))
+                .header(HttpHeaders.ACCEPT, MediaType.TEXT_EVENT_STREAM_VALUE).header(HttpHeaders.AUTHORIZATION, bearer)
+                .timeout(Duration.ofSeconds(10)).build();
+        HttpResponse<Stream<String>> response =
+                client.sendAsync(stream, HttpResponse.BodyHandlers.ofLines()).get(10, TimeUnit.SECONDS);
+        Iterator<String> lines = response.body().iterator();
+        List<String> received = new ArrayList<>(read(lines, 2));
+
+        assertThat(following("PUT", "other-device", bearer)).isEqualTo(409);
+        assertThat(following("PUT", "phone", bearer)).isEqualTo(204);
+        streams.publish("chapter:" + chapterId, "discussion", () -> "changed");
+        received.addAll(read(lines, 3));
+        assertThat(following("DELETE", "phone", bearer)).isEqualTo(204);
+        streams.publish("chapter:" + chapterId, "discussion", () -> "left");
+        streams.close("messaging:" + jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, EMAIL));
+        received.addAll(read(lines, Integer.MAX_VALUE));
+
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+    }
+
+    @Test
     void aStreamWithoutATokenIsUnauthorized() throws Exception {
         HttpResponse<String> response = client.send(live().build(), HttpResponse.BodyHandlers.ofString());
 
@@ -148,6 +171,31 @@ class EventStreamGateTest {
         assertThat(ended).isTrue();
 
         return received;
+    }
+
+    private int following(String method, String device, String bearer) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(uri("/api/chapters/" + chapterId + "/live?device=" + device))
+                .method(method, HttpRequest.BodyPublishers.noBody()).header(HttpHeaders.AUTHORIZATION, bearer)
+                .timeout(Duration.ofSeconds(10)).build();
+
+        return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    /** Up to {@code count} lines, fewer when the stream ends first. */
+    private static List<String> read(Iterator<String> lines, int count) throws Exception {
+        return CompletableFuture.supplyAsync(() -> {
+            List<String> read = new ArrayList<>();
+
+            while (read.size() < count && lines.hasNext()) {
+                read.add(lines.next());
+            }
+
+            return read;
+        }).get(10, TimeUnit.SECONDS);
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://localhost:" + port + path);
     }
 
     private HttpRequest.Builder live() {

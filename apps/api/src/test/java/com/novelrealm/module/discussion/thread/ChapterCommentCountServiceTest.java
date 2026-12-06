@@ -8,7 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
@@ -49,14 +47,12 @@ class ChapterCommentCountServiceTest {
     }
 
     @Test
-    void countsTheMessagesOfTheChaptersOfANovel() {
-        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, 1, "One", Instant.EPOCH),
-                new ChapterResponse(2L, NOVEL_ID, 2, "Two", Instant.EPOCH)));
-        when(commentRepository.countByChapters(List.of(1L, 2L), BLOCKED.asParameter()))
-                .thenReturn(List.of(count(2L, 5)));
+    void countsTheMessagesOfTheChaptersOfANovelByTheNovelWithoutListingItsChapters() {
+        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of(count(2L, 5)));
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEqualTo(Map.of(2L, 5L));
+        verify(chapterCatalog, never()).chaptersOfNovel(NOVEL_ID);
+        verify(commentRepository, never()).countByChapters(anyCollection(), anyCollection());
     }
 
     @Test
@@ -78,11 +74,10 @@ class ChapterCommentCountServiceTest {
     }
 
     @Test
-    void countsNothingForANovelWithoutChapters() {
-        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of());
+    void countsNothingForANovelWithoutMessages() {
+        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of());
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEmpty();
-        verify(commentRepository, never()).countByChapters(anyCollection(), anyCollection());
     }
 
     @Test

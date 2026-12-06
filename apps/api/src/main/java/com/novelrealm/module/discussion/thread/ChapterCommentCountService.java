@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
@@ -51,20 +50,21 @@ class ChapterCommentCountService {
     @Transactional(readOnly = true)
     Map<Long, Long> countsByNovel(@Nullable String email, Long novelId) {
         novelCatalog.requireNovel(novelId);
-        List<Long> chapterIds = chapterCatalog.chaptersOfNovel(novelId).stream().map(ChapterResponse::id).toList();
 
-        if (chapterIds.isEmpty()) {
-            return Map.of();
-        }
-
-        return countsOf(email, chapterIds);
+        return byChapter(commentRepository.countByNovel(novelId, hiddenFrom(email)));
     }
 
     private Map<Long, Long> countsOf(@Nullable String email, Collection<Long> chapterIds) {
-        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
-        Collection<Long> hidden = userDirectory.hiddenFrom(readerId).asParameter();
+        return byChapter(commentRepository.countByChapters(chapterIds, hiddenFrom(email)));
+    }
 
-        return commentRepository.countByChapters(chapterIds, hidden).stream()
-                .collect(Collectors.toMap(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount));
+    private Collection<Long> hiddenFrom(@Nullable String email) {
+        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
+
+        return userDirectory.hiddenFrom(readerId).asParameter();
+    }
+
+    private static Map<Long, Long> byChapter(List<ChapterCommentCount> counts) {
+        return counts.stream().collect(Collectors.toMap(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount));
     }
 }

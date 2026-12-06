@@ -28,15 +28,21 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * app shows a title and its chapters offline that way.
  *
  * <p>Only the given paths, because the filter holds the whole body until it is written, which would stop the events
- * of a stream. The ETag is weak because Tomcat never compresses a response with a strong one. A response that sets a
+ * of a stream. The ETag is weak because Tomcat never compresses a response with a strong one; a handler may name its
+ * own, which saves hashing the body and lets it answer a 304 itself before it builds one. A response that sets a
  * cookie, such as one that renews the token, is never kept: a client that revalidated it later would receive the
  * stored token again, older than its own or of the account signed in before.
  */
 public class RevalidationFilter extends ShallowEtagHeaderFilter implements Ordered {
 
-    private static final String REVALIDATED = CacheControl.maxAge(Duration.ZERO).cachePrivate().getHeaderValue();
+    private static final String REVALIDATED = revalidated().getHeaderValue();
 
     private final List<PathPattern> paths;
+
+    /** Kept by the client, stale from the start: it asks again at each use, and may show it offline. */
+    public static CacheControl revalidated() {
+        return CacheControl.maxAge(Duration.ZERO).cachePrivate();
+    }
 
     /** Patterns such as {@code /api/chapters/{id}}; a variable matches a single segment. */
     public RevalidationFilter(String... paths) {

@@ -37,8 +37,8 @@ public class SocialFeedService {
      * A post anchored to a chapter passes the spoiler gate of the database, {@code spoiler_open}, unless the viewer asked
      * to reveal it. A post is marked as a spoiler when its author declared it one or when its quote is one.
      */
-    private static final String VISIBLE = """
-            FROM social_post p JOIN users u ON u.id = p.author_id
+    private static final String VISIBLE_AMONG = """
+            FROM %s JOIN users u ON u.id = p.author_id
             LEFT JOIN novels n ON n.id = p.novel_id
             LEFT JOIN chapters c ON c.id = p.chapter_id
             LEFT JOIN passage_annotation q ON q.id = p.quote_id
@@ -51,6 +51,9 @@ public class SocialFeedService {
               AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = p.id AND kind = 'POST')
               AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = p.id)
             """;
+
+    private static final String ALL_POSTS = "social_post p";
+    private static final String VISIBLE = VISIBLE_AMONG.formatted(ALL_POSTS);
 
     private static final String PROJECTION = """
             SELECT p.id, p.kind, p.author_id, u.pseudo, u.avatar_url, p.published_at, p.hidden_at IS NOT NULL AS taken_down,
@@ -72,6 +75,30 @@ public class SocialFeedService {
                         AND kind = 'REPLY')) AS reply_count
             """;
 
+    /**
+     * The posts of « Abonnements », which start from the members the viewer follows, and the viewer: the newest posts
+     * of each past the cursor, through social_post_author, then the newest of all. Scanning every post of the site and
+     * testing each with social_can_read made the page cost grow with the site rather than with the follows: 200 ms for
+     * 21 posts out of 4,000 in the load test. social_can_read depends on the author alone, so it runs once per member
+     * here; the other tests of {@link #VISIBLE_AMONG} hold a post, and run before each member's cut, so that a post
+     * they drop never pushes out an older one the page should show. The posts come first in the FROM list, so that the
+     * planner joins the rest to this page rather than to every post.
+     */
+    private static final String FOLLOWED = """
+            (SELECT newest.id
+                FROM (SELECT followed_id AS id FROM social_follow WHERE follower_id = :viewer AND status = 'FOLLOWING'
+                    UNION ALL SELECT :viewer) member
+                CROSS JOIN LATERAL (SELECT own.id, own.published_at FROM social_post own
+                    WHERE own.author_id = member.id AND (own.hidden_at IS NULL OR own.author_id = :viewer)
+                      AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = own.id
+                          AND kind = 'POST')
+                      AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = own.id)
+                      AND (cast(:time AS timestamptz) IS NULL OR (own.published_at, own.id) < (:time, :id))
+                    ORDER BY own.published_at DESC, own.id DESC LIMIT :limit) newest
+                WHERE social_can_read(:viewer, member.id)
+                ORDER BY newest.published_at DESC, newest.id DESC LIMIT :limit) page
+            JOIN social_post p ON p.id = page.id""";
+
     /** The tallest and the widest a single image is drawn, 4:5 and 1.91:1, as Instagram clamps them. */
     private static final float TALLEST = 0.8f;
     private static final float WIDEST = 1.91f;
@@ -91,16 +118,13 @@ public class SocialFeedService {
 
     /** « Abonnements » holds the members followed and the viewer's own posts; « Communauté » every readable post. */
     CursorPageResponse<SocialPostResponse> feed(String email, String scope, @Nullable String cursor, int limit) {
-        String filter = switch (scope.toLowerCase(Locale.ROOT)) {
-            case "community" -> "";
-            case "following" -> """
-                    AND (p.author_id = :viewer OR EXISTS (SELECT 1 FROM social_follow f WHERE f.follower_id = :viewer
-                        AND f.followed_id = p.author_id AND f.status = 'FOLLOWING'))
-                    """;
+        String posts = switch (scope.toLowerCase(Locale.ROOT)) {
+            case "community" -> ALL_POSTS;
+            case "following" -> FOLLOWED;
             default -> throw SocialAccessService.invalid("Fil inconnu.");
         };
 
-        return page(new PageQuery(access.viewer(email), filter, 0, ALL_KINDS), cursor, limit);
+        return page(new PageQuery(access.viewer(email), posts, "", 0, ALL_KINDS), cursor, limit);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -108,7 +132,7 @@ public class SocialFeedService {
         long viewer = access.viewer(email);
         access.requireReadable(viewer, member);
 
-        return page(new PageQuery(viewer, " AND p.author_id = :member AND p.kind IN (:kinds) ", member, request.kinds()),
+        return page(new PageQuery(viewer, ALL_POSTS, " AND p.author_id = :member AND p.kind IN (:kinds) ", member, request.kinds()),
                 request.cursor(), request.limit());
     }
 
@@ -134,7 +158,7 @@ public class SocialFeedService {
 
     private CursorPageResponse<SocialPostResponse> page(PageQuery query, @Nullable String cursor, int limit) {
         var before = FeedCursorRequest.parse(cursor);
-        var rows = jdbc.sql(PROJECTION + VISIBLE + query.filter() + """
+        var rows = jdbc.sql(PROJECTION + VISIBLE_AMONG.formatted(query.posts()) + query.filter() + """
                  AND (cast(:time AS timestamptz) IS NULL OR (p.published_at, p.id) < (:time, :id))
                  ORDER BY p.published_at DESC, p.id DESC LIMIT :limit
                 """).param("time", before.time()).param("id", before.id()).param("member", query.member())
@@ -195,5 +219,5 @@ public class SocialFeedService {
         return List.of(JsonMapper.shared().readValue(json, PostMediaResponse[].class));
     }
 
-    private record PageQuery(long viewer, String filter, long member, List<String> kinds) {}
+    private record PageQuery(long viewer, String posts, String filter, long member, List<String> kinds) {}
 }

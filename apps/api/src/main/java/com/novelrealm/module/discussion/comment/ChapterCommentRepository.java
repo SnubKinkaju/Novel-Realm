@@ -81,6 +81,20 @@ public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEn
     List<ChapterCommentCount> countByChapters(
             @Param("chapterIds") Collection<Long> chapterIds, @Param("hidden") Collection<Long> hidden);
 
+    /**
+     * {@link #countByChapters} for every chapter of a novel, found by its novel rather than by an id per chapter: a
+     * long novel would bind thousands of them.
+     */
+    @Query(value = """
+            SELECT c.chapter_id AS "chapterId", count(*) AS "count"
+            FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
+            LEFT JOIN chapter_comment root ON root.id = c.parent_id
+            WHERE ch.novel_id = :novelId AND c.deleted_at IS NULL AND c.user_id NOT IN (:hidden)
+              AND (root.id IS NULL OR root.user_id NOT IN (:hidden))
+            GROUP BY c.chapter_id
+            """, nativeQuery = true)
+    List<ChapterCommentCount> countByNovel(@Param("novelId") long novelId, @Param("hidden") Collection<Long> hidden);
+
     @Query("""
             select c.userId from ChapterCommentEntity c
             where c.chapterId = :chapterId

@@ -346,9 +346,9 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ChapterLive_live"];
-        put?: never;
+        put: operations["ChapterLive_follow"];
         post?: never;
-        delete?: never;
+        delete: operations["ChapterLive_unfollow"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2945,6 +2945,8 @@ export interface components {
         ChapterLiveResponse: {
             /** Format: int32 */
             blockIndex: number | null;
+            /** Format: int64 */
+            chapterId: number;
             kind: components["schemas"]["SourceKind"];
         };
         ChapterMarksRequest: {
@@ -5820,6 +5822,98 @@ export interface operations {
             };
             /** @description The chapter does not exist */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChapterLive_follow: {
+        parameters: {
+            query: {
+                /** @description The id of the installation that opened the messaging stream (GET /api/messaging/stream) */
+                device: string;
+            };
+            header?: never;
+            path: {
+                chapterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream of the device follows the chapter */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The chapter does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The device has no stream open: it follows the chapter again once its stream is open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChapterLive_unfollow: {
+        parameters: {
+            query: {
+                /** @description The id of the installation that opened the messaging stream (GET /api/messaging/stream) */
+                device: string;
+            };
+            header?: never;
+            path: {
+                chapterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream of the device no longer follows the chapter */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

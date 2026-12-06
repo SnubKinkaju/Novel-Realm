@@ -53,10 +53,13 @@ public class ChapterCatalogService {
     private static final String HASH_ALGORITHM = "SHA-256";
 
     private final ChapterRepository chapterRepository;
+    private final ChapterIndexService chapterIndex;
     private final ApplicationEventPublisher events;
 
-    ChapterCatalogService(ChapterRepository chapterRepository, ApplicationEventPublisher events) {
+    ChapterCatalogService(ChapterRepository chapterRepository, ChapterIndexService chapterIndex,
+            ApplicationEventPublisher events) {
         this.chapterRepository = chapterRepository;
+        this.chapterIndex = chapterIndex;
         this.events = events;
     }
 
@@ -70,6 +73,12 @@ public class ChapterCatalogService {
     @Transactional(readOnly = true)
     public String requireContent(Long chapterId) {
         return requireEntity(chapterId).getContent();
+    }
+
+    /** Whether the chapter exists, without loading it: its text can be large. */
+    @Transactional(readOnly = true)
+    public boolean exists(Long chapterId) {
+        return chapterRepository.existsById(chapterId);
     }
 
     /** The chapters that exist among these ids, by id: an unknown id has no entry. */
@@ -89,10 +98,16 @@ public class ChapterCatalogService {
                         ChapterRepository.ContentProjection::getContent));
     }
 
-    /** The chapters of a novel in reading order. */
+    /** The chapters of a novel in reading order, from the memory of {@link ChapterIndexService} when it holds them. */
     @Transactional(readOnly = true)
     public List<ChapterResponse> chaptersOfNovel(Long novelId) {
-        return chapterRepository.summaries(novelId);
+        return chapterIndex.of(novelId).chapters();
+    }
+
+    /** {@link #chaptersOfNovel}, with the tag the clients revalidate the list by. */
+    @Transactional(readOnly = true)
+    ChapterIndexService.ChapterIndex indexOf(Long novelId) {
+        return chapterIndex.of(novelId);
     }
 
     /** The caller's batch transaction needs these chapters to remain in the novel until the write completes. */
@@ -137,6 +152,7 @@ public class ChapterCatalogService {
 
         try {
             chapterRepository.save(chapter);
+            chapterIndex.forget(imported.novelId());
 
             return true;
         } catch (DataIntegrityViolationException ex) {
