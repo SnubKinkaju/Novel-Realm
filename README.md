@@ -11,7 +11,7 @@ Novel Realm is a reading app for web novels, with a community around the books. 
 - **A reader.** Themes, fonts, sizes and margins to your taste; it remembers exactly where you stopped in each chapter, keeps your history, and downloads chapters for offline reading.
 - **A community.** Comment at the end of a chapter or on a single paragraph, react, review and rate novels, save quotes and share them as cards, follow other readers, post in a feed about what you read, and message each other.
 
-The Android app has every feature; the web site covers reading, the library and the account.
+The Android app has every feature; the web site covers reading, the library, reviews, the notification bell and the account.
 
 ## How it works
 
