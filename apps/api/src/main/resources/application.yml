@@ -164,7 +164,10 @@ server:
   # http://api:8080/. Without this setting, every address the API builds itself starts from there, and the Google
   # sign-in fails with redirect_uri_mismatch. `framework` trusts the X-Forwarded-* headers of the proxy to rebuild the
   # public address.
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework
   # JSON only, which shrinks to about a fifth: the chapter list of a long novel goes from 420 KB to 88 KB. The streams
   # of server-sent events stay out, since a compressed event would wait for the next ones. The nginx of the web
   # container passes these bodies through without compressing them again.

@@ -2,7 +2,7 @@ plugins
  {
 	id 'java'
 	id 'java-test-fixtures'
-	id 'org.springframework.boot' version '4.1.3'
+	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -19,6 +19,23 @@ repositories {
 	mavenCentral()
 }
 
+// The security override of the PostgreSQL driver: Spring Boot 4.2.0 still manages 42.7.14, and 42.7.15 closes eight
+// CVEs of it. Remove this line once a Boot patch manages 42.7.15 or later.
+ext['postgresql.version'] = '42.7.15'
+
+// One version for the three Spring Modulith artifacts below, from its BOM.
+dependencyManagement {
+	imports {
+		mavenBom 'org.springframework.modulith:spring-modulith-bom:2.2.0'
+	}
+}
+
+// Mockito's inline mock maker is a Java agent. Loaded at startup, rather than attached to the running test JVM, it
+// leaves no self-attach warning in the test reports, and it keeps working once the JDK refuses dynamic attachment.
+configurations {
+	mockitoAgent
+}
+
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -27,10 +44,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
 	// The module annotations (@Modulithic, @ApplicationModule, @NamedInterface) of the package-info files.
-	implementation 'org.springframework.modulith:spring-modulith-api:2.1.3'
+	implementation 'org.springframework.modulith:spring-modulith-api'
 	// The OpenAPI description of the controllers, served at /v3/api-docs in the dev profile and the tests only, and
 	// committed as openapi.json by OpenApiContractGateTest. No Swagger UI.
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1'
 	// The OAuth token of the service account that sends the push notifications to FCM, through its HTTP v1 API.
 	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 
@@ -54,13 +71,18 @@ dependencies {
 
 	// The architecture gates (src/test/**/*GateTest): Spring Modulith verifies the modules and their dependencies,
 	// ArchUnit the rules inside and between them.
-	testImplementation 'org.springframework.modulith:spring-modulith-core:2.1.3'
-	testImplementation 'org.springframework.modulith:spring-modulith-docs:2.1.3'
-	testImplementation 'com.tngtech.archunit:archunit:1.4.2'
+	testImplementation 'org.springframework.modulith:spring-modulith-core'
+	testImplementation 'org.springframework.modulith:spring-modulith-docs'
+	testImplementation 'com.tngtech.archunit:archunit:1.5.1'
+
+	mockitoAgent('org.mockito:mockito-core') {
+		transitive = false
+	}
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
 	// `-PgateModule=<module>` narrows the architecture gates to the violations of one module.
 	if (project.hasProperty('gateModule')) {
 		systemProperty 'gate.module', project.property('gateModule')

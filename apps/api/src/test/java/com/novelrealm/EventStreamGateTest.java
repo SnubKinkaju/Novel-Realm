@@ -100,7 +100,7 @@ class EventStreamGateTest {
 
         List<String> received = followToItsEnd(request);
 
-        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
         assertThat(output).doesNotContain(REFUSED);
     }
 
@@ -110,7 +110,7 @@ class EventStreamGateTest {
 
         List<String> received = followToItsEnd(request);
 
-        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
         assertThat(output).doesNotContain(REFUSED);
     }
 
@@ -134,7 +134,7 @@ class EventStreamGateTest {
         streams.close("messaging:" + jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, EMAIL));
         received.addAll(read(lines, Integer.MAX_VALUE));
 
-        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
     }
 
     @Test

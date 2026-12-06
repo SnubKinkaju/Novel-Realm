@@ -121,10 +121,10 @@ class ChapterLiveControllerTest {
                 :ping
 
                 event:discussion
-                data:{"chapterId":4,"kind":"PASSAGE_COMMENT","blockIndex":2}
+                data: {"chapterId":4,"kind":"PASSAGE_COMMENT","blockIndex":2}
 
                 event:discussion
-                data:{"chapterId":4,"kind":"CHAPTER_COMMENT","blockIndex":null}
+                data: {"chapterId":4,"kind":"CHAPTER_COMMENT","blockIndex":null}
 
                 """);
         assertThat(mvc.perform(asyncDispatch(otherChapter)).andReturn().getResponse().getContentAsString())

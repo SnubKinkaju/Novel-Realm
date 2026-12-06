@@ -56,8 +56,8 @@ class EventStreamServiceTest {
 
         streams.publish(BELL, "notification", () -> "payload");
 
-        assertThat(firstTab.sent).containsExactly("event:notification\ndata:payload\n\n");
-        assertThat(secondTab.sent).containsExactly("event:notification\ndata:payload\n\n");
+        assertThat(firstTab.sent).containsExactly("event:notification\ndata: payload\n\n");
+        assertThat(secondTab.sent).containsExactly("event:notification\ndata: payload\n\n");
         assertThat(otherUser.sent).isEmpty();
     }
 
@@ -207,7 +207,7 @@ class EventStreamServiceTest {
         streams.publish(CHAPTER, "discussion", () -> "second");
 
         assertThat(followed).isTrue();
-        assertThat(phone.sent).containsExactly("event:discussion\ndata:first\n\n");
+        assertThat(phone.sent).containsExactly("event:discussion\ndata: first\n\n");
         assertThat(streams.openStreams(CHAPTER)).isZero();
     }
 
@@ -240,7 +240,7 @@ class EventStreamServiceTest {
         streams.publish(CHAPTER, "discussion", () -> "changed");
 
         assertThat(before.sent).isEmpty();
-        assertThat(after.sent).containsExactly("event:discussion\ndata:changed\n\n");
+        assertThat(after.sent).containsExactly("event:discussion\ndata: changed\n\n");
         assertThat(streams.openStreams(CHAPTER)).isEqualTo(1);
     }
 

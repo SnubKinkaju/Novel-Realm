@@ -17,8 +17,8 @@ import com.novelrealm.module.account.throttle.ThrottleProperties.Limit;
  *
  * <p>The address of a client is the {@value #CLIENT_ADDRESS_HEADER} header that Cloudflare writes over whatever the
  * client sent. {@code getRemoteAddr()} cannot be trusted behind it: the {@code framework} strategy of
- * {@code server.forward-headers-strategy} makes it the leftmost {@code X-Forwarded-For}, which the client writes. It is
- * the fallback only for a call that bypasses Cloudflare, such as one on the server or in development.
+ * {@code server.request.header.forwarded.strategy} makes it the leftmost {@code X-Forwarded-For}, which the client
+ * writes. It is the fallback only for a call that bypasses Cloudflare, such as one on the server or in development.
  */
 public class AttemptThrottleService {
 
