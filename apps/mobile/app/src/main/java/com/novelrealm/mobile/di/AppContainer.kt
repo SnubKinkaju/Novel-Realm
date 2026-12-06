@@ -9,6 +9,7 @@ import com.novelrealm.client.api.ChapterApi
 import com.novelrealm.client.api.ChapterCommentApi
 import com.novelrealm.client.api.ChapterCommentFeedbackApi
 import com.novelrealm.client.api.ChapterFavoriteApi
+import com.novelrealm.client.api.ChapterLiveApi as ChapterLiveRemoteApi
 import com.novelrealm.client.api.ChapterMentionApi
 import com.novelrealm.client.api.ChapterProgressApi
 import com.novelrealm.client.api.DirectConversationApi
@@ -82,6 +83,8 @@ import com.novelrealm.mobile.core.data.library.entry.LibraryMembership
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
+import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
+import com.novelrealm.mobile.core.data.live.LiveStreamTap
 import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
@@ -114,10 +117,12 @@ import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.network.safeApiCall
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.create
 
@@ -169,10 +174,15 @@ class AppContainer(context: Context) {
         MessagingSettingsRepository(retrofit.create(MessagingSettingsApi::class.java))
     }
 
+    private val installation by lazy { InstallationStore(appContext) }
+
+    // The one stream of the app: the discussions of the chapters open in the reader ride on it.
+    private val liveStreamTap = LiveStreamTap()
+
     val messagingLiveRepository by lazy {
         val stream = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO)
         MessagingLiveRepository(retrofit.create(MessagingStreamApi::class.java),
-            stream.messagingStream(InstallationStore(appContext)), network.json, appScope,
+            liveStreamTap.watch(stream.messagingStream(installation)), network.json, appScope,
             signedIn = sessionStore.isAuthenticated)
     }
 
@@ -330,8 +340,14 @@ class AppContainer(context: Context) {
     }
 
     val chapterLiveRepository: ChapterLiveRepository by lazy {
+        val chapters = retrofit.create(ChapterLiveRemoteApi::class.java)
+        val device = suspend { withContext(Dispatchers.IO) { installation.id() } }
+
         ChapterLiveRepository(
-            liveApi = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO),
+            liveApi = FollowedChapterLiveApi(liveStreamTap, messagingLiveRepository.events,
+                follow = { chapterId -> safeApiCall { chapters.follow(chapterId, device()) } },
+                unfollow = { chapterId -> safeApiCall { chapters.unfollow(chapterId, device()) } },
+                scope = appScope),
             scope = appScope,
         )
     }
