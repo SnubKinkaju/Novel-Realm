@@ -35,8 +35,8 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 
 | Library | What it provides |
 |---|---|
-| `platform.web` | The error body and the generic exception handler, the page envelope `PageResponse`, CORS. |
-| `platform.security` | The security filter chain, the JWT and its cookie, password hashing. |
+| `platform.web` | The error body and the generic exception handler, the page envelope `PageResponse`, CORS, and the rule on the text of every request: a JSON string or a request parameter that holds a NUL or half of a surrogate pair answers 400 before a module reads it. |
+| `platform.security` | The security filter chain, the JWT and its cookie, password hashing. It reads no account: `SessionValidityPort`, which `account.user` implements, says from when the tokens of a subject are accepted. |
 | `platform.storage` | The uploaded files on disk (avatars, banners). |
 | `platform.mail` | Sending mail. |
 | `platform.stream` | The streams of server-sent events open on the instance, grouped by topic, their heartbeat and the threads that write to them. |

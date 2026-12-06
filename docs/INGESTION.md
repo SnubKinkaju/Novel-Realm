@@ -86,9 +86,9 @@ Once an import or a maintenance is done with a novel, it hands the numbers of th
 
 - Requests to the source have a connect timeout of 5 seconds and a read timeout of 15 seconds.
 - A response 429 or 5xx, or a network error, is retried up to `max-retries` times, after 1, 2, 4 seconds and so on, capped at 10 seconds. Beyond that the source is reported unavailable for that request, and only that title or chapter is given up for this run.
-- The scheduled run is wrapped in a last error boundary, so that no exception ever escapes into the scheduler thread.
+- The scheduled run is handed to the ingestion thread, so that the scheduler of the API stays free for the heartbeat of the streams and the other jobs during the hours of a run. It is wrapped in a last error boundary, so that no exception ever escapes from it.
 - The scheduled run and the manual full run take a PostgreSQL advisory lock (`pg_try_advisory_lock`) on a dedicated connection. When the lock is held, by another instance of the API or by a run already going, the new run is skipped, not queued. This needs no table and no extra library.
-- Admin imports and manual full runs execute on a single background thread with a queue of 50 tasks: two of them never run at once. An admin import takes the same advisory lock: while another run holds it, the import is skipped, logged and removed from the queue.
+- Admin imports, manual full runs and the scheduled run execute on a single background thread with a queue of 50 tasks: two of them never run at once, and a run asked for while another goes waits its turn in the queue. When the queue is full, the scheduled run is skipped and logged. An admin import takes the same advisory lock: while another run holds it, the import is skipped, logged and removed from the queue.
 
 ## Admin endpoints
 
@@ -98,7 +98,7 @@ The three endpoints sit under `/api/`, so that an unauthenticated call gets a pl
 |---|---|---|
 | `POST /api/admin/ingestion/novels/{slug}` | `202 Accepted`, or `503` when 50 tasks already wait | Queues the import of one title. The slug is the one of the source URL: `https://chikari.moe/novels/<slug>/`. NSFW titles are imported too: `skip-nsfw` only applies to discovery. |
 | `GET /api/admin/ingestion/status` | `200` | The import running now, with its phase (`fetching-detail`, `listing-chapters`, `downloading`, `finishing`), chapters done, total and skipped, and the imports waiting in the queue. |
-| `POST /api/admin/ingestion/sync` | `202 Accepted` | Queues a full run, discovery then maintenance. It is skipped if a run already holds the lock. |
+| `POST /api/admin/ingestion/sync` | `202 Accepted`, or `503` when 50 tasks already wait | Queues a full run, discovery then maintenance. It is skipped if a run already holds the lock. |
 
 The two `POST` answers have the shape `{"accepted": true, "source": "chikari", "target": "<slug or full-sync>", "message": "..."}`. The progress lives in memory only: a restart of the API forgets it, along with the imports that were waiting.
 
