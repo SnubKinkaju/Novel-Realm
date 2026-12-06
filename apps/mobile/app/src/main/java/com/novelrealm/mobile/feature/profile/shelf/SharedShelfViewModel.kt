@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.stateIn
 
 sealed interface SharedShelfAction {
     data class Load(val first: Boolean) : SharedShelfAction
+
+    /** The member came back to the shelf, which reads again the pages it shows. */
+    data object Returned : SharedShelfAction
 }
 
 class SharedShelfViewModel(handle: SavedStateHandle, members: MemberRepository, display: LibraryDisplayStore) :
@@ -37,9 +40,14 @@ class SharedShelfViewModel(handle: SavedStateHandle, members: MemberRepository, 
     val uiState: StateFlow<SharedShelfUiState> = pager.page.map { SharedShelfUiState(it, layout) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SharedShelfUiState(pager.page.value, layout))
 
+    init {
+        pager.load(true)
+    }
+
     fun onAction(action: SharedShelfAction) {
         when (action) {
             is SharedShelfAction.Load -> pager.load(action.first)
+            SharedShelfAction.Returned -> pager.refresh()
         }
     }
 

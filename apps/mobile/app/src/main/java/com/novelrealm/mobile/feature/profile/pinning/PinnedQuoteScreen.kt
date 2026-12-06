@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -49,6 +48,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
 private const val CARD_RATIO = 4f / 5f
@@ -59,8 +59,7 @@ private val TILE_MIN = 160.dp
 fun PinnedQuoteScreen(navigation: PinnedQuoteNavigation, modifier: Modifier = Modifier,
     viewModel: PinnedQuoteViewModel = viewModel(factory = PinnedQuoteViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.onAction(PinnedQuoteAction.Load) }
-    LaunchedEffect(state.done) { if (state.done) navigation.onBack() }
+    MoveWhenResumed(state.done) { navigation.onBack() }
 
     val quotes = state.quotes
     val feedback = when {

@@ -15,6 +15,23 @@ class SessionStoreTest {
 
     private lateinit var tokenStore: TokenStore
     private var endedSessions = 0
+    private val started = mutableListOf<String>()
+    private val deleted = mutableListOf<String>()
+
+    /** A holder of what belongs to the account, which counts what the session tells it. */
+    private val holder = object : SessionScoped {
+        override fun onSessionEnded() {
+            endedSessions++
+        }
+
+        override fun onSessionStarted(account: AccountKey) {
+            started += account.name
+        }
+
+        override fun onAccountDeleted(account: AccountKey) {
+            deleted += account.name
+        }
+    }
 
     @Before
     fun setUp() {
@@ -120,7 +137,72 @@ class SessionStoreTest {
         assertEquals(0, endedSessions)
     }
 
-    private fun newSession() = SessionStore(tokenStore, onSessionEnded = { endedSessions++ })
+    @Test
+    fun aRegisteredHolderHearsEachAccountSignInAndBothEndsOfASession() {
+        val session = newSession()
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+        session.onLoggedOut()
+        session.onAuthenticated(TOKEN, "Autre", userId = 8)
+        session.onUnauthorized()
+
+        assertEquals(listOf("7", "8"), started)
+        assertEquals(2, endedSessions)
+        assertNull(session.account.value)
+    }
+
+    @Test
+    fun aHolderRegisteredWhileSignedInHearsTheAccountAtOnce() {
+        tokenStore.saveSession(TOKEN, PSEUDO)
+        tokenStore.saveUserId(7)
+
+        SessionStore(tokenStore).register(holder)
+
+        assertEquals(listOf("7"), started)
+    }
+
+    @Test
+    fun aSessionOpenedBeforeTheIdWasKeptGoesByItsPseudoWhichTheIdThenNamesAsItsAlias() {
+        tokenStore.saveSession(TOKEN, "Léa B")
+
+        val session = SessionStore(tokenStore)
+        val byPseudo = session.account.value
+
+        session.onAuthenticated(TOKEN, "Léa B", userId = 7)
+
+        assertEquals("pseudo-L%C3%A9a+B", byPseudo?.name)
+        assertEquals(AccountKey("7", "pseudo-L%C3%A9a+B"), session.account.value)
+        assertEquals("pseudo-L%C3%A9a+B", session.account.value?.alias)
+    }
+
+    @Test
+    fun deletingTheAccountEndsTheSessionThenNamesTheDeletedAccount() {
+        val session = newSession()
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+        session.onAccountDeleted()
+
+        assertEquals(1, endedSessions)
+        assertEquals(listOf("7"), deleted)
+        assertFalse(session.isAuthenticated.value)
+    }
+
+    @Test
+    fun anAccountDeletedAfterACallAnswered401StillNamesTheDeletedAccount() {
+        val session = newSession()
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+
+        val account = session.account.value
+
+        session.onUnauthorized()
+        session.onAccountDeleted(account)
+
+        assertEquals(listOf("7"), deleted)
+        assertFalse(session.sessionExpired.value)
+    }
+
+    private fun newSession() = SessionStore(tokenStore).apply { register(holder) }
 
     private fun signedInSession() = newSession().apply { onAuthenticated(TOKEN, PSEUDO) }
 }

@@ -178,11 +178,11 @@ class ChapterCommentsViewModelTest {
 
         viewModel.uiState.test {
             viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
-            assertEquals(setOf(AnsweredRoot.id), viewModel.uiState.value.removing)
-            viewModel.onAction(ChapterCommentsAction.FinishRemoval(AnsweredRoot.id, undo = true))
+            assertEquals(listOf(AnsweredRoot.id), viewModel.uiState.value.removals.map { it.key })
+            viewModel.finishRemoval(undo = true)
             assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
             viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
-            viewModel.onAction(ChapterCommentsAction.FinishRemoval(AnsweredRoot.id, undo = false))
+            viewModel.finishRemoval(undo = false)
 
             val state = expectMostRecentItem()
             assertEquals(emptyList<ChapterCommentResponse>(), state.threads)
@@ -197,20 +197,19 @@ class ChapterCommentsViewModelTest {
 
         val viewModel = viewModel()
         val delete = ChapterCommentsAction.Delete(Reply, rootId = AnsweredRoot.id)
-        val commit = ChapterCommentsAction.FinishRemoval(Reply.id, undo = false)
         failure = IOException("offline")
         viewModel.onAction(delete)
-        viewModel.onAction(commit)
+        viewModel.finishRemoval(undo = false)
 
         val failed = viewModel.uiState.value
-        assertTrue(failed.removing.isEmpty())
+        assertTrue(failed.removals.isEmpty())
         assertEquals(listOf(AnsweredRoot), failed.threads)
         assertEquals(OFFLINE_MESSAGE, failed.actionError)
         assertEquals(2L, failed.total)
 
         failure = null
         viewModel.onAction(delete)
-        viewModel.onAction(commit)
+        viewModel.finishRemoval(undo = false)
 
         val removed = viewModel.uiState.value
         assertEquals(listOf(AnsweredRoot.copy(replies = emptyList())), removed.threads)
@@ -289,3 +288,7 @@ class ChapterCommentsViewModelTest {
         return result()
     }
 }
+
+/** Ends the notice of the only removal waiting, with « Annuler » when [undo]. */
+private fun ChapterCommentsViewModel.finishRemoval(undo: Boolean) =
+    onAction(ChapterCommentsAction.FinishRemoval(uiState.value.removals.single().notice.id, undo))

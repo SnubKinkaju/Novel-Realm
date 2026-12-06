@@ -18,7 +18,7 @@ class ProfileButtonsTest {
                 relation = MemberRelationStatus.NONE), muted = false, privateProfile = false, reported = false,
             sections = emptyList(), sharedShelves = emptyList(), showcase = emptyList(), tabs = emptyList(),
             ownerOnlyTabs = emptyList(), accent = null, pinnedPostId = null, memberSince = null, postCount = 0,
-            followsYou = followsYou, knownFollowers = emptyList(), knownFollowerCount = 0)
+            followsYou = followsYou, knownFollowers = emptyList(), knownFollowerCount = 0, blocked = false)
 
     @Test
     fun aMemberWhoFollowsTheVisitorIsFollowedBack() {

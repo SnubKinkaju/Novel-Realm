@@ -5,6 +5,7 @@ import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 
 /** What the composer is doing, one thing at a time: a message cannot be edited while another one is answered. */
 sealed interface ComposerTarget {
@@ -30,7 +31,7 @@ data class ChapterCommentsUiState(
     val draft: String = "",
     val caret: Int = draft.length,
     val arrivals: Set<Long> = emptySet(),
-    val removing: Set<Long> = emptySet(),
+    val removals: List<PendingCommit<Long>> = emptyList(),
     val target: ComposerTarget = ComposerTarget.NewThread,
     val isSending: Boolean = false,
     /** The failure of an action on the list (deleting, reacting, voting, seeing more), shown with the list. */

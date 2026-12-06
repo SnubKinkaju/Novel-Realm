@@ -22,8 +22,6 @@ import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.testing.unusedApi
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 const val MEMBER_ID = 7L
 
@@ -35,6 +33,8 @@ class MemberApiFixture {
     var privateAccount = false
     var writes = 0
     var muted = false
+    var blocked = false
+    var unblockFailure: Exception? = null
     private val reported = mutableSetOf<Long>()
     var showcase = emptyList<ShowcaseNovelResponse>()
     var preferenceFailure: Exception? = null
@@ -52,15 +52,18 @@ class MemberApiFixture {
     var searchPage: suspend (String, String?) -> CursorPageResponseMemberSummaryResponse =
         { _, _ -> CursorPageResponseMemberSummaryResponse(listOf(reader), null) }
 
+    private val visitorActions = listOf(MemberAction.FOLLOW, MemberAction.MUTE, MemberAction.BLOCK)
+
     private val profiles = object : MemberProfileApi by unusedApi() {
         override suspend fun profile(id: Long, preview: Boolean?): MemberProfileResponse {
             reads += id to (preview == true)
             failure?.let { throw it }
 
-            val limited = muted || id in reported || (privateAccount && relation != MemberRelationStatus.FOLLOWING)
+            val limited = muted || blocked || id in reported ||
+                (privateAccount && relation != MemberRelationStatus.FOLLOWING)
 
             return MemberProfileResponse(
-                actions = listOf(MemberAction.FOLLOW, MemberAction.MUTE, MemberAction.BLOCK),
+                actions = visitorActions.takeUnless { blocked }.orEmpty(),
                 audience = if (limited) MemberAudience.LIMITED else audience,
                 bannerUrl = null, followerCount = if (limited) null else writes.toLong(), followingCount = null,
                 member = reader.copy(bio = reader.bio.takeUnless { limited }), muted = muted, reported = id in reported,
@@ -70,7 +73,7 @@ class MemberApiFixture {
                 tabs = if (limited) emptyList() else listOf(ProfileTabKind.QUOTES, ProfileTabKind.ACTIVITY),
                 ownerOnlyTabs = emptyList(), accent = null, pinnedPostId = null, memberSince = null,
                 postCount = if (limited) null else 0L, followsYou = false, knownFollowers = emptyList(),
-                knownFollowerCount = 0L,
+                knownFollowerCount = 0L, blocked = blocked,
             )
         }
 
@@ -123,6 +126,19 @@ class MemberApiFixture {
 
         override suspend fun unmute(memberId: Long) { muted = false }
 
+        override suspend fun block(memberId: Long) {
+            blocked = true
+            relation = MemberRelationStatus.NONE
+        }
+
+        override suspend fun unblock(memberId: Long) {
+            unblockFailure?.let { throw it }
+            blocked = false
+        }
+
+        override suspend fun blocks(cursor: String?, limit: Int?) =
+            CursorPageResponseMemberSummaryResponse(listOf(reader).filter { blocked }, null)
+
         override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) { reported.add(id) }
     }
 
@@ -142,5 +158,5 @@ class MemberApiFixture {
     }
 
     val members = MemberRepository(profiles, unusedApi<SocialFeedApi>())
-    val relationships = RelationshipRepository(follows, safety, suggestions, CoroutineScope(UnconfinedTestDispatcher()))
+    val relationships = RelationshipRepository(follows, safety, suggestions)
 }

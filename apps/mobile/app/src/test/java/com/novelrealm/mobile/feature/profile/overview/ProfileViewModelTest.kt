@@ -189,6 +189,23 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun blockingShowsTheBlockedProfileWithoutActionsAndUnblockingBringsItBack() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+
+        page.onAction(ProfileAction.Change(MemberCommand.Block))
+
+        val blocked = page.uiState.value
+        assertEquals(true, blocked.profile?.blocked)
+        assertFalse(blocked.unavailable)
+        assertEquals(0, blocked.profile?.actions?.size)
+
+        page.onAction(ProfileAction.Change(MemberCommand.Unblock))
+        assertEquals(false, page.uiState.value.profile?.blocked)
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
     fun anAcknowledgedReportClearsOnlyItsProfileBeforeReturningFromTheForm() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)

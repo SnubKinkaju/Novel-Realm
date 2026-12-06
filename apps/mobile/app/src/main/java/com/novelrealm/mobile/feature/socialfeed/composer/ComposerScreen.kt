@@ -53,6 +53,7 @@ import com.novelrealm.mobile.core.designsystem.theme.postFocus
 import com.novelrealm.mobile.core.designsystem.theme.postName
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.socialfeed.composertools.BookCardEvents
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerAudience
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerBookCard
@@ -81,7 +82,7 @@ internal fun ComposerScreen(navigation: ComposerNavigation, modifier: Modifier =
         }, { send(ComposerAction.Open(ComposerSheet.Cards)) }, { send(ComposerAction.Open(ComposerSheet.Book)) },
         { send(ComposerAction.ToggleSpoiler) })
 
-    LaunchedEffect(state.closed) { if (state.closed) navigation.published() }
+    MoveWhenResumed(state.closed) { navigation.published() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { send(ComposerAction.Save) }
 
     // The tools are the frame's bottom bar, so that a notice rises above them instead of covering them.

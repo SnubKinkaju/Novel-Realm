@@ -14,7 +14,6 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -39,6 +38,7 @@ import com.novelrealm.mobile.app.statebanner.AppStatePanel
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
@@ -141,12 +141,12 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
                 enterTransition = { motion.enter(direction) }, exitTransition = { motion.exit(direction) },
                 popEnterTransition = { motion.enter(-direction) }, popExitTransition = { motion.exit(-direction) },
             ) {
-                composable<ShellRoute> { entry ->
+                screen<ShellRoute>(navController) { nav ->
                     ShellScreen(
                         motion = motion,
-                        navigation = ShellNavigation(onOpen = { navController.openOrSend(it, send) },
-                            feedRequest = entry.savedStateHandle.getStateFlow(SHOW_FEED, false),
-                            feedShown = { entry.savedStateHandle[SHOW_FEED] = false }),
+                        navigation = ShellNavigation(onOpen = { nav.openOrSend(it, send) },
+                            feedRequest = nav.entry.savedStateHandle.getStateFlow(SHOW_FEED, false),
+                            feedShown = { nav.entry.savedStateHandle[SHOW_FEED] = false }),
                     )
                 }
 
@@ -164,42 +164,41 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
 
 private fun NavGraphBuilder.settingsDestinations(navController: NavHostController, onLogout: () -> Unit,
     appearance: NrAppearance, sendTo: (MessageShareResponse) -> Unit) {
-    val onBack: () -> Unit = { navController.popBackStack() }
-
-    composable<EditProfileRoute> {
-        EditProfileScreen(navigation = EditProfileNavigation(onBack, CustomizeNavigation(
-            onShowcase = { memberId -> navController.navigate(ShowcaseRoute(memberId)) },
-            onPinned = { navController.navigate(PinnedQuoteRoute) },
-            onShelves = { enable -> navController.navigate(SharedShelvesRoute(enable)) },
-            onPreview = { memberId -> navController.navigate(PublicProfileRoute(memberId, preview = true)) },
+    screen<EditProfileRoute>(navController) { nav ->
+        EditProfileScreen(navigation = EditProfileNavigation(nav.back, CustomizeNavigation(
+            onShowcase = { memberId -> nav.navigate(ShowcaseRoute(memberId)) },
+            onPinned = { nav.navigate(PinnedQuoteRoute) },
+            onShelves = { enable -> nav.navigate(SharedShelvesRoute(enable)) },
+            onPreview = { memberId -> nav.navigate(PublicProfileRoute(memberId, preview = true)) },
         )))
     }
 
-    composable<PinnedQuoteRoute> { PinnedQuoteScreen(PinnedQuoteNavigation(onBack)) }
+    screen<PinnedQuoteRoute>(navController) { nav -> PinnedQuoteScreen(PinnedQuoteNavigation(nav.back)) }
     // The account no longer exists: the session is closed already, and the root switches to the sign-in on its own.
-    composable<AccountRoute> {
-        AccountScreen(navigation = AccountNavigation(onBack = onBack, onAccountDeleted = onBack, onLogout = onLogout,
-            onEditProfile = { navController.navigate(EditProfileRoute) }))
+    screen<AccountRoute>(navController) { nav ->
+        AccountScreen(navigation = AccountNavigation(onBack = nav.back, onAccountDeleted = nav.back,
+            onLogout = onLogout, onEditProfile = { nav.navigate(EditProfileRoute) }))
     }
 
-    composable<AppearanceRoute> {
-        AppearanceScreen(AppearanceNavigation(onBack), appearance = appearance)
+    screen<AppearanceRoute>(navController) { nav ->
+        AppearanceScreen(AppearanceNavigation(nav.back), appearance = appearance)
     }
 
-    composable<ReaderSettingsRoute> {
-        ReaderSettingsScreen(ReaderSettingsNavigation(onBack))
+    screen<ReaderSettingsRoute>(navController) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
+    composerDestinations(navController, appearance) { nav ->
+        nav.move {
+            getBackStackEntry<ShellRoute>().savedStateHandle[SHOW_FEED] = true
+            popBackStack<ShellRoute>(inclusive = false)
+        }
     }
 
-    composerDestinations(navController, appearance) {
-        navController.getBackStackEntry<ShellRoute>().savedStateHandle[SHOW_FEED] = true
-        navController.popBackStack<ShellRoute>(inclusive = false)
-    }
-
-    composable<GalleryRoute> {
-        GalleryScreen(GalleryNavigation(onBack, { source -> navController.navigate(ForgeRoute.from(source)) },
-            { postId -> navController.navigate(PostRoute(postId)) }, { novelId ->
-                navController.popBackStack()
-                navController.navigate(NovelDetailRoute(novelId))
+    screen<GalleryRoute>(navController) { nav ->
+        GalleryScreen(GalleryNavigation(nav.back, { source -> nav.navigate(ForgeRoute.from(source)) },
+            { postId -> nav.navigate(PostRoute(postId)) }, { novelId ->
+                nav.move {
+                    popBackStack()
+                    navigate(NovelDetailRoute(novelId))
+                }
             }, sendTo))
     }
 
@@ -207,72 +206,71 @@ private fun NavGraphBuilder.settingsDestinations(navController: NavHostControlle
 }
 
 private fun NavGraphBuilder.memberDestinations(navController: NavHostController, send: (SendItem) -> Unit) {
-    val onBack: () -> Unit = { navController.popBackStack() }
-    val open: (Any) -> Unit = { navController.openOrSend(it, send) }
-    composable<PostRoute> { entry ->
-        val route = entry.toRoute<PostRoute>()
+    screen<PostRoute>(navController) { nav ->
+        val open: (Any) -> Unit = { nav.openOrSend(it, send) }
         val feed = feedNavigation(open) { open(it) }.printingCards()
-        PostScreen(route, PostNavigation(feed, onBack))
+        PostScreen(nav.entry.toRoute(), PostNavigation(feed, nav.back))
     }
 
-    composable<PublicProfileRoute> {
-        PublicProfileScreen(PublicProfileNavigation(profileNavigation(open, onBack)))
+    screen<PublicProfileRoute>(navController) { nav ->
+        PublicProfileScreen(PublicProfileNavigation(profileNavigation({ nav.openOrSend(it, send) }, nav.back)))
     }
 
-    composable<ReaderSearchRoute> {
-        ReaderSearchScreen(ReaderSearchNavigation(onBack, { id -> open(PublicProfileRoute(id)) },
-            { id -> open(ConversationRoute(memberId = id)) }, { id, pseudo -> open(ReportMemberRoute(id, pseudo)) }))
+    screen<ReaderSearchRoute>(navController) { nav ->
+        ReaderSearchScreen(ReaderSearchNavigation(nav.back, { id -> nav.navigate(PublicProfileRoute(id)) },
+            { id -> nav.navigate(ConversationRoute(memberId = id)) },
+            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }))
     }
 
-    composable<MemberListsRoute> { entry ->
-        MemberListsScreen(entry.toRoute(), MemberListsNavigation(onBack, { open(PublicProfileRoute(it)) },
-            { open(ConversationRoute(memberId = it)) }, { id, pseudo -> open(ReportMemberRoute(id, pseudo)) }, open,
-            { open(ReaderSearchRoute()) }))
+    screen<MemberListsRoute>(navController) { nav ->
+        MemberListsScreen(nav.entry.toRoute(), MemberListsNavigation(nav.back,
+            { nav.navigate(PublicProfileRoute(it)) }, { nav.navigate(ConversationRoute(memberId = it)) },
+            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }, { nav.openOrSend(it, send) },
+            { nav.navigate(ReaderSearchRoute()) }))
     }
 
-    composable<ShowcaseRoute> { ShowcaseScreen(ShowcaseNavigation(onBack)) }
-    composable<SharedShelfRoute> { entry ->
-        SharedShelfScreen(entry.toRoute(), SharedShelfNavigation(onBack) { open(NovelDetailRoute(it)) })
+    screen<ShowcaseRoute>(navController) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }
+    screen<SharedShelfRoute>(navController) { nav ->
+        SharedShelfScreen(nav.entry.toRoute(), SharedShelfNavigation(nav.back) { nav.navigate(NovelDetailRoute(it)) })
     }
 
-    composable<ReportMemberRoute> { entry ->
-        ReportMemberScreen(entry.toRoute(), ReportMemberNavigation(onBack))
+    screen<ReportMemberRoute>(navController) { nav ->
+        ReportMemberScreen(nav.entry.toRoute(), ReportMemberNavigation(nav.back))
     }
 }
 
 private fun NavGraphBuilder.contentDestinations(navController: NavHostController, appearance: NrAppearance,
     sendTo: (MessageShareResponse) -> Unit) {
-    val onBack: () -> Unit = { navController.popBackStack() }
-
-    composable<NovelDetailRoute> {
+    screen<NovelDetailRoute>(navController) { nav ->
         NovelDetailScreen(
             navigation = NovelDetailNavigation(
-                onBack = onBack,
-                onOpenReader = { novelId, chapterId, fromTop -> navController.navigate(ReaderRoute(novelId,
-                    chapterId, fromTop = fromTop)) },
-                onOpenReviews = { id, caughtUp -> navController.navigate(ReviewsRoute(id, caughtUp = caughtUp)) },
-                onSearch = { term, genreId -> navController.navigate(NovelLookupRoute(term, genreId)) },
+                onBack = nav.back,
+                onOpenReader = { novelId, chapterId, fromTop ->
+                    nav.navigate(ReaderRoute(novelId, chapterId, fromTop = fromTop))
+                },
+                onOpenReviews = { id, caughtUp -> nav.navigate(ReviewsRoute(id, caughtUp = caughtUp)) },
+                onSearch = { term, genreId -> nav.navigate(NovelLookupRoute(term, genreId)) },
                 onSendTo = sendTo,
             ),
         )
     }
 
-    composable<NovelLookupRoute> { entry ->
-        val route = entry.toRoute<NovelLookupRoute>()
-        NovelLookupScreen(route, NovelLookupNavigation(onBack) { id -> navController.navigate(NovelDetailRoute(id)) })
+    screen<NovelLookupRoute>(navController) { nav ->
+        val route = nav.entry.toRoute<NovelLookupRoute>()
+        NovelLookupScreen(route, NovelLookupNavigation(nav.back) { id -> nav.navigate(NovelDetailRoute(id)) })
     }
 
-    composable<ReviewsRoute> { entry ->
-        val owner = remember(entry) { navController.previousBackStackEntry ?: entry }
-        ReviewDestination(entry.toRoute(), owner, onBack) { navController.navigate(PostRoute(it)) }
+    screen<ReviewsRoute>(navController) { nav ->
+        val owner = remember(nav) { navController.previousBackStackEntry ?: nav.entry }
+        ReviewDestination(nav.entry.toRoute(), owner, nav.back) { nav.navigate(PostRoute(it)) }
     }
 
-    composable<ReaderRoute> {
+    screen<ReaderRoute>(navController) { nav ->
         ReaderScreen(appearance = appearance,
             navigation = ReaderNavigation(
-                onBack = onBack,
-                onCreateCard = { source -> navController.navigate(ForgeRoute.from(source)) },
-                onOpenUser = { userId -> navController.navigate(PublicProfileRoute(userId)) },
+                onBack = nav.back,
+                onCreateCard = { source -> nav.navigate(ForgeRoute.from(source)) },
+                onOpenUser = { userId -> nav.navigate(PublicProfileRoute(userId)) },
                 onSendTo = sendTo,
             ),
         )

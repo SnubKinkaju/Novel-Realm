@@ -10,15 +10,12 @@ internal fun memberNotice(id: String, message: String, reversible: Boolean) =
 internal fun memberNotices(notices: List<NrNotice>, handled: (String, Boolean) -> Unit) =
     NrNoticeQueue(notices) { id, result -> handled(id, result == NrNoticeResult.Performed) }
 
-internal data class RemovalNotice(val key: String, val message: String)
-
-internal fun removalNotices(removals: List<RemovalNotice>, error: String?, errorShown: () -> Unit,
+/** The notices of [pending] removals, then [error] once; [resolve] hears how a removal's notice ended. */
+internal fun removalNotices(pending: List<PendingCommit<*>>, error: String?, errorShown: () -> Unit,
     resolve: (String, Boolean) -> Unit): NrNoticeQueue {
-    val pending = removals.map { NrNotice("removal/${it.key}", it.message, "Annuler") } +
-        listOfNotNull(error?.let { NrNotice("error/$it", it) })
+    val removals = pending.map { it.notice }
 
-    return NrNoticeQueue(pending) { id, result ->
-        if (id.startsWith("removal/")) resolve(id.removePrefix("removal/"), result == NrNoticeResult.Performed)
-        else errorShown()
+    return NrNoticeQueue(removals + listOfNotNull(error?.let { NrNotice("error/$it", it) })) { id, result ->
+        if (removals.any { it.id == id }) resolve(id, result == NrNoticeResult.Performed) else errorShown()
     }
 }

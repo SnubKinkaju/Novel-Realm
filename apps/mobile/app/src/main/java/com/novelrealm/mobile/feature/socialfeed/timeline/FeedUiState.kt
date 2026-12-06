@@ -8,6 +8,9 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.core.ui.noticequeue.keys
+import com.novelrealm.mobile.core.ui.noticequeue.notices
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -20,9 +23,9 @@ enum class OlderPage { Idle, Loading, Failed }
 /**
  * A tab of the Fil: its posts, the arrivals waiting above them, the page after, and what the member did to it on this
  * device: the runs of hidden posts they opened, the posts they revealed, the posts they removed or hid, the members
- * they silenced, the notices that let them undo it, the post they report or whose author they block, and the post on
- * its way. [pulling] while a pull to refresh waits for its page; [older] while the page after loads or once it failed;
- * [remembered] is the tab the Fil last showed.
+ * they silenced, the notices that let them undo it, the deletions [deleting] still waiting for their « Annuler », the
+ * post they report or whose author they block, and the post on its way. [pulling] while a pull to refresh waits for
+ * its page; [older] while the page after loads or once it failed; [remembered] is the tab the Fil last showed.
  */
 data class FeedUiState(
     val posts: List<SocialPostResponse> = emptyList(),
@@ -35,6 +38,7 @@ data class FeedUiState(
     val removed: Set<Long> = emptySet(),
     val silenced: Set<Long> = emptySet(),
     val notices: List<NrNotice> = emptyList(),
+    val deleting: List<PendingCommit<Long>> = emptyList(),
     val reporting: SocialPostResponse? = null,
     val blocking: SocialPostResponse? = null,
     val outbox: OutboxState = OutboxState.Idle,
@@ -45,8 +49,14 @@ data class FeedUiState(
 ) {
     val canLoadMore get() = cursor != null && !busy && error == null
 
-    val visible: List<SocialPostResponse> get() = posts.filter { it.id !in removed && it.author.id !in silenced }
-        .map(::shown)
+    val visible: List<SocialPostResponse> get() {
+        val gone = removed + deleting.keys()
+
+        return posts.filter { it.id !in gone && it.author.id !in silenced }.map(::shown)
+    }
+
+    /** The snackbars of the tab: the deletions with their « Annuler », then the other notices. */
+    val shownNotices: List<NrNotice> get() = deleting.notices() + notices
 
     /**
      * [post] as the member revealed it, which a later page, veiled again, keeps: its content, and its book, whose

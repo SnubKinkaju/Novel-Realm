@@ -45,6 +45,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
@@ -172,15 +173,15 @@ private fun RowScope.ShellNavHost(controller: NavHostController, navigation: She
 
 /** Use the library entry's scope so opening another task preserves the selection and server versions. */
 private fun NavGraphBuilder.libraryTasks(controller: NavHostController) {
-    composable<LibraryTaskRoute> { entry ->
-        val library = remember(entry) { controller.getBackStackEntry(LibraryRoute) }
+    screen<LibraryTaskRoute>(controller) { nav ->
+        val library = remember(nav.entry) { controller.getBackStackEntry(LibraryRoute) }
         val navigation = LibraryTaskNavigation(
-            onBack = { controller.popBackStack() },
-            onOpen = { task -> controller.navigate(LibraryTaskRoute(task)) },
+            onBack = nav.back,
+            onOpen = { task -> nav.navigate(LibraryTaskRoute(task)) },
         )
 
         CompositionLocalProvider(LocalViewModelStoreOwner provides library) {
-            LibraryTaskScreen(entry.toRoute(), navigation)
+            LibraryTaskScreen(nav.entry.toRoute(), navigation)
         }
     }
 }
@@ -195,13 +196,13 @@ private fun NavGraphBuilder.tabDestinations(
 
     val openExplore = { controller.navigateToTab(TopLevelDestination.Explore) }
 
-    composable<LibraryRoute> {
+    screen<LibraryRoute>(controller) { nav ->
         motion.LibraryScreen(
             navigation = LibraryNavigation(
                 onOpenNovel = onOpenNovel,
                 onOpenChapter = { novel, chapter -> navigation.onOpen(ReaderRoute(novel, chapter)) },
                 onOpenExplore = openExplore,
-                onTask = { route -> controller.navigate(route) { launchSingleTop = true } },
+                onTask = { route -> nav.navigate(route) { launchSingleTop = true } },
                 onSelectionChanged = tabs.selection,
                 scrollToTop = tabs.topRequest(TopLevelDestination.Library),
                 bell = tabs.bell,
@@ -221,10 +222,10 @@ private fun NavGraphBuilder.tabDestinations(
         ))
     }
 
-    composable<ExploreRoute> {
+    screen<ExploreRoute>(controller) { nav ->
         ExploreScreen(navigation = ExploreNavigation(
             onOpenNovel, onOpenReader = { id -> navigation.onOpen(PublicProfileRoute(id)) },
-            onEditShelves = { controller.navigate(LibraryTaskRoute.Manage) },
+            onEditShelves = { nav.navigate(LibraryTaskRoute.Manage) },
                 scrollToTop = tabs.topRequest(TopLevelDestination.Explore),
             bell = tabs.bell,
         ))

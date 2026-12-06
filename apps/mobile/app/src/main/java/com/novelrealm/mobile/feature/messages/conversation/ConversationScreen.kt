@@ -23,6 +23,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.messages.bubble.BubbleEvents
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.draft.ComposerEvents
@@ -59,8 +60,8 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     }
 
     LaunchedEffect(online) { if (online) viewModel.onAction(ConversationAction.Online) }
-    LaunchedEffect(state.exit) { state.exit?.let { leave(it, state, session, navigation.onBack) } }
-    LaunchedEffect(state.anchor) {
+    MoveWhenResumed(state.exit != null) { state.exit?.let { leave(it, state, session, navigation.onBack) } }
+    MoveWhenResumed(state.anchor != null) {
         state.anchor?.let {
             viewModel.onAction(ConversationAction.AnchorOpened)
             navigation.onChapter(it.novelId, it.chapterId, it.blockIndex)

@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SelectedEntryRequest
@@ -35,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.startup.ReportStartDrawn
 import com.novelrealm.mobile.feature.library.browse.LibraryPager
 import com.novelrealm.mobile.feature.library.browse.LibraryPages
@@ -73,10 +73,7 @@ internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotific
     val unread by rememberUpdatedState(unreadNotifications)
     val routes by rememberUpdatedState(navigation)
     SideEffect { navigation.onSelectionChanged(state.selecting) }
-    LifecycleStartEffect(viewModel) {
-        viewModel.onAction(LibraryAction.Start(unread))
-        onStopOrDispose {}
-    }
+    ReloadEffect { viewModel.onAction(LibraryAction.Start(unread)) }
 
     val scope = rememberCoroutineScope()
 

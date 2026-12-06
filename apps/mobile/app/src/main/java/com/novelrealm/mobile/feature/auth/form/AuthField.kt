@@ -9,6 +9,9 @@ internal data class AuthError(val message: String, val field: AuthField? = null)
 private val PSEUDO_LENGTH = 3..30
 private const val MINIMUM_PASSWORD_LENGTH = 8
 
+// The API refuses a new password over the 72 bytes bcrypt hashes; the sign-in itself keeps no limit.
+private const val MAXIMUM_PASSWORD_BYTES = 72
+
 internal fun credentialError(email: String, password: String, pseudo: String? = null): AuthError? = when {
     pseudo != null && pseudo.trim().length !in PSEUDO_LENGTH ->
         AuthError("Choisissez un pseudo de 3 à 30 caractères.", AuthField.Pseudo)
@@ -17,6 +20,8 @@ internal fun credentialError(email: String, password: String, pseudo: String? = 
     password.isBlank() -> AuthError("Saisissez votre mot de passe.", AuthField.Password)
     pseudo != null && password.length < MINIMUM_PASSWORD_LENGTH ->
         AuthError("Utilisez au moins 8 caractères.", AuthField.Password)
+    pseudo != null && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES ->
+        AuthError("Mot de passe trop long : 72 caractères au plus, moins avec des accents.", AuthField.Password)
     else -> null
 }
 

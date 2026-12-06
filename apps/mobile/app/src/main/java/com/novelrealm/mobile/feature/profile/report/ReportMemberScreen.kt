@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +23,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 @Composable
 fun ReportMemberScreen(route: ReportMemberRoute, navigation: ReportMemberNavigation, modifier: Modifier = Modifier,
@@ -36,7 +36,7 @@ fun ReportMemberScreen(route: ReportMemberRoute, navigation: ReportMemberNavigat
         else -> NrButtonStatus.Ready
     }
 
-    LaunchedEffect(state.sent) { if (state.sent) navigation.onBack() }
+    MoveWhenResumed(state.sent) { navigation.onBack() }
     NrScreen(NrFrame.Detail(NrTopBarSpec("Signaler @${route.pseudo}", navigation.onBack)), modifier) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(NrSpace.lg),
             verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {

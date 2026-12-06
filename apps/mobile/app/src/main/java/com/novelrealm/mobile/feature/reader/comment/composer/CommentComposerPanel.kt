@@ -11,11 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.CommentArrivals
-import com.novelrealm.mobile.core.ui.discussion.RemovalNotice
+import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
@@ -41,8 +42,8 @@ internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel:
         }
     }
 
-    if (state.removing.isNotEmpty()) {
-        RemovalNotice(state.removing, { id, undo ->
+    if (state.removals.isNotEmpty()) {
+        NrSnackbarHost(removalNotices(state.removals, null, {}) { id, undo ->
             viewModel.onAction(ChapterCommentsAction.FinishRemoval(id, undo))
         }, notice)
     } else if (state.arrivals.isNotEmpty() && !screen.chrome.pageCovered && visible) {

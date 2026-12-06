@@ -147,8 +147,7 @@ class ComposerViewModelTest {
         }
 
         val repository = ComposerRepository(composer, unusedApi())
-        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi(),
-            CoroutineScope(dispatcher.dispatcher))
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(CoroutineScope(dispatcher.dispatcher),
             PostDraftStore(folder.root, { null }, "outbox"), OutboxServers(repository, publications))
         val reading = ComposerReadingRepository(QuoteRepository(unusedApi(), unusedApi()), HistoryRepository(history),

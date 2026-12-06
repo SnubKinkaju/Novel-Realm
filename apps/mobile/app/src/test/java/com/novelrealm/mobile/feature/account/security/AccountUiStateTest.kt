@@ -14,6 +14,15 @@ class AccountUiStateTest {
     }
 
     @Test
+    fun aNewPasswordOverTheBytesTheServerHashesIsFlaggedAndNeverSent() {
+        val accented = "é".repeat(40)
+
+        assertFalse(PasswordForm(newPassword = "a".repeat(72)).isNewPasswordTooLong)
+        assertTrue(PasswordForm(newPassword = accented).isNewPasswordTooLong)
+        assertFalse(AccountUiState(passwordForm = PasswordForm("ancien", accented, accented)).canChangePassword)
+    }
+
+    @Test
     fun aMismatchedConfirmationIsFlaggedOnlyOnceTyped() {
         assertFalse(PasswordForm(newPassword = "assez-long").isConfirmationMismatched)
         assertTrue(PasswordForm(newPassword = "assez-long", confirmation = "assez").isConfirmationMismatched)

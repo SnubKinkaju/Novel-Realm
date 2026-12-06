@@ -6,6 +6,7 @@ import com.novelrealm.client.model.NotificationResponse
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -29,7 +30,7 @@ class NotificationRepository(
     private val notificationApi: NotificationApi,
     private val inbox: InboxUnreadRepository,
     now: () -> Long = System::nanoTime,
-) {
+) : SessionScoped {
 
     private val reads = NotificationReads(now) { inbox.page(false, null, 1).unreadCount }
     val unread = reads.unread
@@ -85,7 +86,7 @@ class NotificationRepository(
 
     suspend fun refresh() = reads.refresh()
 
-    fun onSessionEnded() = reads.onSessionEnded()
+    override fun onSessionEnded() = reads.onSessionEnded()
 }
 
 private class NotificationReads(private val now: () -> Long, private val fetchCount: suspend () -> Long) {

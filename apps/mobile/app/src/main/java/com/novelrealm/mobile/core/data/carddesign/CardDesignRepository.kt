@@ -10,7 +10,6 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,11 +43,10 @@ class CardDesignRepository(
 ) {
     private val sending = Mutex()
 
-    /** Sends every saved card the server lacks, once the member is signed in. */
+    /** Sends every saved card the server lacks, at each sign-in: the cards are those of the member signed in. */
     fun start(signedIn: Flow<Boolean>) {
         scope.launch {
-            signedIn.first { it }
-            backfill()
+            signedIn.collect { if (it) backfill() }
         }
     }
 

@@ -12,24 +12,23 @@ import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
 import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The comments of a member, under chapters and on passages, as their profile lists them. A comment past the viewer's
  * progress arrives without its text and opens on demand. The owner deletes one by the route of its kind, after a moment
- * to undo it.
+ * to undo it; leaving the profile sooner sends the deletion then.
  */
 class ProfileCommentsViewModel(
     handle: SavedStateHandle,
@@ -46,6 +45,9 @@ class ProfileCommentsViewModel(
     }
 
     private val local = MutableStateFlow(ProfileCommentsUiState(owner = member.owner))
+    private val removals = DeferredCommits<MemberCommentResponse>(viewModelScope) { pending ->
+        local.update { it.copy(removals = pending) }
+    }
 
     val uiState: StateFlow<ProfileCommentsUiState> =
         combine(local, pager.page) { state, page -> state.copy(page = page) }
@@ -60,7 +62,7 @@ class ProfileCommentsViewModel(
             is ProfileCommentsAction.Load -> pager.load(action.first)
             is ProfileCommentsAction.Reveal -> reveal(action.comment)
             is ProfileCommentsAction.Delete -> stageRemoval(action.comment)
-            is ProfileCommentsAction.Resolve -> resolve(action.key, action.undo)
+            is ProfileCommentsAction.Resolve -> removals.resolve(action.noticeId, action.undo)
             ProfileCommentsAction.MessageShown -> local.update { it.copy(message = null) }
             is ProfileCommentsAction.Open, is ProfileCommentsAction.OpenNovel, is ProfileCommentsAction.OpenMember,
             ProfileCommentsAction.Customize -> Unit
@@ -70,29 +72,20 @@ class ProfileCommentsViewModel(
     private fun stageRemoval(comment: MemberCommentResponse) {
         if (!member.owner) return
 
-        local.update { if (comment in it.removals) it else it.copy(removals = it.removals + comment) }
+        removals.stage(comment, COMMENT_REMOVED) { delete(comment) }
     }
 
     private fun reveal(comment: MemberCommentResponse) {
         pager.reveal(comment.rowId) { content.revealComment(member.memberId, comment.kind, comment.id) }
     }
 
-    private fun resolve(key: String, undo: Boolean) {
-        val comment = local.value.removals.firstOrNull { it.rowKey == key } ?: return
-        local.update { it.copy(removals = it.removals - comment) }
+    private suspend fun delete(comment: MemberCommentResponse) {
+        val result = if (comment.kind == MemberCommentKind.PASSAGE) passageComments.delete(comment.id)
+            else chapterComments.delete(comment.id)
 
-        if (undo) return
-
-        viewModelScope.launch {
-            val result = withContext(NonCancellable) {
-                if (comment.kind == MemberCommentKind.PASSAGE) passageComments.delete(comment.id)
-                else chapterComments.delete(comment.id)
-            }
-
-            when (result) {
-                is ApiResult.Success -> pager.change { items -> items.filterNot { it.rowId == comment.rowId } }
-                is ApiResult.Error -> local.update { it.copy(message = result.memberMessage()) }
-            }
+        when (result) {
+            is ApiResult.Success -> pager.change { items -> items.filterNot { it.rowId == comment.rowId } }
+            is ApiResult.Error -> local.update { it.copy(message = result.memberMessage()) }
         }
     }
 

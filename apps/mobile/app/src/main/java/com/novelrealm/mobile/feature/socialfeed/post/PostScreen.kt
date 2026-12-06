@@ -20,8 +20,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
@@ -41,6 +39,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostModeration
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
@@ -48,19 +47,19 @@ import com.novelrealm.mobile.feature.socialfeed.interaction.PostViewModel
 import com.novelrealm.mobile.feature.socialfeed.menu.PostSharing
 import com.novelrealm.mobile.feature.socialfeed.menu.rememberPostSharing
 
-/** What the page of a post has open over it: the post's sheet, the report, the block, or a reply's sheet. */
+/** What the page of a post has open over it: the post's sheet, the report, the block, a reply's sheet or report. */
 internal sealed interface PostOverlay {
     data object Menu : PostOverlay
     data object Report : PostOverlay
     data object Block : PostOverlay
     data class Reply(val reply: SocialReplyResponse) : PostOverlay
+    data class ReplyReport(val reply: SocialReplyResponse) : PostOverlay
 }
 
-/** The page's own state: what is open over it, the deletion waiting for its « Annuler », the reply bar's focus. */
+/** The page's own state: what is open over it, the reply bar's focus, a note the page shows once. */
 @Stable
 internal class PostPageState {
     var overlay by mutableStateOf<PostOverlay?>(null)
-    var deleting by mutableStateOf(false)
     var focusRequests by mutableIntStateOf(0)
     var said by mutableStateOf<String?>(null)
 }
@@ -77,7 +76,6 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
     model: PostViewModel = viewModel(factory = PostViewModel.Factory)) {
     val page by model.uiState.collectAsStateWithLifecycle()
     val send = model::onAction
-    val screen = leavingOnce(navigation)
     val local = rememberPostPageState()
     var focusAsked by rememberSaveable { mutableStateOf(false) }
     val sharing = rememberPostSharing(navigation.feed) { local.said = it }
@@ -89,24 +87,24 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
         }
     }
 
-    ThreadEffects(route, page, screen, send)
+    ThreadEffects(route, page, navigation, send)
 
-    val bar = NrTopBarSpec("Publication", screen.back, actions = { PostActionsButton(page, local) })
-    val feedback = NrScreenFeedback(notices = postNotices(page, local, send, screen))
+    val bar = NrTopBarSpec("Publication", navigation.back, actions = { PostActionsButton(page, local) })
+    val feedback = NrScreenFeedback(notices = postNotices(page, local, send, navigation))
 
     NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, local, send) }), feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PostFeedback(page, send)
 
             when {
-                page.removed != null || local.deleting -> Unit
-                page.post != null -> PostThread(page, PostHooks(screen, sharing, local), send)
+                page.removed != null || page.deleting.isNotEmpty() -> Unit
+                page.post != null -> PostThread(page, PostHooks(navigation, sharing, local), send)
                 page.error == null -> PostSkeleton(rows = 1)
             }
         }
     }
 
-    page.post?.let { PostOverlays(it, page, PostHooks(screen, sharing, local), send) }
+    page.post?.let { PostOverlays(it, page, PostHooks(navigation, sharing, local), send) }
 }
 
 /** What the page's parts share: the way out, the share sheet and the page's own state. */
@@ -114,7 +112,7 @@ internal class PostHooks(val navigation: PostNavigation, val sharing: PostSharin
 
 @Composable
 private fun PostActionsButton(page: PostUiState, local: PostPageState) {
-    if (page.post == null || page.removed != null || local.deleting) return
+    if (page.post == null || page.removed != null || page.deleting.isNotEmpty()) return
 
     NrIconButton(NrIconButtonSpec("Actions de la publication", Icons.Outlined.MoreVert),
         { local.overlay = PostOverlay.Menu })
@@ -124,22 +122,9 @@ private fun PostActionsButton(page: PostUiState, local: PostPageState) {
 private fun ReplyBarSlot(page: PostUiState, local: PostPageState, send: (PostAction) -> Unit) {
     val post = page.post ?: return
 
-    if (post.spoilerHidden || page.removed != null || local.deleting) return
+    if (post.spoilerHidden || page.removed != null || page.deleting.isNotEmpty()) return
 
     PostReplyBar(page, local.focusRequests) { send(PostAction.Reply(post.id, page.revealed, it)) }
-}
-
-/**
- * The way back once only: a deletion or a silence that ends while the screen is already leaving must not pop the
- * screen under it too.
- */
-@Composable
-private fun leavingOnce(navigation: PostNavigation): PostNavigation {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    return remember(navigation, lifecycle) {
-        navigation.copy(back = { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) navigation.back() })
-    }
 }
 
 @Composable
@@ -222,9 +207,7 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostN
         }
     }
 
-    LaunchedEffect(page.removed) {
-        if (page.removed != null && page.removed != PostModeration.Mute) navigation.back()
-    }
+    MoveWhenResumed(page.removed != null && page.removed != PostModeration.Mute) { navigation.back() }
 }
 
 /** A post that could not load or a write that failed: the reason, and « Réessayer » when it can be. */

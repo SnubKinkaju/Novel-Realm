@@ -23,8 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
@@ -42,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
@@ -56,7 +55,7 @@ fun UpdatesScreen(
     val selecting = state.selectionActive
     val bar = remember(selecting) { updatesBar(selecting, { state }) { viewModel.onAction(it) } }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(UpdatesAction.Resume) }
+    ReloadEffect { viewModel.onAction(UpdatesAction.Resume) }
     LaunchedEffect(selecting) { navigation.onSelectionChanged(selecting) }
     LaunchedEffect(bar, navigation.onBar) { navigation.onBar(bar) }
     LaunchedEffect(list, navigation.scrollToTop) { navigation.scrollToTop.collect { list.scrollToItem(0) } }

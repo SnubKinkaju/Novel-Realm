@@ -54,4 +54,28 @@ class PassageActivityMemoryTest {
         assertEquals(1, calls.size)
         assertEquals(1L, memory.cached(CHAPTER_ID)?.blocks?.single()?.commentCount)
     }
+
+    @Test
+    fun theNextMemberNeverStartsFromTheActivityThePreviousOneFetched() = runTest {
+        memory.prefetch(CHAPTER_ID)
+        memory.request(CHAPTER_ID + 1, backgroundScope).await()
+
+        memory.onSessionEnded()
+
+        assertNull(memory.cached(CHAPTER_ID))
+        memory.opening(CHAPTER_ID + 1)
+        assertEquals(3, calls.size)
+    }
+
+    @Test
+    fun anAnswerThePreviousMemberWaitedForIsNotKept() = runTest {
+        api.onActivity = { chapterId ->
+            memory.onSessionEnded()
+            chapterActivity(listOf(blockActivity(BLOCK_INDEX, commentCount = chapterId)))
+        }
+
+        memory.fetch(CHAPTER_ID)
+
+        assertNull(memory.cached(CHAPTER_ID))
+    }
 }

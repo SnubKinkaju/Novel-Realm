@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
@@ -64,6 +65,18 @@ class CardDesignRepositoryTest {
 
         assertEquals("design/2", sent.last())
         assertEquals(3, sent.size)
+    }
+
+    @Test
+    fun theCardsOfAnAccountSigningInAfterAnotherAreSentToo() = runBlocking {
+        val signedIn = MutableStateFlow(true)
+
+        sync.start(signedIn)
+        signedIn.value = false
+        archive = CardArchive(cards = mapOf("quote/3" to PAGE))
+        signedIn.value = true
+
+        assertEquals(listOf("design/1", "design/2", "design/3"), sent)
     }
 
     @Test

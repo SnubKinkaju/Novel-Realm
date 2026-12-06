@@ -24,7 +24,7 @@ sealed interface PassageSocialAction {
     /** Quotes the passage of the open thread, which the reader screen hands to the quote panel. */
     data object QuoteThreadBlock : PassageSocialAction
 
-    data class FinishRemoval(val id: Long, val undo: Boolean) : PassageSocialAction
+    data class FinishRemoval(val noticeId: String, val undo: Boolean) : PassageSocialAction
 
     data object ShowArrivals : Notice
 

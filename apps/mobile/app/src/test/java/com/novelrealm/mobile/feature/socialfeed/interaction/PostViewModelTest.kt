@@ -1,21 +1,22 @@
 package com.novelrealm.mobile.feature.socialfeed.interaction
 
+import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.PostConversationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CursorPageResponseSocialReplyResponse
+import com.novelrealm.client.model.ReportReason
 import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyRequest
 import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -25,12 +26,14 @@ class PostViewModelTest {
     val dispatcher = MainDispatcherRule()
 
     private val actor = SocialActorResponse(null, 1, "Reader")
-    private val post = socialPost(7, text = "A chapter").copy(author = actor)
-    private val reply = SocialReplyResponse(actor, "draft", 15, true, post.publishedAt)
+    private val post = socialPost(7, text = "A chapter").copy(author = actor, replyCount = 1)
+    private val reply = SocialReplyResponse(actor, "draft", 15, true, post.publishedAt, true)
     private val calls = mutableListOf<PostAction>()
     private var offline = true
     private var laterPage = false
     private var stored = false
+    private val removedReplies = mutableListOf<Long>()
+    private val reportedReplies = mutableListOf<Pair<Long, ReportReason?>>()
 
     private val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
         override suspend fun reveal(id: Long): SocialPostResponse {
@@ -61,6 +64,10 @@ class PostViewModelTest {
             }
         }
 
+        override suspend fun removeReply(id: Long, replyId: Long) {
+            removedReplies += replyId
+        }
+
         override suspend fun reply(id: Long, socialReplyRequest: SocialReplyRequest, reveal: Boolean?):
             SocialReplyResponse {
             calls += PostAction.Reply(id, reveal == true, socialReplyRequest.body)
@@ -70,9 +77,15 @@ class PostViewModelTest {
         }
     }
 
+    private val safety = object : MemberSafetyApi by unusedApi<MemberSafetyApi>() {
+        override suspend fun reportReply(id: Long, replyId: Long, socialReportRequest: SocialReportRequest) {
+            reportedReplies += replyId to socialReportRequest.reasonCode
+        }
+    }
+
     private val members = MemberApiFixture()
-    private val posts = SocialPublicationRepository(feed, conversation, unusedApi<SocialPublicationApi>(), unusedApi(),
-        unusedApi(), CoroutineScope(UnconfinedTestDispatcher()))
+    private val posts = SocialPublicationRepository(feed, conversation, unusedApi<SocialPublicationApi>(), safety,
+        unusedApi())
     private val model = PostViewModel(posts, members.members, members.relationships)
 
     @Test
@@ -92,6 +105,47 @@ class PostViewModelTest {
         repeatAfterFailure(page)
         assertEquals(listOf(page, page), calls.takeLast(2))
         assertEquals(listOf(reply, reply.copy(id = 9)), model.uiState.value.replies)
+    }
+
+    @Test
+    fun aRemovedReplyLeavesAtOnceComesBackOnAnnulerAndReachesTheServerOnceItsNoticeEnds() {
+        showTheStoredReply()
+
+        model.onAction(PostAction.RemoveReply(reply))
+        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
+        assertEquals(reply, model.uiState.value.removingReplies.single().key.value)
+
+        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = true))
+        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(emptyList<Long>(), removedReplies)
+
+        model.onAction(PostAction.RemoveReply(reply))
+        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
+        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
+        assertEquals(emptyList<Any>(), model.uiState.value.removingReplies)
+        assertEquals(listOf(reply.id), removedReplies)
+    }
+
+    private fun removalNotice() = model.uiState.value.removingReplies.single().notice.id
+
+    @Test
+    fun aReportedReplyLeavesThePageAndTheCountWithANotice() {
+        showTheStoredReply()
+
+        model.onAction(PostAction.ReportReply(post.id, reply, ReportReason.SPAM))
+
+        assertEquals(listOf(reply.id to ReportReason.SPAM), reportedReplies)
+        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
+        assertEquals("Réponse signalée", model.uiState.value.notice)
+        assertEquals(0L, model.uiState.value.post?.replyCount)
+    }
+
+    private fun showTheStoredReply() {
+        offline = false
+        stored = true
+        model.onAction(PostAction.Read(post.id, true))
+        model.onAction(PostAction.Replies(post.id, true, null))
+        assertEquals(listOf(reply), model.uiState.value.replies)
     }
 
     @Test

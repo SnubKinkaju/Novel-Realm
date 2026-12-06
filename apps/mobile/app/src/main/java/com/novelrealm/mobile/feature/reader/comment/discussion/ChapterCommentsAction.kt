@@ -10,7 +10,7 @@ sealed interface ChapterCommentsAction {
     /** Loads the next threads, on a button rather than on scroll: nobody wants a page end that grows by itself. */
     data object LoadMore : ChapterCommentsAction
 
-    data class FinishRemoval(val id: Long, val undo: Boolean) : ChapterCommentsAction
+    data class FinishRemoval(val noticeId: String, val undo: Boolean) : ChapterCommentsAction
 
     data object ShowArrivals : ChapterCommentsAction
 

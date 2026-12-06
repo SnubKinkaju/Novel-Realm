@@ -24,8 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberRelationStatus
@@ -40,22 +38,24 @@ import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.person.MemberMenuItem
 import com.novelrealm.mobile.core.ui.person.MemberMenuSpec
 import com.novelrealm.mobile.core.ui.person.MemberRow
 import com.novelrealm.mobile.core.ui.person.MemberRowLook
+import com.novelrealm.mobile.core.ui.person.PersonCarousel
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.core.ui.person.PersonRowEvents
-import com.novelrealm.mobile.core.ui.person.identity
 import com.novelrealm.mobile.core.ui.person.PersonSkeletonList
-import com.novelrealm.mobile.core.ui.person.PersonCarousel
 import com.novelrealm.mobile.core.ui.person.PersonTrailing
 import com.novelrealm.mobile.core.ui.person.SuggestionEvents
 import com.novelrealm.mobile.core.ui.person.SuggestionsSection
 import com.novelrealm.mobile.core.ui.person.SuggestionsView
+import com.novelrealm.mobile.core.ui.person.identity
 import com.novelrealm.mobile.core.ui.person.toPersonRow
 import com.novelrealm.mobile.feature.member.rows.MemberTabLook
 import com.novelrealm.mobile.feature.member.rows.PeopleFailure
@@ -102,19 +102,19 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
     val events = MemberListEvents(page, send, args.navigation)
-    val notices = state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
+    val notices = state.removals.notices() + state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
     val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it.id, it.message, it.row != null) }
 
     LaunchedEffect(args.query) { send(MemberListAction.Filter(args.query)) }
 
     if (page.owner && page.tab == MemberListTab.Followers) {
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { send(MemberListAction.RefreshSummary) }
+        ReloadEffect { send(MemberListAction.RefreshSummary) }
     }
 
     Box(modifier.fillMaxSize()) {
         MemberListContent(state, args, events)
         NrSnackbarHost(memberNotices(notices + suggested) { id, undo ->
-            if (state.notices.any { it.id == id }) send(MemberListAction.NoticeHandled(id, undo))
+            if (notices.any { it.id == id }) send(MemberListAction.NoticeHandled(id, undo))
             else send(MemberListAction.SuggestionNoticeHandled(id, undo))
         }, Modifier.align(Alignment.BottomCenter))
     }
@@ -140,7 +140,7 @@ private fun MemberListContent(state: MemberListUiState, args: MemberListArgs, ev
             NrMessage("Ce profil est privé", "Suivez ${args.pseudo} pour voir ses abonnés."), Icons.Outlined.Lock,
             Modifier.fillMaxSize())
         pageState.firstLoad -> PersonSkeletonList()
-        pageState.rows.isEmpty() && error != null -> PeopleFailure(error, "Impossible de charger la liste",
+        state.rows.isEmpty() && error != null -> PeopleFailure(error, "Impossible de charger la liste",
             { events.send(MemberListAction.Retry) }, Modifier.fillMaxSize())
         else -> PullRefresh(PullRefreshSpec(state.refreshing, true, { events.send(MemberListAction.Refresh) })) {
             LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = NrSpace.lg)) {
@@ -164,13 +164,13 @@ private fun LazyListScope.listItems(state: MemberListUiState, args: MemberListAr
         }
     }
 
-    itemsIndexed(state.page.rows, key = { _, member -> member.id }) { index, member ->
+    itemsIndexed(state.rows, key = { _, member -> member.id }) { index, member ->
         ListRow(member, ListRowLook(look, member.id in state.busy, index < args.fresh), events, rowMotion())
     }
 
     nextPageItem(state.page, "next") { events.send(MemberListAction.More) }
 
-    if (state.page.rows.isEmpty()) item(key = "empty") { EmptyTab(state, look, Modifier.fillParentMaxWidth()) }
+    if (state.rows.isEmpty()) item(key = "empty") { EmptyTab(state, look, Modifier.fillParentMaxWidth()) }
     suggestionItems(state, events)
 }
 
@@ -205,7 +205,7 @@ private fun ListRow(member: MemberSummaryResponse, look: ListRowLook, events: Me
 /** Under an empty « Abonnements », five suggestions in rows; under a short one, the carousel while cards are left. */
 private fun LazyListScope.suggestionItems(state: MemberListUiState, events: MemberListEvents) {
     val suggested = state.suggestions ?: return
-    val rows = state.page.rows
+    val rows = state.rows
 
     if (suggested.failed || state.query.isNotBlank() || state.page.cursor != null) return
 

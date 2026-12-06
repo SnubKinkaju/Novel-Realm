@@ -67,17 +67,17 @@ class FeedViewModelTest {
 
         model.onAction(FeedAction.Delete(gone))
 
-        val undone = model.uiState.value.notices.single()
+        val undone = model.uiState.value.shownNotices.single()
         model.onAction(FeedAction.Noticed(undone.id, NrNoticeResult.Performed))
         model.onAction(FeedAction.Delete(gone))
 
         val removed = model.uiState.value.visible
-        model.onAction(FeedAction.Noticed(model.uiState.value.notices.single().id, NrNoticeResult.Expired))
+        model.onAction(FeedAction.Noticed(model.uiState.value.shownNotices.single().id, NrNoticeResult.Expired))
 
         assertEquals("Annuler", undone.actionLabel)
         assertEquals(listOf(kept), removed)
         assertEquals(listOf(5L), withdrawn)
-        assertEquals(emptyList<Any>(), model.uiState.value.notices)
+        assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
     }
 
     @Test
@@ -151,8 +151,7 @@ class FeedViewModelTest {
         }
 
         val scope = CoroutineScope(dispatcher.dispatcher)
-        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi(),
-            scope)
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
         val members = MemberApiFixture()

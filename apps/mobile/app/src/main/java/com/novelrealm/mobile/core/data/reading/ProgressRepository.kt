@@ -9,9 +9,11 @@ import com.novelrealm.client.model.SaveChapterPositionRequest
 import com.novelrealm.mobile.core.data.history.HistoryChanges
 import com.novelrealm.mobile.core.data.offline.PendingProgress
 import com.novelrealm.mobile.core.data.offline.PendingProgressStore
+import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.safeApiCall
+import java.net.HttpURLConnection
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 
 /** What the reader keeps adding while a send runs goes in the next pass, a few at most. */
@@ -54,11 +56,17 @@ class ProgressRepository(
         changes.recorded { chapterProgressApi.setReadBatch(BatchMarkChaptersReadRequest(chapterIds, read)) }
             .also { if (read && it is ApiResult.Success) onRead(chapterIds) }
 
-    suspend fun open(chapterId: Long): ApiResult<Unit> =
-        keptOffline(changes.recorded { chapterProgressApi.callOpen(chapterId) }) { it.opened(chapterId) }
+    suspend fun open(chapterId: Long): ApiResult<Unit> {
+        val owner = pending?.account
+
+        return keptOffline(changes.recorded { chapterProgressApi.callOpen(chapterId) }) { it.opened(chapterId, owner) }
+    }
 
     suspend fun finish(chapterId: Long): ApiResult<Unit> {
-        val result = keptOffline(changes.recorded { chapterProgressApi.finish(chapterId) }) { it.finished(chapterId) }
+        val owner = pending?.account
+        val result = keptOffline(changes.recorded { chapterProgressApi.finish(chapterId) }) {
+            it.finished(chapterId, owner)
+        }
 
         if (result is ApiResult.Success) onRead(listOf(chapterId))
 
@@ -66,37 +74,33 @@ class ProgressRepository(
     }
 
     suspend fun savePosition(chapterId: Long, percent: Int): ApiResult<ChapterProgressResponse> {
+        val owner = pending?.account
         val request = SaveChapterPositionRequest(percent)
         val result = changes.recorded { chapterProgressApi.savePosition(chapterId, request) }
 
         when {
-            result is ApiResult.Success -> pending?.positionSent(chapterId)
-            result.unreached() -> pending?.positioned(chapterId, percent)
+            result is ApiResult.Success -> pending?.positionSent(chapterId, owner)
+            result.keptToSend() -> pending?.positioned(chapterId, percent, owner)
         }
 
         return result
     }
 
     /**
-     * Sends what waits, the openings first, as the reader made them: false when the network failed again, to try
-     * later. An entry the server refuses for good, a chapter gone say, is dropped rather than retried forever.
+     * Sends what waits for the account signed in, the openings first, as the reader made them: false when the network
+     * failed again or the session ended, to try later. An entry the server refuses for good, a chapter gone say, is
+     * dropped rather than retried forever. Signed out, nothing is sent: the list waits for its account.
      */
-    suspend fun sendPending(): Boolean {
-        val store = pending ?: return true
-        var passes = 0
-        var delivered = true
+    suspend fun sendPending(): Boolean = pending?.let { chapterProgressApi.sendAll(it, changes) } ?: true
 
-        while (delivered && store.pending.value.isNotEmpty() && passes++ < MAX_PASSES) {
-            delivered = chapterProgressApi.sendOnce(store, changes)
-        }
-
-        return delivered
-    }
-
+    /**
+     * A progress the server did not take for want of a network, or of a valid session, waits for its account: a 401 is
+     * an expired token, whose account signs in again.
+     */
     private fun keptOffline(result: ApiResult<Unit>, keep: (PendingProgressStore) -> Unit): ApiResult<Unit> {
         val store = pending
 
-        if (store == null || !result.unreached()) return result
+        if (store == null || !result.keptToSend()) return result
 
         keep(store)
 
@@ -108,14 +112,34 @@ class ProgressRepository(
 private suspend fun <T> HistoryChanges.recorded(block: suspend () -> T): ApiResult<T> =
     safeApiCall(block).also { changed() }
 
-/** One pass over what waits in [store], the openings first: false when the network or the server failed. */
-private suspend fun ChapterProgressApi.sendOnce(store: PendingProgressStore, changes: HistoryChanges): Boolean {
+/** The passes over what waits for the account signed in when they start, which a change of account stops. */
+private suspend fun ChapterProgressApi.sendAll(store: PendingProgressStore, changes: HistoryChanges): Boolean {
+    val owner = store.account ?: return true
+    var passes = 0
+    var delivered = true
+
+    while (delivered && store.waitsFor(owner) && passes++ < MAX_PASSES) delivered = sendOnce(store, owner, changes)
+
+    return delivered
+}
+
+private fun PendingProgressStore.waitsFor(owner: AccountKey) = account == owner && pending.value.isNotEmpty()
+
+/**
+ * One pass over what waits in [store] for [owner], the openings first: false when the network or the server failed,
+ * or the session ended, which a 401 does with an expired token; nothing is sent once another account holds [store].
+ */
+private suspend fun ChapterProgressApi.sendOnce(
+    store: PendingProgressStore,
+    owner: AccountKey,
+    changes: HistoryChanges,
+): Boolean {
     for (entry in store.pending.value.sortedByDescending { it.opened }) {
-        val result = send(entry, changes)
+        val result = if (store.account == owner) send(entry, changes) else null
 
-        if (result.unreached() || result.isServerFailure()) return false
+        if (result == null || result.keptToSend() || result.isServerFailure()) return false
 
-        store.delivered(entry)
+        store.delivered(entry, owner)
     }
 
     return true
@@ -132,7 +156,8 @@ private suspend fun ChapterProgressApi.send(entry: PendingProgress, changes: His
         ?: ApiResult.Success(Unit)
 }
 
-private fun ApiResult<*>.unreached(): Boolean = (this as? ApiResult.Error)?.isConnectionFailure == true
+private fun ApiResult<*>.keptToSend(): Boolean =
+    this is ApiResult.Error && (isConnectionFailure || code == HttpURLConnection.HTTP_UNAUTHORIZED)
 
 private fun ApiResult<*>.isServerFailure(): Boolean = this is ApiResult.Error && (code ?: 0) >= HTTP_INTERNAL_ERROR
 

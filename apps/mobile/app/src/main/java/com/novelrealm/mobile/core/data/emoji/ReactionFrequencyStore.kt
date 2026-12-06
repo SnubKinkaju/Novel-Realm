@@ -3,6 +3,9 @@ package com.novelrealm.mobile.core.data.emoji
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.data.session.adoptFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,26 +27,59 @@ data class ReactionFrequency(
     val syncedAt: Long = 0L,
 )
 
-/** The reader's emoji habits, kept on the device so that the quick bar is personal from the first reaction. */
-class ReactionFrequencyStore internal constructor(private val storage: SharedPreferences) {
+/**
+ * The reader's emoji habits, kept on the device so that the quick bar is personal from the first reaction. They belong
+ * to the account, as the ranking the server makes of its reactions: each account keeps its own, which the next member
+ * of the phone never sees and which comes back with its account.
+ */
+class ReactionFrequencyStore internal constructor(private val storage: SharedPreferences) : SessionScoped {
 
     constructor(context: Context) : this(context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE))
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Any()
+    private var key: String? = null
 
-    private val mutableFrequency = MutableStateFlow(read())
+    private val mutableFrequency = MutableStateFlow(ReactionFrequency())
     val frequency: StateFlow<ReactionFrequency> = mutableFrequency.asStateFlow()
 
+    /** Signed out, the change lasts until the session ends and is never written. */
     fun update(transform: (ReactionFrequency) -> ReactionFrequency) {
-        mutableFrequency.update(transform)
-        storage.edit { putString(KEY_FREQUENCY, json.encodeToString(ReactionFrequency.serializer(), frequency.value)) }
+        synchronized(lock) {
+            mutableFrequency.update(transform)
+
+            val stored = json.encodeToString(ReactionFrequency.serializer(), frequency.value)
+
+            key?.let { storage.edit { putString(it, stored) } }
+        }
+    }
+
+    override fun onSessionStarted(account: AccountKey) {
+        synchronized(lock) {
+            storage.adoptFor(account, KEY_FREQUENCY, ::keyOf)
+            key = keyOf(account.name)
+            mutableFrequency.value = read(keyOf(account.name))
+        }
+    }
+
+    override fun onSessionEnded() {
+        synchronized(lock) {
+            key = null
+            mutableFrequency.value = ReactionFrequency()
+        }
+    }
+
+    override fun onAccountDeleted(account: AccountKey) {
+        synchronized(lock) { storage.edit { remove(keyOf(account.name)) } }
     }
 
     // A value unreadable after a change of format starts a new history rather than break the reactions.
-    private fun read(): ReactionFrequency {
-        val stored = storage.getString(KEY_FREQUENCY, null) ?: return ReactionFrequency()
+    private fun read(key: String): ReactionFrequency {
+        val stored = storage.getString(key, null) ?: return ReactionFrequency()
 
         return runCatching { json.decodeFromString(ReactionFrequency.serializer(), stored) }
             .getOrDefault(ReactionFrequency())
     }
+
+    private fun keyOf(account: String) = "$KEY_FREQUENCY.$account"
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
 @Composable
@@ -39,7 +39,7 @@ fun ShowcaseScreen(navigation: ShowcaseNavigation, modifier: Modifier = Modifier
     viewModel: ShowcaseViewModel = viewModel(factory = ShowcaseViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.saved) { if (state.saved) navigation.onBack() }
+    MoveWhenResumed(state.saved) { navigation.onBack() }
 
     ShowcaseContent(state, viewModel::onAction, navigation.onBack, modifier)
 }

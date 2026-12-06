@@ -15,10 +15,11 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
-/** The reasons of a report, one tap each; the post leaves the reader's Fil at once. */
+/** The reasons of a report, one tap each; the post or the reply leaves the reader's page at once. */
 @Composable
-internal fun ReportSheet(onDismiss: () -> Unit, report: (ReportReason) -> Unit) {
-    NrSheet(NrSheetSpec("Signaler la publication"), onDismiss) {
+internal fun ReportSheet(onDismiss: () -> Unit, title: String = "Signaler la publication",
+    report: (ReportReason) -> Unit) {
+    NrSheet(NrSheetSpec(title), onDismiss) {
         REASONS.forEach { (reason, label) ->
             NrText(NrTextRole.Body, label, Modifier.fillMaxWidth().heightIn(min = NrSize.row)
                 .clickable { report(reason) }.padding(horizontal = NrSpace.lg).wrapContentHeight())

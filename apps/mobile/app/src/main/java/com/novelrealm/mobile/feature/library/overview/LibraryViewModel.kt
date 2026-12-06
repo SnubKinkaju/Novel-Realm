@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.ShelfScopeType
 import com.novelrealm.client.model.ShelfSummaryResponse
+import com.novelrealm.mobile.core.data.freshness.Freshness
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
@@ -16,7 +17,6 @@ import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.library.cache.LibraryFreshness
 import com.novelrealm.mobile.feature.library.cache.keepSnapshots
 import com.novelrealm.mobile.feature.library.cache.keepingOnlyOpenTab
 import com.novelrealm.mobile.feature.library.cache.openedOn
@@ -59,7 +59,8 @@ class LibraryViewModel internal constructor(
         changed()
     }
 
-    private val freshness = LibraryFreshness()
+    /** A pull, a change to the shelves or a new notification, which may announce new chapters, makes it stale. */
+    private val freshness = Freshness()
     private var unreadNotifications: Long? = null
     private var refreshJob: Job? = null
 

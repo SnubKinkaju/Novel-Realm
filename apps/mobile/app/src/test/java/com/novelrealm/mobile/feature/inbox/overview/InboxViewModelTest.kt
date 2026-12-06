@@ -19,8 +19,6 @@ import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,7 +83,7 @@ class InboxViewModelTest {
     private val notifications = NotificationRepository(api, receipts)
     private val inbox = InboxRepository(receipts, notifications)
     private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(),
-        unusedApi<MemberSuggestionApi>(), CoroutineScope(UnconfinedTestDispatcher()))
+        unusedApi<MemberSuggestionApi>())
 
     private fun viewModel() = InboxViewModel(inbox, NovelRepository(FakeNovelApi(), FakeGenreApi()), relationships)
 

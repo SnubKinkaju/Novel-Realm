@@ -9,11 +9,8 @@ import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /** The lists of a member: [Known] are the followers the viewer follows; [Received] and [Sent] the viewer's requests. */
@@ -24,9 +21,8 @@ enum class MemberListTab { Known, Followers, Following, Received, Sent }
 /** A follow, an unfollow or a cancelled request that succeeded, so every list showing [memberId] can follow it. */
 data class RelationChange(val memberId: Long, val relation: MemberRelationStatus)
 
-/** [detached] runs the changes a screen asked for and may not see the end of. */
 class RelationshipRepository(private val follows: MemberFollowApi, private val safety: MemberSafetyApi,
-    private val suggestionApi: MemberSuggestionApi, private val detached: CoroutineScope) {
+    private val suggestionApi: MemberSuggestionApi) {
     private val reports = MutableSharedFlow<Long>()
     val reportedMembers = reports.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
@@ -60,6 +56,9 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
     suspend fun restore(memberId: Long) = safeApiCall { suggestionApi.restore(memberId) }
 
+    /** The members the viewer blocked, the last blocked first. */
+    suspend fun blocked(cursor: String?) = safeApiCall { safety.blocks(cursor) }
+
     suspend fun requestSummary() = safeApiCall { follows.requestSummary() }
 
     suspend fun change(memberId: Long, command: MemberCommand) = safeApiCall {
@@ -70,7 +69,7 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
                 MemberRelationStatus.NONE
             }
             else -> {
-                moderate(memberId, command)
+                moderate(follows, safety, memberId, command)
                 null
             }
         }
@@ -84,27 +83,27 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
         }
     }
 
-    /** Sends [command] even once the screen that asked is gone, as a removal whose undo time ran out. */
-    fun changeDetached(memberId: Long, command: MemberCommand): Job = detached.launch { change(memberId, command) }
-
     suspend fun report(memberId: Long, reason: String) = safeApiCall {
         safety.reportMember(memberId, SocialReportRequest(reason.trim()))
         reports.emit(memberId)
     }
 
-    private suspend fun moderate(memberId: Long, command: MemberCommand) {
-        when (command) {
-            MemberCommand.Mute -> safety.mute(memberId)
-            MemberCommand.Unmute -> safety.unmute(memberId)
-            MemberCommand.Block -> safety.block(memberId)
-            MemberCommand.Accept -> follows.accept(memberId)
-            MemberCommand.Refuse -> follows.refuse(memberId)
-            MemberCommand.RemoveFollower -> follows.removeFollower(memberId)
-            else -> error("Expected a moderation command")
-        }
-    }
-
     private companion object {
         const val CHANGE_BUFFER = 16
+    }
+}
+
+/** The commands that restrict a member or answer their follow, which change no relation the viewer holds. */
+private suspend fun moderate(follows: MemberFollowApi, safety: MemberSafetyApi, memberId: Long,
+    command: MemberCommand) {
+    when (command) {
+        MemberCommand.Mute -> safety.mute(memberId)
+        MemberCommand.Unmute -> safety.unmute(memberId)
+        MemberCommand.Block -> safety.block(memberId)
+        MemberCommand.Unblock -> safety.unblock(memberId)
+        MemberCommand.Accept -> follows.accept(memberId)
+        MemberCommand.Refuse -> follows.refuse(memberId)
+        MemberCommand.RemoveFollower -> follows.removeFollower(memberId)
+        else -> error("Expected a moderation command")
     }
 }

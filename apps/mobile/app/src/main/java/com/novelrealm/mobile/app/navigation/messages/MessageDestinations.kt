@@ -4,9 +4,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.novelrealm.mobile.app.notify.direct.DirectMessageNotifier
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.messages.compose.NewMessageNavigation
 import com.novelrealm.mobile.feature.messages.compose.NewMessageRoute
 import com.novelrealm.mobile.feature.messages.compose.NewMessageScreen
@@ -28,33 +28,32 @@ import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 internal fun NavGraphBuilder.messageDestinations(controller: NavHostController) {
-    val back: () -> Unit = { controller.popBackStack() }
-    composable<MailboxRoute> { entry ->
-        MailboxScreen(MailboxNavigation(back, { id -> controller.navigate(ConversationRoute(conversationId = id)) },
-            { controller.navigate(NewMessageRoute) }, { controller.navigate(MessageSettingsRoute) },
-            { id -> controller.navigate(PublicProfileRoute(id)) }), entry.toRoute<MailboxRoute>().folder)
+    screen<MailboxRoute>(controller) { nav ->
+        MailboxScreen(MailboxNavigation(nav.back, { id -> nav.navigate(ConversationRoute(conversationId = id)) },
+            { nav.navigate(NewMessageRoute) }, { nav.navigate(MessageSettingsRoute) },
+            { id -> nav.navigate(PublicProfileRoute(id)) }), nav.entry.toRoute<MailboxRoute>().folder)
     }
 
-    composable<NewMessageRoute> {
-        NewMessageScreen(NewMessageNavigation(back, { conversation, member ->
-            controller.navigate(ConversationRoute(conversation, member)) {
+    screen<NewMessageRoute>(controller) { nav ->
+        NewMessageScreen(NewMessageNavigation(nav.back, { conversation, member ->
+            nav.navigate(ConversationRoute(conversation, member)) {
                 popUpTo<NewMessageRoute> { inclusive = true }
             }
         }))
     }
 
-    composable<MessageSettingsRoute> { MessageSettingsScreen(MessageSettingsNavigation(back)) }
-    composable<ConversationRoute> {
+    screen<MessageSettingsRoute>(controller) { nav -> MessageSettingsScreen(MessageSettingsNavigation(nav.back)) }
+    screen<ConversationRoute>(controller) { nav ->
         val context = LocalContext.current
         val notifier = remember(context) { DirectMessageNotifier(context.applicationContext) }
-        ConversationScreen(ConversationNavigation(back, { id ->
-            controller.navigate(PublicProfileRoute(id, fromConversation = true))
+        ConversationScreen(ConversationNavigation(nav.back, { id ->
+            nav.navigate(PublicProfileRoute(id, fromConversation = true))
         },
-            { id -> controller.navigate(NovelDetailRoute(id)) }, { novel, chapter, block ->
-                controller.navigate(if (block == null) ReaderRoute(novel, chapter) else ReaderRoute(novel, chapter,
+            { id -> nav.navigate(NovelDetailRoute(id)) }, { novel, chapter, block ->
+                nav.navigate(if (block == null) ReaderRoute(novel, chapter) else ReaderRoute(novel, chapter,
                     block = block))
             }, notifier::dismiss, { visible, pick, close -> MessageGifPickerScreen(visible, pick, close) },
             { card, modifier -> SharedQuoteScreen(card, ForgeNavigation::preview, modifier) },
-            { controller.navigate(MessageSettingsRoute) }, onPost = { post -> controller.navigate(PostRoute(post)) }))
+            { nav.navigate(MessageSettingsRoute) }, onPost = { post -> nav.navigate(PostRoute(post)) }))
     }
 }

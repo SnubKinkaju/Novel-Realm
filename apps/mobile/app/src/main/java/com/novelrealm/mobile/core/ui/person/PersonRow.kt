@@ -48,10 +48,14 @@ data class PersonIdentity(val id: Long, val pseudo: String, val avatarUrl: Strin
 
 data class PersonMarks(val followsYou: Boolean = false, val privateProfile: Boolean = false, val self: Boolean = false)
 
-/** What ends a row: a follow pill, a word for a compact row, or the two answers to a received request. */
+/**
+ * What ends a row: a follow pill, an outlined pill of one action such as « Débloquer », which the row's follow event
+ * runs, a word for a compact row, or the two answers to a received request.
+ */
 sealed interface PersonTrailing {
     data object None : PersonTrailing
     data class Follow(val state: FollowPillSpec) : PersonTrailing
+    data class Pill(val label: String, val clickLabel: String) : PersonTrailing
     data class Relation(val label: String) : PersonTrailing
     data class Answers(val busy: Boolean) : PersonTrailing
 }
@@ -143,8 +147,11 @@ internal fun PersonRowSpec.detail(): AnnotatedString? {
 
 @Composable
 private fun Trailing(trailing: PersonTrailing, events: PersonRowEvents) {
-    if (trailing is PersonTrailing.Follow) {
-        FollowPill(trailing.state.copy(size = NrPillSize.Fixed), events.follow)
+    when (trailing) {
+        is PersonTrailing.Follow -> FollowPill(trailing.state.copy(size = NrPillSize.Fixed), events.follow)
+        is PersonTrailing.Pill -> NrPillButton(NrPillSpec(trailing.label, NrPillStyle.Outlined,
+            clickLabel = trailing.clickLabel, size = NrPillSize.Fixed), events.follow)
+        else -> Unit
     }
 }
 

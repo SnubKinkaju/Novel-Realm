@@ -6,7 +6,9 @@ import com.novelrealm.mobile.core.network.withoutStatus
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.UUID
 
-enum class MemberCommand { Follow, Unfollow, CancelRequest, Mute, Unmute, Block, Accept, Refuse, RemoveFollower }
+enum class MemberCommand {
+    Follow, Unfollow, CancelRequest, Mute, Unmute, Block, Unblock, Accept, Refuse, RemoveFollower,
+}
 
 fun MemberRelationStatus.followCommand(): MemberCommand? = when (this) {
     MemberRelationStatus.NONE -> MemberCommand.Follow

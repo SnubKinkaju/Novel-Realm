@@ -19,12 +19,29 @@ class DownloadedNovels(private val files: ChapterFiles) {
 
     private val locks = ConcurrentHashMap<Long, Mutex>()
     private val lists = ConcurrentHashMap<Long, ChapterList>()
+    private val unwritten = ConcurrentHashMap<Long, NovelDetailResponse>()
 
-    suspend fun saveNovel(novel: NovelDetailResponse) = withNovel(novel.id) { files.writeNovel(novel) }
+    /**
+     * A novel file the disk refuses, a full storage for one, throws nothing here: the novel waits in memory and is
+     * written again with its next chapter, whose write then fails as a refused chapter does.
+     */
+    suspend fun saveNovel(novel: NovelDetailResponse): Unit = withNovel(novel.id) {
+        try {
+            files.writeNovel(novel)
+            unwritten.remove(novel.id)
+        } catch (_: IOException) {
+            unwritten[novel.id] = novel
+        }
+    }
 
     /** The chapter is on the device once its file is written: a list the disk refuses later does not undo it. */
     suspend fun saveChapter(chapter: ChapterDetailResponse) = withNovel(chapter.novelId) {
         val list = list(chapter.novelId)
+
+        unwritten[chapter.novelId]?.let { novel ->
+            files.writeNovel(novel)
+            unwritten.remove(novel.id)
+        }
 
         files.writeChapter(chapter)
         list.add(chapter.summary())
@@ -45,8 +62,11 @@ class DownloadedNovels(private val files: ChapterFiles) {
         withNovel(novelId) { remove(novelId, chapterIds) }
     }
 
-    /** Forgets the lists in memory, once the folders are gone. */
-    fun clear() = lists.clear()
+    /** Forgets the lists and the novels in memory, once the folders are gone. */
+    fun clear() {
+        lists.clear()
+        unwritten.clear()
+    }
 
     private suspend fun <T> withNovel(novelId: Long, action: () -> T): T =
         locks.getOrPut(novelId) { Mutex() }.withLock(action = action)

@@ -14,10 +14,11 @@ import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
-import com.novelrealm.mobile.core.ui.discussion.CommentRemovals
+import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
 import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
 import com.novelrealm.mobile.feature.reader.live.ANY_BLOCK
@@ -48,7 +49,9 @@ class PassageSocialViewModel internal constructor(
         MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.activities.cached(chapterId)))
     val uiState: StateFlow<PassageSocialUiState> = mutableUiState.asStateFlow()
 
-    private val removals = CommentRemovals(viewModelScope) { ids -> mutableUiState.update { it.copy(removing = ids) } }
+    private val removals = DeferredCommits<Long>(viewModelScope) { pending ->
+        mutableUiState.update { it.copy(removals = pending) }
+    }
 
     private val mentions = MentionAutocomplete(
         suggestions = composerStore::mentionSuggestions,
@@ -113,7 +116,7 @@ class PassageSocialViewModel internal constructor(
                 mutableUiState.update { it.withThreadClosed() }
             }
             PassageSocialAction.Send -> send()
-            is PassageSocialAction.FinishRemoval -> removals.finish(action.id, action.undo)
+            is PassageSocialAction.FinishRemoval -> removals.resolve(action.noticeId, action.undo)
             is PassageSocialAction.Delete -> delete(action.comment)
             is PassageSocialAction.ReactToComment -> act(
                 call = { passageRepository.reactToComment(action.annotationId, action.emoji) },
@@ -221,7 +224,7 @@ class PassageSocialViewModel internal constructor(
     private fun delete(comment: PassageCommentResponse) {
         val blockIndex = mutableUiState.value.threadBlock ?: return
 
-        removals.stage(comment.id) {
+        removals.stage(comment.id, COMMENT_REMOVED) {
             when (val result = passageRepository.delete(comment.id)) {
                 is ApiResult.Success -> {
                     // Deleting a root deletes its replies on the server too.

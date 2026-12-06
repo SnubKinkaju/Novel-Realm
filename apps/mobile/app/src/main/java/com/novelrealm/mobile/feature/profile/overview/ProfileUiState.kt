@@ -32,9 +32,7 @@ data class ProfileUiState(
 
 private fun MemberProfileResponse.afterChange(command: MemberCommand,
     relation: MemberRelationStatus?): MemberProfileResponse? {
-    val hidden = command == MemberCommand.Block || command == MemberCommand.Mute
-
-    if (hidden || (command == MemberCommand.Unfollow && privateProfile)) return null
+    if (command in reloadedCommands || (command == MemberCommand.Unfollow && privateProfile)) return null
 
     val nextRelation = relation ?: member.relation
     val nextMuted = muted && command != MemberCommand.Unmute
@@ -47,6 +45,9 @@ private fun MemberProfileResponse.afterChange(command: MemberCommand,
     return copy(member = member.copy(relation = nextRelation), muted = nextMuted, actions = nextActions,
         followerCount = followerCount?.let { (it + delta).coerceAtLeast(0) })
 }
+
+/** What changes the profile beyond the relation: the server's next read draws it. */
+private val reloadedCommands = setOf(MemberCommand.Block, MemberCommand.Unblock, MemberCommand.Mute)
 
 private fun MemberProfileResponse.followAction(relation: MemberRelationStatus, muted: Boolean): MemberAction? =
     when (relation) {
@@ -77,7 +78,7 @@ internal fun ProfileUiState.afterCommand(id: Long, command: MemberCommand, relat
     val followed = command == MemberCommand.Follow && !undoing
     val left = command == MemberCommand.Unfollow || command == MemberCommand.CancelRequest
 
-    return copy(profile = next, loading = !blocked, busy = false, unavailable = blocked, error = null,
+    return copy(profile = next, loading = true, busy = false, unavailable = false, error = null,
         notices = pending, similar = (similar || followed) && !left && !blocked)
 }
 

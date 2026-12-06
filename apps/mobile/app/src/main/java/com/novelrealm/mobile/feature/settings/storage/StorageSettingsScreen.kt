@@ -10,14 +10,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.offline.StorageSpace
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsAction
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsViewModel
@@ -28,7 +27,7 @@ internal fun StorageSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = M
     viewModel: DownloadSettingsViewModel = viewModel(factory = DownloadSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(DownloadSettingsAction.Refresh) }
+    ReloadEffect { viewModel.onAction(DownloadSettingsAction.Refresh) }
 
     PreferenceScaffold(NrTopBarSpec("Données et stockage", onBack), storagePreferences(state.space, ::fileSize) {
         confirm = true

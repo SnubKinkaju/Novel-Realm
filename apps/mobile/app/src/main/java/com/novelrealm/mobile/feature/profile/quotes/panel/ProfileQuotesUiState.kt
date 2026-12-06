@@ -9,6 +9,8 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteFacts
@@ -55,9 +57,6 @@ data class QuoteTile(
     }
 }
 
-/** A quote deleted a moment ago, still undoable. */
-data class QuoteRemoval(val tile: QuoteTile)
-
 /**
  * The grid of a profile's quotes. [selection] holds the keys of the tiles picked, the pinned one included, in either
  * segment; [send] is the share sheet of a card to start once.
@@ -70,7 +69,7 @@ data class ProfileQuotesUiState(
     val cards: Map<String, Bitmap> = emptyMap(),
     val unprinted: Set<String> = emptySet(),
     val selection: Set<String> = emptySet(),
-    val removals: List<QuoteRemoval> = emptyList(),
+    val removals: List<PendingCommit<QuoteTile>> = emptyList(),
     /** The keys of the tiles marked as spoilers that the visitor revealed. */
     val unveiled: Set<String> = emptySet(),
     val message: String? = null,
@@ -80,7 +79,7 @@ data class ProfileQuotesUiState(
 ) {
     val selecting: Boolean get() = selection.isNotEmpty()
 
-    private val removed: Set<Long> get() = removals.map { it.tile.removalId }.toSet()
+    private val removed: Set<Long> get() = removals.keys().mapTo(mutableSetOf()) { it.removalId }
 
     val tiles: List<QuoteTile> get() {
         val gone = removed
@@ -135,7 +134,7 @@ sealed interface ProfileQuotesAction {
     data object ClearSelection : ProfileQuotesAction
     data object Withdraw : ProfileQuotesAction
     data object Delete : ProfileQuotesAction
-    data class Resolve(val key: String, val undo: Boolean) : ProfileQuotesAction
+    data class Resolve(val noticeId: String, val undo: Boolean) : ProfileQuotesAction
     data class Reveal(val tile: QuoteTile) : ProfileQuotesAction
     data object MessageShown : ProfileQuotesAction
 

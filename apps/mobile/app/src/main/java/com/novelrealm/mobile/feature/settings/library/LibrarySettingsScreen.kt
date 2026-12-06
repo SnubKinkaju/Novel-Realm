@@ -4,14 +4,13 @@ package com.novelrealm.mobile.feature.settings.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfDestinationChoice
 import com.novelrealm.mobile.feature.settings.group.settingsFeedback
@@ -22,7 +21,7 @@ internal fun LibrarySettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = M
     viewModel: LibrarySettingsViewModel = viewModel(factory = LibrarySettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reload = { viewModel.onAction(LibrarySettingsAction.Refresh) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload() }
+    ReloadEffect(onStart = reload)
 
     PreferenceScaffold(NrTopBarSpec("Bibliothèque", onBack), libraryPreferences(state, viewModel::onAction), modifier,
         settingsFeedback(true, state.error, reload))
@@ -33,7 +32,7 @@ internal fun librarySearchScreen(
     viewModel: LibrarySettingsViewModel = viewModel(factory = LibrarySettingsViewModel.Factory),
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(LibrarySettingsAction.Refresh) }
+    ReloadEffect { viewModel.onAction(LibrarySettingsAction.Refresh) }
 
     return libraryPreferences(state) {}
 }

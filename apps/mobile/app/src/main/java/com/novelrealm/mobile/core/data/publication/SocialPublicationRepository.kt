@@ -11,11 +11,9 @@ import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.launch
 
 /** What happened to a post on one screen, which the others showing it apply at once. */
 sealed interface PostChange {
@@ -32,17 +30,8 @@ class SocialPublicationRepository(
     private val socialPublication: SocialPublicationApi,
     private val memberSafety: MemberSafetyApi,
     private val moderation: PostModerationApi,
-    private val scope: CoroutineScope,
 ) {
     private val mutableChanges = MutableSharedFlow<PostChange>(extraBufferCapacity = CHANGES_BUFFER)
-
-    /**
-     * Runs [work] in the scope of the application, which outlives the screens: what a screen leaves to the server as
-     * it closes, such as a deletion whose « Annuler » was still showing.
-     */
-    fun finishLater(work: suspend SocialPublicationRepository.() -> Unit) {
-        scope.launch { work() }
-    }
 
     /** The hearts, replies and deletions of posts, as the server confirmed them. */
     val changes: SharedFlow<PostChange> = mutableChanges.asSharedFlow()
@@ -71,9 +60,14 @@ class SocialPublicationRepository(
         postConversation.reply(id, SocialReplyRequest(body.trim()), reveal)
     }
 
-    suspend fun reportPost(id: Long, reason: ReportReason) = safeApiCall {
-        memberSafety.reportPost(id, SocialReportRequest(reasonCode = reason))
+    /** Reports the post [id], or its reply [replyId] when one is given. */
+    suspend fun reportPost(id: Long, reason: ReportReason, replyId: Long? = null) = safeApiCall {
+        val request = SocialReportRequest(reasonCode = reason)
+
+        if (replyId == null) memberSafety.reportPost(id, request) else memberSafety.reportReply(id, replyId, request)
     }
+
+    suspend fun removeReply(id: Long, replyId: Long) = safeApiCall { postConversation.removeReply(id, replyId) }
 
     /** « Masquer »: the post leaves the member's Fil, or comes back when [hidden] is false. */
     suspend fun hidePost(id: Long, hidden: Boolean) = safeApiCall {

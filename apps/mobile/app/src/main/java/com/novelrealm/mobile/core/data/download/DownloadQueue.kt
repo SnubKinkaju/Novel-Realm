@@ -1,6 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.data.download
 
+import com.novelrealm.client.model.ChapterResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -72,8 +73,21 @@ data class DownloadQueue(val items: List<ChapterDownload> = emptyList(), val pau
     fun statusOf(chapterId: Long): ChapterDownloadStatus? = items.firstOrNull { it.chapterId == chapterId }
         ?.let { ChapterDownloadStatus(it.state, it.progress) }
 
+    /** The indicator of the chapters [onDevice] and of those of the queue, which win, of [novelId] only if given. */
+    fun statuses(onDevice: Collection<Long>, novelId: Long? = null): Map<Long, ChapterDownloadStatus> =
+        onDevice.associateWith { ChapterDownloadStatus.Downloaded } + items
+            .filter { novelId == null || it.novelId == novelId }
+            .associate { it.chapterId to ChapterDownloadStatus(it.state, it.progress) }
+
     private fun change(chapterId: Long, update: (ChapterDownload) -> ChapterDownload) =
         copy(items = items.map { if (it.chapterId == chapterId) update(it) else it })
+}
+
+/** The chapters of a novel queued, at the head of the queue when [first], as Mihon's « Download now ». */
+internal fun DownloadQueue.enqueue(chapters: List<ChapterResponse>, novelTitle: String, first: Boolean): DownloadQueue {
+    val queued = enqueue(chapters.map { it.toDownload(novelTitle) })
+
+    return if (first) chapters.asReversed().fold(queued) { moved, chapter -> moved.moveToTop(chapter.id) } else queued
 }
 
 // The member's edits of the queue, from its screen or the novel's page; the engine's steps are members of the queue.

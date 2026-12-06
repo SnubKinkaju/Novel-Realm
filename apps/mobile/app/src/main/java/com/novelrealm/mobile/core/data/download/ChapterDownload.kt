@@ -1,6 +1,8 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.data.download
 
+import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.client.model.NovelDetailResponse
 import kotlinx.serialization.Serializable
 
 /** Where a chapter stands, as Mihon's Download.State: the four states of its indicator, and a failure. */
@@ -35,3 +37,18 @@ data class ChapterDownloadStatus(val state: DownloadPhase, val progress: Int = 0
 enum class DownloadWait { NO_NETWORK, NO_WIFI }
 
 const val MAX_ATTEMPTS = 3
+
+/** How a run of the queue ended: emptied, paused by the user, or stopped to wait for the network it needs. */
+enum class DownloadRun { DONE, PAUSED, WAITING }
+
+/** The novel the chapters belong to, as the queue and the novel page of the device need it. */
+data class DownloadRequest(val novel: NovelDetailResponse, val chapters: List<ChapterResponse>)
+
+internal fun ChapterResponse.toDownload(novelTitle: String) = ChapterDownload(
+    novelId = novelId,
+    novelTitle = novelTitle,
+    chapterId = id,
+    chapterNumber = chapterNumber,
+    chapterTitle = title,
+    publishedAt = createdAt,
+)

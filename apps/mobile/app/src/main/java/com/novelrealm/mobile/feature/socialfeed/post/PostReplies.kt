@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,7 +47,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A reply under the post: the face, « LinaMoreau · 3 h », the words. The face and the pseudo open the profile; a long
- * press offers to copy the words. Replies carry no heart.
+ * press opens its sheet. Replies carry no heart.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -73,9 +76,16 @@ internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: 
     }
 }
 
-/** The one action of a reply, as a sheet: « Copier le texte ». */
+/** What a reply's sheet does besides copying: [remove] takes it away, [report] opens the reasons of its report. */
+internal data class ReplyMenuEvents(val remove: () -> Unit, val report: (SocialReplyResponse) -> Unit)
+
+/**
+ * The actions of a reply, as a sheet: « Copier le texte », « Signaler » for a reply of another member, and
+ * « Supprimer » for its author, the post's author or a moderator, without a confirmation since its notice offers
+ * « Annuler ».
+ */
 @Composable
-internal fun ReplyMenu(reply: SocialReplyResponse, onDismiss: () -> Unit) {
+internal fun ReplyMenu(reply: SocialReplyResponse, onDismiss: () -> Unit, events: ReplyMenuEvents) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
@@ -84,8 +94,25 @@ internal fun ReplyMenu(reply: SocialReplyResponse, onDismiss: () -> Unit) {
         NrListRow(NrRowSpec("Copier le texte", onClick = {
             onDismiss()
             scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Réponse", reply.body).toClipEntry()) }
-        }), leading = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(NrSize.iconAction)) })
+        }), leading = { MenuIcon(Icons.Outlined.ContentCopy) })
+
+        if (!reply.mine) {
+            NrListRow(NrRowSpec("Signaler", onClick = { events.report(reply) }),
+                leading = { MenuIcon(Icons.Outlined.Flag) })
+        }
+
+        if (reply.removable) {
+            NrListRow(NrRowSpec("Supprimer", onClick = {
+                onDismiss()
+                events.remove()
+            }, destructive = true), leading = { MenuIcon(Icons.Outlined.Delete) })
+        }
 
         Spacer(Modifier.navigationBarsPadding().height(NrSpace.sm))
     }
+}
+
+@Composable
+private fun MenuIcon(icon: ImageVector) {
+    Icon(icon, null, Modifier.size(NrSize.iconAction))
 }

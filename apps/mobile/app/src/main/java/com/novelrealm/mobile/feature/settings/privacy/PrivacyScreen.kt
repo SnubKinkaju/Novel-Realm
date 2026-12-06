@@ -2,18 +2,18 @@
 package com.novelrealm.mobile.feature.settings.privacy
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.settings.group.settingsFeedback
 
@@ -27,11 +27,11 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
     messages: @Composable (Boolean?) -> List<Preference> = { emptyList() }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reload = { viewModel.onAction(PrivacyAction.Load()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload() }
+    ReloadEffect(onStart = reload)
 
     val links = PrivacyLinks({
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = it)))
-    }, navigation.onPreview, navigation.onCustomize)
+    }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked)
 
     val items = privacyPreferences(state, links) + messages(state.preferences?.privateProfile)
 
@@ -43,14 +43,17 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
 internal fun privacySearchScreen(viewModel: PrivacyViewModel = viewModel(factory = PrivacyViewModel.Factory)):
     List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(PrivacyAction.Load()) }
+    ReloadEffect { viewModel.onAction(PrivacyAction.Load()) }
 
-    return privacyPreferences(state, PrivacyLinks({}, {}, {}))
+    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}))
 }
 
-/** What the rows of the profile do: make it private, see it as a member does, and edit what its tabs show. */
+/**
+ * What the rows do: make the profile private, see it as a member does, edit what its tabs show, and list the blocked
+ * members.
+ */
 internal data class PrivacyLinks(val onPrivate: (Boolean) -> Unit, val onPreview: (Long) -> Unit,
-    val onCustomize: () -> Unit)
+    val onCustomize: () -> Unit, val onBlocked: () -> Unit)
 
 internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks): List<Preference> {
     val prefs = state.preferences
@@ -64,5 +67,7 @@ internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks): Lis
             visible = memberId != null, onClick = { memberId?.let(links.onPreview) }),
         Preference.Text("Visibilité du profil", PreferenceOptions("Commentaires, statistiques, bibliothèque partagée"),
             onClick = links.onCustomize),
+    )), Preference.Group("Membres", listOf(
+        Preference.Text("Membres bloqués", PreferenceOptions(icon = Icons.Outlined.Block), onClick = links.onBlocked),
     )))
 }

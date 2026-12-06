@@ -11,7 +11,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +28,7 @@ import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.quote.arrangement.ArrangeLane
 import com.novelrealm.mobile.feature.quote.lanes.BackdropLane
 import com.novelrealm.mobile.feature.quote.lanes.IdleCaption
@@ -157,15 +157,9 @@ private fun ForgeNavigation.publisher(onAction: (ForgeAction) -> Unit): (() -> U
 /** Opens the composer on the kept quote's card, once the card on screen is saved. */
 @Composable
 private fun Composing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit) {
-    val latest = rememberUpdatedState(state)
-    val act = rememberUpdatedState(onAction)
-
-    LaunchedEffect(state.composing) {
-        if (!state.composing) return@LaunchedEffect
-
-        val current = latest.value
-        current.savedQuote?.let { navigation.onCompose?.invoke(it, current.passage) }
-        act.value(ForgeAction.Consumed(ForgeEvent.COMPOSE))
+    MoveWhenResumed(state.composing) {
+        state.savedQuote?.let { navigation.onCompose?.invoke(it, state.passage) }
+        onAction(ForgeAction.Consumed(ForgeEvent.COMPOSE))
     }
 }
 

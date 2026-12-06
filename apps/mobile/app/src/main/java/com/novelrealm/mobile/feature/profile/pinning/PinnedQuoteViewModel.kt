@@ -38,6 +38,10 @@ class PinnedQuoteViewModel(private val members: MemberRepository, private val us
     private val state = MutableStateFlow(PinnedQuoteUiState())
     val uiState: StateFlow<PinnedQuoteUiState> = state.asStateFlow()
 
+    init {
+        viewModelScope.launch { load() }
+    }
+
     fun onAction(action: PinnedQuoteAction) {
         when (action) {
             PinnedQuoteAction.Load -> viewModelScope.launch { load() }

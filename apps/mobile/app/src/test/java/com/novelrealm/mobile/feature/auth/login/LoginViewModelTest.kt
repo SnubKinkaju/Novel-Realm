@@ -35,6 +35,8 @@ private const val PSEUDO = "Lectrice"
 private const val TOKEN = "header.payload.signature"
 private const val USER_ID = 42L
 
+private const val HTTP_TOO_MANY_REQUESTS = 429
+
 class LoginViewModelTest {
 
     @get:Rule
@@ -99,6 +101,15 @@ class LoginViewModelTest {
         assertEquals(AuthField.Password, viewModel.uiState.value.errorField)
         viewModel.onAction(LoginAction.Edit(AuthField.Email))
         assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun tooManyAttemptsAskToWaitRatherThanBlamingTheServer() = runTest {
+        viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
+        login.complete(Result.failure(httpError(HTTP_TOO_MANY_REQUESTS)))
+
+        assertEquals("Trop de tentatives. Réessayez dans quelques minutes.", viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.errorField)
     }
 
     @Test

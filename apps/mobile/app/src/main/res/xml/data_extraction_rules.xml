@@ -8,8 +8,23 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
         <exclude domain="sharedpref" path="novelrealm_installation.xml" />
+        <!--
+            The cloud backup of an app holds 25 MB, counted uncompressed, and past it the whole backup fails, the
+            preferences with it. The downloaded chapters, one long novel alone near that size, stay out with their
+            queues: a restored phone downloads them again.
+        -->
+        <exclude domain="file" path="downloads" />
+        <exclude domain="file" path="download-queues" />
+        <exclude domain="file" path="download-queue.journal" />
+        <!-- The private messages are a cache of what the server holds, which the user's backup has no need of. -->
+        <exclude domain="file" path="messaging" />
+        <!-- Progress waiting for the network, which a restore weeks later would send over newer progress. -->
+        <exclude domain="sharedpref" path="pending-progress.xml" />
     </cloud-backup>
-    <!-- The Keystore key does not follow a device-to-device transfer either. -->
+    <!--
+        The Keystore key does not follow a device-to-device transfer either. A transfer has no quota: the downloads
+        follow the reader to the new phone.
+    -->
     <device-transfer>
         <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
         <exclude domain="sharedpref" path="novelrealm_installation.xml" />

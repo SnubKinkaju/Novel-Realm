@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.offline
 
-import android.content.Context
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
@@ -14,7 +13,6 @@ private const val CHAPTER_SUFFIX = ".json"
 private const val NOVEL_FILE = "novel.meta"
 private const val LIST_FILE = "chapters.meta"
 private const val PARTIAL_SUFFIX = ".part"
-private const val ROOT_FOLDER = "downloads"
 
 /**
  * The downloaded chapters in the private files of the app: a folder per novel, named after its id, holds a file per
@@ -22,7 +20,16 @@ private const val ROOT_FOLDER = "downloads"
  * chapters, which the novel page reads without a network. Every call blocks: the callers run it on the IO dispatcher.
  * [DownloadedNovels] decides when they are written.
  */
-open class ChapterFiles(val root: File, private val json: Json) {
+open class ChapterFiles(root: File, private val json: Json) {
+
+    /** The folder the novels sit in, the account's own once [open] named it. */
+    @Volatile var root: File = root
+        private set
+
+    /** The downloads of another folder from now on, as the shelf switches account. */
+    fun open(folder: File) {
+        root = folder
+    }
 
     fun novelFolder(novelId: Long): File = File(root, novelId.toString())
 
@@ -66,8 +73,6 @@ open class ChapterFiles(val root: File, private val json: Json) {
         /** The order of the list: by number, then by id. */
         val chapterOrder: Comparator<ChapterResponse> =
             compareBy<ChapterResponse> { it.chapterNumber }.thenBy { it.id }
-
-        fun rootFolder(context: Context): File = File(context.filesDir, ROOT_FOLDER)
     }
 }
 

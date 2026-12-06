@@ -38,6 +38,7 @@ internal class ProfilePager<T>(
     val page = current.asStateFlow()
     private var request: Job? = null
     private var revision = 0L
+    private var depth = 0
 
     fun load(first: Boolean) {
         val cursor = if (first) null else current.value.cursor ?: return
@@ -50,8 +51,52 @@ internal class ProfilePager<T>(
         current.update { if (first) it.restarted() else it.copy(loading = true, error = null) }
         request = scope.launch {
             val result = fetch(cursor)
+
+            deepened(result, first)
             current.update { it.withPage(result, first) }
         }
+    }
+
+    /**
+     * Reads again every page the list holds, keeping its rows on screen meanwhile: a return to the list keeps the place
+     * of a member far down it, as a first load would not.
+     */
+    fun refresh() {
+        val pages = depth.coerceAtLeast(1)
+
+        request?.cancel()
+        revision++
+        current.update { it.restarted() }
+        request = scope.launch {
+            val result = readPages(pages)
+            current.update { it.withPage(result, first = true) }
+        }
+    }
+
+    private fun deepened(result: ApiResult<*>, first: Boolean) {
+        if (result is ApiResult.Success) depth = if (first) 1 else depth + 1
+    }
+
+    /** The first [pages] pages as one slice, with the cursor after the last; fewer when the list ends sooner. */
+    private suspend fun readPages(pages: Int): ApiResult<ProfileSlice<T>> {
+        val items = mutableListOf<T>()
+        var cursor: String? = null
+        var read = 0
+
+        do {
+            val slice = when (val result = fetch(cursor)) {
+                is ApiResult.Error -> return result
+                is ApiResult.Success -> result.data
+            }
+
+            items += slice.items
+            cursor = slice.cursor
+            read++
+        } while (read < pages && cursor != null)
+
+        depth = read
+
+        return ApiResult.Success(ProfileSlice(items, cursor))
     }
 
     /** What the list keeps while its first page loads again: its rows, or the placeholder of an empty list. */

@@ -7,12 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
@@ -26,6 +23,8 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.settings.PreferencePage
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog
@@ -36,15 +35,14 @@ fun AccountScreen(navigation: AccountNavigation, modifier: Modifier = Modifier,
     viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editingProfile by rememberSaveable { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    ReloadEffect(returnsOnly = true) {
         if (editingProfile) {
             editingProfile = false
             viewModel.onAction(AccountAction.Refresh)
         }
     }
 
-    val onDeleted by rememberUpdatedState(navigation.onAccountDeleted)
-    LaunchedEffect(state.accountDeleted) { if (state.accountDeleted) onDeleted() }
+    MoveWhenResumed(state.accountDeleted) { navigation.onAccountDeleted() }
 
     AccountContent(state, { action ->
         when (action) {

@@ -62,6 +62,15 @@ class AuthInterceptorTest {
     }
 
     @Test
+    fun refusedTokenReplacedDuringTheCallLeavesTheNewSessionAlone() {
+        session.token = TOKEN
+
+        call(NOVELS_URL, ServerStub(code = UNAUTHORIZED, onReceive = { session.token = REISSUED_TOKEN }))
+
+        assertEquals(0, session.unauthorizedCount)
+    }
+
+    @Test
     fun refusedLoginLeavesTheSessionAlone() {
         session.token = TOKEN
 
@@ -109,13 +118,18 @@ private class SessionStub {
 }
 
 /** Answers in place of the network, and keeps the request as it left the interceptors. */
-private class ServerStub(private val code: Int = OK, private val refreshedToken: String? = null) : Interceptor {
+private class ServerStub(
+    private val code: Int = OK,
+    private val refreshedToken: String? = null,
+    private val onReceive: () -> Unit = {},
+) : Interceptor {
 
     var received: Request? = null
         private set
 
     override fun intercept(chain: Interceptor.Chain): Response {
         received = chain.request()
+        onReceive()
 
         val response = Response.Builder()
             .request(chain.request())

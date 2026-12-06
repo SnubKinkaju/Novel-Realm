@@ -13,8 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.ShowcaseNovelResponse
@@ -28,6 +26,7 @@ import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
 import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelArtwork
 import com.novelrealm.mobile.core.ui.novel.NovelGridActions
@@ -42,7 +41,7 @@ import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
 fun SharedShelfScreen(route: SharedShelfRoute, navigation: SharedShelfNavigation, modifier: Modifier = Modifier,
     viewModel: SharedShelfViewModel = viewModel(factory = SharedShelfViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(SharedShelfAction.Load(true)) }
+    ReloadEffect(returnsOnly = true) { viewModel.onAction(SharedShelfAction.Returned) }
 
     val page = state.page
     val firstPage = page.items.isEmpty() && page.cursor == null && !page.empty

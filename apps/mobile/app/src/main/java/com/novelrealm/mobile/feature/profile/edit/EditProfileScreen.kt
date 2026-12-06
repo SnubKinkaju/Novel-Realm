@@ -13,21 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.account.ImageKind
-import com.novelrealm.mobile.core.ui.profilecard.PROFILE_COLOURS_NONE
-import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
@@ -46,12 +40,16 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.profilecard.PROFILE_COLOURS_NONE
+import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
 import com.novelrealm.mobile.feature.profile.customize.CustomizeAction
 import com.novelrealm.mobile.feature.profile.customize.CustomizeNavigation
 import com.novelrealm.mobile.feature.profile.customize.CustomizeSections
 import com.novelrealm.mobile.feature.profile.customize.CustomizeUiState
 import com.novelrealm.mobile.feature.profile.customize.CustomizeViewModel
-import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
 import com.novelrealm.mobile.feature.profile.overview.profileOnline
 
 @Composable
@@ -60,12 +58,8 @@ fun EditProfileScreen(navigation: EditProfileNavigation, modifier: Modifier = Mo
     customizer: CustomizeViewModel = viewModel(factory = CustomizeViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val customization by customizer.uiState.collectAsStateWithLifecycle()
-    val back by rememberUpdatedState(navigation.onBack)
-    LaunchedEffect(Unit) { viewModel.onAction(EditProfileAction.Refresh) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { customizer.onAction(CustomizeAction.Load) }
-    LaunchedEffect(state.savedSuccessfully, customization.saved) {
-        if (state.savedSuccessfully && customization.saved) back()
-    }
+    ReloadEffect { customizer.onAction(CustomizeAction.Load) }
+    MoveWhenResumed(state.savedSuccessfully && customization.saved) { navigation.onBack() }
 
     val customize = CustomizePart(customization, customizer::onAction, navigation.customize)
     val onAction: (EditProfileAction) -> Unit = { action ->

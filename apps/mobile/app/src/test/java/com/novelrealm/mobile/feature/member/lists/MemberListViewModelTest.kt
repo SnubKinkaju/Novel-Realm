@@ -15,10 +15,8 @@ import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -63,8 +61,7 @@ class MemberListViewModelTest {
             CursorPageResponseMemberSuggestionResponse(emptyList(), null)
     }
 
-    private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(), suggestions,
-        CoroutineScope(UnconfinedTestDispatcher()))
+    private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(), suggestions)
 
     private fun page(q: String?): CursorPageResponseMemberSummaryResponse {
         queries += q
@@ -85,9 +82,9 @@ class MemberListViewModelTest {
         model.onAction(MemberListAction.RemoveFollower(2))
         advanceUntilIdle()
 
-        val notice = model.uiState.value.notices.single()
+        val notice = model.uiState.value.removals.single().notice
 
-        assertEquals(listOf(3L), model.uiState.value.page.rows.map { it.id })
+        assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
         assertEquals("Lea retiré de vos abonnés", notice.message)
         assertTrue(writes.isEmpty())
 
@@ -104,10 +101,10 @@ class MemberListViewModelTest {
 
         model.onAction(MemberListAction.Answer(3, accept = false))
         advanceUntilIdle()
-        model.onAction(MemberListAction.NoticeHandled(model.uiState.value.notices.single().id, undo = true))
+        model.onAction(MemberListAction.NoticeHandled(model.uiState.value.removals.single().notice.id, undo = true))
         advanceUntilIdle()
 
-        assertEquals(listOf(2L, 3L), model.uiState.value.page.rows.map { it.id })
+        assertEquals(listOf(2L, 3L), model.uiState.value.rows.map { it.id })
         assertTrue(writes.isEmpty())
     }
 
@@ -119,7 +116,7 @@ class MemberListViewModelTest {
         model.onAction(MemberListAction.Answer(2, accept = true))
         advanceUntilIdle()
 
-        assertEquals(listOf(3L), model.uiState.value.page.rows.map { it.id })
+        assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
         assertEquals("Lea vous suit désormais", model.uiState.value.notices.single().message)
         assertEquals(1L, model.uiState.value.summary?.received)
     }

@@ -2,9 +2,9 @@ package com.novelrealm.mobile.app.navigation.inbox
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.MemberListTab
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.inbox.overview.InboxNavigation
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.inbox.overview.InboxScreen
@@ -15,19 +15,19 @@ import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 
 internal fun NavGraphBuilder.inboxDestinations(navController: NavHostController) {
-    val navigation = InboxNavigation(
-        onBack = { navController.popBackStack() },
-        onOpenChapter = { place ->
-            navController.navigate(readerRouteOf(place.novelId, place.chapterId, place.blockIndex, place.commentId))
-        },
-        onOpenMember = { navController.navigate(PublicProfileRoute(it)) },
-        onOpenFollowers = { viewer, fresh ->
-            navController.navigate(MemberListsRoute(viewer, tab = MemberListTab.Followers, owner = true, fresh = fresh))
-        },
-        onOpenNovel = { navController.navigate(NovelDetailRoute(it)) },
-    )
-
-    composable<InboxRoute> { InboxScreen(navigation) }
+    screen<InboxRoute>(navController) { nav ->
+        InboxScreen(InboxNavigation(
+            onBack = nav.back,
+            onOpenChapter = { place ->
+                nav.navigate(readerRouteOf(place.novelId, place.chapterId, place.blockIndex, place.commentId))
+            },
+            onOpenMember = { nav.navigate(PublicProfileRoute(it)) },
+            onOpenFollowers = { viewer, fresh ->
+                nav.navigate(MemberListsRoute(viewer, tab = MemberListTab.Followers, owner = true, fresh = fresh))
+            },
+            onOpenNovel = { nav.navigate(NovelDetailRoute(it)) },
+        ))
+    }
 }
 
 /**

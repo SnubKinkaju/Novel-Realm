@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.profile.comments
 
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -35,7 +37,7 @@ class ProfileCommentsUiStateTest {
         val first = comment(1, FIRST_CHAPTER)
         val second = comment(2, FIRST_CHAPTER)
         val state = ProfileCommentsUiState(page = ProfilePage(listOf(first, second), loading = false),
-            removals = listOf(first))
+            removals = listOf(PendingCommit(first, NrNotice("removal", "Commentaire supprimé", "Annuler"))))
 
         assertEquals(listOf(CommentRow(second, true, first = true)), state.rows)
     }

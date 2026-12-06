@@ -17,7 +17,8 @@ class StartCardLinesTest {
             relation = MemberRelationStatus.FOLLOWING), muted = false, privateProfile = false, reported = false,
         sections = emptyList(), sharedShelves = emptyList(), showcase = emptyList(), tabs = emptyList(),
         ownerOnlyTabs = emptyList(), accent = null, pinnedPostId = null, memberSince = "2026-11-03T10:00:00Z",
-        postCount = 0, followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0)
+        postCount = 0, followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0,
+        blocked = false)
 
     private fun common(count: Long, vararg titles: String) =
         CommonNovelsResponse(count, titles.mapIndexed { index, title -> CommonNovel(null, index.toLong(), title) })

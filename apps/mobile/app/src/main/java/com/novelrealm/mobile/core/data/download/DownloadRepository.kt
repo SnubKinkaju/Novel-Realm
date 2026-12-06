@@ -2,10 +2,11 @@
 package com.novelrealm.mobile.core.data.download
 
 import com.novelrealm.client.model.ChapterDetailResponse
-import com.novelrealm.client.model.ChapterResponse
-import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.data.offline.DownloadedShelf
 import com.novelrealm.mobile.core.data.offline.StorageSpace
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.data.session.SessionSwitches
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -30,15 +33,12 @@ import java.util.concurrent.ConcurrentHashMap
 private const val RETRY_DELAY_MILLIS = 2_000L
 private const val POLL_MILLIS = 250L
 
-/** How a run of the queue ended: emptied, paused by the user, or stopped to wait for the network it needs. */
-enum class DownloadRun { DONE, PAUSED, WAITING }
-
-/** The novel the chapters belong to, as the queue and the novel page of the device need it. */
-data class DownloadRequest(val novel: NovelDetailResponse, val chapters: List<ChapterResponse>)
-
 /**
  * The downloads of chapters, as Mihon's DownloadManager: the queue, which a worker runs with [run], and the chapters
  * on the device. A chapter is downloaded once: one on the device or in the queue is not queued again.
+ *
+ * Both belong to the account signed in, in its own folder and journal: when the session ends the run stops, and the
+ * queue and chapters of the next account replace them. Signed out, nothing is queued nor downloaded.
  */
 class DownloadRepository private constructor(
     private val shelf: DownloadedShelf,
@@ -60,6 +60,9 @@ class DownloadRepository private constructor(
     private val waitState = MutableStateFlow<DownloadWait?>(null)
     private val runningState = MutableStateFlow(false)
     private val starts = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val switches = SessionSwitches(scope)
+    private val writing = Mutex()
+    private val runs = Mutex()
 
     val queue: StateFlow<DownloadQueue> = state.asStateFlow()
 
@@ -77,41 +80,34 @@ class DownloadRepository private constructor(
 
     init {
         scope.launch { shelf.load() }
-        // One writer, always with the latest queue: the store writes only what changed since its last write.
-        scope.launch { state.collect(store::write) }
+        // One writer, always with the latest queue: the store writes only what changed since its last write. A queue
+        // replaced since was written by the change that replaced it, a switch of account to its own journal.
+        scope.launch { state.collect { queue -> writing.withLock { if (queue === state.value) store.write(queue) } } }
     }
+
+    val session: SessionScoped = AccountSwitch()
 
     /** The indicator of each chapter of a novel that is downloaded or in the queue; the others are absent. */
-    fun statuses(novelId: Long): Flow<Map<Long, ChapterDownloadStatus>> = combine(state, downloaded) { queue, index ->
-        val onDevice = index[novelId].orEmpty().associateWith { ChapterDownloadStatus.Downloaded }
-        val queued = queue.items.filter { it.novelId == novelId }
-            .associate { it.chapterId to ChapterDownloadStatus(it.state, it.progress) }
-
-        onDevice + queued
-    }
+    fun statuses(novelId: Long): Flow<Map<Long, ChapterDownloadStatus>> =
+        combine(state, downloaded) { queue, index -> queue.statuses(index[novelId].orEmpty(), novelId) }
 
     /** The indicator of every chapter downloaded or in the queue, whatever its novel; the others are absent. */
-    val allStatuses: Flow<Map<Long, ChapterDownloadStatus>> = combine(state, downloaded) { queue, index ->
-        val onDevice = index.values.flatten().associateWith { ChapterDownloadStatus.Downloaded }
-
-        onDevice + queue.items.associate { it.chapterId to ChapterDownloadStatus(it.state, it.progress) }
-    }
+    val allStatuses: Flow<Map<Long, ChapterDownloadStatus>> =
+        combine(state, downloaded) { queue, index -> queue.statuses(index.values.flatten()) }
 
     /**
      * Queues the chapters not on the device yet, at the head of the queue when [first], as Mihon's « Download now ».
      * The work outlives the screen that asked for it.
      */
     fun enqueue(request: DownloadRequest, first: Boolean = false): Job = scope.launch {
-        val onDevice = downloaded.value[request.novel.id].orEmpty()
-        val wanted = request.chapters.filterNot { it.id in onDevice }
+        writing.withLock {
+            val onDevice = downloaded.value[request.novel.id].orEmpty()
+            val wanted = request.chapters.filterNot { it.id in onDevice }
 
-        if (wanted.isEmpty()) return@launch
+            if (wanted.isEmpty() || !store.isOpen) return@withLock
 
-        shelf.saveNovel(request.novel)
-        state.update { queue ->
-            val queued = queue.enqueue(wanted.map { it.toDownload(request.novel.title) })
-
-            if (first) wanted.asReversed().fold(queued) { moved, chapter -> moved.moveToTop(chapter.id) } else queued
+            shelf.saveNovel(request.novel)
+            state.update { it.enqueue(wanted, request.novel.title, first) }
         }
     }
 
@@ -122,9 +118,7 @@ class DownloadRepository private constructor(
     }
 
     /** What keeps the queue from running, as the worker found it before a run; null lets it run. */
-    fun hold(reason: DownloadWait?) {
-        waitState.value = reason
-    }
+    fun hold(reason: DownloadWait?) = waitState.update { reason }
 
     fun delete(novelId: Long, chapterIds: Collection<Long>): Job {
         cancel(chapterIds)
@@ -146,9 +140,8 @@ class DownloadRepository private constructor(
 
         scope.launch {
             shelf.load()
-            chapterIds.groupBy { shelf.novelOf(it) }.forEach { (novelId, ids) ->
-                if (novelId != null) shelf.delete(novelId, ids)
-            }
+            chapterIds.groupBy { id -> downloaded.value.entries.firstOrNull { id in it.value }?.key }
+                .forEach { (novelId, ids) -> if (novelId != null) shelf.delete(novelId, ids) }
         }
     }
 
@@ -156,15 +149,19 @@ class DownloadRepository private constructor(
      * Downloads the queue, [PARALLEL_DOWNLOADS] chapters at a time, until nothing waits, the queue pauses, or the
      * network it needs goes, which [issue] tells between two chapters: the chapters it was downloading then wait
      * again, for the next run, and [waiting] says why. One run goes at a time, so a chapter still marked as
-     * downloading when it starts belongs to a run that was stopped.
+     * downloading when it starts belongs to a run that was stopped. Nothing runs signed out, nor while accounts change.
      */
-    suspend fun run(issue: () -> DownloadWait?): DownloadRun = supervisorScope {
+    suspend fun run(issue: () -> DownloadWait?): DownloadRun = runs.withLock {
+        switches.startable()?.takeIf { store.isOpen }?.let { session -> download(issue, session) } ?: DownloadRun.DONE
+    }
+
+    private suspend fun download(issue: () -> DownloadWait?, session: Int): DownloadRun = supervisorScope {
         shelf.load()
         state.update { it.restored() }
         waitState.value = null
         runningState.value = true
 
-        val engine = QueueRun(this)
+        val engine = QueueRun(this, session)
         val watcher = launch { state.collect { engine.stopRemoved() } }
 
         try {
@@ -178,15 +175,44 @@ class DownloadRepository private constructor(
         engine.end()
     }
 
-    /** One run of the queue: the jobs it started, by chapter, and whether the network failed it. */
-    private inner class QueueRun(private val runScope: CoroutineScope) {
+    /** The run stops, the queue leaving is written to its journal, then the next account's queue and chapters read. */
+    private inner class AccountSwitch : SessionScoped {
+        override fun onSessionStarted(account: AccountKey) = switch(account)
+
+        override fun onSessionEnded() = switch(null)
+
+        override fun onAccountDeleted(account: AccountKey) = switches.post { shelf.forget(account) }
+
+        private fun switch(account: AccountKey?) {
+            shelf.closing()
+            switches.post { open(account) }
+        }
+
+        private suspend fun open(account: AccountKey?) {
+            runs.withLock {
+                writing.withLock {
+                    store.write(state.value)
+                    store.open(account)
+                    shelf.open(account)
+                    state.value = store.read()
+                }
+            }
+
+            if (state.value.hasWork) starts.tryEmit(Unit)
+        }
+    }
+
+    /** One run of the queue, in the [session] it started: the jobs it started, by chapter, and its network. */
+    private inner class QueueRun(private val runScope: CoroutineScope, private val session: Int) {
         private val jobs = ConcurrentHashMap<Long, Job>()
 
         @Volatile var offline = false
 
-        /** False once the network the queue needs is gone: what downloads stops and waits again. */
+        private val ended: Boolean get() = session != switches.generation
+
+        /** False once the network the queue needs is gone, or the session: what downloads stops and waits again. */
         fun keepsGoing(issue: () -> DownloadWait?): Boolean {
-            val reason = issue() ?: DownloadWait.NO_NETWORK.takeIf { offline } ?: return true
+            val reason = if (ended) null else issue() ?: DownloadWait.NO_NETWORK.takeIf { offline } ?: return true
 
             waitState.value = reason
             jobs.values.forEach { it.cancel() }
@@ -197,6 +223,7 @@ class DownloadRepository private constructor(
         }
 
         fun end(): DownloadRun = when {
+            ended -> DownloadRun.DONE
             waitState.value != null -> DownloadRun.WAITING
             state.value.paused -> DownloadRun.PAUSED
             else -> DownloadRun.DONE
@@ -205,8 +232,10 @@ class DownloadRepository private constructor(
         /** A job leaves the map only once the queue holds its result, so the run never ends before. */
         val busy: Boolean get() = jobs.isNotEmpty()
 
-        /** True when it started a chapter. */
+        /** True when it started a chapter; none starts once the session ended, whose token is gone. */
         fun startNext(): Boolean {
+            if (ended) return false
+
             val next = state.value.nextToStart().filterNot { jobs.containsKey(it.chapterId) }
 
             next.forEach { item ->
@@ -269,12 +298,3 @@ class DownloadRepository private constructor(
         }
     }
 }
-
-private fun ChapterResponse.toDownload(novelTitle: String) = ChapterDownload(
-    novelId = novelId,
-    novelTitle = novelTitle,
-    chapterId = id,
-    chapterNumber = chapterNumber,
-    chapterTitle = title,
-    publishedAt = createdAt,
-)

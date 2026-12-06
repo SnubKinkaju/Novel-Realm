@@ -228,7 +228,8 @@ class PassageSocialViewModelThreadTest {
 
         viewModel.onAction(PassageSocialAction.Delete(root))
         assertEquals(emptyList<Long>(), deleted)
-        viewModel.onAction(PassageSocialAction.FinishRemoval(root.id, undo = false))
+        viewModel.onAction(PassageSocialAction.FinishRemoval(viewModel.uiState.value.removals.single().notice.id,
+            undo = false))
 
         assertEquals(listOf(1L), deleted)
         assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)), viewModel.uiState.value.activity)

@@ -76,10 +76,6 @@ class FeedViewModel(
         }
     }
 
-    override fun onCleared() {
-        moderation.flush()
-    }
-
     /**
      * The heart changes on the tap; the server's answer then sets the count, or the heart goes back with a notice. A
      * second tap while the first is on its way waits for it.

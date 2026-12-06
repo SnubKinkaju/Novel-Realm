@@ -18,7 +18,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,6 +29,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.mobile.core.designsystem.preference.CheckboxPreferenceWidget
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 @Composable
 internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedShelvesNavigation,
@@ -37,8 +38,8 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf<LongArray?>(null) }
     val reload = { viewModel.onAction(PrivacyAction.Load(shelves = true)) }
-    LaunchedEffect(Unit) { reload() }
-    LaunchedEffect(state.savedShelves) { if (state.savedShelves) navigation.onBack() }
+    ReloadEffect(onStart = reload)
+    MoveWhenResumed(state.savedShelves) { navigation.onBack() }
 
     val shelves = state.shelves.orEmpty()
     val original = state.preferences?.sharedShelfIds.orEmpty()

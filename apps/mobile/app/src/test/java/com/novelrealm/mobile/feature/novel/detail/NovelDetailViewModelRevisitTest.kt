@@ -112,14 +112,14 @@ class NovelDetailViewModelRevisitTest {
         assertNull(viewModel.uiState.value.listError)
     }
 
-    /** The screen asks for the progress each time it starts, which the refresh of the page already does. */
+    /** The screen leaves its first start out, whose progress the refresh of the page asks for already. */
     @Test
     fun aPageOpenedAgainAsksForTheMarksOnce() {
         visitAndLeave()
         server = CompletableDeferred()
         marksAsked = 0
 
-        open().second.onAction(NovelDetailAction.RefreshProgress)
+        open()
         server.complete(Unit)
 
         assertEquals(1, marksAsked)
@@ -133,7 +133,6 @@ class NovelDetailViewModelRevisitTest {
         marksAsked = 0
 
         val viewModel = open().second
-        viewModel.onAction(NovelDetailAction.RefreshProgress)
         viewModel.onAction(NovelDetailAction.RefreshProgress)
         server.complete(Unit)
 

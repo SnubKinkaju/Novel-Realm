@@ -28,6 +28,9 @@ import com.novelrealm.mobile.core.network.userMessage
 import com.novelrealm.mobile.core.network.withoutStatus
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
+/** The notice of a comment the member deleted, while « Annuler » can still take it back. */
+const val COMMENT_REMOVED = "Commentaire supprimé"
+
 fun ApiResult.Error.discussionMessage(): String = when (code) {
     null -> withoutStatus("Impossible de joindre le serveur. Vérifiez votre connexion.")
     HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."

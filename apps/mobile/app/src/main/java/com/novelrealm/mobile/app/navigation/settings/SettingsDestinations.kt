@@ -3,11 +3,12 @@ package com.novelrealm.mobile.app.navigation.settings
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
 import androidx.navigation.toRoute
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
+import com.novelrealm.mobile.core.ui.navigation.dialogScreen
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_PANE
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_TARGET
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
@@ -34,6 +35,9 @@ import com.novelrealm.mobile.feature.settings.about.LicensesRoute
 import com.novelrealm.mobile.feature.settings.about.LicensesScreen
 import com.novelrealm.mobile.feature.settings.advanced.AdvancedSettingsRoute
 import com.novelrealm.mobile.feature.settings.advanced.AdvancedSettingsScreen
+import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersNavigation
+import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersRoute
+import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersScreen
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsRoute
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
@@ -59,47 +63,61 @@ import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 private val privacyMessages: @Composable (Boolean?) -> List<Preference> = { listOf(messagePrivacyScreen(it)) }
 
 /** The settings, Mihon's way: the list of categories, its search, and the category screens, which the root opens. */
-internal fun NavGraphBuilder.preferenceDestinations(nav: NavHostController, onLogout: () -> Unit) {
-    val back: () -> Unit = { nav.popBackStack() }
-    composable<SettingsRoute> {
-        val navigation = SettingsNavigation(back, { page -> nav.navigate(page.route()) },
+internal fun NavGraphBuilder.preferenceDestinations(controller: NavHostController, onLogout: () -> Unit) {
+    screen<SettingsRoute>(controller) { nav ->
+        val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
             { nav.navigate(SettingsSearchRoute) }, { nav.navigate(DownloadQueueRoute) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }
 
-    composable<SettingsSearchRoute> {
+    screen<SettingsSearchRoute>(controller) { nav ->
         val twoPane = isTabletLayout()
-        val navigation = SettingsSearchNavigation(back) { page, key -> nav.openFound(page, key, twoPane) }
+        val navigation = SettingsSearchNavigation(nav.back) { page, key -> nav.openFound(page, key, twoPane) }
 
         SettingsSearchScreen(navigation) { page -> settingsPreferences(page) }
     }
 
-    composable<PrivacyRoute> { PrivacyScreen(nav.privacyNavigation(back), messages = privacyMessages) }
-    dialog<SharedShelvesRoute> { SharedShelvesScreen(it.toRoute(), SharedShelvesNavigation(back)) }
-    composable<LibrarySettingsRoute> { LibrarySettingsScreen(back) }
-    composable<NotificationSettingsRoute> { NotificationSettingsScreen(back) }
-    composable<DownloadSettingsRoute> { DownloadSettingsScreen(back) }
-    composable<StorageSettingsRoute> { StorageSettingsScreen(back) }
-    composable<AdvancedSettingsRoute> { AdvancedSettingsScreen(back) }
-    composable<DownloadQueueRoute> {
-        DownloadQueueScreen(DownloadQueueNavigation(back) { nav.navigate(DownloadSettingsRoute) })
+    screen<PrivacyRoute>(controller) { nav ->
+        PrivacyScreen(nav.privacyNavigation(nav.back), messages = privacyMessages)
     }
 
-    composable<AboutRoute> { AboutScreen(back, { nav.navigate(LicensesRoute) }) }
-    composable<LicensesRoute> { LicensesScreen(back, { entry -> nav.navigate(LicenseTextRoute(entry)) }) }
-    composable<LicenseTextRoute> { LicenseTextScreen(it.toRoute(), LicenseTextNavigation(back)) }
+    dialogScreen<SharedShelvesRoute>(controller) { nav ->
+        SharedShelvesScreen(nav.entry.toRoute(), SharedShelvesNavigation(nav.back))
+    }
+
+    screen<BlockedMembersRoute>(controller) { nav ->
+        BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
+    }
+
+    screen<LibrarySettingsRoute>(controller) { nav -> LibrarySettingsScreen(nav.back) }
+    screen<NotificationSettingsRoute>(controller) { nav -> NotificationSettingsScreen(nav.back) }
+    screen<DownloadSettingsRoute>(controller) { nav -> DownloadSettingsScreen(nav.back) }
+    screen<StorageSettingsRoute>(controller) { nav -> StorageSettingsScreen(nav.back) }
+    screen<AdvancedSettingsRoute>(controller) { nav -> AdvancedSettingsScreen(nav.back) }
+    screen<DownloadQueueRoute>(controller) { nav ->
+        DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
+    }
+
+    screen<AboutRoute>(controller) { nav -> AboutScreen(nav.back, { nav.navigate(LicensesRoute) }) }
+    screen<LicensesRoute>(controller) { nav ->
+        LicensesScreen(nav.back, { entry -> nav.navigate(LicenseTextRoute(entry)) })
+    }
+
+    screen<LicenseTextRoute>(controller) { nav ->
+        LicenseTextScreen(nav.entry.toRoute(), LicenseTextNavigation(nav.back))
+    }
 }
 
 /** A category beside the list on a tablet: Mihon shows it without a way back, the list being there. */
 @Composable
-private fun SettingsPane(page: SettingsNavigation.Page, nav: NavHostController, onLogout: () -> Unit) {
+private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onLogout: () -> Unit) {
     when (page) {
         SettingsNavigation.Page.Appearance -> AppearanceScreen(AppearanceNavigation(null))
         SettingsNavigation.Page.Library -> LibrarySettingsScreen(null)
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
         SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(null)
-        SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, { nav.popBackStack() }, onLogout,
+        SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
             { nav.navigate(EditProfileRoute) }))
         SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null)
         SettingsNavigation.Page.Storage -> StorageSettingsScreen(null)
@@ -109,14 +127,15 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: NavHostController, 
     }
 }
 
-private fun NavHostController.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
-    { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) })
+private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
+    { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
+    { navigate(BlockedMembersRoute) })
 
 /**
  * Opens the category of a setting the search found, in place of the search, and has it brought in view. On a tablet
  * the list of the settings is under the search and shows the category beside it.
  */
-private fun NavHostController.openFound(page: SettingsNavigation.Page, key: String, twoPane: Boolean) {
+private fun EntryNavigator.openFound(page: SettingsNavigation.Page, key: String, twoPane: Boolean) = move {
     if (twoPane) {
         popBackStack()
         currentBackStackEntry?.savedStateHandle?.set(PREFERENCE_PANE, page.name)

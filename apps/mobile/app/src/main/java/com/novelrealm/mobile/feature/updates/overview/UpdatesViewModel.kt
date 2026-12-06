@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.download.DownloadRepository
 import com.novelrealm.mobile.core.data.download.DownloadRequest
 import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
+import com.novelrealm.mobile.core.data.freshness.Freshness
 import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.data.updates.UpdatesRepository
@@ -21,7 +22,6 @@ import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.presentationMessage
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.updates.loading.UpdatesFreshness
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 /**
  * Mihon's Updates tab: the new chapters of the library, each with its download, and what the selection does to them —
  * download, delete, mark read or unread, bookmark. The last updates loaded draw at once from the device, and a return
- * within [UpdatesFreshness]'s window asks the server nothing.
+ * within the window of [Freshness] asks the server nothing.
  */
 class UpdatesViewModel(
     private val updatesRepository: UpdatesRepository,
@@ -51,7 +51,8 @@ class UpdatesViewModel(
     private val novelReadingRepository: NovelReadingRepository,
 ) : ViewModel() {
     private val content = MutableStateFlow(UpdatesUiState())
-    private val freshness = UpdatesFreshness()
+    /** A pull always asks; a novel or a chapter opened from the list, where it may change, makes it stale. */
+    private val freshness = Freshness()
     private var refreshJob: Job? = null
 
     private val restored = viewModelScope.launch {

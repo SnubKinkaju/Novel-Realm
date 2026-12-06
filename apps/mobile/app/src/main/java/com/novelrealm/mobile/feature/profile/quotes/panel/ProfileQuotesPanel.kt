@@ -31,7 +31,6 @@ import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenuSpec
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
-import com.novelrealm.mobile.core.ui.noticequeue.RemovalNotice
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -86,9 +85,9 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
         below = (it.localToWindow(Offset(0f, it.size.height.toFloat())).y - shown.bottom).coerceAtLeast(0f)
     }) {
         ProfileQuotesTab(state, onAction, QuoteGridHolds(args.contentPadding, grid, lift))
-        NrSnackbarHost(removalNotices(state.removals.map { RemovalNotice(it.tile.key, "Citation supprimée") },
-            state.message, { viewModel.onAction(ProfileQuotesAction.MessageShown) }) { key, undo ->
-            viewModel.onAction(ProfileQuotesAction.Resolve(key, undo))
+        NrSnackbarHost(removalNotices(state.removals,
+            state.message, { viewModel.onAction(ProfileQuotesAction.MessageShown) }) { id, undo ->
+            viewModel.onAction(ProfileQuotesAction.Resolve(id, undo))
         }, bottom.align(Alignment.BottomCenter))
     }
 

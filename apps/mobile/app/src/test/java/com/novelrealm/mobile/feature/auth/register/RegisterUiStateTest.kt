@@ -19,6 +19,13 @@ class RegisterUiStateTest {
     }
 
     @Test
+    fun aPasswordOverTheBytesTheServerHashesIsNeverSent() {
+        assertTrue(RegisterUiState().canSubmit(pseudo = "Lia", email = EMAIL, password = "a".repeat(72)))
+        assertFalse(RegisterUiState().canSubmit(pseudo = "Lia", email = EMAIL, password = "a".repeat(73)))
+        assertFalse(RegisterUiState().canSubmit(pseudo = "Lia", email = EMAIL, password = "é".repeat(40)))
+    }
+
+    @Test
     fun nothingIsSentWhileASubmitIsUnderway() {
         assertFalse(RegisterUiState(isSubmitting = true).canSubmit(pseudo = "Lia", email = EMAIL, password = PASSWORD))
     }

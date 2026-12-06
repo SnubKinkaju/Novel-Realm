@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.mobile.core.data.catalog.RecentEntries
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -12,20 +13,30 @@ private const val REMEMBERED_ACTIVITIES = 3
 
 /**
  * The activity of the last chapters, kept in memory as their text is in the chapter repository, so that the marks of
- * a chapter fetched ahead are drawn with its first frame. [call] sends the request.
+ * a chapter fetched ahead are drawn with its first frame. [call] sends the request. The activity carries the reactions
+ * of the member signed in, so the memory forgets it when the session ends.
  */
 class PassageActivityMemory internal constructor(
     private val call: suspend (Long) -> ApiResult<ChapterActivityResponse>,
-) {
+) : SessionScoped {
 
     private val activities = RecentEntries<Long, ChapterActivityResponse>(REMEMBERED_ACTIVITIES)
     private val openings = mutableMapOf<Long, Deferred<ApiResult<ChapterActivityResponse>>>()
 
+    /** Changes with each session, so that the answer of a request the previous member sent is not kept. */
+    @Volatile private var session = 0
+
     /** Always a new request, whose answer [cached] then gives. */
-    suspend fun fetch(chapterId: Long): ApiResult<ChapterActivityResponse> =
-        call(chapterId).also { result ->
-            if (result is ApiResult.Success) activities.put(chapterId, result.data)
+    suspend fun fetch(chapterId: Long): ApiResult<ChapterActivityResponse> {
+        val started = session
+        val result = call(chapterId)
+
+        if (result is ApiResult.Success) synchronized(openings) {
+            if (started == session) activities.put(chapterId, result.data)
         }
+
+        return result
+    }
 
     /** The activity of a chapter as last fetched or changed in this session, or null. */
     fun cached(chapterId: Long): ChapterActivityResponse? = activities[chapterId]
@@ -52,5 +63,13 @@ class PassageActivityMemory internal constructor(
     /** Fetches the activity of a chapter ahead of its opening, unless the memory already holds it. */
     suspend fun prefetch(chapterId: Long) {
         if (activities[chapterId] == null) fetch(chapterId)
+    }
+
+    override fun onSessionEnded() {
+        synchronized(openings) {
+            session++
+            activities.clear()
+            openings.clear()
+        }
     }
 }

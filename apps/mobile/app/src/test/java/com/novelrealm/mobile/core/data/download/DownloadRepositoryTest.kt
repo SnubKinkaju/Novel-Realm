@@ -119,6 +119,25 @@ class DownloadRepositoryTest {
     }
 
     @Test
+    fun aNovelFileTheDiskRefusesFailsItsChaptersAndIsWrittenOnceTheDiskTakesIt() = runTest {
+        val root = folder.newFolder("downloads")
+        val downloads = repository(ChapterFiles(root, json), backgroundScope)
+        val blocker = File(root, "$NOVEL").apply { writeText("") }
+
+        downloads.enqueue(DownloadRequest(novelDetailResponse(NOVEL), chapters(2L))).join()
+        downloads.run { null }
+
+        assertEquals(listOf(DownloadPhase.ERROR, DownloadPhase.ERROR), downloads.queue.value.items.map { it.state })
+
+        blocker.delete()
+        downloads.resume()
+
+        assertEquals(DownloadRun.DONE, downloads.run { null })
+        assertEquals(NOVEL, ChapterFiles(root, json).readNovel(NOVEL)?.id)
+        assertEquals(setOf(1L, 2L), downloads.downloaded.value[NOVEL])
+    }
+
+    @Test
     fun theQueueOnTheDiskFollowsTheRun() = runTest {
         val downloads = repository(ChapterFiles(folder.newFolder("downloads"), json), backgroundScope)
 

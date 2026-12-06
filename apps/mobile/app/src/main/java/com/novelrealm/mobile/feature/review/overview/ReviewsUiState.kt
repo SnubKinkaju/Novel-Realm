@@ -55,6 +55,6 @@ internal fun ReviewsUiState.withoutMyReview(review: ReviewResponse) = copy(
     summary = null,
 )
 
-private val PageResponseReviewResponse.isLastPage get() = page >= totalPages - 1
+internal val PageResponseReviewResponse.isLastPage get() = page >= totalPages - 1
 
 data class MyReviewForm(val rating: Int, val body: String, val published: Boolean, val canSave: Boolean)

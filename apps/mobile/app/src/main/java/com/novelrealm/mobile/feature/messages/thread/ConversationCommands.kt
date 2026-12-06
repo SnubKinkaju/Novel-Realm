@@ -3,10 +3,9 @@ package com.novelrealm.mobile.feature.messages.thread
 import com.novelrealm.client.model.ReactionResponse
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.feature.messages.chrome.DeferredRemoval
-import com.novelrealm.mobile.feature.messages.chrome.defer
-import com.novelrealm.mobile.feature.messages.chrome.resolve
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationExit
@@ -14,16 +13,24 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
 import com.novelrealm.mobile.feature.messages.conversation.MessageRemoval
 import com.novelrealm.mobile.feature.messages.conversation.withdrawn
 import com.novelrealm.mobile.feature.messages.info.ReportStep
+import kotlinx.coroutines.CoroutineScope
 
-/** What a long press, a sheet or a snackbar does to the messages and to the member. */
+/**
+ * What a long press, a sheet or a snackbar does to the messages and to the member. A removal waits for its snackbar in
+ * [scope], and is sent when the scope ends if the snackbar has not.
+ */
 internal class ConversationCommands(private val updates: ConversationUpdates,
-    private val messages: MessageRepository, private val directory: MessageDirectoryRepository) {
+    private val messages: MessageRepository, private val directory: MessageDirectoryRepository, scope: CoroutineScope) {
+    private val removals = DeferredCommits<MessageRemoval>(scope) { pending ->
+        updates.submit { it.copy(removals = pending) }
+    }
+
     suspend fun run(action: ConversationAction) {
         val chat = updates.snapshot().chat ?: return
 
         when (action) {
             ConversationAction.Block -> block(chat.member.id, chat.member.pseudo)
-            is ConversationAction.Remove -> defer(MessageRemoval(action.id, action.everyone))
+            is ConversationAction.Remove -> defer(chat.id, MessageRemoval(action.id, action.everyone))
             is ConversationAction.React -> react(action)
             is ConversationAction.Copied -> updates.notify(ConversationNotice("Message copié"))
             is ConversationAction.OpenReport -> updates.submit { it.copy(reportStep = ReportStep(action.messageId)) }
@@ -35,7 +42,8 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
                     revealed = current.revealed + resolved.id) }
             }
             is ConversationAction.Anchor -> anchor(chat.id, action.id)
-            is ConversationAction.ResolveNotice -> resolve(chat.id, action)
+            is ConversationAction.ResolveNotice ->
+                removals.resolve(action.id, action.result == NrNoticeResult.Performed)
             else -> Unit
         }
     }
@@ -77,31 +85,15 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
         complete(messages.react(chat.id, action.message.id, emoji)) {}
     }
 
-    private fun defer(removal: MessageRemoval) {
+    private fun defer(chatId: Long, removal: MessageRemoval) {
         val message = if (removal.everyone) "Message retiré" else "Message supprimé"
-        val outcome = updates.snapshot().removals.defer(DeferredRemoval(removal, message))
 
-        updates.submit { it.copy(removals = outcome.pending, revealedTime = null) }
+        updates.submit { it.copy(revealedTime = null) }
+        removals.stage(removal, message) { commit(chatId, removal) }
     }
 
-    private suspend fun resolve(chatId: Long, action: ConversationAction.ResolveNotice) {
-        val outcome = updates.snapshot().removals.resolve(action.id, action.result)
-
-        updates.submit { state ->
-            state.copy(removals = outcome.pending, notices = state.notices.filterNot { it.id == action.id })
-        }
-
-        outcome.commit?.let { commit(chatId, it) }
-    }
-
-    /** Sends every removal still waiting for its snackbar, when the screen leaves. */
-    suspend fun commitAll() {
-        val chatId = updates.snapshot().chat?.id ?: return
-        val pending = updates.snapshot().removals
-
-        updates.submit { it.copy(removals = emptyList()) }
-        pending.forEach { commit(chatId, it.target) }
-    }
+    /** Sends every removal still waiting for its snackbar, when the screen stops. */
+    fun commitAll() = removals.commitAll()
 
     private suspend fun commit(chatId: Long, removal: MessageRemoval) {
         applyRemoval(removal)

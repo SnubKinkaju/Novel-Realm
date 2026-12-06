@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.composer
 
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +46,7 @@ class PostOutboxRepository(
     private val drafts: PostDraftStore,
     private val servers: OutboxServers,
     signedIn: Flow<Boolean> = emptyFlow(),
-) {
+) : SessionScoped {
     private val composer = servers.composer
     private val publications = servers.publications
     private val lock = Any()
@@ -116,7 +117,7 @@ class PostOutboxRepository(
     }
 
     /** The post being sent stops where it is, kept with what it already uploaded in its account's slot. */
-    fun onSessionEnded() {
+    override fun onSessionEnded() {
         synchronized(lock) { switchTo(null) }
     }
 

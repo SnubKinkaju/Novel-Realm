@@ -3,8 +3,12 @@ package com.novelrealm.mobile.core.data.offline
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.data.session.AccountKey
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** What the device keeps of the downloaded novels, which the catalog reads before or instead of the network. */
@@ -30,23 +34,50 @@ interface OfflineShelf {
 /**
  * The downloads on the device: the index answers what is there at once, the files hold the text, and each novel has
  * one writer at a time. Reads and writes run on the IO dispatcher; [load] reads the folders into the index once.
+ * The catalog's reads wait for a change of account [closing] announced, until [open] reached it.
  */
 class DownloadedShelf private constructor(
     private val files: ChapterFiles,
     private val index: DownloadIndex,
     private val ioDispatcher: CoroutineDispatcher,
-    private val novels: DownloadedNovels,
-) : OfflineShelf by DownloadedReads(files, index, novels, ioDispatcher) {
+    private val folders: AccountFolders?,
+    private val reads: DownloadedReads,
+) : OfflineShelf by reads {
 
-    constructor(files: ChapterFiles, index: DownloadIndex, ioDispatcher: CoroutineDispatcher) :
-        this(files, index, ioDispatcher, DownloadedNovels(files))
+    /** Without [folders], where each account keeps its chapters, the folder of [files] serves every account. */
+    constructor(
+        files: ChapterFiles,
+        index: DownloadIndex,
+        ioDispatcher: CoroutineDispatcher,
+        folders: AccountFolders? = null,
+    ) : this(files, index, ioDispatcher, folders, DownloadedReads(files, index, DownloadedNovels(files), ioDispatcher))
+
+    private val novels = reads.novels
 
     /** The ids of the downloaded chapters, by novel. */
     val downloaded: StateFlow<Map<Long, Set<Long>>> = index.chapters
 
     suspend fun load() = withContext(ioDispatcher) { index.load() }
 
-    fun novelOf(chapterId: Long): Long? = index.novelOf(chapterId)
+    /** The account changes: the catalog's reads wait for the [open] that follows. */
+    fun closing() = reads.closing()
+
+    /** The chapters of [account] from now on, or none signed out: the index reads its folder. */
+    suspend fun open(account: AccountKey?) = withContext(ioDispatcher) {
+        try {
+            folders?.chapters(account)?.let { folder ->
+                novels.clear()
+                files.open(folder)
+                index.reset()
+                index.load()
+            }
+        } finally {
+            reads.opened()
+        }
+    }
+
+    /** The account was deleted, once the shelf left it. */
+    suspend fun forget(account: AccountKey) = withContext(ioDispatcher) { folders?.delete(account) }
 
     suspend fun saveNovel(novel: NovelDetailResponse) = withContext(ioDispatcher) { novels.saveNovel(novel) }
 
@@ -75,22 +106,35 @@ class DownloadedShelf private constructor(
     suspend fun space(): StorageSpace = withContext(ioDispatcher) { files.space() }
 }
 
-/** What the catalog reads of the downloads, on [ioDispatcher], through the novels the shelf writes. */
+/**
+ * What the catalog reads of the downloads, on [ioDispatcher], through the [novels] the shelf writes, once no change of
+ * account announced by [closing] waits for its [opened].
+ */
 private class DownloadedReads(
     private val files: ChapterFiles,
     private val index: DownloadIndex,
-    private val novels: DownloadedNovels,
+    val novels: DownloadedNovels,
     private val ioDispatcher: CoroutineDispatcher,
 ) : OfflineShelf {
 
-    override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = withContext(ioDispatcher) {
+    private val switching = MutableStateFlow(0)
+
+    fun closing() = switching.update { it + 1 }
+
+    fun opened() = switching.update { (it - 1).coerceAtLeast(0) }
+
+    override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = settled {
         index.load()
         index.novelOf(chapterId)?.let { files.readChapter(it, chapterId) }
     }
 
-    override suspend fun chapters(novelId: Long): List<ChapterResponse> =
-        withContext(ioDispatcher) { novels.chapters(novelId) }
+    override suspend fun chapters(novelId: Long): List<ChapterResponse> = settled { novels.chapters(novelId) }
 
-    override suspend fun novel(novelId: Long): NovelDetailResponse? =
-        withContext(ioDispatcher) { files.readNovel(novelId) }
+    override suspend fun novel(novelId: Long): NovelDetailResponse? = settled { files.readNovel(novelId) }
+
+    private suspend fun <T> settled(read: suspend () -> T): T {
+        switching.first { it == 0 }
+
+        return withContext(ioDispatcher) { read() }
+    }
 }

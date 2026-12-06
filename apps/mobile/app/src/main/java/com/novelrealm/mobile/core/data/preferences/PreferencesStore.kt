@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
@@ -45,7 +46,7 @@ class PreferencesStore internal constructor(
     private val storage: SharedPreferences,
     private val scope: CoroutineScope,
     private val pushToServer: suspend (JsonObject) -> ApiResult<*>,
-) {
+) : SessionScoped {
 
     constructor(context: Context, scope: CoroutineScope, pushToServer: suspend (JsonObject) -> ApiResult<*>) : this(
         storage = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE),
@@ -124,7 +125,7 @@ class PreferencesStore internal constructor(
      * Forgets the sync state when the session closes; the device preferences stay. What has not been sent never will
      * be, and a raised flag would keep the next account from ever applying its preferences.
      */
-    fun onSessionEnded() {
+    override fun onSessionEnded() {
         syncJob?.cancel()
         lastRemote = JsonObject(emptyMap())
         unsupportedRemoteFontId = null

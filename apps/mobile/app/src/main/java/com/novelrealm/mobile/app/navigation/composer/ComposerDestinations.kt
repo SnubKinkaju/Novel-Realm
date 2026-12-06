@@ -2,11 +2,12 @@ package com.novelrealm.mobile.app.navigation.composer
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.novelrealm.mobile.app.cardprinter.cardPrinting
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
+import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.quote.forge.ForgeNavigation
 import com.novelrealm.mobile.feature.quote.forge.ForgeRoute
 import com.novelrealm.mobile.feature.quote.forge.ForgeScreen
@@ -22,26 +23,22 @@ import kotlinx.serialization.json.Json
  * the Fil, through [showFeed], rather than back to La Forge.
  */
 internal fun NavGraphBuilder.composerDestinations(controller: NavHostController, appearance: NrAppearance,
-    showFeed: () -> Unit) {
-    val back: () -> Unit = { controller.popBackStack() }
-    val compose = { quoteId: Long, passage: CardPassage ->
-        controller.navigate(ComposerRoute.withCard(quoteId, passage))
-    }
-
-    composable<ComposerRoute> { entry ->
+    showFeed: (EntryNavigator) -> Unit) {
+    screen<ComposerRoute>(controller) { nav ->
         val printer = cardPrinting()
-        val fromForge = entry.toRoute<ComposerRoute>().quoteId != null
+        val fromForge = nav.entry.toRoute<ComposerRoute>().quoteId != null
 
-        ComposerScreen(ComposerNavigation(back, { quoteId, passage ->
-            controller.navigate(ForgeRoute(Json.encodeToString(CardPassage.serializer(), passage), quoteId,
+        ComposerScreen(ComposerNavigation(nav.back, { quoteId, passage ->
+            nav.navigate(ForgeRoute(Json.encodeToString(CardPassage.serializer(), passage), quoteId,
                 fromComposer = true))
-        }, printer.print, if (fromForge) showFeed else back))
+        }, printer.print, if (fromForge) { { showFeed(nav) } } else nav.back))
     }
 
-    composable<ForgeRoute> { entry ->
-        val route = entry.toRoute<ForgeRoute>()
+    screen<ForgeRoute>(controller) { nav ->
+        val route = nav.entry.toRoute<ForgeRoute>()
+        val compose = { quoteId: Long, passage: CardPassage -> nav.navigate(ComposerRoute.withCard(quoteId, passage)) }
 
-        ForgeScreen(ForgeNavigation(back, { controller.navigate(PostRoute(it)) },
+        ForgeScreen(ForgeNavigation(nav.back, { nav.navigate(PostRoute(it)) },
             compose.takeUnless { route.fromComposer }), appearance = appearance)
     }
 }

@@ -30,6 +30,10 @@ class EditProfileViewModel(
     private val mutableUiState = MutableStateFlow(EditProfileUiState())
     val uiState: StateFlow<EditProfileUiState> = mutableUiState.asStateFlow()
 
+    init {
+        refresh()
+    }
+
     fun onAction(action: EditProfileAction) {
         when (action) {
             EditProfileAction.Refresh -> refresh()

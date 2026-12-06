@@ -92,6 +92,23 @@ class ReviewsViewModelTest {
     }
 
     @Test
+    fun aReturnAndAPublicationKeepThePagesAlreadyShown() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ReviewsAction.LoadMore)
+        viewModel.onAction(ReviewsAction.Returned)
+
+        assertEquals(FirstPage + SecondPage, viewModel.uiState.value.reviews)
+        assertTrue(viewModel.uiState.value.endReached)
+
+        viewModel.onAction(ReviewsAction.Rate(RATING))
+        viewModel.onAction(ReviewsAction.Save)
+
+        assertEquals(FirstPage + SecondPage, viewModel.uiState.value.reviews)
+        assertEquals(listOf(0, 1, 0, 1, 0, 1), requestedPages)
+    }
+
+    @Test
     fun savingSendsTheTrimmedCommentAndPublishesTheReview() = runTest {
         val viewModel = viewModel()
 

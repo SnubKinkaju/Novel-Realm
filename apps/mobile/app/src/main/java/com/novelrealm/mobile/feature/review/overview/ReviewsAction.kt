@@ -2,7 +2,8 @@ package com.novelrealm.mobile.feature.review.overview
 
 sealed interface ReviewsAction {
     data object Retry : ReviewsAction
-    data object Visible : ReviewsAction
+    /** The member came back to the reviews, which read again the pages they show. */
+    data object Returned : ReviewsAction
     data object LoadMore : ReviewsAction
     data class Rate(val rating: Int) : ReviewsAction
     data class ChangeBody(val body: String) : ReviewsAction

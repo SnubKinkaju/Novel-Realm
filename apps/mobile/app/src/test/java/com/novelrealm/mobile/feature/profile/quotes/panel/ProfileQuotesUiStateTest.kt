@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -9,6 +11,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 private const val PINNED_POST = 40L
+
+private fun removal(tile: QuoteTile) =
+    PendingCommit(tile, NrNotice("removal/${tile.key}", "Citation supprimée", "Annuler"))
 
 class ProfileQuotesUiStateTest {
     @Test
@@ -49,7 +54,7 @@ class ProfileQuotesUiStateTest {
         val first = saved(1, postId = 9)
         val second = saved(2, postId = null)
         val state = ProfileQuotesUiState(owner = true, segment = QuoteSegment.All, page = page(first, second),
-            selection = setOf(second.key), removals = listOf(QuoteRemoval(first)))
+            selection = setOf(second.key), removals = listOf(removal(first)))
 
         assertEquals(listOf(second), state.tiles)
         assertEquals(listOf(second), state.selected)
@@ -80,7 +85,7 @@ class ProfileQuotesUiStateTest {
     fun deletingThePinnedCardTakesItOutOfTheGrid() {
         val pinned = published(PINNED_POST)
         val state = ProfileQuotesUiState(page = page(published(41)), pinned = pinned,
-            removals = listOf(QuoteRemoval(pinned)))
+            removals = listOf(removal(pinned)))
 
         assertEquals(listOf(41L), state.ordered.map { it.id })
     }

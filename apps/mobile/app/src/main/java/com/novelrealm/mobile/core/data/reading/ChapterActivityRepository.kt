@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.reading
 import com.novelrealm.client.model.ChapterListViewResponse
 import com.novelrealm.client.model.NovelResumeResponse
 import com.novelrealm.mobile.core.data.catalog.RecentEntries
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.dataOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -30,7 +31,7 @@ data class NovelReadingShown(
 class ChapterActivityRepository(
     private val progressRepository: ProgressRepository,
     private val favoriteRepository: FavoriteRepository,
-) {
+) : SessionScoped {
     private val shown = RecentEntries<Long, NovelReadingShown>(REMEMBERED_NOVELS)
 
     private var session = 0
@@ -66,4 +67,6 @@ class ChapterActivityRepository(
         session += 1
         shown.clear()
     }
+
+    override fun onSessionEnded() = forget()
 }

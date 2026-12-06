@@ -54,7 +54,7 @@ class PostOutboxRepositoryTest {
 
     private val scope = CoroutineScope(dispatcher.dispatcher)
     private val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
-        unusedApi(), scope)
+        unusedApi())
     private val outbox by lazy {
         PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)

@@ -3,11 +3,11 @@ package com.novelrealm.mobile.feature.explore.shelving
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import androidx.compose.runtime.key
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfChoice
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfChoiceDialog
 
@@ -16,10 +16,7 @@ internal fun BrowseLibraryPanel(onEditShelves: () -> Unit,
     model: BrowseLibraryViewModel = viewModel(factory = BrowseLibraryViewModel.Factory),
     content: @Composable (BrowseMembership) -> Unit) {
     val state by model.uiState.collectAsStateWithLifecycle()
-    LifecycleStartEffect(model) {
-        model.onAction(BrowseLibraryAction.Refresh)
-        onStopOrDispose {}
-    }
+    ReloadEffect { model.onAction(BrowseLibraryAction.Refresh) }
 
     val notices = NrNoticeQueue(state.notices) { id, _ ->
         model.onAction(BrowseLibraryAction.Finish(id))

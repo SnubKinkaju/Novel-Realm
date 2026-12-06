@@ -136,14 +136,8 @@ class AppContainer(context: Context) {
 
     private val tokenStore: TokenStore by lazy { TokenStore(appContext) }
 
-    val sessionStore: SessionStore by lazy {
-        SessionStore(tokenStore, onSessionEnded = {
-            preferencesStore.onSessionEnded()
-            notificationRepository.onSessionEnded()
-            chapterActivityRepository.forget()
-            publishing.outbox.onSessionEnded()
-        })
-    }
+    // Each holder of what belongs to the account registers as the container builds it: see SessionScoped.
+    val sessionStore: SessionStore by lazy { SessionStore(tokenStore) }
 
     val preferencesStore: PreferencesStore by lazy {
         PreferencesStore(
@@ -151,7 +145,7 @@ class AppContainer(context: Context) {
             scope = appScope,
             users = userRepository,
             session = sessionStore,
-        )
+        ).also(sessionStore::register)
     }
 
     val conversationRepository by lazy {
@@ -205,7 +199,7 @@ class AppContainer(context: Context) {
     }
 
     internal val network by lazy { AppNetwork(tokenStore, sessionStore, appContext.cacheDir) }
-    private val offline by lazy { OfflineGraph(appContext, network, appScope) }
+    private val offline by lazy { OfflineGraph(appContext, network, appScope, sessionStore) }
     val downloadRepository get() = offline.downloadRepository
     val downloadSettingsStore get() = offline.settingsStore
     val pendingProgressStore get() = offline.pendingProgressStore
@@ -241,7 +235,10 @@ class AppContainer(context: Context) {
         CardDesignRepository(quoteRepository, StoredCards(cardMediaRepository, sessionStore), appScope)
     }
 
-    val passageRepository: PassageRepository by lazy { PassageRepository(passageActivityApi, passageCommentApi) }
+    val passageRepository: PassageRepository by lazy {
+        PassageRepository(passageActivityApi, passageCommentApi).also { sessionStore.register(it.activities) }
+    }
+
     private val libraryMembership by lazy { LibraryMembership(sessionStore::userId) }
 
     val shelfFilingRepository by lazy {
@@ -273,7 +270,10 @@ class AppContainer(context: Context) {
 
     val reviewRepository by lazy { ReviewRepository(retrofit.create(ReviewApi::class.java)) }
     val favoriteRepository by lazy { FavoriteRepository(retrofit.create(ChapterFavoriteApi::class.java)) }
-    val chapterActivityRepository by lazy { ChapterActivityRepository(progressRepository, favoriteRepository) }
+    val chapterActivityRepository by lazy {
+        ChapterActivityRepository(progressRepository, favoriteRepository).also(sessionStore::register)
+    }
+
     private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }
 
     private val socialFeed by lazy { retrofit.create(SocialFeedApi::class.java) }
@@ -293,7 +293,7 @@ class AppContainer(context: Context) {
 
     val relationshipRepository by lazy {
         RelationshipRepository(retrofit.create(MemberFollowApi::class.java),
-            retrofit.create(MemberSafetyApi::class.java), retrofit.create(MemberSuggestionApi::class.java), appScope)
+            retrofit.create(MemberSafetyApi::class.java), retrofit.create(MemberSuggestionApi::class.java))
     }
 
     val userRepository: UserRepository by lazy {
@@ -307,7 +307,10 @@ class AppContainer(context: Context) {
     val ownAvatarStore: OwnAvatarStore by lazy { OwnAvatarStore(appContext) }
 
     private val inboxUnread by lazy { InboxUnreadRepository(socialInbox, InboxUnreadStore(appContext, sessionStore)) }
-    val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi, inboxUnread) }
+    val notificationRepository: NotificationRepository by lazy {
+        NotificationRepository(notificationApi, inboxUnread).also(sessionStore::register)
+    }
+
     val inboxRepository by lazy { InboxRepository(inboxUnread, notificationRepository) }
 
     internal val discussionUpdates by lazy {
@@ -319,8 +322,12 @@ class AppContainer(context: Context) {
     }
 
     val gifRepository: GifRepository by lazy { GifRepository(retrofit.create(GifApi::class.java)) }
-    val reactionPaletteRepository by lazy { ReactionPaletteRepository(retrofit.create(ReactionFrequencyApi::class.java),
-        EmojiCatalogStore(appContext, Dispatchers.IO), ReactionFrequencyStore(appContext)) }
+    val reactionPaletteRepository by lazy {
+        val habits = ReactionFrequencyStore(appContext).also(sessionStore::register)
+
+        ReactionPaletteRepository(retrofit.create(ReactionFrequencyApi::class.java),
+            EmojiCatalogStore(appContext, Dispatchers.IO), habits)
+    }
 
     val chapterLiveRepository: ChapterLiveRepository by lazy {
         ChapterLiveRepository(

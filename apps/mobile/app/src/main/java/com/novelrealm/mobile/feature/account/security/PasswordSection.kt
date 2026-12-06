@@ -39,7 +39,7 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
             error = state.passwordError, readOnly = state.isChangingPassword, clearable = false,
             imeAction = ImeAction.Next, autofill = ContentType.Password)
         val updated = current.copy(value = TextFieldValue(form.newPassword), label = "Nouveau mot de passe",
-            error = "$PASSWORD_MIN_LENGTH caractères minimum".takeIf { form.isNewPasswordTooShort },
+            error = newPasswordError(form),
             autofill = ContentType.NewPassword)
         val confirmation = updated.copy(value = TextFieldValue(form.confirmation), label = "Confirmer le mot de passe",
             error = "Les mots de passe diffèrent.".takeIf { form.isConfirmationMismatched }, imeAction = ImeAction.Done)
@@ -61,6 +61,12 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
         NrListRow(NrRowSpec("Mot de passe oublié ?", supporting = recovery.takeIf { help },
             onClick = { help = !help }))
     }
+}
+
+private fun newPasswordError(form: PasswordForm): String? = when {
+    form.isNewPasswordTooShort -> "$PASSWORD_MIN_LENGTH caractères minimum"
+    form.isNewPasswordTooLong -> "72 caractères au plus, moins avec des accents"
+    else -> null
 }
 
 @Composable

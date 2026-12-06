@@ -164,7 +164,7 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
             Modifier.align(Alignment.TopCenter).then(pill))
         PublishButton(navigation.compose, Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset(y = -rise))
         Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { notice = it.height }) {
-            NrSnackbarHost(NrNoticeQueue(state.notices) { id, result ->
+            NrSnackbarHost(NrNoticeQueue(state.shownNotices) { id, result ->
                 model.onAction(FeedAction.Noticed(id, result))
             })
         }

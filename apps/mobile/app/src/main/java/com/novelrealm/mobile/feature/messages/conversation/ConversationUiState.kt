@@ -10,7 +10,7 @@ import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
-import com.novelrealm.mobile.feature.messages.chrome.DeferredRemoval
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import com.novelrealm.mobile.feature.messages.info.ReportStep
@@ -57,7 +57,7 @@ internal data class ConversationUiState(
     val focusField: Boolean = false,
     val jumpTo: Long? = null,
     val notices: List<ConversationNotice> = emptyList(),
-    val removals: List<DeferredRemoval<MessageRemoval>> = emptyList(),
+    val removals: List<PendingCommit<MessageRemoval>> = emptyList(),
     val reportStep: ReportStep? = null,
     val blocking: Boolean = false,
 ) {
@@ -70,7 +70,7 @@ internal data class ConversationUiState(
 
     /** The messages as the timeline shows them: the removals waiting for their snackbar already applied. */
     val visibleMessages: List<DirectMessageResponse> get() {
-        val pendingRemovals = removals.associate { it.target.messageId to it.target.everyone }
+        val pendingRemovals = removals.associate { it.key.messageId to it.key.everyone }
 
         if (pendingRemovals.isEmpty()) return messages
 

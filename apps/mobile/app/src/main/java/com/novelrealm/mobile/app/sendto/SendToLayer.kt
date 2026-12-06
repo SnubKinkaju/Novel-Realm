@@ -17,6 +17,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
@@ -41,7 +42,7 @@ internal fun rememberSending(): MutableState<SendItem?> =
  * A tab of a profile and a post of the Fil ask for the « Envoyer » sheet as they ask for a route; every other target is
  * a route.
  */
-internal fun NavHostController.openOrSend(target: Any, send: (SendItem) -> Unit) = when (target) {
+internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit) = when (target) {
     is ProfileContentNavigation.SendTo -> send(SendItem.Share(target.card))
     is SendItem -> send(target)
     else -> navigate(target)
@@ -58,5 +59,7 @@ internal fun BoxScope.SendToLayer(item: SendItem?, navController: NavHostControl
     val place = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         .padding(bottom = if (tabs) TabBarHeight else NrSpace.none)
 
-    SendToScreen(item, SendToNavigation(onClose) { navController.navigate(it) }, place)
+    SendToScreen(item, SendToNavigation(onClose) { route ->
+        entry?.let { EntryNavigator(navController, it).navigate(route) }
+    }, place)
 }

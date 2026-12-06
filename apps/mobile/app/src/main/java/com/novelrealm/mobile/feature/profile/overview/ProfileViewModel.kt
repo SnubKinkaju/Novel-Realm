@@ -135,8 +135,7 @@ class ProfileViewModel(
                 }
                 is ApiResult.Success -> {
                     state.update { it.afterCommand(id, command, result.data, undoing) }
-
-                    if (command != MemberCommand.Block) refresh()
+                    refresh()
                 }
             }
         }

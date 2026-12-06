@@ -43,4 +43,11 @@ class DownloadIndex(private val scan: () -> Map<Long, Set<Long>>) {
     }
 
     fun cleared() = state.update { emptyMap() }
+
+    /** The folders changed, those of another account: the next [load] reads them. */
+    @Synchronized
+    fun reset() {
+        loaded = false
+        state.value = emptyMap()
+    }
 }

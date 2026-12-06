@@ -50,7 +50,7 @@ internal class ConversationViewModel(
         ConversationAddress(saved["conversationId"] ?: 0, memberId))
     private val signals = ConversationSignals(updates, conversations, viewModelScope)
     private val outbox = ConversationOutbox(updates, messages, saved)
-    private val commands = ConversationCommands(updates, messages, directory)
+    private val commands = ConversationCommands(updates, messages, directory, viewModelScope)
     private var stream: Job? = null
     private var peerLoaded = 0L
 
@@ -143,7 +143,7 @@ internal class ConversationViewModel(
     private fun stop() {
         stream?.cancel()
         signals.pause()
-        viewModelScope.launch { commands.commitAll() }
+        commands.commitAll()
     }
 
     private suspend fun refresh() {

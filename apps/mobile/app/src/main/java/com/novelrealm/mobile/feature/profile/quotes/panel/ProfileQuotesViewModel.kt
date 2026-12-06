@@ -222,7 +222,7 @@ private fun QuoteEdits.perform(action: ProfileQuotesAction, selected: List<Quote
     when (action) {
         ProfileQuotesAction.Withdraw -> withdraw(selected)
         ProfileQuotesAction.Delete -> remove(selected)
-        is ProfileQuotesAction.Resolve -> resolve(action.key, action.undo)
+        is ProfileQuotesAction.Resolve -> resolve(action.noticeId, action.undo)
         is ProfileQuotesAction.PinnedChanged -> pinned(action.postId)
         else -> Unit
     }

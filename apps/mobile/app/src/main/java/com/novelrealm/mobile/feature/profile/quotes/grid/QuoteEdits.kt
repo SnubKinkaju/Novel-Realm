@@ -4,21 +4,20 @@ import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
 import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesUiState
-import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteRemoval
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteSegment
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 import com.novelrealm.mobile.feature.profile.quotes.panel.pinning
 import com.novelrealm.mobile.feature.profile.quotes.panel.unpinned
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val WITHDRAWN = "Citation retirée du profil"
 private const val PIN_FAILED = "Impossible d’épingler la citation."
+private const val REMOVED = "Citation supprimée"
 
 /**
  * The state of the grid, which [change] edits, and its two lists: the edits change them in place, not load them
@@ -36,7 +35,8 @@ internal class QuoteGrid(
 
 /**
  * What the owner changes from the grid: the pin, the publications, the deletions. Each shows at once, the pinned card
- * moving first or back in its place and the counts of the profile following, so that nothing loads again.
+ * moving first or back in its place and the counts of the profile following, so that nothing loads again. A deletion
+ * waits for its « Annuler », and is sent when [scope] ends if it still waits.
  */
 internal class QuoteEdits(
     private val scope: CoroutineScope,
@@ -46,6 +46,7 @@ internal class QuoteEdits(
 ) {
     private val state = grid.state
     private var pinnedPost: Long? = null
+    private val removals = DeferredCommits<QuoteTile>(scope) { pending -> grid.change { it.copy(removals = pending) } }
 
     /** Follows the pin the profile reports, which may come from the Fil or from the page of the pinned quote. */
     fun pinned(postId: Long?) {
@@ -118,25 +119,21 @@ internal class QuoteEdits(
     }
 
     fun remove(tiles: List<QuoteTile>) {
-        grid.change { state ->
-            state.copy(selection = emptySet(), removals = state.removals + tiles.map(::QuoteRemoval))
-        }
+        grid.change { it.copy(selection = emptySet()) }
+        tiles.forEach { tile -> removals.stage(tile, REMOVED) { delete(tile) } }
     }
 
     /** The undo of a deletion ran out, or was used. */
-    fun resolve(key: String, undo: Boolean) {
-        val removal = state.value.removals.firstOrNull { it.tile.key == key } ?: return
-        val quote = removal.tile.quoteId
+    fun resolve(noticeId: String, undo: Boolean) {
+        removals.resolve(noticeId, undo)
+    }
 
-        grid.change { it.copy(removals = it.removals - removal) }
+    private suspend fun delete(tile: QuoteTile) {
+        val quote = tile.quoteId ?: return
 
-        if (undo || quote == null) return
-
-        scope.launch {
-            when (val result = withContext(NonCancellable) { quotes.delete(quote) }) {
-                is ApiResult.Success -> deleted(quote, removal.tile.postId != null)
-                is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
-            }
+        when (val result = quotes.delete(quote)) {
+            is ApiResult.Success -> deleted(quote, tile.postId != null)
+            is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
         }
     }
 

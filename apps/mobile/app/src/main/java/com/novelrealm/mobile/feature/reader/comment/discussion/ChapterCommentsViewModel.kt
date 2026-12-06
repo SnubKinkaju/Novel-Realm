@@ -15,9 +15,10 @@ import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
-import com.novelrealm.mobile.core.ui.discussion.CommentRemovals
+import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
 import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.composer.ChapterCommentComposer
 import com.novelrealm.mobile.feature.reader.comment.paging.ChapterCommentPages
@@ -43,7 +44,9 @@ class ChapterCommentsViewModel internal constructor(
     private val mutableUiState = MutableStateFlow(ChapterCommentsUiState())
     val uiState: StateFlow<ChapterCommentsUiState> = mutableUiState.asStateFlow()
 
-    private val removals = CommentRemovals(viewModelScope) { ids -> mutableUiState.update { it.copy(removing = ids) } }
+    private val removals = DeferredCommits<Long>(viewModelScope) { pending ->
+        mutableUiState.update { it.copy(removals = pending) }
+    }
 
     private val mentions = MentionAutocomplete(
         suggestions = composerStore::mentionSuggestions,
@@ -88,10 +91,10 @@ class ChapterCommentsViewModel internal constructor(
             ChapterCommentsAction.Retry -> pages.load()
             ChapterCommentsAction.LoadMore -> pages.loadMore(uiState.value)
             ChapterCommentsAction.Send -> send()
-            is ChapterCommentsAction.FinishRemoval -> removals.finish(action.id, action.undo)
+            is ChapterCommentsAction.FinishRemoval -> removals.resolve(action.noticeId, action.undo)
             ChapterCommentsAction.ShowArrivals, ChapterCommentsAction.HighlightShown ->
                 mutableUiState.update { it.withHighlight(shown = action == ChapterCommentsAction.HighlightShown) }
-            is ChapterCommentsAction.Delete -> removals.stage(action.comment.id) {
+            is ChapterCommentsAction.Delete -> removals.stage(action.comment.id, COMMENT_REMOVED) {
                 val result = commentRepository.delete(action.comment.id)
                 mutableUiState.update { it.afterDeletion(action, result) }
             }

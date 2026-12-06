@@ -14,7 +14,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
-import com.novelrealm.mobile.core.ui.noticequeue.RemovalNotice
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -45,9 +44,9 @@ fun ProfileCommentsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
 
     Box(modifier.fillMaxSize()) {
         ProfileCommentsTab(state.copy(onlyYou = args.onlyYou), onAction, args.contentPadding, list)
-        NrSnackbarHost(removalNotices(state.removals.map { RemovalNotice(it.rowKey, "Commentaire supprimé") },
-            state.message, { viewModel.onAction(ProfileCommentsAction.MessageShown) }) { key, undo ->
-            viewModel.onAction(ProfileCommentsAction.Resolve(key, undo))
+        NrSnackbarHost(removalNotices(state.removals,
+            state.message, { viewModel.onAction(ProfileCommentsAction.MessageShown) }) { id, undo ->
+            viewModel.onAction(ProfileCommentsAction.Resolve(id, undo))
         }, Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(bottom = args.contentPadding.calculateBottomPadding()))
     }

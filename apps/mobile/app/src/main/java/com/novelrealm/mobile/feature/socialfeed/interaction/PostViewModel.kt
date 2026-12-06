@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.ReportReason
-import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.socialfeed.timeline.feedMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,20 +23,36 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * A post and its replies. A heart answers at once and rolls back with a notice if the server refuses it. A deletion
- * waits for its « Annuler » to expire; if the screen goes first, the repository sends it, in the application's scope.
+ * A post and its replies. A heart answers at once and rolls back with a notice if the server refuses it. The deletion
+ * of the post or of a reply waits for its « Annuler » to expire, and is sent when the page goes first.
  */
 class PostViewModel(private val posts: SocialPublicationRepository, private val members: MemberRepository,
     private val relationships: RelationshipRepository, private val users: UserRepository? = null) : ViewModel() {
     private val state = MutableStateFlow(PostUiState())
     val uiState: StateFlow<PostUiState> = state.asStateFlow()
-    private var withdrawing: SocialPostResponse? = null
+    private val removals by lazy {
+        DeferredCommits<Long>(viewModelScope) { pending -> state.update { it.copy(deleting = pending) } }
+    }
+
+    private val replyRemovals by lazy {
+        DeferredCommits<IndexedValue<SocialReplyResponse>>(viewModelScope) { pending ->
+            state.update { it.copy(removingReplies = pending) }
+        }
+    }
+
     private var reacting = false
 
     fun onAction(action: PostAction) {
         when (action) {
-            is PostAction.Withdrawing -> withdrawing = action.post
+            is PostAction.Withdraw -> removals.stage(action.post.id, "Publication supprimée") {
+                val delete = PostAction.Moderate(action.post, PostModeration.Delete)
+
+                delete.applyResult(moderate(delete, retry = false)) { copy(removed = PostModeration.Delete) }
+            }
+            is PostAction.ResolveWithdrawal -> removals.resolve(action.noticeId, action.undo)
             is PostAction.React -> react(action)
+            is PostAction.RemoveReply -> removeReply(action.reply)
+            is PostAction.ReplyRemoval -> resolveReplyRemoval(action)
             PostAction.ClearError -> state.update { it.copy(error = null, failed = null) }
             PostAction.ClearNotice -> state.update { it.copy(notice = null) }
             else -> {
@@ -78,6 +95,8 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
             is PostAction.Unmute -> action.applyResult(setMuted(action.author, false, retry)) {
                 copy(removed = null)
             }
+            is PostAction.ReportReply -> action.applyResult(
+                posts.reportPost(action.postId, action.reason, action.reply.id)) { reported(action.reply) }
             is PostAction.Publish -> action.applyResult(posts.publishPost(action.key, action.request)) {
                 copy(published = it.id)
             }
@@ -118,8 +137,6 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
     private suspend fun moderate(action: PostAction.Moderate, retry: Boolean): ApiResult<*> {
         val author = action.post.author.id
 
-        if (action.command == PostModeration.Delete) withdrawing = null
-
         return when (action.command) {
             PostModeration.Mute -> setMuted(author, true, retry)
             PostModeration.Block -> relationships.change(author, MemberCommand.Block)
@@ -159,17 +176,37 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         }
     }
 
+    /** The reply leaves at once; the server removes it once its « Annuler » ends, or it comes back with the failure. */
+    private fun removeReply(reply: SocialReplyResponse) {
+        val index = state.value.replies.indexOfFirst { it.id == reply.id }
+        val postId = state.value.post?.id
+
+        if (index < 0 || postId == null) return
+
+        val removed = IndexedValue(index, reply)
+        replyRemovals.stage(removed, "Réponse supprimée") {
+            val result = posts.removeReply(postId, reply.id)
+
+            if (result is ApiResult.Error) state.update { it.restoring(removed).copy(notice = result.feedMessage()) }
+        }
+
+        state.update { it.removing(reply) }
+    }
+
+    /** « Annuler » puts the reply back where it was. */
+    private fun resolveReplyRemoval(action: PostAction.ReplyRemoval) {
+        val removed = state.value.removingReplies.firstOrNull { it.notice.id == action.noticeId }?.key
+
+        if (replyRemovals.resolve(action.noticeId, action.undo) && action.undo && removed != null) {
+            state.update { it.restoring(removed) }
+        }
+    }
+
     private fun <T> PostAction.applyResult(result: ApiResult<T>, change: PostUiState.(T) -> PostUiState) {
         when (result) {
             is ApiResult.Success -> state.update { it.change(result.data) }
             is ApiResult.Error -> state.update { it.copy(error = result.feedMessage(), failed = this) }
         }
-    }
-
-    override fun onCleared() {
-        val post = withdrawing ?: return
-
-        posts.finishLater { withdrawPost(post.id) }
     }
 
     companion object {

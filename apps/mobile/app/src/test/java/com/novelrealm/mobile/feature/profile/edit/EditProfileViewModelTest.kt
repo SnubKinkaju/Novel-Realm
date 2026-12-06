@@ -64,8 +64,8 @@ class EditProfileViewModelTest {
         return EditProfileViewModel(userRepository(profileApi = profileApi), preferencesStore)
     }
 
-    private fun TestScope.loadedViewModel(): EditProfileViewModel =
-        createViewModel().apply { onAction(EditProfileAction.Refresh) }
+    /** The account loads as the ViewModel starts. */
+    private fun TestScope.loadedViewModel(): EditProfileViewModel = createViewModel()
 
     @Test
     fun refreshSeedsTheDraftWithTheAccountAndAppliesItsPreferences() = runTest {

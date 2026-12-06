@@ -145,4 +145,30 @@ class ProfilePagerTest {
         reply.complete(ApiResult.Success(ProfileSlice(emptyList(), null)))
         testScheduler.runCurrent()
     }
+
+    @Test
+    fun aReturnReadsAgainThePagesShownAndKeepsThem() = runTest {
+        val cursors = mutableListOf<String?>()
+        val pager = ProfilePager(this, Entry::id) { cursor ->
+            cursors += cursor
+
+            val page = cursor?.toLong() ?: 0L
+            ApiResult.Success(ProfileSlice((1L..20L).map { Entry(page * 100 + it) }, "${page + 1}".takeIf { page < 2 }))
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+        pager.load(first = false)
+        testScheduler.runCurrent()
+        pager.load(first = false)
+        testScheduler.runCurrent()
+        cursors.clear()
+        pager.refresh()
+        testScheduler.runCurrent()
+
+        assertEquals(60, pager.page.value.items.size)
+        assertEquals(listOf(null, "1", "2"), cursors)
+        assertNull(pager.page.value.cursor)
+        assertFalse(pager.page.value.refreshing)
+    }
 }

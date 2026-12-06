@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.review.list.ReviewList
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,10 +44,7 @@ import com.novelrealm.mobile.feature.review.list.ReviewList
 fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
     viewModel: ReviewsViewModel = reviewsViewModel(navigation)) {
     val page by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleStartEffect(viewModel) {
-        viewModel.onAction(ReviewsAction.Visible)
-        onStopOrDispose {}
-    }
+    ReloadEffect(returnsOnly = true) { viewModel.onAction(ReviewsAction.Returned) }
 
     val editorRoute = navigation.route?.edit ?: page.editorRoute
     var editing by rememberSaveable { mutableStateOf(editorRoute) }

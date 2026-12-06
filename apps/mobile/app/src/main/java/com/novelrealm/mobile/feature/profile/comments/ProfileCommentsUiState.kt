@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.profile.comments
 
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 
 /** One comment of the list; [context] is false when the comment above is in the same chapter, which it then omits. */
@@ -11,17 +13,21 @@ data class ProfileCommentsUiState(
     val owner: Boolean = false,
     val onlyYou: Boolean = false,
     val page: ProfilePage<MemberCommentResponse> = ProfilePage(),
-    val removals: List<MemberCommentResponse> = emptyList(),
+    val removals: List<PendingCommit<MemberCommentResponse>> = emptyList(),
     val message: String? = null,
 ) {
-    val rows: List<CommentRow> get() = commentRows(page.items.filterNot { it in removals })
+    val rows: List<CommentRow> get() {
+        val removed = removals.keys()
+
+        return commentRows(page.items.filterNot { it in removed })
+    }
 }
 
 sealed interface ProfileCommentsAction {
     data class Load(val first: Boolean) : ProfileCommentsAction
     data class Reveal(val comment: MemberCommentResponse) : ProfileCommentsAction
     data class Delete(val comment: MemberCommentResponse) : ProfileCommentsAction
-    data class Resolve(val key: String, val undo: Boolean) : ProfileCommentsAction
+    data class Resolve(val noticeId: String, val undo: Boolean) : ProfileCommentsAction
     data object MessageShown : ProfileCommentsAction
     data class Open(val comment: MemberCommentResponse) : ProfileCommentsAction
     data class OpenNovel(val novelId: Long) : ProfileCommentsAction

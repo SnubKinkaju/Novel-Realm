@@ -3,9 +3,9 @@ package com.novelrealm.mobile.feature.library.shelves
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.library.manage.AddDestination
 import com.novelrealm.mobile.feature.library.manage.ShelfManager
 import com.novelrealm.mobile.feature.library.options.LibrarySettingsSheet
@@ -20,12 +20,10 @@ fun LibraryTaskScreen(
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleStartEffect(viewModel) {
+    ReloadEffect {
         if (state.summary == null || route.task == LibraryTask.File || route.task == LibraryTask.Manage) {
             viewModel.onAction(LibraryAction.Refresh)
         }
-
-        onStopOrDispose {}
     }
 
     when (route.task) {

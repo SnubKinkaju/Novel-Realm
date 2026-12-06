@@ -14,11 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
-import com.novelrealm.mobile.core.ui.discussion.RemovalNotice
+import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.composer.PassageComposerSection
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
@@ -67,7 +68,7 @@ private fun PassageSocialUiState.backAction(): PassageSocialAction = when {
 @Composable
 private fun ThreadFooter(uiState: PassageSocialUiState, onAction: (PassageSocialAction) -> Unit, accessories: Dp) {
     Column {
-        if (uiState.removing.isNotEmpty()) RemovalNotice(uiState.removing, { id, undo ->
+        if (uiState.removals.isNotEmpty()) NrSnackbarHost(removalNotices(uiState.removals, null, {}) { id, undo ->
             onAction(PassageSocialAction.FinishRemoval(id, undo))
         })
 

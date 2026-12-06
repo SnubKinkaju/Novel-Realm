@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.readersearch.SuggestionDeck
 import com.novelrealm.mobile.core.data.readersearch.SuggestionSource
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,6 +57,10 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     private val tab = MemberListTab.valueOf(handle[MemberListPage.TAB] ?: MemberListTab.Followers.name)
     private val owner: Boolean = handle[MemberListPage.OWNER] ?: false
     private val state = MutableStateFlow(MemberListUiState(ownerPseudo = session.pseudo.value))
+    private val removals = DeferredCommits<ListRemoval>(viewModelScope) { pending ->
+        state.update { it.copy(removals = pending) }
+    }
+
     private val deck = if (owner && tab == MemberListTab.Following) {
         SuggestionDeck(SuggestionSource(SUGGESTIONS), relationships, viewModelScope)
     } else {
@@ -88,18 +93,33 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             MemberListAction.RefreshSummary -> summary()
             is MemberListAction.Filter -> filter(action.query)
             is MemberListAction.Follow -> follow(action.memberId)
-            is MemberListAction.Answer -> answer(action.memberId, action.accept)
-            is MemberListAction.RemoveFollower -> state.update {
-                it.deferring(action.memberId, MemberCommand.RemoveFollower, null)
-            }
+            is MemberListAction.Answer -> if (action.accept) accept(action.memberId)
+                else defer(action.memberId, MemberCommand.Refuse, "Demande refusée")
+            is MemberListAction.RemoveFollower -> defer(action.memberId, MemberCommand.RemoveFollower, null)
             is MemberListAction.Mute -> mute(action.memberId)
             is MemberListAction.NoticeHandled -> resolve(action)
             else -> deck?.handle(action)
         }
     }
 
-    private fun answer(id: Long, accept: Boolean) {
-        if (accept) accept(id) else state.update { it.deferring(id, MemberCommand.Refuse, "Demande refusée") }
+    /** Takes the row away at once; [command] reaches the server once its notice ends, or once the page is gone. */
+    private fun defer(id: Long, command: MemberCommand, message: String?) {
+        val row = state.value.page.rows.firstOrNull { it.id == id } ?: return
+
+        removals.stage(ListRemoval(id, command), message ?: "${row.pseudo} retiré de vos abonnés") {
+            when (val result = relationships.change(id, command)) {
+                is ApiResult.Success -> state.update { current ->
+                    val left = current.withRows(current.page.rows.filterNot { it.id == id })
+
+                    if (command == MemberCommand.Refuse) left.answered() else left
+                }
+                is ApiResult.Error -> state.update {
+                    it.copy(notices = it.notices + ListNotice(result.memberMessage()))
+                }
+            }
+
+            summary()
+        }
     }
 
     private fun filter(query: String) {
@@ -163,7 +183,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         if (index < 0) return
         run(id, MemberCommand.Mute) {
             state.update { current ->
-                val undo = ListUndo.Muted(rows[index], index)
+                val undo = MutedRow(rows[index], index)
                 val notice = ListNotice("Lecteur en sourdine", undo)
                 current.withRows(current.page.rows - rows[index]).copy(notices = current.notices + notice)
             }
@@ -188,34 +208,20 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
     }
 
     private fun resolve(action: MemberListAction.NoticeHandled) {
+        if (removals.resolve(action.id, action.undo)) return
+
         val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
         state.update { it.copy(notices = it.notices - notice) }
 
-        val undo = notice.undo
-
-        when {
-            undo is ListUndo.Deferred && action.undo -> state.update { it.restored(undo) }
-            undo is ListUndo.Deferred -> {
-                if (undo.command == MemberCommand.Refuse) state.update { it.answered() }
-
-                val sent = relationships.changeDetached(undo.row.id, undo.command)
-                viewModelScope.launch {
-                    sent.join()
-                    summary()
-                }
-            }
-            undo is ListUndo.Muted && action.undo -> viewModelScope.launch {
-                if (relationships.change(undo.row.id, MemberCommand.Unmute) is ApiResult.Success) {
-                    state.update { it.restored(undo) }
-                }
-            }
-        }
+        notice.undo?.takeIf { action.undo }?.let(::unmute)
     }
 
-    /** A removal still waiting for its notice to end is sent anyway: leaving the page does not undo it. */
-    override fun onCleared() {
-        state.value.notices.mapNotNull { it.undo as? ListUndo.Deferred }.forEach { pending ->
-            relationships.changeDetached(pending.row.id, pending.command)
+    /** « Annuler » on a muted row: the server unmutes it, then the row comes back in its place. */
+    private fun unmute(undo: MutedRow) {
+        viewModelScope.launch {
+            if (relationships.change(undo.row.id, MemberCommand.Unmute) is ApiResult.Success) {
+                state.update { it.restored(undo) }
+            }
         }
     }
 

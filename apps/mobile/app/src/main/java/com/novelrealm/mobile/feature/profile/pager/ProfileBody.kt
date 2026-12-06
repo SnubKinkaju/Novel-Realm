@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberProfileResponse
@@ -108,7 +109,8 @@ internal fun ProfileBody(spec: ProfileBodySpec, chrome: ProfileChrome, padding: 
     }
 
     if (pages.isEmpty()) {
-        ClosedProfile(profile, header, Modifier.profilePadding(padding))
+        ClosedProfile(profile, header, { spec.onAction(ProfileAction.Change(MemberCommand.Unblock)) },
+            Modifier.profilePadding(padding))
 
         return
     }
@@ -136,12 +138,12 @@ private data class ProfilePageRequests(val scrollToTop: Flow<Unit>, val reloads:
     val report: (Boolean) -> Unit)
 
 @Composable
-private fun ClosedProfile(profile: MemberProfileResponse, header: @Composable () -> Unit,
+private fun ClosedProfile(profile: MemberProfileResponse, header: @Composable () -> Unit, onUnblock: () -> Unit,
     modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         header()
 
-        if (profile.audience == MemberAudience.LIMITED) PrivateProfileNotice(profile)
+        if (profile.audience == MemberAudience.LIMITED || profile.blocked) PrivateProfileNotice(profile, onUnblock)
     }
 }
 

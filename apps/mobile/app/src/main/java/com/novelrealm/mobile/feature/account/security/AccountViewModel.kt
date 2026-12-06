@@ -26,6 +26,8 @@ private const val GOOGLE_PASSWORD_MESSAGE =
     "Ce compte utilise la connexion Google : le mot de passe se gère chez Google."
 private const val SHORT_PASSWORD_MESSAGE =
     "Le nouveau mot de passe doit faire au moins $PASSWORD_MIN_LENGTH caractères."
+private const val TOO_MANY_ATTEMPTS_MESSAGE = "Trop de tentatives. Réessayez dans quelques minutes."
+private const val HTTP_TOO_MANY_REQUESTS = 429
 
 class AccountViewModel(
     private val userRepository: UserRepository,
@@ -85,9 +87,11 @@ class AccountViewModel(
 
         mutableUiState.update { it.copy(isDeleting = true, deleteError = null) }
         viewModelScope.launch {
+            val account = sessionStore.account.value
+
             when (val result = userRepository.deleteAccount()) {
                 is ApiResult.Success -> {
-                    sessionStore.onLoggedOut()
+                    sessionStore.onAccountDeleted(account)
                     mutableUiState.update { it.copy(isDeleting = false, accountDeleted = true) }
                 }
                 is ApiResult.Error -> mutableUiState.update {
@@ -109,6 +113,7 @@ private fun passwordMessage(error: ApiResult.Error): String = when (error.code) 
     HTTP_FORBIDDEN -> WRONG_PASSWORD_MESSAGE
     HTTP_CONFLICT -> error.message.ifBlank { GOOGLE_PASSWORD_MESSAGE }
     HTTP_BAD_REQUEST -> error.message.ifBlank { SHORT_PASSWORD_MESSAGE }
+    HTTP_TOO_MANY_REQUESTS -> error.message.ifBlank { TOO_MANY_ATTEMPTS_MESSAGE }
     else -> error.accountMessage()
 }
 

@@ -54,9 +54,6 @@ class NovelDetailViewModel(
 
     private val session = activityRepository.session()
 
-    /** The first start of the screen follows the opening, whose load asks for the progress itself. */
-    private var started = false
-
     init {
         val seeded = seeded()
 
@@ -152,10 +149,7 @@ class NovelDetailViewModel(
         val swipes = ChapterSwipeMode.stored(gestureStore.read())
         edit { it.copy(swipes = swipes) }
 
-        val opening = !started
-        started = true
-
-        if (!opening && !mutableUiState.value.isLoading) viewModelScope.launch { refreshProgress(withView = false) }
+        if (!mutableUiState.value.isLoading) viewModelScope.launch { refreshProgress(withView = false) }
     }
 
     private suspend fun refreshActivity() {

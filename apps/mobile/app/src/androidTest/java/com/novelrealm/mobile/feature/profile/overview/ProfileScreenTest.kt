@@ -46,7 +46,7 @@ class ProfileScreenTest {
             muted = false, privateProfile = true, reported = false, sections = emptyList(), sharedShelves = emptyList(),
             showcase = emptyList(), tabs = listOf(ProfileTabKind.QUOTES, ProfileTabKind.ACTIVITY),
             ownerOnlyTabs = emptyList(), accent = null, pinnedPostId = null, memberSince = null, postCount = 3,
-            followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0)
+            followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0, blocked = false)
         val profile = mutableStateOf(owner)
         var command: ProfileAction? = null
         compose.setContent {

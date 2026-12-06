@@ -16,7 +16,7 @@ class ProfileTabTest {
                 relation = MemberRelationStatus.SELF), muted = false, privateProfile = false, reported = false,
             sections = emptyList(), sharedShelves = emptyList(), showcase = emptyList(), tabs = tabs,
             ownerOnlyTabs = ownerOnly, accent = null, pinnedPostId = null, memberSince = null, postCount = 0,
-            followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0)
+            followsYou = false, knownFollowers = emptyList(), knownFollowerCount = 0, blocked = false)
 
     @Test
     fun thePagesFollowTheServersTabsAndMarkThoseOnlyTheOwnerSees() {

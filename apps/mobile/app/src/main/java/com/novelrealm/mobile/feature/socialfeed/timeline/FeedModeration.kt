@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,8 +25,8 @@ internal data class FeedServices(
 
 /**
  * The menu of a post in the Fil, with no dialog but « Bloquer ». A removal shows at once and offers « Annuler » for six
- * seconds: a deletion reaches the server only once that time is over, a hidden post or a silenced member comes back
- * with a second call.
+ * seconds: a deletion reaches the server only once that time is over, or once the tab goes; a hidden post or a
+ * silenced member comes back with a second call.
  */
 internal class FeedModeration(
     private val scope: CoroutineScope,
@@ -33,14 +34,15 @@ internal class FeedModeration(
     private val state: StateFlow<FeedUiState>,
     private val change: ((FeedUiState) -> FeedUiState) -> Unit,
 ) {
-    /** What « Annuler » does on a notice, and what its end without it commits. */
-    class Undo(val restore: suspend () -> Unit, val commit: suspend () -> Unit = {})
+    /** What « Annuler » does on a notice, once the hide or the silence it takes back was sent. */
+    class Undo(val restore: suspend () -> Unit)
 
     private val undos = mutableMapOf<String, Undo>()
+    private val deletions = DeferredCommits<Long>(scope) { pending -> change { it.copy(deleting = pending) } }
     private var notices = 0
 
     /** « Impossible d'actualiser le fil » with « Réessayer », which runs [retry]. */
-    fun offerRetry(retry: () -> Unit) = say("Impossible d’actualiser le fil", Undo({ retry() }), "Réessayer")
+    fun offerRetry(retry: () -> Unit) = say("Impossible d’actualiser le fil", Undo { retry() }, "Réessayer")
 
     fun onAction(action: FeedAction) {
         when (action) {
@@ -58,24 +60,23 @@ internal class FeedModeration(
     }
 
     private fun delete(post: SocialPostResponse) {
-        change { it.withRemoved(post.id, true) }
-        say("Publication supprimée", Undo({ change { it.withRemoved(post.id, false) } }) {
+        deletions.stage(post.id, "Publication supprimée") {
             when (services.publications.withdrawPost(post.id)) {
-                is ApiResult.Success -> services.outbox.acknowledge()
-                is ApiResult.Error -> {
-                    change { it.withRemoved(post.id, false) }
-                    say("Suppression impossible.")
+                is ApiResult.Success -> {
+                    change { it.withRemoved(post.id, true) }
+                    services.outbox.acknowledge()
                 }
+                is ApiResult.Error -> say("Suppression impossible.")
             }
-        })
+        }
     }
 
     private fun hide(post: SocialPostResponse) = act({ services.publications.hidePost(post.id, true) }) {
         change { it.withRemoved(post.id, true) }
-        say("Publication masquée", Undo({
+        say("Publication masquée", Undo {
             change { it.withRemoved(post.id, false) }
             services.publications.hidePost(post.id, false)
-        }))
+        })
     }
 
     private fun mute(post: SocialPostResponse) {
@@ -83,10 +84,10 @@ internal class FeedModeration(
 
         act({ services.relationships.change(author.id, MemberCommand.Mute) }) {
             change { it.withSilenced(author.id, true) }
-            say("${author.pseudo} est en sourdine", Undo({
+            say("${author.pseudo} est en sourdine", Undo {
                 change { it.withSilenced(author.id, false) }
                 services.relationships.change(author.id, MemberCommand.Unmute)
-            }))
+            })
         }
     }
 
@@ -121,11 +122,13 @@ internal class FeedModeration(
     }
 
     private fun noticed(id: String, result: NrNoticeResult) {
+        if (deletions.resolve(id, result == NrNoticeResult.Performed)) return
+
         change { current -> current.copy(notices = current.notices.filterNot { it.id == id }) }
 
         val undo = undos.remove(id) ?: return
 
-        scope.launch { if (result == NrNoticeResult.Performed) undo.restore() else undo.commit() }
+        if (result == NrNoticeResult.Performed) scope.launch { undo.restore() }
     }
 
     /** A notice, with [label] running [undo] when there is one; without, a failure the member can do nothing about. */
@@ -136,14 +139,6 @@ internal class FeedModeration(
 
         undo?.let { undos[id] = it }
         change { it.copy(notices = it.notices + NrNotice(id, message, label.takeIf { undo != null })) }
-    }
-
-    /** The tab goes away: the deletions still waiting for their « Annuler » go now, in the scope of the application. */
-    fun flush() {
-        val waiting = undos.values.toList()
-
-        undos.clear()
-        services.publications.finishLater { waiting.forEach { it.commit() } }
     }
 }
 

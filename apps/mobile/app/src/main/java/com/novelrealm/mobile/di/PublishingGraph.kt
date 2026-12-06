@@ -41,7 +41,7 @@ class PublishingGraph internal constructor(
     val publications by lazy {
         SocialPublicationRepository(socialFeed, retrofit.create(PostConversationApi::class.java),
             retrofit.create(SocialPublicationApi::class.java), retrofit.create(MemberSafetyApi::class.java),
-            retrofit.create(PostModerationApi::class.java), scope)
+            retrofit.create(PostModerationApi::class.java))
     }
 
     val repository by lazy {
@@ -57,6 +57,6 @@ class PublishingGraph internal constructor(
 
     val outbox by lazy {
         PostOutboxRepository(scope, PostDraftStore(folder, account, "outbox"),
-            OutboxServers(repository, publications, cards), sessions.isAuthenticated)
+            OutboxServers(repository, publications, cards), sessions.isAuthenticated).also(sessions::register)
     }
 }

@@ -1,13 +1,13 @@
 package com.novelrealm.mobile.feature.novel.detail
 
 import androidx.compose.runtime.Composable
-import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.client.model.NovelDetailResponse
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.novel.download.NovelDownloadPanel
 import com.novelrealm.mobile.feature.novel.download.endsSelection
 import com.novelrealm.mobile.feature.novel.download.resolve
@@ -29,10 +29,7 @@ fun NovelDetailScreen(navigation: NovelDetailNavigation, modifier: Modifier = Mo
     val library by libraryViewModel.uiState.collectAsStateWithLifecycle()
     val select: (ChapterSelectionChange) -> Unit = { viewModel.onAction(NovelDetailAction.ChangeSelection(it)) }
 
-    LifecycleStartEffect(viewModel) {
-        viewModel.onAction(NovelDetailAction.RefreshProgress)
-        onStopOrDispose {}
-    }
+    ReloadEffect(returnsOnly = true) { viewModel.onAction(NovelDetailAction.RefreshProgress) }
 
     NovelDownloadPanel { downloads, onDownload ->
         NovelPage(NovelPageData(page, library, navigation, downloads), { action ->

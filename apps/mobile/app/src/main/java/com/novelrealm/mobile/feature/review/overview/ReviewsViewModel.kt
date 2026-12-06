@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
+import com.novelrealm.client.model.PageResponseReviewResponse
+import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
@@ -40,7 +42,6 @@ class ReviewsViewModel(
         myRating = savedState[DRAFT_RATING] ?: 0))
     val uiState: StateFlow<ReviewsUiState> = mutableUiState.asStateFlow()
     private var nextPage = FIRST_PAGE
-    private var visited = false
     private var request: Job? = null
 
     init {
@@ -51,11 +52,7 @@ class ReviewsViewModel(
         val current = mutableUiState.value
 
         when (action) {
-            ReviewsAction.Retry -> load()
-            ReviewsAction.Visible -> {
-                if (visited) load()
-                visited = true
-            }
+            ReviewsAction.Retry, ReviewsAction.Returned -> load()
             ReviewsAction.LoadMore -> loadMore()
             is ReviewsAction.Rate -> editDraft(action.rating, current.myBody)
             is ReviewsAction.ChangeBody -> editDraft(current.myRating, action.body)
@@ -88,14 +85,14 @@ class ReviewsViewModel(
         request = viewModelScope.launch {
             val summary = async { reviewRepository.getSummary(novelId) }
             val mine = async { reviewRepository.getMyReview(novelId) }
-            val page = reviewRepository.getReviews(novelId, page = FIRST_PAGE)
+            val page = readShown()
             val personal = mine.await()
             val aggregate = summary.await()
             val error = (page as? ApiResult.Error) ?: (
                 personal as? ApiResult.Error)?.takeUnless { it.code == HTTP_NOT_FOUND }
 
             if (page is ApiResult.Success && error == null) {
-                nextPage = FIRST_PAGE + 1
+                nextPage = page.data.page + 1
                 mutableUiState.update { it.loaded(page.data, aggregate.dataOrNull(), personal.dataOrNull()) }
             } else if (error != null) {
                 mutableUiState.update { it.copy(isLoading = false, error = error.presentationMessage(ServerUnavailable),
@@ -176,14 +173,37 @@ class ReviewsViewModel(
         }
 
         val summary = async { reviewRepository.getSummary(novelId) }
-        val page = reviewRepository.getReviews(novelId, page = FIRST_PAGE)
+        val page = readShown()
         val aggregate = summary.await()
 
-        if (page is ApiResult.Success) nextPage = FIRST_PAGE + 1
+        if (page is ApiResult.Success) nextPage = page.data.page + 1
 
         mutableUiState.update { state ->
             val fresh = page.dataOrNull()?.let { state.firstPageReloaded(it) } ?: state
             fresh.copy(summary = aggregate.dataOrNull() ?: state.summary, isSaving = false, saved = true)
+        }
+    }
+
+    /**
+     * Reads again every page the list holds, at least the first, as one page: a return or a write keeps the place of
+     * a reader far down the list.
+     */
+    private suspend fun readShown(): ApiResult<PageResponseReviewResponse> {
+        val reviews = mutableListOf<ReviewResponse>()
+        var index = FIRST_PAGE
+
+        while (true) {
+            val page = when (val result = reviewRepository.getReviews(novelId, page = index)) {
+                is ApiResult.Error -> return result
+                is ApiResult.Success -> result.data
+            }
+
+            reviews += page.content
+            index += 1
+
+            if (index >= nextPage || page.isLastPage) {
+                return ApiResult.Success(page.copy(content = reviews.distinctBy { it.id }))
+            }
         }
     }
 

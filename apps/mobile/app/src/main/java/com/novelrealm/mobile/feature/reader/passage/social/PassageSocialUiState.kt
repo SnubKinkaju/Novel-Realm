@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mention.insertMentionTrigger
 import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 
 private const val MENTION_TRIGGER = "@"
 
@@ -28,7 +29,7 @@ data class PassageSocialUiState(
     val draft: String = "",
     val caret: Int = draft.length,
     val arrivals: Set<Long> = emptySet(),
-    val removing: Set<Long> = emptySet(),
+    val removals: List<PendingCommit<Long>> = emptyList(),
     val spoiler: Boolean = false,
     val editing: Boolean = false,
     val isSending: Boolean = false,
