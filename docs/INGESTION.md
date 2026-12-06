@@ -3,7 +3,7 @@
 Novel Realm fills its catalogue from [chikari.moe](https://chikari.moe), through the public JSON API of that site. The ingestion runs inside the API, as a scheduled job and as admin endpoints: there is no separate worker, no scraper and no extra dependency. This guide describes how it works today and why it is built this way.
 
 > [!NOTE]
-> Novel Realm ships no content of its own. The ingestion mirrors a third-party source that the operator chooses to connect: respect its terms and the rights of authors, as the [README](../README.md#disclaimer) says.
+> Novel Realm ships no content of its own. The ingestion mirrors a third-party source that the operator chooses to connect: respect its terms and the rights of authors, as the [README](../README.md) says.
 
 ## In short
 
