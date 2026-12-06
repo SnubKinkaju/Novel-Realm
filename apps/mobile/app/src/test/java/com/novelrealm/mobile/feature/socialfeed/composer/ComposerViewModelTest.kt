@@ -3,25 +3,32 @@ package com.novelrealm.mobile.feature.socialfeed.composer
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.HistoryApi
+import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.AnchorNovelResponse
 import com.novelrealm.client.model.ComposerContextResponse
+import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.PageResponseHistoryEntryResponse
+import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SuggestedChapter
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.OutboxServers
+import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,6 +48,70 @@ class ComposerViewModelTest {
     private val tides = read(novel = 3, chapter = 9, title = "Les Marées d'Ardent", at = "2026-12-06T10:00:00Z")
     private val found = AnchorNovelResponse("Auteur", 400, 40, null, 7, "Kill the Sun")
     private val queries = mutableListOf<String?>()
+
+    private var offline = false
+    private var gate: CompletableDeferred<Unit>? = null
+
+    /** The words of each post the server received, in the order they arrived. */
+    private val received = mutableListOf<String?>()
+
+    private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
+        override suspend fun publish(idempotencyKey: String, createSocialPostRequest: CreateSocialPostRequest):
+            SocialPostResponse {
+            gate?.await()
+            received += createSocialPostRequest.text
+
+            if (offline) throw IOException("offline")
+
+            return socialPost(received.size.toLong(), text = createSocialPostRequest.text)
+        }
+    }
+
+    private val outbox by lazy {
+        PostOutboxRepository(CoroutineScope(dispatcher.dispatcher), PostDraftStore(folder.root, { "A" }, "outbox"),
+            OutboxServers(ComposerRepository(unusedApi(), unusedApi()),
+                SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())))
+    }
+
+    private val kept by lazy { PostDraftStore(folder.root, { "A" }, "draft") }
+
+    @Test
+    fun aPostPublishedWhileAnotherIsOnItsWayWaitsItsTurnAndBothReachTheServer() {
+        gate = CompletableDeferred()
+
+        val first = model()
+        first.onAction(ComposerAction.Write("Premier"))
+        first.onAction(ComposerAction.Publish)
+
+        val second = model()
+        second.onAction(ComposerAction.Write("Second"))
+        second.onAction(ComposerAction.Publish)
+
+        val closed = second.uiState.value.closed
+        gate?.complete(Unit)
+
+        assertTrue(closed)
+        assertEquals(listOf("Premier", "Second"), received)
+        assertNull(kept.load())
+    }
+
+    @Test
+    fun aTapOnAFailedPostOpensItAndLeavingKeepsItInItsRowBesideTheKeptDraft() {
+        offline = true
+
+        val failed = PostDraft(text = "Échoué")
+        outbox.send(failed)
+        kept.save(PostDraft(text = "Brouillon"))
+
+        val model = model(ComposerRoute(outboxKey = failed.key))
+        val opened = model.uiState.value.draft
+        model.onAction(ComposerAction.Write("Échoué, corrigé"))
+        model.onAction(ComposerAction.Save)
+
+        assertEquals(failed, opened)
+        assertEquals(listOf(failed.copy(text = "Échoué, corrigé")), outbox.posts.value.map { it.draft })
+        assertEquals("Brouillon", kept.load()?.text)
+    }
 
     @Test
     fun opensWithNothingLinkedThoughTheServerSuggestsTheChapterReadLast() {
@@ -121,7 +192,7 @@ class ComposerViewModelTest {
         assertNull(model.uiState.value.audience)
     }
 
-    private fun model(): ComposerViewModel {
+    private fun model(route: ComposerRoute = ComposerRoute()): ComposerViewModel {
         val composer = object : ComposerApi by unusedApi<ComposerApi>() {
             override suspend fun context() = ComposerContextResponse(
                 SuggestedChapter(90, 9, null, 3, "Les Marées d'Ardent"), null, true, null, true)
@@ -147,14 +218,12 @@ class ComposerViewModelTest {
         }
 
         val repository = ComposerRepository(composer, unusedApi())
-        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
-        val outbox = PostOutboxRepository(CoroutineScope(dispatcher.dispatcher),
-            PostDraftStore(folder.root, { null }, "outbox"), OutboxServers(repository, publications))
         val reading = ComposerReadingRepository(QuoteRepository(unusedApi(), unusedApi()), HistoryRepository(history),
             ChapterRepository(chapters))
 
-        return ComposerViewModel(SavedStateHandle(), repository, PostDraftStore(folder.root, { null }, "draft"), outbox,
-            reading)
+        val saved = SavedStateHandle(mapOf(ComposerRoute::outboxKey.name to route.outboxKey))
+
+        return ComposerViewModel(saved, repository, kept, outbox, reading)
     }
 
     private fun read(novel: Long, chapter: Int, title: String, at: String) = HistoryEntryResponse(

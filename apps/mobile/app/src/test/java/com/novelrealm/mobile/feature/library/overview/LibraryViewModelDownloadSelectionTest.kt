@@ -50,6 +50,7 @@ class LibraryViewModelDownloadSelectionTest {
         api.pages = listOf((1L..5L).map {
             LibraryItemResponse("date", emptyList(), "member", followedNovel(it), 0, ReadingStatus.READING, 2)
         })
+
         model.onAction(LibraryAction.Refresh)
     }
 

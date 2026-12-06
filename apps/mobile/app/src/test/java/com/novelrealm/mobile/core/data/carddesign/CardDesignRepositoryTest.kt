@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.quotecard.CardPush
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
 import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +92,27 @@ class CardDesignRepositoryTest {
         sync.backfill()
 
         assertEquals(listOf("design/1", "design/1", "design/2"), sent)
+    }
+
+    @Test
+    fun anAnswerThatDoesNotDecodeMeansTheServerHasTheCard() = runBlocking {
+        answers[1] = ApiResult.Error(null, "older contract", ApiErrorKind.Decode)
+        sync.backfill()
+        sync.backfill()
+
+        assertEquals(listOf("design/1", "design/2"), sent)
+    }
+
+    @Test
+    fun aDesignWhoseAnswerDoesNotDecodeStillSendsItsPhoto() = runBlocking {
+        val onPhoto = VOILE.copy(picture = CardPicture(PictureSource.PHOTO, photo = "photo-1"))
+        answers[1] = ApiResult.Error(null, "older contract", ApiErrorKind.Decode)
+
+        sync.push(1, onPhoto)
+        sync.push(1, onPhoto)
+
+        assertEquals(listOf("design/1", "photo/1"), sent)
+        assertEquals("photo-1", archive.pushed["quote/1"]?.photo)
     }
 
     @Test

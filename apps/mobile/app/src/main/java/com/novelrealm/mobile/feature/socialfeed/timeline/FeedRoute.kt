@@ -15,8 +15,9 @@ data object FeedRoute
 /**
  * Where the Fil leads, and what it borrows from La Forge: [printCard] prints a post's card so many pixels wide; [share]
  * prepares the share sheet of a post's card or images at full size, and [save] puts them in the phone's gallery.
- * [send] opens « Envoyer en message » on a post. In the shell, the bar shows its [bell] and the count of conversations
- * with [unreadMessages]; [scrollToTop] brings the tab shown to its top, from the Fil's entry of the bottom bar.
+ * [send] opens « Envoyer en message » on a post, and [editPost] the composer on a failed post of the outbox. In the
+ * shell, the bar shows its [bell] and the count of conversations with [unreadMessages]; [scrollToTop] brings the tab
+ * shown to its top, from the Fil's entry of the bottom bar.
  */
 data class FeedNavigation(
     val readers: () -> Unit,
@@ -26,6 +27,7 @@ data class FeedNavigation(
     val post: (PostRoute) -> Unit,
     val media: (SocialPostResponse, Int) -> Unit,
     val compose: () -> Unit = {},
+    val editPost: (String) -> Unit = {},
     val printCard: suspend (SocialPostResponse, Int) -> Bitmap? = { _, _ -> null },
     val share: suspend (SocialPostResponse) -> Intent? = { null },
     val save: suspend (SocialPostResponse) -> Boolean = { false },

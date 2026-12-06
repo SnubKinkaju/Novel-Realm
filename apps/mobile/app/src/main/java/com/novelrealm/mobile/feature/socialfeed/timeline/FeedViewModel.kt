@@ -7,8 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.composer.OutboxState
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.FeedTabStore
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
@@ -39,7 +38,8 @@ class FeedViewModel(
     private val hearts = mutableSetOf<Long>()
 
     init {
-        viewModelScope.launch { services.outbox.status.collect { status -> state.update { it.withOutbox(status) } } }
+        viewModelScope.launch { services.outbox.posts.collect { posts -> state.update { it.copy(outbox = posts) } } }
+        viewModelScope.launch { services.outbox.sent.collect { post -> state.update { it.withSent(post) } } }
         viewModelScope.launch {
             services.publications.changes.collect { change -> state.update { it.applied(change) } }
         }
@@ -70,8 +70,8 @@ class FeedViewModel(
             is FeedAction.Reveal -> reveal(action.post)
             is FeedAction.Shown -> tabs?.write(action.scope.name)
             is FeedAction.Say -> moderation.say(action.message)
-            FeedAction.RetryOutbox -> services.outbox.retry()
-            FeedAction.AbandonOutbox -> services.outbox.abandon()
+            is FeedAction.RetryOutbox -> services.outbox.retry(action.key)
+            is FeedAction.AbandonOutbox -> services.outbox.abandon(action.key)
             else -> moderation.onAction(action)
         }
     }
@@ -203,13 +203,9 @@ class FeedViewModel(
 
 private fun scopeNamed(name: String): FeedScope? = FeedScope.entries.firstOrNull { it.name == name }
 
-/** The post the member just sent shows on top, where it was waiting, once the server has it. */
-private fun FeedUiState.withOutbox(outbox: OutboxState): FeedUiState {
-    val sent = (outbox as? OutboxState.Sent)?.post?.takeUnless { it.id in removed }
-    val shown = if (sent == null) posts else (listOf(sent) + posts).distinctBy { it.id }
-
-    return copy(outbox = outbox, posts = shown)
-}
+/** A post the member sent shows on top, where it was waiting, once the server has it. */
+private fun FeedUiState.withSent(post: SocialPostResponse): FeedUiState =
+    if (post.id in removed) this else copy(posts = (listOf(post) + posts).distinctBy { it.id }, sentId = post.id)
 
 private fun FeedUiState.withArrivals(): FeedUiState =
     copy(posts = (pending + posts).distinctBy { row -> row.id }, pending = emptyList())

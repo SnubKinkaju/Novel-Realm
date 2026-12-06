@@ -49,7 +49,7 @@ internal class ConversationViewModel(
     private val history = ConversationHistory(updates, conversations, messages,
         ConversationAddress(saved["conversationId"] ?: 0, memberId))
     private val signals = ConversationSignals(updates, conversations, viewModelScope)
-    private val outbox = ConversationOutbox(updates, messages, saved)
+    private val outbox = ConversationOutbox(updates, messages, saved, viewModelScope)
     private val commands = ConversationCommands(updates, messages, directory, viewModelScope)
     private var stream: Job? = null
     private var peerLoaded = 0L

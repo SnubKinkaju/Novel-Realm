@@ -7,15 +7,25 @@ import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.DirectMessageRequest
+import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
+import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import java.util.UUID
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import okhttp3.Interceptor
@@ -28,9 +38,13 @@ import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
 import retrofit2.Retrofit
 
 private val wireJson = Json { serializersModule = SerializersModule { contextual(UUID::class, MessageUuidSerializer) } }
+
+private const val UNAVAILABLE = 503
+private const val FIRST_RESEND_MILLIS = 5_001L
 
 class ConversationOutboxTest {
     private val chat = DirectConversationResponse(false, 8, null, DirectMemberResponse(null, 2, "Margaux"), false,
@@ -38,8 +52,9 @@ class ConversationOutboxTest {
     private val book = MessageShareResponse(null, null, null, null, 5, "Le Nom du vent", null, null, false, false)
     private var state = ConversationUiState(chat = chat)
     private val server = FailingServer()
-    private val outbox = ConversationOutbox(ConversationUpdates({ state }) { state = it(state) }, repository(),
-        SavedStateHandle())
+    private val updates = ConversationUpdates({ state }) { state = it(state) }
+    private val outbox = ConversationOutbox(updates, repository(), SavedStateHandle(),
+        CoroutineScope(UnconfinedTestDispatcher()))
 
     @Test
     fun aCardWithTextGoesAsTwoMessagesTheCardFirst() = runTest {
@@ -68,8 +83,76 @@ class ConversationOutboxTest {
     }
 
     @Test
+    fun aServerFailingForNowLeavesTheMessageWaitingAndSendsItAgainOnItsOwn() = runTest {
+        val sent = mutableListOf<DirectMessageRequest>()
+        var unavailable = true
+        val api = object : DirectMessageApi by unusedApi<DirectMessageApi>() {
+            override suspend fun send(id: Long, directMessageRequest: DirectMessageRequest): DirectMessageResponse {
+                sent += directMessageRequest
+
+                if (unavailable) throw HttpException(retrofit2.Response.error<Unit>(UNAVAILABLE, "".toResponseBody()))
+
+                throw SerializationException("older contract")
+            }
+        }
+
+        val resending = ConversationOutbox(updates, MessageRepository(api, unusedApi()), SavedStateHandle(),
+            backgroundScope)
+        state = state.copy(draft = MessageDraft("Hello"))
+
+        resending.send()
+
+        val waiting = state.pending.single()
+        unavailable = false
+        advanceTimeBy(FIRST_RESEND_MILLIS)
+        runCurrent()
+
+        assertTrue(waiting.waiting)
+        assertEquals(0, state.notices.size)
+        assertEquals(2, sent.size)
+        assertEquals(sent.first(), sent.last())
+        assertEquals(emptyList<PendingMessage>(), state.pending)
+    }
+
+    @Test
+    fun aResendAndTheNetworkComingBackAtOnceSendEachWaitingMessageOnce() = runTest {
+        val sent = mutableListOf<UUID?>()
+        var gate: CompletableDeferred<Unit>? = null
+        val api = object : DirectMessageApi by unusedApi<DirectMessageApi>() {
+            override suspend fun send(id: Long, directMessageRequest: DirectMessageRequest): DirectMessageResponse {
+                sent += directMessageRequest.clientId
+
+                val open = gate ?: throw IOException("offline")
+                open.await()
+
+                throw SerializationException("older contract")
+            }
+        }
+
+        val twice = ConversationOutbox(updates, MessageRepository(api, unusedApi()), SavedStateHandle(),
+            CoroutineScope(UnconfinedTestDispatcher()))
+        state = state.copy(draft = MessageDraft("Un"))
+        twice.send()
+        state = state.copy(draft = MessageDraft("Deux"))
+        twice.send()
+
+        val waiting = state.pending.map { it.clientId }
+        val open = CompletableDeferred<Unit>()
+        gate = open
+        sent.clear()
+        launch { twice.online() }
+        launch { twice.online() }
+        runCurrent()
+        open.complete(Unit)
+        runCurrent()
+
+        assertEquals(waiting, sent)
+        assertEquals(emptyList<PendingMessage>(), state.pending)
+    }
+
+    @Test
     fun aServerRefusalFailsTheMessageAndAForbiddenOneClosesTheField() = runTest {
-        server.code = 500
+        server.code = 400
         state = state.copy(draft = MessageDraft("Hello"))
 
         outbox.send()

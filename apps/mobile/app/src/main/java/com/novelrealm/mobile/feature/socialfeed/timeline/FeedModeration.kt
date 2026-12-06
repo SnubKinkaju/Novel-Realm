@@ -5,7 +5,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
@@ -62,10 +62,7 @@ internal class FeedModeration(
     private fun delete(post: SocialPostResponse) {
         deletions.stage(post.id, "Publication supprimée") {
             when (services.publications.withdrawPost(post.id)) {
-                is ApiResult.Success -> {
-                    change { it.withRemoved(post.id, true) }
-                    services.outbox.acknowledge()
-                }
+                is ApiResult.Success -> change { it.withRemoved(post.id, true) }
                 is ApiResult.Error -> say("Suppression impossible.")
             }
         }

@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.composer.OutboxState
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
@@ -52,9 +51,10 @@ internal data class FeedRowHooks(val navigation: FeedNavigation, val sharing: Po
     val elsewhere: FeedElsewhere, val menu: (SocialPostResponse) -> Unit, val haptics: NrHaptics)
 
 /**
- * The posts of a tab, newest first, with no divider: the post on its way on top, then the posts, the runs of hidden
- * posts folded into one line, and « Vous êtes à jour » at the end of « Abonnements ». The list starts under the header
- * and ends above « Publier », so that neither ever covers a post's actions.
+ * The posts of a tab, newest first, with no divider: the member's posts on their way or failed on top, in the order
+ * they leave, then the posts, the runs of hidden posts folded into one line, and « Vous êtes à jour » at the end of
+ * « Abonnements ». The list starts under the header and ends above « Publier », so that neither ever covers a post's
+ * actions.
  */
 @Composable
 internal fun FeedList(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
@@ -82,10 +82,10 @@ private fun LazyListScope.filling(key: String, content: @Composable (Modifier) -
 
 private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
     val state = page.state
-    val commands = OutboxCommands({ send(FeedAction.RetryOutbox) }, { send(FeedAction.AbandonOutbox) },
-        hooks.navigation.compose)
+    val commands = OutboxCommands({ send(FeedAction.RetryOutbox(it)) }, { send(FeedAction.AbandonOutbox(it)) },
+        hooks.navigation.editPost)
 
-    if (state.sending) item(key = OUTBOX_KEY) { OutboxRow(state.outbox, commands) }
+    items(state.outbox, key = { "$OUTBOX_KEY-${it.key}" }) { OutboxRow(it, commands) }
 
     val rows = state.rows
     val carousel = page.scope == FeedScope.Community && rows.size > CAROUSEL_AFTER
@@ -163,24 +163,23 @@ private fun feedEvents(post: SocialPostResponse, revealed: Boolean, hooks: FeedR
 }
 
 /**
- * Brings the list to its top once the member's own post is on its way, then sent; a post already seen before the Fil
- * was left does not move the list again on return.
+ * Brings the list to its top once the member's newest post is on its way, then once a post is sent; a post already
+ * seen before the Fil was left does not move the list again on return.
  */
 @Composable
 private fun OutboxTopEffect(state: FeedUiState, list: LazyListState) {
-    val outbox = when (val current = state.outbox) {
-        is OutboxState.Sending -> current.draft.key
-        is OutboxState.Sent -> "post-${current.post.id}"
-        else -> null
-    }
+    val newest = state.outbox.lastOrNull()?.key
+    val sent = state.sentId
+    var seenPost by rememberSaveable { mutableStateOf(newest) }
+    var seenSent by rememberSaveable { mutableStateOf(sent) }
 
-    var seen by rememberSaveable { mutableStateOf(outbox) }
+    LaunchedEffect(newest, sent) {
+        val moved = newest != null && newest != seenPost || sent != null && sent != seenSent
 
-    LaunchedEffect(outbox) {
-        if (outbox != null && outbox != seen) {
-            seen = outbox
-            list.scrollToItem(0)
-        }
+        seenPost = newest
+        seenSent = sent
+
+        if (moved) list.scrollToItem(0)
     }
 }
 

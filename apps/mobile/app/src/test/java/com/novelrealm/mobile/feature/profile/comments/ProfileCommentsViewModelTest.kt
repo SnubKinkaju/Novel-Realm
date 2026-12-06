@@ -9,10 +9,10 @@ import com.novelrealm.client.model.CursorPageResponseMemberCommentResponse
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.OutboxServers
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository

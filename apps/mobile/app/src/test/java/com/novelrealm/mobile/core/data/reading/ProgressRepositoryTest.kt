@@ -19,6 +19,9 @@ import retrofit2.HttpException
 import retrofit2.Response
 
 private const val CHAPTER_ID = 5L
+private const val NOT_FOUND = 404
+private const val TOO_MANY = 429
+private const val UNAVAILABLE = 503
 private val READER = AccountKey("7")
 private val OTHER = AccountKey("8")
 
@@ -32,6 +35,8 @@ class ProgressRepositoryTest {
     private fun unauthorized(): Nothing =
         throw HttpException(Response.error<Unit>(HTTP_UNAUTHORIZED, "".toResponseBody()))
 
+    private fun failWith(code: Int): Nothing = throw HttpException(Response.error<Unit>(code, "".toResponseBody()))
+
     private fun finishedOffline() {
         store.finished(CHAPTER_ID)
         api.onFinish = { sent += it }
@@ -44,6 +49,30 @@ class ProgressRepositoryTest {
         repository.savePosition(CHAPTER_ID, 40)
 
         assertEquals(listOf(PendingProgress(CHAPTER_ID, percent = 40)), store.pending.value)
+    }
+
+    @Test
+    fun aPositionSavedWhileTheServerFailsForNowWaitsToBeSent() = runTest {
+        api.onSavePosition = { _, _ -> failWith(UNAVAILABLE) }
+
+        repository.savePosition(CHAPTER_ID, 40)
+
+        assertEquals(listOf(PendingProgress(CHAPTER_ID, percent = 40)), store.pending.value)
+    }
+
+    @Test
+    fun aQueuedPositionOutlastsALimitOfTheServerAndGoesOnceItIsRefusedForGood() = runTest {
+        store.positioned(CHAPTER_ID, 40)
+        api.onSavePosition = { _, _ -> failWith(TOO_MANY) }
+
+        val limited = repository.sendPending()
+        val kept = store.pending.value
+        api.onSavePosition = { _, _ -> failWith(NOT_FOUND) }
+
+        assertFalse(limited)
+        assertEquals(listOf(PendingProgress(CHAPTER_ID, percent = 40)), kept)
+        assertTrue(repository.sendPending())
+        assertTrue(store.pending.value.isEmpty())
     }
 
     @Test

@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.composer.OutboxState
+import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
@@ -24,8 +24,9 @@ enum class OlderPage { Idle, Loading, Failed }
  * A tab of the Fil: its posts, the arrivals waiting above them, the page after, and what the member did to it on this
  * device: the runs of hidden posts they opened, the posts they revealed, the posts they removed or hid, the members
  * they silenced, the notices that let them undo it, the deletions [deleting] still waiting for their « Annuler », the
- * post they report or whose author they block, and the post on its way. [pulling] while a pull to refresh waits for
- * its page; [older] while the page after loads or once it failed; [remembered] is the tab the Fil last showed.
+ * post they report or whose author they block, the posts on their way or failed, and [sentId], the post the member
+ * sent last. [pulling] while a pull to refresh waits for its page; [older] while the page after loads or once it
+ * failed; [remembered] is the tab the Fil last showed.
  */
 data class FeedUiState(
     val posts: List<SocialPostResponse> = emptyList(),
@@ -41,7 +42,8 @@ data class FeedUiState(
     val deleting: List<PendingCommit<Long>> = emptyList(),
     val reporting: SocialPostResponse? = null,
     val blocking: SocialPostResponse? = null,
-    val outbox: OutboxState = OutboxState.Idle,
+    val outbox: List<OutboxPost> = emptyList(),
+    val sentId: Long? = null,
     val revealed: Map<Long, SocialPostResponse> = emptyMap(),
     val pulling: Boolean = false,
     val older: OlderPage = OlderPage.Idle,
@@ -70,7 +72,7 @@ data class FeedUiState(
 
     val rows: List<FeedRow> get() = feedRows(visible, opened)
 
-    val sending: Boolean get() = outbox is OutboxState.Sending || outbox is OutboxState.Failed
+    val sending: Boolean get() = outbox.isNotEmpty()
 
     /** Read to the end: no page left after the last post. */
     val caughtUp: Boolean get() = loaded && cursor == null && error == null && visible.isNotEmpty()
@@ -186,8 +188,8 @@ sealed interface FeedAction {
     data class AskBlock(val post: SocialPostResponse?) : FeedAction
     data object Block : FeedAction
     data class Noticed(val id: String, val result: NrNoticeResult) : FeedAction
-    data object RetryOutbox : FeedAction
-    data object AbandonOutbox : FeedAction
+    data class RetryOutbox(val key: String) : FeedAction
+    data class AbandonOutbox(val key: String) : FeedAction
     data class React(val post: SocialPostResponse) : FeedAction
     data class Reveal(val post: SocialPostResponse) : FeedAction
     data object Pull : FeedAction

@@ -51,7 +51,7 @@ class TimelineItemsTest {
             (items.first() as TimelineItem.Status).text
         }
 
-        assertEquals(listOf("Envoi…", "En attente du réseau", "Non envoyé · Réessayer"), texts)
+        assertEquals(listOf("Envoi…", "En attente", "Non envoyé · Réessayer"), texts)
     }
 
     @Test

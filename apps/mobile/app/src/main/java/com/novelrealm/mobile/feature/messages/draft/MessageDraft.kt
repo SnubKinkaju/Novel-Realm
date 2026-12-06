@@ -9,6 +9,8 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.ui.mention.findMentionSpans
 import java.time.Instant
 import java.util.UUID
@@ -75,8 +77,11 @@ internal data class PendingMessage(val key: String, val draft: MessageDraft, val
     val failed: Boolean = false, val waiting: Boolean = false) {
     val clientId: UUID get() = UUID.fromString(key)
 
-    /** After a refused send: without an HTTP code the network is missing and the message waits for it. */
-    fun afterError(code: Int?): PendingMessage = if (code == null) copy(waiting = true, failed = false)
+    /**
+     * After a failed send: a failure for now, the network missing or the server failing, leaves the message waiting to
+     * go again on its own; a refusal for good fails it, until « Réessayer ».
+     */
+    fun afterError(error: ApiResult.Error): PendingMessage = if (error.isTransient) copy(waiting = true, failed = false)
         else copy(failed = true, waiting = false)
 
     fun sending(): PendingMessage = copy(failed = false, waiting = false)

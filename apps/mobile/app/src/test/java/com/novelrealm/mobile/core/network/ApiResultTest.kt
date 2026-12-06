@@ -54,6 +54,28 @@ class ApiResultTest {
     }
 
     @Test
+    fun everyWriteFollowsOneRetryPolicy() {
+        val fates = mapOf(
+            ApiResult.Success(Unit) to WriteFate.Delivered,
+            ApiResult.Error(null, "Unexpected JSON token", ApiErrorKind.Decode) to WriteFate.Delivered,
+            ApiResult.Error(null, "timeout") to WriteFate.Later,
+            ApiResult.Error(UNAUTHORIZED, "") to WriteFate.Later,
+            ApiResult.Error(408, "") to WriteFate.Later,
+            ApiResult.Error(429, "") to WriteFate.Later,
+            ApiResult.Error(SERVER_ERROR, "") to WriteFate.Later,
+            ApiResult.Error(503, "") to WriteFate.Later,
+            ApiResult.Error(400, "") to WriteFate.Refused,
+            ApiResult.Error(403, "") to WriteFate.Refused,
+            ApiResult.Error(NOT_FOUND, "") to WriteFate.Refused,
+            ApiResult.Error(409, "") to WriteFate.Refused,
+        )
+
+        assertEquals(fates, fates.mapValues { (result, _) -> result.writeFate })
+        assertTrue(ApiResult.Error(503, "").isTransient)
+        assertFalse(ApiResult.Error(NOT_FOUND, "").isTransient)
+    }
+
+    @Test
     fun onlyAFailureWithoutAnswerIsAConnectionFailure() {
         assertTrue(ApiResult.Error(null, "timeout").isConnectionFailure)
         assertFalse(ApiResult.Error(SERVER_ERROR, SERVER_MESSAGE).isConnectionFailure)

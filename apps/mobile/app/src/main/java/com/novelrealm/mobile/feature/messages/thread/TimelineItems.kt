@@ -38,7 +38,7 @@ import java.util.UUID
 
 internal fun DirectMessageResponse.rowKey(): String = clientId?.toString() ?: "message-$id"
 
-/** Where a message of yours stands: on its way, waiting for the network, refused, or sent and maybe seen. */
+/** Where a message of yours stands: on its way, waiting to go again on its own, refused, or sent and maybe seen. */
 internal enum class SendStatus { Sending, Waiting, Failed, Sent }
 
 /** One line of the timeline, which the reversed list draws newest first. */
@@ -106,7 +106,7 @@ private fun statusLine(input: TimelineInput): TimelineItem.Status? {
     val send = input.sends[newest.rowKey()] ?: SendStatus.Sent
     val text = when (send) {
         SendStatus.Sending -> "Envoi…"
-        SendStatus.Waiting -> "En attente du réseau"
+        SendStatus.Waiting -> "En attente"
         SendStatus.Failed -> "Non envoyé · Réessayer"
         SendStatus.Sent -> if (newest.status == DeliveryStatus.SEEN) "Vu" else "Envoyé"
     }

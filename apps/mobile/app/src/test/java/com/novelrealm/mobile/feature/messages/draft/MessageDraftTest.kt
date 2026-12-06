@@ -5,6 +5,7 @@ import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.messages.preview.messageExcerpt
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -82,12 +83,16 @@ class MessageDraftTest {
     }
 
     @Test
-    fun aMissingNetworkWaitsWhereAServerErrorFails() {
+    fun aMissingNetworkOrAServerFailingForNowWaitsWhereARefusalFails() {
         val entry = PendingMessage.from(MessageDraft("Hi"))
+        val offline = ApiResult.Error(null, "offline")
+        val unavailable = ApiResult.Error(503, "")
+        val refused = ApiResult.Error(400, "")
 
-        assertTrue(entry.afterError(null).waiting)
-        assertFalse(entry.afterError(null).failed)
-        assertTrue(entry.afterError(500).failed)
-        assertFalse(entry.afterError(500).sending().failed)
+        assertTrue(entry.afterError(offline).waiting)
+        assertFalse(entry.afterError(offline).failed)
+        assertTrue(entry.afterError(unavailable).waiting)
+        assertTrue(entry.afterError(refused).failed)
+        assertFalse(entry.afterError(refused).sending().failed)
     }
 }

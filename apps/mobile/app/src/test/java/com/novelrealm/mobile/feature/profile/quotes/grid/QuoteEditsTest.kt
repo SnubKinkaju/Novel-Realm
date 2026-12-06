@@ -1,9 +1,9 @@
 package com.novelrealm.mobile.feature.profile.quotes.grid
 
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.OutboxServers
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository

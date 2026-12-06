@@ -8,10 +8,11 @@ import kotlinx.serialization.json.Json
 
 /**
  * The composer of the Fil, full screen. [quoteId] and [passage], the JSON of a [CardPassage], open it with that card
- * attached, as La Forge's « Publier » does.
+ * attached, as La Forge's « Publier » does; [outboxKey] opens the failed post of the outbox with that key, as a tap on
+ * its row in the Fil does.
  */
 @Serializable
-data class ComposerRoute(val quoteId: Long? = null, val passage: String? = null) {
+data class ComposerRoute(val quoteId: Long? = null, val passage: String? = null, val outboxKey: String? = null) {
     internal val card: Pair<Long, CardPassage>? get() =
         if (quoteId != null && passage != null) quoteId to Json.decodeFromString<CardPassage>(passage) else null
 

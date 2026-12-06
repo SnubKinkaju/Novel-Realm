@@ -1,14 +1,16 @@
 package com.novelrealm.mobile.core.data.notification
 
 import com.novelrealm.mobile.core.data.session.SessionStore
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.WriteFate
+import com.novelrealm.mobile.core.network.writeFate
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
-import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 
-private const val TOO_MANY_REQUESTS = 429
-
+/**
+ * Marks read on the server the notification a push opened, for the account it was opened under: a failure for now, by
+ * [writeFate], is sent again later through [retry]; signed out, the mark waits for the session; under another account,
+ * it is dropped.
+ */
 class OpenedPushRepository(
     private val notifications: NotificationRepository,
     private val session: SessionStore,
@@ -20,15 +22,13 @@ class OpenedPushRepository(
         if (!acknowledge(id, account)) retry(id, account)
     }
 
-    suspend fun acknowledge(id: Long, account: Long?): Boolean {
-        if (!session.isAuthenticated.value || session.userId() != account) return true
-
-        return !notifications.markRead(id).shouldRetry()
+    /**
+     * True once nothing is left to send: the server took the mark or refused it, or another account signed in. A mark
+     * of no known account, a session older than the ids, is not kept through a sign-out.
+     */
+    suspend fun acknowledge(id: Long, account: Long?): Boolean = when {
+        !session.isAuthenticated.value -> account == null
+        session.userId() != account -> true
+        else -> notifications.markRead(id).writeFate != WriteFate.Later
     }
-}
-
-private fun ApiResult<Unit>.shouldRetry(): Boolean {
-    if (this !is ApiResult.Error) return false
-
-    return code == null || code >= HTTP_INTERNAL_ERROR || code == HTTP_CLIENT_TIMEOUT || code == TOO_MANY_REQUESTS
 }

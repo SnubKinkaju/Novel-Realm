@@ -10,13 +10,9 @@ import com.novelrealm.client.model.PinnedPostRequest
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.StatsPeriod
-import com.novelrealm.mobile.core.data.composer.OutboxState
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 
 /**
  * What the tabs of a profile list: the member's publications by kind, their comments and their reading stats; and,
@@ -31,8 +27,7 @@ class ProfileContentRepository(
     private val outbox: PostOutboxRepository,
 ) {
     /** The posts sent from now on; the one sent before the profile opened is already in its lists. */
-    val sentPosts: Flow<SocialPostResponse> get() =
-        outbox.status.drop(1).filterIsInstance<OutboxState.Sent>().map { it.post }
+    val sentPosts: Flow<SocialPostResponse> get() = outbox.sent
 
     suspend fun posts(memberId: Long, kinds: List<SocialPostKind>, cursor: String?) =
         safeApiCall { feed.memberPosts(memberId, cursor, kind = kinds) }

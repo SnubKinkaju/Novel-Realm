@@ -5,9 +5,9 @@ import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.OutboxServers
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost

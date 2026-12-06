@@ -53,6 +53,7 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     post = post,
     media = { publication, index -> GalleryRoute.post(publication, index)?.let(open) },
     compose = { open(ComposerRoute()) },
+    editPost = { open(ComposerRoute(outboxKey = it)) },
     send = { open(SendItem.post(it)) },
 )
 

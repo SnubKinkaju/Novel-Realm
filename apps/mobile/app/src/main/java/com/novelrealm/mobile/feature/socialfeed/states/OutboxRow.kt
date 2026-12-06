@@ -20,8 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
-import com.novelrealm.mobile.core.data.composer.OutboxState
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.outbox.OutboxPhase
+import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -33,39 +34,44 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import java.io.File
 
 /**
- * The post on its way, on top of the tab: its first image and a bar that fills as the images leave, then
- * « Réessayer » when it failed; a tap on a failed post opens it again in the composer.
+ * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
+ * while it waits for the posts before it; then « Réessayer » and « Abandonner » when it failed, and a tap that opens it
+ * again in the composer.
  */
 @Composable
-fun OutboxRow(outbox: OutboxState, commands: OutboxCommands, modifier: Modifier = Modifier) {
-    when (outbox) {
-        is OutboxState.Sending -> Column(modifier.fillMaxWidth()) {
-            val progress = outbox.progress
+fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
+    when (val phase = post.phase) {
+        OutboxPhase.Queued -> OutboxLine(post.draft, "Publication en attente…", modifier)
+        is OutboxPhase.Sending -> Column(modifier.fillMaxWidth()) {
+            val progress = phase.progress
 
             if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
 
             val label = progress?.let { "Envoi de votre publication · ${(it * PERCENT).toInt()} %" }
-            OutboxLine(outbox.draft, label ?: "Envoi de votre publication…")
+            OutboxLine(post.draft, label ?: "Envoi de votre publication…")
         }
-        is OutboxState.Failed -> Row(modifier.clickable(onClickLabel = "Modifier la publication",
-            onClick = commands.edit), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { OutboxLine(outbox.draft, "Échec de l’envoi · ${outbox.message}") }
-            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh), commands.retry)
-            NrIconButton(NrIconButtonSpec("Abandonner la publication", Icons.Outlined.Close), commands.abandon)
+        is OutboxPhase.Failed -> Row(modifier.clickable(onClickLabel = "Modifier la publication",
+            onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { OutboxLine(post.draft, "Échec de l’envoi · ${phase.message}") }
+            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh), { commands.retry(post.key) })
+            NrIconButton(NrIconButtonSpec("Abandonner la publication", Icons.Outlined.Close),
+                { commands.abandon(post.key) })
         }
-        else -> Unit
     }
 }
 
-/** What the row of the post on its way leads to: sending it again, giving it up, or opening it in the composer. */
-data class OutboxCommands(val retry: () -> Unit, val abandon: () -> Unit, val edit: () -> Unit)
+/**
+ * What the row of a post on its way leads to, each given the key of that post: sending it again, giving it up, or
+ * opening it in the composer.
+ */
+data class OutboxCommands(val retry: (String) -> Unit, val abandon: (String) -> Unit, val edit: (String) -> Unit)
 
 @Composable
-private fun OutboxLine(draft: PostDraft, label: String) {
+private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Modifier) {
     val image = draft.images.firstOrNull()
 
-    Row(Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
+    Row(modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         if (image != null) {
             AsyncImage(File(image.path), null, Modifier.size(NrSize.iconState).clip(NrShape.small),

@@ -8,6 +8,9 @@ import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.WriteFate
+import com.novelrealm.mobile.core.network.isTransient
+import com.novelrealm.mobile.core.network.writeFate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -90,7 +93,8 @@ class CardDesignRepository(
         val design = server.saveCard(quoteId, card.toDesign())
 
         return when {
-            design is ApiResult.Error -> settled(design) { device.pushed(key, pushed) }
+            design is ApiResult.Error && design.writeFate != WriteFate.Delivered ->
+                settled(design) { device.pushed(key, pushed) }
             photo == null || photo == held -> true.also { device.pushed(key, pushed.copy(photo = held)) }
             else -> sendPhoto(quoteId, photo) { sent ->
                 device.pushed(key, pushed.copy(photo = if (sent) photo else held))
@@ -103,7 +107,7 @@ class CardDesignRepository(
 
         return when (val result = server.uploadCardPhoto(quoteId, bytes)) {
             is ApiResult.Success -> true.also { record(true) }
-            is ApiResult.Error -> settled(result) { record(false) }
+            is ApiResult.Error -> settled(result) { record(result.writeFate == WriteFate.Delivered) }
         }
     }
 
@@ -117,17 +121,13 @@ class CardDesignRepository(
 }
 
 /**
- * A refusal of the server is final, so it is recorded and the card is not offered again until it changes; an answer
- * that may change later, or none at all, stops the sending.
+ * A refusal of the server is final, so it is recorded and the card is not offered again until it changes; a failure
+ * for now, by [writeFate], stops the sending, to try later. An answer that did not decode means the server has it.
  */
 private suspend fun settled(error: ApiResult.Error, record: suspend () -> Unit): Boolean {
-    val code = error.code
-    val final = code != null && code in REFUSED && code !in RETRIED
+    val final = !error.isTransient
 
     if (final) record()
 
     return final
 }
-
-private val REFUSED = 400..499
-private val RETRIED = setOf(401, 408, 429)

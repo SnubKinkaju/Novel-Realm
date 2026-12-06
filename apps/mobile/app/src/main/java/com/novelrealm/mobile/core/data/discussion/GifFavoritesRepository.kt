@@ -6,10 +6,10 @@ import com.novelrealm.client.model.GifFavoriteRequest
 import com.novelrealm.client.model.GifFavoriteResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.WriteFate
+import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.network.safeApiCall
-import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
-import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import com.novelrealm.mobile.core.network.writeFate
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,16 +17,14 @@ import kotlinx.coroutines.sync.withLock
 /** The favourites a member keeps at most, the API's `GifFavoriteService.MAX_FAVORITES`. */
 internal const val MAX_GIF_FAVORITES = 200
 
-private const val HTTP_TOO_MANY_REQUESTS = 429
-
 /**
  * The favourite GIFs of the signed-in member, kept by the server and cached on the device by account ([account] names
  * the signed-in one, null while signed out).
  *
- * A toggle shows at once and is sent in the background. Without a network it waits in the queue of the store and
- * leaves with the next [sync]; the server refusing it for good undoes it, and its error is returned for a notice. The
- * last toggle of a GIF wins. The first [sync] of an account sends the favourites the device kept on its own, once;
- * from then on the device follows the server.
+ * A toggle shows at once and is sent in the background. A failure for now, by [writeFate], leaves it in the queue of
+ * the store until the next [sync]; the server refusing it for good undoes it, and its error is returned for a
+ * notice. The last toggle of a GIF wins. The first [sync] of an account sends the favourites the device kept on its
+ * own, once; from then on the device follows the server.
  */
 class GifFavoritesRepository(
     private val api: GifFavoriteApi,
@@ -45,7 +43,7 @@ class GifFavoritesRepository(
         return store.favorites
     }
 
-    /** Success also when the change waits for the network; an error once the server refused it and it was undone. */
+    /** Success also when the change waits to be sent again; an error once the server refused it and it was undone. */
     suspend fun toggle(gif: GifResponse): ApiResult<Unit> {
         val member = account()
         val change = member?.let { store.select(it); store.toggle(it, gif) }
@@ -101,7 +99,7 @@ class GifFavoritesRepository(
         if (missing.isNotEmpty()) {
             val result = safeApiCall { api.importAll(GifFavoriteImportRequest(missing.map { it.toRequest() })) }
 
-            if (result is ApiResult.Error && result.waits) return result
+            if (result is ApiResult.Error && result.isTransient) return result
         }
 
         store.imported(member)
@@ -114,7 +112,7 @@ class GifFavoritesRepository(
         for (change in store.pending(member)) {
             val result = send(change)
 
-            if (result is ApiResult.Error && result.waits) return result
+            if (result is ApiResult.Error && result.isTransient) return result
 
             store.delivered(member, change)
         }
@@ -122,13 +120,15 @@ class GifFavoritesRepository(
         return null
     }
 
-    private suspend fun settle(member: String, change: GifFavoriteChange): ApiResult<Unit> =
-        when (val result = send(change)) {
-            is ApiResult.Success -> result.also { store.delivered(member, change) }
-            is ApiResult.Error -> if (result.waits) ApiResult.Success(Unit) else result.also {
-                store.rollBack(member, change)
-            }
+    private suspend fun settle(member: String, change: GifFavoriteChange): ApiResult<Unit> {
+        val result = send(change)
+
+        return when (result.writeFate) {
+            WriteFate.Delivered -> ApiResult.Success(Unit).also { store.delivered(member, change) }
+            WriteFate.Later -> ApiResult.Success(Unit)
+            WriteFate.Refused -> result.also { store.rollBack(member, change) }
         }
+    }
 
     private suspend fun send(change: GifFavoriteChange): ApiResult<Unit> {
         val gif = change.gif
@@ -140,11 +140,6 @@ class GifFavoritesRepository(
         }
     }
 }
-
-/** No answer, a session to renew, or a server that may answer later: the change is sent again, not undone. */
-private val ApiResult.Error.waits: Boolean
-    get() = code == null || code == HTTP_UNAUTHORIZED || code == HTTP_CLIENT_TIMEOUT ||
-        code == HTTP_TOO_MANY_REQUESTS || code >= HTTP_INTERNAL_ERROR
 
 private fun ApiResult<GifFavoriteResponse>.withoutData(): ApiResult<Unit> = when (this) {
     is ApiResult.Success -> ApiResult.Success(Unit)

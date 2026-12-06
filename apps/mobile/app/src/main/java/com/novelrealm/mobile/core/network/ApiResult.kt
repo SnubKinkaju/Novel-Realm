@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.net.HttpURLConnection.HTTP_VERSION
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -13,6 +14,7 @@ private const val UNKNOWN_ERROR = "Erreur inconnue"
 private const val UNREACHABLE_SERVER_MESSAGE = "Impossible de joindre le serveur. Vérifiez votre connexion."
 private const val EXPIRED_SESSION_MESSAGE = "Session expirée — reconnectez-vous."
 private const val UNEXPECTED_ANSWER_MESSAGE = "Réponse inattendue du serveur. Mettez à jour l’application."
+private const val HTTP_TOO_MANY_REQUESTS = 429
 
 /** How a call failed: the server answered with an error status, no answer arrived, or the answer did not decode. */
 enum class ApiErrorKind { Http, Connection, Decode }
@@ -31,6 +33,27 @@ sealed interface ApiResult<out T> {
 
 /** The server was not reached, so data kept on the device may stand in for its answer. */
 val ApiResult.Error.isConnectionFailure: Boolean get() = kind == ApiErrorKind.Connection
+
+/** What became of a write the app keeps on the device until the server has it. */
+enum class WriteFate { Delivered, Later, Refused }
+
+/**
+ * The one retry policy of the writes the app must deliver: a lost connection, a server failing for now (5xx), a
+ * timeout (408) or a limit (429) send the write again later, and so does a 401, which waits for the session to come
+ * back; any other 4xx refuses it for good. An answer that did not decode came with a 2xx: the server has the write.
+ */
+val ApiResult<*>.writeFate: WriteFate get() = when (this) {
+    is ApiResult.Success -> WriteFate.Delivered
+    is ApiResult.Error -> when {
+        kind == ApiErrorKind.Decode -> WriteFate.Delivered
+        code == null || code >= HTTP_INTERNAL_ERROR -> WriteFate.Later
+        code == HTTP_UNAUTHORIZED || code == HTTP_CLIENT_TIMEOUT || code == HTTP_TOO_MANY_REQUESTS -> WriteFate.Later
+        else -> WriteFate.Refused
+    }
+}
+
+/** The write failed for now and goes again later, by [writeFate]. */
+val ApiResult.Error.isTransient: Boolean get() = writeFate == WriteFate.Later
 
 fun <T> ApiResult<T>.dataOrNull(): T? = (this as? ApiResult.Success)?.data
 

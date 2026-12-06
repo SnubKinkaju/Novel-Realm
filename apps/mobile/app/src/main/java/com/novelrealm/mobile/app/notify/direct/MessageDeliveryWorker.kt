@@ -12,21 +12,26 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
-import com.novelrealm.mobile.core.network.ApiResult
-import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import com.novelrealm.mobile.core.network.WriteFate
+import com.novelrealm.mobile.core.network.writeFate
 
+/**
+ * Tells the server a message reached this device, for the account the push named: a failure for now, by [writeFate],
+ * tries again later; signed out, the receipt waits for the session; under another account, it is dropped.
+ */
 class MessageDeliveryWorker private constructor(context: Context, params: WorkerParameters,
     private val session: SessionStore, private val conversations: ConversationRepository,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val account = inputData.getLong("account", 0)
+        val later = when {
+            !session.isAuthenticated.value -> true
+            session.userId() != account -> false
+            else -> conversations.delivered(inputData.getLong("conversation", 0), inputData.getLong("message", 0))
+                .writeFate == WriteFate.Later
+        }
 
-        if (session.userId() != account) return Result.success()
-
-        val result = conversations.delivered(inputData.getLong("conversation", 0), inputData.getLong("message", 0))
-        val retry = result is ApiResult.Error && (result.code == null || result.code >= HTTP_INTERNAL_ERROR)
-
-        return if (retry) Result.retry() else Result.success()
+        return if (later) Result.retry() else Result.success()
     }
 
     internal class Factory(private val session: SessionStore, private val conversations: ConversationRepository) :

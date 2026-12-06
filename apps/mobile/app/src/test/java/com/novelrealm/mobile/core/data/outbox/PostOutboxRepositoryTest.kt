@@ -1,8 +1,11 @@
-package com.novelrealm.mobile.core.data.composer
+package com.novelrealm.mobile.core.data.outbox
 
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -11,6 +14,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -55,27 +59,94 @@ class PostOutboxRepositoryTest {
     private val scope = CoroutineScope(dispatcher.dispatcher)
     private val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
         unusedApi())
-    private val outbox by lazy {
-        PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
-            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)
+    private val outbox by lazy { outbox() }
+
+    @Test
+    fun aSecondPostWhileTheFirstIsOnItsWayGoesOutAfterIt() {
+        offline = false
+        gate = CompletableDeferred()
+        outbox.send(PostDraft(text = "Premier"))
+        outbox.send(PostDraft(text = "Second"))
+
+        val waiting = outbox.posts.value.map { it.phase }
+        gate?.complete(Unit)
+
+        assertEquals(listOf(OutboxPhase.Sending(), OutboxPhase.Queued), waiting)
+        assertEquals(listOf("A" to "Premier", "A" to "Second"), received)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aFailedPostHoldsBackNoneAndWaitsForItsOwnRetry() {
+        val first = PostDraft(text = "Premier")
+        outbox.send(first)
+
+        offline = false
+        outbox.send(PostDraft(text = "Second"))
+
+        val left = outbox.posts.value
+        outbox.retry(first.key)
+
+        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(publishMessage(null)))), left)
+        assertEquals(listOf("A" to "Premier", "A" to "Second", "A" to "Premier"), received)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+    }
+
+    @Test
+    fun theQueueComesBackInOrderAfterARestartAndEachPostIsAbandonedOnItsOwn() {
+        val first = PostDraft(text = "Premier")
+        val second = PostDraft(text = "Second")
+        outbox.send(first)
+        outbox.send(second)
+
+        val restarted = outbox()
+        val restored = restarted.posts.value
+        restarted.abandon(first.key)
+
+        val interrupted = OutboxPhase.Failed("Publication interrompue.")
+        assertEquals(listOf(OutboxPost(first, interrupted), OutboxPost(second, interrupted)), restored)
+        assertEquals(listOf(OutboxPost(second, interrupted)), restarted.posts.value)
+        assertEquals(listOf(second), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aFailedPostChangedInTheComposerKeepsItsPlaceAndKey() {
+        val first = PostDraft(text = "Premier")
+        val second = PostDraft(text = "Second")
+        outbox.send(first)
+        outbox.send(second)
+
+        val held = outbox.held(first.key)
+        outbox.update(first.copy(text = "Premier, corrigé"))
+
+        val changed = outbox.posts.value.map { it.draft.text }
+        offline = false
+        outbox.send(first.copy(text = "Premier, enfin"))
+
+        assertEquals(first, held)
+        assertEquals(listOf("Premier, corrigé", "Second"), changed)
+        assertEquals("A" to "Premier, enfin", received.last())
+        assertEquals(listOf(second.key), outbox.posts.value.map { it.key })
     }
 
     @Test
     fun aFailedPostIsNeitherShownNorSentNorReclaimedUnderTheNextAccount() {
-        outbox.send(PostDraft(text = "Le texte de A"))
+        val draft = PostDraft(text = "Le texte de A")
+        outbox.send(draft)
 
         switchAccount("B")
 
-        val shown = outbox.status.value
-        outbox.retry()
+        val shown = outbox.posts.value
+        outbox.retry(draft.key)
 
-        val reclaimed = outbox.reclaim()
-        outbox.abandon()
+        val reclaimed = outbox.held(draft.key)
+        outbox.abandon(draft.key)
 
-        assertEquals(OutboxState.Idle, shown)
+        assertEquals(emptyList<OutboxPost>(), shown)
         assertNull(reclaimed)
         assertEquals(listOf("A" to "Le texte de A"), received)
-        assertEquals("Le texte de A", slotOf("A").load()?.text)
+        assertEquals(listOf("Le texte de A"), slotOf("A").loadQueue("A").map { it.text })
     }
 
     @Test
@@ -86,13 +157,13 @@ class PostOutboxRepositoryTest {
         switchAccount("B")
         switchAccount("A")
 
-        val restored = outbox.status.value
+        val restored = outbox.posts.value
         offline = false
-        outbox.retry()
+        outbox.retry(draft.key)
 
-        assertEquals(OutboxState.Failed(draft, "Publication interrompue."), restored)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
         assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
-        assertNull(slotOf("A").load())
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
     }
 
     @Test
@@ -100,26 +171,31 @@ class PostOutboxRepositoryTest {
         offline = false
         gate = CompletableDeferred()
         outbox.send(PostDraft(text = "Le texte de A"))
+        outbox.send(PostDraft(text = "Le suivant de A"))
 
         switchAccount("B")
         gate?.complete(Unit)
         dispatcher.dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(OutboxState.Idle, outbox.status.value)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
         assertEquals(emptyList<Pair<String?, String?>>(), received)
-        assertEquals("Le texte de A", slotOf("A").load()?.text)
+        assertEquals(listOf("Le texte de A", "Le suivant de A"), slotOf("A").loadQueue("A").map { it.text })
     }
 
     @Test
     fun aSentPostIsNotShownToTheNextAccount() {
+        val seenByA = mutableListOf<SocialPostResponse>()
+        val seenByB = mutableListOf<SocialPostResponse>()
         offline = false
+        scope.launch { outbox.sent.collect { seenByA += it } }
         outbox.send(PostDraft(text = "Le texte de A"))
 
-        val sent = outbox.status.value
         switchAccount("B")
+        scope.launch { outbox.sent.collect { seenByB += it } }
 
-        assertEquals(OutboxState.Sent(socialPost(1, text = "Le texte de A")), sent)
-        assertEquals(OutboxState.Idle, outbox.status.value)
+        assertEquals(listOf(socialPost(1, text = "Le texte de A")), seenByA)
+        assertEquals(emptyList<SocialPostResponse>(), seenByB)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
     }
 
     @Test
@@ -129,11 +205,11 @@ class PostOutboxRepositoryTest {
         account = null
         signedIn.value = false
 
-        val signedOut = outbox.status.value
+        val signedOut = outbox.posts.value
         signIn("A")
 
-        assertEquals(OutboxState.Idle, signedOut)
-        assertEquals(OutboxState.Failed(draft, "Publication interrompue."), outbox.status.value)
+        assertEquals(emptyList<OutboxPost>(), signedOut)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), outbox.posts.value)
     }
 
     @Test
@@ -143,16 +219,16 @@ class PostOutboxRepositoryTest {
         expiring = true
         outbox.send(draft)
 
-        val expired = outbox.status.value
+        val expired = outbox.posts.value
         signIn("A")
 
-        val restored = outbox.status.value
-        outbox.retry()
+        val restored = outbox.posts.value
+        outbox.retry(draft.key)
 
-        assertEquals(OutboxState.Idle, expired)
-        assertEquals(OutboxState.Failed(draft, "Publication interrompue."), restored)
+        assertEquals(emptyList<OutboxPost>(), expired)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
         assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
-        assertNull(slotOf("A").load())
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
     }
 
     @Test
@@ -169,8 +245,11 @@ class PostOutboxRepositoryTest {
         signingOut?.join()
         account = "B"
 
-        assertEquals(OutboxState.Idle, late.status.value)
+        assertEquals(emptyList<OutboxPost>(), late.posts.value)
     }
+
+    private fun outbox() = PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
+        OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)
 
     /**
      * Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its

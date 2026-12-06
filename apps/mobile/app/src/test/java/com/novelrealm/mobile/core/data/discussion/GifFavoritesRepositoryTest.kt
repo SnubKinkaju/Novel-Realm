@@ -1,9 +1,13 @@
 package com.novelrealm.mobile.core.data.discussion
 
 import androidx.core.content.edit
+import com.novelrealm.client.api.GifFavoriteApi
+import com.novelrealm.client.model.GifFavoriteRequest
+import com.novelrealm.client.model.GifFavoriteResponse
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +48,26 @@ class GifFavoritesRepositoryTest {
 
         assertEquals(CONFLICT, (result as? ApiResult.Error)?.code)
         assertEquals(emptyList<Any>(), repository.favorites().value)
+    }
+
+    @Test
+    fun aToggleWhoseAnswerDoesNotDecodeReachedTheServerAndIsNotSentAgain() = runTest {
+        val undecoded = object : GifFavoriteApi by api {
+            override suspend fun add(gifId: String, gifFavoriteRequest: GifFavoriteRequest): GifFavoriteResponse {
+                api.add(gifId, gifFavoriteRequest)
+
+                throw SerializationException("older contract")
+            }
+        }
+
+        val store = GifFavoritesStore(preferences, ALICE)
+        val repository = GifFavoritesRepository(undecoded, store) { signedIn }
+
+        val result = repository.toggle(cat)
+
+        assertTrue(result is ApiResult.Success)
+        assertEquals(emptyList<GifFavoriteChange>(), store.pending(ALICE))
+        assertEquals(listOf(cat), repository.favorites().value)
     }
 
     @Test

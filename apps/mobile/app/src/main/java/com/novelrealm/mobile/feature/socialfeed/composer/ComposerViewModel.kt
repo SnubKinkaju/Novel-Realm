@@ -11,7 +11,7 @@ import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The composer of the Fil. The draft is the device's, restored at the next opening and saved when the screen leaves;
- * « Publier » hands it to the outbox, which sends it after the composer closed. Nothing names a novel until the member
+ * « Publier » hands it to the outbox, which sends it after the composer closed. Opened on a failed post of the
+ * outbox, it changes that post where it waits and leaves the kept draft alone. Nothing names a novel until the member
  * picks one.
  */
 internal class ComposerViewModel(
@@ -35,7 +36,12 @@ internal class ComposerViewModel(
     private val outbox: PostOutboxRepository,
     reading: ComposerReadingRepository,
 ) : ViewModel() {
-    private val state = MutableStateFlow(ComposerUiState(opening(saved.composerRoute())))
+    private val route = saved.composerRoute()
+
+    /** The failed post of the outbox this composer changes, if it opened on one that still waits. */
+    private val editing: String? = route.outboxKey?.takeIf { outbox.held(it) != null }
+
+    private val state = MutableStateFlow(ComposerUiState(opening(route)))
     val uiState: StateFlow<ComposerUiState> = state.asStateFlow()
     private val pickers = ComposerPickers(viewModelScope, composer, reading, uiState) { transform ->
         state.update(transform)
@@ -84,19 +90,19 @@ internal class ComposerViewModel(
             }
             ComposerAction.AcceptTerms -> acceptTerms()
             ComposerAction.Publish -> publish()
-            ComposerAction.Save -> if (!state.value.closed) drafts.save(state.value.draft)
+            ComposerAction.Save -> save()
             ComposerAction.ClearMessage -> state.update { it.copy(message = null) }
             else -> Unit
         }
     }
 
     /**
-     * The draft the composer opens on: the one kept, else the post that failed to leave, so that it is never lost; with
-     * the card La Forge sends attached.
+     * The draft the composer opens on: the failed post it was opened on, else the one kept, with the card La Forge
+     * sends attached.
      */
     private fun opening(route: ComposerRoute): PostDraft {
-        val kept = drafts.load()
-        val (quoteId, passage) = route.card ?: return kept ?: outbox.reclaim() ?: PostDraft()
+        val kept = editing?.let(outbox::held) ?: drafts.load()
+        val (quoteId, passage) = route.card ?: return kept ?: PostDraft()
         val saved = kept ?: PostDraft()
 
         return saved.withCard(quoteId, passage).also { forget(saved, it) }
@@ -115,9 +121,22 @@ internal class ComposerViewModel(
         state.update { it.copy(sheet = null) }
     }
 
-    /** The images a change left out are deleted from the device. */
+    /**
+     * The images a change left out are deleted from the device; those of a failed post go once the outbox keeps the
+     * change, as its queue still names them until then.
+     */
     private fun forget(before: PostDraft, after: PostDraft) {
-        (before.images - after.images.toSet()).forEach { File(it.path).delete() }
+        if (editing == null) (before.images - after.images.toSet()).forEach { File(it.path).delete() }
+    }
+
+    private fun save() {
+        val current = state.value
+
+        when {
+            current.closed -> Unit
+            editing != null -> outbox.update(current.draft)
+            else -> drafts.save(current.draft)
+        }
     }
 
     private fun addImages(uris: List<Uri>) {
@@ -160,8 +179,11 @@ internal class ComposerViewModel(
         if (!current.canPublish) return
 
         val draft = current.draft.copy(text = current.draft.text.trim())
-        outbox.send(draft)
-        drafts.discard(current.draft, keepImages = true)
+
+        if (!outbox.send(draft)) return
+
+        if (editing == null) drafts.discard(current.draft, keepImages = true)
+
         state.update { it.copy(closed = true) }
     }
 
@@ -186,5 +208,5 @@ internal class ComposerViewModel(
 }
 
 /** The route as the navigation stores it, its arguments named after its properties. */
-private fun SavedStateHandle.composerRoute() =
-    ComposerRoute(get<Long>(ComposerRoute::quoteId.name), get<String>(ComposerRoute::passage.name))
+private fun SavedStateHandle.composerRoute() = ComposerRoute(get<Long>(ComposerRoute::quoteId.name),
+    get<String>(ComposerRoute::passage.name), get<String>(ComposerRoute::outboxKey.name))

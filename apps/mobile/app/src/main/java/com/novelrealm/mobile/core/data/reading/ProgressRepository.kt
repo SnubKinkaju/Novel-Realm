@@ -11,10 +11,9 @@ import com.novelrealm.mobile.core.data.offline.PendingProgress
 import com.novelrealm.mobile.core.data.offline.PendingProgressStore
 import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.network.WriteFate
 import com.novelrealm.mobile.core.network.safeApiCall
-import java.net.HttpURLConnection
-import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import com.novelrealm.mobile.core.network.writeFate
 
 /** What the reader keeps adding while a send runs goes in the next pass, a few at most. */
 private const val MAX_PASSES = 3
@@ -30,8 +29,9 @@ data class ChapterProgress(
 )
 
 /**
- * The progress of the reader reaches the server even when the network is gone: an opening, a finish or a position that
- * fails for want of a connection waits in [pending], and [sendPending] delivers it once the network is back. [onRead]
+ * The progress of the reader reaches the server even when the network or the server fails: an opening, a finish or a
+ * position that the server did not take for now, by [writeFate], waits in [pending], and [sendPending] delivers it
+ * later. [onRead]
  * hears the chapters the reader finished or the user marked read, for the downloads to delete, and [changes] every
  * reading sent, for the history to know it is old.
  */
@@ -78,9 +78,10 @@ class ProgressRepository(
         val request = SaveChapterPositionRequest(percent)
         val result = changes.recorded { chapterProgressApi.savePosition(chapterId, request) }
 
-        when {
-            result is ApiResult.Success -> pending?.positionSent(chapterId, owner)
-            result.keptToSend() -> pending?.positioned(chapterId, percent, owner)
+        when (result.writeFate) {
+            WriteFate.Delivered -> pending?.positionSent(chapterId, owner)
+            WriteFate.Later -> pending?.positioned(chapterId, percent, owner)
+            WriteFate.Refused -> Unit
         }
 
         return result
@@ -88,19 +89,19 @@ class ProgressRepository(
 
     /**
      * Sends what waits for the account signed in, the openings first, as the reader made them: false when the network
-     * failed again or the session ended, to try later. An entry the server refuses for good, a chapter gone say, is
-     * dropped rather than retried forever. Signed out, nothing is sent: the list waits for its account.
+     * or the server failed again or the session ended, to try later. An entry the server refuses for good, a chapter
+     * gone say, is dropped rather than retried forever. Signed out, nothing is sent: the list waits for its account.
      */
     suspend fun sendPending(): Boolean = pending?.let { chapterProgressApi.sendAll(it, changes) } ?: true
 
     /**
-     * A progress the server did not take for want of a network, or of a valid session, waits for its account: a 401 is
-     * an expired token, whose account signs in again.
+     * A progress the server did not take for now waits for its account: a 401 is an expired token, whose account signs
+     * in again.
      */
     private fun keptOffline(result: ApiResult<Unit>, keep: (PendingProgressStore) -> Unit): ApiResult<Unit> {
         val store = pending
 
-        if (store == null || !result.keptToSend()) return result
+        if (store == null || result.writeFate != WriteFate.Later) return result
 
         keep(store)
 
@@ -126,8 +127,9 @@ private suspend fun ChapterProgressApi.sendAll(store: PendingProgressStore, chan
 private fun PendingProgressStore.waitsFor(owner: AccountKey) = account == owner && pending.value.isNotEmpty()
 
 /**
- * One pass over what waits in [store] for [owner], the openings first: false when the network or the server failed,
- * or the session ended, which a 401 does with an expired token; nothing is sent once another account holds [store].
+ * One pass over what waits in [store] for [owner], the openings first: false when the network or the server failed
+ * for now, or the session ended, which a 401 does with an expired token; nothing is sent once another account holds
+ * [store]. An entry the server refuses for good is dropped.
  */
 private suspend fun ChapterProgressApi.sendOnce(
     store: PendingProgressStore,
@@ -137,7 +139,7 @@ private suspend fun ChapterProgressApi.sendOnce(
     for (entry in store.pending.value.sortedByDescending { it.opened }) {
         val result = if (store.account == owner) send(entry, changes) else null
 
-        if (result == null || result.keptToSend() || result.isServerFailure()) return false
+        if (result == null || result.writeFate == WriteFate.Later) return false
 
         store.delivered(entry, owner)
     }
@@ -155,11 +157,6 @@ private suspend fun ChapterProgressApi.send(entry: PendingProgress, changes: His
     return listOfNotNull(opened, finished, position).filterIsInstance<ApiResult.Error>().firstOrNull()
         ?: ApiResult.Success(Unit)
 }
-
-private fun ApiResult<*>.keptToSend(): Boolean =
-    this is ApiResult.Error && (isConnectionFailure || code == HttpURLConnection.HTTP_UNAUTHORIZED)
-
-private fun ApiResult<*>.isServerFailure(): Boolean = this is ApiResult.Error && (code ?: 0) >= HTTP_INTERNAL_ERROR
 
 private fun ChapterProgressResponse.toProgress(): ChapterProgress =
     ChapterProgress(chapterId = chapterId, read = read, scrollPosition = scrollPosition)
