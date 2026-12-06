@@ -128,6 +128,20 @@ EOF
   [[ $output == *'ok        JDK 21'* ]]
 }
 
+@test "dev:doctor says to run mise install for a pinned tool that is not installed" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin"
+  fake_program "$bin/mise" << 'EOF'
+echo 'github:oasdiff/oasdiff  1.42.0 (missing)  ~/novel-realm/mise.toml  1.42.0'
+EOF
+
+  PATH="$bin:$PATH" run -1 task 60 dev/doctor
+
+  [[ $output == *'optional  mise tools not installed: github:oasdiff/oasdiff@1.42.0'* ]]
+  [[ $output == *'mise install: the tasks and the checks run these versions.'* ]]
+}
+
 # `compose ps | grep -qx web` under pipefail failed when grep stopped reading before docker finished writing (SC2337).
 @test "web:e2e finds the web service in a long list of running services" {
   local bin="$BATS_TEST_TMPDIR/bin"
