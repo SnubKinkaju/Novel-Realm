@@ -30,7 +30,7 @@ The diff checks of the Java code, `api-packages`, `jvm-naming`, `jvm-comments`, 
 
 ## Tests
 
-The tests live under `src/test/java/`, in the package of the class they test, and the `review` module shows the three kinds. `ReviewServiceTest` is a plain unit test with Mockito, `ReviewControllerTest` a `@WebMvcTest` of the controller with `MockMvcTester` and `ReviewRepositoryTest` a `@DataJpaTest` that imports `PostgresContainerConfiguration`. That configuration, in `src/testFixtures/`, starts one `postgres:16` container for the whole run, created from `db/init/01_init.sql` like the development database.
+The tests live under `src/test/java/`, in the package of the class they test, and the `review` module shows the three kinds. `ReviewServiceTest` is a plain unit test with Mockito, `ReviewControllerTest` a `@WebMvcTest` of the controller with `MockMvcTester` and `ReviewRepositoryTest` a `@DataJpaTest` that imports `PostgresContainerConfiguration`. That configuration, in `src/testFixtures/`, starts one `postgres:16.16` container for the whole run, created from `db/init/01_init.sql` like the development database.
 
 The gate tests check no single class but the rules of the whole API, so they sit at the root package `com.novelrealm`; [Tests of the API](../../docs/architecture/api.md#tests-of-the-api) says what each one holds. `ModularityGateTest`, `ArchitectureGateTest` and `ModuleGraphGateTest` read the code without a database, while `OpenApiContractGateTest` and `EventStreamGateTest` start the API on the PostgreSQL container.
 

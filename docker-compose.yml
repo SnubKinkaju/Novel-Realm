@@ -11,8 +11,9 @@ x-logging: &logging
 
 services:
   postgres:
-    # The major version is pinned: a data volume only opens with the major version that created it.
-    image: postgres:16
+    # The version is pinned: a data volume only opens with the major version that created it, and the minor version
+    # moves in a reviewed change rather than whenever the server pulls the image again.
+    image: postgres:16.16
     container_name: novelrealm-postgres
     logging: *logging
     environment:
@@ -91,7 +92,7 @@ services:
   # on the router. The public hostname and its target (http://api:8080) are set in the Cloudflare dashboard
   # (Zero Trust > Networks > Tunnels > Public hostname). Started only by `mise stack:tunnel`, through its profile.
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0
     container_name: novelrealm-tunnel
     logging: *logging
     depends_on:
