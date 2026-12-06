@@ -16,5 +16,11 @@ WORKDIR /app
 
 COPY --from=build /app/build/libs/*.jar app.jar
 
+# The heap takes three quarters of the memory limit of the container (docker-compose.yml), rather than the JVM's
+# default quarter: each open event stream keeps about 107 KB of it, and server.tomcat.max-connections lets 20,000 of
+# them in. Without a memory limit, the percentage applies to the RAM of the host. The environment of the container
+# may replace these options.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -1,11 +1,20 @@
 # The stack in production mode, from built images: `mise stack:prod`.
 # `mise stack:up` adds docker-compose.dev.yml on top for development. Values in ${...} come from .env (.env.example).
 
+# The log of each container rotates over five files of 50 MB: Docker's default json-file log grows without bound, and
+# a burst of traffic, or a debug log left on, would fill the disk of the server, which PostgreSQL shares.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
 services:
   postgres:
     # The major version is pinned: a data volume only opens with the major version that created it.
     image: postgres:16
     container_name: novelrealm-postgres
+    logging: *logging
     environment:
       POSTGRES_DB: novelrealm
       POSTGRES_USER: novelrealm
@@ -31,6 +40,10 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     container_name: novelrealm-api
+    logging: *logging
+    # The heap is three quarters of this limit (the Dockerfile's MaxRAMPercentage), sized for the event streams that
+    # server.tomcat.max-connections lets in (SERVER_MAX_CONNECTIONS): see .env.example.
+    mem_limit: ${API_MEMORY_LIMIT:-4g}
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,8 +67,10 @@ services:
       JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-604800}
       # Comma-separated emails allowed on the admin endpoints; empty means nobody.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # The connections the API holds at once, event streams included; see .env.example.
+      SERVER_MAX_CONNECTIONS: ${SERVER_MAX_CONNECTIONS:-20000}
       # The scheduled ingestion run is off in the stack: novels are imported by hand through the admin endpoints.
-      # true turns the daily run back on. See docs/INGESTION.md.
+      # true turns the daily run back on. See docs/features/ingestion.md.
       INGESTION_ENABLED: ${INGESTION_ENABLED:-false}
       # Optional: empty turns the GIF picker off.
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
@@ -78,6 +93,7 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: novelrealm-tunnel
+    logging: *logging
     depends_on:
       - api
     profiles: ["tunnel"]
@@ -92,6 +108,7 @@ services:
       context: ./apps/web
       dockerfile: Dockerfile
     container_name: novelrealm-web
+    logging: *logging
     depends_on:
       - api
     ports:

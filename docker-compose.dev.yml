@@ -5,7 +5,8 @@ services:
     build:
       dockerfile: Dockerfile.dev
     environment:
-      # No configuration reads this profile yet: it only shows in the startup log of the API.
+      # application-dev.yml: the SQL statements in the log, the OpenAPI description, and the sign-in limits per address
+      # raised for the web e2e specs.
       SPRING_PROFILES_ACTIVE: dev
       # The web client of the development stack is served over plain http, where a browser drops a Secure cookie.
       JWT_COOKIE_SECURE: "false"

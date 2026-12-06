@@ -1,6 +1,6 @@
 # The production stack of a release, over docker-compose.yml: the images the Release workflow pushed to GHCR under the
 # version, rather than images built on the server, and every service started again after a reboot. Used by
-# tools/server/deploy.sh (docs/DEPLOYMENT.md):
+# tools/server/deploy.sh (docs/operations/deployment.md):
 #
 #   NOVELREALM_VERSION=1.3.0 docker compose -p novelrealm -f docker-compose.yml -f docker-compose.release.yml up -d
 
