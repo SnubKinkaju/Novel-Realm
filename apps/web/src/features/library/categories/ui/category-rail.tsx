@@ -1,16 +1,17 @@
 import { Bookshelf01Icon, Folder01Icon, FolderAddIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { Icon } from '@/components/icon/ui/icon'
-import type { CategoryDetailResponse } from '@/lib/api/schema'
+import type { ShelfRowResponse } from '@/lib/api/schema'
 import type { ActiveShelf } from '../types/categories.types'
 import { RailChip, RailItem } from './category-rail-items'
 
 const CREATE_LABEL = 'Nouvelle étagère'
 
 interface CategoryRailProps {
-  categories: readonly CategoryDetailResponse[]
+  categories: readonly ShelfRowResponse[]
   active: ActiveShelf
   /** How many novels the reader follows, the count of the whole library. */
+  uncategorizedCount: number
   totalCount: number
   onSelect: (shelf: ActiveShelf) => void
   onCreateClick: () => void
@@ -91,10 +92,13 @@ function MobileChips({ shelves, active, onSelect, onCreateClick }: Readonly<Rail
 }
 
 /** The shelves, like a playlist rail: a side column on a desktop, scrolling chips on smaller screens. */
-export function CategoryRail({ categories, active, totalCount, onSelect, onCreateClick }: Readonly<CategoryRailProps>) {
+export function CategoryRail({ categories, active, totalCount, uncategorizedCount, onSelect, onCreateClick }: Readonly<CategoryRailProps>) {
   const shelves: RailShelf[] = [
     { shelf: 'all', icon: Bookshelf01Icon, label: 'Tous les romans', count: totalCount },
-    ...categories.map((category) => ({ shelf: category.id, icon: Folder01Icon, label: category.name, count: category.novels.length })),
+    ...(uncategorizedCount > 0
+      ? [{ shelf: 'uncategorized' as const, icon: Folder01Icon, label: 'Sans étagère', count: uncategorizedCount }]
+      : []),
+    ...categories.map((category) => ({ shelf: category.id, icon: Folder01Icon, label: category.name, count: category.count })),
   ]
 
   return (

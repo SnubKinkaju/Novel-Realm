@@ -9,6 +9,7 @@ interface ChapterToolbarProps {
   search: string
   onSearchChange: (search: string) => void
   direction: SortDirection
+  sortDisabled: boolean
   onFlipDirection: () => void
   selecting: boolean
   onStartSelecting: () => void
@@ -45,7 +46,7 @@ export function ChapterToolbar(props: Readonly<ChapterToolbarProps>) {
           />
         </div>
 
-        <Button variant='outline' size='sm' onClick={onFlipDirection} title="Inverser l'ordre">
+        <Button variant='outline' size='sm' disabled={props.sortDisabled} onClick={onFlipDirection} title="Inverser l'ordre">
           <Icon icon={ArrowUpDownIcon} size={15} />
           {direction === 'asc' ? 'Croissant' : 'Décroissant'}
         </Button>

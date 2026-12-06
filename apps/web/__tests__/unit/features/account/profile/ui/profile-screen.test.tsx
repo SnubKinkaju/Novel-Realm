@@ -72,6 +72,27 @@ describe('ProfileScreen', () => {
     expect(await screen.findByText('Statistiques indisponibles pour le moment.')).toBeInTheDocument()
   })
 
+  it('displays the frozen quote with paragraph breaks in the profile', async () => {
+    const text = 'Derniers mots.\n\nTout un paragraphe.\n\nPuis'
+
+    stubApi({
+      'GET /api/users/me/stats': STATS,
+      'GET /api/me/quotes': {
+        content: [{ id: 8, quotedText: text, novelTitle: 'Les îles', chapterNumber: 3, chapterTitle: 'Lever du jour' }],
+        page: 0,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    })
+    renderProfile(account(), '?tab=citations')
+
+    const quote = await screen.findByRole('blockquote')
+
+    expect(quote.textContent).toBe(text)
+    expect(quote).toHaveClass('whitespace-pre-wrap')
+    expect(screen.getByText('Les îles · Chapitre 3 · Lever du jour')).toBeInTheDocument()
+  })
+
   it('renders nothing once signed out', () => {
     stubApi({})
     renderProfile(null)

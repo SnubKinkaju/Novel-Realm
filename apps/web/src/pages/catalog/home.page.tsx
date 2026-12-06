@@ -2,9 +2,9 @@ import { FireIcon, SparklesIcon } from '@hugeicons/core-free-icons'
 import { useQuery } from '@tanstack/react-query'
 import { catalogListQuery, novelsOf } from '@/features/catalog/explorer'
 import { FeaturedBanner } from '@/features/catalog/featured'
-import { ContinueShelf, GenreShelf, HomeExplore, ShelfSection, useHomeExplore } from '@/features/catalog/shelves'
+import { GenreShelf, HomeExplore, ShelfSection, useHomeExplore } from '@/features/catalog/shelves'
 import { genresQuery } from '@/lib/queries/genres.queries'
-import { historyQueries, useProgressSummary } from '@/modules/reading-progress'
+import { ContinueShelf, useProgressSummary } from '@/modules/reading-progress'
 
 /**
  * The home page, the shop window of the catalogue: the featured banner, shelves to resume reading and of the popular
@@ -13,7 +13,6 @@ import { historyQueries, useProgressSummary } from '@/modules/reading-progress'
  */
 export function Component() {
   const { remainingByNovel } = useProgressSummary()
-  const history = useQuery(historyQueries.page({ sort: 'date', page: 0 })).data?.content
   const genres = useQuery(genresQuery).data ?? []
 
   const latest = useQuery({ ...catalogListQuery({ sort: 'recent' }), select: novelsOf })
@@ -24,7 +23,7 @@ export function Component() {
     <div className='mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6'>
       <FeaturedBanner latest={latest} />
 
-      <ContinueShelf history={history} />
+      <ContinueShelf scope='ALL_READINGS' />
 
       <ShelfSection
         title='Populaires'

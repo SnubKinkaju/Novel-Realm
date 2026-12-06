@@ -1,50 +1,57 @@
-import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useShelfBoard } from '@/features/library/shelf-board/hooks/use-shelf-board'
-import { entry, novel } from '../../../../../support/library-fixtures'
+import { clientWrapper, testQueryClient } from '../../../../../support/render-with-client'
+import { stubApi } from '../../../../../support/stub-api'
 
-const DUNE = novel(1, 'Dune')
-const EMMA = novel(2, 'Emma')
-const SOURCE = {
-  novels: [DUNE, EMMA],
-  entries: [entry(DUNE, 'READING', '2026-03-01T00:00:00Z'), entry(EMMA, 'PAUSED', '2026-01-01T00:00:00Z')],
-  remainingByNovel: new Map<number, number>(),
+function start() {
+  const requests: URL[] = []
+
+  stubApi({
+    'GET /api/library/items': (url) => {
+      requests.push(url)
+
+      return { scopeTotal: 2, items: { content: [], totalElements: 1, totalPages: 1, page: 0, size: 30 }, statusCounts: { PAUSED: 1 } }
+    },
+  })
+  const { result } = renderHook(() => useShelfBoard(7), { wrapper: clientWrapper(testQueryClient(), true) })
+
+  return { requests, result }
 }
 
-describe('useShelfBoard', () => {
-  it('shows every novel, newest first, until a filter applies', () => {
-    const { result } = renderHook(() => useShelfBoard(SOURCE))
+afterEach(() => vi.unstubAllGlobals())
+describe('library browse', () => {
+  it('requests the selected shelf with the default sort', async () => {
+    const { requests, result } = start()
 
-    expect(result.current.items.map((item) => item.novel.title)).toEqual(['Dune', 'Emma'])
-    expect(result.current.filtered).toBe(false)
+    await waitFor(() => {
+      expect(result.current.result.data?.scopeTotal).toBe(2)
+    })
+    expect(requests[0]?.searchParams.get('categoryId')).toBe('7')
+    expect(requests[0]?.searchParams.get('sort')).toBe('ADDED')
   })
+  it('submits the personal status as a filter', async () => {
+    const { requests, result } = start()
 
-  it('filters by status while counting every status of the search', () => {
-    const { result } = renderHook(() => useShelfBoard(SOURCE))
-
-    act(() => {
-      result.current.setStatusFilter('PAUSED')
+    await act(async () => {
+      await result.current.update({ status: 'PAUSED' })
     })
-
-    expect(result.current.items.map((item) => item.novel.title)).toEqual(['Emma'])
-    expect(result.current.statusCounts.get('READING')).toBe(1)
-    expect(result.current.filtered).toBe(true)
+    await waitFor(() => {
+      expect(requests.at(-1)?.searchParams.get('status')).toBe('PAUSED')
+    })
   })
+  it('clears text and unread filters', async () => {
+    const { result } = start()
 
-  it('clears the search and the status filter together', () => {
-    const { result } = renderHook(() => useShelfBoard(SOURCE))
-
-    act(() => {
-      result.current.setSearch('zzz')
-      result.current.setStatusFilter('READING')
+    await act(async () => {
+      await result.current.update({ q: 'Dune', unread: true })
     })
-    expect(result.current.items).toEqual([])
-
     act(() => {
-      result.current.resetFilters()
+      result.current.reset()
     })
-
-    expect(result.current.items).toHaveLength(2)
-    expect(result.current.filtered).toBe(false)
+    await waitFor(() => {
+      expect(result.current.q).toBe('')
+    })
+    expect(result.current.unread).toBe(false)
   })
 })

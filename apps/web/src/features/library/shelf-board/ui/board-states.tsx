@@ -59,7 +59,7 @@ export function BoardEmptyState({ isAll, filtered, onReset }: Readonly<BoardEmpt
       <p className='mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground'>
         {isAll
           ? 'Suivez des romans pour les retrouver ici et suivre votre progression.'
-          : 'Rangez-y des romans via le cœur en coin de carte, section « Étagères ».'}
+          : 'Utilisez « Ranger » sur un roman pour l’ajouter à cette étagère.'}
       </p>
       {isAll && (
         <Link

@@ -1,90 +1,66 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useNovelShelving } from '@/modules/shelving/hooks/use-novel-shelving'
-import { category, entry, novel } from '../../../../support/library-fixtures'
+import { filed, novel, shelfSummary, shelfRow } from '../../../../support/library-fixtures'
 import { clientWrapper, testQueryClient } from '../../../../support/render-with-client'
-import { stubApi, writesOf, type StubAnswers } from '../../../../support/stub-api'
+import { stubApi, writesOf } from '../../../../support/stub-api'
 
-const DUNE = novel(7, 'Dune')
+const book = novel(7, 'Dune')
+const item = filed(book, 'PAUSED', [3])
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
+afterEach(() => vi.unstubAllGlobals())
 
-function renderShelving(answers: StubAnswers) {
-  const fetchMock = stubApi(answers)
-  const { result } = renderHook(() => useNovelShelving(DUNE.id), { wrapper: clientWrapper(testQueryClient()) })
+function start() {
+  const fetchMock = stubApi({
+    'GET /api/library': [item],
+    'GET /api/library/7': item,
+    'GET /api/categories/summary': shelfSummary([shelfRow(3, 'Voyages')]),
+    'PUT /api/library/7/categories': filed(book, 'PAUSED'),
+  })
+  const { result } = renderHook(() => useNovelShelving(7), { wrapper: clientWrapper(testQueryClient()) })
 
   return { fetchMock, result }
 }
 
-describe('useNovelShelving', () => {
-  it('tells where the novel stands in the library and on the shelves', async () => {
-    const { result } = renderShelving({
-      'GET /api/library': [entry(DUNE, 'PAUSED')],
-      'GET /api/categories': [category(1, 'Favourites', [DUNE]), category(2, 'Classics')],
-    })
+describe('shelf drafts', () => {
+  it('loads checked IDs and the original version', async () => {
+    const { result } = start()
 
     await waitFor(() => {
-      expect(result.current.categories).toHaveLength(2)
+      expect(result.current.entry?.status).toBe('PAUSED')
     })
-    expect(result.current.inLibrary).toBe(true)
-    expect(result.current.status).toBe('PAUSED')
-    expect(result.current.shelvedIn).toEqual(new Set([1]))
+    await act(() => result.current.command.mutateAsync('open'))
+    expect(result.current.draft?.ids).toEqual([3])
+    expect(result.current.draft?.entry?.membershipVersion).toBe('entry')
   })
-
-  it('reads the library and the shelves again after dropping the novel, which leaves its shelves too', async () => {
-    let library = [entry(DUNE, 'READING')]
-    let shelves = [category(1, 'Favourites', [DUNE])]
-    const { fetchMock, result } = renderShelving({
-      'GET /api/library': () => library,
-      'GET /api/categories': () => shelves,
-      'DELETE /api/library/7': () => {
-        library = []
-        shelves = [category(1, 'Favourites')]
-
-        return null
-      },
-    })
+  it('discards a drafted shelf without writing', async () => {
+    const { fetchMock, result } = start()
 
     await waitFor(() => {
-      expect(result.current.inLibrary).toBe(true)
+      expect(result.current.entry?.status).toBe('PAUSED')
     })
+    await act(() => result.current.command.mutateAsync('open'))
     act(() => {
-      result.current.toggleLibrary(false)
+      result.current.setDraft(null)
     })
-
-    await waitFor(() => {
-      expect(result.current.shelvedIn.size).toBe(0)
-    })
-    expect(result.current.inLibrary).toBe(false)
-    expect(writesOf(fetchMock)).toEqual([{ route: 'DELETE /api/library/7', body: undefined }])
+    expect(writesOf(fetchMock)).toEqual([])
   })
-
-  it('creates a shelf holding the novel and reports it once the shelves are read again', async () => {
-    let shelves = [category(1, 'Favourites')]
-    const created = vi.fn()
-    const { result } = renderShelving({
-      'GET /api/library': [entry(DUNE, 'READING')],
-      'GET /api/categories': () => shelves,
-      'POST /api/categories': category(5, 'To reread'),
-      'POST /api/categories/5/novels': () => {
-        shelves = [...shelves, category(5, 'To reread', [DUNE])]
-
-        return shelves[1]
-      },
-    })
+  it('replaces the full set only when submitted', async () => {
+    const { fetchMock, result } = start()
 
     await waitFor(() => {
-      expect(result.current.inLibrary).toBe(true)
+      expect(result.current.entry?.status).toBe('PAUSED')
     })
+    await act(() => result.current.command.mutateAsync('open'))
     act(() => {
-      result.current.createCategory('To reread', created)
+      result.current.setDraft((draft) => (draft === null ? null : { ...draft, ids: [] }))
     })
-
-    await waitFor(() => {
-      expect(created).toHaveBeenCalledOnce()
-    })
-    expect(result.current.shelvedIn).toEqual(new Set([5]))
+    await act(() => result.current.command.mutateAsync('apply'))
+    expect(writesOf(fetchMock)).toEqual([
+      {
+        route: 'PUT /api/library/7/categories',
+        body: { expectedShelfVersion: 'shelves', expectedMembershipVersion: 'entry', placement: { categoryIds: [], newCategoryNames: [] } },
+      },
+    ])
   })
 })

@@ -7,6 +7,7 @@ import { cn } from '@/lib/styling/class-names'
 import { fadedForeground } from '../../screen/lib/reader-colors.helpers'
 
 interface ChapterNavProps {
+  onFinish: () => void
   novelId: number
   previousId: number | null
   nextId: number | null
@@ -32,17 +33,23 @@ function NavLink({ to, children }: Readonly<{ to: string | null; children: React
 }
 
 /** The way to the previous and the next chapter, under the text. */
-export function ChapterNav({ novelId, previousId, nextId }: Readonly<ChapterNavProps>) {
+export function ChapterNav({ novelId, previousId, nextId, onFinish }: Readonly<ChapterNavProps>) {
   return (
     <nav className='my-8 flex items-center justify-between gap-3 border-y py-3' style={{ borderColor: fadedForeground(12) }}>
       <NavLink to={previousId === null ? null : paths.chapter(novelId, previousId)}>
         <Icon icon={ArrowLeft01Icon} size={16} />
         Précédent
       </NavLink>
-      <NavLink to={nextId === null ? null : paths.chapter(novelId, nextId)}>
-        Suivant
-        <Icon icon={ArrowRight01Icon} size={16} />
-      </NavLink>
+      {nextId === null ? (
+        <button type='button' onClick={onFinish} className={NAV_BUTTON}>
+          Terminer le chapitre
+        </button>
+      ) : (
+        <Link to={paths.chapter(novelId, nextId)} onClick={onFinish} className={NAV_BUTTON}>
+          Suivant
+          <Icon icon={ArrowRight01Icon} size={16} />
+        </Link>
+      )}
     </nav>
   )
 }

@@ -1,15 +1,12 @@
 import { useSession } from '@/modules/session'
 import { AccountSettings } from '@/features/account/account-settings'
 import { AppearanceSettings } from '@/features/account/appearance'
+import { QuoteCollection } from '@/features/account/profile-quotes'
 import { ProfileHeader } from '@/features/account/profile-header'
 import { ProfileInfoForm } from '@/features/account/profile-form'
 import { useProfileTab } from '../hooks/use-profile-tab'
 import { ProfileTabList } from './profile-tab-list'
 
-/**
- * The profile (issue #17): the identity (banner, avatar, bio), the summary statistics, then the Profile, Appearance and
- * Account tabs.
- */
 export function ProfileScreen() {
   const user = useSession()
   const [tab, setTab] = useProfileTab()
@@ -31,6 +28,7 @@ export function ProfileScreen() {
 
       <div role='tabpanel' id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className='mt-5'>
         {tab === 'profil' && <ProfileInfoForm user={user} />}
+        {tab === 'citations' && <QuoteCollection />}
         {tab === 'apparence' && <AppearanceSettings />}
         {tab === 'compte' && <AccountSettings user={user} />}
       </div>

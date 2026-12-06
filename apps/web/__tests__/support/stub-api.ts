@@ -13,16 +13,18 @@ function routeOf(input: RequestInfo | URL, init: RequestInit | undefined): strin
 }
 
 /** An answer of the stubbed API: a JSON body, null for a 204, or a function computing either at each request. */
-type Answer = object | null | (() => object | null)
+type Answer = object | null | ((url: URL) => object | null)
 
 export type StubAnswers = Record<string, Answer>
 
-function isComputed(answer: Answer): answer is () => object | null {
+function isComputed(answer: Answer): answer is (url: URL) => object | null {
   return typeof answer === 'function'
 }
 
-function respond(answer: Answer): Response {
-  const body = isComputed(answer) ? answer() : answer
+function respond(answer: Answer, url: URL): Response {
+  const body = isComputed(answer) ? answer(url) : answer
+
+  if (body instanceof Response) return body.clone()
 
   return body === null ? new Response(null, { status: 204 }) : Response.json(body)
 }
@@ -37,7 +39,7 @@ export function stubApi(answers: StubAnswers) {
 
     if (!(route in answers)) return Promise.resolve(Response.json({ message: `No answer for ${route}` }, { status: 404 }))
 
-    return Promise.resolve(respond(answers[route] ?? null))
+    return Promise.resolve(respond(answers[route] ?? null, new URL(input instanceof Request ? input.url : String(input))))
   })
 
   vi.stubGlobal('fetch', fetchMock)

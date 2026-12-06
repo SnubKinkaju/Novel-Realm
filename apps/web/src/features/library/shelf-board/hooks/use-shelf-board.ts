@@ -1,50 +1,56 @@
-import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import { useEffect, useState } from 'react'
 import type { ViewMode } from '@/components/view-toggle/ui/view-toggle'
-import type { LibraryEntryResponse, NovelResponse } from '@/lib/api/schema'
-import { countByStatus, shelfItems, sortItems } from '../lib/shelf-board.helpers'
-import type { SortOption, StatusFilter } from '../types/shelf-board.types'
+import { readOptions } from '@/lib/api/api.query'
+import type { LibraryBrowseSort } from '@/lib/api/schema'
+import { readStored, writeStored } from '@/lib/storage/browser-storage'
+import { READING_STATUS_ORDER } from '@/modules/shelving'
+import type { SortOption } from '../types/shelf-board.types'
 
-interface ShelfBoardSource {
-  novels: readonly NovelResponse[]
-  entries: readonly LibraryEntryResponse[]
-  remainingByNovel: ReadonlyMap<number, number>
+const sorts: Record<SortOption, LibraryBrowseSort> = { recent: 'ADDED', title: 'TITLE', unread: 'UNREAD' }
+const filters = {
+  q: parseAsString.withDefault(''),
+  sort: parseAsStringLiteral(['recent', 'title', 'unread'] as const).withDefault('recent'),
+  status: parseAsStringLiteral(READING_STATUS_ORDER),
+  unread: parseAsBoolean.withDefault(false),
+  page: parseAsInteger.withDefault(0),
 }
 
-/**
- * The search, status filter, sort and view of the board, and the items they leave. The status counts are taken before
- * the status filter, so that each pill tells what choosing it would show.
- */
-export function useShelfBoard({ novels, entries, remainingByNovel }: ShelfBoardSource) {
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(null)
-  const [sort, setSort] = useState<SortOption>('recent')
-  const [view, setView] = useState<ViewMode>('grid')
+export function useShelfBoard(active: 'all' | 'uncategorized' | number) {
+  const [params, update] = useQueryStates(filters)
+  const [view, setView] = useState<ViewMode>(() => (readStored('library-view') === 'list' ? 'list' : 'grid'))
+  const computed = active === 'uncategorized' ? 'UNCATEGORIZED' : 'ALL'
 
-  const matching = useMemo(() => shelfItems(novels, entries, search), [novels, entries, search])
-  const items = useMemo(() => {
-    const shown = statusFilter === null ? matching : matching.filter((item) => item.status === statusFilter)
+  const result = useQuery(
+    readOptions('/api/library/items', {
+      query: {
+        scope: typeof active === 'number' ? 'CATEGORY' : computed,
+        ...(typeof active === 'number' ? { categoryId: active } : {}),
+        q: params.q,
+        ...(params.status === null ? {} : { status: params.status }),
+        unreadOnly: params.unread,
+        sort: sorts[params.sort],
+        page: Math.max(0, params.page),
+        size: 30,
+      },
+    }),
+  )
+  const last = result.data === undefined ? null : Math.max(0, result.data.items.totalPages - 1)
 
-    return sortItems(shown, sort, remainingByNovel)
-  }, [matching, statusFilter, sort, remainingByNovel])
-  const statusCounts = useMemo(() => countByStatus(matching), [matching])
+  useEffect(() => {
+    if (last !== null && params.page > last) void update({ page: last })
+  }, [last, params.page, update])
 
   return {
-    search,
-    setSearch,
-    statusFilter,
-    setStatusFilter,
-    sort,
-    setSort,
+    result,
+    ...params,
     view,
-    setView,
-    items,
-    statusCounts,
-    filtered: search !== '' || statusFilter !== null,
-    resetFilters: () => {
-      setSearch('')
-      setStatusFilter(null)
+    update,
+    setView: (value: ViewMode) => {
+      setView(value)
+      writeStored('library-view', value)
     },
+    reset: () => void update(null),
   }
 }
-
-export type ShelfBoardState = ReturnType<typeof useShelfBoard>

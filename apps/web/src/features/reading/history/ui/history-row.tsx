@@ -55,7 +55,8 @@ export function HistoryRow({ entry, onClearNovel }: Readonly<HistoryRowProps>) {
           {entry.novelTitle}
         </Link>
         <p className='truncate text-sm text-muted-foreground'>
-          Ch. {entry.chapterNumber} — {entry.chapterTitle}
+          Ch. {entry.chapterNumber}
+          {entry.chapterTitle.trim() === '' ? null : ` — ${entry.chapterTitle}`}
         </p>
         <p className='mt-0.5 text-xs text-muted-foreground'>{formatDateAndTime(entry.readAt)}</p>
       </div>
