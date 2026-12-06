@@ -770,6 +770,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MemberSafety_blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/blocks/{memberId}": {
         parameters: {
             query?: never;
@@ -2514,6 +2530,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social/posts/{id}/replies/{replyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["PostConversation_removeReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social/posts/{id}/replies/{replyId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MemberSafety_reportReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social/posts/{id}/reports": {
         parameters: {
             query?: never;
@@ -3426,6 +3474,7 @@ export interface components {
             actions: components["schemas"]["MemberAction"][];
             audience: components["schemas"]["MemberAudience"];
             bannerUrl: string | null;
+            blocked: boolean;
             /** Format: int64 */
             followerCount: number | null;
             /** Format: int64 */
@@ -4208,6 +4257,7 @@ export interface components {
             mine: boolean;
             /** Format: date-time */
             publishedAt: string;
+            removable: boolean;
         };
         SocialReportRequest: {
             reason?: string | null;
@@ -4225,6 +4275,8 @@ export interface components {
             postId: number | null;
             reason: string | null;
             reasonCode: components["schemas"]["ReportReason"] | null;
+            /** Format: int64 */
+            replyId: number | null;
             /** Format: int64 */
             reporterId: number;
         };
@@ -4735,7 +4787,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Accepted */
+            /** @description Queued */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -4750,6 +4802,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The queue is full */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionJobResponse"];
+                };
             };
             /** @description Error */
             default: {
@@ -7299,6 +7360,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SelectionConflictResponse"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberSafety_blocks: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseMemberSummaryResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -12714,6 +12814,93 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SocialReplyResponse"];
                 };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostConversation_removeReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberSafety_reportReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialReportRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid body */
             400: {
