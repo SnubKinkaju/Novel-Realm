@@ -62,4 +62,12 @@ class AdminIngestionServiceTest {
                 "Cycle de synchronisation lancé en arrière-plan (ignoré si un autre est déjà en cours)."));
         verify(job).launchFullSync();
     }
+
+    @Test
+    void refusesTheFullRunWhenTheQueueOfTheThreadIsFull() {
+        doThrow(new TaskRejectedException("full")).when(job).launchFullSync();
+
+        assertThat(service.startFullSync()).isEqualTo(new IngestionJobResponse(false, "chikari", "full-sync",
+                "Trop d'imports en attente. Réessaie quand la file se sera vidée."));
+    }
 }

@@ -9,8 +9,8 @@ import com.novelrealm.module.ingestion.sync.IngestionProgressService;
 import com.novelrealm.module.ingestion.sync.NovelSyncService;
 
 /**
- * Runs the ingestion on its background thread, so that the admin endpoints answer at once. It is a bean of its own
- * because {@code @Async} applies through a proxy, to calls that come from another bean only.
+ * Runs the ingestion on its background thread, so that neither the admin endpoints nor the scheduler wait for it. It is
+ * a bean of its own because {@code @Async} applies through a proxy, to calls that come from another bean only.
  */
 @Component
 class IngestionJob {

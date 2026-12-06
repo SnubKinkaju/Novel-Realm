@@ -96,6 +96,17 @@ class AdminIngestionControllerTest {
     }
 
     @Test
+    @WithMockUser(ADMIN)
+    void answers503WhenTheQueueIsFullForAFullRun() {
+        when(ingestionService.startFullSync())
+                .thenReturn(new IngestionJobResponse(false, "chikari", "full-sync", "Full"));
+
+        assertThat(mvc.post().uri("/api/admin/ingestion/sync").with(csrf()))
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.accepted").isEqualTo(false);
+    }
+
+    @Test
     @WithMockUser("reader@example.com")
     void forbidsAUserWhoIsNotAnAdministrator() {
         doThrow(new AdminAccessDeniedException()).when(adminAccess).require(any());

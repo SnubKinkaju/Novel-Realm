@@ -36,6 +36,10 @@ public class UserEntity {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    // The tokens issued before this moment are refused (platform.security.SessionValidityPort).
+    @Column(nullable = false)
+    private Instant sessionsValidFrom;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AuthProviderType provider;
@@ -69,8 +73,10 @@ public class UserEntity {
 
     @PrePersist
     void onCreate() {
-        this.createdAt = Instant.now();
-        this.updatedAt = Instant.now();
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+        this.sessionsValidFrom = now;
     }
 
     @PreUpdate
@@ -98,8 +104,14 @@ public class UserEntity {
         return password;
     }
 
-    public void setPassword(String password) {
+    /** Signs every device out too: the tokens issued until now are refused from their next request on. */
+    public void replacePassword(String password) {
         this.password = password;
+        this.sessionsValidFrom = Instant.now();
+    }
+
+    public Instant getSessionsValidFrom() {
+        return sessionsValidFrom;
     }
 
     public AuthProviderType getProvider() {

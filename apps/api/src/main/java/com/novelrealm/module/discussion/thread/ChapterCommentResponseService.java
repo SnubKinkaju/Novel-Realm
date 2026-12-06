@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -48,12 +49,13 @@ class ChapterCommentResponseService {
      * The threads opened by these roots, each with its replies of {@code repliesByRoot}.
      *
      * @param readerId the reader whose messages, reactions and votes are marked, or null for an anonymous reader
+     * @param hidden the members whose reactions and votes the reader does not see
      */
-    List<ChapterCommentResponse> threads(
-            List<ChapterCommentEntity> roots, Map<Long, List<ChapterCommentEntity>> repliesByRoot, Long readerId) {
+    List<ChapterCommentResponse> threads(List<ChapterCommentEntity> roots,
+            Map<Long, List<ChapterCommentEntity>> repliesByRoot, Long readerId, HiddenMembersProjection hidden) {
         List<ChapterCommentEntity> messages = Stream.concat(
                 roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
-        Feedback feedback = load(messages, readerId);
+        Feedback feedback = load(messages, readerId, hidden);
 
         return roots.stream()
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
@@ -68,7 +70,7 @@ class ChapterCommentResponseService {
         return toResponse(comment, List.of(), feedback);
     }
 
-    private Feedback load(List<ChapterCommentEntity> messages, Long readerId) {
+    private Feedback load(List<ChapterCommentEntity> messages, Long readerId, HiddenMembersProjection hidden) {
         List<Long> ids = messages.stream().map(ChapterCommentEntity::getId).toList();
         List<Long> authorIds = messages.stream().map(ChapterCommentEntity::getUserId).distinct().toList();
 
@@ -76,8 +78,8 @@ class ChapterCommentResponseService {
                 readerId,
                 userDirectory.cardsByIds(authorIds),
                 mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids, readerId),
-                reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId),
-                votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId));
+                reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId, hidden),
+                votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId, hidden));
     }
 
     private static ChapterCommentResponse toResponse(

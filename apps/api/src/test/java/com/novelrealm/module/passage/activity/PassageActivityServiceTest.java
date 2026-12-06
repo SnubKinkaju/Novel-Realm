@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
@@ -40,6 +42,7 @@ class PassageActivityServiceTest {
     /** A chapter whose first and last blocks hold the same text, as scene separators do. */
     private static final long TWIN_CHAPTER_ID = 5L;
     private static final String TWIN_HASH = ChapterCatalogService.hashBlock("Twin line");
+    private static final Collection<Long> NOBODY = HiddenMembersProjection.none().asParameter();
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
@@ -50,15 +53,16 @@ class PassageActivityServiceTest {
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        when(userDirectory.hiddenFrom(READER_ID)).thenReturn(HiddenMembersProjection.none());
         when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn("Opening line\nMoved line");
         when(chapterCatalog.requireContent(TWIN_CHAPTER_ID)).thenReturn("Twin line\nOther line\nTwin line");
     }
 
     @Test
     void placesTheActivityOnTheCurrentBlocksAndCountsTheOrphanedComments() {
-        when(annotationRepository.tallyComments(CHAPTER_ID)).thenReturn(List.of(
+        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY)).thenReturn(List.of(
                 comments(0, MOVED_HASH, 2), comments(1, ChapterCatalogService.hashBlock("Gone line"), 3)));
-        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID)).thenReturn(List.of(
+        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactionsOnTheMovedLine(FIRE, 1, false), reactionsOnTheMovedLine(HEART, 4, true)));
 
         ChapterActivityResponse activity = service.activity(EMAIL, CHAPTER_ID);
@@ -72,7 +76,7 @@ class PassageActivityServiceTest {
     void putsAnEmojiTheReaderHadNotPutOnTheBlock() {
         Anchor anchor = new Anchor(CHAPTER_ID, 1, MOVED_HASH);
         when(annotationRepository.findReactions(anchor, READER_ID)).thenReturn(List.of());
-        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID))
+        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY))
                 .thenReturn(List.of(reactionsOnTheMovedLine(HEART, 1, true)));
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
@@ -141,8 +145,8 @@ class PassageActivityServiceTest {
 
     @Test
     void listsAnEmojiOfTheReaderOnceWhenTwoOfItsAnchorsResolveToTheBlock() {
-        when(annotationRepository.tallyComments(TWIN_CHAPTER_ID)).thenReturn(List.of());
-        when(annotationRepository.tallyReactions(TWIN_CHAPTER_ID, READER_ID)).thenReturn(List.of(
+        when(annotationRepository.tallyComments(TWIN_CHAPTER_ID, NOBODY)).thenReturn(List.of());
+        when(annotationRepository.tallyReactions(TWIN_CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactions(0, TWIN_HASH, FIRE, 1, true), reactions(1, TWIN_HASH, FIRE, 1, true)));
 
         ChapterActivityResponse activity = service.activity(EMAIL, TWIN_CHAPTER_ID);
@@ -177,8 +181,8 @@ class PassageActivityServiceTest {
 
     @Test
     void countsTheBareAndTheQualifiedFormsOfAnEmojiAsOne() {
-        when(annotationRepository.tallyComments(CHAPTER_ID)).thenReturn(List.of());
-        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID)).thenReturn(List.of(
+        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY)).thenReturn(List.of());
+        when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactionsOnTheMovedLine(BARE_HEART, 1, true), reactionsOnTheMovedLine(HEART, 2, false)));
 
         ChapterActivityResponse activity = service.activity(EMAIL, CHAPTER_ID);

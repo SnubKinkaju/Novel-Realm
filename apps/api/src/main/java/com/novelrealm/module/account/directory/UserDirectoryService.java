@@ -3,9 +3,11 @@ package com.novelrealm.module.account.directory;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,6 +81,22 @@ public class UserDirectoryService {
         return userRepository.visibleMentions(ids, viewer, writing).stream()
                 .map(UserDirectoryService::toCard)
                 .collect(Collectors.toUnmodifiableMap(UserCardProjection::id, Function.identity()));
+    }
+
+    /** @param viewerId the signed-in reader, or null for an anonymous one, who hides nobody */
+    @Transactional(readOnly = true)
+    public HiddenMembersProjection hiddenFrom(@Nullable Long viewerId) {
+        if (viewerId == null) {
+            return HiddenMembersProjection.none();
+        }
+
+        return new HiddenMembersProjection(Set.copyOf(userRepository.hiddenFrom(viewerId)));
+    }
+
+    /** Whether one of the two members blocked the other. */
+    @Transactional(readOnly = true)
+    public boolean blocked(Long memberId, Long otherId) {
+        return userRepository.blocked(memberId, otherId);
     }
 
     private static UserCardProjection toCard(UserEntity user) {

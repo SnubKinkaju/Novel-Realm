@@ -1,0 +1,175 @@
+package com.novelrealm.module.account.profile;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import javax.imageio.ImageIO;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.platform.storage.FileStorageService;
+
+/**
+ * The files of the pictures and of a deleted account follow the outcome of the transaction (#28, #119, #198): each
+ * call runs in a transaction of its own, committed or rolled back, against the PostgreSQL container and the test
+ * uploads.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresContainerConfiguration.class)
+class ProfileServiceIntegrationTest {
+
+    private static final Path UPLOADS = Path.of("build/test-uploads");
+    private static final String PUBLIC_PREFIX = "/uploads/";
+
+    @Autowired private JdbcClient jdbc;
+    @Autowired private ProfileService profiles;
+    @Autowired private FileStorageService storage;
+    @Autowired private TransactionTemplate transaction;
+
+    private final List<Path> written = new ArrayList<>();
+    private String email;
+    private long member;
+
+    @BeforeEach
+    void createMember() {
+        String pseudo = "files-" + UUID.randomUUID().toString().substring(0, 8);
+        email = pseudo + "@probe.test";
+        member = jdbc.sql("""
+                INSERT INTO users(pseudo, email, provider, created_at, updated_at)
+                VALUES (?, ?, 'LOCAL', now(), now()) RETURNING id
+                """).params(pseudo, email).query(Long.class).single();
+    }
+
+    @AfterEach
+    void removeMemberAndFiles() throws IOException {
+        jdbc.sql("DELETE FROM users WHERE id = ?").param(member).update();
+
+        for (Path file : written) {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    void aRolledBackPictureChangeKeepsThePreviousFileAndRemovesTheNewOne() {
+        String first = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+        String[] second = new String[1];
+
+        transaction.executeWithoutResult(status -> {
+            second[0] = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+            status.setRollbackOnly();
+        });
+
+        assertThat(avatarUrl()).isEqualTo(first);
+        assertThat(stored(first)).as("the file the row still names").exists();
+        assertThat(stored(second[0])).as("the file of the rolled-back change").doesNotExist();
+    }
+
+    @Test
+    void aCommittedPictureChangeDeletesThePreviousFile() {
+        String first = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+        String second = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+
+        profiles.removeImage(email, ProfileImageKind.AVATAR);
+
+        assertThat(avatarUrl()).isNull();
+        assertThat(stored(first)).doesNotExist();
+        assertThat(stored(second)).doesNotExist();
+    }
+
+    @Test
+    void aRolledBackAccountDeletionKeepsEveryFile() {
+        List<String> files = everyKindOfFile();
+
+        transaction.executeWithoutResult(status -> {
+            profiles.deleteAccount(email);
+            status.setRollbackOnly();
+        });
+
+        assertThat(avatarUrl()).isEqualTo(files.getFirst());
+        assertThat(files).allSatisfy(url -> assertThat(stored(url)).exists());
+    }
+
+    @Test
+    void aDeletedAccountLeavesNoFileOfItsOwnAndKeepsTheOthers() throws IOException {
+        List<String> files = everyKindOfFile();
+        Path neighbour = tracked(Files.write(UPLOADS.resolve("posts").resolve("u" + member + "0-neighbour.jpg"), jpeg()));
+
+        profiles.deleteAccount(email);
+
+        assertThat(files).allSatisfy(url -> assertThat(stored(url)).as(url).doesNotExist());
+        assertThat(neighbour).as("a file of another member whose id starts alike").exists();
+    }
+
+    /** An avatar, a banner, a post image and a quote-card photo, all of the member. */
+    private List<String> everyKindOfFile() {
+        String avatar = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+        String banner = tracked(profiles.replaceImage(email, ProfileImageKind.BANNER, png()).bannerUrl());
+        String post = tracked(storage.storeBytes(jpeg(), member, "posts", "jpg"));
+        String photo = tracked(storage.storeBytes(jpeg(), member, "quote-cards", "jpg"));
+
+        return List.of(avatar, banner, post, photo);
+    }
+
+    private String tracked(String url) {
+        tracked(stored(url));
+
+        return url;
+    }
+
+    private Path tracked(Path file) {
+        written.add(file);
+
+        return file;
+    }
+
+    private String avatarUrl() {
+        return jdbc.sql("SELECT avatar_url FROM users WHERE id = ?")
+                .param(member)
+                .query(String.class)
+                .optional()
+                .orElse(null);
+    }
+
+    private static Path stored(String url) {
+        return UPLOADS.resolve(url.substring(PUBLIC_PREFIX.length()));
+    }
+
+    private static MockMultipartFile png() {
+        return new MockMultipartFile("file", "picture.png", "image/png", image("png"));
+    }
+
+    private static byte[] jpeg() {
+        return image("jpg");
+    }
+
+    private static byte[] image(String format) {
+        var bytes = new ByteArrayOutputStream();
+
+        try {
+            ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), format, bytes);
+        } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+
+        return bytes.toByteArray();
+    }
+}

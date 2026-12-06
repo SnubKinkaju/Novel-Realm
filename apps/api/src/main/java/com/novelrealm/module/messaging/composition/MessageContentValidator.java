@@ -40,7 +40,7 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
     public static String text(String raw) {
         String text = raw.strip();
 
-        if (text.isEmpty() || raw.codePointCount(0, raw.length()) > 2000 || text.indexOf(0) >= 0) {
+        if (text.isEmpty() || raw.codePointCount(0, raw.length()) > 2000) {
             throw MessagingAccessService.invalid("Écrivez entre 1 et 2 000 caractères.");
         }
 

@@ -12,14 +12,17 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mail.MailSendException;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserRepository;
@@ -36,14 +39,22 @@ class RegistrationServiceTest {
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final WelcomeMailService welcomeMailService = mock(WelcomeMailService.class);
     private final AdminAccessService adminAccessService = mock(AdminAccessService.class);
+    private final AttemptThrottleService throttle = mock(AttemptThrottleService.class);
     private final RegistrationService service =
-            new RegistrationService(userRepository, passwordEncoder, welcomeMailService, adminAccessService);
+            new RegistrationService(userRepository, passwordEncoder, welcomeMailService, adminAccessService, throttle);
+
+    private final MockHttpServletRequest client = new MockHttpServletRequest();
+
+    @BeforeEach
+    void welcomeMailsUnderTheirCap() {
+        when(throttle.welcomeMailAllowed()).thenReturn(true);
+    }
 
     @Test
     void registerRefusesAnEmailAlreadyUsed() {
         when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD)))
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
                 .isInstanceOf(EmailAlreadyUsedException.class)
                 .hasMessage("L'email alice@example.com est déjà utilisé");
         verify(userRepository, never()).save(any());
@@ -51,9 +62,10 @@ class RegistrationServiceTest {
 
     @Test
     void registerRefusesACaseVariantOfAnEmailAlreadyUsed() {
+        RegisterRequest variant = new RegisterRequest("Mallory", " Alice@Example.COM ", PASSWORD);
         when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("Mallory", " Alice@Example.COM ", PASSWORD)))
+        assertThatThrownBy(() -> service.register(variant, client))
                 .isInstanceOf(EmailAlreadyUsedException.class)
                 .hasMessage("L'email alice@example.com est déjà utilisé");
         verify(userRepository, never()).save(any());
@@ -64,7 +76,8 @@ class RegistrationServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
 
-        UserResponse response = service.register(new RegisterRequest("Alice", " Alice@Example.COM ", PASSWORD));
+        UserResponse response =
+                service.register(new RegisterRequest("Alice", " Alice@Example.COM ", PASSWORD), client);
 
         assertThat(response.email()).isEqualTo(EMAIL);
         verify(welcomeMailService).send(EMAIL, "Alice");
@@ -76,7 +89,7 @@ class RegistrationServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
         when(userRepository.save(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("users_email"));
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD)))
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
                 .isInstanceOf(EmailAlreadyUsedException.class);
         verifyNoInteractions(welcomeMailService);
     }
@@ -87,7 +100,8 @@ class RegistrationServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
         when(userRepository.save(any(UserEntity.class))).thenThrow(tooLong);
 
-        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD))).isSameAs(tooLong);
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
+                .isSameAs(tooLong);
     }
 
     @Test
@@ -95,7 +109,7 @@ class RegistrationServiceTest {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
 
-        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD));
+        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client);
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(saved.capture());
@@ -111,9 +125,32 @@ class RegistrationServiceTest {
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
         doThrow(new MailSendException("down")).when(welcomeMailService).send(EMAIL, "Alice");
 
-        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD));
+        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client);
 
         assertThat(response.id()).isEqualTo(1L);
+    }
+
+    @Test
+    void anAccountPastTheCapOfTheWelcomeMailsIsCreatedWithoutTheMail() {
+        when(throttle.welcomeMailAllowed()).thenReturn(false);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
+
+        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client);
+
+        assertThat(response.id()).isEqualTo(1L);
+        verifyNoInteractions(welcomeMailService);
+    }
+
+    @Test
+    void aClientRefusedByTheThrottleCreatesNoAccount() {
+        RuntimeException refused = new IllegalStateException("over the limit");
+        doThrow(refused).when(throttle).requireRegistrationAllowed(client);
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
+                .isSameAs(refused);
+        verify(userRepository, never()).save(any());
+        verifyNoInteractions(welcomeMailService);
     }
 
     @Test

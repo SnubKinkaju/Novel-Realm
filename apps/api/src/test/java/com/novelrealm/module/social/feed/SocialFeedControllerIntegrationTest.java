@@ -222,6 +222,86 @@ class SocialFeedControllerIntegrationTest {
     }
 
     @Test
+    void aReplyIsRemovedByItsAuthorThePostAuthorOrAModeratorAndReportedOnceByAReader() throws Exception {
+        Member moderator = member("Moderator" + UUID.randomUUID().toString().substring(0, 8), "safety@example.test");
+        long post = publish(author, "replied", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long own = call(viewer, "POST", replies, Map.of("body", "Mine"), 201).get("id").asLong();
+        long rude = call(neighbor, "POST", replies, Map.of("body", "Rude"), 201).get("id").asLong();
+        long spam = call(neighbor, "POST", replies, Map.of("body", "Spam"), 201).get("id").asLong();
+
+        assertThat(get(viewer, replies).findValues("removable").toString()).isEqualTo("[false, false, true]");
+        assertThat(get(author, replies).findValues("removable").toString()).isEqualTo("[true, true, true]");
+        call(neighbor, "DELETE", replies + "/" + own, null, 404);
+        call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
+        call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        call(viewer, "POST", replies + "/" + own + "/reports", Map.of("reasonCode", "SPAM"), 400);
+        JsonNode queue = get(moderator, "/api/admin/social/reports").get("items");
+        assertThat(queue.size()).isEqualTo(1);
+        assertThat(queue.at("/0/kind").asString()).isEqualTo("REPLY");
+        assertThat(queue.at("/0/replyId").asLong()).isEqualTo(rude);
+        assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
+
+        call(author, "DELETE", replies + "/" + rude, null, 204);
+        call(viewer, "DELETE", replies + "/" + own, null, 204);
+        call(moderator, "DELETE", replies + "/" + spam, null, 204);
+        call(viewer, "DELETE", replies + "/" + own, null, 404);
+        assertThat(get(author, replies).get("items").size()).isZero();
+        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+    }
+
+    @Test
+    void aReaderThePostAuthorBlockedCannotReportTheRepliesUnderThePost() throws Exception {
+        long post = publish(author, "shut", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long reply = call(neighbor, "POST", replies, Map.of("body", "Open reply"), 201).get("id").asLong();
+
+        call(author, "PUT", "/api/me/blocks/" + viewer.id(), null, 204);
+
+        call(viewer, "GET", replies, null, 404);
+        call(viewer, "POST", replies + "/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 404);
+        assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE reply_id = ?").param(reply)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void aReplyTheReaderReportedLeavesTheirRepliesAndTheirCountOnly() throws Exception {
+        long post = publish(author, "reported-reply", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long reply = call(neighbor, "POST", replies, Map.of("body", "Reported"), 201).get("id").asLong();
+
+        call(viewer, "POST", replies + "/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 204);
+
+        assertThat(get(viewer, replies).get("items").size()).isZero();
+        assertThat(get(viewer, POSTS + "/" + post).get("replyCount").asLong()).isZero();
+        assertThat(get(author, replies).at("/items/0/id").asLong()).isEqualTo(reply);
+        assertThat(get(author, POSTS + "/" + post).get("replyCount").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void theBlockerListsTheMembersTheyBlockedSeesTheirIdentityAloneAndUnblocksThem() throws Exception {
+        call(viewer, "PUT", "/api/me/blocks/" + neighbor.id(), null, 204);
+        call(viewer, "PUT", "/api/me/blocks/" + author.id(), null, 204);
+
+        JsonNode blocked = get(viewer, "/api/me/blocks");
+        assertThat(blocked.findValues("id").toString()).isEqualTo("[%d, %d]".formatted(author.id(), neighbor.id()));
+        assertThat(get(viewer, "/api/me/blocks?limit=1").get("nextCursor").asString()).isEqualTo("1");
+        assertThat(get(neighbor, "/api/me/blocks").get("items").size()).isZero();
+        JsonNode profile = get(viewer, neighbor.profile());
+        assertThat(profile.get("blocked").asBoolean()).isTrue();
+        assertThat(profile.get("actions").size()).isZero();
+        assertThat(profile.at("/member/pseudo").asString()).isEqualTo(neighbor.pseudo());
+        assertThat(profile.at("/member/bio").isNull()).isTrue();
+        assertThat(profile.get("followerCount").isNull()).isTrue();
+        call(neighbor, "GET", viewer.profile(), null, 404);
+
+        call(viewer, "DELETE", "/api/me/blocks/" + neighbor.id(), null, 204);
+        assertThat(get(viewer, neighbor.profile()).get("blocked").asBoolean()).isFalse();
+        assertThat(get(neighbor, viewer.profile()).get("blocked").asBoolean()).isFalse();
+        assertThat(get(viewer, "/api/me/blocks").findValues("id").toString()).isEqualTo("[%d]".formatted(author.id()));
+    }
+
+    @Test
     void feedUsesTheFullKeyAndFiltersAudienceBeforeTakingTheNextPage() throws Exception {
         call(viewer, "PUT", author.follow(), null, 200);
         long first = publish(author, "first", recap("first"), 201).get("id").asLong();
@@ -423,7 +503,11 @@ class SocialFeedControllerIntegrationTest {
 
     private Member member(String name) {
         String pseudo = name + UUID.randomUUID().toString().substring(0, 8);
-        String email = pseudo + "@example.test";
+
+        return member(pseudo, pseudo + "@example.test");
+    }
+
+    private Member member(String pseudo, String email) {
         long id = jdbc.sql("INSERT INTO users(pseudo, email, bio, created_at, updated_at) VALUES (?, ?, 'Biography', now(), now()) RETURNING id")
                 .params(pseudo, email).query(Long.class).single();
         users.add(id);

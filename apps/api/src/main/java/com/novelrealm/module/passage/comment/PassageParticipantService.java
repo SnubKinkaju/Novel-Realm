@@ -37,7 +37,8 @@ class PassageParticipantService {
     List<MentionSuggestionResponse> suggest(
             String email, Long chapterId, int blockIndex, @Nullable String query, @Nullable Long replyToId) {
         Long requesterId = userDirectory.requireIdByEmail(email);
-        List<PassageAnnotationEntity> latestFirst = threadService.commentsOf(chapterId, blockIndex).reversed();
+        List<PassageAnnotationEntity> latestFirst =
+                threadService.commentsOf(chapterId, blockIndex, userDirectory.hiddenFrom(requesterId)).reversed();
 
         return mentionSuggestions.suggest(requesterId, query, participants(latestFirst, replyToId));
     }

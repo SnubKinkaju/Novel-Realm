@@ -3,9 +3,12 @@ package com.novelrealm.module.account.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -69,6 +72,29 @@ class UserRepositoryTest {
                 new UserEntity("Spaced", " Spaced@Example.COM ", "hash", AuthProviderType.LOCAL));
 
         assertThat(user.getEmail()).isEqualTo("spaced@example.com");
+    }
+
+    @Test
+    void theSessionsOfANewAccountStartAtItsCreationAndRestartWithEachPasswordChange() {
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        UserEntity user = entities.persistAndFlush(new UserEntity("Session", "session@example.com", "hash",
+                AuthProviderType.LOCAL));
+        Instant created = users.findSessionsValidFromByEmail("Session@Example.com").orElseThrow();
+
+        user.replacePassword("new hash");
+        entities.persistAndFlush(user);
+
+        assertThat(created).isAfterOrEqualTo(before);
+        assertThat(users.findSessionsValidFromByEmail("session@example.com")).get(InstanceOfAssertFactories.INSTANT)
+                .isAfter(created);
+    }
+
+    @Test
+    void theSessionsOfAnAccountThatPredatesThemAreValidSinceTheEpochAndAnUnknownAddressHasNone() {
+        legacyAccount("Older@Example.com");
+
+        assertThat(users.findSessionsValidFromByEmail("older@example.com")).contains(Instant.EPOCH);
+        assertThat(users.findSessionsValidFromByEmail("nobody@example.com")).isEmpty();
     }
 
     @Test

@@ -23,9 +23,13 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class PostConversationService {
 
     private static final String REPLY = """
-            SELECT r.id, r.author_id, u.pseudo, u.avatar_url, r.body, r.published_at, u.id = :viewer AS mine
-            FROM social_reply r JOIN users u ON u.id = r.author_id
+            SELECT r.id, r.author_id, u.pseudo, u.avatar_url, r.body, r.published_at, u.id = :viewer AS mine,
+                (:admin OR u.id = :viewer OR p.author_id = :viewer) AS removable
+            FROM social_reply r JOIN users u ON u.id = r.author_id JOIN social_post p ON p.id = r.post_id
             """;
+
+    /** The signed-in member, and whether the allow-list of the administrators names them. */
+    record Reader(String email, boolean admin) {}
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -37,28 +41,52 @@ class PostConversationService {
         this.feed = feed;
     }
 
+    /** The replies the viewer can read, newest first, less those they reported, as a reported post leaves their Fil. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    CursorPageResponse<SocialReplyResponse> replies(String email, long post, boolean reveal, @Nullable String cursor, int limit) {
-        long viewer = access.viewer(email);
+    CursorPageResponse<SocialReplyResponse> replies(Reader reader, long post, boolean reveal, @Nullable String cursor, int limit) {
+        long viewer = access.viewer(reader.email());
         requireOpen(feed.post(viewer, post, reveal));
 
         var rows = jdbc.sql(REPLY + """
-                WHERE r.post_id = :post AND social_can_read(:viewer, u.id) AND r.id < :before ORDER BY r.id DESC LIMIT :limit
-                """).param("viewer", viewer).param("post", post).param("before", CursorPageResponse.before(cursor))
+                WHERE r.post_id = :post AND social_can_read(:viewer, u.id) AND r.id < :before
+                  AND NOT EXISTS (SELECT 1 FROM social_report s WHERE s.reporter_id = :viewer AND s.reply_id = r.id
+                      AND s.kind = 'REPLY')
+                ORDER BY r.id DESC LIMIT :limit
+                """).param("viewer", viewer).param("admin", reader.admin()).param("post", post)
+                .param("before", CursorPageResponse.before(cursor))
                 .param("limit", CursorPageResponse.limit(limit) + 1).query(PostConversationService::read).list();
 
         return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
     }
 
-    SocialReplyResponse reply(String email, long post, boolean reveal, SocialReplyRequest request) {
-        long viewer = access.viewer(email);
+    SocialReplyResponse reply(Reader reader, long post, boolean reveal, SocialReplyRequest request) {
+        long viewer = access.viewer(reader.email());
         lockPost(viewer, post);
         requireOpen(feed.post(viewer, post, reveal));
         long reply = jdbc.sql("INSERT INTO social_reply(post_id, author_id, body) VALUES (?, ?, ?) RETURNING id")
                 .params(post, viewer, request.body().strip()).query(Long.class).single();
 
-        return jdbc.sql(REPLY + " WHERE r.id = :id").param("viewer", viewer).param("id", reply)
-                .query(PostConversationService::read).single();
+        return jdbc.sql(REPLY + " WHERE r.id = :id").param("viewer", viewer).param("admin", reader.admin())
+                .param("id", reply).query(PostConversationService::read).single();
+    }
+
+    /**
+     * Removes the reply for its author, for the author of the post when they can read the reply, and for an
+     * administrator; its reports are settled with it, the content they were about being gone.
+     */
+    void removeReply(Reader reader, long post, long reply) {
+        long viewer = access.viewer(reader.email());
+        jdbc.sql("""
+                SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
+                WHERE r.id = :reply AND r.post_id = :post
+                  AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_can_read(:viewer, r.author_id)))
+                FOR UPDATE OF r
+                """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
+                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+
+        jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE reply_id = ? AND kind = 'REPLY'")
+                .param(reply).update();
+        jdbc.sql("DELETE FROM social_reply WHERE id = ?").param(reply).update();
     }
 
     SocialPostResponse react(String email, long post, boolean add, boolean reveal) {
@@ -96,6 +124,6 @@ class PostConversationService {
         var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"), row.getString("avatar_url"));
 
         return new SocialReplyResponse(row.getLong("id"), author, row.getString("body"), row.getTimestamp("published_at").toInstant(),
-                row.getBoolean("mine"));
+                row.getBoolean("mine"), row.getBoolean("removable"));
     }
 }

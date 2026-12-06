@@ -78,7 +78,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void countsTheMessagesOfAChapter() {
-        when(countService.count(4L)).thenReturn(5L);
+        when(countService.count(EMAIL, 4L)).thenReturn(5L);
 
         assertThat(mvc.get().uri("/api/chapters/4/comments/count"))
                 .hasStatus(HttpStatus.OK)
@@ -88,7 +88,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void countsTheMessagesOfEachChapterOfANovelByChapterId() {
-        when(countService.countsByNovel(7L)).thenReturn(Map.of(2L, 5L));
+        when(countService.countsByNovel(EMAIL, 7L)).thenReturn(Map.of(2L, 5L));
 
         assertThat(mvc.get().uri("/api/novels/7/comment-counts"))
                 .hasStatus(HttpStatus.OK)

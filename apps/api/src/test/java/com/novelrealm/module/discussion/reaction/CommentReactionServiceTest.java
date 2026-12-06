@@ -13,17 +13,20 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentReactionService.class})
+@Import({PostgresContainerConfiguration.class, CommentReactionService.class, UserDirectoryService.class})
 class CommentReactionServiceTest {
 
     private static final long MESSAGE_ID = 7L;
     private static final long OTHER_MESSAGE_ID = 8L;
     private static final String FIRE = "🔥";
     private static final String HEART = "❤️";
+    private static final HiddenMembersProjection NOBODY = HiddenMembersProjection.none();
 
     @Autowired
     private TestEntityManager entities;
@@ -52,7 +55,7 @@ class CommentReactionServiceTest {
         reactions.toggle(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, bob, FIRE);
 
         Map<Long, CommentReactionsResponse> summaries =
-                reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID, OTHER_MESSAGE_ID), bob);
+                reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID, OTHER_MESSAGE_ID), bob, NOBODY);
 
         assertThat(summaries).containsOnlyKeys(MESSAGE_ID);
         assertThat(summaries.get(MESSAGE_ID).reactions())
@@ -65,11 +68,27 @@ class CommentReactionServiceTest {
         long alice = reader("alice");
         reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
 
-        CommentReactionsResponse summary = reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null)
+        CommentReactionsResponse summary = reactions
+                .summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY)
                 .get(MESSAGE_ID);
 
         assertThat(summary.myReactions()).isEmpty();
         assertThat(summary.reactions()).containsExactly(new EmojiTallyResponse(FIRE, 1));
+    }
+
+    @Test
+    void answersAToggleWithoutTheReactionsOfAMemberTheReaderBlocked() {
+        long alice = reader("alice");
+        long bob = reader("bob");
+        reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, bob, FIRE);
+        block(alice, bob);
+
+        CommentReactionsResponse after = reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+
+        assertThat(after).isEqualTo(new CommentReactionsResponse(
+                MESSAGE_ID, List.of(new EmojiTallyResponse(FIRE, 1)), List.of(FIRE)));
+        assertThat(reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY)
+                .get(MESSAGE_ID).reactions()).containsExactly(new EmojiTallyResponse(FIRE, 2));
     }
 
     @Test
@@ -89,8 +108,8 @@ class CommentReactionServiceTest {
 
         reactions.deleteFor(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID));
 
-        assertThat(reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice)).isEmpty();
-        assertThat(reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID), alice))
+        assertThat(reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice, NOBODY)).isEmpty();
+        assertThat(reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID), alice, NOBODY))
                 .containsOnlyKeys(MESSAGE_ID);
     }
 
@@ -103,5 +122,14 @@ class CommentReactionServiceTest {
                 .setParameter("pseudo", pseudo)
                 .setParameter("email", pseudo + "@example.com")
                 .getSingleResult()).longValue();
+    }
+
+    private void block(long owner, long member) {
+        entities.getEntityManager()
+                .createNativeQuery(
+                        "INSERT INTO social_restriction (owner_id, member_id, kind) VALUES (:owner, :member, 'BLOCK')")
+                .setParameter("owner", owner)
+                .setParameter("member", member)
+                .executeUpdate();
     }
 }

@@ -51,15 +51,18 @@ class MemberProfileService {
                     EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = :viewer AND member_id = u.id AND kind = 'MUTE') AS muted,
                     EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND member_id = u.id AND kind = 'MEMBER') AS reported,
                     EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer
-                        AND status = 'FOLLOWING') AS follows_you
+                        AND status = 'FOLLOWING') AS follows_you,
+                    EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = :viewer AND member_id = u.id
+                        AND kind = 'BLOCK') AS blocked
                 FROM users u LEFT JOIN social_preference p ON p.user_id = u.id
                 LEFT JOIN social_follow f ON f.followed_id = u.id AND f.follower_id = :viewer
                 CROSS JOIN LATERAL (SELECT social_can_read(:viewer, u.id) AS allowed) rights
-                WHERE u.id = :member AND NOT social_blocked(:viewer, u.id)
+                WHERE u.id = :member AND NOT EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = u.id
+                    AND member_id = :viewer AND kind = 'BLOCK')
                 """).param("member", member).param("viewer", viewer)
                 .query((r, i) -> new Profile(MemberSummaryResponse.from(r), r.getString("banner"), r.getBoolean("private_profile"),
                         r.getBoolean("share"), r.getBoolean("allowed"), r.getBoolean("muted"), r.getBoolean("reported"),
-                        r.getBoolean("follows_you"),
+                        r.getBoolean("follows_you"), r.getBoolean("blocked"),
                         new Customisation(r.getBoolean("show_comments"), r.getBoolean("show_stats"), r.getString("accent"),
                                 r.getObject("pinned_post_id", Long.class), r.getTimestamp("created_at").toInstant())))
                 .optional().orElseThrow(SocialAccessService::unavailable);
@@ -96,7 +99,8 @@ class MemberProfileService {
                 counts.followers(), counts.following(), profile.muted(), profile.reported(), sections,
                 profile.actions(), showcase, shelves, tabs, ownerOnly, profile.allowed() ? look.accent() : null,
                 profile.allowed() ? look.pinnedPostId() : null, profile.allowed() ? look.memberSince() : null,
-                profile.allowed() ? postCount(member) : null, profile.followsYou(), known.faces(), known.count());
+                profile.allowed() ? postCount(member) : null, profile.followsYou(), known.faces(), known.count(),
+                profile.blocked());
     }
 
     /** The owner sees every tab; members see the opt-in ones only when the owner chose so. */
@@ -200,7 +204,8 @@ class MemberProfileService {
             Instant memberSince) {}
 
     private record Profile(MemberSummaryResponse identity, @Nullable String banner, boolean privateProfile, boolean share,
-            boolean allowed, boolean muted, boolean reported, boolean followsYou, Customisation customisation) {
+            boolean allowed, boolean muted, boolean reported, boolean followsYou, boolean blocked,
+            Customisation customisation) {
 
         MemberAudience audience() {
             if (identity.relation() == MemberRelationStatus.SELF) {
@@ -213,6 +218,11 @@ class MemberProfileService {
         List<MemberAction> actions() {
             if (identity.relation() == MemberRelationStatus.SELF) {
                 return List.of(MemberAction.EDIT, MemberAction.SHARE, MemberAction.SETTINGS);
+            }
+
+            // The blocker sees the identity and « Débloquer », which the app draws from blocked, not from an action.
+            if (blocked) {
+                return List.of();
             }
 
             var actions = new ArrayList<MemberAction>();

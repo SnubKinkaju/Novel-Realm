@@ -2,6 +2,7 @@ package com.novelrealm.module.account.auth;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import com.novelrealm.platform.mail.MailService;
 
@@ -42,8 +43,13 @@ class WelcomeMailService {
         this.frontendUrl = frontendUrl;
     }
 
-    /** @throws org.springframework.mail.MailException when the message cannot be built or sent */
+    /**
+     * The pseudo is the member's own text, or the Google display name, and is escaped: in the HTML of the mail, a
+     * markup pseudo would put its links and images under the sender of the project.
+     *
+     * @throws org.springframework.mail.MailException when the message cannot be built or sent
+     */
     void send(String toAddress, String pseudo) {
-        mailService.sendHtml(toAddress, SUBJECT, TEMPLATE.formatted(pseudo, frontendUrl));
+        mailService.sendHtml(toAddress, SUBJECT, TEMPLATE.formatted(HtmlUtils.htmlEscape(pseudo), frontendUrl));
     }
 }

@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -41,16 +42,21 @@ class PassageCommentResponseService {
         this.votes = votes;
     }
 
-    /** The root comments among these, each with its replies, oldest first. */
-    List<PassageCommentResponse> threads(List<PassageAnnotationEntity> comments, Long readerId) {
+    /**
+     * The root comments among these, each with its replies, oldest first.
+     *
+     * @param hidden the members whose reactions and votes the reader does not see
+     */
+    List<PassageCommentResponse> threads(
+            List<PassageAnnotationEntity> comments, Long readerId, HiddenMembersProjection hidden) {
         List<Long> ids = comments.stream().map(PassageAnnotationEntity::getId).toList();
         List<Long> authorIds = comments.stream().map(PassageAnnotationEntity::getUserId).distinct().toList();
         Feedback feedback = new Feedback(
                 readerId,
                 userDirectory.cardsByIds(authorIds),
                 mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, ids, readerId),
-                reactions.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId),
-                votes.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId));
+                reactions.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId, hidden),
+                votes.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId, hidden));
 
         Map<Long, List<PassageAnnotationEntity>> repliesByRoot = comments.stream()
                 .filter(comment -> !comment.isRoot())

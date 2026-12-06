@@ -67,7 +67,9 @@ public class SocialFeedService {
                     FROM social_media m WHERE m.post_id = p.id)::text AS media,
                 EXISTS (SELECT 1 FROM social_reaction WHERE post_id = p.id AND user_id = :viewer) AS reacted,
                 (SELECT count(*) FROM social_reaction WHERE post_id = p.id AND NOT social_hidden(:viewer, user_id)) AS reaction_count,
-                (SELECT count(*) FROM social_reply WHERE post_id = p.id AND social_can_read(:viewer, author_id)) AS reply_count
+                (SELECT count(*) FROM social_reply rp WHERE rp.post_id = p.id AND social_can_read(:viewer, rp.author_id)
+                    AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND reply_id = rp.id
+                        AND kind = 'REPLY')) AS reply_count
             """;
 
     /** The tallest and the widest a single image is drawn, 4:5 and 1.91:1, as Instagram clamps them. */

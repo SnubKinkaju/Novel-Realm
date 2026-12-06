@@ -4,17 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -22,6 +25,7 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.novelrealm.module.account.throttle.TooManyAttemptsException;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserNotFoundException;
 import com.novelrealm.module.account.user.UserResponse;
@@ -120,6 +124,33 @@ class ProfileControllerTest {
                 .hasStatus(HttpStatus.NO_CONTENT);
 
         verify(profileService).changePassword(EMAIL, new ChangePasswordRequest("current", "brand new password"));
+        verify(tokenService).refresh(eq(EMAIL), any());
+    }
+
+    @Test
+    void aNewPasswordLongerThanBcryptHashesIsRefusedInsteadOfFailing() {
+        String body = "{\"currentPassword\":\"current\",\"newPassword\":\"" + "é".repeat(40) + "\"}";
+
+        assertThat(mvc.put().uri("/api/users/me/password").with(user(EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"errors": {"newPassword": "Le mot de passe est trop long : 72 caractères au plus, \
+                        moins avec des lettres accentuées"}}""");
+        verifyNoInteractions(profileService);
+    }
+
+    @Test
+    void aPasswordCheckOverItsLimitAnswersTooManyRequests() {
+        ChangePasswordRequest guess = new ChangePasswordRequest("guess", "brand new password");
+        doThrow(new TooManyAttemptsException(Duration.ofMinutes(15))).when(profileService).changePassword(EMAIL, guess);
+
+        assertThat(mvc.put().uri("/api/users/me/password").with(user(EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"guess\",\"newPassword\":\"brand new password\"}"))
+                .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .hasHeader(HttpHeaders.RETRY_AFTER, "900");
+        verify(tokenService, never()).refresh(any(), any());
     }
 
     @Test

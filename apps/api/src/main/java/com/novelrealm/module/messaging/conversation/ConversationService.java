@@ -62,6 +62,9 @@ public class ConversationService {
                 .params(low, high).query(Long.class).optional();
 
         if (existing.isPresent()) {
+            // A request the viewer declined waits again for an answer: declining is silent, and never shuts the pair.
+            jdbc.sql("UPDATE dm_member SET state = 'REQUEST' WHERE conversation_id = ? AND user_id = ? AND state = 'DECLINED'")
+                    .params(existing.get(), viewer).update();
             var context = access.require(viewer, existing.get());
 
             if (context.firstSender() == null) {

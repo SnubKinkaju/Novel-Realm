@@ -1,6 +1,7 @@
 package com.novelrealm.module.passage.activity;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.Reac
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
  * when the chapter opens, and the reactions a reader toggles on a block. The anchors resolve on the current text, so
  * that a chapter ingested again shows its marks on the right paragraphs; an anchor whose block is gone points nowhere.
+ * The comments and reactions of the members hidden from the reader are not counted.
  */
 @Service
 class PassageActivityService {
@@ -50,10 +52,12 @@ class PassageActivityService {
     ChapterActivityResponse activity(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
+        Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
-        long orphanedComments = addComments(anchors, annotationRepository.tallyComments(chapterId), activityByBlock);
-        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId), activityByBlock);
+        long orphanedComments =
+                addComments(anchors, annotationRepository.tallyComments(chapterId, hidden), activityByBlock);
+        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId, hidden), activityByBlock);
 
         return new ChapterActivityResponse(
                 activityByBlock.entrySet().stream()
@@ -143,7 +147,9 @@ class PassageActivityService {
 
     private PassageReactionResponse reactionsOf(ChapterAnchors anchors, Anchor anchor, Long userId) {
         BlockActivity activity = new BlockActivity();
-        annotationRepository.tallyReactions(anchor.chapterId(), userId).stream()
+        Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
+
+        annotationRepository.tallyReactions(anchor.chapterId(), userId, hidden).stream()
                 .filter(tally -> anchor.textHash().equals(tally.getTextHash()))
                 .filter(tally -> anchors.resolvesTo(tally.getBlockIndex(), tally.getTextHash(), anchor.blockIndex()))
                 .forEach(tally -> activity.addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));

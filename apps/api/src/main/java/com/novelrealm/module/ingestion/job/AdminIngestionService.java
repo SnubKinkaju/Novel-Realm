@@ -47,8 +47,13 @@ class AdminIngestionService {
                 "Import de « " + slug + " » ajouté à la file. Suis la progression ci-dessous.");
     }
 
+    /** @return not accepted when the queue of the ingestion thread is full */
     IngestionJobResponse startFullSync() {
-        job.launchFullSync();
+        try {
+            job.launchFullSync();
+        } catch (TaskRejectedException ex) {
+            return new IngestionJobResponse(false, source.sourceKey(), FULL_SYNC_TARGET, QUEUE_FULL);
+        }
 
         return new IngestionJobResponse(true, source.sourceKey(), FULL_SYNC_TARGET, FULL_SYNC_STARTED);
     }

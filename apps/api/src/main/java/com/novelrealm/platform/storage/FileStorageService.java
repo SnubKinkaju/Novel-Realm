@@ -24,8 +24,6 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,8 +35,6 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class FileStorageService {
-
-    private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
 
     static final String PUBLIC_PREFIX = "/uploads/";
 
@@ -79,22 +75,9 @@ public class FileStorageService {
      * @throws InvalidUploadException when the file is missing, too large, or not a JPEG, PNG or WebP image
      */
     public String storeImage(MultipartFile file, Long ownerId, String directory, int maximumMegabytes) {
-        if (file == null || file.isEmpty()) {
-            throw new InvalidUploadException(MISSING_FILE);
-        }
+        byte[] bytes = readImage(file, maximumMegabytes);
 
-        if (file.getSize() > maximumMegabytes * BYTES_PER_MEGABYTE) {
-            throw new InvalidUploadException(TOO_LARGE.formatted(maximumMegabytes));
-        }
-
-        byte[] bytes = read(file);
-        String extension = detectExtension(bytes)
-                .orElseThrow(() -> new InvalidUploadException(UNSUPPORTED_FORMAT));
-
-        String fileName = FILE_NAME.formatted(ownerId, UUID.randomUUID(), extension);
-        write(root.resolve(directory), fileName, bytes);
-
-        return PUBLIC_PREFIX + directory + "/" + fileName;
+        return storeBytes(bytes, ownerId, directory, detectExtension(bytes).orElseThrow());
     }
 
     /**
@@ -124,33 +107,47 @@ public class FileStorageService {
         return bytes;
     }
 
-    /** Stores bytes the caller produced, such as a re-encoded image, and returns their public path. */
+    /**
+     * Stores bytes the caller produced, such as a re-encoded image, and returns their public path. When the transaction
+     * that stores the path rolls back, the file goes with it.
+     */
     public String storeBytes(byte[] bytes, Long ownerId, String directory, String extension) {
         String fileName = FILE_NAME.formatted(ownerId, UUID.randomUUID(), extension);
-        write(root.resolve(directory), fileName, bytes);
+        Path file = write(root.resolve(directory), fileName, bytes);
+        UploadCleanupListener.afterRollback(() -> UploadCleanupListener.deleteQuietly(file));
 
         return PUBLIC_PREFIX + directory + "/" + fileName;
+    }
+
+    /**
+     * Deletes a stored file from its public path once the transaction that stops naming it commits, so that a rollback
+     * keeps the file of the row it restores; outside a transaction, at once.
+     */
+    public void deleteAfterCommit(String publicUrl) {
+        UploadCleanupListener.afterCommit(() -> deleteIfLocal(publicUrl));
+    }
+
+    /**
+     * Deletes every file this owner stored, in every directory of the uploads, once the transaction commits: the rows
+     * that named them may be gone by cascade, and the files are found by the owner their name carries.
+     */
+    public void deleteAllOfOwnerAfterCommit(long ownerId) {
+        UploadCleanupListener.afterCommit(() -> UploadCleanupListener.deleteAllOfOwner(root, ownerId));
     }
 
     /**
      * Deletes a stored file from its public path. An external URL (a Google picture) or a path that leaves the upload
      * directory is ignored, and so is a disk error: a file left orphaned on disk is better than a failed request.
      */
-    public void deleteIfLocal(String publicUrl) {
+    void deleteIfLocal(String publicUrl) {
         if (publicUrl == null || !publicUrl.startsWith(PUBLIC_PREFIX)) {
             return;
         }
 
         Path target = root.resolve(publicUrl.substring(PUBLIC_PREFIX.length())).normalize();
 
-        if (!target.startsWith(root)) {
-            return;
-        }
-
-        try {
-            Files.deleteIfExists(target);
-        } catch (IOException exception) {
-            log.warn("Could not delete the upload {}", target, exception);
+        if (target.startsWith(root)) {
+            UploadCleanupListener.deleteQuietly(target);
         }
     }
 
@@ -162,10 +159,11 @@ public class FileStorageService {
         }
     }
 
-    private static void write(Path directory, String fileName, byte[] bytes) {
+    private static Path write(Path directory, String fileName, byte[] bytes) {
         try {
             Files.createDirectories(directory);
-            Files.write(directory.resolve(fileName), bytes);
+
+            return Files.write(directory.resolve(fileName), bytes);
         } catch (IOException exception) {
             throw new UncheckedIOException(WRITE_FAILURE, exception);
         }

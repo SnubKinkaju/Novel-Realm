@@ -18,7 +18,8 @@ import com.novelrealm.platform.web.CursorPageResponse;
 
 /**
  * The members a viewer may pick to write to, each with what a first message would meet: the reach follows the rule of
- * {@link ConversationService#canWrite}, every rule of a page answered by the one query that reads the page.
+ * {@link ConversationService#canWrite}, every rule of a page answered by the one query that reads the page. A request
+ * the viewer declined carries no conversation id: the client opens it again, which brings the request back.
  */
 @Service
 public class MessagingCandidateService {
@@ -30,7 +31,9 @@ public class MessagingCandidateService {
                 EXISTS (SELECT 1 FROM social_follow fg WHERE fg.follower_id = :viewer AND fg.followed_id = u.id
                     AND fg.status = 'FOLLOWING') AS viewer_follows,
                 coalesce(s.audience, CASE WHEN social_can_read(0, u.id) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS audience,
-                social_can_read(:viewer, u.id) AS readable, c.id AS conversation_id, c.first_sender IS NOT NULL AS started
+                social_can_read(:viewer, u.id) AS readable, c.first_sender IS NOT NULL AS started,
+                CASE WHEN NOT EXISTS (SELECT 1 FROM dm_member d WHERE d.conversation_id = c.id AND d.user_id = :viewer
+                    AND d.state = 'DECLINED') THEN c.id END AS conversation_id
             """;
     private static final String JOINS = """
             LEFT JOIN dm_settings s ON s.user_id = u.id

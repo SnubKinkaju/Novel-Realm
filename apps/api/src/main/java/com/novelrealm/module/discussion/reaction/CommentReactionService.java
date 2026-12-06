@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -20,13 +22,17 @@ import com.novelrealm.module.discussion.message.SourceKind;
 public class CommentReactionService {
 
     private final CommentReactionRepository reactionRepository;
+    private final UserDirectoryService userDirectory;
 
-    CommentReactionService(CommentReactionRepository reactionRepository) {
+    CommentReactionService(CommentReactionRepository reactionRepository, UserDirectoryService userDirectory) {
         this.reactionRepository = reactionRepository;
+        this.userDirectory = userDirectory;
     }
 
     /**
-     * Puts the emoji on the message, or removes it when the user had put it, and returns the reactions after it.
+     * Puts the emoji on the message, or removes it when the user had put it, and returns the reactions after it. The
+     * toggles of one reader run one after the other: two taps at once would both find nothing to remove, and the
+     * second insert would break the unique key.
      *
      * @throws InvalidCommentException when the string is not an emoji
      */
@@ -35,13 +41,15 @@ public class CommentReactionService {
         String emoji = EmojiValidator.sanitize(rawEmoji)
                 .orElseThrow(() -> new InvalidCommentException("Ce n'est pas un emoji valide"));
 
+        userDirectory.lockWriter(userId);
+
         reactionRepository.findBySourceKindAndSourceIdAndUserIdAndEmoji(kind, messageId, userId, emoji)
                 .ifPresentOrElse(
                         reactionRepository::delete,
                         () -> reactionRepository.save(new CommentReactionEntity(kind, messageId, userId, emoji)));
         reactionRepository.flush();
 
-        return summarize(kind, List.of(messageId), userId)
+        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
                 .getOrDefault(messageId, CommentReactionsResponse.none(messageId));
     }
 
@@ -49,16 +57,18 @@ public class CommentReactionService {
      * The reactions of these messages, by message id: a message without reaction has no entry.
      *
      * @param currentUserId the reader whose own reactions are marked, or null for an anonymous reader
+     * @param hidden the members whose reactions the reader does not see, nor counts
      */
     @Transactional(readOnly = true)
     public Map<Long, CommentReactionsResponse> summarize(
-            SourceKind kind, Collection<Long> messageIds, Long currentUserId) {
+            SourceKind kind, Collection<Long> messageIds, Long currentUserId, HiddenMembersProjection hidden) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
 
         Map<Long, List<CommentReactionEntity>> reactionsByMessage =
                 reactionRepository.findBySourceKindAndSourceIdIn(kind, messageIds).stream()
+                        .filter(reaction -> !hidden.hides(reaction.getUserId()))
                         .collect(Collectors.groupingBy(
                                 CommentReactionEntity::getSourceId, LinkedHashMap::new, Collectors.toList()));
 

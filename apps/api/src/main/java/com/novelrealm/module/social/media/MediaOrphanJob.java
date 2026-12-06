@@ -11,7 +11,8 @@ import com.novelrealm.platform.storage.FileStorageService;
 
 /**
  * Removes the images no post carries a day after their upload: a composer closed before publishing, or the images of a
- * post since withdrawn. The rows go first, so that a file is never served without its row.
+ * post since withdrawn. The files go once the rows are committed, so that a file is never served without its row and a
+ * rolled-back sweep keeps the files of the rows it restores.
  */
 @Component
 class MediaOrphanJob {
@@ -31,6 +32,6 @@ class MediaOrphanJob {
                 DELETE FROM social_media WHERE post_id IS NULL AND created_at < now() - interval '1 day' RETURNING url
                 """).query(String.class).list();
 
-        urls.forEach(storage::deleteIfLocal);
+        urls.forEach(storage::deleteAfterCommit);
     }
 }

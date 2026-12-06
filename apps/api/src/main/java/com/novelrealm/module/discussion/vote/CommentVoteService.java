@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
 
@@ -19,14 +21,17 @@ import com.novelrealm.module.discussion.message.SourceKind;
 public class CommentVoteService {
 
     private final CommentVoteRepository voteRepository;
+    private final UserDirectoryService userDirectory;
 
-    CommentVoteService(CommentVoteRepository voteRepository) {
+    CommentVoteService(CommentVoteRepository voteRepository, UserDirectoryService userDirectory) {
         this.voteRepository = voteRepository;
+        this.userDirectory = userDirectory;
     }
 
     /**
      * Votes on the message, removes the vote when the user votes the same way again, switches it otherwise, and
-     * returns the votes after it.
+     * returns the votes after it. The votes of one reader run one after the other: two at once would both find no vote,
+     * and the second insert would break the unique key.
      *
      * @throws InvalidCommentException when the value is neither 1 nor -1
      */
@@ -35,13 +40,15 @@ public class CommentVoteService {
         VoteType type = VoteType.of(value)
                 .orElseThrow(() -> new InvalidCommentException("Un vote vaut +1 ou -1"));
 
+        userDirectory.lockWriter(userId);
+
         voteRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
                 .ifPresentOrElse(
                         existing -> revote(existing, type),
                         () -> voteRepository.save(new CommentVoteEntity(kind, messageId, userId, type.value())));
         voteRepository.flush();
 
-        return summarize(kind, List.of(messageId), userId)
+        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
                 .getOrDefault(messageId, CommentVotesResponse.none(messageId));
     }
 
@@ -49,15 +56,18 @@ public class CommentVoteService {
      * The votes of these messages, by message id: a message without vote has no entry.
      *
      * @param currentUserId the reader whose own vote is returned, or null for an anonymous reader
+     * @param hidden the members whose votes the reader does not count
      */
     @Transactional(readOnly = true)
-    public Map<Long, CommentVotesResponse> summarize(SourceKind kind, Collection<Long> messageIds, Long currentUserId) {
+    public Map<Long, CommentVotesResponse> summarize(
+            SourceKind kind, Collection<Long> messageIds, Long currentUserId, HiddenMembersProjection hidden) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
 
         Map<Long, List<CommentVoteEntity>> votesByMessage =
                 voteRepository.findBySourceKindAndSourceIdIn(kind, messageIds).stream()
+                        .filter(vote -> !hidden.hides(vote.getUserId()))
                         .collect(Collectors.groupingBy(
                                 CommentVoteEntity::getSourceId, LinkedHashMap::new, Collectors.toList()));
 

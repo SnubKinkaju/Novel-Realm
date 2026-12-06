@@ -46,6 +46,7 @@ public class QuoteCardService {
     QuoteCardResponse save(String email, long quoteId, QuoteCardRequest design) {
         PassageAnnotationEntity quote = requireOwn(email, quoteId);
         QuoteCardValidator.check(design, quote.getQuotedText());
+        userDirectory.lockWriter(quote.getUserId());
 
         QuoteCardEntity card = cards.findById(quoteId).orElseGet(() -> new QuoteCardEntity(quoteId));
         String dropped = card.redesign(QuoteCardResponse.JSON.writeValueAsString(design),
@@ -53,16 +54,21 @@ public class QuoteCardService {
         QuoteCardEntity saved = cards.save(card);
 
         if (dropped != null) {
-            storage.deleteIfLocal(dropped);
+            storage.deleteAfterCommit(dropped);
         }
 
         return Objects.requireNonNull(saved.response());
     }
 
-    /** Stores the photo of the card as a fresh JPEG, which drops its metadata and location, and deletes the old one. */
+    /**
+     * Stores the photo of the card as a fresh JPEG, which drops its metadata and location, and deletes the old one
+     * after the commit. The reader is locked before the card is read, so that two saves of one card each delete the
+     * photo the other replaced.
+     */
     @Transactional
     QuoteCardResponse savePhoto(String email, long quoteId, MultipartFile image) {
         long owner = requireOwn(email, quoteId).getUserId();
+        userDirectory.lockWriter(owner);
         QuoteCardEntity card = cards.findById(quoteId)
                 .orElseThrow(() -> new QuoteCardException(HttpStatus.CONFLICT, PHOTO_FIRST));
 
@@ -71,16 +77,16 @@ public class QuoteCardService {
         QuoteCardEntity saved = cards.save(card);
 
         if (previous != null) {
-            storage.deleteIfLocal(previous);
+            storage.deleteAfterCommit(previous);
         }
 
         return Objects.requireNonNull(saved.response());
     }
 
-    /** Deletes the photo of a quote about to go; its card goes with the quote, by cascade. */
+    /** Deletes the photo of a quote about to go, once its deletion commits; its card goes with the quote, by cascade. */
     @Transactional(readOnly = true)
     public void forget(long quoteId) {
-        cards.findById(quoteId).map(QuoteCardEntity::getPhotoUrl).ifPresent(storage::deleteIfLocal);
+        cards.findById(quoteId).map(QuoteCardEntity::getPhotoUrl).ifPresent(storage::deleteAfterCommit);
     }
 
     /** The cards of these quotes, by quote id; a quote without a card is absent. */

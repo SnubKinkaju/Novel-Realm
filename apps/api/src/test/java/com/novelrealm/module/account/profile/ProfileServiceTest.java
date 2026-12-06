@@ -2,13 +2,22 @@ package com.novelrealm.module.account.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +28,7 @@ import tools.jackson.databind.node.NullNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -39,8 +49,9 @@ class ProfileServiceTest {
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final AdminAccessService adminAccessService = mock(AdminAccessService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final ProfileService service =
-            new ProfileService(userRepository, passwordEncoder, fileStorageService, adminAccessService, events);
+    private final AttemptThrottleService throttle = mock(AttemptThrottleService.class);
+    private final ProfileService service = new ProfileService(
+            userRepository, passwordEncoder, fileStorageService, adminAccessService, events, throttle);
 
     private final UserEntity user = signedIn(new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL));
 
@@ -122,15 +133,40 @@ class ProfileServiceTest {
         service.changePassword(EMAIL, new ChangePasswordRequest("current", "brand new password"));
 
         assertThat(user.getPassword()).isEqualTo("new hash");
+        verify(throttle).passwordCheckSucceeded(1L);
+    }
+
+    @Test
+    void changePasswordEndsTheSessionsOfEveryDevice() {
+        Instant before = Instant.now();
+        when(passwordEncoder.matches("current", HASH)).thenReturn(true);
+
+        service.changePassword(EMAIL, new ChangePasswordRequest("current", "brand new password"));
+
+        assertThat(user.getSessionsValidFrom()).isAfterOrEqualTo(before);
     }
 
     @Test
     void changePasswordRefusesAWrongCurrentPassword() {
+        ChangePasswordRequest guess = new ChangePasswordRequest("wrong", "brand new password");
         when(passwordEncoder.matches("wrong", HASH)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.changePassword(EMAIL, new ChangePasswordRequest("wrong", "brand new password")))
+        assertThatThrownBy(() -> service.changePassword(EMAIL, guess))
                 .isInstanceOf(WrongCurrentPasswordException.class);
         assertThat(user.getPassword()).isEqualTo(HASH);
+        assertThat(user.getSessionsValidFrom()).isNull();
+        verify(throttle).requirePasswordCheckAllowed(1L);
+        verify(throttle, never()).passwordCheckSucceeded(anyLong());
+    }
+
+    @Test
+    void changePasswordChecksNoPasswordOnceTheThrottleRefusesTheAccount() {
+        RuntimeException refused = new IllegalStateException("over the limit");
+        doThrow(refused).when(throttle).requirePasswordCheckAllowed(1L);
+
+        assertThatThrownBy(() -> service.changePassword(EMAIL, new ChangePasswordRequest("guess", "a new password")))
+                .isSameAs(refused);
+        verifyNoInteractions(passwordEncoder);
     }
 
     @Test
@@ -151,7 +187,10 @@ class ProfileServiceTest {
 
         assertThat(response.avatarUrl()).isEqualTo("/uploads/avatars/new.png");
         assertThat(user.getAvatarUrl()).isEqualTo("/uploads/avatars/new.png");
-        verify(fileStorageService).deleteIfLocal(OLD_AVATAR);
+        InOrder lockFirst = inOrder(userRepository);
+        lockFirst.verify(userRepository).lockWriterByEmail(EMAIL);
+        lockFirst.verify(userRepository).findByEmail(EMAIL);
+        verify(fileStorageService).deleteAfterCommit(OLD_AVATAR);
     }
 
     @Test
@@ -163,7 +202,7 @@ class ProfileServiceTest {
         UserResponse response = service.replaceImage(EMAIL, ProfileImageKind.BANNER, file);
 
         assertThat(response.bannerUrl()).isEqualTo("/uploads/banners/new.png");
-        verify(fileStorageService).deleteIfLocal(OLD_BANNER);
+        verify(fileStorageService).deleteAfterCommit(OLD_BANNER);
     }
 
     @Test
@@ -175,12 +214,13 @@ class ProfileServiceTest {
         assertThat(service.removeImage(EMAIL, ProfileImageKind.BANNER).bannerUrl()).isNull();
         assertThat(user.getAvatarUrl()).isNull();
         assertThat(user.getBannerUrl()).isNull();
-        verify(fileStorageService).deleteIfLocal(OLD_AVATAR);
-        verify(fileStorageService).deleteIfLocal(OLD_BANNER);
+        verify(userRepository, times(2)).lockWriterByEmail(EMAIL);
+        verify(fileStorageService).deleteAfterCommit(OLD_AVATAR);
+        verify(fileStorageService).deleteAfterCommit(OLD_BANNER);
     }
 
     @Test
-    void deletingTheAccountDeletesTheUserAndItsPictures() {
+    void deletingTheAccountDeletesTheUserAndEveryFileOfItsOwnAfterTheCommit() {
         user.setAvatarUrl(OLD_AVATAR);
         user.setBannerUrl(OLD_BANNER);
 
@@ -188,8 +228,8 @@ class ProfileServiceTest {
 
         verify(userRepository).delete(user);
         verify(events).publishEvent(new AccountDeletedEvent(1L));
-        verify(fileStorageService).deleteIfLocal(OLD_AVATAR);
-        verify(fileStorageService).deleteIfLocal(OLD_BANNER);
+        verify(fileStorageService).deleteAllOfOwnerAfterCommit(1L);
+        verifyNoMoreInteractions(fileStorageService);
     }
 
     private UserEntity signedIn(UserEntity signedIn) {

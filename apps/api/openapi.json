@@ -2790,6 +2790,9 @@
             "nullable": true,
             "type": "string"
           },
+          "blocked": {
+            "type": "boolean"
+          },
           "followerCount": {
             "format": "int64",
             "nullable": true,
@@ -2876,6 +2879,7 @@
           "actions",
           "audience",
           "bannerUrl",
+          "blocked",
           "followerCount",
           "followingCount",
           "followsYou",
@@ -5649,6 +5653,9 @@
           "publishedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "removable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5656,7 +5663,8 @@
           "body",
           "id",
           "mine",
-          "publishedAt"
+          "publishedAt",
+          "removable"
         ],
         "type": "object"
       },
@@ -5713,6 +5721,11 @@
             ],
             "nullable": true
           },
+          "replyId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "reporterId": {
             "format": "int64",
             "type": "integer"
@@ -5726,6 +5739,7 @@
           "postId",
           "reason",
           "reasonCode",
+          "replyId",
           "reporterId"
         ],
         "type": "object"
@@ -6420,10 +6434,20 @@
                 }
               }
             },
-            "description": "Accepted"
+            "description": "Queued"
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJobResponse"
+                }
+              }
+            },
+            "description": "The queue is full"
           },
           "default": {
             "content": {
@@ -9512,6 +9536,59 @@
         },
         "tags": [
           "LibraryFiling"
+        ]
+      }
+    },
+    "/api/me/blocks": {
+      "get": {
+        "operationId": "MemberSafety_blocks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponseMemberSummaryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSafety"
         ]
       }
     },
@@ -16204,6 +16281,118 @@
         },
         "tags": [
           "PostConversation"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/replies/{replyId}": {
+      "delete": {
+        "operationId": "PostConversation_removeReply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "replyId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostConversation"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/replies/{replyId}/reports": {
+      "post": {
+        "operationId": "MemberSafety_reportReply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "replyId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSafety"
         ]
       }
     },

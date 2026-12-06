@@ -5,6 +5,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -24,11 +25,17 @@ public class CommentReactorService {
         this.userDirectory = userDirectory;
     }
 
-    /** The reactions of the message, newest first; a reaction whose author no longer exists is left out. */
+    /**
+     * The reactions of the message, newest first; a reaction whose author no longer exists, or is hidden from the reader,
+     * is left out.
+     */
     @Transactional(readOnly = true)
     public List<ReactorResponse> reactors(SourceKind kind, Long messageId, Long currentUserId) {
+        HiddenMembersProjection hidden = userDirectory.hiddenFrom(currentUserId);
         List<CommentReactionEntity> reactions =
-                reactionRepository.findBySourceKindAndSourceIdOrderByCreatedAtDescIdDesc(kind, messageId);
+                reactionRepository.findBySourceKindAndSourceIdOrderByCreatedAtDescIdDesc(kind, messageId).stream()
+                        .filter(reaction -> !hidden.hides(reaction.getUserId()))
+                        .toList();
         Map<Long, UserCardProjection> cards = userDirectory.cardsByIds(
                 reactions.stream().map(CommentReactionEntity::getUserId).distinct().toList());
 

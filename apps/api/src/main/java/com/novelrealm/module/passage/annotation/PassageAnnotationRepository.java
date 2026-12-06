@@ -1,6 +1,7 @@
 package com.novelrealm.module.passage.annotation;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,33 +28,43 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             from PassageAnnotationEntity a
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.REACTION
+              and a.userId not in :hidden
             group by a.blockIndex, a.textHash, a.emoji
             """)
-    List<ReactionTallyProjection> tallyReactions(@Param("chapterId") Long chapterId, @Param("userId") Long userId);
+    List<ReactionTallyProjection> tallyReactions(@Param("chapterId") Long chapterId, @Param("userId") Long userId,
+            @Param("hidden") Collection<Long> hidden);
 
+    /** The comments the reader sees, as the threads show them: a reply under a root of a hidden author goes with it. */
     @Query("""
             select a.blockIndex as blockIndex,
                    a.textHash   as textHash,
                    count(a)     as total
-            from PassageAnnotationEntity a
+            from PassageAnnotationEntity a left join a.parent root
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
+              and a.userId not in :hidden
+              and (root is null or root.userId not in :hidden)
             group by a.blockIndex, a.textHash
             """)
-    List<CommentTallyProjection> tallyComments(@Param("chapterId") Long chapterId);
+    List<CommentTallyProjection> tallyComments(
+            @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden);
 
     /**
-     * The thread of a passage, oldest first. It is looked up by text hash, since the index shifts when the chapter is
-     * ingested again; the service then sets aside the threads of identical blocks elsewhere in the chapter.
+     * The thread of a passage the reader sees, oldest first: a root of a hidden author goes with its replies. It is
+     * looked up by text hash, since the index shifts when the chapter is ingested again; the service then sets aside the
+     * threads of identical blocks elsewhere in the chapter.
      */
     @Query("""
-            select a from PassageAnnotationEntity a
+            select a from PassageAnnotationEntity a left join a.parent root
             where a.chapterId = :chapterId
               and a.textHash = :textHash
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
+              and a.userId not in :hidden
+              and (root is null or root.userId not in :hidden)
             order by a.createdAt asc
             """)
-    List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash);
+    List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash,
+            @Param("hidden") Collection<Long> hidden);
 
     /**
      * The reactions of the reader, every emoji, on every block of the chapter holding this text. Identical blocks

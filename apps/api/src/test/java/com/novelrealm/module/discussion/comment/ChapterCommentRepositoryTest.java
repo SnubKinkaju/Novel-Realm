@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 
 @DataJpaTest
@@ -23,6 +25,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository.Chapter
 class ChapterCommentRepositoryTest {
 
     private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
+    private static final Collection<Long> NOBODY = HiddenMembersProjection.none().asParameter();
 
     @Autowired
     private TestEntityManager entities;
@@ -50,7 +53,7 @@ class ChapterCommentRepositoryTest {
         deleted(comment(chapter, null, "2026-12-01T03:00:00Z"));
         comment(otherChapter, null, "2026-12-01T04:00:00Z");
 
-        Page<ChapterCommentEntity> roots = comments.findRootsRecent(chapter, FIRST_PAGE);
+        Page<ChapterCommentEntity> roots = comments.findRootsRecent(chapter, NOBODY, FIRST_PAGE);
 
         assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
                 .containsExactly(tombstone.getId(), oldest.getId());
@@ -65,7 +68,7 @@ class ChapterCommentRepositoryTest {
         comment(chapter, busy, "2026-12-01T02:00:00Z");
         deleted(comment(chapter, quiet, "2026-12-01T06:00:00Z"));
 
-        Page<ChapterCommentEntity> roots = comments.findRootsDiscussed(chapter, FIRST_PAGE);
+        Page<ChapterCommentEntity> roots = comments.findRootsDiscussed(chapter, NOBODY, FIRST_PAGE);
 
         assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
                 .containsExactly(busy.getId(), quiet.getId());
@@ -82,6 +85,31 @@ class ChapterCommentRepositoryTest {
         List<ChapterCommentEntity> replies = comments.findRepliesOf(List.of(first.getId(), second.getId()));
 
         assertThat(replies).extracting(ChapterCommentEntity::getId).containsExactly(early.getId(), late.getId());
+    }
+
+    @Test
+    void leavesOutTheThreadOfAHiddenAuthorAndATombstoneWhoseLiveRepliesAreAllHidden() {
+        long hidden = user("hidden");
+        ChapterCommentEntity seen = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(hidden, chapter, seen, "2026-12-01T00:30:00Z");
+        ChapterCommentEntity hiddenRoot = comment(hidden, chapter, null, "2026-12-01T01:00:00Z");
+        comment(chapter, hiddenRoot, "2026-12-01T01:30:00Z");
+        ChapterCommentEntity tombstone = deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
+        comment(hidden, chapter, tombstone, "2026-12-01T02:30:00Z");
+        ChapterCommentEntity quiet = comment(chapter, null, "2026-12-01T03:00:00Z");
+
+        Page<ChapterCommentEntity> recent = comments.findRootsRecent(chapter, List.of(hidden), FIRST_PAGE);
+        Page<ChapterCommentEntity> discussed = comments.findRootsDiscussed(chapter, List.of(hidden), FIRST_PAGE);
+        List<ChapterCommentEntity> replies = comments.findVisibleRepliesOf(List.of(seen.getId()), List.of(hidden));
+        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter), List.of(hidden));
+
+        assertThat(recent.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(quiet.getId(), seen.getId());
+        assertThat(recent.getTotalElements()).isEqualTo(2);
+        assertThat(discussed.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(quiet.getId(), seen.getId());
+        assertThat(replies).isEmpty();
+        assertThat(counts).extracting(ChapterCommentCount::getCount).containsExactly(2L);
     }
 
     @Test
@@ -107,7 +135,7 @@ class ChapterCommentRepositoryTest {
         deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
         comment(otherChapter, null, "2026-12-01T03:00:00Z");
 
-        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter, otherChapter));
+        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter, otherChapter), NOBODY);
 
         assertThat(counts).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
                 .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L));

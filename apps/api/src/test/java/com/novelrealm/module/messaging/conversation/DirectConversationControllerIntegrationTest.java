@@ -90,6 +90,25 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
+    void theMemberWhoDeclinedARequestOpensItAgainAndAnAcceptanceLetsBothWrite() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        send(alice, chat, "Bonjour");
+        call(bob, "DELETE", thread + "/request", null, 204);
+        call(bob, "PUT", FOLLOWS + alice.id(), null, 200);
+        call(alice, "PUT", FOLLOWS + bob.id(), null, 200);
+
+        assertThat(get(bob, "/api/messaging/candidates").at("/items/0/conversationId").isNull()).isTrue();
+        assertThat(open(bob, alice)).isEqualTo(chat);
+        assertThat(get(bob, thread).get("status").asString()).isEqualTo("INCOMING_REQUEST");
+        call(alice, "POST", thread + "/messages", text("Encore"), 409);
+        put(bob, thread + "/accept", null);
+        send(alice, chat, "Merci");
+        send(bob, chat, "Avec plaisir");
+        assertThat(get(alice, thread).get("status").asString()).isEqualTo("ACTIVE");
+    }
+
+    @Test
     void acceptanceKeepsPrivateReadsAndReceiptsRespectTheCurrentSetting() throws Exception {
         long chat = open(alice, bob);
         String thread = CHATS + "/" + chat;

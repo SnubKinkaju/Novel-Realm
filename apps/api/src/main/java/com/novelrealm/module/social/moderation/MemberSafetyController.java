@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @RestController
@@ -28,6 +29,13 @@ class MemberSafetyController {
     MemberSafetyController(MemberSafetyService safety, AdminAccessService admins) {
         this.safety = safety;
         this.admins = admins;
+    }
+
+    /** The members the viewer blocked, the latest block first. */
+    @GetMapping("/me/blocks")
+    CursorPageResponse<MemberSummaryResponse> blocks(@RequestParam(required = false) @Nullable String cursor,
+            @RequestParam(defaultValue = "20") int limit, Authentication auth) {
+        return safety.blocked(auth.getName(), cursor, limit);
     }
 
     @PutMapping("/me/blocks/{memberId}")
@@ -64,6 +72,13 @@ class MemberSafetyController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void reportPost(@PathVariable long id, @Valid @RequestBody SocialReportRequest request, Authentication auth) {
         safety.reportPost(auth.getName(), id, request);
+    }
+
+    @PostMapping("/social/posts/{id}/replies/{replyId}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportReply(@PathVariable long id, @PathVariable long replyId, @Valid @RequestBody SocialReportRequest request,
+            Authentication auth) {
+        safety.reportReply(auth.getName(), id, replyId, request);
     }
 
     @GetMapping("/admin/social/reports")

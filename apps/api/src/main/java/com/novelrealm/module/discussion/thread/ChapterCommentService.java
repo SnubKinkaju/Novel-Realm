@@ -59,7 +59,7 @@ class ChapterCommentService {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         chapterCatalog.requireChapter(chapterId);
         requireNotFlooding(author.id());
-        ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId);
+        ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId, author.id());
         ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, repliedTo, request));
 
         List<MentionResponse> mentions = discussion.announce(saved, repliedTo, request.mentionedUserIds());
@@ -87,9 +87,10 @@ class ChapterCommentService {
 
     /**
      * The message a reply answers, as the client names it. A target under another chapter answers as missing, since the
-     * reply would not show where it was written.
+     * reply would not show where it was written; so does a target in a thread whose root or answered message was
+     * written by a member with a block between them and the author.
      */
-    private ChapterCommentEntity replyTargetOf(Long parentId, Long chapterId) {
+    private ChapterCommentEntity replyTargetOf(Long parentId, Long chapterId, Long authorId) {
         if (parentId == null) {
             return null;
         }
@@ -97,6 +98,9 @@ class ChapterCommentService {
         return commentRepository.findById(parentId)
                 .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
+                .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
+                .filter(candidate -> candidate.isRoot()
+                        || !userDirectory.blocked(authorId, candidate.getParent().getUserId()))
                 .orElseThrow(() -> new ChapterCommentNotFoundException(parentId));
     }
 

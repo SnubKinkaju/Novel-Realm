@@ -59,7 +59,7 @@ class PassageCommentService {
     PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         Anchor displayed = anchorService.anchorsOf(chapterId).requireAnchor(request.blockIndex());
-        Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId());
+        Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId(), author.id());
         Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageCommentService::threadRootOf);
         PassageAnnotationEntity saved = annotationRepository.save(compose(author.id(), thread, displayed, request));
 
@@ -90,14 +90,20 @@ class PassageCommentService {
         annotationRepository.delete(annotation);
     }
 
-    /** The comment a reply answers, as the client names it: a comment of the same chapter. */
-    private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, Long parentId) {
+    /**
+     * The comment a reply answers, as the client names it: a comment of the same chapter, in a thread whose root and
+     * answered comment were not written by a member with a block between them and the author.
+     */
+    private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, Long parentId, Long authorId) {
         if (parentId == null) {
             return Optional.empty();
         }
 
         PassageAnnotationEntity parent = annotationRepository.findByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
+                .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
+                .filter(candidate -> candidate.isRoot()
+                        || !userDirectory.blocked(authorId, candidate.getParent().getUserId()))
                 .orElseThrow(() -> new PassageAnnotationNotFoundException(parentId));
         return Optional.of(parent);
     }

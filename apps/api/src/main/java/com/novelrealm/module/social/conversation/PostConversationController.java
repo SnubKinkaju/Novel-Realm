@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.social.feed.SocialPostResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -23,9 +24,11 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class PostConversationController {
 
     private final PostConversationService conversation;
+    private final AdminAccessService admins;
 
-    PostConversationController(PostConversationService conversation) {
+    PostConversationController(PostConversationService conversation, AdminAccessService admins) {
         this.conversation = conversation;
+        this.admins = admins;
     }
 
     @PutMapping("/reaction")
@@ -41,13 +44,24 @@ class PostConversationController {
     @GetMapping("/replies")
     CursorPageResponse<SocialReplyResponse> replies(@PathVariable long id, @RequestParam(defaultValue = "false") boolean reveal,
             @RequestParam(required = false) @Nullable String cursor, @RequestParam(defaultValue = "20") int limit, Authentication auth) {
-        return conversation.replies(auth.getName(), id, reveal, cursor, limit);
+        return conversation.replies(reader(auth), id, reveal, cursor, limit);
     }
 
     @PostMapping("/replies")
     @ResponseStatus(HttpStatus.CREATED)
     SocialReplyResponse reply(@PathVariable long id, @RequestParam(defaultValue = "false") boolean reveal,
             @Valid @RequestBody SocialReplyRequest request, Authentication auth) {
-        return conversation.reply(auth.getName(), id, reveal, request);
+        return conversation.reply(reader(auth), id, reveal, request);
+    }
+
+    /** The reply's author, the post's author or an administrator removes a reply; anyone else learns nothing of it. */
+    @DeleteMapping("/replies/{replyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeReply(@PathVariable long id, @PathVariable long replyId, Authentication auth) {
+        conversation.removeReply(reader(auth), id, replyId);
+    }
+
+    private PostConversationService.Reader reader(Authentication auth) {
+        return new PostConversationService.Reader(auth.getName(), admins.isAdmin(auth.getName()));
     }
 }

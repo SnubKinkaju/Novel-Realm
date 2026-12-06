@@ -13,6 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -32,6 +33,7 @@ class PassageCommentResponseServiceTest {
     private static final long WRITER_ID = 8L;
     private static final long GONE_ID = 9L;
     private static final Anchor ANCHOR = new Anchor(4L, 0, "hash");
+    private static final HiddenMembersProjection NOBODY = HiddenMembersProjection.none();
 
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
@@ -47,12 +49,13 @@ class PassageCommentResponseServiceTest {
         when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of(
                 READER_ID, new UserCardProjection(READER_ID, "reader", null),
                 WRITER_ID, new UserCardProjection(WRITER_ID, "writer", null)));
-        when(reactions.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID))).thenReturn(Map.of(
-                11L, new CommentReactionsResponse(11L, List.of(new EmojiTallyResponse("🔥", 2)), List.of("🔥"))));
-        when(votes.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID)))
+        when(reactions.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID), eq(NOBODY)))
+                .thenReturn(Map.of(11L,
+                        new CommentReactionsResponse(11L, List.of(new EmojiTallyResponse("🔥", 2)), List.of("🔥"))));
+        when(votes.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID), eq(NOBODY)))
                 .thenReturn(Map.of(10L, new CommentVotesResponse(10L, 3, 1, 1)));
 
-        List<PassageCommentResponse> threads = service.threads(List.of(root, laterReply, reply), READER_ID);
+        List<PassageCommentResponse> threads = service.threads(List.of(root, laterReply, reply), READER_ID, NOBODY);
 
         assertThat(threads).singleElement().satisfies(thread -> {
             assertThat(thread.mine()).isTrue();
@@ -73,7 +76,8 @@ class PassageCommentResponseServiceTest {
     void showsABlankAuthorForAUserDeletedBetweenTheTwoReads() {
         when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of());
 
-        List<PassageCommentResponse> threads = service.threads(List.of(comment(10L, GONE_ID, null)), READER_ID);
+        List<PassageCommentResponse> threads =
+                service.threads(List.of(comment(10L, GONE_ID, null)), READER_ID, NOBODY);
 
         assertThat(threads).singleElement().satisfies(thread -> {
             assertThat(thread.userId()).isEqualTo(GONE_ID);

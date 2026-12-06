@@ -28,7 +28,8 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 /**
  * The reactions and votes of the readers on a comment of a passage, not on the block it hangs on. Only a comment takes
  * them: a reaction, a quote or a highlight answers as missing. An emoji put, or a vote for, on the comment of someone
- * else tells its author, in the transaction of the gesture.
+ * else tells its author, in the transaction of the gesture. A comment whose author blocked the reader, or was blocked by
+ * them, answers as missing.
  */
 @Service
 class PassageCommentFeedbackService {
@@ -60,8 +61,8 @@ class PassageCommentFeedbackService {
 
     @Transactional
     CommentReactionsResponse react(String email, Long annotationId, String emoji) {
-        PassageAnnotationEntity comment = requireComment(annotationId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
         CommentReactionsResponse after = reactions.toggle(SourceKind.PASSAGE_COMMENT, annotationId, readerId, emoji);
 
         if (EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent()) {
@@ -83,8 +84,8 @@ class PassageCommentFeedbackService {
 
     @Transactional
     CommentVotesResponse vote(String email, Long annotationId, int value) {
-        PassageAnnotationEntity comment = requireComment(annotationId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
         CommentVotesResponse after = votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, readerId, value);
 
         if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
@@ -95,6 +96,16 @@ class PassageCommentFeedbackService {
                 comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
 
         return after;
+    }
+
+    private PassageAnnotationEntity requireReachableComment(Long annotationId, Long readerId) {
+        PassageAnnotationEntity comment = requireComment(annotationId);
+
+        if (userDirectory.blocked(readerId, comment.getUserId())) {
+            throw new PassageAnnotationNotFoundException(annotationId);
+        }
+
+        return comment;
     }
 
     private PassageAnnotationEntity requireComment(Long annotationId) {

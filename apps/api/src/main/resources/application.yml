@@ -20,6 +20,14 @@ spring:
       hibernate:
         "[format_sql]": true
 
+  # The scheduled jobs of every module (the heartbeat of the streams, the purges, the nightly ingestion) share this
+  # scheduler. The ingestion hands its run to a thread of its own; the second thread keeps one slow job from holding
+  # back the heartbeat.
+  task:
+    scheduling:
+      pool:
+        size: 2
+
   # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner, 8 MB
   # for an image of the Fil) are checked by FileStorageService.
   servlet:
@@ -68,8 +76,30 @@ app:
     secret: ${JWT_SECRET:dev-only-secret-change-me-in-prod-min-32-bytes-long!!}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:604800}  # 7 days of inactivity
     cookie-name: ${JWT_COOKIE_NAME:access_token}
-    cookie-secure: ${JWT_COOKIE_SECURE:false}             # true in production (HTTPS)
-    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # None in production (distinct domains)
+    cookie-secure: ${JWT_COOKIE_SECURE:false}             # docker-compose.yml passes true, its dev overlay false
+    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # the web client reaches the API on its own origin
+
+  # The limits of the sign-in, the registration and the check of the current password (module account.throttle): so
+  # many attempts per key within a window opened by the first one, over which the API answers 429 with Retry-After.
+  # A successful sign-in or password check clears the failures of its email or account. Past the welcome-mail cap,
+  # accounts are still created, without the mail.
+  auth:
+    throttle:
+      login-failures-per-email:
+        attempts: 10
+        window: 15m
+      login-attempts-per-address:
+        attempts: 30
+        window: 1m
+      registrations-per-address:
+        attempts: 10
+        window: 1h
+      password-failures-per-account:
+        attempts: 10
+        window: 15m
+      welcome-mails:
+        attempts: 100
+        window: 1h
 
   # The release this server runs, which the update prompt of the app reads (module.release). tools/server/deploy.sh
   # passes the version through docker-compose.release.yml; a development stack has none and advertises no release.

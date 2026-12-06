@@ -8,6 +8,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
@@ -55,9 +56,10 @@ class OwnChapterCommentService {
 
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
 
-        List<ChapterCommentEntity> replies = liveRepliesOf(comment);
+        HiddenMembersProjection hidden = userDirectory.hiddenFrom(authorId);
+        List<ChapterCommentEntity> replies = liveRepliesOf(comment, hidden);
 
-        return responses.threads(List.of(comment), Map.of(comment.getId(), replies), authorId).getFirst();
+        return responses.threads(List.of(comment), Map.of(comment.getId(), replies), authorId, hidden).getFirst();
     }
 
     /** Deletes the message and, for a root, its whole thread: the foreign key of the replies cascades. */
@@ -84,7 +86,9 @@ class OwnChapterCommentService {
         return comment;
     }
 
-    private List<ChapterCommentEntity> liveRepliesOf(ChapterCommentEntity comment) {
-        return comment.isRoot() ? commentRepository.findRepliesOf(List.of(comment.getId())) : List.of();
+    private List<ChapterCommentEntity> liveRepliesOf(ChapterCommentEntity comment, HiddenMembersProjection hidden) {
+        return comment.isRoot()
+                ? commentRepository.findVisibleRepliesOf(List.of(comment.getId()), hidden.asParameter())
+                : List.of();
     }
 }

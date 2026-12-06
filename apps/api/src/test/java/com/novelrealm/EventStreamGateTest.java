@@ -69,8 +69,13 @@ class EventStreamGateTest {
     private long novelId;
     private long chapterId;
 
+    /** A token opens a stream only while an account holds its subject. */
     @BeforeEach
-    void publishAChapter() {
+    void publishAChapterToAReader() {
+        jdbc.update("""
+                INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
+                VALUES ('Stream reader', ?, 'hash', 'LOCAL', now(), now())
+                """, EMAIL);
         novelId = jdbc.queryForObject("""
                 INSERT INTO novels (title, author, description, status, created_at, updated_at)
                 VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
@@ -83,9 +88,10 @@ class EventStreamGateTest {
 
     /** The server commits what it is given, outside any transaction of the test: the other tests share its database. */
     @AfterEach
-    void removeTheChapter() {
+    void removeTheChapterAndTheReader() {
         jdbc.update("DELETE FROM chapters WHERE id = ?", chapterId);
         jdbc.update("DELETE FROM novels WHERE id = ?", novelId);
+        jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
     }
 
     @Test

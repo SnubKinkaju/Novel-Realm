@@ -131,10 +131,16 @@ public class QuoteService {
         findOwn(userDirectory.requireIdByEmail(email), quoteId).markSpoiler(spoiler);
     }
 
-    /** The quote goes with its card; the photo of the card is a file, deleted first. */
+    /**
+     * The quote goes with its card; the photo of the card is a file, deleted once the deletion commits. The reader is
+     * locked before the card is read, as a photo save does, so that a save in progress commits first and the deletion
+     * deletes the photo it stored.
+     */
     @Transactional
     void delete(String email, Long quoteId) {
-        PassageAnnotationEntity quote = findOwn(userDirectory.requireIdByEmail(email), quoteId);
+        long reader = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(reader);
+        PassageAnnotationEntity quote = findOwn(reader, quoteId);
 
         quoteCards.forget(quote.getId());
         quoteRepository.delete(quote);

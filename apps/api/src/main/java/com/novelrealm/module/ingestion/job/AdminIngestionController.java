@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -51,12 +50,15 @@ class AdminIngestionController {
         return ingestionService.status();
     }
 
-    /** Starts a full run, discovery then maintenance, now. */
+    /** Starts a full run, discovery then maintenance, now; 503 when the queue is full. */
     @PostMapping("/sync")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    IngestionJobResponse triggerSync(Authentication authentication) {
+    @ApiResponse(responseCode = "202", description = "Queued", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "503", description = "The queue is full", useReturnTypeSchema = true)
+    ResponseEntity<IngestionJobResponse> triggerSync(Authentication authentication) {
         adminAccess.require(authentication);
+        IngestionJobResponse response = ingestionService.startFullSync();
+        HttpStatus status = response.accepted() ? HttpStatus.ACCEPTED : HttpStatus.SERVICE_UNAVAILABLE;
 
-        return ingestionService.startFullSync();
+        return ResponseEntity.status(status).body(response);
     }
 }

@@ -14,16 +14,19 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentVoteService.class})
+@Import({PostgresContainerConfiguration.class, CommentVoteService.class, UserDirectoryService.class})
 class CommentVoteServiceTest {
 
     private static final long MESSAGE_ID = 7L;
     private static final int FOR = 1;
     private static final int AGAINST = -1;
+    private static final HiddenMembersProjection NOBODY = HiddenMembersProjection.none();
 
     @Autowired
     private TestEntityManager entities;
@@ -67,8 +70,22 @@ class CommentVoteServiceTest {
         long alice = reader("alice");
         votes.vote(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FOR);
 
-        assertThat(votes.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null))
+        assertThat(votes.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY))
                 .containsEntry(MESSAGE_ID, new CommentVotesResponse(MESSAGE_ID, 1, 0, 0));
+    }
+
+    @Test
+    void answersAVoteWithoutTheVotesOfAMemberWhoBlockedTheReader() {
+        long alice = reader("alice");
+        long bob = reader("bob");
+        votes.vote(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, bob, AGAINST);
+        block(bob, alice);
+
+        CommentVotesResponse after = votes.vote(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FOR);
+
+        assertThat(after).isEqualTo(new CommentVotesResponse(MESSAGE_ID, 1, 0, FOR));
+        assertThat(votes.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY))
+                .containsEntry(MESSAGE_ID, new CommentVotesResponse(MESSAGE_ID, 1, 1, 0));
     }
 
     @ParameterizedTest
@@ -88,7 +105,7 @@ class CommentVoteServiceTest {
 
         votes.deleteFor(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID));
 
-        assertThat(votes.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice)).isEmpty();
+        assertThat(votes.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice, NOBODY)).isEmpty();
     }
 
     private long reader(String pseudo) {
@@ -100,5 +117,14 @@ class CommentVoteServiceTest {
                 .setParameter("pseudo", pseudo)
                 .setParameter("email", pseudo + "@example.com")
                 .getSingleResult()).longValue();
+    }
+
+    private void block(long owner, long member) {
+        entities.getEntityManager()
+                .createNativeQuery(
+                        "INSERT INTO social_restriction (owner_id, member_id, kind) VALUES (:owner, :member, 'BLOCK')")
+                .setParameter("owner", owner)
+                .setParameter("member", member)
+                .executeUpdate();
     }
 }

@@ -1,5 +1,7 @@
 package com.novelrealm.module.account.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -7,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserRepository;
@@ -22,23 +25,28 @@ class RegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final WelcomeMailService welcomeMailService;
     private final AdminAccessService adminAccessService;
+    private final AttemptThrottleService throttle;
 
     RegistrationService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             WelcomeMailService welcomeMailService,
-            AdminAccessService adminAccessService) {
+            AdminAccessService adminAccessService,
+            AttemptThrottleService throttle) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.welcomeMailService = welcomeMailService;
         this.adminAccessService = adminAccessService;
+        this.throttle = throttle;
     }
 
     /**
      * @throws EmailAlreadyUsedException when an account already signs in with this email, whatever its case, including
      *     one created by a concurrent registration that the unique index of the email refused
+     * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when this client registered too often
      */
-    UserResponse register(RegisterRequest request) {
+    UserResponse register(RegisterRequest request, HttpServletRequest httpRequest) {
+        throttle.requireRegistrationAllowed(httpRequest);
         String email = UserEntity.normalizeEmail(request.email());
 
         if (userRepository.existsByEmail(email)) {
@@ -86,9 +94,15 @@ class RegistrationService {
         return violation;
     }
 
-    /** A welcome mail that fails does not fail the account. */
+    /** A welcome mail that fails, or that the cap of the welcome mails holds back, does not fail the account. */
     private UserEntity createAccount(UserEntity user) {
         UserEntity saved = userRepository.save(user);
+
+        if (!throttle.welcomeMailAllowed()) {
+            log.warn("The cap of the welcome mails is reached: account {} gets none", saved.getId());
+
+            return saved;
+        }
 
         try {
             welcomeMailService.send(saved.getEmail(), saved.getPseudo());

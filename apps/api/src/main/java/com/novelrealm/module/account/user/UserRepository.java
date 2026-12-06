@@ -1,5 +1,6 @@
 package com.novelrealm.module.account.user;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -13,8 +14,15 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     Long lockWriter(@Param("id") Long id);
 
+    @Query(value = "SELECT id FROM users WHERE lower(email) = lower(:email) FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<Long> lockWriterByEmail(@Param("email") String email);
+
     @Query("SELECT u FROM UserEntity u WHERE lower(u.email) = lower(:email)")
     Optional<UserEntity> findByEmail(String email);
+
+    /** Read on every authenticated request, hence the one column rather than the whole account. */
+    @Query("SELECT u.sessionsValidFrom FROM UserEntity u WHERE lower(u.email) = lower(:email)")
+    Optional<Instant> findSessionsValidFromByEmail(String email);
 
     default boolean existsByEmail(String email) {
         return findByEmail(email).isPresent();
@@ -37,6 +45,17 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                 AND (:writing = false OR NOT social_hidden(u.id, :viewer))
             """, nativeQuery = true)
     List<UserEntity> visibleMentions(Collection<Long> ids, Long viewer, boolean writing);
+
+    /** The members {@code social_hidden(:viewer, member)} holds for, read once rather than per row of a discussion. */
+    @Query(value = """
+            SELECT member_id FROM social_restriction WHERE owner_id = :viewer
+            UNION SELECT owner_id FROM social_restriction WHERE member_id = :viewer AND kind = 'BLOCK'
+            UNION SELECT member_id FROM social_report WHERE reporter_id = :viewer AND kind = 'MEMBER'
+            """, nativeQuery = true)
+    List<Long> hiddenFrom(@Param("viewer") Long viewer);
+
+    @Query(value = "SELECT social_blocked(:member, :other)", nativeQuery = true)
+    boolean blocked(@Param("member") Long member, @Param("other") Long other);
 
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
         String pattern = query.strip()

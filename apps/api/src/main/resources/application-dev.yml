@@ -2,3 +2,13 @@
 springdoc:
   api-docs:
     enabled: true
+
+# The web e2e specs (mise web:e2e) register and sign in a fresh account each, all from one address: the limits per
+# address of app.auth.throttle (application.yml) are raised here; those per email and per account stay as they are.
+app:
+  auth:
+    throttle:
+      login-attempts-per-address:
+        attempts: 1000
+      registrations-per-address:
+        attempts: 1000

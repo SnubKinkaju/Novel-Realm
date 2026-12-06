@@ -1,8 +1,5 @@
 package com.novelrealm.module.account.profile;
 
-import java.util.Objects;
-import java.util.stream.Stream;
-
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,6 +9,7 @@ import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -36,18 +34,21 @@ class ProfileService {
     private final FileStorageService fileStorageService;
     private final AdminAccessService adminAccessService;
     private final ApplicationEventPublisher events;
+    private final AttemptThrottleService throttle;
 
     ProfileService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             FileStorageService fileStorageService,
             AdminAccessService adminAccessService,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AttemptThrottleService throttle) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.adminAccessService = adminAccessService;
         this.events = events;
+        this.throttle = throttle;
     }
 
     @Transactional(readOnly = true)
@@ -78,8 +79,13 @@ class ProfileService {
     }
 
     /**
+     * Replaces the password and signs every device out, the caller's included: {@link ProfileController} hands the
+     * caller a new token.
+     *
      * @throws PasswordChangeNotAllowedException when the account is a Google one, without a local password
      * @throws WrongCurrentPasswordException when the current password is wrong
+     * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when the current password was mistyped
+     *     too often
      */
     @Transactional
     void changePassword(String email, ChangePasswordRequest request) {
@@ -89,45 +95,57 @@ class ProfileService {
             throw new PasswordChangeNotAllowedException();
         }
 
+        throttle.requirePasswordCheckAllowed(user.getId());
+
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new WrongCurrentPasswordException();
         }
 
-        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        throttle.passwordCheckSucceeded(user.getId());
+        user.replacePassword(passwordEncoder.encode(request.newPassword()));
     }
 
     @Transactional
     UserResponse replaceImage(String email, ProfileImageKind kind, MultipartFile file) {
-        UserEntity user = ownUser(email);
+        UserEntity user = lockedOwnUser(email);
         String previous = kind.urlOf(user);
         kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
-        fileStorageService.deleteIfLocal(previous);
+        fileStorageService.deleteAfterCommit(previous);
 
         return ownResponse(user);
     }
 
     @Transactional
     UserResponse removeImage(String email, ProfileImageKind kind) {
-        UserEntity user = ownUser(email);
-        fileStorageService.deleteIfLocal(kind.urlOf(user));
+        UserEntity user = lockedOwnUser(email);
+        fileStorageService.deleteAfterCommit(kind.urlOf(user));
         kind.setUrl(user, null);
 
         return ownResponse(user);
     }
 
     /**
-     * Deletes the account for good, with its uploaded pictures. Everything else that belongs to the user (library,
-     * shelves, progress, favorites, reviews) goes with it through the {@code ON DELETE CASCADE} foreign keys.
+     * Deletes the account for good, with every file it uploaded: pictures, post images, quote-card photos. Everything
+     * else that belongs to the user (library, shelves, progress, favorites, reviews, posts, quotes) goes with it through
+     * the {@code ON DELETE CASCADE} foreign keys, which leave no row to find the files by: they go by their owner.
      */
     @Transactional
     void deleteAccount(String email) {
         UserEntity user = ownUser(email);
         userRepository.delete(user);
-        Stream.of(user.getAvatarUrl(), user.getBannerUrl())
-                .filter(Objects::nonNull)
-                .forEach(fileStorageService::deleteIfLocal);
+        fileStorageService.deleteAllOfOwnerAfterCommit(user.getId());
 
         events.publishEvent(new AccountDeletedEvent(user.getId()));
+    }
+
+    /**
+     * Locks the row before loading it, so that a concurrent change of the same picture waits and then reads the path
+     * the other committed, whose file it deletes in turn.
+     */
+    private UserEntity lockedOwnUser(String email) {
+        userRepository.lockWriterByEmail(email);
+
+        return ownUser(email);
     }
 
     private UserEntity ownUser(String email) {

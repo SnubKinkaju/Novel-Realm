@@ -2,7 +2,6 @@ package com.novelrealm.platform.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,7 +55,7 @@ class JwtAuthenticationFilterTest {
 
         assertThat(signedIn().getName()).isEqualTo(EMAIL);
         assertThat(chain.getRequest()).isSameAs(request);
-        verify(tokenService, never()).refresh(anyString(), any());
+        verify(tokenService, never()).renew(any(), any());
     }
 
     @Test
@@ -72,11 +71,12 @@ class JwtAuthenticationFilterTest {
     @Test
     void aTokenPastHalfItsLifetimeIsRenewed() throws ServletException, IOException {
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN);
-        when(jwtService.decode(TOKEN)).thenReturn(token(Instant.now().minus(Duration.ofHours(3))));
+        Jwt pastHalfLife = token(Instant.now().minus(Duration.ofHours(3)));
+        when(jwtService.decode(TOKEN)).thenReturn(pastHalfLife);
 
         filter.doFilter(request, response, chain);
 
-        verify(tokenService).refresh(EMAIL, response);
+        verify(tokenService).renew(pastHalfLife, response);
     }
 
     @Test
