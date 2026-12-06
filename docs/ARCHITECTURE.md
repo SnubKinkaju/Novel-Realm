@@ -24,7 +24,7 @@ What holds it: the check `api-packages` (rule `api-modules-and-libraries`), `Mod
 | `library` | The library entries of a reader and the categories they shelve them in. |
 | `reading` | Chapter progress, favourite chapters, the reading history and the reading stats. |
 | `review` | Reviews and ratings of novels. |
-| `discussion` | Chapter comments and their threads, reactions, votes, mentions, the rules of a message (emoji, GIF) and the GIF search proxy. |
+| `discussion` | Chapter comments and their threads, reactions, votes, mentions, the rules of a message (emoji, GIF), the GIF search proxy and the favourite GIFs of the members. |
 | `passage` | Passage annotations: comments, reactions and quotes anchored on a block of a chapter. |
 | `activity` | The "my comments" page: everything a user wrote, under chapters and on passages, in one feed. |
 | `notification` | The notification bell, fed by the events of the discussion and the new chapters of the catalogue, the devices of the users, and the push that rings them. |
@@ -140,7 +140,7 @@ Both answer `text/event-stream` with `Cache-Control: no-cache` and `X-Accel-Buff
 
 ### Contracts with the clients and the database
 
-The HTTP paths, the JSON bodies (the error body of `platform.web`, not ProblemDetail), the status codes and the SQL schema are contracts with the installed clients and the database in service. The schema lives in `db/`, and Hibernate only maps it ([CONFIGURATION.md](CONFIGURATION.md#database-and-schema)). The reviewer rules `backend-contracts-reviewed`, `backend-sql-reviewed` and `backend-sql-semantics`, the check `api-breaking` and the guard `protected-files` (the schema and its applied migrations) hold them.
+The HTTP paths, the JSON bodies (the error body of `platform.web`, not ProblemDetail), the status codes and the SQL schema are contracts with the installed clients and the database in service. The schema lives in `db/`, and Hibernate only maps it ([CONFIGURATION.md](CONFIGURATION.md#database-and-schema)). The reviewer rules `backend-contracts-reviewed`, `backend-sql-reviewed` and `backend-sql-semantics`, the check `api-breaking` and the check `change-scan` (no applied migration edited, every schema change listed for the owner) hold them.
 
 The language of the code, and that of the copy users read, is held by the reviewer rule `code-in-english` and the check `jvm-english`.
 

@@ -147,7 +147,7 @@ The recommended server values, commented out at the end of `.env.example`, are `
 - `db/init/01_init.sql` creates the whole schema. PostgreSQL plays the files of `db/init/` once, in alphabetical order, when it creates an empty data volume; it never plays them again on an existing database.
 - `db/migrations/` holds the changes for a database already in service, one dated file each. The migrations are idempotent (`IF NOT EXISTS`, or a `WHERE` that matches only the old data), so `mise db:migrate` plays all of them every time, after a backup, and only the missing ones take effect.
 - A structural change therefore appears twice: as a new migration, and in `db/init/01_init.sql`. `mise db:check-schema` builds a throwaway database from each path and compares their columns and indexes through `db/schema_snapshot.sql`.
-- A database in service has played `db/init/` and the migrations already applied. The reviewer rules `backend-sql-semantics` and `backend-migrations-idempotent` and the guard `protected-files`, which leaves the schema and the applied migrations to the owner, hold these files.
+- A database in service has played `db/init/` and the migrations already applied, so a migration once written is never edited: the check `change-scan` refuses a change to a migration that existed before the task and lists every change of the schema for the owner, who plays it with `mise db:migrate`. The reviewer rules `backend-sql-semantics` and `backend-migrations-idempotent` judge a new migration.
 
 ## The Android app build
 
