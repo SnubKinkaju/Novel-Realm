@@ -14,6 +14,8 @@ source "$ROOT/tools/tasks/_lib/android.sh"
 readonly BUILT=$ROOT/apps/mobile/app/build/outputs/apk/release/app-release.apk
 readonly OUT_DIR=$ROOT/apps/mobile/app/build/release
 readonly APKSIGNER=$ANDROID_HOME/build-tools/36.0.0/apksigner
+readonly DEXDUMP=$ANDROID_HOME/build-tools/36.0.0/dexdump
+readonly BUILD=$ROOT/apps/mobile/app/build
 
 # The temporary folder of the decoded keystore, global so that the EXIT trap still sees it once main has returned.
 work_dir=''
@@ -44,6 +46,15 @@ check_signature() {
   fi
 }
 
+# Fails when R8 stripped the members through which kotlinx.serialization and Navigation find a serializer at runtime:
+# such an APK builds and installs, then crashes at launch, and only in release.
+check_serializers() {
+  DEXDUMP=$DEXDUMP node "$ROOT/tools/tasks/_lib/check-serializers.mjs" \
+    "$BUILD/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes" \
+    "$BUILD/outputs/mapping/release/mapping.txt" "$BUILT" \
+    || fail "R8 made a serializer unreachable: the APK would crash at launch. Keep it in apps/mobile/app/proguard-rules.pro."
+}
+
 main() {
   local version=${usage_version:-${1:-}}
   local apk
@@ -56,6 +67,7 @@ main() {
   decode_keystore
   build_apk "$version"
   check_signature
+  check_serializers
 
   mkdir -p "$OUT_DIR"
   apk=$OUT_DIR/novel-realm-$version.apk
