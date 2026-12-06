@@ -96,6 +96,10 @@ internal fun NavHostController.navigateToTab(destination: TopLevelDestination) {
 internal fun NavDestination?.isTab(destination: TopLevelDestination): Boolean =
     this?.hierarchy?.any { it.isRoute(destination.route::class) } == true
 
+/** The tab the bar shows as current; a library task, pushed over the library, belongs to it. */
+internal fun NavDestination?.selectedTab(): TopLevelDestination =
+    TopLevelDestination.entries.firstOrNull { isTab(it) } ?: TopLevelDestination.Library
+
 internal fun tabDirection(from: NavDestination, to: NavDestination): Int {
     val tabs = TopLevelDestination.entries
 

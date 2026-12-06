@@ -11,7 +11,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
 import com.novelrealm.mobile.core.ui.startup.ReportStartDrawn
 import com.novelrealm.mobile.feature.library.browse.LibraryPager
 import com.novelrealm.mobile.feature.library.browse.LibraryPages
@@ -72,7 +72,7 @@ internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotific
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val unread by rememberUpdatedState(unreadNotifications)
     val routes by rememberUpdatedState(navigation)
-    SideEffect { navigation.onSelectionChanged(state.selecting) }
+    TabSelectionEffect(navigation.selection, { state.selecting }) { viewModel.onAction(LibraryAction.EndSelection) }
     ReloadEffect { viewModel.onAction(LibraryAction.Start(unread)) }
 
     val scope = rememberCoroutineScope()

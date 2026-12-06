@@ -49,6 +49,7 @@ import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.navigation.isRoute
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
+import com.novelrealm.mobile.core.ui.selection.TabSelection
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
 import com.novelrealm.mobile.feature.explore.catalog.ExploreScreen
@@ -89,8 +90,7 @@ fun ShellScreen(
 
     val rail = isTabletLayout()
     val showNavigation = currentDestination.showsTabBar(selecting) && !keyboardOpen()
-    val selected = TopLevelDestination.entries.firstOrNull { currentDestination.isTab(it) } ?:
-        TopLevelDestination.Library
+    val selected = currentDestination.selectedTab()
     val unread = rememberUpdatedState(shell.unreadCount)
     val bell = rememberUpdatedState(remember(shell.unreadCount, navigation) {
         inboxBell(shell.unreadCount, navigation.onOpen)
@@ -106,8 +106,12 @@ fun ShellScreen(
         }
     }
 
-    val tabs = remember {
-        ShellTabs({ unread.value }, requests::getValue, { selecting = it }, { bell.value }, { messages.value })
+    val tabs = remember(navController) {
+        val selection = TopLevelDestination.entries.associateWith { tab ->
+            TabSelection({ selecting = it }) { navController.currentDestination.selectedTab() == tab }
+        }
+
+        ShellTabs({ unread.value }, requests::getValue, selection::getValue, { bell.value }, { messages.value })
     }
 
     val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bar else null)
@@ -216,7 +220,7 @@ private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, con
                 onOpenChapter = openReader,
                 onOpenExplore = openExplore,
                 onTask = { route -> nav.navigate(route) { launchSingleTop = true } },
-                onSelectionChanged = tabs.selection,
+                selection = tabs.selection(TopLevelDestination.Library),
                 scrollToTop = tabs.topRequest(TopLevelDestination.Library),
                 bell = tabs.bell,
             ),
@@ -228,7 +232,7 @@ private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, con
         val tabs = inputs.value.tabs
 
         RecentsScreen(RecentsNavigation(
-            updates = UpdatesNavigation(onOpenNovel, openReader, onSelectionChanged = tabs.selection),
+            updates = UpdatesNavigation(onOpenNovel, openReader, tabs.selection(TopLevelDestination.Recents)),
             history = HistoryNavigation(openReader, onOpenNovel, openExplore, bell = tabs.bell),
             scrollToTop = tabs.topRequest(TopLevelDestination.Recents),
             bell = tabs.bell,
@@ -258,9 +262,13 @@ private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, con
     }
 }
 
-/** What the shell hands its tabs: the counts, the requests to go to the top, and the bell and the unread messages. */
+/**
+ * What the shell hands its tabs: the counts, the requests to go to the top, the link of each tab's selection to the
+ * bar, and the bell and the unread messages.
+ */
 private data class ShellTabs(val unread: () -> Long, val topRequest: (TopLevelDestination) -> Flow<Unit>,
-    val selection: (Boolean) -> Unit, val bell: () -> NotificationBellSpec?, val messages: () -> Long)
+    val selection: (TopLevelDestination) -> TabSelection, val bell: () -> NotificationBellSpec?,
+    val messages: () -> Long)
 
 /** Shows the Fil when a screen over the shell asks for it, as a post published from La Forge does. */
 @Composable

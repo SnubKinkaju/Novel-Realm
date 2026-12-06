@@ -41,6 +41,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
@@ -56,7 +57,7 @@ fun UpdatesScreen(
     val bar = remember(selecting) { updatesBar(selecting, { state }) { viewModel.onAction(it) } }
 
     ReloadEffect { viewModel.onAction(UpdatesAction.Resume) }
-    LaunchedEffect(selecting) { navigation.onSelectionChanged(selecting) }
+    TabSelectionEffect(navigation.selection, { selecting }) { viewModel.onAction(UpdatesAction.ClearSelection) }
     LaunchedEffect(bar, navigation.onBar) { navigation.onBar(bar) }
     LaunchedEffect(list, navigation.scrollToTop) { navigation.scrollToTop.collect { list.scrollToItem(0) } }
     BackHandler(selecting) { viewModel.onAction(UpdatesAction.ClearSelection) }

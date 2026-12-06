@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
+import com.novelrealm.mobile.core.ui.selection.TabSelection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.novelrealm.mobile.feature.library.shelves.LibraryTaskRoute
@@ -15,7 +16,7 @@ data class LibraryNavigation(
     val onOpenChapter: (Long, Long) -> Unit,
     val onOpenExplore: () -> Unit,
     val onTask: (LibraryTaskRoute) -> Unit,
-    val onSelectionChanged: (Boolean) -> Unit = {},
+    val selection: TabSelection = TabSelection(),
     val scrollToTop: Flow<Unit> = emptyFlow(),
     val bell: () -> NotificationBellSpec? = { null },
 )
