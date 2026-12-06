@@ -10,11 +10,11 @@ private const val CHAPTER_ID = 7L
 private const val BLOCK_INDEX = 4
 
 /** The activity the reader fetches with the text of a chapter, or ahead of it, reaches the panel without a new call. */
-class PassageRepositoryActivityMemoryTest {
+class PassageActivityMemoryTest {
 
     private val api = FakePassageActivityApi()
     private val calls = mutableListOf<Long>()
-    private val repository = PassageRepository(api, FakePassageCommentApi())
+    private val memory = PassageRepository(api, FakePassageCommentApi()).activities
 
     init {
         api.onActivity = { chapterId ->
@@ -25,9 +25,9 @@ class PassageRepositoryActivityMemoryTest {
 
     @Test
     fun theOpeningOfTheTextTakesTheRequestTheReaderStarted() = runTest {
-        repository.requestActivity(CHAPTER_ID, backgroundScope)
+        memory.request(CHAPTER_ID, backgroundScope)
 
-        val activity = repository.openingActivity(CHAPTER_ID).dataOrNull()
+        val activity = memory.opening(CHAPTER_ID).dataOrNull()
 
         assertEquals(listOf(CHAPTER_ID), calls)
         assertEquals(1L, activity?.blocks?.single()?.commentCount)
@@ -35,10 +35,10 @@ class PassageRepositoryActivityMemoryTest {
 
     @Test
     fun aRequestIsTakenOnceAndALaterOpeningAsksAgain() = runTest {
-        repository.requestActivity(CHAPTER_ID, backgroundScope).await()
-        repository.openingActivity(CHAPTER_ID)
+        memory.request(CHAPTER_ID, backgroundScope).await()
+        memory.opening(CHAPTER_ID)
 
-        val again = repository.openingActivity(CHAPTER_ID).dataOrNull()
+        val again = memory.opening(CHAPTER_ID).dataOrNull()
 
         assertEquals(2, calls.size)
         assertEquals(2L, again?.blocks?.single()?.commentCount)
@@ -46,12 +46,12 @@ class PassageRepositoryActivityMemoryTest {
 
     @Test
     fun theActivityFetchedAheadStaysInMemoryAndIsNotFetchedTwice() = runTest {
-        assertNull(repository.cachedActivity(CHAPTER_ID))
+        assertNull(memory.cached(CHAPTER_ID))
 
-        repository.prefetchActivity(CHAPTER_ID)
-        repository.prefetchActivity(CHAPTER_ID)
+        memory.prefetch(CHAPTER_ID)
+        memory.prefetch(CHAPTER_ID)
 
         assertEquals(1, calls.size)
-        assertEquals(1L, repository.cachedActivity(CHAPTER_ID)?.blocks?.single()?.commentCount)
+        assertEquals(1L, memory.cached(CHAPTER_ID)?.blocks?.single()?.commentCount)
     }
 }

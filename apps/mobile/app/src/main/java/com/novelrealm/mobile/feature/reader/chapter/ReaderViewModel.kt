@@ -9,8 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
-import com.novelrealm.mobile.core.data.notification.NotificationRepository
-import com.novelrealm.mobile.core.data.passage.PassageRepository
+import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
@@ -20,7 +19,6 @@ import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -35,10 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-
-/** How long a chapter whose text is ready waits for the marks under its paragraphs, fetched alongside it. */
-private const val MARKS_WAIT_MILLIS = 250L
 
 /**
  * The chapter being read, its neighbours, and the reading progress the server keeps. The reading preferences come
@@ -50,8 +44,7 @@ class ReaderViewModel(
     private val progressRepository: ProgressRepository,
     private val favoriteRepository: FavoriteRepository,
     private val preferencesStore: PreferencesStore,
-    private val notifications: NotificationRepository,
-    private val passages: PassageRepository,
+    private val chapterActivity: ChapterActivityRepository,
 ) : ViewModel() {
 
     private val reading = MutableStateFlow(ReaderUiState(route = savedStateHandle.readerRoute()))
@@ -160,7 +153,7 @@ class ReaderViewModel(
         reading.update { it.loading(adjacent = kind == ChapterLoad.ADJACENT) }
 
         load = viewModelScope.launch {
-            val marks = passages.requestActivity(chapterId, viewModelScope)
+            val marks = chapterActivity.requestMarks(chapterId, viewModelScope)
             val personal = if (kind == ChapterLoad.RETRY) retryNovel() else null
             prefetching?.takeIf { (id) -> id == chapterId }?.second?.join()
 
@@ -168,7 +161,9 @@ class ReaderViewModel(
             personalLoaded.await()
             personal?.join()
 
-            if (result is ApiResult.Success) awaitMarks(chapterId, marks)
+            if (result is ApiResult.Success) {
+                chapterActivity.awaitMarks(chapterId, marks, preferencesStore.state.value.reader)
+            }
 
             when (result) {
                 is ApiResult.Success -> showChapter(chapterId, result.data)
@@ -177,18 +172,6 @@ class ReaderViewModel(
                 }
             }
         }
-    }
-
-    /**
-     * Marks drawn after the text would push down every line below them, so the text waits a moment for those that are
-     * not in memory yet. Those in memory are drawn at once, and the panel of the text replaces them when the request
-     * answers.
-     */
-    private suspend fun awaitMarks(chapterId: Long, marks: Deferred<*>) {
-        val reader = preferencesStore.state.value.reader
-        val drawn = reader.inTextComments || reader.inTextReactions
-
-        if (drawn && passages.cachedActivity(chapterId) == null) withTimeoutOrNull(MARKS_WAIT_MILLIS) { marks.await() }
     }
 
     private fun showChapter(chapterId: Long, chapter: ChapterDetailResponse) {
@@ -220,7 +203,7 @@ class ReaderViewModel(
 
         if (opened != state.chapter?.id || prefetching?.first == next) return
         prefetching = next to viewModelScope.launch { chapterRepository.prefetch(next) }
-        viewModelScope.launch { passages.prefetchActivity(next) }
+        viewModelScope.launch { chapterActivity.prefetchMarks(next) }
     }
 
     private fun shown(chapterId: Long) {
@@ -234,7 +217,7 @@ class ReaderViewModel(
                 opened = null
             }
 
-            notifications.markChapterRead(chapterId)
+            chapterActivity.markRead(chapterId)
         }
     }
 
@@ -257,8 +240,10 @@ class ReaderViewModel(
                     progressRepository = container.progressRepository,
                     favoriteRepository = container.favoriteRepository,
                     preferencesStore = container.preferencesStore,
-                    notifications = container.notificationRepository,
-                    passages = container.passageRepository,
+                    chapterActivity = ChapterActivityRepository(
+                        container.notificationRepository,
+                        container.passageRepository,
+                    ),
                 ).apply {
                     viewModelScope.launch {
                         val book = container.novelRepository.cardBook(reading.value.route.novelId)

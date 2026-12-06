@@ -89,9 +89,8 @@ class ChapterCommentsViewModel internal constructor(
             ChapterCommentsAction.LoadMore -> pages.loadMore(uiState.value)
             ChapterCommentsAction.Send -> send()
             is ChapterCommentsAction.FinishRemoval -> removals.finish(action.id, action.undo)
-            ChapterCommentsAction.ShowArrivals -> mutableUiState.update {
-                it.copy(arrivals = emptySet(), highlightedCommentId = it.arrivals.firstOrNull())
-            }
+            ChapterCommentsAction.ShowArrivals, ChapterCommentsAction.HighlightShown ->
+                mutableUiState.update { it.withHighlight(shown = action == ChapterCommentsAction.HighlightShown) }
             is ChapterCommentsAction.Delete -> removals.stage(action.comment.id) {
                 val result = commentRepository.delete(action.comment.id)
                 mutableUiState.update { it.afterDeletion(action, result) }
@@ -102,7 +101,6 @@ class ChapterCommentsViewModel internal constructor(
             )
             is ChapterCommentsAction.Vote -> vote(action)
             is ChapterCommentsAction.Composer -> composer.edit(action)
-            ChapterCommentsAction.HighlightShown -> mutableUiState.update { it.copy(highlightedCommentId = null) }
             is ChapterCommentsAction.Reveal -> reveal(action.commentId)
             is ChapterCommentsAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
                 mutableUiState.update { it.copy(actionError = refusal.discussionMessage()) }

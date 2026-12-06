@@ -32,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
@@ -55,7 +56,7 @@ internal fun NrContentState(feedback: NrScreenFeedback, padding: PaddingValues,
         return
     }
 
-    val offline = LocalNetworkOffline.current
+    val offline = !networkAvailable()
 
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
         when (phase) {

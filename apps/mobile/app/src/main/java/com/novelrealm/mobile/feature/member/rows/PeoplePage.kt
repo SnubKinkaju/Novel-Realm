@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrCompactMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -19,7 +20,6 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 
 /**
  * A list of people read page by page. [loaded] says the first page arrived; [appending] that a later page is on its

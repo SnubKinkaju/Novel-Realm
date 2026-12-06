@@ -2,11 +2,12 @@ package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.serialization.Serializable
 
@@ -39,6 +40,7 @@ data class ReaderNavigation(
     val onSendTo: (MessageShareResponse) -> Unit = {},
 )
 
+@NonRestartableComposable
 @Composable
 internal fun BoxScope.MessageGifPickerScreen(visible: Boolean, pick: (GifResponse) -> Unit, close: () -> Unit) {
     GifPickerPanel(visible, pick, close)

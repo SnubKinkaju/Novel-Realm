@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.review.list
 
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +14,7 @@ import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen

@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -25,7 +26,6 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import com.novelrealm.mobile.core.ui.settings.PreferencePage
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog

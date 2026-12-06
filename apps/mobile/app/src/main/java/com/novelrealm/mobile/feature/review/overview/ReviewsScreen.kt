@@ -1,8 +1,5 @@
 package com.novelrealm.mobile.feature.review.overview
 
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
-import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +24,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
+import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.ScrollFloatingActionButton
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -37,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.feature.review.list.ReviewList
 
 @OptIn(ExperimentalMaterial3Api::class)

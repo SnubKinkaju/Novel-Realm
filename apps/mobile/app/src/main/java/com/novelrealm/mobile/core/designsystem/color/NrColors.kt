@@ -34,7 +34,9 @@ class NrColors(dark: Boolean, accent: AccentPalette, scheme: ColorScheme? = null
     val accentInk = scheme?.primary ?: if (dark) accent.light else accent.inkLight
     val accentSoft = scheme?.let { it.primary.copy(alpha = Opacity.pressed).compositeOver(it.surface) }
         ?: if (dark) accent.softDark else accent.container
-    /** The faint tint of a row that waits for its reader, such as an unread notification; its text keeps its contrast. */
+    /**
+     * The faint tint of a row that waits for its reader, such as an unread notification; its text keeps its contrast.
+     */
     val accentWash = accentInk.copy(alpha = Opacity.hover).compositeOver(surface)
     val overlay = Color.Black.copy(alpha = Opacity.overlay)
     val scrim = Color.Black.copy(alpha = Opacity.scrim)

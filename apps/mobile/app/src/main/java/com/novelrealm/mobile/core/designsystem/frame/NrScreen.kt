@@ -35,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.LocalStatusBarTint
 import com.novelrealm.mobile.core.designsystem.appbar.StatusBarTint
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
@@ -84,7 +85,7 @@ private fun StandardFrame(
     val bottomColor = if (frame.bottomBar == null) colors.background else colors.surface
     val own = remember { StatusBarTint() }
     val tint = LocalStatusBarTint.current ?: own
-    val overlays = hero != null && feedback.shownBanner(LocalNetworkOffline.current) == null
+    val overlays = hero != null && feedback.shownBanner(!networkAvailable()) == null
 
     val bars = ScaffoldBars(
         topBar = { behavior -> PageHeader(bar, behavior, feedback, overlays) },
@@ -158,7 +159,7 @@ private fun PageHeader(bar: NrTopBarSpec?, behavior: TopAppBarScrollBehavior, fe
 
 @Composable
 internal fun FrameBanner(feedback: NrScreenFeedback) {
-    feedback.shownBanner(LocalNetworkOffline.current)?.let { NrInlineMessage(it) }
+    feedback.shownBanner(!networkAvailable())?.let { NrInlineMessage(it) }
 }
 
 @Composable

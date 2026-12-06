@@ -36,9 +36,6 @@ import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 
-/** A row as the list shows it: its notifications, the cover of their novel, and whether a request is being answered. */
-internal data class NoticeRowSpec(val group: NoticeGroup, val cover: String? = null, val answering: Boolean = false)
-
 /**
  * A notification as X and Bluesky lay them: who acted with the kind on the corner of the avatar, the names in bold,
  * the text acted on in one line or the spoiler line in its place, where and when, on a tinted row while it is unread.
@@ -61,6 +58,9 @@ internal fun NoticeRow(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
         }
     }
 }
+
+/** A row as the list shows it: its notifications, the cover of their novel, and whether a request is being answered. */
+internal data class NoticeRowSpec(val group: NoticeGroup, val cover: String? = null, val answering: Boolean = false)
 
 @Composable
 private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modifier = Modifier) {

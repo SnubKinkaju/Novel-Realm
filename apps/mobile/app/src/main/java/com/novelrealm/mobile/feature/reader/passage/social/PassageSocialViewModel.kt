@@ -45,7 +45,7 @@ class PassageSocialViewModel internal constructor(
 ) : ViewModel() {
 
     private val mutableUiState =
-        MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.cachedActivity(chapterId)))
+        MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.activities.cached(chapterId)))
     val uiState: StateFlow<PassageSocialUiState> = mutableUiState.asStateFlow()
 
     private val removals = CommentRemovals(viewModelScope) { ids -> mutableUiState.update { it.copy(removing = ids) } }
@@ -67,6 +67,9 @@ class PassageSocialViewModel internal constructor(
     private var refreshAfterSend = false
 
     init {
+        // The memory keeps what the reader changed, for the next opening of the chapter to draw it at once.
+        addCloseable { passageRepository.activities.keep(chapterId, mutableUiState.value.chapterActivity()) }
+
         if (chapterId > 0) {
             loadActivity(opening = true)
             viewModelScope.followDiscussion(
@@ -125,14 +128,11 @@ class PassageSocialViewModel internal constructor(
         }
     }
 
-    /** The memory keeps what the reader changed, for the next opening of the chapter to draw it at once. */
-    override fun onCleared() = passageRepository.keepActivity(chapterId, mutableUiState.value.chapterActivity())
-
     /** A failure stays silent: the reader is here to read, and missing marks under the text prevent nothing. */
     private fun loadActivity(opening: Boolean = false) {
         val request = ++activityRequest
         viewModelScope.launch {
-            val result = if (opening) passageRepository.openingActivity(chapterId)
+            val result = if (opening) passageRepository.activities.opening(chapterId)
             else passageRepository.activity(chapterId)
 
             result.dataOrNull()?.let { chapterActivity ->

@@ -1,17 +1,17 @@
 package com.novelrealm.mobile.feature.profile.overview
 
-import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isConnectionFailure
 
 @Composable
 internal fun accountFeedback(error: ApiResult.Error?, ready: Boolean, retry: () -> Unit): NrScreenFeedback =

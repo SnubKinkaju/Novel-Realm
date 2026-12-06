@@ -1,17 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.history.overview
 
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
-import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,12 +12,12 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,14 +33,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
-import com.novelrealm.mobile.core.ui.notification.NotificationBell
-import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
+import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
-import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
+import com.novelrealm.mobile.core.ui.notification.NotificationBell
+import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun HistoryScreen(

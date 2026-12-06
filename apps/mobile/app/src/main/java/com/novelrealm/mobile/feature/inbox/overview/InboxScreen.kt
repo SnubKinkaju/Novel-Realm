@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
@@ -29,7 +30,6 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED

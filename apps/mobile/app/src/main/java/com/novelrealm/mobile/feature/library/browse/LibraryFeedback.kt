@@ -16,7 +16,9 @@ import java.util.Locale
 
 private val syncDate = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(Locale.FRANCE)
 
-/** A server out of reach is the device being offline only when [deviceOffline] says so; otherwise the library failed. */
+/**
+ * A server out of reach is the device being offline only when [deviceOffline] says so; otherwise the library failed.
+ */
 internal fun libraryFeedback(state: LibraryUiState, deviceOffline: Boolean = false,
     send: (LibraryAction) -> Unit): NrScreenFeedback {
     val refresh = { send(LibraryAction.Refresh) }

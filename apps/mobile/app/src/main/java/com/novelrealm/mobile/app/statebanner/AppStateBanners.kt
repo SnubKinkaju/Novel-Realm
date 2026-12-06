@@ -25,8 +25,9 @@ import com.novelrealm.mobile.core.designsystem.spacing.padding
 private data class StripLook(val text: String, val container: Color, val content: Color)
 
 /**
- * Mihon's AppStateBanners, from the top down: offline, then downloaded only. Each strip stacks under the previous one, and the first shown also takes the height of the
- * status bar, which it leaves the colour of the page, so a strip stays as thin as Mihon's.
+ * Mihon's AppStateBanners, from the top down: offline, then downloaded only. Each strip stacks under the previous one,
+ * and the first shown also takes the height of the status bar, which it leaves the colour of the page, so a strip stays
+ * as thin as Mihon's.
  */
 @Composable
 internal fun AppStateBanners(offline: Boolean, downloadedOnly: Boolean, modifier: Modifier = Modifier) {

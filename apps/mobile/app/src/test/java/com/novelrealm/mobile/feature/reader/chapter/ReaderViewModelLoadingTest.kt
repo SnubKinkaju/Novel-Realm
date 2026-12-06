@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
@@ -20,6 +21,7 @@ import com.novelrealm.mobile.core.data.reading.chapterProgress
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -29,7 +31,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val NOVEL_ID = 5L
 private const val SAVED_PERCENT = 40
@@ -186,7 +187,9 @@ class ReaderViewModelLoadingTest {
             scope = CoroutineScope(mainDispatcherRule.dispatcher),
             pushToServer = { ApiResult.Success(Unit) },
         ),
-        notifications = notificationRepository(FakeNotificationApi()),
-        passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+        chapterActivity = ChapterActivityRepository(
+            notificationRepository(FakeNotificationApi()),
+            PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+        ),
     )
 }

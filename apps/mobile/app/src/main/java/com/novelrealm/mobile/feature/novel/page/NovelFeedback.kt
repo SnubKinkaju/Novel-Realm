@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.feature.novel.page
 
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase

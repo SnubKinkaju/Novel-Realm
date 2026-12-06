@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.settings.group
 
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -9,7 +10,6 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.userMessage
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 /** A server out of reach while the device is online is a failure of the settings, not the device being offline. */

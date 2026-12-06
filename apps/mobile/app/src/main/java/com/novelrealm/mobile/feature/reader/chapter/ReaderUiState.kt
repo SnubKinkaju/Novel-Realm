@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
 import androidx.compose.runtime.Composable
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
@@ -10,6 +9,7 @@ import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase

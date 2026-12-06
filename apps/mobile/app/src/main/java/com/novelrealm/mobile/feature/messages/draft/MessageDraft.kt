@@ -83,10 +83,9 @@ internal data class PendingMessage(val key: String, val draft: MessageDraft, val
 
     fun bubble(chatId: Long, senderId: Long) = DirectMessageResponse(clientId, chatId, time, editedAt = null,
         gifUrl = draft.gif?.url, gifPreviewUrl = draft.gif?.previewUrl, gifId = draft.gif?.id,
-        gifWidth = draft.gif?.width, gifHeight = draft.gif?.height, id = 0, kind = draft.kind, mentions = draft.mentions,
-        reactions = emptyList(),
-        removed = false, reply = draft.reply, senderId = senderId, share = draft.share, post = draft.post,
-        status = null, text = draft.text)
+        gifWidth = draft.gif?.width, gifHeight = draft.gif?.height, id = 0, kind = draft.kind,
+        mentions = draft.mentions, reactions = emptyList(), removed = false, reply = draft.reply, senderId = senderId,
+        share = draft.share, post = draft.post, status = null, text = draft.text)
 
     companion object {
         fun from(draft: MessageDraft, at: Instant = Instant.now()) =

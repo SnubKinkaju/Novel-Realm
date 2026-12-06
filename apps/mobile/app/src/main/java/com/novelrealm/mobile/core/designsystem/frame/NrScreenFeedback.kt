@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.designsystem.frame
 
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
@@ -29,7 +28,9 @@ data class NrScreenFeedback(
     val bottomObstruction: Dp = NrSpace.none,
     val appearance: NrAppearance? = null,
 ) {
-    /** While the device is [offline], the app's strip tells why a screen kept its content, so its failure goes unsaid. */
+    /**
+     * While the device is [offline], the app's strip tells why a screen kept its content, so its failure goes unsaid.
+     */
     internal fun shownBanner(offline: Boolean): NrMessage? =
         banner ?: (phase as? NrPhase.Error)?.takeIf { it.hasContent && !offline }?.message
 
@@ -37,12 +38,6 @@ data class NrScreenFeedback(
         val Ready = NrScreenFeedback()
     }
 }
-
-/**
- * True while the device has no network, which the app tells once in a strip of its own: a screen then keeps what it
- * shows without a message over it, and one with nothing to show says so in a line rather than a full message.
- */
-val LocalNetworkOffline = compositionLocalOf { false }
 
 @Deprecated("Use NrMessageActionSpec", ReplaceWith("NrMessageActionSpec"))
 typealias NrAction = NrMessageActionSpec

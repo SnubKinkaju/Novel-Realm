@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.connectivity
+package com.novelrealm.mobile.core.designsystem.connectivity
 
 import android.net.ConnectivityManager
 import android.net.Network

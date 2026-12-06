@@ -4,21 +4,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.app.downloadedonly.DownloadedOnlyViewModel
-import com.novelrealm.mobile.core.designsystem.frame.LocalNetworkOffline
-import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 
 private enum class PanelSlot { Banners, Content }
 
 /**
  * The strips of the app's states over [content], which then has no status bar left to pad under them. An [immersive]
- * screen, the reader, draws none, as Mihon's reader has none; its screens still know the device is offline.
+ * screen, the reader, draws none, as Mihon's reader has none; the kit still reads the network for its screens.
  */
 @Composable
 internal fun AppStatePanel(
@@ -28,8 +26,7 @@ internal fun AppStatePanel(
     content: @Composable () -> Unit,
 ) {
     val downloadedOnly by viewModel.uiState.collectAsStateWithLifecycle()
-    val offline = !networkAvailable()
-    val offlineStrip = offline && !immersive
+    val offlineStrip = !networkAvailable() && !immersive
     val downloadedOnlyStrip = downloadedOnly && !immersive
 
     SubcomposeLayout(modifier) { constraints ->
@@ -41,7 +38,7 @@ internal fun AppStatePanel(
             maxHeight = (constraints.maxHeight - top).coerceAtLeast(0))
         val body = subcompose(PanelSlot.Content) {
             Box(Modifier.consumeWindowInsets(PaddingValues(top = covered))) {
-                CompositionLocalProvider(LocalNetworkOffline provides offline, content = content)
+                content()
             }
         }.map { it.measure(below) }
 

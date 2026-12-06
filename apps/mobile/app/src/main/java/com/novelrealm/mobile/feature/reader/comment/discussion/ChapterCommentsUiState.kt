@@ -147,3 +147,10 @@ private fun ChapterCommentsUiState.afterAttachment(action: ChapterCommentsAction
     is ChapterCommentsAction.AttachGif -> copy(attachedGif = action.gif, gifPickerOpen = false)
     ChapterCommentsAction.RemoveGif -> copy(attachedGif = null)
 }
+
+/**
+ * Once the highlight was [shown], no comment keeps it; otherwise the arrivals are shown and the first of them takes it.
+ */
+internal fun ChapterCommentsUiState.withHighlight(shown: Boolean): ChapterCommentsUiState =
+    if (shown) copy(highlightedCommentId = null)
+    else copy(arrivals = emptySet(), highlightedCommentId = arrivals.firstOrNull())
