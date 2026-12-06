@@ -27,7 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /** Novels 1 to 5 in one tab, with downloads on 1 and 3 only: the « Téléchargés » filter hides 2, 4 and 5. */
-class LibraryDownloadSelectionTest {
+class LibraryViewModelDownloadSelectionTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
     private val api = LibraryScreenApiStub()
     private val progress = FakeChapterProgressApi()

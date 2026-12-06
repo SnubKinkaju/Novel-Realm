@@ -172,7 +172,10 @@ class PostOutboxRepositoryTest {
         assertEquals(OutboxState.Idle, late.status.value)
     }
 
-    /** Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its use. */
+    /**
+     * Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its
+     * use.
+     */
     private fun signOutWhileRead(): String? {
         val read = account
         val signOut = reading ?: return read
