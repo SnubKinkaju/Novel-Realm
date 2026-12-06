@@ -1,0 +1,163 @@
+package com.novelrealm.mobile.feature.socialfeed.timeline
+
+import com.novelrealm.client.api.SocialFeedApi
+import com.novelrealm.client.api.SocialPublicationApi
+import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
+import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.OutboxServers
+import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.composer.PostOutboxRepository
+import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class FeedViewModelTest {
+    @get:Rule
+    val dispatcher = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val withdrawn = mutableListOf<Long>()
+
+    @Test
+    fun retriesTheOlderPageWhileArrivalsWaitAboveTheVisiblePosts() {
+        val first = socialPost(2)
+        val arrival = first.copy(id = 3)
+        val older = first.copy(id = 1)
+        val cursors = mutableListOf<String?>()
+        val model = model { cursor ->
+            cursors += cursor
+
+            when (cursors.size) {
+                1 -> CursorPageResponseSocialPostResponse(listOf(first), "tail")
+                2 -> CursorPageResponseSocialPostResponse(listOf(arrival, first), "tail")
+                3 -> throw IOException("offline")
+                else -> CursorPageResponseSocialPostResponse(listOf(older), null)
+            }
+        }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.Poll)
+        model.onAction(FeedAction.More)
+        model.onAction(FeedAction.Poll)
+        model.onAction(FeedAction.Retry)
+
+        assertEquals(listOf(null, null, "tail", "tail"), cursors)
+        assertEquals(listOf(arrival), model.uiState.value.pending)
+        assertEquals(listOf(first, older), model.uiState.value.posts)
+    }
+
+    @Test
+    fun aDeletedPostLeavesAtOnceAndReachesTheServerOnlyOnceItsUndoExpired() {
+        val kept = socialPost(4).copy(mine = true)
+        val gone = socialPost(5).copy(mine = true)
+        val model = model { CursorPageResponseSocialPostResponse(listOf(gone, kept), null) }
+        model.onAction(FeedAction.Refresh)
+
+        model.onAction(FeedAction.Delete(gone))
+
+        val undone = model.uiState.value.notices.single()
+        model.onAction(FeedAction.Noticed(undone.id, NrNoticeResult.Performed))
+        model.onAction(FeedAction.Delete(gone))
+
+        val removed = model.uiState.value.visible
+        model.onAction(FeedAction.Noticed(model.uiState.value.notices.single().id, NrNoticeResult.Expired))
+
+        assertEquals("Annuler", undone.actionLabel)
+        assertEquals(listOf(kept), removed)
+        assertEquals(listOf(5L), withdrawn)
+        assertEquals(emptyList<Any>(), model.uiState.value.notices)
+    }
+
+    @Test
+    fun aPullOrATapOnTheTabBringsTheArrivalsInAndAFailedRefreshSaysSoOnce() {
+        val first = socialPost(2)
+        val arrival = first.copy(id = 3, publishedAt = "2026-12-05T12:00:05Z")
+        var calls = 0
+        val model = model {
+            calls++
+
+            when (calls) {
+                1 -> CursorPageResponseSocialPostResponse(listOf(first), null)
+                2 -> CursorPageResponseSocialPostResponse(listOf(arrival, first), null)
+                else -> throw IOException("offline")
+            }
+        }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.Poll)
+
+        val waiting = model.uiState.value.pending
+        model.onAction(FeedAction.Pull)
+        model.onAction(FeedAction.Poll)
+
+        assertEquals(listOf(arrival), waiting)
+        assertEquals(listOf(arrival, first), model.uiState.value.posts)
+        assertEquals(listOf("Impossible d’actualiser le fil"), model.uiState.value.notices.map { it.message })
+        assertEquals(false, model.uiState.value.pulling)
+    }
+
+    @Test
+    fun theOlderPageLoadsAndFailsAtTheEndOfTheListWithoutANotice() {
+        val first = socialPost(2)
+        val older = first.copy(id = 1)
+        val seen = mutableListOf<OlderPage>()
+        var calls = 0
+        lateinit var feed: FeedViewModel
+        feed = model { cursor ->
+            calls++
+            seen += feed.uiState.value.older
+
+            when {
+                cursor == null -> CursorPageResponseSocialPostResponse(listOf(first), "tail")
+                calls == 2 -> throw IOException("offline")
+                else -> CursorPageResponseSocialPostResponse(listOf(older), null)
+            }
+        }
+
+        feed.onAction(FeedAction.Refresh)
+        feed.onAction(FeedAction.More)
+
+        val failed = feed.uiState.value
+        feed.onAction(FeedAction.Retry)
+
+        assertEquals(listOf(OlderPage.Idle, OlderPage.Loading, OlderPage.Loading), seen)
+        assertEquals(OlderPage.Failed, failed.older)
+        assertEquals(emptyList<Any>(), failed.notices)
+        assertEquals(OlderPage.Idle, feed.uiState.value.older)
+        assertEquals(listOf(first, older), feed.uiState.value.posts)
+    }
+
+    private fun model(page: (String?) -> CursorPageResponseSocialPostResponse): FeedViewModel {
+        val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
+            override suspend fun feed(scope: SocialFeedApi.ScopeFeed?, cursor: String?, limit: Int?) = page(cursor)
+        }
+
+        val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
+            override suspend fun withdraw(id: Long) {
+                withdrawn += id
+            }
+        }
+
+        val scope = CoroutineScope(dispatcher.dispatcher)
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi(),
+            scope)
+        val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
+            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
+        val members = MemberApiFixture()
+
+        return FeedViewModel(SocialFeedRepository(feed, community = false), publications, members.relationships,
+            members.members, outbox)
+    }
+}

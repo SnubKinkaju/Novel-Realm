@@ -1,85 +1,259 @@
 package com.novelrealm.mobile.feature.profile.overview
 
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.MemberAudience
+import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
-import com.novelrealm.mobile.core.data.account.FakeUserStatsApi
+import com.novelrealm.mobile.core.data.account.MEMBER_ID
+import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.account.MemberCommand
+import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.account.userStats
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
-
-private const val CHAPTERS_READ = 42L
-private val STATS = userStats(chaptersRead = CHAPTERS_READ)
-private val ACCOUNT = user(id = 1, pseudo = "Lia", email = "lia@example.org").copy(
-    preferences = buildJsonObject { put("themeMode", JsonPrimitive("dark")) },
-)
+import java.time.ZoneId
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 class ProfileViewModelTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
+    @get:Rule val main = MainDispatcherRule()
+    private val api = MemberApiFixture()
+    private lateinit var preferences: PreferencesStore
     private var accountFailure: IOException? = null
+    private var accountReply: CompletableDeferred<Unit>? = null
 
-    private val profileApi = FakeProfileApi().apply {
-        onMe = { accountFailure?.let { throw it } ?: ACCOUNT }
-        onUpdateMe = { ACCOUNT }
-    }
+    private fun TestScope.profile(vararg arguments: Pair<String, Any?>,
+        members: MemberRepository = api.members): ProfileViewModel {
+        preferences = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
 
-    private val userStatsApi = FakeUserStatsApi().apply { onMyStats = { STATS } }
-
-    private fun TestScope.createViewModel(): ProfileViewModel {
-        val preferencesStore = PreferencesStore(InMemorySharedPreferences(), backgroundScope) {
-            ApiResult.Success(Unit)
+        val account = FakeProfileApi().apply {
+            onMe = {
+                accountReply?.await()
+                accountFailure?.let { throw it }
+                user(id = MEMBER_ID, pseudo = "Noé").copy(preferences = buildJsonObject {
+                    put("themeMode", JsonPrimitive("dark"))
+                })
+            }
         }
 
-        val repository = userRepository(profileApi = profileApi, userStatsApi = userStatsApi)
-        val viewModel = ProfileViewModel(repository, preferencesStore)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        return viewModel
+        return ProfileViewModel(SavedStateHandle(mapOf(*arguments)), members, api.relationships,
+            userRepository(profileApi = account), preferences)
     }
 
     @Test
-    fun refreshShowsTheAccountWithItsStatsAndAppliesItsPreferences() = runTest {
-        val viewModel = createViewModel()
-        assertTrue(viewModel.uiState.value.isLoading)
+    fun ownerLoadsTheSocialProjectionAndHydratesAccountPreferences() = runTest {
+        api.audience = MemberAudience.OWNER
 
-        viewModel.onAction(ProfileAction.Refresh)
+        val page = profile()
+        assertTrue(page.uiState.value.loading)
 
-        val uiState = viewModel.uiState.value
-        assertEquals(ACCOUNT, uiState.user)
-        assertEquals(STATS, uiState.stats)
-        assertFalse(uiState.isLoading)
-        assertEquals(ThemeMode.DARK, uiState.preferences.themeMode)
+        page.onAction(ProfileAction.Refresh)
+
+        assertTrue(page.uiState.value.owner)
+        assertFalse(page.uiState.value.loading)
+        assertEquals(listOf(MEMBER_ID to false), api.reads)
+        assertEquals(ThemeMode.DARK, preferences.state.value.themeMode)
     }
 
     @Test
-    fun aFailedRefreshWithNoKnownAccountSaysWhy() = runTest {
-        accountFailure = IOException("timeout")
+    fun unavailableAccountCanRetryAndNeverStartsAProfileRead() = runTest {
+        accountFailure = IOException("offline")
 
-        val viewModel = createViewModel()
+        val page = profile()
+        page.onAction(ProfileAction.Refresh)
+        assertNull(page.uiState.value.profile)
+        assertFalse(page.uiState.value.loading)
+        assertTrue(api.reads.isEmpty())
 
-        viewModel.onAction(ProfileAction.Refresh)
+        accountFailure = null
+        page.onAction(ProfileAction.Refresh)
+        assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
+        assertNull(page.uiState.value.error)
+    }
 
-        assertNull(viewModel.uiState.value.user)
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.error)
+    @Test
+    fun previewRequestsTheVisitorProjectionAndRejectsMemberActions() = runTest {
+        api.privateAccount = true
+
+        val page = profile("userId" to MEMBER_ID, "preview" to true)
+        page.onAction(ProfileAction.Refresh)
+        page.onAction(ProfileAction.Change(MemberCommand.Follow))
+
+        assertEquals(listOf(MEMBER_ID to true), api.reads)
+        assertEquals(MemberAudience.LIMITED, page.uiState.value.profile?.audience)
+        assertNull(page.uiState.value.profile?.member?.bio)
+        assertEquals(0, api.writes)
+    }
+
+    @Test
+    fun aPrivateRequestCanBeCancelledFromItsButton() = runTest {
+        api.privateAccount = true
+
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        page.onAction(ProfileAction.Change(MemberCommand.Follow))
+
+        assertTrue(page.uiState.value.notices.isEmpty())
+        assertEquals(MemberRelationStatus.REQUESTED, page.uiState.value.profile?.member?.relation)
+        assertNull(page.uiState.value.profile?.followerCount)
+
+        page.onAction(ProfileAction.Change(MemberCommand.CancelRequest))
+        assertEquals(MemberRelationStatus.NONE, page.uiState.value.profile?.member?.relation)
+        assertEquals(2, api.writes)
+    }
+
+    @Test
+    fun losingAccessErasesPreviouslyVisibleContentAndAllowsRetry() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+
+        api.failure = HttpException(Response.error<Unit>(HTTP_NOT_FOUND, "".toResponseBody()))
+        page.onAction(ProfileAction.Refresh)
+        assertTrue(page.uiState.value.unavailable)
+        assertNull(page.uiState.value.profile)
+
+        api.failure = null
+        page.onAction(ProfileAction.Refresh)
+        assertFalse(page.uiState.value.unavailable)
+        assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
+    }
+
+    @Test
+    fun aFailedFollowKeepsTheRelationAndTheCounterAndAllowsAnotherAttempt() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        api.followFailure = IOException("offline")
+        page.onAction(ProfileAction.Change(MemberCommand.Follow))
+        assertEquals(MemberRelationStatus.NONE, page.uiState.value.profile?.member?.relation)
+        assertEquals(0L, page.uiState.value.profile?.followerCount)
+        assertFalse(page.uiState.value.busy)
+
+        api.followFailure = null
+        page.onAction(ProfileAction.Change(MemberCommand.Follow))
+        assertEquals(MemberRelationStatus.FOLLOWING, page.uiState.value.profile?.member?.relation)
+        assertEquals(1L, page.uiState.value.profile?.followerCount)
+    }
+
+    @Test
+    fun aFailedRefreshAfterPrivateUnfollowCannotRestoreTheOldLibrary() = runTest {
+        api.privateAccount = true
+        api.relation = MemberRelationStatus.FOLLOWING
+
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        api.failure = IOException("offline")
+        page.onAction(ProfileAction.Change(MemberCommand.Unfollow))
+        assertNull(page.uiState.value.profile)
+
+        api.failure = null
+
+        val notice = page.uiState.value.notices.single()
+        page.onAction(ProfileAction.NoticeHandled(notice.id, true))
+        assertTrue(page.uiState.value.notices.isEmpty())
+        assertEquals(MemberRelationStatus.REQUESTED, page.uiState.value.profile?.member?.relation)
+        assertNull(page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
+    fun mutingClearsTheOldProjectionEvenWhenTheNextReadFails() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+
+        api.failure = IOException("offline")
+        page.onAction(ProfileAction.Change(MemberCommand.Mute))
+        assertNull(page.uiState.value.profile)
+
+        api.failure = null
+        page.onAction(ProfileAction.NoticeHandled(page.uiState.value.notices.single().id, true))
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
+    fun anAcknowledgedReportClearsOnlyItsProfileBeforeReturningFromTheForm() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        api.relationships.report(MEMBER_ID + 1, "Other member")
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+
+        api.relationships.report(MEMBER_ID, "Offensive content")
+        api.failure = IOException("offline")
+        page.onAction(ProfileAction.Refresh)
+        assertNull(page.uiState.value.profile)
+        assertTrue(page.uiState.value.notices.isEmpty())
+
+        api.failure = null
+        page.onAction(ProfileAction.Refresh)
+        assertEquals(MemberAudience.LIMITED, page.uiState.value.profile?.audience)
+        assertNull(page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
+    fun aPullShowsTheRefreshUntilTheProfileArrives() = runTest {
+        api.audience = MemberAudience.OWNER
+
+        val page = profile()
+        page.onAction(ProfileAction.Pull)
+
+        assertFalse(page.uiState.value.refreshing)
+        assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
+    }
+
+    @Test
+    fun theOwnProfileLeavesWithTheAccountWhenTheDeviceKnowsTheId() = runTest {
+        api.audience = MemberAudience.OWNER
+        accountReply = CompletableDeferred()
+
+        val page = profile(members = api.signedInMembers)
+        page.onAction(ProfileAction.Refresh)
+
+        assertEquals(listOf(MEMBER_ID to false), api.reads)
+        assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
+        assertNotEquals(ThemeMode.DARK, preferences.state.value.themeMode)
+
+        accountReply?.complete(Unit)
+        assertEquals(ThemeMode.DARK, preferences.state.value.themeMode)
+    }
+
+    @Test
+    fun aNewOwnProfileDrawsTheLastOneReadBeforeTheServerAnswers() = runTest {
+        api.audience = MemberAudience.OWNER
+        profile(members = api.signedInMembers).onAction(ProfileAction.Refresh)
+
+        api.failure = IOException("offline")
+
+        val again = profile(members = api.signedInMembers)
+        assertEquals(MEMBER_ID, again.uiState.value.profile?.member?.id)
+        assertFalse(again.uiState.value.loading)
+
+        again.onAction(ProfileAction.Refresh)
+        assertEquals(MEMBER_ID, again.uiState.value.profile?.member?.id)
+        assertNull(profile("userId" to MEMBER_ID, members = api.signedInMembers).uiState.value.profile)
+    }
+
+    @Test
+    fun theJoiningDateReadsAsAMonthAndAYearInTheDevicesZone() {
+        assertEquals("mars 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("UTC")))
+        assertEquals("avril 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("Europe/Paris")))
+        assertNull(memberSinceLabel(null, ZoneId.of("UTC")))
     }
 }

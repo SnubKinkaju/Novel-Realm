@@ -6,10 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.GifPageResponse
-import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
+import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,26 +31,30 @@ internal const val SEARCH_DEBOUNCE_MILLIS = 350L
  */
 class GifPickerViewModel(
     private val gifRepository: GifRepository,
-    private val favoritesStore: GifFavoritesStore,
+    private val favoritesRepository: GifFavoritesRepository,
 ) : ViewModel() {
 
     private val browsing = MutableStateFlow(GifPickerUiState())
     private var pageJob: Job? = null
     private var nextPageJob: Job? = null
 
-    val uiState: StateFlow<GifPickerUiState> = combine(browsing, favoritesStore.favorites) { picker, favorites ->
-        picker.copy(favorites = favorites)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, GifPickerUiState(favorites = favoritesStore.favorites.value))
+    private val favorites = favoritesRepository.favorites()
+
+    val uiState: StateFlow<GifPickerUiState> = combine(browsing, favorites) { picker, cached ->
+        picker.copy(favorites = cached)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, GifPickerUiState(favorites = favorites.value))
 
     fun onAction(action: GifPickerAction) {
         when (action) {
             GifPickerAction.Open -> open()
+            GifPickerAction.Retry -> loadFirstPage(debounce = false)
             is GifPickerAction.ChangeQuery -> setQuery(action.query)
-            is GifPickerAction.ShowFavorites -> browsing.update { it.copy(favoritesView = action.visible) }
+            is GifPickerAction.SelectShelf -> selectShelf(action.shelf)
             GifPickerAction.LoadMore -> loadMore()
-            is GifPickerAction.ToggleFavorite -> favoritesStore.toggle(action.gif)
-            // The panel hands these to the composer that opened the picker.
-            is GifPickerAction.Pick, GifPickerAction.Close -> Unit
+            is GifPickerAction.ToggleFavorite -> toggleFavorite(action.gif)
+            GifPickerAction.NoticeShown -> browsing.update { it.copy(notice = null) }
+            // The panel hands it to the composer that opened the picker.
+            is GifPickerAction.Pick -> Unit
         }
     }
 
@@ -57,15 +62,47 @@ class GifPickerViewModel(
         nextPageJob?.cancel()
         browsing.value = GifPickerUiState()
         loadFirstPage(debounce = false)
+        viewModelScope.launch { favoritesRepository.sync() }
     }
 
+    // The favourite shows at once; only a refusal of the server, which undoes it, says something.
+    private fun toggleFavorite(gif: GifResponse) {
+        viewModelScope.launch {
+            val result = favoritesRepository.toggle(gif)
+
+            if (result is ApiResult.Error) browsing.update { it.copy(notice = result.discussionMessage()) }
+        }
+    }
+
+    /** Typing leaves the chips: emptying the field afterwards comes back to the trending GIFs. */
     private fun setQuery(query: String) {
         if (query == browsing.value.query) return
 
-        browsing.update { it.copy(query = query) }
+        nextPageJob?.cancel()
+        browsing.update { picker ->
+            val shelf = if (query.isNotBlank()) GifShelf.TRENDING else picker.shelf
+
+            picker.copy(query = query, shelf = shelf, nextPosition = "", loadingMore = false)
+        }
 
         if (!browsing.value.showingFavorites) {
             loadFirstPage(debounce = query.isNotBlank())
+        }
+    }
+
+    private fun selectShelf(shelf: GifShelf) {
+        val current = browsing.value
+
+        if (current.selectedShelf == shelf) return
+
+        nextPageJob?.cancel()
+        browsing.update { it.copy(query = "", shelf = shelf, nextPosition = "", loadingMore = false) }
+
+        if (shelf == GifShelf.FAVORITES) {
+            pageJob?.cancel()
+            browsing.update { it.copy(loading = false) }
+        } else {
+            loadFirstPage(debounce = false)
         }
     }
 
@@ -76,27 +113,28 @@ class GifPickerViewModel(
 
         browsing.update { it.copy(loadingMore = true) }
         nextPageJob = viewModelScope.launch {
-            val result = fetchPage(current.query, current.nextPosition)
+            val result = fetchPage(current.searchTerm, current.nextPosition)
             browsing.update { picker -> appendPage(picker, result).copy(loadingMore = false) }
         }
     }
 
     private fun loadFirstPage(debounce: Boolean) {
-        val query = browsing.value.query
+        val term = browsing.value.searchTerm
+
         pageJob?.cancel()
         pageJob = viewModelScope.launch {
             if (debounce) delay(SEARCH_DEBOUNCE_MILLIS)
 
             browsing.update { it.copy(loading = true, error = null) }
 
-            val result = fetchPage(query, position = null)
+            val result = fetchPage(term, position = null)
             browsing.update { picker -> replacePage(picker, result).copy(loading = false) }
         }
     }
 
-    private suspend fun fetchPage(query: String, position: String?): ApiResult<GifPageResponse> =
-        if (query.isNotBlank()) {
-            gifRepository.search(query, cursor = position)
+    private suspend fun fetchPage(term: String, position: String?): ApiResult<GifPageResponse> =
+        if (term.isNotBlank()) {
+            gifRepository.search(term, cursor = position)
         } else {
             gifRepository.featured(cursor = position)
         }
@@ -104,7 +142,7 @@ class GifPickerViewModel(
     private fun replacePage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
         when (result) {
             is ApiResult.Success -> picker.copy(results = result.data.results, nextPosition = result.data.next)
-            is ApiResult.Error -> picker.copy(error = result.userMessage())
+            is ApiResult.Error -> picker.copy(error = result.discussionMessage())
         }
 
     private fun appendPage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
@@ -118,7 +156,7 @@ class GifPickerViewModel(
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { GifPickerViewModel(appContainer().gifRepository, appContainer().gifFavoritesStore) }
+            initializer { GifPickerViewModel(appContainer().gifRepository, appContainer().gifFavoritesRepository) }
         }
     }
 }

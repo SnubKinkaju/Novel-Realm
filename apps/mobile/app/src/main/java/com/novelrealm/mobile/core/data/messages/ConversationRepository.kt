@@ -1,0 +1,70 @@
+package com.novelrealm.mobile.core.data.messages
+
+import com.novelrealm.client.api.DirectConversationApi
+import com.novelrealm.client.api.DirectConversationApi.FilterConversations
+import com.novelrealm.client.model.DirectConversationRequest
+import com.novelrealm.client.model.PreferencesRequest
+import com.novelrealm.client.model.ReceiptRequest
+import com.novelrealm.client.model.TypingRequest
+import com.novelrealm.mobile.core.data.messagecache.CachedConversation
+import com.novelrealm.mobile.core.data.messagecache.CachedInbox
+import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.network.safeApiCall
+
+enum class Mailbox { Inbox, Requests, Archived }
+
+/** The inbox and the conversations the device kept, drawn before the server answers again. */
+interface ConversationCache {
+    suspend fun cachedInbox(): CachedInbox?
+
+    suspend fun cacheInbox(inbox: CachedInbox)
+
+    suspend fun cachedConversation(id: Long): CachedConversation?
+
+    suspend fun cacheConversation(page: CachedConversation)
+}
+
+class ConversationRepository(private val api: DirectConversationApi, cache: MessagingCacheStore? = null) :
+    ConversationCache by KeptConversations(cache) {
+    suspend fun list(folder: Mailbox, query: String = "", cursor: String? = null, limit: Int? = null) = safeApiCall {
+        val filter = when (folder) {
+            Mailbox.Inbox -> FilterConversations.INBOX
+            Mailbox.Requests -> FilterConversations.REQUESTS
+            Mailbox.Archived -> FilterConversations.ARCHIVED
+        }
+
+        api.conversations(filter, query, cursor, limit)
+    }
+
+    suspend fun open(memberId: Long) = safeApiCall { api.callOpen(DirectConversationRequest(memberId)) }
+
+    suspend fun get(id: Long) = safeApiCall { api.conversation(id) }
+
+    suspend fun update(id: Long, change: PreferencesRequest) = safeApiCall { api.update(id, change) }
+
+    suspend fun decide(id: Long, accept: Boolean) = safeApiCall { if (accept) api.accept(id) else api.decline(id) }
+
+    suspend fun typing(id: Long, active: Boolean) = safeApiCall { api.typing(id, TypingRequest(active)) }
+
+    suspend fun read(id: Long, messageId: Long) = safeApiCall { api.read(id, ReceiptRequest(messageId)) }
+
+    suspend fun delivered(id: Long, messageId: Long) = safeApiCall { api.delivered(id, ReceiptRequest(messageId)) }
+
+    /** Hides the conversation from the viewer's lists until a new message arrives; the other member keeps it. */
+    suspend fun delete(id: Long) = safeApiCall { api.delete(id) }
+}
+
+/** The cache of [store], none when the device keeps no messages. */
+private class KeptConversations(private val store: MessagingCacheStore?) : ConversationCache {
+    override suspend fun cachedInbox(): CachedInbox? = store?.inbox()
+
+    override suspend fun cacheInbox(inbox: CachedInbox) {
+        store?.saveInbox(inbox)
+    }
+
+    override suspend fun cachedConversation(id: Long): CachedConversation? = store?.conversation(id)
+
+    override suspend fun cacheConversation(page: CachedConversation) {
+        store?.saveConversation(page)
+    }
+}

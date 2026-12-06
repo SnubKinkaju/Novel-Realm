@@ -59,9 +59,10 @@ Compose:
   ModifierMissing:
     active: true
     checkModifiersForVisibility: only_public
-  # None today: a new CompositionLocal is the owner's decision.
+  # The app theme supplies the resolved palette and motion policy to the kit.
   CompositionLocalAllowlist:
     active: true
+    allowedCompositionLocals: ['LocalNrAppearance', 'LocalPageColor', 'LocalStatusBarTint']
   PreviewPublic:
     active: true
   ParameterNaming:

@@ -9,7 +9,9 @@ class PushChannelTest {
     // The server skips a phone by the ids of its channels: they must stay the server's.
     @Test
     fun theIdsOfTheChannelsAreTheServers() {
-        assertEquals(listOf("social", "reactions", "chapters"), PushChannel.entries.map { it.id })
+        val expected = setOf("direct_messages", "social", "reactions", "chapters")
+
+        assertEquals(expected, PushChannel.entries.map { it.id }.toSet())
     }
 
     @Test

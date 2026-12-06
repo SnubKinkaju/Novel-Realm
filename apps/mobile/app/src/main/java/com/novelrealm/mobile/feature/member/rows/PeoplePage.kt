@@ -1,0 +1,78 @@
+package com.novelrealm.mobile.feature.member.rows
+
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrCompactMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageState
+import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
+import com.novelrealm.mobile.core.designsystem.paging.NrPageError
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.connectivity.networkAvailable
+
+/**
+ * A list of people read page by page. [loaded] says the first page arrived; [appending] that a later page is on its
+ * way under the rows already read, and [pageError] that it failed, while those rows stay.
+ */
+data class PeoplePage<T>(
+    val rows: List<T> = emptyList(),
+    val cursor: String? = null,
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val error: ApiResult.Error? = null,
+    val pageError: Boolean = false,
+    val appending: Boolean = false,
+) {
+    /** The first page is on its way and nothing is shown yet: skeletons stand in for the rows. */
+    val firstLoad: Boolean get() = rows.isEmpty() && error == null && (loading || !loaded)
+
+    fun started(first: Boolean): PeoplePage<T> =
+        copy(loading = true, appending = !first && rows.isNotEmpty(), error = null, pageError = false)
+
+    fun arrived(items: List<T>, next: String?, first: Boolean, id: (T) -> Long): PeoplePage<T> {
+        val all = if (first) items else rows + items
+
+        return copy(rows = all.distinctBy(id), cursor = next, loading = false, appending = false, loaded = true,
+            error = null)
+    }
+
+    fun failed(failure: ApiResult.Error, first: Boolean): PeoplePage<T> =
+        copy(loading = false, appending = false, error = failure, pageError = !first && rows.isNotEmpty())
+}
+
+/** The centred state of a list that failed to load, in the style of its empty state. */
+@Composable
+internal fun PeopleFailure(error: ApiResult.Error, title: String, retry: () -> Unit, modifier: Modifier = Modifier) {
+    val offline = error.isConnectionFailure && !networkAvailable()
+    val action = NrMessageActionSpec("Réessayer", retry)
+
+    if (offline) NrCompactMessage(NrMessage("Hors connexion", "", action), modifier)
+    else NrMessageState(NrMessage(title, error.memberMessage(), action), Icons.Outlined.Refresh, modifier)
+}
+
+/** The end of [page] in a list: a spinner while its next page loads, the reason and « Réessayer » when it failed. */
+internal fun LazyListScope.nextPageItem(page: PeoplePage<*>, key: String, retry: () -> Unit) {
+    val error = page.error
+
+    when {
+        page.appending -> item(key = key) { NrLoadingFooter() }
+        page.pageError && error != null -> item(key = key) { NrPageError(error.memberMessage(), retry) }
+    }
+}
+
+/** A row leaving a list fades out while the rows below close up, as a dismissed suggestion or an answered request. */
+@Composable
+internal fun LazyItemScope.rowMotion(): Modifier = if (rememberReducedMotion()) Modifier else Modifier.animateItem(
+    fadeInSpec = null, placementSpec = tween(Duration.enter, easing = Curve.standard),
+    fadeOutSpec = tween(Duration.exit))

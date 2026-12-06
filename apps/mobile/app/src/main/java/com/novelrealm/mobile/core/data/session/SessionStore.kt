@@ -16,7 +16,7 @@ class SessionStore(
     private val onSessionEnded: () -> Unit = {},
 ) {
 
-    private val mutableIsAuthenticated = MutableStateFlow(tokenStore.hasToken())
+    private val mutableIsAuthenticated = MutableStateFlow(tokenStore.isSignedIn())
     val isAuthenticated: StateFlow<Boolean> = mutableIsAuthenticated.asStateFlow()
 
     private val mutablePseudo = MutableStateFlow(tokenStore.getPseudo())
@@ -37,6 +37,14 @@ class SessionStore(
 
     /** The id of the signed-in user, which a push names its recipient by; null when the session predates it. */
     fun userId(): Long? = tokenStore.getUserId()
+
+    /**
+     * Opens the encrypted token, which the launch no longer waits for: call it off the main thread. A session whose
+     * token the Keystore lost ends as an expired one, rather than sending every call without a token.
+     */
+    fun restore() {
+        if (!tokenStore.hasToken()) onUnauthorized()
+    }
 
     fun onLoggedOut() {
         clearSession()

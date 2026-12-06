@@ -12,7 +12,8 @@ import com.novelrealm.mobile.core.data.notification.DeviceChannels
  * the names the notification carries.
  */
 enum class PushChannel(val id: String, val title: String, val importance: Int, val publicText: String) {
-    SOCIAL("social", "Réponses et mentions", NotificationManagerCompat.IMPORTANCE_HIGH, "Quelqu'un t'a écrit"),
+    DIRECT("direct_messages", "Messages privés", NotificationManagerCompat.IMPORTANCE_HIGH, "Nouveau message"),
+    SOCIAL("social", "Réponses et mentions", NotificationManagerCompat.IMPORTANCE_HIGH, "Nouveau message"),
     REACTIONS("reactions", "Réactions", NotificationManagerCompat.IMPORTANCE_DEFAULT, "Nouvelle réaction"),
     CHAPTERS("chapters", "Nouveaux chapitres", NotificationManagerCompat.IMPORTANCE_DEFAULT, "Nouveaux chapitres"),
     ;

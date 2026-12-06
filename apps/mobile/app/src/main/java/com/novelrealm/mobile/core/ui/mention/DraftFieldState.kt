@@ -1,0 +1,57 @@
+package com.novelrealm.mobile.core.ui.mention
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+
+/**
+ * A delayed echo from the ViewModel must preserve newer keystrokes and the caret. An external draft moves the caret to
+ * its end.
+ */
+@Stable
+class DraftFieldState(initial: String, caret: Int = initial.length) {
+
+    var value by mutableStateOf(TextFieldValue(initial, TextRange(caret.coerceIn(0, initial.length))))
+        private set
+
+    private val sent = ArrayDeque<String>()
+
+    fun sync(draft: String, caret: Int = draft.length) {
+        val echo = sent.indexOf(draft)
+
+        when {
+            draft == value.text -> sent.clear()
+            echo >= 0 -> repeat(echo + 1) { sent.removeFirst() }
+            else -> {
+                sent.clear()
+                value = TextFieldValue(draft, TextRange(caret.coerceIn(0, draft.length)))
+            }
+        }
+    }
+
+    fun edit(edited: TextFieldValue): String? {
+        val changed = edited.text != value.text
+        value = edited
+
+        if (!changed) return null
+
+        sent.addLast(edited.text)
+
+        return edited.text
+    }
+}
+
+@Composable
+fun rememberDraftFieldState(draft: String, caret: Int = draft.length): DraftFieldState {
+    val field = remember { DraftFieldState(draft, caret) }
+
+    SideEffect { field.sync(draft, caret) }
+
+    return field
+}

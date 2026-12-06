@@ -26,10 +26,20 @@ class PushTargetTest {
     }
 
     @Test
-    fun newChaptersLeadToThePageOfTheNovel() {
+    fun newChaptersLeadToTheAnnouncedChapterOrItsNovel() {
         val place = PushPlace(novelId = 1, chapterId = 10, commentKind = null, blockIndex = null)
 
-        assertEquals(PushTarget(30, novelId = 1), targetOf(30, NotificationType.NEW_CHAPTER, place))
+        assertEquals(PushTarget(30, novelId = 1, chapterId = 10), targetOf(30, NotificationType.NEW_CHAPTER, place))
+        assertEquals(PushTarget(30, novelId = 1),
+            targetOf(30, NotificationType.NEW_CHAPTER, place.copy(chapterId = null)))
+    }
+
+    @Test
+    fun anOldPayloadWithoutACommentKindCannotOpenTheOtherTablesMessage() {
+        val place = CHAPTER_COMMENT.copy(commentKind = null, commentId = 8)
+
+        assertEquals(PushTarget(30, novelId = 1, chapterId = 10, openComments = true),
+            targetOf(30, NotificationType.COMMENT_REPLY, place))
     }
 
     @Test

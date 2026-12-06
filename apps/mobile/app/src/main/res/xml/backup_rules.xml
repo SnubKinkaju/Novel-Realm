@@ -3,4 +3,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+    <exclude domain="sharedpref" path="novelrealm_installation.xml" />
 </full-backup-content>

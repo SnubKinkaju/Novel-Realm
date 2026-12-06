@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.account.loginResponse
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +19,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +68,33 @@ class RegisterViewModelTest {
         register.complete(Result.failure(conflict))
 
         assertEquals(SERVER_CONFLICT_MESSAGE, viewModel.uiState.value.error)
+        assertEquals(AuthField.Pseudo, viewModel.uiState.value.errorField)
+    }
+
+    @Test
+    fun aTakenEmailIsClearedByEditingTheAddress() {
+        viewModel.onAction(RegisterAction.Submit(PSEUDO, EMAIL, PASSWORD))
+        register.complete(Result.failure(httpError(HTTP_CONFLICT, """{"message":"L'email existe déjà"}""")))
+        viewModel.onAction(RegisterAction.Edit(AuthField.Password))
+
+        assertEquals(AuthField.Email, viewModel.uiState.value.errorField)
+        viewModel.onAction(RegisterAction.Edit(AuthField.Email))
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun correctingEachInvalidFieldAllowsOneRequestFromRepeatedSubmits() {
+        viewModel.onAction(RegisterAction.Submit("L", EMAIL, PASSWORD))
+        assertEquals(AuthField.Pseudo, viewModel.uiState.value.errorField)
+        viewModel.onAction(RegisterAction.Submit(PSEUDO, "lia@", PASSWORD))
+        assertEquals(AuthField.Email, viewModel.uiState.value.errorField)
+        viewModel.onAction(RegisterAction.Submit(PSEUDO, EMAIL, "courte"))
+        assertEquals(AuthField.Password, viewModel.uiState.value.errorField)
+        assertTrue(registerRequests.isEmpty())
+
+        viewModel.onAction(RegisterAction.Submit(PSEUDO, EMAIL, PASSWORD))
+        viewModel.onAction(RegisterAction.Submit(PSEUDO, EMAIL, PASSWORD))
+        assertEquals(1, registerRequests.size)
     }
 
     @Test

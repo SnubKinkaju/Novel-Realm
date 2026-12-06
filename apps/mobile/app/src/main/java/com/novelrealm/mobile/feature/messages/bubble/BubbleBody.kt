@@ -1,0 +1,176 @@
+package com.novelrealm.mobile.feature.messages.bubble
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontStyle
+import coil.compose.AsyncImage
+import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.client.model.MessagePostResponse
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.gif.AnimatedGif
+import com.novelrealm.mobile.core.ui.gif.GifHeartButton
+import com.novelrealm.mobile.core.ui.gif.GifRatioCache
+import com.novelrealm.mobile.core.ui.gif.GifSource
+import com.novelrealm.mobile.core.ui.gif.attachedGif
+import com.novelrealm.mobile.core.ui.gif.gifAspectRatio
+import com.novelrealm.mobile.core.ui.mention.MentionText
+import com.novelrealm.mobile.core.ui.mention.MentionedText
+import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+
+/** What a message shows: a bubble of text, or, without one, an emoji run, a GIF or a shared card. */
+@Composable
+internal fun BubbleBody(item: BubbleItem, events: BubbleEvents) {
+    val msg = item.message
+    val share = msg.share
+    val post = msg.post
+    var unveiled by remember(msg.id) { mutableStateOf(false) }
+    val veil = msg.veil(item.mine, unveiled)
+    val reveal = {
+        unveiled = true
+
+        if (share?.spoilerHidden == true || post?.spoilerHidden == true) events.send(ConversationAction.Reveal(msg.id))
+    }
+
+    when {
+        msg.removed -> RemovedBubble(item)
+        post != null -> PostShareCard(post, Modifier.width(ShareWidth), veil, reveal)
+        share != null && veil != null -> HiddenShareCard(share, veil, reveal)
+        share != null && msg.kind == MessageKind.QUOTE && !share.quoteText.isNullOrBlank() ->
+            events.nav.quoteCard(share, Modifier.width(NrSize.gridMin * 2).clip(MaterialTheme.shapes.large))
+        share != null -> ShareCard(share)
+        msg.gifUrl != null -> MessageGif(msg, item, events)
+        isEmojiOnly(msg.text) -> Text(msg.text.orEmpty().trim(),
+            style = MaterialTheme.typography.displaySmall)
+        else -> TextBubble(item, events)
+    }
+}
+
+@Composable
+private fun TextBubble(item: BubbleItem, events: BubbleEvents) {
+    val msg = item.message
+    val colors = MaterialTheme.colorScheme
+    val fill = if (item.mine) colors.primary else colors.surfaceVariant
+    val ink = if (item.mine) colors.onPrimary else colors.onSurface
+
+    Column(Modifier.clip(nrBubbleShape(item.position, item.mine)).background(fill)
+        .heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
+        CompositionLocalProvider(LocalContentColor provides ink) { MessageText(msg, item.mine, events) }
+    }
+}
+
+@Composable
+private fun MessageText(msg: DirectMessageResponse, mine: Boolean, events: BubbleEvents) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current)
+
+    if (msg.mentions.isEmpty()) {
+        Text(msg.text.orEmpty(), style = style)
+
+        return
+    }
+
+    val text = MentionedText(msg.text.orEmpty(), msg.mentions.map { MentionResponse(it.pseudo, it.pseudo, it.id) })
+    val scheme = MaterialTheme.colorScheme
+
+    // MentionText draws mentions in the accent, which an own bubble already fills: they take its ink there.
+    MaterialTheme(colorScheme = if (mine) scheme.copy(primary = scheme.onPrimary) else scheme) {
+        MentionText(text, style, onMentionClick = events.nav.onMember)
+    }
+}
+
+@Composable
+private fun RemovedBubble(item: BubbleItem) {
+    val colors = MaterialTheme.colorScheme
+    val shape = nrBubbleShape(item.position, item.mine)
+
+    Box(Modifier.clip(shape).border(NrLayout.hairline, colors.outlineVariant, shape)
+        .padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
+        Text("Message retiré", color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic,
+            style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: BubbleEvents) {
+    val gif = msg.attachedGif() ?: return
+    val url = gif.url
+    val known = gifAspectRatio(gif.width, gif.height).takeIf { gif.width > 0 && gif.height > 0 }
+    var ratio by remember(url) { mutableStateOf(GifRatioCache.ratioOf(url) ?: known ?: NrLayout.coverRatio) }
+    val shape = nrBubbleShape(item.position, item.mine)
+    val heart = events.gifFavorites?.heartOf(gif)
+
+    Box(Modifier.widthIn(min = NrSize.gridMin, max = NrSize.gridMin * 2).heightIn(max = NrSize.gridMin * 2)
+        .aspectRatio(ratio).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center) {
+        if (platformMotion() == NrMotion.Full) {
+            AnimatedGif(GifSource(url, gif.previewUrl), contentScale = ContentScale.Fit, stillDescription = "GIF animé",
+                onLoad = { width, height -> ratio = GifRatioCache.record(url, width, height) ?: ratio })
+        } else {
+            AsyncImage(gif.previewUrl, "GIF", Modifier.matchParentSize(), contentScale = ContentScale.Fit,
+                onSuccess = { image ->
+                    val size = image.painter.intrinsicSize
+
+                    if (size.isSpecified) ratio = GifRatioCache.record(url, size.width, size.height) ?: ratio
+                })
+        }
+
+        heart?.let { GifHeartButton(it, materialAppearance().dark, Modifier.align(Alignment.TopEnd)) }
+    }
+}
+
+/** The veil of the card a message shares, a post or a book, or null while it shows. */
+private fun DirectMessageResponse.veil(mine: Boolean, revealed: Boolean): NrVeilReason? =
+    post?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
+        ?: share?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
+
+/** What a tap on a message does: a card opens what it shares, any other message shows its time. */
+internal fun tapMessage(msg: DirectMessageResponse, events: BubbleEvents) {
+    val share = msg.share
+    val post = msg.post
+
+    when {
+        post != null && !msg.removed -> tapPost(msg.id, post, events)
+        share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
+        share.spoilerHidden -> events.send(ConversationAction.Reveal(msg.id))
+        msg.kind == MessageKind.QUOTE -> events.send(ConversationAction.Anchor(msg.id))
+        share.chapterId != null -> events.nav.onChapter(share.novelId, share.chapterId, null)
+        else -> events.nav.onNovel(share.novelId)
+    }
+}
+
+/** A shared post opens its page; veiled, a tap reveals it; gone, it shows the time as a plain message does. */
+private fun tapPost(id: Long, post: MessagePostResponse, events: BubbleEvents) = when {
+    !post.available -> events.send(ConversationAction.RevealTime(id))
+    post.spoilerHidden -> events.send(ConversationAction.Reveal(id))
+    else -> events.nav.onPost(post.postId)
+}

@@ -1,0 +1,23 @@
+package com.novelrealm.mobile.feature.messages.conversation
+
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.novelrealm.client.model.GifResponse
+import com.novelrealm.client.model.MessageShareResponse
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ConversationRoute(val conversationId: Long = 0, val memberId: Long = 0)
+
+data class ConversationNavigation(
+    val onBack: () -> Unit,
+    val onMember: (Long) -> Unit,
+    val onNovel: (Long) -> Unit,
+    val onChapter: (Long, Long, Int?) -> Unit,
+    val onRead: (Long) -> Unit,
+    val gifPicker: @Composable BoxScope.(Boolean, (GifResponse) -> Unit, () -> Unit) -> Unit,
+    val quoteCard: @Composable (MessageShareResponse, Modifier) -> Unit,
+    val onSettings: () -> Unit = {},
+    val onPost: (Long) -> Unit = {},
+)

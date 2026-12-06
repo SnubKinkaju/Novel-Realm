@@ -6,6 +6,7 @@ import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.ReactToCommentRequest
+import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.VoteOnCommentRequest
 
 /**
@@ -21,6 +22,7 @@ class FakePassageCommentApi : PassageCommentApi {
         { _, _ -> throw UnsupportedOperationException() }
     var onVoteOnComment: suspend (Long, VoteOnCommentRequest) -> CommentVotesResponse =
         { _, _ -> throw UnsupportedOperationException() }
+    var onCommentReactors: suspend (Long) -> List<ReactorResponse> = { emptyList() }
     var onDelete: suspend (Long) -> Unit = {}
 
     override suspend fun thread(chapterId: Long, block: Int): List<PassageCommentResponse> = onThread(block)
@@ -34,6 +36,8 @@ class FakePassageCommentApi : PassageCommentApi {
         annotationId: Long,
         reactToCommentRequest: ReactToCommentRequest,
     ): CommentReactionsResponse = onReactToComment(annotationId, reactToCommentRequest)
+
+    override suspend fun commentReactors(annotationId: Long): List<ReactorResponse> = onCommentReactors(annotationId)
 
     override suspend fun voteOnComment(
         annotationId: Long,

@@ -9,15 +9,17 @@ import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.core.network.withoutStatus
 import com.novelrealm.mobile.di.appContainer
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.net.HttpURLConnection.HTTP_BAD_REQUEST
-import java.net.HttpURLConnection.HTTP_CONFLICT
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 internal const val WRONG_PASSWORD_MESSAGE = "Mot de passe actuel incorrect."
 private const val GOOGLE_PASSWORD_MESSAGE =
@@ -34,12 +36,18 @@ class AccountViewModel(
     val uiState: StateFlow<AccountUiState> = mutableUiState.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val account = userRepository.getMe()
+        load()
+    }
 
-            if (account is ApiResult.Success) {
-                val isGoogleAccount = account.data.provider == AuthProviderType.GOOGLE
-                mutableUiState.update { it.copy(pseudo = account.data.pseudo, isGoogleAccount = isGoogleAccount) }
+    private fun load() {
+        mutableUiState.update { it.copy(loadError = null) }
+        viewModelScope.launch {
+            when (val result = userRepository.getMe()) {
+                is ApiResult.Error -> mutableUiState.update { it.copy(loadError = result) }
+                is ApiResult.Success -> mutableUiState.update {
+                    it.copy(pseudo = result.data.pseudo, email = result.data.email,
+                        isGoogleAccount = result.data.provider == AuthProviderType.GOOGLE)
+                }
             }
         }
     }
@@ -49,13 +57,15 @@ class AccountViewModel(
             is AccountAction.EditPasswordForm -> mutableUiState.update { it.withPasswordForm(action.form) }
             AccountAction.ChangePassword -> changePassword()
             AccountAction.DeleteAccount -> deleteAccount()
-            // The screen handles it.
-            AccountAction.Back -> Unit
+            AccountAction.Refresh -> load()
+            AccountAction.DismissSuccess -> mutableUiState.update { it.copy(passwordChanged = false) }
+            AccountAction.DismissDeleteError -> mutableUiState.update { it.copy(deleteError = null) }
+            AccountAction.Logout, AccountAction.EditProfile -> Unit
         }
     }
 
     private fun changePassword() {
-        if (mutableUiState.value.isChangingPassword) return
+        if (!mutableUiState.value.canChangePassword) return
 
         val form = mutableUiState.value.passwordForm
         mutableUiState.update { it.changingPassword() }
@@ -81,7 +91,7 @@ class AccountViewModel(
                     mutableUiState.update { it.copy(isDeleting = false, accountDeleted = true) }
                 }
                 is ApiResult.Error -> mutableUiState.update {
-                    it.copy(isDeleting = false, deleteError = result.userMessage())
+                    it.copy(isDeleting = false, deleteError = result.accountMessage())
                 }
             }
         }
@@ -99,5 +109,12 @@ private fun passwordMessage(error: ApiResult.Error): String = when (error.code) 
     HTTP_FORBIDDEN -> WRONG_PASSWORD_MESSAGE
     HTTP_CONFLICT -> error.message.ifBlank { GOOGLE_PASSWORD_MESSAGE }
     HTTP_BAD_REQUEST -> error.message.ifBlank { SHORT_PASSWORD_MESSAGE }
-    else -> error.userMessage()
+    else -> error.accountMessage()
+}
+
+
+internal fun ApiResult.Error.accountMessage(): String = when (code) {
+    null -> withoutStatus("Impossible de joindre le serveur. Vérifiez votre connexion.")
+    HTTP_UNAUTHORIZED -> "Votre session a expiré."
+    else -> userMessage()
 }

@@ -1,99 +1,48 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.novel.header
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-private const val ADD_LABEL = "Ajouter"
-private const val IN_LIBRARY_LABEL = "Dans ma biblio"
-private const val GIVE_REVIEW_LABEL = "Donner un avis"
-
-data class NovelActionSummary(
-    val inLibrary: Boolean,
-    val shelvesCount: Int,
-    val reviewCount: Long,
-)
-
-private data class ActionButtonLook(
-    val icon: ImageVector,
-    val label: String,
-    val active: Boolean,
-)
+import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.designsystem.button.HeaderAction
+import com.novelrealm.mobile.core.designsystem.button.HeaderActionSpec
+import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
+import com.novelrealm.mobile.feature.novel.library.NovelLibraryAction
+import com.novelrealm.mobile.feature.novel.library.NovelLibraryUiState
+import java.util.Locale
 
 @Composable
-fun NovelActionRow(
-    summary: NovelActionSummary,
-    onOpenLibrary: () -> Unit,
-    onOpenReviews: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-    ) {
-        ActionButton(look = libraryLook(summary), onClick = onOpenLibrary, modifier = Modifier.weight(1f))
-        ActionButton(look = reviewsLook(summary.reviewCount), onClick = onOpenReviews, modifier = Modifier.weight(1f))
+internal fun NovelActionRow(novel: NovelDetailResponse, library: NovelLibraryUiState,
+    onAction: (NovelDetailAction) -> Unit) {
+    val member = library.inLibrary
+    val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = ContentAlpha.DISABLED)
+    val heart = if (member) {
+        HeaderActionSpec("Dans la bibliothèque", Icons.Filled.Favorite, MaterialTheme.colorScheme.primary)
+    } else {
+        HeaderActionSpec("Ajouter", Icons.Outlined.FavoriteBorder, inactive)
     }
-}
 
-private fun libraryLook(summary: NovelActionSummary): ActionButtonLook = ActionButtonLook(
-    icon = if (summary.inLibrary) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-    label = when {
-        !summary.inLibrary -> ADD_LABEL
-        summary.shelvesCount > 0 -> "$IN_LIBRARY_LABEL (${summary.shelvesCount})"
-        else -> IN_LIBRARY_LABEL
-    },
-    active = summary.inLibrary,
-)
+    val command = if (member) NovelLibraryAction.RemoveFromLibrary else NovelLibraryAction.Add
+    val manage = { onAction(NovelDetailAction.Library(NovelLibraryAction.Manage)) }
+    val label = if (novel.ratingCount > 0) "Avis · %.1f".format(Locale.FRENCH, novel.averageRating) else "Avis"
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
+        HeaderAction(heart.copy(enabled = !library.busy, longClick = manage.takeIf { member },
+            longClickLabel = "Modifier les étagères".takeIf { member }), {
+            onAction(NovelDetailAction.Library(command))
+        }, Modifier.weight(1f))
 
-private fun reviewsLook(reviewCount: Long): ActionButtonLook = ActionButtonLook(
-    icon = Icons.Filled.Star,
-    label = if (reviewCount > 0) "Avis ($reviewCount)" else GIVE_REVIEW_LABEL,
-    active = false,
-)
-
-@Composable
-private fun ActionButton(look: ActionButtonLook, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tint = if (look.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
-    ) {
-        Icon(look.icon, contentDescription = look.label, tint = tint, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = look.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-            fontWeight = if (look.active) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        HeaderAction(HeaderActionSpec(label, Icons.Outlined.StarOutline, inactive), {
+            onAction(NovelDetailAction.OpenReviews)
+        }, Modifier.weight(1f))
     }
 }

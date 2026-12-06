@@ -1,14 +1,21 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
+import com.novelrealm.client.model.SourceKind
+import com.novelrealm.client.model.NotificationReadResponse
 import app.cash.turbine.test
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.ReactToPassageRequest
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -17,23 +24,25 @@ import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageReaction
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
 private const val FIRE = "🔥"
-private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifiez votre connexion."
 
 class PassageSocialViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val notificationApi = FakeNotificationApi()
     private var activity = chapterActivity()
     private var reaction = passageReaction(BLOCK)
     private var failure: Exception? = null
@@ -56,15 +65,36 @@ class PassageSocialViewModelTest {
     private val profileApi = FakeProfileApi().apply { onMe = { throw IOException("offline") } }
     private val gifApi = FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(true) } }
 
-    private fun viewModel(chapterId: Long = CHAPTER_ID) = PassageSocialViewModel(
-        chapterId = chapterId,
-        passageRepository = PassageRepository(passageActivityApi, FakePassageCommentApi()),
-        userRepository = userRepository(profileApi),
-        gifRepository = GifRepository(gifApi),
-        chapterLiveRepository = chapterLiveRepository(),
-    )
+    private fun viewModel(chapterId: Long = CHAPTER_ID): PassageSocialViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(profileApi),
+            GifRepository(gifApi),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository(notificationApi))
+
+        return PassageSocialViewModel(chapterId, PassageRepository(passageActivityApi, FakePassageCommentApi()),
+            updates, composer)
+    }
 
     private fun <T> answer(value: T): T = failure?.let { throw it } ?: value
+
+    @Test
+    fun onlyAReportedVisibleMessageAcknowledgesItsNotifications() = runTest {
+        val seen = mutableListOf<Pair<SourceKind, Long>>()
+        notificationApi.onMarkCommentRead = { kind, id ->
+            seen += kind to id
+            NotificationReadResponse(1, 0)
+        }
+
+        val viewModel = viewModel()
+        assertEquals(0, seen.size)
+        viewModel.onAction(PassageSocialAction.Seen(42L))
+
+        assertEquals(listOf(SourceKind.PASSAGE_COMMENT to 42L), seen)
+    }
 
     @Test
     fun theActivityOfTheChapterLoadsWhenItOpens() = runTest {

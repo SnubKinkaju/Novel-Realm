@@ -1,243 +1,76 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.library.header
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
+import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
+import com.novelrealm.mobile.core.designsystem.appbar.SelectionBarOptions
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.FilterListOff
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
+import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
+import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
+import com.novelrealm.mobile.core.ui.notification.NotificationBell
 import com.novelrealm.mobile.feature.library.overview.LibraryAction
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
+import com.novelrealm.mobile.feature.library.shelves.LibraryTask
 
-private const val BADGE_LIMIT = 9
-
-private val HeaderActionSize = 42.dp
-private val HeaderIconSize = 20.dp
-private val HeaderActionGap = 10.dp
-private val BadgeSize = 18.dp
-private val BadgeRing = 1.5.dp
-private val BadgeFontSize = 9.sp
-
-/** The bell's count belongs to the shell, which shows the same one on the Profile tab. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LibraryHeader(
-    uiState: LibraryUiState,
-    unreadNotifications: Long,
-    onAction: (LibraryAction) -> Unit,
-    onCreateShelf: () -> Unit,
-) {
-    val statusFilter = uiState.statusFilter
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
-    ) {
-        HeaderTitle(
-            total = uiState.entries.size,
-            activeStatus = ReadingStatus.fromId(statusFilter),
-            modifier = Modifier.weight(1f),
-        )
+internal fun LibraryHeader(state: LibraryUiState, query: String?, actions: LibraryHeaderActions,
+    scroll: TopAppBarScrollBehavior?) {
+    val (change, filter, send) = actions
 
-        BellAction(unreadCount = unreadNotifications, onOpen = { onAction(LibraryAction.OpenNotifications) })
-        Spacer(Modifier.width(HeaderActionGap))
-        StatusFilterButton(activeStatus = statusFilter, onSelect = { onAction(LibraryAction.FilterByStatus(it)) })
-        Spacer(Modifier.width(HeaderActionGap))
-        HeaderAction(
-            icon = Icons.Filled.CreateNewFolder,
-            contentDescription = "Créer une étagère",
-            filled = true,
-            onClick = onCreateShelf,
-        )
-    }
-}
-
-/** The active filter is recalled under the title: a filtered library otherwise looks empty for no visible reason. */
-internal fun followedSummary(total: Int, activeStatus: ReadingStatus?): String = buildString {
-    append(if (total <= 1) "$total roman suivi" else "$total romans suivis")
-
-    if (activeStatus != null) append(" · ${activeStatus.label}")
-}
-
-@Composable
-private fun HeaderTitle(total: Int, activeStatus: ReadingStatus?, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = "Bibliothèque",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Text(
-            text = followedSummary(total, activeStatus),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (activeStatus != null) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-}
-
-/**
- * The badge sits over the top end of the disc, ringed with the background colour: a count beside the icon would move
- * the button at each change. Past nine it reads "9+", the exact number being on the screen it opens.
- */
-@Composable
-private fun BellAction(unreadCount: Long, onOpen: () -> Unit) {
-    Box {
-        HeaderAction(
-            icon = Icons.Outlined.Notifications,
-            contentDescription = "Notifications",
-            filled = false,
-            onClick = onOpen,
-        )
-
-        if (unreadCount > 0) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(BadgeSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(BadgeRing)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            ) {
-                Text(
-                    text = if (unreadCount > BADGE_LIMIT) "$BADGE_LIMIT+" else "$unreadCount",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = BadgeFontSize),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    maxLines = 1,
-                )
-            }
+    if (state.selecting) {
+        SelectionAppBar(SelectionBarOptions(state.selection.size, { send(LibraryAction.EndSelection) }, WindowInsets(
+            0))) {
+            SelectionScopeActions({ send(LibraryAction.SelectScope(invert = false)) },
+                onInvert = { send(LibraryAction.SelectScope(invert = true)) })
         }
-    }
-}
-
-/**
- * [activeStatus] is a [ReadingStatus] id, null for every status. Touching the active status again clears the filter,
- * without going through "Tous les statuts".
- */
-@Composable
-private fun StatusFilterButton(activeStatus: String?, onSelect: (String?) -> Unit) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val select: (String?) -> Unit = { status ->
-        menuOpen = false
-        onSelect(status)
-    }
-
-    Box {
-        HeaderAction(
-            icon = if (activeStatus != null) Icons.Filled.FilterListOff else Icons.Filled.FilterList,
-            contentDescription = "Filtrer par statut de lecture",
-            filled = activeStatus != null,
-            onClick = { menuOpen = true },
-        )
-
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            StatusFilterItem(
-                label = "Tous les statuts",
-                icon = Icons.Filled.FilterListOff,
-                selected = activeStatus == null,
-                onClick = { select(null) },
-            )
-
-            HorizontalDivider()
-            ReadingStatus.entries.forEach { status ->
-                val active = status.id == activeStatus
-                StatusFilterItem(
-                    label = status.label,
-                    icon = status.icon,
-                    selected = active,
-                    onClick = { select(if (active) null else status.id) },
-                )
-            }
-        }
+    } else {
+        val active = state.criteria.status != null || state.criteria.unread || state.criteria.excludeUnread ||
+            state.downloads.filtering
+        SearchToolbar(query, change, options = SearchToolbarOptions(titleContent = { AppBarTitle("Bibliothèque") },
+            scrollBehavior = scroll, windowInsets = WindowInsets(0), actions = {
+                IconButton(filter) { Icon(Icons.Rounded.FilterList, "Filtre",
+                    tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
+                LibraryOverflow(state, send)
+                NotificationBell(actions.bell)
+            }))
     }
 }
 
 @Composable
-private fun StatusFilterItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) colors.primary else colors.onSurface,
-            )
-        },
-        leadingIcon = {
-            Icon(icon, contentDescription = null, tint = if (selected) colors.primary else colors.onSurfaceVariant)
-        },
-        trailingIcon = {
-            if (selected) Icon(Icons.Filled.Check, contentDescription = "Filtre actif", tint = colors.primary)
-        },
-        onClick = onClick,
-    )
-}
+private fun LibraryOverflow(state: LibraryUiState, send: (LibraryAction) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        IconButton({ open = true }) { Icon(Icons.Rounded.MoreVert, "Plus d’options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem({ Text("Mettre à jour la bibliothèque") }, { open = false; send(LibraryAction.Refresh) })
+            DropdownMenuItem({ Text("Ouvrir un roman au hasard") }, {
+                open = false
+                send(LibraryAction.OpenRandom)
+            }, enabled = state.items.isNotEmpty())
 
-/** The header actions share one round silhouette, so that commands of the same rank weigh the same. */
-@Composable
-private fun HeaderAction(
-    icon: ImageVector,
-    contentDescription: String,
-    filled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        color = if (filled) colors.primary else colors.surfaceVariant,
-        shape = CircleShape,
-        modifier = Modifier.size(HeaderActionSize),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.clickable(onClick = onClick)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (filled) colors.onPrimary else colors.onSurfaceVariant,
-                modifier = Modifier.size(HeaderIconSize),
-            )
+            DropdownMenuItem({ Text("Modifier les catégories") }, {
+                open = false
+                send(LibraryAction.OpenTask(LibraryTask.Manage))
+            })
         }
     }
 }

@@ -1,57 +1,51 @@
 package com.novelrealm.mobile.feature.review.rating
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.theme.materialColors
 
 private const val MAX_RATING = 5
 
 val RatingRange = 1..MAX_RATING
 
-private const val EMPTY_STAR_ALPHA = 0.5f
-
-/** A row of five stars, read only unless [onRate] is given. */
 @Composable
-fun RatingBar(
-    rating: Int,
-    modifier: Modifier = Modifier,
-    size: Dp = 18.dp,
-    onRate: ((Int) -> Unit)? = null,
-) {
-    Row(modifier = modifier) {
-        for (star in RatingRange) {
-            Star(active = star <= rating, size = size, onClick = onRate?.let { rate -> { rate(star) } })
-        }
+internal fun RatingBar(rating: Int, modifier: Modifier = Modifier, size: Dp = NrSize.iconMeta,
+    onRate: ((Int) -> Unit)? = null) {
+    val semantics = if (onRate == null) Modifier.clearAndSetSemantics { contentDescription = "$rating sur $MAX_RATING" }
+        else Modifier.selectableGroup()
+
+    Row(modifier.then(semantics)) {
+        RatingRange.forEach { star -> RatingStar(star, rating, size, onRate) }
     }
 }
 
 @Composable
-private fun Star(active: Boolean, size: Dp, onClick: (() -> Unit)?) {
-    val clickable = if (onClick == null) {
-        Modifier
-    } else {
-        Modifier.clickable(interactionSource = null, indication = null, onClick = onClick)
-    }
+private fun RatingStar(star: Int, rating: Int, size: Dp, onRate: ((Int) -> Unit)?) {
+    val colors = materialColors()
+    val scheme = MaterialTheme.colorScheme
+    val filled = star <= rating
+    val icon = if (filled) Icons.Filled.Star else Icons.Outlined.StarBorder
+    val color = if (filled) scheme.primary else colors.inkMuted
+    val label = if (star == 1) "1 étoile" else "$star étoiles"
 
-    Icon(
-        imageVector = if (active) Icons.Filled.Star else Icons.Filled.StarBorder,
-        contentDescription = null,
-        tint = if (active) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = EMPTY_STAR_ALPHA)
-        },
-        modifier = Modifier
-            .size(size)
-            .then(clickable),
-    )
+    CompositionLocalProvider(LocalContentColor provides color) {
+        if (onRate == null) NrIcon(NrIconSpec(icon, size = size))
+        else NrIconButton(NrIconButtonSpec(label, icon, checked = rating == star), { onRate(star) })
+    }
 }

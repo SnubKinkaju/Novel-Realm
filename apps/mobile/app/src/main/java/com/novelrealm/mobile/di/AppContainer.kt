@@ -3,77 +3,123 @@ package com.novelrealm.mobile.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.AuthApi
 import com.novelrealm.client.api.CategoryApi
 import com.novelrealm.client.api.ChapterApi
 import com.novelrealm.client.api.ChapterCommentApi
 import com.novelrealm.client.api.ChapterCommentFeedbackApi
 import com.novelrealm.client.api.ChapterFavoriteApi
+import com.novelrealm.client.api.ChapterMentionApi
 import com.novelrealm.client.api.ChapterProgressApi
+import com.novelrealm.client.api.DirectConversationApi
+import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.GenreApi
 import com.novelrealm.client.api.GifApi
+import com.novelrealm.client.api.GifFavoriteApi
 import com.novelrealm.client.api.HistoryApi
+import com.novelrealm.client.api.MessagingCandidateApi
+import com.novelrealm.client.api.UpdatesApi
+import com.novelrealm.client.api.LibraryBatchApi
+import com.novelrealm.client.api.LibraryBrowseApi
 import com.novelrealm.client.api.LibraryEntryApi
-import com.novelrealm.client.api.MyCommentsApi
+import com.novelrealm.client.api.LibraryFilingApi
+import com.novelrealm.client.api.LibraryMarkApi
+import com.novelrealm.client.api.MemberCommentsApi
+import com.novelrealm.client.api.MemberFollowApi
+import com.novelrealm.client.api.MemberProfileApi
+import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.MemberSuggestionApi
+import com.novelrealm.client.api.MemberStatsApi
+import com.novelrealm.client.api.MessageReportApi
+import com.novelrealm.client.api.MessagingSettingsApi
+import com.novelrealm.client.api.MessagingStreamApi
 import com.novelrealm.client.api.NotificationApi
 import com.novelrealm.client.api.NovelApi
+import com.novelrealm.client.api.NovelReadingApi
 import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
+import com.novelrealm.client.api.PassageMentionApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.PushDeviceApi
 import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.api.QuoteCardApi
+import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
-import com.novelrealm.client.api.UserApi
-import com.novelrealm.client.api.UserStatsApi
+import com.novelrealm.client.api.ShelfOrderApi
+import com.novelrealm.client.api.ShelfPreferenceApi
+import com.novelrealm.client.api.SocialFeedApi
+import com.novelrealm.client.api.SocialInboxApi
+import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.account.AuthRepository
+import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.activity.MyCommentRepository
+import com.novelrealm.mobile.core.data.carddesign.CardDesignRepository
+import com.novelrealm.mobile.core.data.carddesign.StoredCards
+import com.novelrealm.mobile.core.data.catalog.CatalogDisplayStore
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
+import com.novelrealm.mobile.core.data.catalog.RecentQueryStore
+import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
+import com.novelrealm.mobile.core.data.catalog.SearchRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
+import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
 import com.novelrealm.mobile.core.data.discussion.GifRepository
-import com.novelrealm.mobile.core.data.library.CategoryRepository
-import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.mobile.core.data.emoji.EmojiCatalogStore
+import com.novelrealm.mobile.core.data.emoji.ReactionFrequencyStore
+import com.novelrealm.mobile.core.data.emoji.ReactionPaletteRepository
+import com.novelrealm.mobile.core.data.inbox.InboxRepository
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
+import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
+import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
+import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
+import com.novelrealm.mobile.core.data.library.entry.LibraryMembership
+import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
+import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
+import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
+import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
+import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
+import com.novelrealm.mobile.core.data.messages.MessagingSettingsRepository
+import com.novelrealm.mobile.core.data.messages.messagingStream
 import com.novelrealm.mobile.core.data.notification.FirebasePushTokenSource
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
+import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
+import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.reading.ChapterGestureStore
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.data.updates.UpdatesRepository
+import com.novelrealm.mobile.core.data.updates.UpdatesSnapshotStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
+import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
-import com.novelrealm.mobile.core.network.AuthInterceptor
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.serialization.json.Json
-import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import java.io.File
-import java.util.concurrent.TimeUnit
-
-private const val JSON_MEDIA_TYPE = "application/json"
-private const val UPDATES_FOLDER = "updates"
-
-/** Above the 25 s between two heartbeats of a live stream, so that only a dead connection times out. */
-private const val LIVE_READ_TIMEOUT_SECONDS = 60L
+import retrofit2.create
 
 /**
  * The object graph of the app, built lazily by hand: the HTTP client, the APIs, the repositories and the stores.
@@ -86,128 +132,207 @@ class AppContainer(context: Context) {
     /** For the writes that must outlive their ViewModel, such as the progress saved when the reader closes. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO) }
+
     private val tokenStore: TokenStore by lazy { TokenStore(appContext) }
 
     val sessionStore: SessionStore by lazy {
-        SessionStore(tokenStore, onSessionEnded = { preferencesStore.onSessionEnded() })
+        SessionStore(tokenStore, onSessionEnded = {
+            preferencesStore.onSessionEnded()
+            notificationRepository.onSessionEnded()
+            chapterActivityRepository.forget()
+        })
     }
 
     val preferencesStore: PreferencesStore by lazy {
         PreferencesStore(
             context = appContext,
             scope = appScope,
-            pushToServer = userRepository::updatePreferences,
+            users = userRepository,
+            session = sessionStore,
         )
     }
 
-    val gifFavoritesStore: GifFavoritesStore by lazy { GifFavoritesStore(appContext) }
-
-    private val json: Json by lazy {
-        Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-        }
+    val conversationRepository by lazy {
+        val cache = MessagingCacheStore(File(appContext.filesDir, "messaging"), sessionStore::userId, network.json,
+            Dispatchers.IO)
+        ConversationRepository(retrofit.create(DirectConversationApi::class.java), cache)
     }
 
-    // OkHttp allows 5 calls at once to a host by default, and a screen such as the novel page starts eight: the others
-    // waited for a free slot, a whole round trip more on the network of a real phone. The whole API sits on one host.
-    private val okHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests })
-            .addInterceptor(
-                AuthInterceptor(
-                    readToken = tokenStore::getToken,
-                    adoptToken = { token -> tokenStore.saveSession(token, tokenStore.getPseudo()) },
-                    onUnauthorized = { sessionStore.onUnauthorized() },
-                ),
-            )
-            .addInterceptor(HttpLoggingInterceptor().apply { level = loggingLevel() })
-            .build()
+    val messageRepository by lazy {
+        MessageRepository(retrofit.create(DirectMessageApi::class.java), retrofit.create(MessageReportApi::class.java))
     }
 
-    // The APK of an update comes from GitHub: a client without the authentication interceptor, so that the session
-    // token never leaves for another host than the API.
-    private val downloadClient: OkHttpClient by lazy { OkHttpClient.Builder().build() }
-
-    // The client of the API without its logging, which would buffer a stream whole, waiting for an end never coming.
-    private val liveClient: OkHttpClient by lazy {
-        okHttpClient.newBuilder()
-            .apply { interceptors().removeAll { it is HttpLoggingInterceptor } }
-            .readTimeout(LIVE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .build()
+    val messageDirectoryRepository by lazy {
+        MessageDirectoryRepository(retrofit.create(MessagingCandidateApi::class.java),
+            retrofit.create(MemberFollowApi::class.java),
+            retrofit.create(MemberSafetyApi::class.java),
+            profileApi, sessionStore, memberRepository)
     }
 
-    private val retrofit: Retrofit by lazy {
-        Retrofit.Builder()
-            .baseUrl(BuildConfig.BASE_URL)
-            .client(okHttpClient)
-            .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
-            .build()
+    val messagingSettingsRepository by lazy {
+        MessagingSettingsRepository(retrofit.create(MessagingSettingsApi::class.java))
     }
+
+    val messagingLiveRepository by lazy {
+        val stream = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO)
+        MessagingLiveRepository(retrofit.create(MessagingStreamApi::class.java),
+            stream.messagingStream(InstallationStore(appContext)), network.json, appScope,
+            signedIn = sessionStore.isAuthenticated)
+    }
+
+    // A session opened before the app kept the member's id names the member by pseudo until the next sign-in.
+    val gifFavoritesRepository by lazy {
+        val member = { sessionStore.userId()?.let { "id/$it" } ?: sessionStore.pseudo.value?.let { "pseudo/$it" } }
+        val store = GifFavoritesStore(appContext, member())
+
+        GifFavoritesRepository(retrofit.create(GifFavoriteApi::class.java), store, member)
+    }
+
+    val catalogDisplayStore by lazy { CatalogDisplayStore(appContext) }
+    val chapterGestureStore by lazy { ChapterGestureStore(appContext) }
+
+    fun recentQueryStore() = RecentQueryStore(appContext, sessionStore)
+
+    fun recentReaderStore() = RecentReaderStore(appContext, sessionStore)
+
+    val libraryDisplayStore: LibraryDisplayStore by lazy { LibraryDisplayStore(appContext) }
+
+    // Built on the main thread at launch, to preload: the folder and the account are read later, on IO.
+    val librarySnapshotStore: LibrarySnapshotStore by lazy {
+        LibrarySnapshotStore({ File(appContext.noBackupFilesDir, "library") }, { sessionStore.userId() })
+    }
+
+    internal val network by lazy { AppNetwork(tokenStore, sessionStore, appContext.cacheDir) }
+    private val offline by lazy { OfflineGraph(appContext, network, appScope) }
+    val downloadRepository get() = offline.downloadRepository
+    val downloadSettingsStore get() = offline.settingsStore
+    val pendingProgressStore get() = offline.pendingProgressStore
+    val historyChanges get() = offline.historyChanges
+    private val retrofit get() = network.retrofit
 
     private val novelApi: NovelApi by lazy { retrofit.create(NovelApi::class.java) }
     private val genreApi: GenreApi by lazy { retrofit.create(GenreApi::class.java) }
     private val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
-    private val chapterApi: ChapterApi by lazy { retrofit.create(ChapterApi::class.java) }
-    private val chapterCommentApi: ChapterCommentApi by lazy { retrofit.create(ChapterCommentApi::class.java) }
-    private val chapterCommentFeedbackApi: ChapterCommentFeedbackApi by lazy {
-        retrofit.create(ChapterCommentFeedbackApi::class.java)
-    }
-
-    private val quoteApi: QuoteApi by lazy { retrofit.create(QuoteApi::class.java) }
     private val passageActivityApi: PassageActivityApi by lazy { retrofit.create(PassageActivityApi::class.java) }
     private val passageCommentApi: PassageCommentApi by lazy { retrofit.create(PassageCommentApi::class.java) }
-    private val libraryEntryApi: LibraryEntryApi by lazy { retrofit.create(LibraryEntryApi::class.java) }
-    private val chapterProgressApi: ChapterProgressApi by lazy { retrofit.create(ChapterProgressApi::class.java) }
-    private val historyApi: HistoryApi by lazy { retrofit.create(HistoryApi::class.java) }
-    private val reviewApi: ReviewApi by lazy { retrofit.create(ReviewApi::class.java) }
-    private val chapterFavoriteApi: ChapterFavoriteApi by lazy { retrofit.create(ChapterFavoriteApi::class.java) }
-    private val categoryApi: CategoryApi by lazy { retrofit.create(CategoryApi::class.java) }
     private val profileApi: ProfileApi by lazy { retrofit.create(ProfileApi::class.java) }
-    private val userApi: UserApi by lazy { retrofit.create(UserApi::class.java) }
-    private val userStatsApi: UserStatsApi by lazy { retrofit.create(UserStatsApi::class.java) }
     private val notificationApi: NotificationApi by lazy { retrofit.create(NotificationApi::class.java) }
-    private val gifApi: GifApi by lazy { retrofit.create(GifApi::class.java) }
-    private val myCommentsApi: MyCommentsApi by lazy { retrofit.create(MyCommentsApi::class.java) }
-    private val releaseApi: ReleaseApi by lazy { retrofit.create(ReleaseApi::class.java) }
-    private val pushDeviceApi: PushDeviceApi by lazy { retrofit.create(PushDeviceApi::class.java) }
+    private val socialInbox by lazy { retrofit.create(SocialInboxApi::class.java) }
 
     val authRepository: AuthRepository by lazy {
-        AuthRepository(authApi, sessionStore, unregisterDevice = pushDeviceRepository::unregister)
+        AuthRepository(authApi, sessionStore, preferencesStore, unregisterDevice = pushDeviceRepository::unregister)
     }
 
-    val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi) }
-    val chapterRepository: ChapterRepository by lazy { ChapterRepository(chapterApi) }
+    val searchRepository by lazy {
+        SearchRepository(novelRepository, retrofit.create(MemberFollowApi::class.java))
+    }
+
+    val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi, offline.shelf) }
+    val chapterRepository by lazy { ChapterRepository(retrofit.create(ChapterApi::class.java), offline.shelf) }
     val commentRepository: CommentRepository by lazy {
-        CommentRepository(chapterCommentApi, chapterCommentFeedbackApi)
+        CommentRepository(retrofit.create(ChapterCommentApi::class.java),
+            retrofit.create(ChapterCommentFeedbackApi::class.java))
     }
 
-    val quoteRepository: QuoteRepository by lazy { QuoteRepository(quoteApi) }
+    val quoteRepository by lazy { QuoteRepository(retrofit.create<QuoteApi>(), retrofit.create<QuoteCardApi>()) }
+    val cardDesignRepository by lazy {
+        CardDesignRepository(quoteRepository, StoredCards(cardMediaRepository, sessionStore), appScope)
+    }
+
     val passageRepository: PassageRepository by lazy { PassageRepository(passageActivityApi, passageCommentApi) }
-    val libraryRepository: LibraryRepository by lazy { LibraryRepository(libraryEntryApi) }
-    val progressRepository: ProgressRepository by lazy { ProgressRepository(chapterProgressApi) }
-    val historyRepository: HistoryRepository by lazy { HistoryRepository(historyApi) }
-    val reviewRepository: ReviewRepository by lazy { ReviewRepository(reviewApi) }
-    val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(chapterFavoriteApi) }
-    val categoryRepository: CategoryRepository by lazy { CategoryRepository(categoryApi) }
-    val userRepository: UserRepository by lazy { UserRepository(profileApi, userApi, userStatsApi) }
-    val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi) }
-    val gifRepository: GifRepository by lazy { GifRepository(gifApi) }
-    val myCommentRepository: MyCommentRepository by lazy { MyCommentRepository(myCommentsApi) }
+    private val libraryMembership by lazy { LibraryMembership(sessionStore::userId) }
+
+    val shelfFilingRepository by lazy {
+        ShelfFilingRepository(retrofit.create(LibraryFilingApi::class.java), retrofit.create(ShelfOrderApi::class.java),
+            retrofit.create(ShelfPreferenceApi::class.java), retrofit.create(CategoryApi::class.java),
+            libraryMembership)
+    }
+
+    val libraryBrowseRepository by lazy {
+        LibraryBrowseRepository(
+            retrofit.create(LibraryBrowseApi::class.java),
+            retrofit.create(LibraryBatchApi::class.java),
+            retrofit.create(LibraryMarkApi::class.java),
+            novelReadingRepository::resume,
+            libraryMembership,
+            offline.historyChanges,
+        )
+    }
+
+    val libraryRepository by lazy { LibraryRepository(retrofit.create(LibraryEntryApi::class.java), libraryMembership) }
+    val novelReadingRepository by lazy { offline.readingRepository(retrofit.create(NovelReadingApi::class.java)) }
+    val progressRepository by lazy { offline.progressRepository(retrofit.create(ChapterProgressApi::class.java)) }
+    val historyRepository by lazy { HistoryRepository(retrofit.create(HistoryApi::class.java)) }
+    val updatesRepository by lazy {
+        val snapshots = UpdatesSnapshotStore(File(appContext.noBackupFilesDir, "updates"), sessionStore::userId,
+            network.json, Dispatchers.IO)
+        UpdatesRepository(retrofit.create(UpdatesApi::class.java), snapshots)
+    }
+
+    val reviewRepository by lazy { ReviewRepository(retrofit.create(ReviewApi::class.java)) }
+    val favoriteRepository by lazy { FavoriteRepository(retrofit.create(ChapterFavoriteApi::class.java)) }
+    val chapterActivityRepository by lazy { ChapterActivityRepository(progressRepository, favoriteRepository) }
+    private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }
+
+    private val socialFeed by lazy { retrofit.create(SocialFeedApi::class.java) }
+    private val publishing by lazy {
+        PublishingGraph(appContext, retrofit, socialFeed, appScope, sessionStore, cardDesignRepository::ensure)
+    }
+
+    fun feedRepository(community: Boolean) = SocialFeedRepository(socialFeed, community)
+
+    val socialPublicationRepository get() = publishing.publications
+    val composer: PublishingGraph get() = publishing
+
+    val memberRepository by lazy { MemberRepository(memberProfiles, socialFeed, sessionStore::userId) }
+    val profileContentRepository by lazy { ProfileContentRepository(socialFeed,
+        retrofit.create(SocialPublicationApi::class.java), retrofit.create(MemberCommentsApi::class.java),
+        retrofit.create(MemberStatsApi::class.java), memberProfiles, publishing.outbox) }
+
+    val relationshipRepository by lazy {
+        RelationshipRepository(retrofit.create(MemberFollowApi::class.java),
+            retrofit.create(MemberSafetyApi::class.java), retrofit.create(MemberSuggestionApi::class.java), appScope)
+    }
+
+    val userRepository: UserRepository by lazy {
+        val chapterMentionApi = retrofit.create(ChapterMentionApi::class.java)
+        val passageMentionApi = retrofit.create(PassageMentionApi::class.java)
+
+        UserRepository(profileApi, chapterMentionApi, passageMentionApi, ownBannerStore, ownAvatarStore)
+    }
+
+    val ownBannerStore: OwnBannerStore by lazy { OwnBannerStore(appContext) }
+    val ownAvatarStore: OwnAvatarStore by lazy { OwnAvatarStore(appContext) }
+
+    private val inboxUnread by lazy { InboxUnreadRepository(socialInbox, InboxUnreadStore(appContext, sessionStore)) }
+    val notificationRepository: NotificationRepository by lazy { NotificationRepository(notificationApi, inboxUnread) }
+    val inboxRepository by lazy { InboxRepository(inboxUnread, notificationRepository) }
+
+    internal val discussionUpdates by lazy {
+        DiscussionUpdatesRepository(chapterLiveRepository, notificationRepository)
+    }
+
+    internal val readerDiscussions by lazy {
+        ReaderDiscussions(userRepository, gifRepository, appScope, gifFavoritesRepository)
+    }
+
+    val gifRepository: GifRepository by lazy { GifRepository(retrofit.create(GifApi::class.java)) }
+    val reactionPaletteRepository by lazy { ReactionPaletteRepository(retrofit.create(ReactionFrequencyApi::class.java),
+        EmojiCatalogStore(appContext, Dispatchers.IO), ReactionFrequencyStore(appContext)) }
 
     val chapterLiveRepository: ChapterLiveRepository by lazy {
         ChapterLiveRepository(
-            liveApi = OkHttpChapterLiveApi(liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO),
+            liveApi = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO),
             scope = appScope,
         )
     }
 
-    // The folder matches the cache-path of res/xml/update_files.xml, which the FileProvider shares with the installer.
     val releaseRepository: ReleaseRepository by lazy {
         ReleaseRepository(
-            releaseApi = releaseApi,
-            downloadClient = downloadClient,
-            downloadDirectory = File(appContext.cacheDir, UPDATES_FOLDER),
+            releaseApi = retrofit.create(ReleaseApi::class.java),
+            downloadClient = network.downloadClient,
+            downloadDirectory = ReleaseRepository.downloadDirectory(appContext),
             ioDispatcher = Dispatchers.IO,
             installedVersion = BuildConfig.VERSION_NAME,
         )
@@ -219,15 +344,12 @@ class AppContainer(context: Context) {
 
     val pushDeviceRepository: PushDeviceRepository by lazy {
         PushDeviceRepository(
-            pushDeviceApi = pushDeviceApi,
+            pushDeviceApi = retrofit.create(PushDeviceApi::class.java),
             tokens = FirebasePushTokenSource(appContext),
             store = pushStore,
             appVersion = BuildConfig.VERSION_NAME,
         )
     }
-
-    private fun loggingLevel(): HttpLoggingInterceptor.Level =
-        if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
 }
 
 /** What the application implements, so that a ViewModel factory finds the container without importing the app. */

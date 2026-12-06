@@ -1,0 +1,144 @@
+package com.novelrealm.mobile.feature.messages.sendto
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
+import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
+import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
+import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
+import com.novelrealm.mobile.core.designsystem.field.NrSearchField
+import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.feature.messages.bubble.PostShareCard
+
+private const val GRID_HEIGHT_CELLS = 3
+
+/**
+ * « Envoyer », Instagram's sheet: the item on top, a search, the faces to check, then the note and the button once
+ * someone is picked. The grid keeps a fixed height, so the sheet does not jump when its people arrive.
+ */
+@Composable
+internal fun SendToSheet(state: SendToUiState, onAction: (SendToAction) -> Unit, onDismiss: () -> Unit) {
+    val item = state.item ?: return
+    val place = Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.xs)
+
+    NrSheet(NrSheetSpec("Envoyer", initiallyExpanded = true, allowPartial = false), onDismiss) {
+        when (item) {
+            is SendItem.Share -> SharePreview(item.card, place)
+            is SendItem.Post -> PostShareCard(item.post, place.fillMaxWidth())
+        }
+
+        RecipientSearch(state.query) { onAction(SendToAction.Search(it)) }
+        RecipientGrid(state, onAction, Modifier.weight(1f, fill = false).height(NrSize.gridMin * GRID_HEIGHT_CELLS))
+
+        if (state.picked.isNotEmpty()) SendFooter(state, onAction)
+    }
+}
+
+/** The item as it will arrive: the cover and the title, « Chapitre 12 », or the words of the quote. */
+@Composable
+private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val quote = card.quoteText?.takeIf { card.quoteId != null }
+    val detail = when {
+        quote != null -> card.novelTitle
+        card.chapterNumber != null -> "Chapitre ${card.chapterNumber}"
+        else -> "Roman"
+    }
+
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.md), Alignment.CenterVertically) {
+        Box(Modifier.width(NrSize.iconState + NrSpace.sm).aspectRatio(NrLayout.coverRatio).clip(NrShape.small)
+            .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconInline), colors.onSurfaceVariant)
+            card.coverUrl?.let {
+                AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            }
+        }
+
+        Column(Modifier.weight(1f)) {
+            Text(quote?.let { "« $it »" } ?: card.novelTitle, color = colors.onSurface, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+                fontStyle = if (quote != null) FontStyle.Italic else null)
+            Text(detail, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun RecipientSearch(query: String, search: (String) -> Unit) {
+    var field by remember { mutableStateOf(TextFieldValue(query)) }
+
+    NrSearchField(field, NrSearchEvents("Rechercher", {
+        field = it
+        search(it.text)
+    }), Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
+}
+
+/** The note, what the people picked will meet, and « Envoyer ». */
+@Composable
+private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var note by remember { mutableStateOf(TextFieldValue(state.note)) }
+    val lines = listOfNotNull(state.reachLine(), state.noteLine())
+    val status = if (state.sending) NrButtonStatus.Loading else NrButtonStatus.Ready
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+        NrTextField(NrFieldModel(note, "Ajouter un message", imeAction = ImeAction.Done,
+            enabled = !state.sending), NrFieldEvents({
+            note = it
+            onAction(SendToAction.Note(it.text))
+        }))
+
+        lines.forEach { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+        state.failureLine()?.let {
+            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error,
+                style = MaterialTheme.typography.bodySmall)
+        }
+
+        NrButton(NrButtonSpec(state.buttonLabel(), state = status), { onAction(SendToAction.Send) },
+            Modifier.fillMaxWidth())
+    }
+}

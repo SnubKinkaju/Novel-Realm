@@ -32,6 +32,7 @@ fun pushMessageOf(data: Map<String, String>): PushMessage? {
         chapterId = data["chapterId"]?.toLongOrNull(),
         commentKind = SourceKind.decode(data["commentKind"]),
         blockIndex = data["blockIndex"]?.toIntOrNull(),
+        commentId = data["commentId"]?.toLongOrNull(),
     )
 
     return PushMessage(
@@ -52,6 +53,7 @@ fun pushMessageOf(notification: NotificationResponse): PushMessage {
         chapterId = notification.chapterId,
         commentKind = notification.commentKind,
         blockIndex = notification.blockIndex,
+        commentId = notification.commentId,
     )
 
     return PushMessage(

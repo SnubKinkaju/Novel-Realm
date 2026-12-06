@@ -1,0 +1,168 @@
+package com.novelrealm.mobile.feature.profile.quotes.grid
+
+import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.profile.paging.ProfilePager
+import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesUiState
+import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteRemoval
+import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteSegment
+import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
+import com.novelrealm.mobile.feature.profile.quotes.panel.pinning
+import com.novelrealm.mobile.feature.profile.quotes.panel.unpinned
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val WITHDRAWN = "Citation retirée du profil"
+private const val PIN_FAILED = "Impossible d’épingler la citation."
+
+/**
+ * The state of the grid, which [change] edits, and its two lists: the edits change them in place, not load them
+ * again.
+ */
+internal class QuoteGrid(
+    val state: StateFlow<ProfileQuotesUiState>,
+    val change: ((ProfileQuotesUiState) -> ProfileQuotesUiState) -> Unit,
+    val saved: ProfilePager<QuoteTile>,
+    val published: ProfilePager<QuoteTile>,
+) {
+    /** Tells the profile its counts changed. */
+    fun edited() = change { it.copy(edits = it.edits + 1) }
+}
+
+/**
+ * What the owner changes from the grid: the pin, the publications, the deletions. Each shows at once, the pinned card
+ * moving first or back in its place and the counts of the profile following, so that nothing loads again.
+ */
+internal class QuoteEdits(
+    private val scope: CoroutineScope,
+    private val content: ProfileContentRepository,
+    private val quotes: QuoteRepository,
+    private val grid: QuoteGrid,
+) {
+    private val state = grid.state
+    private var pinnedPost: Long? = null
+
+    /** Follows the pin the profile reports, which may come from the Fil or from the page of the pinned quote. */
+    fun pinned(postId: Long?) {
+        if (postId == pinnedPost) return
+
+        pinnedPost = postId
+
+        if (postId == null) {
+            grid.change { it.copy(pinned = null) }
+
+            return
+        }
+
+        scope.launch {
+            val post = (content.post(postId) as? ApiResult.Success)?.data ?: return@launch
+
+            if (pinnedPost == postId) grid.change { it.copy(pinned = QuoteTile.of(post)) }
+        }
+    }
+
+    fun pin(tile: QuoteTile) {
+        val postId = tile.postId ?: return
+        val before = state.value.pinned
+
+        pinnedPost = postId
+        grid.change { it.pinning(tile) }
+        scope.launch { confirmPin(content.pin(postId), before) }
+    }
+
+    fun unpin() {
+        val before = state.value.pinned ?: return
+        val list = if (state.value.segment == QuoteSegment.All) grid.saved else grid.published
+        val home = list.page.value.items.firstOrNull { it.postId == before.postId }
+
+        pinnedPost = null
+        grid.change { it.unpinned(home) }
+        scope.launch { confirmPin(content.unpin(), before) }
+    }
+
+    private fun confirmPin(result: ApiResult<*>, before: QuoteTile?) {
+        if (result is ApiResult.Success) return grid.edited()
+
+        pinnedPost = before?.postId
+        grid.change { it.copy(pinned = before, message = PIN_FAILED) }
+    }
+
+    fun withdraw(tiles: List<QuoteTile>) {
+        grid.change { it.copy(selection = emptySet()) }
+        scope.launch {
+            val posts = tiles.mapNotNull { it.postId }
+
+            posts.forEach { post ->
+                when (val result = content.withdraw(post)) {
+                    is ApiResult.Success -> withdrawn(post)
+                    is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
+                }
+            }
+
+            if (posts.isNotEmpty()) grid.change { it.copy(message = it.message ?: WITHDRAWN) }
+        }
+    }
+
+    private fun withdrawn(post: Long) {
+        if (pinnedPost == post) pinnedPost = null
+
+        grid.saved.change { items -> items.map { if (it.postId == post) it.copy(postId = null) else it } }
+        grid.published.change { items -> items.filterNot { it.postId == post } }
+        grid.change { if (it.pinned?.postId == post) it.copy(pinned = null) else it }
+        grid.edited()
+    }
+
+    fun remove(tiles: List<QuoteTile>) {
+        grid.change { state ->
+            state.copy(selection = emptySet(), removals = state.removals + tiles.map(::QuoteRemoval))
+        }
+    }
+
+    /** The undo of a deletion ran out, or was used. */
+    fun resolve(key: String, undo: Boolean) {
+        val removal = state.value.removals.firstOrNull { it.tile.key == key } ?: return
+        val quote = removal.tile.quoteId
+
+        grid.change { it.copy(removals = it.removals - removal) }
+
+        if (undo || quote == null) return
+
+        scope.launch {
+            when (val result = withContext(NonCancellable) { quotes.delete(quote) }) {
+                is ApiResult.Success -> deleted(quote, removal.tile.postId != null)
+                is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
+            }
+        }
+    }
+
+    private fun deleted(quote: Long, published: Boolean) {
+        if (state.value.pinned?.quoteId == quote) pinnedPost = null
+
+        grid.saved.change { items -> items.filterNot { it.quoteId == quote } }
+        grid.published.change { items -> items.filterNot { it.quoteId == quote } }
+        grid.change { if (it.pinned?.quoteId == quote) it.copy(pinned = null) else it }
+
+        if (published) grid.edited()
+    }
+
+    /** A quote published through the composer gets its globe, and its card first among the published ones. */
+    fun follow() {
+        scope.launch {
+            content.sentPosts.collect { post ->
+                val quote = post.content?.quoteId ?: return@collect
+
+                grid.saved.change { items -> items.map { if (it.quoteId == quote) it.copy(postId = post.id) else it } }
+                grid.published.change { items ->
+                    if (items.any { it.postId == post.id }) items else listOf(QuoteTile.of(post)) + items
+                }
+
+                grid.edited()
+            }
+        }
+    }
+}

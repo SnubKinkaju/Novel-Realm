@@ -1,0 +1,146 @@
+package com.novelrealm.mobile.feature.messages.info
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.OutlinedFlag
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import com.novelrealm.client.model.ConversationStatus
+import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.mobile.core.designsystem.row.NrListRow
+import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
+import com.novelrealm.mobile.feature.messages.preview.avatar
+
+/** The content the conversation sheet shows: its rows, the report, or the block step. */
+internal enum class InfoStep { Menu, Report, Block }
+
+internal data class InfoSheetEvents(val send: (ConversationAction) -> Unit, val step: (InfoStep) -> Unit,
+    val profile: () -> Unit, val settings: () -> Unit, val close: () -> Unit)
+
+/** Everything about the conversation behind the header's info button; toggles keep the sheet open. */
+@Composable
+internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, events: InfoSheetEvents,
+    modifier: Modifier = Modifier) {
+    val chat = state.chat ?: return
+    val peer = chat.member.pseudo
+    val close = {
+        if (step == InfoStep.Report) events.send(ConversationAction.DismissReport)
+        events.close()
+    }
+
+    NrSheet(NrSheetSpec("Conversation", initiallyExpanded = true, allowPartial = false), close, modifier) {
+        when (step) {
+            InfoStep.Menu -> InfoRows(chat, events)
+            InfoStep.Report -> ReportContent(state.reportStep ?: ReportStep(), peer, ReportEvents(
+                { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, close))
+            InfoStep.Block -> BlockStep(peer, state.blocking, BlockEvents({ events.send(ConversationAction.Block) },
+                { events.step(InfoStep.Menu) }))
+        }
+    }
+}
+
+@Composable
+private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) {
+    val send = events.send
+    val leave = { action: () -> Unit -> { events.close(); action() } }
+
+    val started = chat.status != ConversationStatus.DRAFT
+    val sorted = chat.status == ConversationStatus.ACTIVE || chat.status == ConversationStatus.OUTGOING_REQUEST
+
+    Column {
+        PeerRow(chat, leave(events.profile))
+
+        if (started) ToggleRow("Mettre en sourdine", Icons.Outlined.NotificationsOff, chat.muted) {
+            send(ConversationAction.Mute(it))
+        }
+
+        if (sorted) SortingRows(chat, events)
+
+        InfoRow("Paramètres des messages", Icons.Outlined.Settings, leave(events.settings))
+
+        if (started) InfoRow("Signaler la conversation", Icons.Outlined.OutlinedFlag, {
+            send(ConversationAction.OpenReport(null))
+            events.step(InfoStep.Report)
+        })
+
+        InfoRow("Bloquer ${chat.member.pseudo}", Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
+
+        if (sorted) InfoRow("Supprimer la conversation", Icons.Outlined.DeleteOutline,
+            leave { send(ConversationAction.DeleteConversation) }, true)
+    }
+}
+
+/** Pin and archive, which the server takes only once the conversation is accepted. */
+@Composable
+private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvents) {
+    val send = events.send
+
+    ToggleRow("Épingler", Icons.Outlined.PushPin, chat.pinned) { send(ConversationAction.Pin(it)) }
+    InfoRow(if (chat.archived) "Désarchiver" else "Archiver",
+        if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, {
+            events.close()
+            send(ConversationAction.Archive(!chat.archived))
+        })
+}
+
+@Composable
+private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Voir le profil", onClick = open)
+        .heightIn(min = NrSize.twoLineRow).padding(horizontal = NrSpace.lg, vertical = NrSpace.md)
+        .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
+        UserAvatar(chat.member.avatar(), NrSize.touch)
+        Column {
+            Text(chat.member.pseudo, color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall)
+            Text("Voir le profil", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, icon: ImageVector, checked: Boolean, change: (Boolean) -> Unit) {
+    NrListRow(NrRowSpec(title, onClick = { change(!checked) }), leading = { RowIcon(icon, false) },
+        trailing = { Switch(checked, null) })
+}
+
+@Composable
+private fun InfoRow(title: String, icon: ImageVector, onClick: () -> Unit, destructive: Boolean = false) {
+    NrListRow(NrRowSpec(title, onClick = onClick, destructive = destructive), leading = { RowIcon(icon, destructive) })
+}
+
+@Composable
+private fun RowIcon(icon: ImageVector, destructive: Boolean) {
+    val colors = MaterialTheme.colorScheme
+
+    Icon(icon, null, Modifier.size(NrSize.iconAction), if (destructive) colors.error else colors.onSurfaceVariant)
+}

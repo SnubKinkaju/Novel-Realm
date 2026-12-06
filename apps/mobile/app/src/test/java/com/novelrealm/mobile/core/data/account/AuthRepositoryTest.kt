@@ -1,9 +1,15 @@
 package com.novelrealm.mobile.core.data.account
 
+import com.novelrealm.mobile.core.data.preferences.AppTheme
+import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
+import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,6 +19,22 @@ class AuthRepositoryTest {
 
     private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
     private val authApi = FakeAuthApi()
+
+    @Test
+    fun signingInAppliesTheAccountThemeBeforeOpeningTheShell() = runTest {
+        val preferences = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val remote = buildJsonObject { put("appTheme", "nord"); put("pureBlack", true) }
+        authApi.onLogin = { loginResponse(user(42, "Lectrice").copy(preferences = remote), TOKEN) }
+
+        val repo = AuthRepository(authApi, session, preferences)
+        repo.login("lectrice@example.com", "secret")
+        assertEquals(AppThemeChoice(AppTheme.NORD, true), preferences.state.value.themeChoice)
+
+        preferences.onSessionEnded()
+        authApi.onLogin = { loginResponse(user(43, "Voisin"), TOKEN) }
+        repo.login("voisin@example.com", "secret")
+        assertEquals(AppThemeChoice(), preferences.state.value.themeChoice)
+    }
 
     @Test
     fun aSignInKeepsTheIdOfTheUser() = runTest {

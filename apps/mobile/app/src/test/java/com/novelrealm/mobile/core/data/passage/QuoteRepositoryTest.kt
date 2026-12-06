@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.passage
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.testing.ServerStub
 import kotlinx.coroutines.test.runTest
@@ -58,6 +59,6 @@ class QuoteRepositoryTest {
             .client(OkHttpClient.Builder().addInterceptor(server).build())
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
-        return QuoteRepository(retrofit.create(QuoteApi::class.java))
+        return QuoteRepository(retrofit.create(QuoteApi::class.java), retrofit.create(QuoteCardApi::class.java))
     }
 }

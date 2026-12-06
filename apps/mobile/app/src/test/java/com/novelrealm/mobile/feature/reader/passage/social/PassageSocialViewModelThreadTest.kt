@@ -5,14 +5,17 @@ import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
-import com.novelrealm.mobile.core.data.account.FakeUserApi
-import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -20,7 +23,10 @@ import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -28,13 +34,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
 private const val FIRE = "🔥"
 private const val MENTION_SEARCH_PAUSE_MILLIS = 250L
-private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifiez votre connexion."
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PassageSocialViewModelThreadTest {
@@ -76,22 +81,28 @@ class PassageSocialViewModelThreadTest {
 
     private val searches = mutableListOf<String>()
     private val profileApi = FakeProfileApi().apply { onMe = { throw IOException("offline") } }
-    private val userApi = FakeUserApi().apply {
-        onSearch = { query ->
-            searches += query
-            listOf(mentionCandidate(id = 10, pseudo = "Bob"))
+    private val mentionApis = FakeMentionApis().apply {
+        onSuggest = { (_, query) ->
+            searches += query.orEmpty()
+            listOf(mentionSuggestion(id = 10, pseudo = "Bob"))
         }
     }
 
     private val gifApi = FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(true) } }
 
-    private fun viewModel(chapterId: Long = CHAPTER_ID) = PassageSocialViewModel(
-        chapterId = chapterId,
-        passageRepository = PassageRepository(passageActivityApi, passageCommentApi),
-        userRepository = userRepository(profileApi, userApi),
-        gifRepository = GifRepository(gifApi),
-        chapterLiveRepository = chapterLiveRepository(),
-    )
+    private fun viewModel(chapterId: Long = CHAPTER_ID): PassageSocialViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(profileApi, mentionApis = mentionApis),
+            GifRepository(gifApi),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
+
+        return PassageSocialViewModel(chapterId, PassageRepository(passageActivityApi, passageCommentApi),
+            updates, composer)
+    }
 
     private fun <T> answer(value: T): T = failure?.let { throw it } ?: value
 
@@ -123,7 +134,7 @@ class PassageSocialViewModelThreadTest {
     }
 
     @Test
-    fun sendingPostsTheTrimmedDraftThenEmptiesItAndReloadsTheThread() = runTest {
+    fun sendingPlacesTheConfirmedCommentInTheThreadWithoutRefetching() = runTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
         viewModel.onAction(PassageSocialAction.ChangeDraft("  Superbe passage \n"))
@@ -145,7 +156,21 @@ class PassageSocialViewModelThreadTest {
         assertEquals(false, state.spoiler)
         assertEquals(false, state.isSending)
         assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)), state.activity)
-        assertEquals(listOf(BLOCK, BLOCK), threadRequests)
+        assertEquals(listOf(BLOCK), threadRequests)
+        assertEquals("Superbe passage", state.thread.single().body)
+    }
+
+    @Test
+    fun theSentCommentIsHighlightedUntilTheThreadHasShownIt() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+
+        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals(1L, viewModel.uiState.value.highlightedCommentId)
+
+        viewModel.onAction(PassageSocialAction.HighlightShown)
+        assertNull(viewModel.uiState.value.highlightedCommentId)
     }
 
     @Test
@@ -202,13 +227,15 @@ class PassageSocialViewModelThreadTest {
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
         viewModel.onAction(PassageSocialAction.Delete(root))
+        assertEquals(emptyList<Long>(), deleted)
+        viewModel.onAction(PassageSocialAction.FinishRemoval(root.id, undo = false))
 
         assertEquals(listOf(1L), deleted)
         assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)), viewModel.uiState.value.activity)
     }
 
     @Test
-    fun closingTheThreadDropsItsDraftAndComments() = runTest {
+    fun closingTheThreadDropsItsCommentsAndKeepsItsDraftForTheNextOpening() = runTest {
         thread = listOf(comment(1))
 
         val viewModel = viewModel()
@@ -220,7 +247,11 @@ class PassageSocialViewModelThreadTest {
         val state = viewModel.uiState.value
         assertNull(state.threadBlock)
         assertEquals(emptyList<PassageCommentResponse>(), state.thread)
-        assertEquals("", state.draft)
+        assertEquals("Brouillon", state.draft)
+
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+
+        assertEquals("Brouillon", viewModel.uiState.value.draft)
     }
 
     @Test
@@ -252,6 +283,6 @@ class PassageSocialViewModelThreadTest {
         advanceTimeBy(MENTION_SEARCH_PAUSE_MILLIS * 2)
 
         assertEquals(emptyList<String>(), searches)
-        assertEquals(emptyList<UserSearchResponse>(), viewModel.uiState.value.mentionSuggestions)
+        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.mentions)
     }
 }

@@ -2,43 +2,51 @@ package com.novelrealm.mobile.feature.reader.gif.picker
 
 import androidx.compose.runtime.Immutable
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 
-enum class GifPickerContent { LOADING, ERROR, EMPTY, GRID }
+enum class GifPickerContent { LOADING, ERROR, EMPTY, NO_FAVORITES, GRID }
 
 /**
- * The GIF picker: the trending GIFs or the results of [query], paged by the [nextPosition] cursor of the server, and
- * the favorites kept on the device. [favoritesView] is the collection opened from the favorites tile, purely local.
+ * The GIF picker: the GIFs of the chosen [shelf] or the results of the typed [query], paged by the [nextPosition]
+ * cursor of the server, and the member's favourites, kept by the server and cached on the device. A typed query
+ * deselects the chips. [notice] says why the server refused a favourite, which was undone.
  */
 @Immutable
 data class GifPickerUiState(
     val query: String = "",
-    val favoritesView: Boolean = false,
+    val shelf: GifShelf = GifShelf.TRENDING,
     val results: List<GifResponse> = emptyList(),
     val nextPosition: String = "",
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val error: String? = null,
     val favorites: List<GifResponse> = emptyList(),
+    val notice: String? = null,
 ) {
+    private val favoriteSet = GifFavoriteSet(favorites)
+
     val searching: Boolean get() = query.isNotBlank()
 
-    /** A search leaves the favorites collection. */
-    val showingFavorites: Boolean get() = favoritesView && !searching
+    /** The chip shown as chosen; none while the reader types. */
+    val selectedShelf: GifShelf? get() = shelf.takeUnless { searching }
+
+    val showingFavorites: Boolean get() = selectedShelf == GifShelf.FAVORITES
+
+    /** What the server is asked: the typed query, the term of a quick search, or nothing for the trending GIFs. */
+    val searchTerm: String get() = if (searching) query.trim() else shelf.term
 
     val shownGifs: List<GifResponse> get() = if (showingFavorites) favorites else results
 
     val canLoadMore: Boolean get() = !showingFavorites && nextPosition.isNotBlank()
 
-    /** The first cell of the grid opens the favorites, outside a search and outside the collection itself. */
-    val showsFavoritesTile: Boolean get() = !searching && !showingFavorites
-
     val content: GifPickerContent
         get() = when {
-            loading && !showingFavorites -> GifPickerContent.LOADING
-            error != null && !showingFavorites -> GifPickerContent.ERROR
-            shownGifs.isEmpty() && !showsFavoritesTile -> GifPickerContent.EMPTY
+            showingFavorites -> if (favorites.isEmpty()) GifPickerContent.NO_FAVORITES else GifPickerContent.GRID
+            loading -> GifPickerContent.LOADING
+            error != null -> GifPickerContent.ERROR
+            results.isEmpty() -> GifPickerContent.EMPTY
             else -> GifPickerContent.GRID
         }
 
-    fun isFavorite(gif: GifResponse): Boolean = favorites.any { it.id == gif.id }
+    fun isFavorite(gif: GifResponse): Boolean = gif in favoriteSet
 }

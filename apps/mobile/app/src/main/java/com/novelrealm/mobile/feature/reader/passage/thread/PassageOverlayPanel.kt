@@ -3,33 +3,33 @@ package com.novelrealm.mobile.feature.reader.passage.thread
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.composer.ConfirmSent
+import com.novelrealm.mobile.core.ui.discussion.DiscussionError
+import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.overlay.EmojiRainAnimation
-import com.novelrealm.mobile.feature.reader.overlay.ScrimmedSheet
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
+import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.passage.text.passagesKey
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 private const val REACTION_ERROR_MILLIS = 4_000L
-
-private val ReactionErrorBottomGap = 88.dp
 
 /**
  * What the passages lay over the page: the error of a reaction made on the text, the thread sheet of a passage with
@@ -39,7 +39,7 @@ private val ReactionErrorBottomGap = 88.dp
 @Composable
 internal fun BoxScope.PassageOverlayPanel(
     screen: ReaderScreenState,
-    showComments: Boolean,
+    display: PageDisplay,
     onAction: (ReaderAction) -> Unit,
     viewModel: PassageSocialViewModel = viewModel(
         key = passagesKey(screen.chapterId),
@@ -47,6 +47,8 @@ internal fun BoxScope.PassageOverlayPanel(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ConfirmSent(uiState.isSending, uiState.highlightedCommentId)
+
     val threadOpen = uiState.threadBlock != null
 
     uiState.reactionError?.let { message ->
@@ -58,10 +60,22 @@ internal fun BoxScope.PassageOverlayPanel(
     }
 
     CoverPageEffect(covering = threadOpen, chrome = screen.chrome)
-    ScrimmedSheet(visible = threadOpen, onDismiss = { viewModel.onAction(PassageSocialAction.CloseThread) }) {
+
+    val focus = screen.focus
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(focus.threadComment) {
+        if (focus.threadComment == NO_COMMENT) return@LaunchedEffect
+
+        // A sheet shown while the reader still slides in stays hidden: it opens once the screen settled.
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        viewModel.onAction(PassageSocialAction.OpenThread(focus.requestedBlock, focus.threadComment))
+        focus.threadOpened()
+    }
+
+    if (threadOpen) {
         PassageThreadSheet(
             uiState = uiState,
-            showComments = showComments,
+            showComments = display.showInTextComments,
             onAction = { action ->
                 when (action) {
                     PassageSocialAction.QuoteThreadBlock -> {
@@ -77,15 +91,10 @@ internal fun BoxScope.PassageOverlayPanel(
         )
     }
 
-    GifPickerPanel(
-        visible = uiState.gifPickerOpen,
-        onPick = { gif -> viewModel.onAction(PassageSocialAction.AttachGif(gif)) },
-        onClose = { viewModel.onAction(PassageSocialAction.CloseGifPicker) },
-    )
-
     // The celebration acknowledges a reaction whose panel just closed. It catches no gesture: taps go through it.
     uiState.celebration?.let { emoji ->
-        EmojiRainAnimation(emoji = emoji, onDone = { viewModel.onAction(PassageSocialAction.CelebrationShown) })
+        EmojiRainAnimation(emoji = emoji, motion = display.style.appearance.motion, onDone =
+            { viewModel.onAction(PassageSocialAction.CelebrationShown) })
     }
 }
 
@@ -98,18 +107,5 @@ private fun ReactionErrorBanner(message: String, onDismiss: () -> Unit, modifier
         currentOnDismiss()
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = ReactionErrorBottomGap),
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-        )
-    }
+    DiscussionError(message, modifier.navigationBarsPadding().padding(horizontal = NrSpace.lg, vertical = NrSize.bar))
 }

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.release
 
+import android.content.Context
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.model.LatestReleaseResponse
 import com.novelrealm.mobile.core.network.ApiResult
@@ -31,6 +32,11 @@ class ReleaseRepository(
     /** The versionName of the app, such as 1.3.0, or "dev" for a development build. */
     val installedVersion: String,
 ) {
+
+    companion object {
+        /** FileProvider exposes this cache subdirectory to the package installer through update_files.xml. */
+        fun downloadDirectory(context: Context): File = File(context.cacheDir, "updates")
+    }
 
     suspend fun latest(): ApiResult<LatestReleaseResponse> = safeApiCall { releaseApi.latest() }
 

@@ -19,6 +19,12 @@ internal fun List<PassageCommentResponse>.withVotes(updated: CommentVotesRespons
         comment.copy(likes = updated.likes, dislikes = updated.dislikes, myVote = updated.myVote)
     }
 
+/** The votes of the message [commentId], root or reply, as the server would answer them; null when it is not shown. */
+internal fun List<PassageCommentResponse>.votesOf(commentId: Long): CommentVotesResponse? =
+    flatMap { root -> listOf(root) + root.replies }
+        .firstOrNull { it.id == commentId }
+        ?.let { CommentVotesResponse(commentId = it.id, dislikes = it.dislikes, likes = it.likes, myVote = it.myVote) }
+
 /** The reaction bar only knows the id of the comment, never its root: both levels of the thread are searched. */
 private fun List<PassageCommentResponse>.withComment(
     commentId: Long,
@@ -48,3 +54,17 @@ internal fun PassageCommentResponse.asMentionCandidate(): UserSearchResponse? {
         UserSearchResponse(id = userId, pseudo = authorPseudo, avatarUrl = avatarUrl)
     }
 }
+
+internal fun List<PassageCommentResponse>.withPost(created: PassageCommentResponse,
+    parentId: Long?): List<PassageCommentResponse> {
+    if (parentId == null) return (this + created).distinctBy { it.id }
+
+    return map { root ->
+        if (root.id == parentId || root.replies.any { it.id == parentId }) {
+            root.copy(replies = (root.replies + created).distinctBy { it.id })
+        } else root
+    }
+}
+
+internal fun List<PassageCommentResponse>.withoutPost(id: Long): List<PassageCommentResponse> =
+    filterNot { it.id == id }.map { root -> root.copy(replies = root.replies.filterNot { it.id == id }) }

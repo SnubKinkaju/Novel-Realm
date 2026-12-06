@@ -1,0 +1,126 @@
+package com.novelrealm.mobile.core.ui.comment.actions
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddReaction
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.comment.reaction.ReactionSlot
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionPopup
+
+/** The visual height of the row; each target still measures [NrSize.touch]. */
+internal val ActionHeight = 36.dp
+
+/** The horizontal padding of an action, by which the row is pulled left so the first glyph sits on the text column. */
+internal val ActionPadding = NrSpace.md
+
+/** What the action row of one message shows and does; a null action is not offered. */
+internal data class CommentActionRowSpec(
+    val comment: ThreadComment,
+    val foreground: Color,
+    val onVote: ((value: Int) -> Unit)?,
+    val onReply: (() -> Unit)?,
+    val reactions: ReactionSlot? = null,
+    /** Raised by each double tap on the message, to pop a thumb over the like button. */
+    val likeBursts: Int = 0,
+)
+
+/**
+ * The actions of a message, in one compact row under its text, as YouTube, Threads and Bluesky lay them out: like and
+ * its count, dislike, reply, react. Icons only, grouped on the left so the eye does not cross the screen, each glyph
+ * 18 dp in a 48 dp target.
+ */
+@Composable
+internal fun NrAppearance.CommentActionRow(spec: CommentActionRowSpec, modifier: Modifier = Modifier) {
+    val appearance = this
+    val ink = ActionInk(spec.foreground, MaterialTheme.colorScheme.primary)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.offset(x = -ActionPadding),
+    ) {
+        appearance.VoteButton(VoteDirection.Up, spec)
+        appearance.VoteButton(VoteDirection.Down, spec)
+        spec.onReply?.let { reply -> IconAction(Icons.Outlined.ChatBubbleOutline, "Répondre", ink.idle, reply) }
+        spec.reactions?.let { slot -> ReactAction(slot, ink.idle) }
+    }
+}
+
+/** The « Réagir » button, and the quick strip it floats above itself, over the thread rather than in its flow. */
+@Composable
+private fun ReactAction(slot: ReactionSlot, tint: Color) {
+    Box {
+        IconAction(Icons.Outlined.AddReaction, "Réagir", tint) { slot.onOpenChange(!slot.open) }
+
+        if (slot.open) QuickReactionPopup(slot.request(), slot.palette)
+    }
+}
+
+@Composable
+private fun IconAction(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+    CompactAction(onClick = onClick) {
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(NrSize.iconCompact))
+    }
+}
+
+/**
+ * One action of the row: a pill [ActionHeight] high, its ripple drawn on the pill only, while the touch target around
+ * it keeps 48 dp. A null [onClick] shows the action without letting it be pressed.
+ */
+@Composable
+internal fun CompactAction(
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .compactTouchTarget(ActionHeight)
+            .clickable(source, indication = null, enabled = onClick != null, role = Role.Button) {
+                onClick?.invoke()
+            },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .height(ActionHeight)
+                .widthIn(min = NrSize.touch)
+                .clip(NrShape.pill)
+                .indication(source, ripple())
+                .padding(horizontal = ActionPadding),
+            content = content,
+        )
+    }
+}

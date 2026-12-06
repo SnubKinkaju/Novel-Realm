@@ -1,0 +1,70 @@
+package com.novelrealm.mobile.feature.quote.gallery.viewer
+
+import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.quotecard.CardRatio
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.EDIT
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.NOVEL
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.POST
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.SAVE
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.SEND
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.SHARE
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class GalleryUiStateTest {
+    private val passage = CardPassage("Le monde se tait.", 3, "Shadow Slave", null, 9, "Wishful Thinking")
+    private val card = GalleryItem.Card(passage, quoteId = 5, postId = 8, signature = "Iris")
+    private val image = GalleryItem.Image("/uploads/a.jpg", null, "Iris", "2026-12-06T10:00:00Z")
+
+    @Test
+    fun theAuthorOfACardChangesItAndAVisitorDoesNot() {
+        assertEquals(listOf(SHARE, SEND, SAVE, NOVEL, EDIT), commands(card, mine = true, GalleryOrigin.POST))
+        assertEquals(listOf(SHARE, SAVE, NOVEL), commands(card, mine = false, GalleryOrigin.POST))
+        assertEquals(listOf(SHARE, SAVE, NOVEL), commands(card.copy(quoteId = null), mine = true, GalleryOrigin.POST))
+    }
+
+    @Test
+    fun onlyACardOfAProfileLeadsToItsPost() {
+        assertEquals(listOf(SHARE, SAVE, NOVEL, POST), commands(card, mine = false, GalleryOrigin.PROFILE))
+        assertEquals(listOf(SHARE, SAVE, NOVEL), commands(card.copy(postId = null), false, GalleryOrigin.PROFILE))
+    }
+
+    @Test
+    fun anImageLeadsToItsNovelOnlyWhenItsPostHasABook() {
+        assertEquals(listOf(SHARE, SAVE), commands(image, mine = true, GalleryOrigin.POST))
+        assertEquals(listOf(SHARE, SAVE, NOVEL), commands(image.copy(novelId = 3), false, GalleryOrigin.POST))
+        assertEquals(emptyList<Any>(), commands(null, mine = true, GalleryOrigin.POST))
+    }
+
+    @Test
+    fun theRouteKeepsItsItemsAndAnIndexWithinThem() {
+        val route = GalleryRoute.of(listOf(card, image), 7, null, GalleryOrigin.POST)
+
+        assertEquals(listOf(card, image), Json.decodeFromString(ITEMS, route.items))
+        assertEquals(1, route.index)
+    }
+
+    @Test
+    fun theItemShownPrintsFirstThenTheNextThenThePrevious() {
+        assertEquals(listOf(4, 5, 3), neighbours(4, 10))
+    }
+
+    @Test
+    fun theEndsOfTheViewerKeepOnlyTheirOneNeighbour() {
+        assertEquals(listOf(0, 1), neighbours(0, 10))
+        assertEquals(listOf(9, 8), neighbours(9, 10))
+        assertEquals(listOf(0), neighbours(0, 1))
+    }
+
+    @Test
+    fun aCardKeepsTheAspectOfItsRatioAndThePortraitOneUntilItIsRead() {
+        val state = GalleryUiState(listOf(card, image, card), 0, mine = true, GalleryOrigin.POST,
+            ratios = listOf(CardRatio.STORY, null, CardRatio.SQUARE))
+
+        assertEquals(9f / 16f, state.aspect(0), 0f)
+        assertEquals(4f / 5f, state.aspect(1), 0f)
+        assertEquals(1f, state.aspect(2), 0f)
+        assertEquals(4f / 5f, state.aspect(3), 0f)
+    }
+}

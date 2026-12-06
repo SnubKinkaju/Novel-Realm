@@ -23,6 +23,7 @@ import org.junit.Test
 
 private const val IMAGE_SIZE = 64
 private const val UPLOADED_BANNER = "/uploads/banner.png"
+private const val PICKED = "content://media/picked/1"
 private val ACCOUNT = user(id = 1, pseudo = "Lia", email = "lia@example.org").copy(
     bio = "Lectrice du soir",
     avatarUrl = "/uploads/avatar.png",
@@ -114,15 +115,21 @@ class EditProfileViewModelTest {
     }
 
     @Test
-    fun aNewImageShowsTheAccountTheServerReturnsAndFreesTheUploadSlot() = runTest {
+    fun aPickedImageWaitsForTheSaveAndThenShowsTheAccountTheServerReturns() = runTest {
         val viewModel = loadedViewModel()
 
         viewModel.onAction(upload(ImageKind.BANNER, ByteArray(IMAGE_SIZE), mimeType = "image/png"))
 
+        assertEquals(emptyList<ImageKind>(), uploadedImages)
+        assertEquals(PICKED, viewModel.uiState.value.shownImage(ImageKind.BANNER))
+        assertTrue(viewModel.uiState.value.canSave)
+
+        viewModel.onAction(EditProfileAction.Save)
+
         assertEquals(listOf(ImageKind.BANNER), uploadedImages)
         assertEquals(UPLOADED_BANNER, viewModel.uiState.value.user?.bannerUrl)
-        assertNull(viewModel.uiState.value.uploading)
-        assertNull(viewModel.uiState.value.error)
+        assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
+        assertTrue(viewModel.uiState.value.savedSuccessfully)
     }
 
     @Test
@@ -134,8 +141,8 @@ class EditProfileViewModelTest {
 
         viewModel.onAction(upload(ImageKind.BANNER, ByteArray(oversized(ImageKind.BANNER)), "image/png"))
         assertEquals("La bannière ne doit pas dépasser 4 Mo.", viewModel.uiState.value.error)
-        assertEquals(emptyList<ImageKind>(), uploadedImages)
-        assertNull(viewModel.uiState.value.uploading)
+        assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
+        assertFalse(viewModel.uiState.value.canSave)
     }
 
     @Test
@@ -144,22 +151,38 @@ class EditProfileViewModelTest {
 
         viewModel.onAction(upload(ImageKind.AVATAR, ByteArray(0), mimeType = null))
 
-        assertEquals("Image illisible. Choisis un autre fichier.", viewModel.uiState.value.error)
-        assertEquals(emptyList<ImageKind>(), uploadedImages)
+        assertEquals("Image illisible. Choisissez un autre fichier.", viewModel.uiState.value.error)
+        assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
     }
 
     @Test
-    fun removingAnImageShowsTheAccountTheServerReturns() = runTest {
+    fun aRemovedImageDisappearsAtOnceAndLeavesTheServerOnSave() = runTest {
         val viewModel = loadedViewModel()
 
         viewModel.onAction(EditProfileAction.DeleteImage(ImageKind.AVATAR))
+
+        assertNull(viewModel.uiState.value.shownImage(ImageKind.AVATAR))
+        assertEquals(emptyList<ImageKind>(), deletedImages)
+
+        viewModel.onAction(EditProfileAction.Save)
 
         assertEquals(listOf(ImageKind.AVATAR), deletedImages)
         assertNull(viewModel.uiState.value.user?.avatarUrl)
     }
 
+    @Test
+    fun removingAPictureTheAccountDoesNotHaveOnlyDropsThePickedOne() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onAction(upload(ImageKind.BANNER, ByteArray(IMAGE_SIZE), mimeType = "image/png"))
+        viewModel.onAction(EditProfileAction.DeleteImage(ImageKind.BANNER))
+
+        assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
+        assertFalse(viewModel.uiState.value.dirty)
+    }
+
     private fun upload(kind: ImageKind, bytes: ByteArray, mimeType: String?) =
-        EditProfileAction.UploadImage(kind, PickedImage(bytes, mimeType))
+        EditProfileAction.UploadImage(kind, PickedImage(bytes, mimeType, PICKED))
 
     private fun oversized(kind: ImageKind): Int = (kind.maxBytes + 1).toInt()
 }

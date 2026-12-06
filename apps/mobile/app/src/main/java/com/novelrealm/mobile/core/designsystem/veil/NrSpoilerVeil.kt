@@ -1,0 +1,85 @@
+package com.novelrealm.mobile.core.designsystem.veil
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+
+private const val SCRIM = 0.9f
+
+/**
+ * The one veil of the app, one line of text tall, as X marks sensitive content: « Au-delà de votre lecture · Afficher »
+ * or « Spoiler · Afficher », in the size of the words around it, [style]. A tap on the line reveals, with no
+ * confirmation.
+ */
+@Composable
+fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium) = NrSpoilerLine(reason.label, onReveal, modifier, style)
+
+/** The line of the veil with a [label] of its own, as a run of veiled posts names its count. */
+@Composable
+fun NrSpoilerLine(label: String, onReveal: () -> Unit, modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    val colors = MaterialTheme.colorScheme
+
+    // The line keeps the height of a line of text; the clip only rounds the press ripple.
+    Row(
+        modifier.clip(NrShape.small)
+            .clickable(onClickLabel = "Afficher", role = Role.Button, onClick = onReveal)
+            .padding(vertical = NrSpace.hair),
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
+        // In a narrow tile the label wraps, and « · Afficher » keeps its room.
+        Text(label, Modifier.weight(1f, fill = false), style = style.copy(fontStyle = FontStyle.Italic),
+            color = colors.onSurfaceVariant)
+        Text("·", style = style, color = colors.onSurfaceVariant)
+        Text("Afficher", style = style.copy(fontWeight = FontWeight.Medium), color = colors.primary)
+    }
+}
+
+/**
+ * A veiled attachment or card: a block of its own shape and [fill], the line of the veil in its middle. The caller
+ * gives the block its size; a tap anywhere on it reveals.
+ */
+@Composable
+fun NrSpoilerBlock(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
+    fill: Color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    Box(modifier.clip(NrShape.medium).background(fill)
+        .clickable(onClickLabel = "Afficher", role = Role.Button, onClick = onReveal),
+        contentAlignment = Alignment.Center) {
+        NrSpoilerLine(reason, onReveal, Modifier.clip(NrShape.small)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = SCRIM)).padding(horizontal = NrSpace.sm))
+    }
+}
+
+/** The eye that marks what one writes as a spoiler, crossed while it is marked. */
+@Composable
+fun NrSpoilerToggle(spoiler: Boolean, onToggle: () -> Unit) {
+    NrIconButton(NrIconButtonSpec(if (spoiler) "Retirer le spoiler" else "Marquer comme spoiler",
+        if (spoiler) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, checked = spoiler), onToggle)
+}

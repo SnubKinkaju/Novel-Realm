@@ -1,0 +1,31 @@
+package com.novelrealm.mobile.feature.messages.reaction
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPaletteEvents
+
+/** Gives its [content] the reader's emoji palette, for the quick bar and the picker of a conversation. */
+@Composable
+internal fun ReactionPalettePanel(
+    viewModel: ReactionPaletteViewModel = viewModel(key = PALETTE_KEY, factory = ReactionPaletteViewModel.Factory),
+    content: @Composable (ReactionPalette) -> Unit,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val events = remember(viewModel) {
+        ReactionPaletteEvents(
+            onUse = { viewModel.onAction(ReactionPaletteAction.Use(it)) },
+            onTone = { base, variant -> viewModel.onAction(ReactionPaletteAction.ChooseTone(base, variant)) },
+            onSearch = { viewModel.onAction(ReactionPaletteAction.Search(it)) },
+        )
+    }
+
+    val palette = remember(uiState, events) { uiState.toPalette(events) }
+
+    content(palette)
+}
+
+private const val PALETTE_KEY = "reaction-palette"

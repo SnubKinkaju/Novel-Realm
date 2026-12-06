@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.LoginRequest
 import com.novelrealm.client.model.LoginResponse
@@ -9,6 +10,7 @@ import com.novelrealm.mobile.core.data.account.loginResponse
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -83,7 +85,8 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(IOException("timeout")))
 
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.error)
+        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.errorField)
         assertFalse(session.isAuthenticated.value)
     }
 
@@ -92,7 +95,21 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(httpError(HTTP_UNAUTHORIZED)))
 
-        assertEquals("Email ou mot de passe incorrect.", viewModel.uiState.value.error)
+        assertEquals("Adresse e-mail ou mot de passe incorrect.", viewModel.uiState.value.error)
+        assertEquals(AuthField.Password, viewModel.uiState.value.errorField)
+        viewModel.onAction(LoginAction.Edit(AuthField.Email))
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun theInvalidAddressStaysMarkedUntilThatFieldChanges() {
+        viewModel.onAction(LoginAction.Submit("lectrice", PASSWORD))
+        viewModel.onAction(LoginAction.Edit(AuthField.Password))
+
+        assertEquals(AuthField.Email, viewModel.uiState.value.errorField)
+        assertTrue(loginRequests.isEmpty())
+        viewModel.onAction(LoginAction.Edit(AuthField.Email))
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -109,12 +126,28 @@ class LoginViewModelTest {
     fun anExpiredSessionIsShownUntilTheUserSubmits() = runTest {
         session.onAuthenticated(TOKEN, PSEUDO)
         session.onUnauthorized()
+        viewModel.onAction(LoginAction.OpenRegister)
         assertTrue(viewModel.uiState.value.sessionExpired)
 
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
 
         assertFalse(viewModel.uiState.value.sessionExpired)
         assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun recreatingTheChallengeKeepsItsReasonUntilASessionOpens() {
+        val saved = SavedStateHandle()
+        val repository = AuthRepository(authApi, session)
+        LoginViewModel(repository, session, saved)
+        session.onAuthenticated(TOKEN, PSEUDO)
+        session.onUnauthorized()
+
+        val freshSession = SessionStore(TokenStore { InMemorySharedPreferences() })
+        val restored = LoginViewModel(AuthRepository(authApi, freshSession), freshSession, saved)
+        assertTrue(restored.uiState.value.showsExpiryNotice)
+        freshSession.onAuthenticated(TOKEN, PSEUDO)
+        assertFalse(restored.uiState.value.showsExpiryNotice)
     }
 
     private fun successfulLogin() = loginResponse(user(id = USER_ID, pseudo = PSEUDO, email = EMAIL), TOKEN)

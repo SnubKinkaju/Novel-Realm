@@ -30,6 +30,7 @@ class PushNotifier(context: Context) {
     private val appContext: Context = context.applicationContext
     private val manager: NotificationManagerCompat = NotificationManagerCompat.from(appContext)
 
+    @Synchronized
     fun show(message: PushMessage) {
         val refused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -46,6 +47,20 @@ class PushNotifier(context: Context) {
     /** On the end of the session: what the shade still shows belongs to the account that left. */
     fun clearAll() {
         manager.cancelAll()
+    }
+
+    fun postedIds(): List<Long> = manager.activeNotifications.mapNotNull { it.tag?.toLongOrNull() }
+
+    @Synchronized
+    fun dismissRead(ids: Set<Long>) {
+        val active = manager.activeNotifications
+        val remainingGroups = active.filter { entry ->
+            entry.tag?.toLongOrNull()?.let { it !in ids } == true
+        }.map { it.notification.group }.toSet()
+
+        ids.forEach { manager.cancel(it.toString(), NOTIFICATION_ID) }
+        active.filter { it.tag?.startsWith(SUMMARY_TAG_PREFIX) == true && it.notification.group !in remainingGroups }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
 
     private fun notificationOf(message: PushMessage, channel: PushChannel): Notification {

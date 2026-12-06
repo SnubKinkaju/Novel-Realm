@@ -1,16 +1,46 @@
 package com.novelrealm.mobile.core.ui.date
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 private val NOW: Instant = Instant.parse("2026-03-12T15:00:00Z")
 private val CLOCK: Clock = Clock.fixed(NOW, ZoneOffset.UTC)
 
 class DateFormatterTest {
+
+    @Test
+    fun compactAndGroupedLabelsAdvanceTogetherAcrossMidnightAndZoneChanges() {
+        val instant = Instant.parse("2026-01-31T22:59:59Z")
+        val stamp = "2026-01-31T23:58:00+01:00"
+        val zone = ZoneOffset.ofHours(1)
+        val before = LocalDay.from(Clock.fixed(instant, zone))
+        val after = LocalDay.from(Clock.fixed(instant.plusSeconds(1), zone))
+        val utc = LocalDay.from(Clock.fixed(instant.plusSeconds(1), ZoneOffset.UTC))
+
+        assertEquals("23:58", compactDateLabel(stamp, before))
+        assertEquals("Aujourd'hui", relativeDayLabel(stamp, before))
+        assertEquals("31 janv.", compactDateLabel(stamp, after))
+        assertEquals("Hier", relativeDayLabel(stamp, after))
+        assertEquals("22:58", compactDateLabel(stamp, utc))
+        assertEquals("Aujourd'hui", relativeDayLabel(stamp, utc))
+        assertEquals("", compactDateLabel("invalid", utc))
+        assertEquals("Plus tôt", relativeDayLabel("invalid", utc))
+    }
+
+    @Test
+    fun aShortPresentationKeepsTheYearInTheDayIdentity() {
+        val format = CalendarDateFormat.SHORT.formatter(longDateFormatter)
+        val stamp = "2025-03-01T10:00:00Z"
+        val later = "2026-03-01T10:00:00Z"
+
+        assertEquals("01/03", relativeTimeLabel(stamp, CLOCK, format))
+        assertEquals("01/03", dateLabel(later, CLOCK.zone, format))
+        org.junit.Assert.assertNotEquals(calendarDay(stamp, CLOCK.zone), calendarDay(later, CLOCK.zone))
+    }
 
     @Test
     fun parseInstantReadsUtcAndOffsetTimestamps() {

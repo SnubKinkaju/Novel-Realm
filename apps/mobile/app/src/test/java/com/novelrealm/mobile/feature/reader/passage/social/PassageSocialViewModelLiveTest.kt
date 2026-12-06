@@ -4,13 +4,17 @@ import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.FakeChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveSignal
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.live.discussionEvent
 import com.novelrealm.mobile.core.data.live.openedConnection
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -19,6 +23,9 @@ import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.feature.reader.live.LIVE_QUIET_PERIOD
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
@@ -30,8 +37,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val CHAPTER_ID = 7L
 private const val OPEN_BLOCK = 3
@@ -78,6 +83,9 @@ class PassageSocialViewModelLiveTest {
         assertEquals(2, activityRequests)
         assertEquals(listOf(OPEN_BLOCK, OPEN_BLOCK), threadRequests)
         assertEquals(listOf(newComment), viewModel.uiState.value.thread)
+        assertEquals(setOf(newComment.id), viewModel.uiState.value.arrivals)
+        viewModel.onAction(PassageSocialAction.ShowArrivals)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
         assertEquals(1L, viewModel.uiState.value.activity.getValue(OPEN_BLOCK).commentCount)
     }
 
@@ -133,13 +141,18 @@ class PassageSocialViewModelLiveTest {
 
     /** The chapter on screen, with the thread of [OPEN_BLOCK] open. */
     private fun TestScope.shownViewModel(): PassageSocialViewModel {
-        val viewModel = PassageSocialViewModel(
-            chapterId = CHAPTER_ID,
-            passageRepository = PassageRepository(passageActivityApi, passageCommentApi),
-            userRepository = userRepository(FakeProfileApi().apply { onMe = { throw IOException("offline") } }),
-            gifRepository = GifRepository(FakeGifApi()),
-            chapterLiveRepository = chapterLiveRepository(liveApi, backgroundScope),
+        val composer = DiscussionComposerStore(
+            userRepository(FakeProfileApi().apply { onMe = { throw IOException("offline") } }),
+            GifRepository(FakeGifApi()),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
         )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(liveApi, backgroundScope),
+            notificationRepository())
+
+        val viewModel = PassageSocialViewModel(CHAPTER_ID, PassageRepository(passageActivityApi, passageCommentApi),
+            updates, composer)
 
         viewModel.onAction(PassageSocialAction.OpenThread(OPEN_BLOCK))
         backgroundScope.launch { viewModel.uiState.collect {} }

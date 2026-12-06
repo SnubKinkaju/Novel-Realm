@@ -5,20 +5,26 @@ import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentApi
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentFeedbackApi
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.FakeChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveSignal
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.live.discussionEvent
 import com.novelrealm.mobile.core.data.live.openedConnection
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.feature.reader.live.LIVE_QUIET_PERIOD
 import com.novelrealm.mobile.feature.reader.live.LIVE_STOP_DELAY_MILLIS
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,7 +37,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val CHAPTER_ID = 7L
 
@@ -80,6 +85,9 @@ class ChapterCommentsViewModelLiveTest {
         assertEquals(listOf(0, 0), requestedPages)
         assertEquals(listOf(NewRoot, FirstRoot), viewModel.uiState.value.threads)
         assertEquals(2L, viewModel.uiState.value.total)
+        assertEquals(setOf(NewRoot.id), viewModel.uiState.value.arrivals)
+        viewModel.onAction(ChapterCommentsAction.ShowArrivals)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
     }
 
     @Test
@@ -97,6 +105,22 @@ class ChapterCommentsViewModelLiveTest {
         assertEquals(listOf(0, 1, 0, 1), requestedPages)
         assertEquals(listOf(NewRoot, FirstRoot, SecondRoot), viewModel.uiState.value.threads)
         assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun aNewRootLeavesTheLastVisibleThreadInPlaceAcrossThePageBoundary() = runTest {
+        pages = listOf(listOf(SecondRoot, FirstRoot), emptyList())
+
+        val model = viewModel()
+        show(model)
+        pages = listOf(listOf(NewRoot, SecondRoot), listOf(FirstRoot))
+        server.emit(discussionEvent(SourceKind.CHAPTER_COMMENT))
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        val state = model.uiState.value
+        assertEquals(listOf(SecondRoot, FirstRoot), state.threads.filterNot { it.id in state.arrivals })
+        model.onAction(ChapterCommentsAction.LoadMore)
+        assertEquals(listOf(NewRoot, SecondRoot, FirstRoot), model.uiState.value.threads)
     }
 
     @Test
@@ -144,11 +168,18 @@ class ChapterCommentsViewModelLiveTest {
     private fun TestScope.show(viewModel: ChapterCommentsViewModel): Job =
         backgroundScope.launch { viewModel.uiState.collect {} }.also { runCurrent() }
 
-    private fun TestScope.viewModel() = ChapterCommentsViewModel(
-        chapterId = CHAPTER_ID,
-        commentRepository = CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
-        userRepository = userRepository(),
-        gifRepository = GifRepository(FakeGifApi()),
-        chapterLiveRepository = chapterLiveRepository(liveApi, backgroundScope),
-    )
+    private fun TestScope.viewModel(): ChapterCommentsViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(),
+            GifRepository(FakeGifApi()),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(liveApi, backgroundScope),
+            notificationRepository())
+
+        return ChapterCommentsViewModel(CHAPTER_ID, CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
+            updates, composer)
+    }
 }

@@ -1,0 +1,167 @@
+package com.novelrealm.mobile.feature.quote.lanes
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.HideImage
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
+import com.novelrealm.mobile.core.data.quotecard.CardTint
+import com.novelrealm.mobile.core.data.quotecard.PictureSource
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.editor.NrSwatch
+import com.novelrealm.mobile.core.designsystem.editor.NrSwatchSpec
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.feature.quote.forge.CoverStatus
+import com.novelrealm.mobile.feature.quote.forge.ForgeAction
+import com.novelrealm.mobile.feature.quote.forge.RetryTarget
+import com.novelrealm.mobile.feature.quote.stage.StageContext
+
+/** A swatch of the background tool: its spec, what it draws and what its tap does. */
+private data class BackdropChoice(val key: String, val spec: NrSwatchSpec, val draw: @Composable () -> Unit,
+    val onClick: () -> Unit)
+
+/**
+ * The background tool: the cover and a photo of the reader's for the templates with a picture, then the tints, the
+ * automatic one first. The pictures stay in the row, faint, on the templates without one, and the cover stays faint
+ * for a novel without one. The swatches touch, their circles keeping their own margin, so that the row fits a phone.
+ */
+@Composable
+internal fun BackdropLane(context: StageContext, onPickPhoto: () -> Unit, modifier: Modifier = Modifier) {
+    val choices = pictureChoices(context, onPickPhoto) + tintChoices(context)
+
+    LazyRow(modifier, contentPadding = PaddingValues(horizontal = NrSpace.sm), horizontalArrangement =
+        Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        items(choices, key = { it.key }) { choice ->
+            val gap = if (choice.key == CardTint.AUTO.name) Modifier.padding(start = NrSpace.sm) else Modifier
+
+            NrSwatch(choice.spec, choice.onClick, gap) { choice.draw() }
+        }
+    }
+}
+
+/** What the two picture swatches share: the forge, its card, and whether the card's template takes a picture. */
+private class PictureSwatches(val context: StageContext, val card: QuoteCard, val enabled: Boolean,
+    val reject: () -> Unit) {
+    /** A tap on a template without a picture only refuses. */
+    fun guard(action: () -> Unit) = if (enabled) action() else reject()
+}
+
+@Composable
+private fun pictureChoices(context: StageContext, onPickPhoto: () -> Unit): List<BackdropChoice> {
+    val state = context.state
+    val card = state.card ?: return emptyList()
+    val haptics = rememberNrHaptics()
+    val enabled = state.scenes.current?.scene?.frame?.template?.hasPicture == true
+    val cover = remember(state.swatches.cover) { state.swatches.cover?.asImageBitmap() }
+    val photo = remember(state.swatches.photo) { state.swatches.photo?.asImageBitmap() }
+    val swatches = PictureSwatches(context, card, enabled) { haptics.reject() }
+
+    return listOf(coverChoice(swatches, cover), photoChoice(swatches, photo, onPickPhoto))
+}
+
+/** The cover of the novel, its retry once it failed to load, or a faint swatch for a novel without one. */
+private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): BackdropChoice {
+    val context = swatches.context
+    val state = context.state
+    val coverless = state.cover == CoverStatus.None
+    val failed = state.cover == CoverStatus.Failed
+    val usable = swatches.enabled && !coverless
+    val chosen = swatches.card.picture.source == PictureSource.COVER && usable
+    val spec = NrSwatchSpec(if (failed) "Réessayer la couverture" else "Couverture", chosen, usable, picture = true)
+    val tap = {
+        swatches.guard {
+            when {
+                coverless -> swatches.reject()
+                failed -> context.onAction(ForgeAction.Retry(RetryTarget.COVER))
+                else -> context.onAction(ForgeAction.Edit(CardEdit.Picture(PictureSource.COVER, null)))
+            }
+        }
+    }
+
+    return BackdropChoice("cover", spec, {
+        when {
+            cover != null -> Image(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            failed -> Icon(Icons.Outlined.Refresh, null)
+            coverless -> Icon(Icons.Outlined.HideImage, null)
+            else -> Box(Modifier.fillMaxSize().background(Color(state.swatches.palette.firstOrNull() ?: 0)))
+        }
+    }, tap)
+}
+
+/** The reader's photo, chosen again from the swatch once picked, or the picker before. */
+private fun photoChoice(swatches: PictureSwatches, photo: ImageBitmap?, onPickPhoto: () -> Unit): BackdropChoice {
+    val picture = swatches.card.picture
+    val chosen = picture.source == PictureSource.PHOTO
+    val spec = NrSwatchSpec(if (photo == null) "Choisir une photo" else "Photo", chosen && swatches.enabled,
+        swatches.enabled, picture = true)
+    val tap = {
+        swatches.guard {
+            if (photo != null && !chosen) {
+                swatches.context.onAction(ForgeAction.Edit(CardEdit.Picture(PictureSource.PHOTO, picture.photo)))
+            } else {
+                onPickPhoto()
+            }
+        }
+    }
+
+    return BackdropChoice("photo", spec, {
+        if (photo == null) Icon(Icons.Outlined.AddPhotoAlternate, null)
+        else Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }, tap)
+}
+
+private fun tintChoices(context: StageContext): List<BackdropChoice> {
+    val state = context.state
+    val card = state.card ?: return emptyList()
+    val colors = state.scenes.current?.scene?.frame?.catalogue?.colors
+    val palette = state.swatches.palette.map(::Color)
+    val fixed = listOf(
+        Triple(CardTint.PAPER, "Papier", colors?.paper?.let(::parsed)),
+        Triple(CardTint.NIGHT, "Nuit", colors?.night?.let(::parsed)),
+        Triple(CardTint.PALETTE_1, "Couleur de la couverture 1", palette.getOrNull(0)),
+        Triple(CardTint.PALETTE_2, "Couleur de la couverture 2", palette.getOrNull(1)),
+        Triple(CardTint.PALETTE_3, "Couleur de la couverture 3", palette.getOrNull(2)),
+    )
+
+    val auto = BackdropChoice(CardTint.AUTO.name, NrSwatchSpec("Automatique", card.look.tint == CardTint.AUTO), {
+        SplitCircle(palette.getOrElse(0) { Color.DarkGray }, palette.getOrElse(1) { Color.Gray })
+    }) { context.onAction(ForgeAction.Edit(CardEdit.Tint(CardTint.AUTO))) }
+
+    return listOf(auto) + fixed.map { (tint, label, color) ->
+        BackdropChoice(tint.name, NrSwatchSpec(label, card.look.tint == tint, color != null), {
+            Box(Modifier.fillMaxSize().background(color ?: Color.Gray))
+        }) { if (color != null) context.onAction(ForgeAction.Edit(CardEdit.Tint(tint))) }
+    }
+}
+
+@Composable
+private fun SplitCircle(first: Color, second: Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(first, size = size.copy(width = size.width / 2))
+        drawRect(second, topLeft = Offset(size.width / 2, 0f),
+            size = size.copy(width = size.width / 2))
+    }
+}
+
+private fun parsed(hex: String) = Color(android.graphics.Color.parseColor(hex))

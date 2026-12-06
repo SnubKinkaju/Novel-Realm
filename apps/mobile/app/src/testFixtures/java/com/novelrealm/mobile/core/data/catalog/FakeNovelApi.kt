@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.catalog
 
 import com.novelrealm.client.api.NovelApi
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.client.model.NovelSortDirection
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.PageResponseNovelResponse
 
@@ -20,10 +21,17 @@ class FakeNovelApi : NovelApi {
     override suspend fun search(
         q: String?,
         genreId: Long?,
+        genreIds: List<Long>?,
+        excludedGenreIds: List<Long>?,
         status: NovelStatus?,
         sort: String?,
+        direction: NovelSortDirection?,
         page: Int?,
         size: Int?,
-    ): PageResponseNovelResponse =
-        onSearch(NovelFilter(query = q, genreId = genreId, status = status, sort = sort), page ?: 0)
+    ): PageResponseNovelResponse = onSearch(
+        NovelFilter(query = q, genres = setOfNotNull(genreId) + genreIds.orEmpty(),
+            excludedGenres = excludedGenreIds.orEmpty().toSet(), status = status, sort = sort,
+            ascending = direction?.let { it == NovelSortDirection.ASC }),
+        page ?: 0,
+    )
 }

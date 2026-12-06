@@ -1,230 +1,178 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.reader.style
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoice
-import com.novelrealm.mobile.core.designsystem.settings.SegmentedChoices
+import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.designsystem.appbar.AppBar
+import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.choice.NrChoice
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
+import com.novelrealm.mobile.core.designsystem.choice.NrSegments
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
+import com.novelrealm.mobile.core.designsystem.row.NrListRow
+import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.feature.reader.settings.readerLayoutSliders
 
-private val SheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+private const val LARGE_TYPE = 1.35f
+private const val MAX_SHEET_FRACTION = 0.78f
 
-/** Capped, so that on a small screen the sheet never covers the whole text: settings are judged on the page. */
-private val SheetMaxHeight = 460.dp
-
-private val SheetPadding = 20.dp
-
-/**
- * Written by hand rather than with `ModalBottomSheet`, whose experimental Material 3 signature changes from one
- * version to the next: the gap between the Compose BOM and the `lifecycle` and `activity` libraries already caused a
- * `NoSuchMethodError` of that kind.
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderSettingsSheet(
-    prefs: ReaderPreferences,
-    onUpdate: ReaderPreferencesUpdate,
-    onReset: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = SheetShape,
-        tonalElevation = 6.dp,
-        shadowElevation = 12.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .heightIn(max = SheetMaxHeight)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = SheetPadding),
-        ) {
-            SheetHeader(isDefault = prefs == ReaderPreferences.DEFAULT, onReset = onReset)
-            AmbianceChoice(prefs = prefs, onUpdate = onUpdate)
-            FontChoice(prefs = prefs, onUpdate = onUpdate)
-            LayoutSliders(prefs = prefs, onUpdate = onUpdate)
-            ComfortToggles(prefs = prefs, onUpdate = onUpdate)
-            DiscussionToggles(prefs = prefs, onUpdate = onUpdate)
+internal fun ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate,
+    onReset: () -> Unit, onDismiss: () -> Unit) =
+    materialAppearance().ReaderSettingsSheet(prefs, onUpdate, onReset, onDismiss)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate,
+    onReset: () -> Unit, onDismiss: () -> Unit) {
+    val appearance = this
+
+    BoxWithConstraints {
+        val limit = maxHeight * MAX_SHEET_FRACTION
+        appearance.AdaptiveSheet(onDismiss) {
+            Column(Modifier.fillMaxWidth().heightIn(max = limit).semantics { paneTitle = "Réglages de lecture" }) {
+                AppBar("Réglages de lecture", options = AppBarOptions(windowInsets = WindowInsets(0), actions = {
+                    NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), onDismiss, owner = appearance)
+                }))
+
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    PaperChoices(prefs.theme) { theme -> onUpdate { it.copy(theme = theme) } }
+                    appearance.ReaderTypography(prefs, onUpdate)
+                    ReaderSwitches(prefs, onUpdate)
+                    appearance.NrListRow(NrRowSpec("Rétablir les réglages par défaut",
+                        enabled = prefs != ReaderPreferences.DEFAULT, onClick = onReset))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.SheetHeader(isDefault: Boolean, onReset: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .padding(top = 10.dp)
-            .align(Alignment.CenterHorizontally)
-            .size(width = 38.dp, height = 4.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
-    )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = SheetPadding, end = 8.dp, top = 14.dp, bottom = 4.dp),
-    ) {
-        Text(
-            text = "Réglages de lecture",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-
-        TextButton(onClick = onReset, enabled = !isDefault) {
-            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Défaut", style = MaterialTheme.typography.labelLarge)
+private fun PaperChoices(selected: ReaderTheme, onSelect: (ReaderTheme) -> Unit) {
+    val columns = if (LocalDensity.current.fontScale >= LARGE_TYPE) 2 else ReaderTheme.entries.size
+    val haptics = rememberNrHaptics()
+    ListGroupHeader("Papier")
+    Column(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = NrSpace.lg).padding(bottom = NrSpace.sm),
+        verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+        ReaderTheme.entries.chunked(columns).forEach { themes ->
+            Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+                themes.forEach { theme ->
+                    PaperChoice(theme, theme == selected, {
+                        if (theme != selected) {
+                            haptics.tick()
+                            onSelect(theme)
+                        }
+                    }, Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.AmbianceChoice(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate) {
-    SheetLabel("Ambiance")
-    ThemeSwatches(
-        selected = prefs.theme,
-        size = SwatchSize.SHEET,
-        onSelect = { theme -> onUpdate { it.copy(theme = theme) } },
-        modifier = Modifier.padding(horizontal = SheetPadding),
-    )
-}
+private fun PaperChoice(theme: ReaderTheme, selected: Boolean, onClick: () -> Unit,
+    modifier: Modifier = Modifier) {
+    val (paper, ink) = readerColors(theme)
+    val colors = MaterialTheme.colorScheme
+    val stroke = if (selected) NrLayout.focusStroke else NrLayout.hairline
+    val outline = if (selected) colors.primary else colors.outline
+    Column(modifier.clip(NrShape.small).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().heightIn(min = NrSize.touch).background(paper, NrShape.small)
+            .border(stroke, outline, NrShape.small), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides ink) {
+                if (selected) NrIcon(NrIconSpec(Icons.Filled.Check))
+                else NrText(NrTextRole.Label, "Aa", Modifier.clearAndSetSemantics {})
+            }
+        }
 
-@Composable
-private fun ColumnScope.FontChoice(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate) {
-    SheetLabel("Police")
-    Box(modifier = Modifier.padding(horizontal = SheetPadding)) {
-        SegmentedChoice(
-            choices = SegmentedChoices(ReaderFont.entries.toList(), prefs.font) { it.label },
-            onSelect = { font -> onUpdate { it.copy(font = font) } },
-        )
+        NrText(NrTextRole.Meta, theme.label)
     }
 }
 
 @Composable
-private fun ColumnScope.LayoutSliders(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate) {
-    val margin = if (prefs.margin == 0) "Aucune" else "${prefs.margin}"
-
-    val slider: @Composable (SliderSetting) -> Unit = { setting ->
-        PreferenceSlider(setting = setting, prefs = prefs, onUpdate = onUpdate, compact = true)
-    }
-
-    SheetLabel("Mise en page")
-    slider(SliderSetting("Taille", "${prefs.fontSize}", ReaderSlider.FONT_SIZE))
-    slider(SliderSetting("Interligne", oneDecimal(prefs.lineHeight), ReaderSlider.LINE_HEIGHT))
-    slider(SliderSetting("Paragraphes", oneDecimal(prefs.paragraphGap), ReaderSlider.PARAGRAPH_GAP))
-    slider(SliderSetting("Marges", margin, ReaderSlider.MARGIN))
+private fun NrAppearance.ReaderTypography(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+    ListGroupHeader("Police")
+    NrSegments(NrChoiceGroup(ReaderFont.entries.map { NrChoice(it, it.label) }, prefs.font),
+        { font -> update { it.copy(font = font) } }, Modifier.padding(horizontal = NrSpace.lg), owner =
+            this@ReaderTypography)
+    PreferenceSlider(SliderSetting("Taille du texte", "${prefs.fontSize} sp", ReaderSlider.FONT_SIZE), prefs, update)
+    readerLayoutSliders(prefs).forEach { PreferenceSlider(it, prefs, update) }
+    ReaderJustification(prefs, update)
 }
 
 @Composable
-private fun ColumnScope.ComfortToggles(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate) {
-    SheetLabel("Confort")
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SheetPadding),
-    ) {
-        ToggleChip(
-            option = ToggleOption(Icons.Filled.FormatAlignJustify, "Justifié", prefs.justify),
-            onClick = { onUpdate { it.copy(justify = !it.justify) } },
-            modifier = Modifier.weight(1f),
-        )
-
-        ToggleChip(
-            option = ToggleOption(Icons.Filled.Visibility, "Écran allumé", prefs.keepScreenOn),
-            onClick = { onUpdate { it.copy(keepScreenOn = !it.keepScreenOn) } },
-            modifier = Modifier.weight(1f),
-        )
-
-        ToggleChip(
-            option = ToggleOption(Icons.Filled.Fullscreen, "Plein écran", prefs.fullscreen),
-            onClick = { onUpdate { it.copy(fullscreen = !it.fullscreen) } },
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/**
- * Doubled here while the setting also lives in Profile › Reading: it is while reading that the marks turn out to be
- * in the way, and having to leave the chapter to switch them off guarantees nobody does.
- */
-@Composable
-private fun ColumnScope.DiscussionToggles(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate) {
-    SheetLabel("Discussions")
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SheetPadding),
-    ) {
-        ToggleChip(
-            option = ToggleOption(
-                icon = Icons.AutoMirrored.Filled.Comment,
-                label = "Commentaires dans le texte",
-                active = prefs.inTextComments,
-            ),
-            onClick = { onUpdate { it.copy(inTextComments = !it.inTextComments) } },
-            modifier = Modifier.weight(1f),
-        )
-
-        ToggleChip(
-            option = ToggleOption(
-                icon = Icons.Outlined.EmojiEmotions,
-                label = "Réactions sous les paragraphes",
-                active = prefs.inTextReactions,
-            ),
-            onClick = { onUpdate { it.copy(inTextReactions = !it.inTextReactions) } },
-            modifier = Modifier.weight(1f),
-        )
-    }
+private fun ReaderSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+    ListGroupHeader("Écran")
+    ReaderDisplaySwitches(prefs, update)
+    ListGroupHeader("Discussions")
+    ReaderDiscussionSwitches(prefs, update)
 }
 
 @Composable
-private fun SheetLabel(text: String) {
-    Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = SheetPadding, end = SheetPadding, top = 18.dp, bottom = 10.dp),
-    )
+internal fun ReaderJustification(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+    SwitchPreferenceWidget("Justifier le texte", prefs.justify, { value -> update { it.copy(justify = value) } })
+}
+
+@Composable
+internal fun ReaderDisplaySwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+    SwitchPreferenceWidget("Garder l’écran allumé", prefs.keepScreenOn,
+        { value -> update { it.copy(keepScreenOn = value) } })
+    SwitchPreferenceWidget("Plein écran", prefs.fullscreen, { value -> update { it.copy(fullscreen = value) } })
+}
+
+@Composable
+internal fun ReaderDiscussionSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+    SwitchPreferenceWidget("Commentaires dans le texte", prefs.inTextComments,
+        { value -> update { it.copy(inTextComments = value) } })
+    SwitchPreferenceWidget("Réactions sous les paragraphes", prefs.inTextReactions,
+        { value -> update { it.copy(inTextReactions = value) } })
 }

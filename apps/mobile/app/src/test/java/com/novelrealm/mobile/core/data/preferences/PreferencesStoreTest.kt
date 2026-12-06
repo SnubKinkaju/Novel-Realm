@@ -158,6 +158,58 @@ class PreferencesStoreTest {
         assertEquals(ReaderPreferences.DEFAULT, store.state.value.reader)
     }
 
+    @Test
+    fun appThemesRoundTripAcrossAccountSyncAndDeviceRestart() = runTest {
+        val store = newStore()
+        store.hydrateFromRemote(json("""{"accent":"amber","reader":{"widthId":"wide"}}"""))
+        assertEquals(AppThemeChoice(), store.state.value.themeChoice)
+
+        store.setTheme(AppTheme.CATPPUCCIN)
+        store.setTheme(pureBlack = true)
+        passTheDebounce()
+
+        val saved = sent.single()
+        assertEquals("catppuccin", saved.text("appTheme"))
+        assertEquals("true", saved.text("pureBlack"))
+        assertEquals("wide", saved.reader().text("widthId"))
+        assertEquals("amber", saved.text("accent"))
+
+        val expected = AppThemeChoice(AppTheme.CATPPUCCIN, pureBlack = true)
+        assertEquals(expected, newStore().state.value.themeChoice)
+
+        val nextDevice = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        nextDevice.hydrateFromRemote(saved)
+        assertEquals(expected, nextDevice.state.value.themeChoice)
+    }
+
+    @Test
+    fun switchingAccountsCancelsThePreviousReadersPendingTheme() = runTest {
+        val store = newStore()
+        store.hydrateAccount(1L, json("""{"appTheme":"nord","pureBlack":true}"""))
+        store.hydrateAccount(1L, json("""{"accent":"amber"}"""))
+        assertEquals(AppThemeChoice(AppTheme.NORD, true), store.state.value.themeChoice)
+
+        store.setTheme(AppTheme.CATPPUCCIN)
+        store.hydrateAccount(2L, null)
+        passTheDebounce()
+        assertEquals(emptyList<JsonObject>(), sent)
+        assertEquals(AppThemeChoice(), store.state.value.themeChoice)
+    }
+
+    @Test
+    fun unknownServerThemesSurviveUnrelatedEditsUntilReplaced() = runTest {
+        val store = newStore()
+        store.hydrateFromRemote(json("""{"appTheme":"future-palette","pureBlack":true}"""))
+        assertEquals(AppThemeChoice(AppTheme.DEFAULT, true), store.state.value.themeChoice)
+        store.setAccent(AccentId.AZURE)
+        passTheDebounce()
+        assertEquals("future-palette", sent.last().text("appTheme"))
+
+        store.setTheme(AppTheme.DEFAULT)
+        passTheDebounce()
+        assertEquals(AppTheme.DEFAULT.id, sent.last().text("appTheme"))
+    }
+
     private fun TestScope.newStore() = PreferencesStore(storage, backgroundScope) { payload ->
         if (failSends) {
             ApiResult.Error(code = null, message = "offline")

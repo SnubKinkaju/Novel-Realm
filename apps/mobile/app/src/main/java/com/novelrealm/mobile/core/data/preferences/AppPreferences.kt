@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.preferences
 
+import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
+
 // The ids are those of the web client (apps/web/src/features/profile/preferences.ts): both clients store their settings
 // in the same `preferences` field of the account, so a setting changed on one side must be read by the other.
 
@@ -86,7 +88,12 @@ data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: AccentId = AccentId.DEFAULT,
     val reader: ReaderPreferences = ReaderPreferences.DEFAULT,
+    val appThemeId: String = AppTheme.DEFAULT.id,
+    val pureBlack: Boolean = false,
+    val calendarFormat: CalendarDateFormat = CalendarDateFormat.SYSTEM,
 ) {
+    val themeChoice get() = AppThemeChoice(AppTheme.named(appThemeId) ?: AppTheme.DEFAULT, pureBlack)
+
     companion object {
         val DEFAULT = AppPreferences()
     }

@@ -107,7 +107,8 @@ private fun AppUpdateDialog(
 private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
     Column {
         Text(
-            text = "La version ${offer.version} de Novel Realm est disponible ; tu as la ${offer.installedVersion}.",
+            text = "La version ${offer.version} de Novel Realm est disponible , " +
+                "vous avez la ${offer.installedVersion}.",
             style = MaterialTheme.typography.bodyMedium,
         )
 

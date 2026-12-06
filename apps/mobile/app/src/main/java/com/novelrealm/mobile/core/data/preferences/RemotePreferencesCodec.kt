@@ -11,6 +11,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private const val KEY_THEME_MODE = "themeMode"
 private const val KEY_ACCENT = "accent"
+private const val KEY_APP_THEME = "appTheme"
+private const val KEY_PURE_BLACK = "pureBlack"
 private const val KEY_READER = "reader"
 private const val KEY_THEME = "themeId"
 private const val KEY_FONT = "fontId"
@@ -34,8 +36,11 @@ private const val KEY_IN_TEXT_REACTIONS = "inTextReactions"
  */
 internal object RemotePreferencesCodec {
 
-    fun decode(remote: JsonObject, current: AppPreferences): AppPreferences = AppPreferences(
+    fun decode(remote: JsonObject, current: AppPreferences): AppPreferences = current.copy(
         themeMode = remote.string(KEY_THEME_MODE)?.let(ThemeMode::fromId) ?: current.themeMode,
+        appThemeId = remote.read(KEY_APP_THEME) { value -> value.content.takeIf { value.isString && it.isNotBlank() } }
+            ?: current.appThemeId,
+        pureBlack = remote.boolean(KEY_PURE_BLACK) ?: current.pureBlack,
         accent = remote.string(KEY_ACCENT)?.let(AccentId::fromId) ?: current.accent,
         reader = remote.readerObject()?.let { decodeReader(it, current.reader) } ?: current.reader,
     )
@@ -48,6 +53,8 @@ internal object RemotePreferencesCodec {
         val reader = base.readerObject().orEmpty() + encodeReader(preferences.reader, preservedFontId)
         val app = mapOf(
             KEY_ACCENT to JsonPrimitive(preferences.accent.id),
+            KEY_APP_THEME to JsonPrimitive(preferences.appThemeId),
+            KEY_PURE_BLACK to JsonPrimitive(preferences.pureBlack),
             KEY_THEME_MODE to JsonPrimitive(preferences.themeMode.id),
             KEY_READER to JsonObject(reader),
         )

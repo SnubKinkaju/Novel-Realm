@@ -2,13 +2,17 @@ package com.novelrealm.mobile.feature.reader.comment.discussion
 
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.GifResponse
-import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.client.model.MentionSuggestionResponse
 
 sealed interface ChapterCommentsAction {
     data object Retry : ChapterCommentsAction
 
     /** Loads the next threads, on a button rather than on scroll: nobody wants a page end that grows by itself. */
     data object LoadMore : ChapterCommentsAction
+
+    data class FinishRemoval(val id: Long, val undo: Boolean) : ChapterCommentsAction
+
+    data object ShowArrivals : ChapterCommentsAction
 
     data object Send : ChapterCommentsAction
 
@@ -23,33 +27,50 @@ sealed interface ChapterCommentsAction {
 
     data class OpenUser(val userId: Long) : ChapterCommentsAction
 
+    /** Adds the GIF of a message to the reader's favourites, or takes it out; a refusal undoes it. */
+    data class ToggleGifFavorite(val gif: GifResponse) : ChapterCommentsAction
+
+    data class Seen(val commentId: Long) : ChapterCommentsAction
+
+    data object HighlightShown : ChapterCommentsAction
+
+    /** Shows the thread of [commentId], seeing more until it is loaded, and highlights the message; once a chapter. */
+    data class Reveal(val commentId: Long) : ChapterCommentsAction
+
     /** What the composer does with its draft: none of it reaches the server before [Send]. */
     sealed interface Composer : ChapterCommentsAction
 
     data object StartNewThread : Composer
 
-    /**
-     * A reply in the thread of [rootId]. [mention] is true when it aims at a reply, whose author is then mentioned in
-     * the draft, so that they are notified as well as the author of the thread.
-     */
-    data class StartReply(val rootId: Long, val toUserId: Long?, val toPseudo: String?, val mention: Boolean) : Composer
+    /** Mention the author of a nested reply so they receive a notification along with the thread author. */
+    data class StartReply(
+        val rootId: Long,
+        val toUserId: Long?,
+        val toPseudo: String?,
+        val mention: Boolean,
+        val toCommentId: Long = rootId,
+    ) : Composer
 
     data class StartEdit(val comment: ChapterCommentResponse, val rootId: Long?) : Composer
 
-    data class ChangeDraft(val draft: String) : Composer
+    data class ChangeDraft(val draft: String, val caret: Int = draft.length) : Composer
 
     data object CloseComposer : Composer
 
     /** Puts the chosen pseudo in place of the `@` being typed, and remembers whom it designates. */
-    data class PickMention(val user: UserSearchResponse) : Composer
+    data class PickMention(val user: MentionSuggestionResponse) : Composer
 
-    data object OpenGifPicker : Composer
+    data object DismissMentions : Composer
 
-    data object CloseGifPicker : Composer
+    sealed interface Attachment : Composer
 
-    data class AttachGif(val gif: GifResponse) : Composer
+    data object OpenGifPicker : Attachment
 
-    data object RemoveGif : Composer
+    data object CloseGifPicker : Attachment
+
+    data class AttachGif(val gif: GifResponse) : Attachment
+
+    data object RemoveGif : Attachment
 }
 
 /** The pseudo a reply opens its draft on, when it aims at someone to mention. */

@@ -1,83 +1,181 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.client.model.UserSearchResponse
-import com.novelrealm.mobile.core.data.account.FakeUserApi
-import com.novelrealm.mobile.core.data.account.mentionCandidate
+import com.novelrealm.client.model.ConversationRole
+import com.novelrealm.mobile.core.data.account.FakeMentionApis
+import com.novelrealm.mobile.core.data.account.MentionPlace
+import com.novelrealm.mobile.core.data.account.MentionQuery
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
-private val Carole = mentionCandidate(id = 3, pseudo = "Carole")
-private val Participants = listOf(mentionCandidate(id = 2, pseudo = "Bob"))
+private val Place = MentionPlace.Chapter(chapterId = 7, replyTo = 11)
+private val Bob = mentionSuggestion(id = 2, pseudo = "Bob", role = ConversationRole.REPLIED_AUTHOR)
+private val Carole = mentionSuggestion(id = 3, pseudo = "Carole", role = ConversationRole.CHAPTER_COMMENTER)
+private val Camille = mentionSuggestion(id = 4, pseudo = "Camille")
+private val JeanPierre = mentionSuggestion(id = 5, pseudo = "Jean Pierre")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChapterCommentsViewModelMentionTest {
 
-    private val queries = mutableListOf<String>()
-    private val userApi = FakeUserApi().apply {
-        onSearch = { query ->
-            queries += query
-            listOf(Carole)
+    private val apis = FakeMentionApis().apply {
+        onSuggest = { (_, query) ->
+            when (query) {
+                "" -> listOf(Bob, Carole)
+                "Jean" -> listOf(JeanPierre)
+                else -> listOf(Carole, Camille).filter { it.pseudo.startsWith(query.orEmpty()) }
+            }
         }
     }
 
-    private val received = mutableListOf<List<UserSearchResponse>>()
+    private val received = mutableListOf<MentionSuggestionsUiState>()
+    private var place: MentionPlace? = Place
 
     @Test
-    fun aBareAtOffersTheParticipantsWithoutAnyRequest() = runTest {
-        autocomplete().suggest("Salut @") { Participants }
-
-        assertEquals(listOf(Participants), received)
-        assertEquals(emptyList<String>(), queries)
-    }
-
-    @Test
-    fun aDraftWithoutAnAtTokenClearsTheSuggestions() = runTest {
-        autocomplete().suggest("Salut") { Participants }
-
-        assertEquals(listOf(emptyList<UserSearchResponse>()), received)
-    }
-
-    @Test
-    fun aNameIsSearchedOnlyOnceTypingPauses() = runTest {
+    fun movingTheCaretOutsideTheTokenClosesSuggestionsAndCancelsTheSearch() = runTest {
         val autocomplete = autocomplete()
+        val draft = "Merci @A pour le conseil"
 
-        autocomplete.suggest("@C") { Participants }
-        advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS / 2)
-        autocomplete.suggest("@Car") { Participants }
-        advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS)
+        autocomplete.suggest(draft, 8)
+        autocomplete.suggest(draft, 2)
+        advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS * 2)
+
+        assertEquals(MentionSuggestionsUiState.Closed, received.last())
+        assertEquals(emptyList<MentionQuery>(), apis.queries)
+    }
+
+    @Test
+    fun aBareAtAsksAtOnceForThePeopleOfTheConversation() = runTest {
+        autocomplete().suggest("Salut @")
         runCurrent()
 
-        assertEquals(listOf("Car"), queries)
-        assertEquals(listOf(listOf(Carole)), received)
+        assertEquals(listOf(MentionQuery(Place, "")), apis.queries)
+        assertEquals(MentionSuggestionsUiState("", emptyList(), loading = true), received.first())
+        assertEquals(MentionSuggestionsUiState("", listOf(Bob, Carole)), received.last())
     }
 
     @Test
-    fun aFailedSearchSuggestsNobody() = runTest {
-        val failingApi = FakeUserApi().apply { onSearch = { throw IOException("offline") } }
-        val autocomplete = MentionAutocomplete(userRepository(userApi = failingApi), this) { received += it }
+    fun aDraftWithoutAnAtTokenOrWithoutAPlaceStaysClosed() = runTest {
+        val autocomplete = autocomplete()
 
-        autocomplete.suggest("@Car") { Participants }
+        autocomplete.suggest("Salut")
+        place = null
+        autocomplete.suggest("@")
+        advanceUntilIdle()
+
+        assertEquals(emptyList<MentionSuggestionsUiState>(), received)
+        assertEquals(emptyList<MentionQuery>(), apis.queries)
+    }
+
+    @Test
+    fun aNameIsSearchedOnceTypingPausesWhileTheListKeepsWhatStillMatches() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.suggest("@")
+        runCurrent()
+        autocomplete.suggest("@C")
+        advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS / 2)
+        autocomplete.suggest("@Ca")
+
+        assertEquals(MentionSuggestionsUiState("Ca", listOf(Carole), loading = true), received.last())
+
         advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS + 1)
 
-        assertEquals(listOf(emptyList<UserSearchResponse>()), received)
+        assertEquals(listOf("", "Ca"), apis.queries.map { it.query })
+        assertEquals(MentionSuggestionsUiState("Ca", listOf(Carole, Camille)), received.last())
+    }
+
+    @Test
+    fun anAnswerAlreadyReceivedIsShownAgainWithoutAsking() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.suggest("@Ca")
+        advanceUntilIdle()
+        autocomplete.suggest("@Car")
+        advanceUntilIdle()
+        autocomplete.suggest("@Ca")
+
+        assertEquals(listOf("Ca", "Car"), apis.queries.map { it.query })
+        assertEquals(MentionSuggestionsUiState("Ca", listOf(Carole, Camille)), received.last())
+    }
+
+    @Test
+    fun aSpaceEndsTheMentionUnlessAPseudoShownHoldsIt() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.suggest("@Jean")
+        advanceUntilIdle()
+        autocomplete.suggest("@Jean ")
+
+        assertEquals(MentionSuggestionsUiState("Jean ", listOf(JeanPierre)), received.last())
+
+        autocomplete.suggest("@Jean merci")
+
+        assertFalse(received.last().isOpen)
+        assertEquals(listOf("Jean"), apis.queries.map { it.query })
+    }
+
+    @Test
+    fun aSpaceRightAfterTheAtClosesTheList() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.suggest("@")
+        runCurrent()
+        autocomplete.suggest("@ ")
+
+        assertEquals(MentionSuggestionsUiState.Closed, received.last())
+    }
+
+    @Test
+    fun aFailedSearchKeepsWhatIsShownOrClosesAnEmptyList() = runTest {
+        val failing = FakeMentionApis().apply { onSuggest = { throw IOException("offline") } }
+        val autocomplete = MentionAutocomplete(userRepository(mentionApis = failing)::mentionSuggestions,
+            this, { Place }) { received += it }
+
+        autocomplete.suggest("@Car")
+        advanceUntilIdle()
+
+        assertEquals(MentionSuggestionsUiState.Closed, received.last())
+    }
+
+    @Test
+    fun aDismissedAtStaysClosedUntilAnotherAtIsTyped() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.suggest("@C")
+        autocomplete.dismiss("@C")
+        autocomplete.suggest("@Ca")
+        advanceUntilIdle()
+
+        assertEquals(MentionSuggestionsUiState.Closed, received.last())
+        assertEquals(emptyList<MentionQuery>(), apis.queries)
+
+        autocomplete.suggest("@Ca et @")
+        advanceUntilIdle()
+
+        assertTrue(received.last().isOpen)
     }
 
     @Test
     fun aCancelledSearchSuggestsNothing() = runTest {
         val autocomplete = autocomplete()
 
-        autocomplete.suggest("@Car") { Participants }
+        autocomplete.suggest("@Car")
         autocomplete.cancelSearch()
-        advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS + 1)
+        advanceUntilIdle()
 
-        assertEquals(emptyList<List<UserSearchResponse>>(), received)
+        assertEquals(1, received.size)
+        assertEquals(emptyList<MentionQuery>(), apis.queries)
     }
 
     @Test
@@ -95,5 +193,5 @@ class ChapterCommentsViewModelMentionTest {
     }
 
     private fun TestScope.autocomplete() =
-        MentionAutocomplete(userRepository(userApi = userApi), this) { received += it }
+        MentionAutocomplete(userRepository(mentionApis = apis)::mentionSuggestions, this, { place }) { received += it }
 }

@@ -1,269 +1,223 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Comment
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.ChapterCommentResponse
-import com.novelrealm.mobile.core.ui.comment.CommentThread
-import com.novelrealm.mobile.core.ui.comment.CommentThreadActions
-import com.novelrealm.mobile.core.ui.comment.CommentThreadStyle
-import com.novelrealm.mobile.core.ui.comment.ThreadComment
-import com.novelrealm.mobile.core.ui.comment.toThreadComment
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.comment.thread.CommentThread
+import com.novelrealm.mobile.core.ui.comment.thread.CommentThreadActions
+import com.novelrealm.mobile.core.ui.comment.thread.CommentThreadStyle
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.thread.containsComment
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
+import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
+import com.novelrealm.mobile.core.ui.discussion.DiscussionError
+import com.novelrealm.mobile.core.ui.discussion.DiscussionPaperTheme
+import com.novelrealm.mobile.core.ui.discussion.PendingComment
+import com.novelrealm.mobile.core.ui.discussion.pendingComment
+import com.novelrealm.mobile.core.ui.discussion.rememberHighlighted
+import com.novelrealm.mobile.core.ui.discussion.rememberThreads
+import com.novelrealm.mobile.core.ui.discussion.visibleDiscussion
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
+import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
+import com.novelrealm.mobile.feature.reader.reactors.ReactorsPanel
+import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
-private const val PILL_PERCENT = 50
-private const val PROGRESS_ALPHA = 0.4f
-private const val ERROR_ALPHA = 0.6f
-private const val EMPTY_ALPHA = 0.5f
-private const val TOTAL_ALPHA = 0.45f
-private const val WRITE_BORDER_ALPHA = 0.45f
+/** How much of the end of its thread a new reply shows, in reveal margins. */
+private const val REPLY_SPAN_IN_MARGINS = 3
 
-private val HeadingLetterSpacing = 2.sp
-
-/**
- * The chapter discussion, laid in the flow of the chapter: reading on past its end leads to it. It is painted with
- * the reader's text colour [foreground] rather than the Material palette, which would look pasted over a sepia or
- * OLED page.
- *
- * Writing happens in the composer sheet, not here: the chapter body sits inside the horizontal drag that changes
- * chapter, and a text field there would fight it for every gesture, while the keyboard would push the chapter.
- */
 @Composable
 internal fun ChapterCommentsPanel(
-    chapterId: Long,
-    foreground: Color,
+    discussion: ChapterDiscussion,
+    style: ReaderStyle,
     onOpenUser: (Long) -> Unit,
     viewModel: ChapterCommentsViewModel = viewModel(
-        key = commentsKey(chapterId),
-        factory = ChapterCommentsViewModel.factory(chapterId),
+        key = commentsKey(discussion.chapterId),
+        factory = ChapterCommentsViewModel.factory(discussion.chapterId),
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val revealedId = discussion.revealedId
 
-    ChapterCommentsContent(
-        uiState = uiState,
-        foreground = foreground,
-        onAction = { action ->
-            if (action is ChapterCommentsAction.OpenUser) onOpenUser(action.userId) else viewModel.onAction(action)
-        },
-    )
+    LaunchedEffect(revealedId) {
+        if (revealedId != NO_COMMENT) viewModel.onAction(ChapterCommentsAction.Reveal(revealedId))
+    }
+
+    DiscussionPaperTheme(style.foreground, style.appearance) {
+        this.ChapterCommentsContent(
+            uiState = uiState,
+            foreground = style.foreground,
+            onAction = { action ->
+                if (action is ChapterCommentsAction.OpenUser) onOpenUser(action.userId) else viewModel.onAction(action)
+            },
+        )
+    }
 }
 
 /** The key of the discussion of a chapter: its section in the page and its composer share one ViewModel. */
 internal fun commentsKey(chapterId: Long): String = "comments-$chapterId"
 
+/** The discussion of a chapter, with [revealedId] a message the reader was opened for, to load and highlight. */
+internal data class ChapterDiscussion(val chapterId: Long, val revealedId: Long = NO_COMMENT)
+
 @Composable
-internal fun ChapterCommentsContent(
-    uiState: ChapterCommentsUiState,
-    foreground: Color,
-    onAction: (ChapterCommentsAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val error = uiState.error
+internal fun NrAppearance.ChapterCommentsContent(uiState: ChapterCommentsUiState, foreground: Color,
+    onAction: (ChapterCommentsAction) -> Unit, modifier: Modifier = Modifier) {
+    val appearance = this
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeading(total = uiState.total, foreground = foreground)
-        Spacer(Modifier.height(16.dp))
-        WriteButton(onClick = { onAction(ChapterCommentsAction.StartNewThread) })
-
-        when {
-            uiState.isLoading -> DiscussionProgress(foreground, size = 22.dp, modifier = Modifier.padding(top = 20.dp))
-            error != null -> DiscussionError(error, foreground, onRetry = { onAction(ChapterCommentsAction.Retry) })
-            uiState.threads.isEmpty() -> Text(
-                text = "Personne n'a encore réagi à ce chapitre.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = foreground.copy(alpha = EMPTY_ALPHA),
-                modifier = Modifier.padding(top = 18.dp),
-            )
-
-            else -> DiscussionThreads(uiState, foreground, onAction)
-        }
-
-        uiState.actionError?.let { message ->
-            Text(
-                text = message,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
+    val roots = rememberThreads(uiState.threads) { it.toThreadComment() }
+    val post = uiState.pendingPost()
+    // The draft shares this state: each key typed would otherwise give every thread a new instance, and recompose it.
+    val shown = remember(roots, uiState.arrivals, uiState.removing, post) {
+        visibleDiscussion(roots, uiState.arrivals + uiState.removing, post, newestFirst = true)
     }
-}
 
-/** Modelled on the heading of the chapter, so that the discussion reads as a new part of the page. */
-@Composable
-private fun SectionHeading(total: Long, foreground: Color) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "COMMENTAIRES",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = HeadingLetterSpacing,
-                color = MaterialTheme.colorScheme.primary,
-            )
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+        NrText(NrTextRole.Section, commentsTitle(uiState.total))
 
-            if (total > 0) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "$total",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = foreground.copy(alpha = TOTAL_ALPHA),
-                )
-            }
+        if (!uiState.isSending) {
+            val kept = uiState.draft.ifBlank { uiState.attachedGif?.let { "GIF joint" }.orEmpty() }
+            ComposerPrompt(kept.takeIf { uiState.target == ComposerTarget.NewThread },
+                onOpen = { onAction(ChapterCommentsAction.StartNewThread) })
         }
 
-        Spacer(Modifier.height(10.dp))
-        Box(
-            modifier = Modifier
-                .width(72.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(PILL_PERCENT))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0f)),
-                    ),
-                ),
-        )
-    }
-}
+        appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
 
-/**
- * Outlined, while "next chapter" just above is filled: two filled buttons side by side would compete for attention,
- * and the expected action at the end of a chapter remains to read on.
- */
-@Composable
-private fun WriteButton(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+        uiState.actionError?.let { appearance.DiscussionError(it) }
 
-    Surface(color = Color.Transparent, shape = shape, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = WRITE_BORDER_ALPHA), shape)
-                .clickable(onClick = onClick)
-                .padding(vertical = 12.dp),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.Comment,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Écrire un commentaire",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        appearance.ChapterPagination(uiState, onAction, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
 @Composable
-private fun DiscussionError(message: String, foreground: Color, onRetry: () -> Unit) {
-    Column(modifier = Modifier.padding(top = 16.dp)) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = foreground.copy(alpha = ERROR_ALPHA),
-        )
+private fun NrAppearance.ChapterPagination(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit,
+    modifier: Modifier = Modifier) {
+    if (uiState.threads.isEmpty() || uiState.endReached) return
 
-        Spacer(Modifier.height(6.dp))
-        TextAction(label = "Réessayer", onClick = onRetry)
-    }
+    val status = if (uiState.isLoadingMore) NrButtonStatus.Loading else NrButtonStatus.Ready
+    NrButton(NrButtonSpec("Voir plus de commentaires", NrButtonKind.Text, status),
+        { onAction(ChapterCommentsAction.LoadMore) }, modifier, owner = this@ChapterPagination)
 }
 
 @Composable
-private fun DiscussionThreads(
-    state: ChapterCommentsUiState,
-    foreground: Color,
-    onAction: (ChapterCommentsAction) -> Unit,
-) {
-    Column {
-        state.threads.forEach { thread ->
-            ChapterThread(thread, foreground, onAction)
-        }
+private fun NrAppearance.ChapterRows(uiState: ChapterCommentsUiState, shown: List<ThreadComment>,
+    style: CommentThreadStyle,
+    onAction: (ChapterCommentsAction) -> Unit) {
+    val appearance = this
 
-        if (!state.endReached) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp),
-            ) {
-                if (state.isLoadingMore) {
-                    DiscussionProgress(foreground, size = 20.dp)
-                } else {
-                    TextAction(
-                        label = "Voir plus de commentaires",
-                        onClick = { onAction(ChapterCommentsAction.LoadMore) },
-                    )
+    val byId = remember(uiState.threads) {
+        uiState.threads.flatMap { listOf(it) + it.replies }.associateBy { it.id }
+    }
+
+    when {
+        uiState.isLoading && shown.isEmpty() -> NrSkeleton(NrSkeletonPattern.Row, owner = appearance)
+        uiState.error != null -> appearance.DiscussionError(uiState.error, onRetry =
+            { onAction(ChapterCommentsAction.Retry) })
+        shown.isEmpty() && uiState.arrivals.isEmpty() -> EmptyScreen("Aucun commentaire",
+            Modifier.fillMaxWidth().height(NrSize.expandedBar * 2))
+        else -> ReactionPalettePanel(content = { palette ->
+            val favorites = uiState.gifFavorites
+            val bound = remember(byId, favorites, onAction) { threadActions(byId, favorites, onAction) }
+
+            ReactorsPanel(passage = false, onOpenUser = bound.onOpenUser, content = { showReactions ->
+                val actions = remember(bound, palette, showReactions) {
+                    bound.copy(palette = palette, onShowReactions = showReactions)
                 }
-            }
+
+                appearance.ChapterThreads(shown, uiState.highlightedCommentId, actions, style)
+            })
+        })
+    }
+}
+
+@Composable
+private fun NrAppearance.ChapterThreads(shown: List<ThreadComment>, highlightedId: Long?,
+    actions: CommentThreadActions, style: CommentThreadStyle) {
+    shown.forEach { root ->
+        key(root.id) {
+            this@ChapterThreads.CommentThread(rememberHighlighted(root, highlightedId), actions,
+                rememberThreadReveal(root, highlightedId), style)
         }
     }
 }
 
 /**
- * One thread, drawn by the thread shared with passages. The table from id to DTO hands the ViewModel back the object
- * it expects, without passing it through the display. The reader already sets the side margin around this section,
- * so the thread adds none, which keeps its press highlight running to the edges of the text column.
+ * Brings the thread of a message just published or edited into view, as the sheet that wrote it no longer covers the
+ * page. A reply ends its thread, so the end of the thread is shown. Both clear the reader's bars.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterThread(
-    thread: ChapterCommentResponse,
-    foreground: Color,
-    onAction: (ChapterCommentsAction) -> Unit,
-) {
-    val commentsById = remember(thread) { (listOf(thread) + thread.replies).associateBy { it.id } }
-    val root = remember(thread) { thread.toThreadComment() }
+private fun rememberThreadReveal(root: ThreadComment, revealedId: Long?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val size = remember { mutableStateOf(IntSize.Zero) }
+    val margin = with(LocalDensity.current) { NrSize.expandedBar.toPx() }
+    val target = revealedId?.takeIf { root.containsComment(it) }
 
-    CommentThread(
-        root = root,
-        actions = threadActions(commentsById, onAction),
-        modifier = Modifier.padding(top = 16.dp),
-        style = CommentThreadStyle(foreground = foreground, contentInset = 0.dp),
-    )
+    LaunchedEffect(target) {
+        if (target == null) return@LaunchedEffect
+
+        // The new message, or the replies it unfolds, is measured on the next frame.
+        withFrameNanos { }
+
+        val end = size.value.height.toFloat()
+        val start = if (target == root.id) 0f else end - margin * REPLY_SPAN_IN_MARGINS
+        requester.bringIntoView(Rect(0f, start - margin, size.value.width.toFloat(), end + margin))
+    }
+
+    return Modifier.bringIntoViewRequester(requester).onSizeChanged { size.value = it }
+}
+
+private fun ChapterCommentsUiState.pendingPost(): PendingComment? {
+    if (!isSending) return null
+
+    val message = pendingComment(draft, AvatarIdentity(myUserId, myPseudo, myAvatarUrl), attachedGif)
+
+    return when (val at = target) {
+        ComposerTarget.NewThread -> PendingComment(null, message)
+        is ComposerTarget.Reply -> PendingComment(at.rootId, message)
+        is ComposerTarget.Edit -> PendingComment(at.rootId,
+            at.comment.toThreadComment().copy(body = draft, sending = true))
+    }
 }
 
 private fun threadActions(
     commentsById: Map<Long, ChapterCommentResponse>,
+    gifFavorites: GifFavoriteSet,
     onAction: (ChapterCommentsAction) -> Unit,
 ): CommentThreadActions {
     // The root a reply hangs from, or null for the root itself.
@@ -272,41 +226,19 @@ private fun threadActions(
     return CommentThreadActions(
         onReply = { target, root ->
             val mention = target.id != root.id
-            onAction(ChapterCommentsAction.StartReply(root.id, target.userId, target.pseudo, mention))
+            onAction(ChapterCommentsAction.StartReply(root.id, target.userId, target.pseudo, mention, target.id))
         },
         onDelete = { comment, root ->
             commentsById[comment.id]?.let { onAction(ChapterCommentsAction.Delete(it, rootOfReply(comment, root))) }
         },
         onOpenUser = { userId -> onAction(ChapterCommentsAction.OpenUser(userId)) },
+        onSeen = { id -> onAction(ChapterCommentsAction.Seen(id)) },
         onEdit = { comment, root ->
             commentsById[comment.id]?.let { onAction(ChapterCommentsAction.StartEdit(it, rootOfReply(comment, root))) }
         },
         onToggleReaction = { comment, _, emoji -> onAction(ChapterCommentsAction.React(comment.id, emoji)) },
         onVote = { comment, _, value -> onAction(ChapterCommentsAction.Vote(comment.id, value)) },
-    )
-}
-
-@Composable
-private fun DiscussionProgress(foreground: Color, size: Dp, modifier: Modifier = Modifier) {
-    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxWidth()) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(size),
-            strokeWidth = 2.dp,
-            color = foreground.copy(alpha = PROGRESS_ALPHA),
-        )
-    }
-}
-
-@Composable
-private fun TextAction(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp, horizontal = 2.dp),
+        onHighlightShown = { onAction(ChapterCommentsAction.HighlightShown) },
+        gifFavorites = GifFavoriteHearts(gifFavorites) { onAction(ChapterCommentsAction.ToggleGifFavorite(it)) },
     )
 }

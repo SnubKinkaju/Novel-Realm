@@ -1,25 +1,28 @@
 package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.client.model.NovelQuoteCountResponse
 import com.novelrealm.client.model.PageResponseQuoteResponse
 import com.novelrealm.client.model.QuoteAnchorResponse
+import com.novelrealm.client.model.QuoteCardDesign
+import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.data.carddesign.CardDesignServer
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 private const val PAGE_SIZE = 20
+private const val JPEG = "image/jpeg"
 
-class QuoteRepository(private val quoteApi: QuoteApi) {
+class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: QuoteCardApi) : CardDesignServer {
 
-    suspend fun create(chapterId: Long, blockIndex: Int, startOffset: Int, endOffset: Int): ApiResult<QuoteResponse> =
-        safeApiCall {
-            quoteApi.create(
-                chapterId,
-                CreateQuoteRequest(blockIndex = blockIndex, endOffset = endOffset, startOffset = startOffset),
-            )
-        }
+    suspend fun create(chapterId: Long, request: CreateQuoteRequest): ApiResult<QuoteResponse> =
+        safeApiCall { quoteApi.create(chapterId, request) }
 
     /**
      * The collection, filtered and sorted by the server: the list is paged, so a filter or a sort applied by the app
@@ -42,6 +45,19 @@ class QuoteRepository(private val quoteApi: QuoteApi) {
     suspend fun anchor(quoteId: Long): ApiResult<QuoteAnchorResponse> = safeApiCall { quoteApi.anchor(quoteId) }
 
     suspend fun delete(quoteId: Long): ApiResult<Unit> = safeApiCall { quoteApi.delete(quoteId) }
+
+    /** Marks the quote as a spoiler, or takes the mark back; its publication follows. */
+    suspend fun markSpoiler(quoteId: Long, spoiler: Boolean): ApiResult<Unit> = safeApiCall {
+        if (spoiler) quoteApi.markSpoiler(quoteId) else quoteApi.unmarkSpoiler(quoteId)
+    }
+
+    override suspend fun saveCard(quoteId: Long, design: QuoteCardDesign): ApiResult<QuoteCardResponse> =
+        safeApiCall { cardApi.save(quoteId, design) }
+
+    override suspend fun uploadCardPhoto(quoteId: Long, jpeg: ByteArray): ApiResult<QuoteCardResponse> = safeApiCall {
+        cardApi.savePhoto(quoteId, MultipartBody.Part.createFormData("image", "photo.jpg",
+            jpeg.toRequestBody(JPEG.toMediaType())))
+    }
 }
 
 val PageResponseQuoteResponse.isLastPage: Boolean

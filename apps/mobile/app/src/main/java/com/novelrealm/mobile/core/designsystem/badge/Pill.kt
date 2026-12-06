@@ -1,0 +1,43 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+package com.novelrealm.mobile.core.designsystem.badge
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun Pill(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    style: TextStyle = LocalTextStyle.current,
+) {
+    Surface(
+        modifier = modifier
+            .padding(start = 4.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = color,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(6.dp, 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                maxLines = 1,
+                style = style,
+            )
+        }
+    }
+}

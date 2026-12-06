@@ -1,251 +1,391 @@
 package com.novelrealm.mobile.feature.library.overview
 
-import androidx.lifecycle.SavedStateHandle
-import app.cash.turbine.test
-import com.novelrealm.client.model.BatchMarkChaptersReadRequest
-import com.novelrealm.client.model.ChapterResponse
-import com.novelrealm.client.model.NovelProgressSummaryResponse
-import com.novelrealm.client.model.NovelResponse
-import com.novelrealm.mobile.core.data.catalog.ChapterRepository
-import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
-import com.novelrealm.mobile.core.data.catalog.chapterResponse
-import com.novelrealm.mobile.core.data.library.CategoryRepository
+import com.novelrealm.client.model.ChapterProgressResponse
+import com.novelrealm.client.model.LibraryEntryResponse
+import com.novelrealm.client.model.LibraryItemResponse
+import com.novelrealm.client.model.ReadingStatus
+import com.novelrealm.client.model.SelectedEntryRequest
+import com.novelrealm.client.model.ShelfDestinationType
+import com.novelrealm.client.model.ShelfPreferenceResponse
+import com.novelrealm.client.model.ShelfScopeType
 import com.novelrealm.mobile.core.data.library.FakeCategoryApi
 import com.novelrealm.mobile.core.data.library.FakeLibraryEntryApi
-import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.mobile.core.data.library.LibraryScreenApiStub
+import com.novelrealm.mobile.core.data.library.NoLibrarySnapshots
+import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
+import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
+import com.novelrealm.mobile.core.data.library.display.LibraryLayout
+import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
+import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
+import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.data.library.libraryEntry
-import com.novelrealm.mobile.core.data.library.shelf
+import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.HttpException
+import retrofit2.Response
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-
-private val DUNE = followedNovel(id = 1, title = "Dune")
-private val SOLARIS = followedNovel(id = 2, title = "Solaris")
-private val FAVORITES = shelf(id = 10, name = "Favoris", novels = listOf(DUNE))
-private const val UNREACHABLE = "Impossible de joindre le serveur. Vérifie ta connexion."
 
 class LibraryViewModelTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    private var summary = emptyList<NovelProgressSummaryResponse>()
-    private var chapters = emptyList<ChapterResponse>()
-    private val failing = mutableSetOf<String>()
-    private val removedFromLibrary = mutableListOf<Long>()
-    private val batches = mutableListOf<BatchMarkChaptersReadRequest>()
-    private val shelfChanges = mutableListOf<String>()
-    private val createdNames = mutableListOf<String>()
-    private var libraryLoads = 0
-    private val categories = mutableListOf(FAVORITES)
-    private var nextCategoryId = 100L
-
-    private val libraryApi = FakeLibraryEntryApi().apply {
-        onList = {
-            failIfAsked("getLibrary")
-            libraryLoads += 1
-            listOf(libraryEntry(DUNE), libraryEntry(SOLARIS))
-        }
-
-        onRemove = { novelId ->
-            failIfAsked("remove")
-            removedFromLibrary += novelId
-        }
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+    private val api = LibraryScreenApiStub()
+    private val display = LibraryDisplayStore(InMemorySharedPreferences())
+    private val categories = FakeCategoryApi()
+    private val entries = FakeLibraryEntryApi()
+    private val progress = FakeChapterProgressApi()
+    private val browse = LibraryBrowseRepository(api, api, api, api::resume)
+    private val filing = ShelfFilingRepository(api, api, api, categories)
+    private val model by lazy {
+        LibraryViewModel(
+            browse, filing,
+            display,
+            NoLibrarySnapshots,
+            LibraryRepository(entries),
+            ProgressRepository(progress),
+        )
     }
 
-    private val progressApi = FakeChapterProgressApi().apply {
-        onSummary = { summary }
-        onSetReadBatch = { body ->
-            batches += body
+    private val selected = listOf(SelectedEntryRequest("member", 12))
+
+    @Test
+    fun selectAllSpansEveryPageAndSendsMarksInServerSizedBatches() = runTest {
+        val ids = (1L..105L).toList()
+        val rows = ids.map {
+            LibraryItemResponse("date", emptyList(), "member", followedNovel(it), 0, ReadingStatus.READING, 2)
+        }
+
+        api.pages = rows.chunked(30)
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(1))
+        model.onAction(LibraryAction.SelectScope(invert = false))
+        assertEquals(ids.toSet(), model.uiState.value.selection)
+
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(model.uiState.value.selection.toList())))
+        assertEquals(listOf(ids.take(100), ids.drop(100)), api.markBatches)
+        assertEquals(emptySet<Long>(), model.uiState.value.selection)
+    }
+
+    @Test
+    fun refreshLoadsTheAccountOrderAndCountsAlongWithThePage() = runTest {
+        model.onAction(LibraryAction.Refresh)
+        assertEquals(api.summary, model.uiState.value.summary)
+        assertEquals(2L, model.uiState.value.result?.statusCounts?.get("PAUSED"))
+        assertEquals(ShelfScopeType.UNCATEGORIZED, model.uiState.value.criteria.scope)
+    }
+
+    @Test
+    fun disappearingScopesReturnToTheFirstCategoryPreservingTheSearch() = runTest {
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.CATEGORY,
+            categoryId = 99L, query = "Dune")))
+        model.onAction(LibraryAction.Refresh)
+        assertEquals(ShelfScopeType.UNCATEGORIZED, model.uiState.value.criteria.scope)
+        assertEquals("Dune", api.query)
+
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.UNCATEGORIZED)))
+        api.summary = api.summary.copy(uncategorizedCount = 0)
+        model.onAction(LibraryAction.Refresh)
+        assertEquals(ShelfScopeType.CATEGORY, model.uiState.value.criteria.scope)
+    }
+
+    @Test
+    fun aFailedPageCanBeLoadedAgainAndADeletedLastPageReturnsToTheFirst() = runTest {
+        api.fail = true
+        model.onAction(LibraryAction.Browse(LibraryCriteria(page = 2)))
+        assertNotNull(model.uiState.value.error)
+        api.fail = false
+        model.onAction(LibraryAction.Refresh)
+        assertEquals(0, model.uiState.value.criteria.page)
+        assertNull(model.uiState.value.error)
+    }
+
+    @Test
+    fun reorderingAndCreatingUseTheAccountShelfVersion() = runTest {
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.MoveShelf(7, 3))
+        assertEquals(listOf(7L, 3L), api.move?.categoryIds)
+        assertEquals("order", api.move?.expectedShelfVersion)
+        model.onAction(LibraryAction.CreateShelf(" "))
+        assertNull(api.created)
+        model.onAction(LibraryAction.CreateShelf("Voyages"))
+        assertEquals("Voyages" to "order", api.created)
+    }
+
+    @Test
+    fun anAdditionPreferenceIsStoredForTheAccount() = runTest {
+        val value = ShelfPreferenceResponse(3, ShelfDestinationType.CATEGORY)
+        model.onAction(LibraryAction.ChooseDestination(value))
+        assertEquals(value, model.uiState.value.preference)
+    }
+
+    @Test
+    fun filingAndRemovalCarryTheMembershipVersionsAndOnlyChangedShelves() = runTest {
+        val item = LibraryItemResponse("date", listOf(3), "member", followedNovel(12), 0, ReadingStatus.READING, 3)
+        api.pages = listOf(listOf(item))
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(12L))
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.File(selected, listOf(7), listOf(3))))
+        assertEquals(selected, api.file?.propertyEntries)
+        assertEquals(listOf(7L), api.file?.presentCategoryIds)
+        assertEquals(listOf(3L), api.file?.absentCategoryIds)
+        model.onAction(LibraryAction.Select(12L))
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
+        assertEquals(selected, api.removed?.propertyEntries)
+    }
+
+    @Test
+    fun filingOffersUndoOnlyWhenTheNovelLeavesTheVisibleShelf() = runTest {
+        val item = LibraryItemResponse("date", listOf(3), "member", followedNovel(12), 0, ReadingStatus.READING, 3)
+        api.pages = listOf(listOf(item))
+        api.filedItems = listOf(item.copy(categoryIds = listOf(7), membershipVersion = "moved"))
+
+        val move = LibraryAction.ApplyBatch(LibrarySelectionAction.File(selected, listOf(7), listOf(3)))
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(12))
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7)))
+        model.onAction(LibraryAction.Select(12))
+        model.onAction(move)
+        assertNull(model.uiState.value.message)
+
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 3)))
+        model.onAction(LibraryAction.Select(12))
+        model.onAction(move)
+
+        val notice = model.uiState.value.notices.single()
+        assertEquals("Roman déplacé", notice.text)
+        model.onAction(LibraryAction.ResolveNotice(notice.id, true))
+        assertEquals(listOf(3L), api.file?.presentCategoryIds)
+        assertEquals(listOf(7L), api.file?.absentCategoryIds)
+    }
+
+    @Test
+    fun bothMarkCommandsApplyWithoutNoticesAndOnlyClearCurrentlyReadChapters() = runTest {
+        progress.onNovelProgress = { listOf(ChapterProgressResponse(1, true, "date", 85),
+            ChapterProgressResponse(2, false, "date", 40)) }
+        api.previewUnread = 2
+
+        var cleared = emptyList<Long>()
+        progress.onSetReadBatch = {
+            if (!it.read) cleared = it.chapterIds
+
             emptyList()
         }
+
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(listOf(12))))
+        assertEquals("preview", api.marked?.version)
+        assertEquals(listOf(12L), api.marked?.novelIds)
+        assertEquals(true, model.uiState.value.notices.isEmpty())
+
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(listOf(12), read = false)))
+        assertEquals(listOf(1L), cleared)
+        assertEquals(true, model.uiState.value.notices.isEmpty())
     }
 
-    private val categoryApi = FakeCategoryApi().apply {
-        onList = { categories.toList() }
-        onCreate = { body ->
-            createdNames += body.name
-            shelf(id = nextCategoryId++, name = body.name).also { categories += it }
+    @Test
+    fun undoingRemovalRestoresTheReadingStatusAndOnlyTheOriginalShelves() = runTest {
+        val original = LibraryItemResponse("date", listOf(3), "member", followedNovel(12), 1, ReadingStatus.PAUSED, 4)
+        api.pages = listOf(listOf(original))
+
+        var status: ReadingStatus? = null
+        var additions = 0
+        entries.onAdd = {
+            additions++
+            status = it.status
+            LibraryEntryResponse("later", original.novel, original.status)
         }
 
-        onRename = { id, body -> categories.first { it.id == id }.copy(name = body.name) }
-        onDelete = { id -> categories.removeAll { it.id == id } }
-        onAddNovel = { id, body ->
-            failIfAsked("addNovel")
-            shelfChanges += "add ${body.novelId}"
+        api.restored = original.copy(addedAt = "later", membershipVersion = "new", categoryIds = emptyList())
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(12L))
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
 
-            val novel = listOf(DUNE, SOLARIS).first { it.id == body.novelId }
-            categories.first { it.id == id }.let { it.copy(novels = it.novels + novel) }
+        assertEquals(selected, api.removed?.propertyEntries)
+
+        val notice = model.uiState.value.notices.single()
+        api.failRestoreLookup = true
+        model.onAction(LibraryAction.ResolveNotice(notice.id, true))
+
+        val retry = model.uiState.value.notices.single()
+        assertEquals(true, retry.retry)
+        api.failRestoreLookup = false
+        model.onAction(LibraryAction.ResolveNotice(retry.id, true))
+        assertEquals(1, additions)
+        assertEquals(ReadingStatus.PAUSED, status)
+        assertEquals(listOf(SelectedEntryRequest("new", 12L)), api.file?.propertyEntries)
+        assertEquals(listOf(3L), api.file?.presentCategoryIds)
+    }
+
+    @Test
+    fun anEmptyShelfIsDeletedImmediatelyAndUndoRestoresItsPlace() = runTest {
+        api.summary = api.summary.copy(categories = api.shelves.reversed())
+        categories.onDelete = { id, onlyIfEmpty ->
+            assertEquals(true, onlyIfEmpty)
+            api.summary = api.summary.copy(categories = api.summary.categories.filterNot { it.id == id })
         }
 
-        onRemoveNovel = { _, novelId -> shelfChanges += "remove $novelId" }
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.DeleteShelf(7))
+
+        val notice = model.uiState.value.notices.single()
+
+        assertEquals(listOf("Alpha"), api.summary.categories.map { it.name })
+        api.failReorder = true
+        model.onAction(LibraryAction.ResolveNotice(notice.id, true))
+        assertEquals(listOf("Alpha", "Beta"), api.summary.categories.map { it.name })
+
+        val retry = model.uiState.value.notices.single()
+        api.failReorder = false
+        model.onAction(LibraryAction.ResolveNotice(retry.id, true))
+        assertEquals(listOf("Beta", "Alpha"), api.summary.categories.map { it.name })
     }
 
-    private val chapterApi = FakeChapterApi().apply { onFindAllByNovel = { chapters } }
-
-    private val savedState = SavedStateHandle()
-    private val viewModel = newViewModel()
-
     @Test
-    fun refreshShowsTheLibraryWithItsUnreadCountsAndProgress() = runTest {
-        summary = listOf(
-            NovelProgressSummaryResponse(novelId = DUNE.id, totalChapters = 10, readChapters = 4),
-            NovelProgressSummaryResponse(novelId = SOLARIS.id, totalChapters = 0, readChapters = 0),
-        )
+    fun anOccupiedShelfRequiresAnExplicitDeletion() = runTest {
+        var removed: Long? = null
+        categories.onDelete = { id, onlyIfEmpty ->
+            if (onlyIfEmpty == true) {
+                throw HttpException(Response.error<Unit>(HTTP_CONFLICT, "".toResponseBody()))
+            }
 
-        viewModel.uiState.test {
-            assertTrue(awaitItem().isLoading)
-            viewModel.onAction(LibraryAction.Refresh)
-
-            val loaded = awaitItem()
-            assertFalse(loaded.isLoading)
-            assertEquals(listOf(DUNE, SOLARIS), loaded.entries.map { it.novel })
-            assertEquals(mapOf(DUNE.id to 6L, SOLARIS.id to 0L), loaded.unreadByNovel)
-            assertEquals(mapOf(DUNE.id to 0.4f), loaded.readFractionByNovel)
-            assertEquals(listOf(FAVORITES), loaded.categories)
+            removed = id
         }
+
+        val occupied = api.summary
+        api.summary = occupied.copy(categories = occupied.categories.map { it.copy(count = 0) })
+        model.onAction(LibraryAction.Refresh)
+        api.summary = occupied
+        model.onAction(LibraryAction.DeleteShelf(3))
+
+        assertNull(removed)
+        assertEquals(occupied, model.uiState.value.summary)
+        assertNotNull(model.uiState.value.shelfError)
+        model.onAction(LibraryAction.DeleteShelf(3, confirmedOccupied = true))
+        assertEquals(3L, removed)
     }
 
     @Test
-    fun anUnreachableServerShowsWhyInPlaceOfTheLibrary() = runTest {
-        failing += "getLibrary"
+    fun aRefusedRemovalKeepsTheNovelSelectedForRetry() = runTest {
+        val novel = followedNovel(12)
+        val item = LibraryItemResponse("date", listOf(3), "member", novel, 0, ReadingStatus.READING, 3)
+        api.pages = listOf(listOf(item))
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(novel.id))
+        api.refuseRemoval = true
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
 
-        viewModel.onAction(LibraryAction.Refresh)
-
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals(UNREACHABLE, viewModel.uiState.value.error)
+        val state = model.uiState.value
+        assertEquals(listOf(item), state.selectedItems)
+        assertEquals(listOf(item), state.items)
+        assertNotNull(state.message)
+        assertNull(api.removed)
     }
 
     @Test
-    fun removingANovelTakesItOffItsShelvesAtOnce() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
+    fun aStaleSelectionCannotRemoveANovelWithoutItsUndoSnapshot() = runTest {
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
 
-        viewModel.onAction(LibraryAction.RemoveFromLibrary(DUNE.id))
-
-        assertEquals(listOf(SOLARIS), viewModel.uiState.value.entries.map { it.novel })
-        assertEquals(emptyList<NovelResponse>(), viewModel.uiState.value.categories.single().novels)
-        assertEquals(listOf(DUNE.id), removedFromLibrary)
+        assertNull(api.removed)
+        assertEquals("La sélection a changé. Réessayez.", model.uiState.value.message)
     }
 
     @Test
-    fun aRefusedRemovalReloadsTheLibrary() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
-        failing += "remove"
+    fun aSelectionWithNoUnreadChaptersNeedsNoConfirmationOrWrite() = runTest {
+        api.previewUnread = 0
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Mark(listOf(12))))
 
-        viewModel.onAction(LibraryAction.RemoveFromLibrary(DUNE.id))
-
-        assertEquals(2, libraryLoads)
-        assertEquals(listOf(DUNE, SOLARIS), viewModel.uiState.value.entries.map { it.novel })
+        val state = model.uiState.value
+        assertNull(state.message)
+        assertEquals(true, state.notices.isEmpty())
+        assertNull(api.marked)
     }
 
     @Test
-    fun markAllReadMarksEveryChapterOfTheNovelThenReloads() = runTest {
-        chapters = listOf(chapterResponse(11, DUNE.id, 1), chapterResponse(12, DUNE.id, 2))
-
-        viewModel.onAction(LibraryAction.MarkAllRead(DUNE.id))
-
-        assertEquals(listOf(BatchMarkChaptersReadRequest(listOf(11L, 12L), read = true)), batches)
-        assertEquals(1, libraryLoads)
+    fun aSuccessfulBatchClearsTheSelectionAndSaysWhatChanged() = runTest {
+        val item = LibraryItemResponse("date", listOf(3), "member", followedNovel(12), 0, ReadingStatus.READING, 3)
+        api.pages = listOf(listOf(item))
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(12L))
+        model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
+        assertEquals(emptySet<Long>(), model.uiState.value.selection)
+        assertEquals("Roman retiré", model.uiState.value.message)
+        model.onAction(LibraryAction.DismissMessage)
+        assertNull(model.uiState.value.message)
     }
 
     @Test
-    fun markAllReadOnANovelWithoutChaptersSendsNothing() = runTest {
-        viewModel.onAction(LibraryAction.MarkAllRead(DUNE.id))
-
-        assertTrue(batches.isEmpty())
-        assertEquals(0, libraryLoads)
+    fun anotherTabDropsTheSelectionAndAMovedShelfTakesItsNewPlace() = runTest {
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Select(12L))
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 3)))
+        assertEquals(emptySet<Long>(), model.uiState.value.selection)
+        model.onAction(LibraryAction.MoveShelf(7, 3))
+        assertEquals(listOf(7L, 3L), model.uiState.value.summary?.categories?.map { it.id })
     }
 
     @Test
-    fun toggleShelfFilesTheNovelThenTakesItOff() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
-
-        viewModel.onAction(LibraryAction.ToggleShelf(SOLARIS.id, FAVORITES.id))
-        assertEquals(listOf(DUNE, SOLARIS), viewModel.uiState.value.categories.single().novels)
-
-        viewModel.onAction(LibraryAction.ToggleShelf(SOLARIS.id, FAVORITES.id))
-        assertEquals(listOf(DUNE), viewModel.uiState.value.categories.single().novels)
-        assertEquals(listOf("add ${SOLARIS.id}", "remove ${SOLARIS.id}"), shelfChanges)
+    fun theDisplayIsKeptOnTheDevice() = runTest {
+        val list = LibraryDisplay(layout = LibraryLayout.LIST, unreadBadge = false)
+        model.onAction(LibraryAction.ChangeDisplay(list))
+        assertEquals(list, model.uiState.value.display)
+        assertEquals(list, display.read())
     }
 
     @Test
-    fun aRefusedFilingReloadsTheShelvesOfTheServer() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
-        failing += "addNovel"
+    fun aPaginationRetryAndRefreshRetainTheSecondPageAndItsSelection() = runTest {
+        val first = LibraryItemResponse("date", emptyList(), "one", followedNovel(1), 0, ReadingStatus.READING, 3)
+        val second = first.copy(novel = followedNovel(2))
+        api.pages = listOf(listOf(first), listOf(second))
+        model.onAction(LibraryAction.Refresh)
+        api.failPage = 1
+        model.onAction(LibraryAction.LoadMore)
 
-        viewModel.onAction(LibraryAction.ToggleShelf(SOLARIS.id, FAVORITES.id))
+        assertEquals(listOf(first), model.uiState.value.items)
+        assertNotNull(model.uiState.value.pageError)
+        api.failPage = null
+        model.onAction(LibraryAction.LoadMore)
+        model.onAction(LibraryAction.Select(2L))
+        model.onAction(LibraryAction.Refresh)
 
-        assertEquals(2, libraryLoads)
-        assertEquals(listOf(DUNE), viewModel.uiState.value.categories.single().novels)
+        assertEquals(listOf(first, second), model.uiState.value.items)
+        assertEquals(setOf(2L), model.uiState.value.selection)
+        assertEquals(1, model.uiState.value.criteria.page)
     }
 
     @Test
-    fun aShelfCreatedForANovelShowsWithTheNovelOnIt() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
+    fun anOfflineRefreshKeepsTheLastSuccessfulShelf() = runTest {
+        model.onAction(LibraryAction.Refresh)
 
-        viewModel.onAction(LibraryAction.CreateShelfFor(SOLARIS.id, "  À relire "))
+        val retained = model.uiState.value.result
+        api.fail = true
+        model.onAction(LibraryAction.Refresh)
 
-        val created = viewModel.uiState.value.categories.last()
-        assertEquals("À relire", created.name)
-        assertEquals(listOf(SOLARIS.id), created.novels.map { it.id })
+        assertEquals(true, model.uiState.value.offline)
+        assertEquals(retained, model.uiState.value.result)
+        assertEquals(false, model.uiState.value.refreshing)
     }
 
     @Test
-    fun aShelfWhoseFilingFailedStillShowsEmpty() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
-        failing += "addNovel"
+    fun choosingNovelsForAnEmptyShelfReturnsToThatShelfOnCancel() = runTest {
+        model.onAction(LibraryAction.Refresh)
+        model.onAction(LibraryAction.Browse(LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7L)))
+        model.onAction(LibraryAction.ChooseNovels(7L))
 
-        viewModel.onAction(LibraryAction.CreateShelfFor(SOLARIS.id, "À relire"))
+        assertEquals(7L, model.uiState.value.filingShelfId)
+        assertEquals(ShelfScopeType.ALL, api.scope)
+        assertEquals(true, model.uiState.value.selecting)
 
-        val created = viewModel.uiState.value.categories.last()
-        assertEquals("À relire", created.name)
-        assertTrue(created.novels.isEmpty())
-    }
-
-    @Test
-    fun aBlankNameCreatesNoShelf() = runTest {
-        viewModel.onAction(LibraryAction.CreateShelf("   "))
-
-        assertTrue(createdNames.isEmpty())
-    }
-
-    @Test
-    fun renameThenDeleteChangeTheShelfInPlace() = runTest {
-        viewModel.onAction(LibraryAction.Refresh)
-
-        viewModel.onAction(LibraryAction.RenameShelf(FAVORITES.id, "Préférés"))
-        assertEquals("Préférés", viewModel.uiState.value.categories.single().name)
-
-        viewModel.onAction(LibraryAction.DeleteShelf(FAVORITES.id))
-        assertTrue(viewModel.uiState.value.categories.isEmpty())
-    }
-
-    @Test
-    fun theStatusFilterOutlivesTheViewModel() = runTest {
-        viewModel.onAction(LibraryAction.FilterByStatus(ReadingStatus.COMPLETED.id))
-
-        assertEquals(ReadingStatus.COMPLETED.id, viewModel.uiState.value.statusFilter)
-        assertEquals(ReadingStatus.COMPLETED.id, newViewModel().uiState.value.statusFilter)
-    }
-
-    private fun newViewModel() = LibraryViewModel(
-        savedState,
-        LibraryRepository(libraryApi),
-        ProgressRepository(progressApi),
-        CategoryRepository(categoryApi),
-        ChapterRepository(chapterApi),
-    )
-
-    private fun failIfAsked(operation: String) {
-        if (operation in failing) throw IOException("offline")
+        model.onAction(LibraryAction.EndSelection)
+        assertEquals(7L, model.uiState.value.criteria.categoryId)
+        assertEquals(ShelfScopeType.CATEGORY, api.scope)
+        assertEquals(false, model.uiState.value.selecting)
     }
 }

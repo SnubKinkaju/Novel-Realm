@@ -5,6 +5,7 @@ import com.novelrealm.client.model.ChangePasswordRequest
 import com.novelrealm.client.model.UpdateProfileRequest
 import com.novelrealm.client.model.UserResponse
 import okhttp3.MultipartBody
+import java.io.IOException
 
 /**
  * A [ProfileApi] that answers each call through its `on...` handler, which a test replaces to answer, record, fail or
@@ -13,7 +14,7 @@ import okhttp3.MultipartBody
  */
 class FakeProfileApi : ProfileApi {
 
-    var onMe: suspend () -> UserResponse = { throw UnsupportedOperationException() }
+    var onMe: suspend () -> UserResponse = { throw IOException("no profile set up") }
     var onUpdateMe: suspend (UpdateProfileRequest) -> UserResponse = { throw UnsupportedOperationException() }
     var onUploadImage: suspend (ImageKind, MultipartBody.Part) -> UserResponse =
         { _, _ -> throw UnsupportedOperationException() }

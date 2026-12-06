@@ -1,0 +1,248 @@
+package com.novelrealm.mobile.feature.messages.sendto
+
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import com.novelrealm.client.api.DirectConversationApi
+import com.novelrealm.client.api.DirectMessageApi
+import com.novelrealm.client.api.MemberFollowApi
+import com.novelrealm.client.api.MemberProfileApi
+import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.MessageReportApi
+import com.novelrealm.client.api.MessagingCandidateApi
+import com.novelrealm.client.api.ProfileApi
+import com.novelrealm.client.api.SocialFeedApi
+import com.novelrealm.client.model.ConversationStatus
+import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.MessagePostResponse
+import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
+import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
+import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
+import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.feature.messages.draft.MessageDraft
+import com.novelrealm.mobile.feature.messages.draft.PendingMessage
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.util.UUID
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import okhttp3.Dispatcher
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import retrofit2.Retrofit
+
+private val wireJson = Json {
+    ignoreUnknownKeys = true
+    serializersModule = SerializersModule { contextual(UUID::class, MessageUuidSerializer) }
+}
+
+class SendToViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val book = MessageShareResponse(null, null, null, null, 5, "Le Nom du vent", null, null, false, false)
+    private val margaux = Recipient(2, "Margaux", null, conversationId = 8, reach = MessagingReach.OPEN)
+    private val kenji = Recipient(3, "Kenji", null, reach = MessagingReach.OPEN)
+    private val server = MessagingServer()
+    private val viewModel = viewModel()
+
+    @Test
+    fun theItemGoesToOnePersonInTheirConversationAndTheSheetGivesWayToTheReceipt() = runTest {
+        viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
+        viewModel.onAction(SendToAction.Toggle(kenji))
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("open 3", "send 103 NOVEL"), server.writes)
+        assertEquals("Envoyé", state.receipt?.message)
+        assertEquals(103L, state.receipt?.conversationId)
+    }
+
+    @Test
+    fun theNoteFollowsTheItemForEachPersonAndTheReceiptCountsThem() = runTest {
+        viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
+        viewModel.onAction(SendToAction.Toggle(margaux))
+        viewModel.onAction(SendToAction.Toggle(kenji))
+        viewModel.onAction(SendToAction.Note("Lisez-le"))
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        val state = viewModel.uiState.value
+        assertEquals(setOf("send 8 NOVEL", "send 8 TEXT", "open 3", "send 103 NOVEL", "send 103 TEXT"),
+            server.writes.toSet())
+        assertEquals("Envoyé à 2 personnes", state.receipt?.message)
+        assertNull(state.receipt?.conversationId)
+    }
+
+    @Test
+    fun aFailureKeepsTheSheetOpenAndARetrySendsOnlyWhatDidNotGoUnderTheSameKey() = runTest {
+        server.failing += 103L
+        viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
+        viewModel.onAction(SendToAction.Toggle(margaux))
+        viewModel.onAction(SendToAction.Toggle(kenji))
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        val failed = viewModel.uiState.value
+        assertNull(failed.receipt)
+        assertEquals(listOf(kenji.id), failed.failed.map { it.id })
+        assertTrue(failed.sent(margaux))
+        assertEquals("Réessayer", failed.buttonLabel())
+
+        val refusedKey = server.keys.last()
+        server.failing.clear()
+        server.writes.clear()
+        server.keys.clear()
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        assertEquals(listOf("send 103 NOVEL"), server.writes)
+        assertEquals(listOf(refusedKey), server.keys)
+        assertEquals("Envoyé à 2 personnes", viewModel.uiState.value.receipt?.message)
+    }
+
+    @Test
+    fun aPostGoesAsAPostMessageThatNamesIt() = runTest {
+        val post = MessagePostResponse(postId = 42, available = true, author = null, excerpt = "Relu deux fois",
+            thumbnailUrl = null, bookTitle = "Le Nom du vent", spoilerHidden = false, spoiler = false)
+        viewModel.onAction(SendToAction.Open(SendItem.Post(post)))
+        viewModel.onAction(SendToAction.Toggle(kenji))
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        assertEquals(listOf("open 3", "send 103 POST 42"), server.writes)
+        assertEquals("Envoyé", viewModel.uiState.value.receipt?.message)
+    }
+
+    @Test
+    fun aRequestTakesTheItemWithoutTheNoteAndTheSheetSaysSo() = runTest {
+        val stranger = kenji.copy(reach = MessagingReach.REQUEST)
+        viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
+        viewModel.onAction(SendToAction.Toggle(stranger))
+        viewModel.onAction(SendToAction.Note("Lisez-le"))
+
+        assertEquals("Votre message arrivera dans ses demandes", viewModel.uiState.value.reachLine())
+        assertEquals("Une demande tient en un message : votre texte n'y sera pas joint.",
+            viewModel.uiState.value.noteLine())
+
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        assertEquals(listOf("open 3", "send 103 NOVEL"), server.writes)
+    }
+
+    /** Retrofit hands a refused call back on another thread: the test waits for the last delivery in real time. */
+    private suspend fun settled(realTime: CoroutineDispatcher = Dispatchers.Default) = withContext(realTime) {
+        withTimeout(TIMEOUT) { viewModel.uiState.first { !it.sending } }
+    }
+
+    private fun viewModel(): SendToViewModel {
+        val inline = object : AbstractExecutorService() {
+            override fun execute(command: Runnable) = command.run()
+
+            override fun shutdown() = Unit
+
+            override fun shutdownNow(): List<Runnable> = emptyList()
+
+            override fun isShutdown() = false
+
+            override fun isTerminated() = false
+
+            override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+        }
+
+        val retrofit = Retrofit.Builder().baseUrl("http://localhost/")
+            .client(OkHttpClient.Builder().dispatcher(Dispatcher(inline)).addInterceptor(server).build())
+            .addConverterFactory(wireJson.asConverterFactory("application/json".toMediaType()))
+            .build()
+        val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+        val directory = MessageDirectoryRepository(retrofit.create(MessagingCandidateApi::class.java),
+            retrofit.create(MemberFollowApi::class.java), retrofit.create(MemberSafetyApi::class.java),
+            retrofit.create(ProfileApi::class.java), session, MemberRepository(
+                retrofit.create(MemberProfileApi::class.java), retrofit.create(SocialFeedApi::class.java)))
+
+        return SendToViewModel(directory, ConversationRepository(retrofit.create(DirectConversationApi::class.java)),
+            MessageRepository(retrofit.create(DirectMessageApi::class.java),
+                retrofit.create(MessageReportApi::class.java)))
+    }
+
+    /**
+     * Answers the lists with empty pages, opens conversation 100 + the member's id, and records each write as
+     * « open 3 » or « send 103 NOVEL »; a send to a conversation of [failing] answers 500.
+     */
+    private class MessagingServer : Interceptor {
+        val writes = mutableListOf<String>()
+        val keys = mutableListOf<String>()
+        val failing = mutableSetOf<Long>()
+
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val request = chain.request()
+            val body = Buffer().also { request.body?.writeTo(it) }.readUtf8()
+            val path = request.url.encodedPath
+            val (code, answer) = when {
+                request.method == "GET" && path.endsWith("/conversations") -> OK to """{"items":[],"nextCursor":null}"""
+                request.method == "GET" && path.endsWith("/candidates") -> OK to """{"items":[],"nextCursor":null}"""
+                request.method == "POST" && path.endsWith("/conversations") -> OK to open(body)
+                request.method == "POST" && path.endsWith("/messages") -> send(path, body)
+                else -> NOT_FOUND to "{}"
+            }
+
+            return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("stub")
+                .body(answer.toResponseBody("application/json".toMediaType())).build()
+        }
+
+        private fun open(body: String): String {
+            val member = Regex(""""memberId":(\d+)""").find(body)!!.groupValues[1].toLong()
+            writes += "open $member"
+
+            return wireJson.encodeToString(DirectConversationResponse(false, 100 + member, null,
+                DirectMemberResponse(null, member, "Membre"), false, false, ConversationStatus.ACTIVE, 0))
+        }
+
+        private fun send(path: String, body: String): Pair<Int, String> {
+            val chat = path.split('/').dropLast(1).last().toLong()
+            val kind = Regex(""""kind":"(\w+)"""").find(body)!!.groupValues[1]
+            keys += Regex(""""clientId":"([^"]+)"""").find(body)!!.groupValues[1]
+
+            if (chat in failing) return SERVER_ERROR to """{"message":"Indisponible"}"""
+
+            val target = Regex(""""objectId":(\d+)""").find(body)?.groupValues?.get(1)?.takeIf { kind == "POST" }
+            writes += listOfNotNull("send $chat $kind", target).joinToString(" ")
+
+            val sent = PendingMessage.from(MessageDraft(text = "ok")).bubble(chat, 1).copy(id = keys.size.toLong())
+
+            return OK to wireJson.encodeToString(sent)
+        }
+    }
+
+    private companion object {
+        const val OK = 200
+        const val NOT_FOUND = 404
+        const val SERVER_ERROR = 500
+        const val TIMEOUT = 5_000L
+    }
+}

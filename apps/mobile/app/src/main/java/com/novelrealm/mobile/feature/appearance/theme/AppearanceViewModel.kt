@@ -27,7 +27,10 @@ class AppearanceViewModel(private val preferencesStore: PreferencesStore) : View
     fun onAction(action: AppearanceAction) {
         when (action) {
             is AppearanceAction.SelectThemeMode -> preferencesStore.setThemeMode(action.mode)
+            is AppearanceAction.SelectDateFormat -> preferencesStore.dateFormat = action.format
             is AppearanceAction.SelectAccent -> preferencesStore.setAccent(action.accent)
+            is AppearanceAction.SelectAppTheme -> preferencesStore.setTheme(action.theme)
+            is AppearanceAction.SetPureBlack -> preferencesStore.setTheme(pureBlack = action.enabled)
             // The screen handles it.
             AppearanceAction.Back -> Unit
         }

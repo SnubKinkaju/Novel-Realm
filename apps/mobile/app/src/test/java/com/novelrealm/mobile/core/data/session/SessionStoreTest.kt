@@ -95,6 +95,31 @@ class SessionStoreTest {
         assertNull(session.userId())
     }
 
+    @Test
+    fun aSessionWhoseTokenWasLostEndsAsExpiredOnceRestored() {
+        val identity = InMemorySharedPreferences()
+        TokenStore(openSecure = { InMemorySharedPreferences() }, openIdentity = { identity }).saveSession(TOKEN, PSEUDO)
+
+        val tokens = TokenStore(openSecure = { InMemorySharedPreferences() }, openIdentity = { identity })
+        val session = SessionStore(tokens)
+        assertTrue(session.isAuthenticated.value)
+
+        session.restore()
+
+        assertFalse(session.isAuthenticated.value)
+        assertTrue(session.sessionExpired.value)
+    }
+
+    @Test
+    fun restoringASessionWithItsTokenKeepsIt() {
+        val session = signedInSession()
+
+        session.restore()
+
+        assertTrue(session.isAuthenticated.value)
+        assertEquals(0, endedSessions)
+    }
+
     private fun newSession() = SessionStore(tokenStore, onSessionEnded = { endedSessions++ })
 
     private fun signedInSession() = newSession().apply { onAuthenticated(TOKEN, PSEUDO) }

@@ -1,174 +1,127 @@
 package com.novelrealm.mobile.feature.profile.edit
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.ImageKind
-import com.novelrealm.mobile.core.ui.profilecard.AvatarFrame
-import com.novelrealm.mobile.core.ui.profilecard.AvatarPicture
-import com.novelrealm.mobile.core.ui.profilecard.BannerPicture
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrIconKind
+import com.novelrealm.mobile.core.designsystem.menu.NrMenu
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.imagecrop.CROPPED_IMAGE_TYPE
+import com.novelrealm.mobile.core.ui.imagecrop.CropTarget
+import com.novelrealm.mobile.core.ui.imagecrop.ImageCropRequest
+import com.novelrealm.mobile.core.ui.imagecrop.ImageCropper
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHeader
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHero
+import com.novelrealm.mobile.core.ui.profilecard.ProfileHeroStyle
+import com.novelrealm.mobile.core.ui.profilecard.profileBannerHeight
 
-private const val VEIL_ALPHA = 0.28f
-private const val HINT_ALPHA = 0.9f
-private const val ACTION_ALPHA = 0.45f
+private const val AVATAR_OUTPUT_SIDE = 400
+private const val BANNER_OUTPUT_WIDTH = 1500
 
-private val BANNER_HEIGHT = 170.dp
-private val AVATAR_SIZE = 104.dp
-private val AVATAR_OVERLAP = (-48).dp
-private val REMOVE_PHOTO_OFFSET = (-44).dp
-private val NO_REMOVE_BUTTON_GAP = 12.dp
+private val LOCAL_SCHEMES = listOf("content://", "file://")
 
+/** What the owner can do with a picture of the header: pick a new one, crop the one shown again, or remove it. */
+internal data class ImageChoices(val pick: (ImageKind) -> Unit, val crop: (ImageKind) -> Unit,
+    val remove: (ImageKind) -> Unit)
+
+/** A picture in the cropper: its [kind], and [source], a local address or the path the server stores. */
+internal data class ImageCropping(val kind: ImageKind, val source: String)
+
+internal val imageCroppingSaver = Saver<ImageCropping?, List<String>>(
+    save = { cropping -> cropping?.let { listOf(it.kind.name, it.source) } },
+    restore = { (kind, source) -> ImageCropping(ImageKind.valueOf(kind), source) },
+)
+
+/** The header as members will see it, updated as the owner picks pictures and types a pseudo, before the save. */
 @Composable
-internal fun ProfileImageHeader(
-    user: UserResponse,
-    uploading: ImageKind?,
-    onPick: (ImageKind) -> Unit,
-    onRemove: (ImageKind) -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        BannerEditor(
-            bannerUrl = user.bannerUrl,
-            isUploading = uploading == ImageKind.BANNER,
-            onPick = { onPick(ImageKind.BANNER) },
-            onRemove = { onRemove(ImageKind.BANNER) },
-        )
+internal fun ProfileImageHeader(user: UserResponse, state: EditProfileUiState, accent: String?, choices: ImageChoices) {
+    val style = ProfileHeroStyle(accent, bannerBadge = {
+        ImageButton(ImageKind.BANNER, state, choices)
+    }, avatarBadge = {
+        ImageButton(ImageKind.AVATAR, state, choices)
+    })
 
-        AvatarEditor(
-            user = user,
-            isUploading = uploading == ImageKind.AVATAR,
-            onPick = { onPick(ImageKind.AVATAR) },
-        )
-
-        if (user.avatarUrl != null) {
-            TextButton(onClick = { onRemove(ImageKind.AVATAR) }, modifier = Modifier.offset(y = REMOVE_PHOTO_OFFSET)) {
-                Text("Retirer la photo", color = MaterialTheme.colorScheme.error)
-            }
-        } else {
-            Spacer(Modifier.height(NO_REMOVE_BUTTON_GAP))
-        }
+    val pseudo = state.draft.pseudo.trim().ifBlank { user.pseudo }
+    val pictures = ProfileHeader(pseudo, state.shownImage(ImageKind.BANNER), state.shownImage(ImageKind.AVATAR))
+    ProfileHero(pictures, style) {
+        Text(pseudo, Modifier.padding(horizontal = NrSpace.lg), style = MaterialTheme.typography.headlineMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
+/** Without a picture the camera opens the photo picker at once; with one, it offers to change, crop or remove it. */
 @Composable
-private fun BannerEditor(bannerUrl: String?, isUploading: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(BANNER_HEIGHT)
-            .clickable(onClick = onPick),
-    ) {
-        BannerPicture(bannerUrl = bannerUrl, contentDescription = "Bannière", modifier = Modifier.fillMaxSize())
-        // A dark veil keeps the buttons readable on any image.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = VEIL_ALPHA)),
-        )
+private fun ImageButton(kind: ImageKind, state: EditProfileUiState, choices: ImageChoices) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = state.shownImage(kind) != null
+    val status = if (state.isSaving) NrButtonStatus.Disabled else NrButtonStatus.Ready
+    val actions = listOf(
+        NrMenuItemSpec(kind.changeLabel, { choices.pick(kind) }, Icons.Outlined.PhotoLibrary),
+        NrMenuItemSpec("Recadrer", { choices.crop(kind) }, Icons.Outlined.Crop),
+        NrMenuItemSpec(kind.removeLabel, { choices.remove(kind) }, Icons.Outlined.Delete),
+    )
 
-        if (isUploading) {
-            CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-            ) {
-                CircleAction(Icons.Filled.PhotoCamera, "Changer la bannière", onPick)
-
-                if (bannerUrl != null) {
-                    CircleAction(Icons.Filled.Delete, "Retirer la bannière", onRemove)
-                }
-            }
-        }
-
-        Text(
-            text = "Touche la bannière pour la changer",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = HINT_ALPHA),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 20.dp, bottom = 12.dp),
-        )
+    NrMenu(NrMenuSpec(expanded, actions), { expanded = false }) {
+        NrIconButton(NrIconButtonSpec(kind.changeLabel, Icons.Outlined.PhotoCamera, NrIconKind.Tonal, status), {
+            if (shown) expanded = true else choices.pick(kind)
+        })
     }
 }
 
-@Composable
-private fun AvatarEditor(user: UserResponse, isUploading: Boolean, onPick: () -> Unit) {
-    Box(modifier = Modifier.offset(y = AVATAR_OVERLAP)) {
-        AvatarFrame(size = AVATAR_SIZE) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = onPick),
-            ) {
-                if (isUploading) {
-                    CircularProgressIndicator(strokeWidth = 2.dp)
-                } else {
-                    AvatarPicture(avatarUrl = user.avatarUrl, pseudo = user.pseudo)
-                }
-            }
-        }
+private val ImageKind.changeLabel: String
+    get() = when (this) {
+        ImageKind.AVATAR -> "Changer la photo"
+        ImageKind.BANNER -> "Changer la bannière"
+    }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .border(3.dp, MaterialTheme.colorScheme.background, CircleShape)
-                .clickable(onClick = onPick),
-        ) {
-            Icon(
-                Icons.Filled.PhotoCamera,
-                contentDescription = "Changer la photo",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(17.dp),
-            )
-        }
+private val ImageKind.removeLabel: String
+    get() = when (this) {
+        ImageKind.AVATAR -> "Retirer la photo"
+        ImageKind.BANNER -> "Retirer la bannière"
+    }
+
+/** The avatar is cut to a circle, the banner to the shape the header gives it on this screen. */
+@Composable
+private fun cropTarget(kind: ImageKind): CropTarget = when (kind) {
+    ImageKind.AVATAR -> CropTarget(1f, circle = true, outputWidth = AVATAR_OUTPUT_SIDE)
+    ImageKind.BANNER -> {
+        val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        CropTarget(width / profileBannerHeight(0.dp), circle = false, outputWidth = BANNER_OUTPUT_WIDTH)
     }
 }
 
+/** The cropped picture waits for the save as a picked one did, with the [ImageCropping.source] to crop it again. */
 @Composable
-private fun CircleAction(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = ACTION_ALPHA))
-            .clickable(onClick = onClick),
-    ) {
-        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(20.dp))
-    }
+internal fun ProfileImageCropper(cropping: ImageCropping, onPick: (PickedImage) -> Unit, onClose: () -> Unit) {
+    val source = if (LOCAL_SCHEMES.any(cropping.source::startsWith)) cropping.source
+        else resolveImageUrl(cropping.source) ?: cropping.source
+    val request = ImageCropRequest(source, cropTarget(cropping.kind))
+
+    ImageCropper(request, { cropped ->
+        onPick(PickedImage(cropped.bytes, CROPPED_IMAGE_TYPE, cropped.preview, cropping.source))
+    }, onClose)
 }

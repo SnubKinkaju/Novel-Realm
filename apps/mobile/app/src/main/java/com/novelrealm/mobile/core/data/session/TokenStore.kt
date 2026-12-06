@@ -7,43 +7,104 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 private const val FILE_NAME = "novelrealm_secure_prefs"
+private const val IDENTITY_FILE_NAME = "novelrealm_session"
 private const val KEY_TOKEN = "jwt_token"
+private const val KEY_SIGNED_IN = "signed_in"
 private const val KEY_PSEUDO = "user_pseudo"
 private const val KEY_USER_ID = "user_id"
 private const val NO_USER_ID = -1L
 
 /**
- * The session token, the pseudo and the id of the signed-in user, in preferences encrypted by a key of the Android
- * Keystore, so that the token is never readable on the disk.
+ * The session token, in preferences encrypted by a key of the Android Keystore so that it is never readable on the
+ * disk, and who is signed in, in plain preferences.
+ *
+ * Opening the encrypted file costs some thirty Keystore calls, which the main thread waited for at every launch: the
+ * root of the app only needs to know whether someone is signed in, so that part never touches the Keystore, and the
+ * token opens on the first network thread that asks for it, or wherever [SessionStore.restore] runs.
  */
-class TokenStore internal constructor(openStorage: () -> SharedPreferences) {
+class TokenStore internal constructor(
+    openIdentity: (() -> SharedPreferences)? = null,
+    openSecure: () -> SharedPreferences,
+) {
 
-    constructor(context: Context) : this({ openEncryptedStorage(context) })
+    constructor(context: Context) : this(
+        openIdentity = { context.getSharedPreferences(IDENTITY_FILE_NAME, Context.MODE_PRIVATE) },
+        openSecure = { openEncryptedStorage(context) },
+    )
 
-    private val storage: SharedPreferences by lazy(openStorage)
+    private val secure: SharedPreferences by lazy(openSecure)
+    private val identity: SharedPreferences by lazy { (openIdentity ?: openSecure)().also(::adoptLegacyIdentity) }
+    private val tokenLock = Any()
+    private var token: String? = null
+    private var tokenRead = false
 
     fun saveSession(token: String, pseudo: String?) {
-        storage.edit {
-            putString(KEY_TOKEN, token)
+        writeToken(token)
+        identity.edit {
+            putBoolean(KEY_SIGNED_IN, true)
             putString(KEY_PSEUDO, pseudo)
         }
     }
 
-    fun getToken(): String? = storage.getString(KEY_TOKEN, null)
+    fun adoptToken(token: String) = writeToken(token)
 
-    fun getPseudo(): String? = storage.getString(KEY_PSEUDO, null)
+    /** Waits for the encrypted file the first time: call it off the main thread. */
+    fun getToken(): String? = synchronized(tokenLock) {
+        if (!tokenRead) {
+            token = secure.getString(KEY_TOKEN, null)
+            tokenRead = true
+        }
+
+        token
+    }
+
+    /** Opens the encrypted file the first time, as [getToken] does. */
+    fun hasToken(): Boolean = !getToken().isNullOrBlank()
+
+    fun isSignedIn(): Boolean = identity.getBoolean(KEY_SIGNED_IN, false)
+
+    fun getPseudo(): String? = identity.getString(KEY_PSEUDO, null)
 
     fun saveUserId(userId: Long) {
-        storage.edit { putLong(KEY_USER_ID, userId) }
+        identity.edit { putLong(KEY_USER_ID, userId) }
     }
 
     /** Null for a session opened by a version of the app that did not keep the id yet. */
-    fun getUserId(): Long? = storage.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
-
-    fun hasToken(): Boolean = !getToken().isNullOrBlank()
+    fun getUserId(): Long? = identity.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
 
     fun clear() {
-        storage.edit { clear() }
+        synchronized(tokenLock) {
+            secure.edit { clear() }
+            token = null
+            tokenRead = true
+        }
+
+        // Kept false rather than removed, which would read the encrypted file again at the next launch.
+        identity.edit {
+            clear()
+            putBoolean(KEY_SIGNED_IN, false)
+        }
+    }
+
+    private fun writeToken(value: String) = synchronized(tokenLock) {
+        secure.edit { putString(KEY_TOKEN, value) }
+        token = value
+        tokenRead = true
+    }
+
+    // The versions before kept all of the session in the encrypted file: the first launch after the update reads it
+    // there once, on the main thread, and never again.
+    private fun adoptLegacyIdentity(plain: SharedPreferences) {
+        if (plain.contains(KEY_SIGNED_IN)) return
+
+        val userId = secure.getLong(KEY_USER_ID, NO_USER_ID)
+
+        plain.edit {
+            putBoolean(KEY_SIGNED_IN, !secure.getString(KEY_TOKEN, null).isNullOrBlank())
+            putString(KEY_PSEUDO, secure.getString(KEY_PSEUDO, null))
+
+            if (userId != NO_USER_ID) putLong(KEY_USER_ID, userId)
+        }
     }
 }
 

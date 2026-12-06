@@ -4,7 +4,8 @@ import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.data.account.FakeAuthApi
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
-import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
@@ -13,6 +14,7 @@ import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,7 +25,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val TOKEN = "header.payload.signature"
 private const val PSEUDO = "Lectrice"
@@ -37,6 +38,7 @@ class AppRootViewModelTest {
     private val authApi = FakeAuthApi().apply { onLogout = { logoutFailure?.let { throw it } } }
     private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
     private val markedRead = mutableListOf<Long>()
+    private val retries = mutableListOf<Pair<Long, Long?>>()
     private val notificationApi = FakeNotificationApi().apply { onMarkRead = { markedRead += it } }
 
     @Test
@@ -92,17 +94,43 @@ class AppRootViewModelTest {
         assertEquals(target, viewModel.uiState.value.pendingTarget)
         assertEquals(emptyList<Long>(), markedRead)
 
+        session.onAuthenticated(TOKEN, PSEUDO)
         viewModel.onAction(AppRootAction.NotificationOpened(target))
 
         assertNull(viewModel.uiState.value.pendingTarget)
         assertEquals(listOf(30L), markedRead)
     }
 
+    @Test
+    fun anOfflineTapSchedulesAnotherReadForTheSameAccount() = runTest {
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7L)
+        notificationApi.onMarkRead = { throw IOException("offline") }
+
+        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
+        viewModel.onAction(AppRootAction.NotificationOpened(target))
+
+        assertEquals(listOf(30L to 7L), retries)
+    }
+
+    @Test
+    fun anOfflineTapIsDiscardedWhenAnotherAccountSignsIn() = runTest {
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 8L)
+
+        assertTrue(openedPushRepository().acknowledge(30, account = 7))
+        assertTrue(markedRead.isEmpty())
+    }
+
+    private fun openedPushRepository() =
+        OpenedPushRepository(notificationRepository(notificationApi), session) { id, account ->
+            retries += id to account
+        }
+
     private fun newViewModel(preferences: PreferencesStore) = AppRootViewModel(
         authRepository = AuthRepository(authApi, session),
         sessionStore = session,
         preferencesStore = preferences,
-        notificationRepository = NotificationRepository(notificationApi),
+        openedPushRepository = ::openedPushRepository,
     )
 
     private fun newPreferences(scope: CoroutineScope) =

@@ -5,16 +5,19 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.discussion.GifRepository
-import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
+import com.novelrealm.mobile.core.data.account.MentionPlace
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.core.ui.comment.actions.afterVote
+import com.novelrealm.mobile.core.ui.discussion.CommentRemovals
+import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
 import com.novelrealm.mobile.feature.reader.live.ANY_BLOCK
@@ -28,31 +31,46 @@ import kotlinx.coroutines.launch
 /**
  * The reactions and comments attached to the passages of the open chapter, and the composer of the open thread.
  *
- * The counts of every block arrive in one request when the chapter opens; a thread is requested only when the reader
- * unfolds it. There is no optimistic update: guessing locally would replay the rules of the server, such as touching
- * the same emoji again removing it, and a disagreement would make the emoji blink under the finger. What other readers
- * change arrives live while the chapter is shown.
+ * The counts of every block arrive in one request, which the reader sends with the text of the chapter, and those
+ * kept in memory show meanwhile; a thread is requested only when the reader unfolds it. There is no optimistic
+ * update: guessing locally would replay the rules of the server, such as touching the same emoji again removing it, and
+ * a disagreement would make the emoji blink under the finger. What other readers change arrives live while the
+ * chapter is shown.
  */
-class PassageSocialViewModel(
+class PassageSocialViewModel internal constructor(
     private val chapterId: Long,
     private val passageRepository: PassageRepository,
-    private val userRepository: UserRepository,
-    gifRepository: GifRepository,
-    chapterLiveRepository: ChapterLiveRepository,
+    private val updates: DiscussionUpdatesRepository,
+    private val composerStore: DiscussionComposerStore,
 ) : ViewModel() {
 
-    private val mutableUiState = MutableStateFlow(PassageSocialUiState())
+    private val mutableUiState =
+        MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.cachedActivity(chapterId)))
     val uiState: StateFlow<PassageSocialUiState> = mutableUiState.asStateFlow()
 
-    private val mentions = MentionAutocomplete(userRepository, viewModelScope) { suggestions ->
-        mutableUiState.update { it.copy(mentionSuggestions = suggestions) }
-    }
+    private val removals = CommentRemovals(viewModelScope) { ids -> mutableUiState.update { it.copy(removing = ids) } }
+
+    private val mentions = MentionAutocomplete(
+        suggestions = composerStore::mentionSuggestions,
+        scope = viewModelScope,
+        place = {
+            val state = mutableUiState.value
+
+            state.threadBlock?.let { block -> MentionPlace.Passage(chapterId, block, replyTo = state.replyTo?.id) }
+        },
+    ) { mentions -> mutableUiState.update { it.copy(mentions = mentions) } }
+
+    private var threadRequest = 0L
+    private var activityRequest = 0L
+    private val sendingBlocks = mutableSetOf<Int>()
+    private val drafts = PassageDrafts(uiState, mentions, mutableUiState::update)
+    private var refreshAfterSend = false
 
     init {
         if (chapterId > 0) {
-            loadActivity()
+            loadActivity(opening = true)
             viewModelScope.followDiscussion(
-                changes = chapterLiveRepository.changes(chapterId),
+                changes = updates.changes(chapterId),
                 kind = SourceKind.PASSAGE_COMMENT,
                 watchers = mutableUiState.subscriptionCount,
                 onChanged = ::refreshPassages,
@@ -60,66 +78,65 @@ class PassageSocialViewModel(
         }
 
         viewModelScope.launch {
-            val available = gifRepository.isAvailable()
+            val available = composerStore.gifsAvailable()
             mutableUiState.update { it.copy(gifAvailable = available) }
         }
 
-        // Without the reader's profile the composer shows the initial of the pseudo: a failure is not worth reporting.
         viewModelScope.launch {
-            userRepository.getMe().dataOrNull()?.let { me ->
-                mutableUiState.update { it.copy(myAvatarUrl = me.avatarUrl, myPseudo = me.pseudo) }
+            composerStore.gifFavorites().collect { favorites ->
+                mutableUiState.update { it.copy(gifFavorites = GifFavoriteSet(favorites)) }
+            }
+        }
+
+        viewModelScope.launch {
+            composerStore.currentUser().dataOrNull()?.let { me ->
+                mutableUiState.update { it.copy(myUserId = me.id, myAvatarUrl = me.avatarUrl, myPseudo = me.pseudo) }
             }
         }
     }
 
     fun onAction(action: PassageSocialAction) {
         when (action) {
+            is PassageSocialAction.Seen -> viewModelScope.launch {
+                updates.markSeen(SourceKind.PASSAGE_COMMENT, action.commentId)
+            }
             is PassageSocialAction.ReactToBlock -> reactToBlock(action.blockIndex, action.emoji)
-            PassageSocialAction.ReactionErrorShown -> mutableUiState.update { it.copy(reactionError = null) }
-            PassageSocialAction.CelebrationShown -> mutableUiState.update { it.copy(celebration = null) }
-            is PassageSocialAction.OpenThread -> openThread(action.blockIndex)
-            PassageSocialAction.CloseThread -> closeThread()
+            is PassageSocialAction.Notice -> mutableUiState.update { it.afterNotice(action) }
+            is PassageSocialAction.OpenThread -> openThread(action.blockIndex, action.highlight)
+            PassageSocialAction.CloseThread -> {
+                removals.commitAll()
+                threadRequest++
+                mentions.cancelSearch()
+                mutableUiState.update { it.withThreadClosed() }
+            }
             PassageSocialAction.Send -> send()
+            is PassageSocialAction.FinishRemoval -> removals.finish(action.id, action.undo)
             is PassageSocialAction.Delete -> delete(action.comment)
             is PassageSocialAction.ReactToComment -> act(
                 call = { passageRepository.reactToComment(action.annotationId, action.emoji) },
                 onSuccess = { state, reactions -> state.copy(thread = state.thread.withReactions(reactions)) },
             )
-            is PassageSocialAction.VoteComment -> act(
-                call = { passageRepository.voteComment(action.annotationId, action.value) },
-                onSuccess = { state, votes -> state.copy(thread = state.thread.withVotes(votes)) },
-            )
-            is PassageSocialAction.Draft -> editDraft(action)
+            is PassageSocialAction.VoteComment -> vote(action)
+            is PassageSocialAction.Draft -> drafts.edit(action)
+            is PassageSocialAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
+                mutableUiState.update { it.copy(error = refusal.discussionMessage()) }
+            }
             PassageSocialAction.QuoteThreadBlock, is PassageSocialAction.OpenUser -> Unit
         }
     }
 
-    private fun editDraft(action: PassageSocialAction.Draft) {
-        when (action) {
-            is PassageSocialAction.PickMention -> mentions.remember(action.user.id, action.user.pseudo)
-            is PassageSocialAction.StartReply ->
-                mutableUiState.value.replyMention(action.comment)?.let { mentions.remember(it.id, it.pseudo) }
-            else -> Unit
-        }
-
-        mutableUiState.update { it.afterDraft(action) }
-
-        if (action is PassageSocialAction.ChangeDraft || action == PassageSocialAction.InsertMentionTrigger) {
-            // A lone `@` offers the people of the open thread without a request, as the discussion of the chapter does.
-            mentions.suggest(mutableUiState.value.draft) { mutableUiState.value.thread.participants() }
-        }
-    }
+    /** The memory keeps what the reader changed, for the next opening of the chapter to draw it at once. */
+    override fun onCleared() = passageRepository.keepActivity(chapterId, mutableUiState.value.chapterActivity())
 
     /** A failure stays silent: the reader is here to read, and missing marks under the text prevent nothing. */
-    private fun loadActivity() {
+    private fun loadActivity(opening: Boolean = false) {
+        val request = ++activityRequest
         viewModelScope.launch {
-            passageRepository.activity(chapterId).dataOrNull()?.let { chapterActivity ->
-                mutableUiState.update {
-                    it.copy(
-                        activity = chapterActivity.blocks.associateBy { block -> block.blockIndex },
-                        orphanedComments = chapterActivity.orphanedComments,
-                    )
-                }
+            val result = if (opening) passageRepository.openingActivity(chapterId)
+            else passageRepository.activity(chapterId)
+
+            result.dataOrNull()?.let { chapterActivity ->
+                if (request == activityRequest) mutableUiState.update { it.withActivity(chapterActivity) }
             }
         }
     }
@@ -128,9 +145,15 @@ class PassageSocialViewModel(
     private fun refreshPassages(blocks: Set<Int?>) {
         val openBlock = mutableUiState.value.threadBlock
 
+        if (sendingBlocks.isNotEmpty()) {
+            refreshAfterSend = true
+
+            return
+        }
+
         loadActivity()
 
-        if (openBlock != null && (ANY_BLOCK in blocks || openBlock in blocks)) refreshThread(openBlock)
+        if (openBlock != null && (ANY_BLOCK in blocks || openBlock in blocks)) readThread(openBlock)
     }
 
     private fun reactToBlock(blockIndex: Int, emoji: String) {
@@ -145,110 +168,116 @@ class PassageSocialViewModel(
                     )
                 }
 
-                is ApiResult.Error -> mutableUiState.update { it.copy(reactionError = result.userMessage()) }
+                is ApiResult.Error -> mutableUiState.update { it.copy(reactionError = result.discussionMessage()) }
             }
         }
     }
 
-    private fun openThread(blockIndex: Int) {
-        mutableUiState.update {
-            it.copy(threadBlock = blockIndex, thread = emptyList(), threadLoading = true, error = null)
-        }
+    private fun openThread(blockIndex: Int, highlight: Long?) {
+        drafts.open(blockIndex, blockIndex in sendingBlocks)
 
-        viewModelScope.launch {
-            when (val result = passageRepository.thread(chapterId, blockIndex)) {
-                is ApiResult.Success -> mutableUiState.update { it.copy(threadLoading = false, thread = result.data) }
-                is ApiResult.Error -> mutableUiState.update {
-                    it.copy(threadLoading = false, error = result.userMessage())
-                }
-            }
-        }
-    }
+        if (highlight != null) mutableUiState.update { it.copy(highlightedCommentId = highlight) }
 
-    /** The draft goes with the thread, and so does a running search, whose answer would refill the suggestions. */
-    private fun closeThread() {
-        mentions.forget()
-        mentions.cancelSearch()
-        mutableUiState.update { it.withThreadClosed() }
+        readThread(blockIndex, initial = true)
     }
 
     private fun send() {
         val current = mutableUiState.value
         val blockIndex = current.threadBlock ?: return
 
-        if (!current.canSend) return
+        if (!current.canSend || !sendingBlocks.add(blockIndex)) return
 
-        val body = current.draft.trim()
-        val mentionedUserIds = mentions.mentionedUserIds(body)
-        mutableUiState.update { it.copy(isSending = true, error = null) }
+        val mentionedUserIds = mentions.mentionedUserIds(current.draft.trim())
+
+        threadRequest++
+        activityRequest++
+        mentions.cancelSearch()
+        mutableUiState.update {
+            it.copy(isSending = true, editing = false, error = null, highlightedCommentId = null,
+                mentions = MentionSuggestionsUiState.Closed)
+        }
 
         viewModelScope.launch {
             val result = passageRepository.comment(
                 chapterId = chapterId,
-                request = CreatePassageCommentRequest(
-                    blockIndex = blockIndex,
-                    body = body,
-                    spoiler = current.spoiler,
-                    parentId = current.replyTo?.id,
-                    mentionedUserIds = mentionedUserIds,
-                    gifUrl = current.attachedGif?.url,
-                    gifPreviewUrl = current.attachedGif?.previewUrl,
-                ),
+                request = current.commentRequest(blockIndex, mentionedUserIds),
             )
 
-            when (result) {
-                is ApiResult.Success -> {
-                    mentions.forget()
-                    mentions.cancelSearch()
-                    mutableUiState.update { it.withCommentSent(blockIndex) }
-                    // Placing a reply locally would replay the server's rule that attaches a reply to its root.
-                    refreshThread(blockIndex)
-                }
+            sendingBlocks.remove(blockIndex)
 
-                is ApiResult.Error -> mutableUiState.update { it.copy(isSending = false, error = result.userMessage()) }
-            }
+            drafts.finishSend(result, blockIndex, current.replyTo?.id)
+
+            refreshAfterPosting()
+        }
+    }
+
+    private fun refreshAfterPosting() {
+        if (refreshAfterSend) {
+            refreshAfterSend = false
+            refreshPassages(setOf(ANY_BLOCK))
         }
     }
 
     private fun delete(comment: PassageCommentResponse) {
         val blockIndex = mutableUiState.value.threadBlock ?: return
 
-        viewModelScope.launch {
+        removals.stage(comment.id) {
             when (val result = passageRepository.delete(comment.id)) {
                 is ApiResult.Success -> {
                     // Deleting a root deletes its replies on the server too.
                     val removed = 1 + comment.replies.size
                     mutableUiState.update {
-                        it.copy(activity = it.activity.withCommentCountChange(blockIndex, change = -removed))
+                        val updated = it.activity.withCommentCountChange(blockIndex, change = -removed)
+
+                        if (it.threadBlock != blockIndex) it.copy(activity = updated)
+                        else it.copy(activity = updated, thread = it.thread.withoutPost(comment.id))
                     }
 
-                    refreshThread(blockIndex)
+                    if (mutableUiState.value.threadBlock == blockIndex) readThread(blockIndex)
                 }
 
-                is ApiResult.Error -> mutableUiState.update { it.copy(error = result.userMessage()) }
+                is ApiResult.Error -> mutableUiState.update { it.copy(error = result.discussionMessage()) }
             }
         }
+    }
+
+    /** The thumbs answer at once with the predicted votes; the server's answer replaces them, a failure undoes them. */
+    private fun vote(action: PassageSocialAction.VoteComment) {
+        val before = uiState.value.thread.votesOf(action.annotationId)
+
+        before?.let { votes ->
+            mutableUiState.update { it.copy(thread = it.thread.withVotes(votes.afterVote(action.value))) }
+        }
+
+        act(
+            call = { passageRepository.voteComment(action.annotationId, action.value) },
+            onSuccess = { state, votes -> state.copy(thread = state.thread.withVotes(votes)) },
+            onError = { state -> before?.let { state.copy(thread = state.thread.withVotes(it)) } ?: state },
+        )
     }
 
     /** An action in the open thread: its failure shows in the sheet, its success is applied by [onSuccess]. */
     private fun <T> act(
         call: suspend () -> ApiResult<T>,
         onSuccess: (PassageSocialUiState, T) -> PassageSocialUiState,
+        onError: (PassageSocialUiState) -> PassageSocialUiState = { it },
     ) {
         viewModelScope.launch {
             when (val result = call()) {
                 is ApiResult.Success -> mutableUiState.update { onSuccess(it, result.data) }
-                is ApiResult.Error -> mutableUiState.update { it.copy(error = result.userMessage()) }
+                is ApiResult.Error -> mutableUiState.update { onError(it).copy(error = result.discussionMessage()) }
             }
         }
     }
 
-    /** Reloads the thread without emptying it first, so that the correction does not blink. */
-    private fun refreshThread(blockIndex: Int) {
+    private fun readThread(blockIndex: Int, initial: Boolean = false) {
+        val request = ++threadRequest
         viewModelScope.launch {
-            passageRepository.thread(chapterId, blockIndex).dataOrNull()?.let { thread ->
-                mutableUiState.update { it.copy(thread = thread) }
-            }
+            val result = passageRepository.thread(chapterId, blockIndex)
+
+            if (request != threadRequest || mutableUiState.value.threadBlock != blockIndex) return@launch
+
+            mutableUiState.update { it.afterLoad(result, initial) }
         }
     }
 
@@ -256,13 +285,10 @@ class PassageSocialViewModel(
         fun factory(chapterId: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                PassageSocialViewModel(
-                    chapterId = chapterId,
-                    passageRepository = container.passageRepository,
-                    userRepository = container.userRepository,
-                    gifRepository = container.gifRepository,
-                    chapterLiveRepository = container.chapterLiveRepository,
-                )
+                container.readerDiscussions.create(this) { composer ->
+                    PassageSocialViewModel(chapterId, container.passageRepository,
+                        container.discussionUpdates, composer)
+                }
             }
         }
     }

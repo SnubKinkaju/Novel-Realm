@@ -18,27 +18,35 @@
 -renamesourcefileattribute SourceFile
 
 # ── kotlinx.serialization ───────────────────────────────────────────────────
-# Retrofit, OkHttp et Coil embarquent leurs propres règles. kotlinx.serialization aussi,
-# mais elles reposent sur le `Companion` sérialiseur, que R8 peut écarter faute de voir
-# quelqu'un l'appeler : nos DTO ne sont instanciés que par réflexion, depuis Retrofit.
-# Un manque ici ne se voit PAS à la compilation — il se manifeste à l'exécution, en
-# release uniquement, par un « Serializer for class … not found ».
+# Navigation finds the serializer of a typed route by reflection, with KClass.serializer(), and so does
+# serializer<T>() for a type it cannot see at compile time: through INSTANCE.serializer() for an object, through
+# Companion.serializer(...) for a class, an enum or a sealed class. The rules that kotlinx.serialization bundles keep
+# these members only when R8 sees them used: a route object that nothing navigates to keeps no INSTANCE, R8 strips its
+# serializer() and turns the class into a holder of unrelated fields, and the whole graph fails to build in release,
+# with "Serializer for class ... is not found". The debug build, unminified, never shows it.
+# Hence every @Serializable class of the app and of the generated client (com.novelrealm.client) keeps these members,
+# under their own names, whether R8 sees them used or not.
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
 
--keep,includedescriptorclasses class com.novelrealm.mobile.data.remote.dto.**$$serializer { *; }
--keepclassmembers class com.novelrealm.mobile.data.remote.dto.** {
-    *** Companion;
-}
--keepclasseswithmembers class com.novelrealm.mobile.data.remote.dto.** {
+-keep @kotlinx.serialization.Serializable class com.novelrealm.** {
+    public static ** INSTANCE;
+    static ** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+-if @kotlinx.serialization.Serializable class com.novelrealm.**
+-keepclassmembers class <1>$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Navigation 2.8 finds the class of an enum argument of a route by the name its serializer gives, with Class.forName:
+# a renamed enum fails the graph in release only. Every enum of the app and of the client keeps its name.
+-keepnames enum com.novelrealm.**
 
 # ── Retrofit ────────────────────────────────────────────────────────────────
 # Le type de retour de chaque méthode d'API est lu par réflexion sur la signature
 # générique : sans elle, Retrofit ne sait plus quoi désérialiser.
 -keepattributes Signature, Exceptions
--keep,allowobfuscation interface com.novelrealm.mobile.data.remote.api.**
 
 # ── Annotations absentes à l'exécution ──────────────────────────────────────
 # Tink — le moteur de chiffrement derrière EncryptedSharedPreferences, donc

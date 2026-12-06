@@ -1,13 +1,34 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.feature.auth.form.AuthField
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -16,7 +37,8 @@ import org.junit.runner.RunWith
 private const val EMAIL = "lectrice@example.com"
 private const val PASSWORD = "motdepasse"
 private const val SUBMIT_LABEL = "Se connecter"
-private const val EXPIRED_NOTICE = "Ta session a expiré. Reconnecte-toi pour continuer."
+private const val EXPIRED_NOTICE = "Votre session a expiré."
+private const val EMAIL_LABEL = "Email"
 
 @RunWith(AndroidJUnit4::class)
 class LoginScreenTest {
@@ -30,7 +52,7 @@ class LoginScreenTest {
         showLoginContent(LoginUiState(), onAction = { actions += it })
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsNotEnabled()
 
-        composeRule.onNodeWithText("Email").performTextInput(EMAIL)
+        composeRule.onNodeWithText(EMAIL_LABEL).performTextInput(EMAIL)
         composeRule.onNodeWithText("Mot de passe").performTextInput(PASSWORD)
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsEnabled().performClick()
 
@@ -46,10 +68,68 @@ class LoginScreenTest {
 
     @Test
     fun anErrorReplacesTheExpiryNotice() {
-        showLoginContent(LoginUiState(error = "Email ou mot de passe incorrect.", sessionExpired = true))
+        val message = "Adresse e-mail ou mot de passe incorrect."
+        showLoginContent(LoginUiState(error = message, sessionExpired = true, errorField = AuthField.Password))
 
-        composeRule.onNodeWithText("Email ou mot de passe incorrect.").assertExists()
+        composeRule.onNodeWithText("Mot de passe")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, message))
         composeRule.onNodeWithText(EXPIRED_NOTICE).assertDoesNotExist()
+    }
+
+    @Test
+    fun autofillAndPastingSubmitExactCredentialsFromTheKeyboard() {
+        val actions = mutableListOf<LoginAction>()
+        showLoginContent(LoginUiState(), onAction = { actions += it })
+
+        val address = composeRule.onNodeWithText(EMAIL_LABEL)
+        address.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
+        address.performClick().performSemanticsAction(SemanticsActions.OnAutofillText) { it(AnnotatedString(EMAIL)) }
+        address.performImeAction()
+
+        val password = composeRule.onNodeWithText("Mot de passe")
+        password.assertIsFocused()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Password))
+
+        val clipboard = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSystemService(ClipboardManager::class.java)
+        val pasted = " $PASSWORD! "
+        val previous = composeRule.runOnIdle { clipboard.primaryClip }
+
+        try {
+            composeRule.runOnIdle {
+                val clip = ClipData.newPlainText("Test", pasted)
+                clip.description.extras = PersistableBundle().apply {
+                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+
+                clipboard.setPrimaryClip(clip)
+            }
+
+            password.performSemanticsAction(SemanticsActions.PasteText)
+            password.performImeAction()
+        } finally {
+            composeRule.runOnIdle {
+                if (previous == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip()
+                else clipboard.setPrimaryClip(previous ?: ClipData.newPlainText("", ""))
+            }
+        }
+
+        assertEquals(listOf(LoginAction.Submit(EMAIL, pasted)), actions)
+    }
+
+    @Test
+    fun theBusyActionRemainsVisibleAndAnnouncesItsState() {
+        val actions = mutableListOf<LoginAction>()
+        showLoginContent(LoginUiState(isSubmitting = true), onAction = { actions += it })
+
+        val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeRule.onNode(hasText(SUBMIT_LABEL) and buttonRole).assertIsDisplayed().assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "En cours"))
+            .performTouchInput { click() }
+        composeRule.onNodeWithText("Pas encore de compte ? S'inscrire").assertIsNotEnabled()
+            .performTouchInput { click() }
+
+        composeRule.runOnIdle { assertEquals(emptyList<LoginAction>(), actions) }
     }
 
     private fun showLoginContent(uiState: LoginUiState, onAction: (LoginAction) -> Unit = {}) {

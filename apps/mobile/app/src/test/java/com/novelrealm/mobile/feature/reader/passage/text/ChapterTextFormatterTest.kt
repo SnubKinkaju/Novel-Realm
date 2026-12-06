@@ -13,6 +13,11 @@ class ChapterTextFormatterTest {
     }
 
     @Test
+    fun nonbreakingSpacesKeepTheSameBlockIndexesAndOffsetsAsTheApi() {
+        assertEquals(listOf("\u00a0", "\u202fMot"), readerBlocks(" \u00a0 \n \u202fMot "))
+    }
+
+    @Test
     fun aChapterWithoutAnyUsableLineStillReadsAsItsRawContent() {
         val content = " \n \n"
 

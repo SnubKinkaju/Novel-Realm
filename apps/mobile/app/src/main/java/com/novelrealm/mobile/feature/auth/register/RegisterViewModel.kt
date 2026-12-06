@@ -7,7 +7,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.auth.form.authMessage
+import com.novelrealm.mobile.feature.auth.form.authError
+import com.novelrealm.mobile.feature.auth.form.credentialError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,20 +24,31 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
     fun onAction(action: RegisterAction) {
         when (action) {
             is RegisterAction.Submit -> submit(action)
-            RegisterAction.OpenLogin -> mutableUiState.update { it.copy(error = null) }
+            is RegisterAction.Edit -> mutableUiState.update { state ->
+                if (state.error != null && (state.errorField == null || action.field == state.errorField)) {
+                    state.clearError()
+                } else state
+            }
+            RegisterAction.OpenLogin -> mutableUiState.update { it.clearError() }
         }
     }
 
     private fun submit(form: RegisterAction.Submit) {
         if (mutableUiState.value.isSubmitting) return
 
-        mutableUiState.update { it.submitting() }
+        credentialError(form.email, form.password, form.pseudo)?.let { issue ->
+            mutableUiState.update { it.failed(issue) }
+
+            return
+        }
+
+        mutableUiState.update { it.clearError(submitting = true) }
         viewModelScope.launch {
             val result = authRepository.register(form.pseudo, form.email, form.password)
             mutableUiState.update { state ->
                 when (result) {
-                    is ApiResult.Success -> state.succeeded()
-                    is ApiResult.Error -> state.failed(result.authMessage())
+                    is ApiResult.Success -> state.clearError()
+                    is ApiResult.Error -> state.failed(result.authError())
                 }
             }
         }

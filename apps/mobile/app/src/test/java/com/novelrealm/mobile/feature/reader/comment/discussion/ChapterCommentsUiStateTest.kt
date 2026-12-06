@@ -1,8 +1,9 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +39,7 @@ class ChapterCommentsUiStateTest {
     fun openingTheComposerClearsThePreviousAttempt() {
         val previous = ChapterCommentsUiState(
             sendError = "Échec",
-            mentionSuggestions = listOf(mentionCandidate(1, "Alice")),
+            mentions = MentionSuggestionsUiState("A", listOf(mentionSuggestion(1, "Alice"))),
             attachedGif = gif,
         )
 
@@ -51,10 +52,45 @@ class ChapterCommentsUiStateTest {
     }
 
     @Test
-    fun closingTheComposerForgetsTheDraftAndItsGif() {
+    fun closingAnEditForgetsItsDraft() {
         val open = ChapterCommentsUiState(composerOpen = true, draft = "Brouillon", target = edit, gifPickerOpen = true)
 
         assertEquals(ChapterCommentsUiState(), open.withComposerClosed())
+    }
+
+    @Test
+    fun closingANewMessageKeepsItsDraftAndItsGifForTheNextOpening() {
+        val open = ChapterCommentsUiState(
+            composerOpen = true,
+            draft = "Brouillon",
+            attachedGif = gif,
+            gifPickerOpen = true,
+            sendError = "Échec",
+        )
+
+        val closed = open.withComposerClosed()
+
+        assertEquals(ChapterCommentsUiState(draft = "Brouillon", attachedGif = gif), closed)
+        assertTrue(closed.resumesDraft(ChapterCommentsAction.StartNewThread))
+    }
+
+    @Test
+    fun aKeptReplyResumesOnlyForTheSameMessage() {
+        val target = ComposerTarget.Reply(rootId = 2, toPseudo = "Bob")
+        val kept = ChapterCommentsUiState(draft = "@Bob merci", target = target)
+        val sameReply = ChapterCommentsAction.StartReply(rootId = 2, toUserId = 20, toPseudo = "Bob", mention = true)
+        val otherReply = ChapterCommentsAction.StartReply(rootId = 3, toUserId = 20, toPseudo = "Bob", mention = true)
+
+        assertTrue(kept.resumesDraft(sameReply))
+        assertFalse(kept.resumesDraft(otherReply))
+        assertFalse(kept.resumesDraft(ChapterCommentsAction.StartNewThread))
+        assertEquals("@Bob ", kept.afterComposer(otherReply).draft)
+        assertEquals("@Bob merci", kept.afterComposer(sameReply).draft)
+    }
+
+    @Test
+    fun anEmptyKeptDraftDoesNotResume() {
+        assertFalse(ChapterCommentsUiState(draft = "  ").resumesDraft(ChapterCommentsAction.StartNewThread))
     }
 
     @Test
@@ -70,7 +106,11 @@ class ChapterCommentsUiStateTest {
             target = ComposerTarget.Reply(rootId = 2, toPseudo = null),
         )
 
-        val expected = ChapterCommentsUiState(threads = listOf(root.copy(replies = listOf(created))), total = 2)
+        val expected = ChapterCommentsUiState(
+            threads = listOf(root.copy(replies = listOf(created))),
+            total = 2,
+            highlightedCommentId = 3,
+        )
 
         assertEquals(expected, sending.withPublished(created, rootId = 2))
     }
@@ -86,7 +126,9 @@ class ChapterCommentsUiStateTest {
             target = edit,
         )
 
-        assertEquals(ChapterCommentsUiState(threads = listOf(saved)), sending.withEdited(saved, rootId = null))
+        val expected = ChapterCommentsUiState(threads = listOf(saved), highlightedCommentId = 1)
+
+        assertEquals(expected, sending.withEdited(saved, rootId = null))
     }
 
     @Test
@@ -94,5 +136,11 @@ class ChapterCommentsUiStateTest {
         val state = ChapterCommentsUiState(threads = listOf(chapterComment(id = 1)), total = 0)
 
         assertEquals(ChapterCommentsUiState(threads = emptyList(), total = 0), state.withDeleted(1, rootId = null))
+    }
+
+    @Test
+    fun theTitleOfTheCommentsShowsTheirCountOnceThereIsOne() {
+        assertEquals("Commentaires", commentsTitle(0))
+        assertEquals("Commentaires · 4", commentsTitle(4))
     }
 }

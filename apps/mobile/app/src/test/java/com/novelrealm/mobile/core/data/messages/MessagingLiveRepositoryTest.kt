@@ -1,0 +1,213 @@
+package com.novelrealm.mobile.core.data.messages
+
+import com.novelrealm.client.api.MessagingStreamApi
+import com.novelrealm.client.model.EventKind
+import com.novelrealm.client.model.MessagingStreamResponse
+import com.novelrealm.client.model.UnreadResponse
+import com.novelrealm.mobile.core.data.live.LiveSignal
+import com.novelrealm.mobile.core.data.live.ServerSentEvent
+import com.novelrealm.mobile.core.network.ApiResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private val UNREAD = UnreadResponse(0, 0, 0, 2, 3)
+private const val MESSAGE_EVENT =
+    """{"conversationId":7,"expiresAt":null,"kind":"MESSAGE","messageId":9,"typing":null}"""
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MessagingLiveRepositoryTest {
+
+    private val api = CountingStreamApi()
+    private var connections = 0
+    private var openConnections = 0
+
+    @Test
+    fun aStreamThatEndsRightAfterOpeningIsOpenedAgainAfterAWaitThatDoubles() = runTest {
+        val repository = repository(connection(held = 2.seconds))
+
+        backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        assertEquals(1, connections)
+        assertConnectionsAfter(2.seconds + 1.seconds, expected = 2)
+        assertConnectionsAfter(2.seconds + 2.seconds, expected = 3)
+        assertConnectionsAfter(2.seconds + 4.seconds, expected = 4)
+    }
+
+    @Test
+    fun aStreamThatHeldIsOpenedAgainAfterOneSecond() = runTest {
+        val repository = repository(connection(held = 12.seconds))
+
+        backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        assertConnectionsAfter(12.seconds + 1.seconds, expected = 2)
+        assertConnectionsAfter(12.seconds + 1.seconds, expected = 3)
+    }
+
+    @Test
+    fun theShellTheSessionTheMailboxAndTheThreadShareOneConnection() = runTest {
+        val repository = repository(connection(held = Duration.INFINITE))
+
+        val watchers = List(4) { backgroundScope.launch { repository.events.collect {} } }
+        runCurrent()
+
+        assertEquals(1, connections)
+        assertEquals(1, openConnections)
+
+        watchers.forEach { it.cancel() }
+        advanceTimeBy(1.seconds)
+        backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        assertEquals(1, connections)
+    }
+
+    @Test
+    fun theConnectionClosesAFewSecondsAfterTheLastScreenStopsWatching() = runTest {
+        val repository = repository(connection(held = Duration.INFINITE))
+        val watcher = backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        watcher.cancel()
+        advanceTimeBy(5.seconds + 1.milliseconds)
+
+        assertEquals(0, openConnections)
+    }
+
+    @Test
+    fun everyOpeningAsksTheScreensToRefresh() = runTest {
+        val repository = repository(connection(held = 2.seconds))
+        val kinds = mutableListOf<EventKind>()
+
+        backgroundScope.launch { repository.events.collect { kinds += it.kind } }
+        advanceTimeBy(3.seconds + 1.milliseconds)
+
+        assertEquals(listOf(EventKind.REFRESH, EventKind.REFRESH), kinds)
+    }
+
+    @Test
+    fun screensAskingForTheUnreadCountsTogetherShareOneRequest() = runTest {
+        val repository = repository(connection(held = Duration.INFINITE))
+        api.answer = CompletableDeferred()
+
+        val answers = List(3) { async { repository.unread() } }
+        runCurrent()
+        api.answer.complete(UNREAD)
+
+        assertEquals(List(3) { ApiResult.Success(UNREAD) }, answers.awaitAll())
+        assertEquals(1, api.unreadCalls)
+    }
+
+    @Test
+    fun aRequestForTheUnreadCountsAfterTheLastAnswerIsSentAgain() = runTest {
+        val repository = repository(connection(held = Duration.INFINITE))
+        api.answer = CompletableDeferred(UNREAD)
+
+        repository.unread()
+        repository.unread()
+
+        assertEquals(2, api.unreadCalls)
+    }
+
+    @Test
+    fun aSignOutClosesTheStreamAtOnceAndTheNextSignInOpensANewOne() = runTest {
+        val signedIn = MutableStateFlow(true)
+        val repository = MessagingLiveRepository(api, connection(held = Duration.INFINITE), Json, backgroundScope,
+            testTimeSource, signedIn)
+        backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        signedIn.value = false
+        runCurrent()
+
+        val afterSignOut = openConnections
+        signedIn.value = true
+        runCurrent()
+
+        assertEquals(0, afterSignOut)
+        assertEquals(2, connections)
+        assertEquals(1, openConnections)
+    }
+
+    @Test
+    fun aRequestForTheUnreadCountsAfterAnEventIsNotAnsweredByOneSentBeforeIt() = runTest {
+        val repository = repository(flow {
+            emit(LiveSignal.Opened)
+            delay(1.seconds)
+            emit(LiveSignal.Received(ServerSentEvent("messaging", MESSAGE_EVENT)))
+            awaitCancellation()
+        })
+
+        api.answer = CompletableDeferred()
+        backgroundScope.launch { repository.events.collect {} }
+        runCurrent()
+
+        val before = async { repository.unread() }
+        advanceTimeBy(1.seconds + 1.milliseconds)
+
+        val after = async { repository.unread() }
+        runCurrent()
+        api.answer.complete(UNREAD)
+
+        assertEquals(setOf(ApiResult.Success(UNREAD)), listOf(before, after).awaitAll().toSet())
+        assertEquals(2, api.unreadCalls)
+    }
+
+    private fun TestScope.repository(connection: Flow<LiveSignal>) =
+        MessagingLiveRepository(api, connection, Json, backgroundScope, testTimeSource)
+
+    private fun connection(held: Duration) = flow {
+        connections++
+        openConnections++
+
+        try {
+            emit(LiveSignal.Opened)
+
+            if (held.isInfinite()) awaitCancellation() else delay(held)
+        } finally {
+            openConnections--
+        }
+    }
+
+    private fun TestScope.assertConnectionsAfter(wait: Duration, expected: Int) {
+        advanceTimeBy(wait - 1.milliseconds)
+        assertEquals(expected - 1, connections)
+
+        advanceTimeBy(1.milliseconds)
+        runCurrent()
+        assertEquals(expected, connections)
+    }
+}
+
+private class CountingStreamApi : MessagingStreamApi {
+    var answer = CompletableDeferred<UnreadResponse>()
+    var unreadCalls = 0
+
+    override suspend fun stream(device: String?) = MessagingStreamResponse(null, null, EventKind.REFRESH, null, null)
+
+    override suspend fun unread(): UnreadResponse {
+        unreadCalls++
+
+        return answer.await()
+    }
+}

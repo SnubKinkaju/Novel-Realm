@@ -8,6 +8,7 @@ import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreateChapterCommentRequest
 import com.novelrealm.client.model.PageResponseChapterCommentResponse
 import com.novelrealm.client.model.ReactToCommentRequest
+import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.UpdateChapterCommentRequest
 import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.network.ApiResult
@@ -41,6 +42,10 @@ class CommentRepository(
     /** Adds or removes the emoji: the server decides which from the current state. */
     suspend fun react(commentId: Long, emoji: String): ApiResult<CommentReactionsResponse> =
         safeApiCall { feedbackApi.react(commentId, ReactToCommentRequest(emoji)) }
+
+    /** Who put which emoji on the message, newest first. */
+    suspend fun reactors(commentId: Long): ApiResult<List<ReactorResponse>> =
+        safeApiCall { feedbackApi.reactors(commentId) }
 
     /** Casts, switches or withdraws the vote: the server decides which from the current state. */
     suspend fun vote(commentId: Long, value: Int): ApiResult<CommentVotesResponse> =

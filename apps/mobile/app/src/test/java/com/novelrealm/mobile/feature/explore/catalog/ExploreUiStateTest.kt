@@ -1,41 +1,39 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
 import com.novelrealm.mobile.core.data.catalog.novelResponse
+import com.novelrealm.mobile.core.network.ApiResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ExploreUiStateTest {
-
     @Test
-    fun theMostFollowedNovelsAreFeaturedFirstAndTheRecentOnesCompleteThem() {
-        val showcase = ExploreShowcase.of(recent = novels(10, 1), popular = novels(1, 2))
-
-        assertEquals(novels(1, 2, 10), showcase.featured)
+    fun recentSuggestionsOnlyAppearInAnOpenBlankSearch() {
+        val browse = ExploreUiState(recentQueries = listOf("Marees"))
+        val search = browse.copy(searching = true)
+        assertFalse(browse.showsSuggestions)
+        assertEquals(true, search.showsSuggestions)
+        assertFalse(search.copy(filter = search.filter.copy(query = "ab")).showsSuggestions)
     }
 
     @Test
-    fun theCarouselHoldsFiveNovels() {
-        val showcase = ExploreShowcase.of(recent = novels(6, 7), popular = novels(1, 2, 3, 4, 5))
-
-        assertEquals(novels(1, 2, 3, 4, 5), showcase.featured)
-        assertEquals(novels(6, 7), showcase.recent)
+    fun historyAndReaderResultsDoNotRequestCataloguePages() {
+        assertFalse(ExploreUiState().canLoadNextPage)
+        assertFalse(ExploreUiState(tab = SearchTab.Readers).canLoadNextPage)
+        assertFalse(ExploreUiState(isLoading = true).canLoadNextPage)
     }
 
     @Test
-    fun aFeaturedNovelLeavesTheRows() {
-        val showcase = ExploreShowcase.of(recent = novels(1, 2, 3, 4, 5, 6), popular = novels(5, 6, 7, 8, 9, 10))
+    fun failedRefreshKeepsTheVisibleNovelsAndSuspendsPagination() {
+        val books = listOf(novelResponse(1))
+        val previous = ExploreUiState(novels = books, isLoading = true)
+        val offline = ApiResult.Error(null, "offline")
 
-        assertEquals(novels(5, 6, 7, 8, 9), showcase.featured)
-        assertEquals(novels(1, 2, 3, 4), showcase.recent)
-        assertEquals(novels(10), showcase.popular)
+        val refreshed = previous.withFailure(offline, first = true)
+
+        assertEquals(books, refreshed.novels)
+        assertEquals(offline, refreshed.error)
+        assertFalse(refreshed.isLoading)
+        assertFalse(refreshed.canLoadNextPage)
     }
-
-    @Test
-    fun aNovelSentTwiceShowsOnce() {
-        val showcase = ExploreShowcase.of(recent = emptyList(), popular = novels(1, 1, 2))
-
-        assertEquals(novels(1, 2), showcase.featured)
-    }
-
-    private fun novels(vararg ids: Long) = ids.map { novelResponse(it) }
 }

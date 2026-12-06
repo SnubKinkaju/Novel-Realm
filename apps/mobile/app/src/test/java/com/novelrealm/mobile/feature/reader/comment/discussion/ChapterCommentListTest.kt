@@ -7,6 +7,8 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ChapterCommentListTest {
@@ -64,6 +66,14 @@ class ChapterCommentListTest {
         val thread = threads.withoutComment(commentId = 21, rootId = 2).single { it.id == 2L }
 
         assertEquals(emptyList<ChapterCommentResponse>(), thread.replies)
+    }
+
+    @Test
+    fun aVoteLeavesEveryOtherThreadTheSameInstance() {
+        val onReply = threads.withVotes(CommentVotesResponse(commentId = 21, dislikes = 0, likes = 1, myVote = 1))
+
+        assertSame(lonelyRoot, onReply[0])
+        assertNotSame(answeredRoot, onReply[1])
     }
 
     @Test

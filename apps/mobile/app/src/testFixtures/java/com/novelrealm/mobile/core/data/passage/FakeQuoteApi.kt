@@ -20,6 +20,7 @@ class FakeQuoteApi : QuoteApi {
     var onCounts: suspend () -> List<NovelQuoteCountResponse> = { emptyList() }
     var onAnchor: suspend (Long) -> QuoteAnchorResponse = { throw UnsupportedOperationException() }
     var onDelete: suspend (Long) -> Unit = {}
+    var onMarkSpoiler: suspend (Long, Boolean) -> Unit = { _, _ -> }
 
     override suspend fun create(chapterId: Long, createQuoteRequest: CreateQuoteRequest): QuoteResponse =
         onCreate(chapterId, createQuoteRequest)
@@ -47,4 +48,8 @@ class FakeQuoteApi : QuoteApi {
     override suspend fun anchor(quoteId: Long): QuoteAnchorResponse = onAnchor(quoteId)
 
     override suspend fun delete(quoteId: Long) = onDelete(quoteId)
+
+    override suspend fun markSpoiler(quoteId: Long) = onMarkSpoiler(quoteId, true)
+
+    override suspend fun unmarkSpoiler(quoteId: Long) = onMarkSpoiler(quoteId, false)
 }

@@ -2,16 +2,21 @@ package com.novelrealm.mobile.core.data.live
 
 import com.novelrealm.client.model.SourceKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.plus
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import kotlin.time.TimeSource
 
 private const val DISCUSSION_EVENT = "discussion"
 
@@ -32,6 +37,11 @@ private val CHANGES_MISSED = listOf(
     DiscussionChange(SourceKind.PASSAGE_COMMENT, blockIndex = null),
 )
 
+/** The connection the collectors of one chapter share, and the job its sharing coroutine runs in. */
+private class SharedChapter(val job: Job, val changes: SharedFlow<DiscussionChange>) {
+    var collectors = 0
+}
+
 /**
  * The live changes of the discussion of a chapter, from the stream the server pushes them on.
  *
@@ -42,22 +52,49 @@ private val CHANGES_MISSED = listOf(
 class ChapterLiveRepository(
     private val liveApi: ChapterLiveApi,
     private val scope: CoroutineScope,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
-    private var followed: Pair<Long, Flow<DiscussionChange>>? = null
+    private val shared = mutableMapOf<Long, SharedChapter>()
 
     /** The changes of the discussion of [chapterId], for as long as they are collected. */
-    fun changes(chapterId: Long): Flow<DiscussionChange> = synchronized(this) {
-        followed?.takeIf { (followedId, _) -> followedId == chapterId }?.second
-            ?: follow(chapterId).shareIn(scope, SharingStarted.WhileSubscribed()).also { followed = chapterId to it }
+    fun changes(chapterId: Long): Flow<DiscussionChange> = flow {
+        val chapter = acquire(chapterId)
+
+        try {
+            emitAll(chapter.changes)
+        } finally {
+            release(chapterId, chapter)
+        }
     }
 
     /** The changes of [chapterId] over successive connections, each new one after the delay of the policy. */
     internal fun follow(chapterId: Long): Flow<DiscussionChange> = flow {
-        val policy = ReconnectionPolicy()
+        val policy = ReconnectionPolicy(timeSource = timeSource)
 
         while (relay(chapterId, policy)) delay(policy.nextDelay())
+    }
+
+    private fun acquire(chapterId: Long): SharedChapter = synchronized(shared) {
+        shared.getOrPut(chapterId) { share(chapterId) }.apply { collectors++ }
+    }
+
+    // The sharing coroutine of shareIn outlives its last collector, waiting for the next one: the chapter's own job is
+    // what ends it, or every chapter read would leave one behind in the scope of the application.
+    private fun release(chapterId: Long, chapter: SharedChapter) = synchronized(shared) {
+        chapter.collectors--
+
+        if (chapter.collectors == 0) {
+            shared.remove(chapterId)
+            chapter.job.cancel()
+        }
+    }
+
+    private fun share(chapterId: Long): SharedChapter {
+        val job = Job(scope.coroutineContext[Job])
+
+        return SharedChapter(job, follow(chapterId).shareIn(scope + job, SharingStarted.WhileSubscribed()))
     }
 
     /** Relays the changes of one connection; answers whether to connect again, false once the server refused. */

@@ -1,0 +1,150 @@
+package com.novelrealm.mobile.feature.profile.quotes.panel
+
+import android.content.Intent
+import android.graphics.Bitmap
+import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.carddesign.toCard
+import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.feature.profile.paging.ProfilePage
+import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
+import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteFacts
+
+/** "Toutes" lists every saved quote of the owner; "Publiées" the quotes members see, the only list of a visitor. */
+enum class QuoteSegment { All, Published }
+
+/**
+ * A quote of the grid. A [saved] quote, in "Toutes", has the quote's [id]; a publication, in "Publiées",
+ * the publication's. [postId] is set once the quote is published. A publication past the viewer's progress
+ * arrives [spoilerHidden], without its text; a quote its owner marked as a [spoiler] stays veiled for a visitor until
+ * revealed. [design] is the card the server keeps for the quote, drawn on the photo at [photoUrl] when it has one.
+ */
+data class QuoteTile(
+    val id: Long,
+    val passage: CardPassage,
+    val quoteId: Long?,
+    val postId: Long?,
+    val saved: Boolean,
+    val spoilerHidden: Boolean = false,
+    val spoiler: Boolean = false,
+    val design: QuoteCard? = null,
+    val photoUrl: String? = null,
+) {
+    val key: String get() = if (saved) "quote/$id" else "post/$id"
+
+    fun facts(pinned: Boolean) =
+        QuoteFacts(published = postId != null, pinned = pinned, quote = quoteId != null, spoiler = spoiler)
+
+    companion object {
+        fun of(quote: QuoteResponse) = QuoteTile(quote.id, CardPassage.from(quote), quote.id, quote.publishedPostId,
+            saved = true, spoiler = quote.spoiler, design = quote.card?.design?.toCard(),
+            photoUrl = quote.card?.photoUrl)
+
+        fun of(post: SocialPostResponse): QuoteTile {
+            val content = post.content
+            val book = post.book
+            val passage = CardPassage(content?.quotedText.orEmpty(), book?.novelId ?: 0, book?.title.orEmpty(),
+                book?.coverImageUrl, book?.chapterNumber ?: 0, book?.chapterTitle.orEmpty(), book?.author)
+
+            return QuoteTile(post.id, passage, content?.quoteId, post.id, false, post.spoilerHidden, post.spoiler,
+                content?.card?.design?.toCard(), content?.card?.photoUrl)
+        }
+    }
+}
+
+/** A quote deleted a moment ago, still undoable. */
+data class QuoteRemoval(val tile: QuoteTile)
+
+/**
+ * The grid of a profile's quotes. [selection] holds the keys of the tiles picked, the pinned one included, in either
+ * segment; [send] is the share sheet of a card to start once.
+ */
+data class ProfileQuotesUiState(
+    val owner: Boolean = false,
+    val segment: QuoteSegment = QuoteSegment.Published,
+    val page: ProfilePage<QuoteTile> = ProfilePage(),
+    val pinned: QuoteTile? = null,
+    val cards: Map<String, Bitmap> = emptyMap(),
+    val unprinted: Set<String> = emptySet(),
+    val selection: Set<String> = emptySet(),
+    val removals: List<QuoteRemoval> = emptyList(),
+    /** The keys of the tiles marked as spoilers that the visitor revealed. */
+    val unveiled: Set<String> = emptySet(),
+    val message: String? = null,
+    val send: Intent? = null,
+    /** Counts the edits that changed the profile's counts, which the profile then reads again. */
+    val edits: Int = 0,
+) {
+    val selecting: Boolean get() = selection.isNotEmpty()
+
+    private val removed: Set<Long> get() = removals.map { it.tile.removalId }.toSet()
+
+    val tiles: List<QuoteTile> get() {
+        val gone = removed
+        val pinnedPost = pinned?.postId
+
+        return page.items.filter { it.removalId !in gone && (pinnedPost == null || it.postId != pinnedPost) }
+    }
+
+    /** The grid in its order: the pinned card first, a tile like the others, then the rest. */
+    val ordered: List<QuoteTile> get() = listOfNotNull(pinned?.takeIf { it.removalId !in removed }) + tiles
+
+    val selected: List<QuoteTile> get() = ordered.filter { it.key in selection }
+
+    val empty: Boolean get() = page.empty && pinned == null
+
+    /** The first page loads with nothing to keep on screen; a pull over the cards keeps them instead. */
+    val firstPageLoading: Boolean get() = page.loading && !page.refreshing && page.items.isEmpty()
+
+    val emptyMessage: String get() =
+        if (owner && segment == QuoteSegment.Published) "Aucune citation publiée" else "Aucune citation"
+
+    /** The veil of a tile, null once it shows: the owner's quotes never wear one. */
+    fun veil(tile: QuoteTile): NrVeilReason? = veilOf(tile.spoilerHidden, tile.spoiler, owner, tile.key in unveiled)
+}
+
+/** The pinned card becomes [tile], first of the grid, with the print its tile already has. */
+internal fun ProfileQuotesUiState.pinning(tile: QuoteTile): ProfileQuotesUiState {
+    val print = cards[tile.key] ?: return copy(pinned = tile)
+
+    return copy(pinned = tile, cards = cards + (cardKey(tile, pinned = true) to print))
+}
+
+/** No card is pinned any more: the one that was goes back to its place in the grid, [home], with its print. */
+internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiState {
+    val print = pinned?.let { cards[cardKey(it, pinned = true)] }
+
+    if (home == null || print == null) return copy(pinned = null)
+
+    return copy(pinned = null, cards = cards + (home.key to print))
+}
+
+/** A quote and its publication go together: deleting the quote deletes the post it carries. */
+private val QuoteTile.removalId: Long get() = quoteId ?: postId ?: id
+
+sealed interface ProfileQuotesAction {
+    data class Load(val first: Boolean) : ProfileQuotesAction
+    data class SelectSegment(val segment: QuoteSegment) : ProfileQuotesAction
+    data class Print(val tile: QuoteTile, val width: Int, val pinned: Boolean = false) : ProfileQuotesAction
+    data class Forget(val tile: QuoteTile, val pinned: Boolean = false) : ProfileQuotesAction
+    data class Open(val tile: QuoteTile) : ProfileQuotesAction
+    data class Toggle(val tile: QuoteTile) : ProfileQuotesAction
+    data object ClearSelection : ProfileQuotesAction
+    data object Withdraw : ProfileQuotesAction
+    data object Delete : ProfileQuotesAction
+    data class Resolve(val key: String, val undo: Boolean) : ProfileQuotesAction
+    data class Reveal(val tile: QuoteTile) : ProfileQuotesAction
+    data object MessageShown : ProfileQuotesAction
+
+    /** An action of a quote's lifted menu; [pinned] says it was picked on the pinned card. */
+    data class Command(val tile: QuoteTile, val command: QuoteCommand, val pinned: Boolean) : ProfileQuotesAction
+
+    /** The profile pins another post, or none, from elsewhere. */
+    data class PinnedChanged(val postId: Long?) : ProfileQuotesAction
+    data object ShareStarted : ProfileQuotesAction
+}
+
+internal fun cardKey(tile: QuoteTile, pinned: Boolean) = if (pinned) "pinned/${tile.key}" else tile.key

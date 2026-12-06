@@ -1,54 +1,39 @@
 package com.novelrealm.mobile.feature.inbox.feed
 
-import com.novelrealm.client.model.Kind
-import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.activity.myComment
-import com.novelrealm.mobile.core.data.notification.notification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-private const val NOVEL_ID = 7L
-private const val CHAPTER_ID = 70L
-private const val BLOCK = 12
-
 class ChapterDestinationTest {
-
     @Test
-    fun aReplyOnAPassageOpensThePassage() {
-        val notification = notification(id = 1).copy(
-            novelId = NOVEL_ID,
-            chapterId = CHAPTER_ID,
-            commentKind = SourceKind.PASSAGE_COMMENT,
-            blockIndex = BLOCK,
-        )
-
-        val destination = ChapterDestination(NOVEL_ID, CHAPTER_ID, BLOCK, openComments = false)
-        assertEquals(destination, notificationDestination(notification))
+    fun anAnnouncementOpensItsChapterAtTheReadingPosition() {
+        assertEquals(ChapterDestination(7, 70), notificationDestination(inboxNotice("bell-3", "NEW_CHAPTER")))
     }
 
     @Test
-    fun aReplyAtTheEndOfAChapterOpensItsDiscussion() {
-        val notification = notification(id = 1).copy(
-            novelId = NOVEL_ID,
-            chapterId = CHAPTER_ID,
-            commentKind = SourceKind.CHAPTER_COMMENT,
-        )
+    fun chapterAndPassageCommentsKeepTheirExactMessageAndPlace() {
+        val row = inboxNotice("bell-1")
+        val passage = row.copy(commentKind = "PASSAGE_COMMENT", blockIndex = 2)
 
-        val destination = ChapterDestination(NOVEL_ID, CHAPTER_ID, -1, openComments = true)
-        assertEquals(destination, notificationDestination(notification))
+        assertEquals(ChapterDestination(7, 70, commentId = 12), notificationDestination(row))
+        assertEquals(ChapterDestination(7, 70, blockIndex = 2, commentId = 12), notificationDestination(passage))
     }
 
     @Test
-    fun aPassageThatLeftTheChapterOpensTheChapterAtTheTop() {
-        val comment = myComment(Kind.PASSAGE, id = 1).copy(novelId = NOVEL_ID, chapterId = CHAPTER_ID)
+    fun aWithheldExcerptStillOpensThePlaceTheUserChoseToSee() {
+        val masked = inboxNotice("bell-1", "MENTION").copy(excerpt = null, commentKind = "PASSAGE_COMMENT",
+            blockIndex = 4)
 
-        assertEquals(ChapterDestination(NOVEL_ID, CHAPTER_ID, -1, openComments = false), commentDestination(comment))
+        assertEquals(ChapterDestination(7, 70, blockIndex = 4, commentId = 12), notificationDestination(masked))
     }
 
     @Test
-    fun aNotificationOfADeletedNovelOrChapterLeadsNowhere() {
-        assertNull(notificationDestination(notification(id = 1).copy(novelId = NOVEL_ID)))
-        assertNull(notificationDestination(notification(id = 1).copy(chapterId = CHAPTER_ID)))
+    fun aLostPassageAndADeletedChapterNeverOpenAnUnrelatedComment() {
+        val row = inboxNotice("bell-1")
+
+        assertNull(notificationDestination(row.copy(commentKind = "PASSAGE_COMMENT", blockIndex = null)))
+        assertNull(notificationDestination(row.copy(chapterId = null)))
+        assertNull(notificationDestination(row.copy(commentId = null)))
+        assertNull(notificationDestination(inboxNotice("social-8", "FUTURE")))
     }
 }

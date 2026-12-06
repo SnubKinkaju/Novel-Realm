@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
+import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.feature.reader.page.QuotedBlock
 
 sealed interface ReaderAction {
     data object Back : ReaderAction
+
+    data class CreateCard(val source: CardSource) : ReaderAction
 
     data class OpenUser(val userId: Long) : ReaderAction
 
@@ -12,10 +14,21 @@ sealed interface ReaderAction {
 
     data object OpenNext : ReaderAction
 
+    data object Finish : ReaderAction
+
+    data object Retry : ReaderAction
+
     data object ToggleFavorite : ReaderAction
 
+    /** « Envoyer en message » for the chapter read. */
+    data object SendTo : ReaderAction
+
+    data class DismissNotice(val id: Long) : ReaderAction
+
+    data class ChapterShown(val chapterId: Long) : ReaderAction
+
     /** The reading percentage, debounced by the screen. */
-    data class ScrollPercent(val percent: Int) : ReaderAction
+    data class ScrollPercent(val percent: Int, val chapterId: Long? = null, val leaving: Boolean = false) : ReaderAction
 
     /** Scrolls the page to a share of its height, from the slider of the bottom bar. */
     data class Seek(val fraction: Float) : ReaderAction
@@ -28,6 +41,5 @@ sealed interface ReaderAction {
 
     data object ResetPreferences : ReaderAction
 
-    /** Opens the quote sheet on a block, asked from the thread of its passage. */
-    data class Quote(val block: QuotedBlock) : ReaderAction
+    data class Quote(val blockIndex: Int) : ReaderAction
 }

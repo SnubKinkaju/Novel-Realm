@@ -1,0 +1,91 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+package com.novelrealm.mobile.feature.novel.page
+
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.ui.date.LocalDay
+import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListHeader
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListContent
+import com.novelrealm.mobile.feature.novel.chapters.chapterListSection
+import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
+import com.novelrealm.mobile.feature.novel.download.indicationOf
+import com.novelrealm.mobile.feature.novel.header.NovelActionRow
+import com.novelrealm.mobile.feature.novel.header.NovelDescriptionSection
+import com.novelrealm.mobile.feature.novel.header.NovelHeader
+
+@Composable
+internal fun NovelPageBody(data: NovelPageData, list: LazyListState, padding: PaddingValues,
+    onAction: (NovelDetailAction) -> Unit) {
+    val page = data.page
+    val day = rememberLocalDay()
+    val direction = LocalLayoutDirection.current
+    val top = padding.calculateTopPadding()
+    val showInfo = !page.searchOpen
+    val edges = Modifier.fillMaxSize().padding(start = padding.calculateStartPadding(direction),
+        end = padding.calculateEndPadding(direction))
+    val wide = usesTwoNovelPanes()
+    BoxWithConstraints(edges) {
+        val infoWidth = (maxWidth / 2).coerceAtMost(450.dp)
+        val embeddedHeader = showInfo && !wide
+        val chapterTop = if (embeddedHeader) 0.dp else top
+        Row(Modifier.fillMaxSize()) {
+            if (wide && showInfo) {
+                LazyColumn(Modifier.width(infoWidth),
+                    contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
+                    novelInformation(data, top, wide = true, onAction)
+                }
+            }
+
+            VerticalFastScroller(list, Modifier.weight(1f), topContentPadding = top) {
+                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = chapterTop,
+                    bottom = padding.calculateBottomPadding())) {
+                    chapterItems(data, day, top.takeIf { embeddedHeader }, onAction)
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.novelInformation(data: NovelPageData, top: Dp, wide: Boolean,
+    onAction: (NovelDetailAction) -> Unit) {
+    val novel = data.page.novel ?: return
+    val search = data.navigation.onSearch
+    item("novel") { NovelHeader(novel, top, { search(it, null) }, wide = wide) }
+
+    // Until the library answers, the heart cannot say whether the novel is in it, so it waits disabled.
+    val library = data.library.takeIf { it.loaded } ?: data.library.copy(busy = true)
+    item("actions") { NovelActionRow(novel, library, onAction) }
+    item("description") { NovelDescriptionSection(novel, initiallyExpanded = wide) { search(it.name, it.id) } }
+}
+
+private fun LazyListScope.chapterItems(data: NovelPageData, day: LocalDay, metadataInset: Dp?,
+    onAction: (NovelDetailAction) -> Unit) {
+    val page = data.page
+    val chapters = data.chapters
+    metadataInset?.let { novelInformation(data, it, wide = false, onAction) }
+    item("chapter-count") {
+        ChapterListHeader(chapters.size, !page.selection.isActive) { onAction(NovelDetailAction.ShowFilters(true)) }
+    }
+
+    if (page.awaitingChapters) return
+
+    chapterListSection(ChapterListContent(chapters, page.listSummary(chapters.size), day) { chapter, label ->
+        page.rowOf(chapter, label, data.downloads.indicationOf(chapter.id))
+    }, onAction)
+}

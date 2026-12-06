@@ -1,180 +1,141 @@
 package com.novelrealm.mobile.feature.inbox.feed
 
-import androidx.compose.foundation.clickable
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
+import com.novelrealm.mobile.core.designsystem.paging.NrPageError
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
-import com.novelrealm.mobile.core.ui.date.relativeDayLabel
+import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
+import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+import com.novelrealm.mobile.core.ui.date.LocalDay
+import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 
-private const val RETRY_LABEL = "Réessayer"
-private const val DAY_HEADER_ALPHA = 0.65f
-private const val EMPTY_ICON_ALPHA = 0.28f
-private const val EMPTY_TITLE_ALPHA = 0.8f
-
-private val EmptyIconSize = 52.dp
-private val LoadMoreSpinnerSize = 20.dp
-
-/** A page of a tab, whatever it lists: the two view models expose the same paging. */
 internal data class FeedPage<T>(
     val items: List<T>,
-    val isLoading: Boolean,
+    val loading: Boolean,
     val error: String?,
-    val isLoadingMore: Boolean,
-    val endReached: Boolean,
-)
+    val offline: Boolean,
+    val loadingMore: Boolean,
+    val hasMore: Boolean,
+    val pageError: String?,
+) {
+    val failure: String? get() = if (error != null && offline) "Hors connexion" else error
+    val idle: Boolean get() = !loading && !loadingMore
+    private val failed: Boolean get() = error != null || pageError != null
+    val canLoadMore: Boolean get() = hasMore && idle && !failed
+}
 
-internal data class EmptyFeedText(val icon: ImageVector, val title: String, val subtitle: String)
-
-/** How a tab lists its items: [key] must be unique, [dateOf] groups them by day. */
+/** How a feed reads its rows; [emptyIcon] stands above the [empty] message. */
 internal data class FeedSpec<T>(
-    val key: (T) -> Any,
-    val dateOf: (T) -> String?,
-    val empty: EmptyFeedText,
-    val onRetry: () -> Unit,
-    val onLoadMore: () -> Unit,
+    val key: (T) -> String,
+    val dateOf: (T) -> String,
+    val empty: String,
+    val retry: () -> Unit,
+    val more: () -> Unit,
+    val emptyIcon: ImageVector? = null,
 )
 
 @Composable
-internal fun <T> FeedList(
-    page: FeedPage<T>,
-    spec: FeedSpec<T>,
-    listState: LazyListState,
-    itemContent: @Composable (T) -> Unit,
-) {
-    when {
-        page.isLoading -> LoadingScreen()
-        page.error != null -> EmptyScreen(message = page.error, actionLabel = RETRY_LABEL, onAction = spec.onRetry)
-        page.items.isEmpty() -> EmptyFeed(text = spec.empty)
-        else -> LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, bottom = 28.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            dayGroupedItems(items = page.items, spec = spec, itemContent = itemContent)
+internal fun <T> FeedList(page: FeedPage<T>, spec: FeedSpec<T>,
+    day: LocalDay = rememberLocalDay(), row: @Composable (T) -> Unit) {
+    val list = rememberLazyListState()
 
-            if (!page.endReached) loadMoreItem(isLoading = page.isLoadingMore, onClick = spec.onLoadMore)
+    if (page.items.isEmpty()) {
+        EmptyFeed(page, spec)
+
+        return
+    }
+
+    val sections = remember(page.items, spec.dateOf, day) { feedSections(page.items, spec.dateOf, day) }
+
+    if (page.canLoadMore) {
+        LoadMoreEffect(list, spec.more)
+    }
+
+    VerticalFastScroller(list, Modifier.fillMaxSize()) {
+        LazyColumn(state = list) {
+            page.failure?.let { item { FeedMessage(it, spec.retry) } }
+
+            sectionItems(sections, spec, row)
+            footerItems(page, spec)
         }
     }
 }
 
-/**
- * Sections the list by day, "Aujourd'hui", "Hier" or a date, so that fifty cards do not form a wall without landmarks.
- * The server sends the most recent first, and the order received is kept rather than sorted again.
- */
-private fun <T> LazyListScope.dayGroupedItems(
-    items: List<T>,
-    spec: FeedSpec<T>,
-    itemContent: @Composable (T) -> Unit,
-) {
-    var currentDay: String? = null
-    items.forEach { entry ->
-        val day = relativeDayLabel(spec.dateOf(entry))
+private fun <T> LazyListScope.sectionItems(sections: Map<FeedSection, List<T>>, spec: FeedSpec<T>,
+    row: @Composable (T) -> Unit) {
+    sections.forEach { (section, items) ->
+        if (sections.size > 1) item(key = "section-${section.name}") { ListGroupHeader(section.label) }
+        items(items, key = spec.key) { item -> row(item) }
+    }
+}
 
-        if (day != currentDay) {
-            currentDay = day
-            item(key = "day-$day", contentType = "day") { DayHeader(day) }
-        }
+private fun <T> LazyListScope.footerItems(page: FeedPage<T>, spec: FeedSpec<T>) {
+    if (page.pageError != null) item(key = "more-error") { NrPageError(page.pageError, spec.more) }
 
-        item(key = spec.key(entry), contentType = "card") {
-            itemContent(entry)
-            Spacer(Modifier.height(10.dp))
+    if (page.loadingMore) item(key = "more") { NrLoadingFooter() }
+}
+
+@Composable
+private fun <T> EmptyFeed(page: FeedPage<T>, spec: FeedSpec<T>, modifier: Modifier = Modifier) {
+    val failure = page.failure
+
+    if (page.canLoadMore) LaunchedEffect(page) { spec.more() }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            failure != null -> FeedMessage(failure, spec.retry)
+            page.pageError != null -> FeedMessage(page.pageError, spec.more)
+            page.loading || page.loadingMore || page.canLoadMore ->
+                LoadingScreen()
+            else -> EmptyFeedMessage(spec)
         }
     }
 }
 
 @Composable
-private fun DayHeader(label: String) {
-    Text(
-        text = label.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.9.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DAY_HEADER_ALPHA),
-        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
-    )
-}
+private fun <T> EmptyFeedMessage(spec: FeedSpec<T>) {
+    val icon = spec.emptyIcon
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ContentAlpha.SECONDARY)
 
-private fun LazyListScope.loadMoreItem(isLoading: Boolean, onClick: () -> Unit) {
-    item(contentType = "more") {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(LoadMoreSpinnerSize), strokeWidth = 2.dp)
-            } else {
-                Text(
-                    text = "Voir plus",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onClick)
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-        }
-    }
+    EmptyContent(spec.empty, Modifier.fillMaxSize(), decoration = icon?.let {
+        { Icon(it, null, Modifier.size(NrSize.touch), tint = muted) }
+    })
 }
 
 @Composable
-private fun EmptyFeed(text: EmptyFeedText) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 90.dp, start = 32.dp, end = 32.dp),
-    ) {
-        Icon(
-            imageVector = text.icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = EMPTY_ICON_ALPHA),
-            modifier = Modifier.size(EmptyIconSize),
-        )
-
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = text.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = EMPTY_TITLE_ALPHA),
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = text.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+private fun FeedMessage(text: String, retry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(NrSpace.lg), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
+        NrText(NrTextRole.Body, text)
+        NrButton(NrButtonSpec("Réessayer", NrButtonKind.Text), retry)
     }
 }

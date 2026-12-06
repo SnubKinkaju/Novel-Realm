@@ -1,0 +1,94 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+package com.novelrealm.mobile.core.designsystem.appbar
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+
+@OptIn(ExperimentalMaterial3Api::class)
+data class SearchToolbarOptions(val titleContent: @Composable () -> Unit = {}, val navigateUp: (() -> Unit)? = null,
+    val searchEnabled: Boolean = true, val placeholderText: String = "Rechercher", val onSearch: (String) -> Unit = {},
+    val onClickCloseSearch: (() -> Unit)? = null, val actions: @Composable RowScope.() -> Unit = {},
+    val scrollBehavior: TopAppBarScrollBehavior? = null, val windowInsets: WindowInsets? = null)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchToolbar(searchQuery: String?, onChangeSearchQuery: (String?) -> Unit, modifier: Modifier = Modifier,
+    options: SearchToolbarOptions = SearchToolbarOptions()) {
+    val onClickCloseSearch = options.onClickCloseSearch ?: { onChangeSearchQuery(null) }
+    val focus = remember { FocusRequester() }
+    BackHandler(enabled = searchQuery != null, onBack = onClickCloseSearch)
+    AppBar(titleContent = {
+        if (searchQuery == null) {
+            options.titleContent()
+        } else {
+            SearchInput(searchQuery, onChangeSearchQuery, focus, SearchFieldActions(options.placeholderText,
+                options.onSearch))
+        }
+    }, modifier = modifier, options = AppBarOptions(navigateUp = if (
+        searchQuery == null) options.navigateUp else onClickCloseSearch, actions = {
+        if (options.searchEnabled && searchQuery == null) {
+            IconButton({ onChangeSearchQuery("") }) { Icon(Icons.Rounded.Search, "Rechercher") }
+        } else if (options.searchEnabled && !searchQuery.isNullOrEmpty()) {
+            IconButton({ onChangeSearchQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close, "Effacer") }
+        }
+
+        options.actions(this)
+    }, scrollBehavior = options.scrollBehavior, windowInsets = options.windowInsets))
+}
+
+
+private data class SearchFieldActions(val placeholder: String, val submit: (String) -> Unit)
+
+@Composable
+private fun SearchInput(searchQuery: String, onChangeSearchQuery: (String?) -> Unit, focus: FocusRequester,
+    actions: SearchFieldActions) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val manager = LocalFocusManager.current
+    val style = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onBackground,
+        fontWeight = FontWeight.Normal, fontSize = 18.sp)
+    BasicTextField(searchQuery, { onChangeSearchQuery(it) },
+        Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = actions.placeholder },
+        textStyle = style, singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            if (searchQuery.isNotBlank()) { actions.submit(searchQuery); manager.clearFocus(); keyboard?.hide() }
+        }), decorationBox = { inner -> Box {
+            if (searchQuery.isEmpty()) Text(actions.placeholder, Modifier.alpha(ContentAlpha.SECONDARY),
+                style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            inner()
+        } })
+    LaunchedEffect(Unit) { if (searchQuery.isEmpty()) { focus.requestFocus(); keyboard?.show() } }
+}

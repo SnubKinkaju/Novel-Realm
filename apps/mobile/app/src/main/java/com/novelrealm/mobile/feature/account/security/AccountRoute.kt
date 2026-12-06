@@ -5,8 +5,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object AccountRoute
 
-/** [onAccountDeleted] runs once the account is gone and the session closed. */
+/** [onBack] is null beside the list of the settings on a tablet; [onAccountDeleted] runs once the account is gone. */
 data class AccountNavigation(
-    val onBack: () -> Unit,
+    val onBack: (() -> Unit)?,
     val onAccountDeleted: () -> Unit,
+    val onLogout: () -> Unit,
+    val onEditProfile: () -> Unit,
 )

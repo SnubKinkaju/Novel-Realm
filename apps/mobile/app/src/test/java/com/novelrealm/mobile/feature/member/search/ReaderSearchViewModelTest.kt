@@ -1,0 +1,114 @@
+package com.novelrealm.mobile.feature.member.search
+
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.MemberRelationStatus
+import com.novelrealm.client.model.MemberSuggestionResponse
+import com.novelrealm.mobile.core.data.account.MEMBER_ID
+import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
+import com.novelrealm.mobile.core.ui.person.PersonIdentity
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReaderSearchViewModelTest {
+    @get:Rule val main = MainDispatcherRule(StandardTestDispatcher())
+
+    private val api = MemberApiFixture()
+    private val recents = RecentReaderStore(InMemorySharedPreferences(), 1)
+
+    private fun viewModel() = ReaderSearchViewModel(SavedStateHandle(), api.relationships, recents)
+
+    private fun suggestion(id: Long) = MemberSuggestionResponse(member = api.reader.copy(id = id, pseudo = "L$id"),
+        reason = null)
+
+    @Test
+    fun typingWaitsForThePauseThenListsTheMatchesAndClearingReturnsToSuggestions() = runTest {
+        api.suggested = listOf(suggestion(2))
+
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Query("N"))
+        model.onAction(ReaderSearchAction.Query("Noé"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Noé" to null), api.searches)
+        assertEquals(listOf(MEMBER_ID), model.uiState.value.results.rows.map { it.id })
+
+        model.onAction(ReaderSearchAction.Query(""))
+
+        assertTrue(model.uiState.value.idle)
+        assertEquals(listOf(2L), model.uiState.value.suggestions.rows.map { it.member.id })
+    }
+
+    @Test
+    fun aDismissedSuggestionLeavesAtOnceAndUndoPutsItBackInPlace() = runTest {
+        api.suggested = listOf(suggestion(2), suggestion(3), suggestion(4))
+
+        val model = viewModel()
+        advanceUntilIdle()
+
+        model.onAction(ReaderSearchAction.Dismiss(3))
+        advanceUntilIdle()
+
+        val notice = model.uiState.value.notices.single()
+
+        assertEquals(listOf(2L, 4L), model.uiState.value.suggestions.rows.map { it.member.id })
+        assertEquals("Suggestion masquée", notice.message)
+
+        model.onAction(ReaderSearchAction.NoticeHandled(notice.id, undo = true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L, 3L, 4L), model.uiState.value.suggestions.rows.map { it.member.id })
+        assertEquals(listOf(3L to true, 3L to false), api.dismissals)
+    }
+
+    @Test
+    fun aReaderDismissedOnAnotherScreenLeavesTheSuggestionsWithoutANotice() = runTest {
+        api.suggested = listOf(suggestion(2), suggestion(3))
+
+        val model = viewModel()
+        advanceUntilIdle()
+
+        api.relationships.dismiss(3)
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L), model.uiState.value.suggestions.rows.map { it.member.id })
+        assertTrue(model.uiState.value.notices.isEmpty())
+    }
+
+    @Test
+    fun followingFromTheResultsFlipsThePillAndAnOpenedReaderBecomesRecent() = runTest {
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Query("Noé"))
+        advanceUntilIdle()
+
+        model.onAction(ReaderSearchAction.Follow(MEMBER_ID))
+        advanceUntilIdle()
+        model.onAction(ReaderSearchAction.Opened(PersonIdentity(MEMBER_ID, "Noé", null)))
+
+        assertEquals(MemberRelationStatus.FOLLOWING, model.uiState.value.results.rows.single().relation)
+        assertEquals(listOf(MEMBER_ID), recents.read().map { it.id })
+    }
+
+    @Test
+    fun clearingTheRecentsCanBeUndone() = runTest {
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Opened(PersonIdentity(5, "Lea", null)))
+        model.onAction(ReaderSearchAction.ClearRecents)
+        advanceUntilIdle()
+
+        assertTrue(model.uiState.value.recents.isEmpty())
+
+        model.onAction(ReaderSearchAction.NoticeHandled(model.uiState.value.notices.single().id, undo = true))
+
+        assertEquals(listOf(5L), model.uiState.value.recents.map { it.id })
+    }
+}

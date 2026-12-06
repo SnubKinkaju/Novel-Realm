@@ -1,0 +1,100 @@
+package com.novelrealm.mobile.feature.messages.bubble
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+
+/** The share of the timeline's width a quote takes at most, narrower than the bubble that answers it. */
+private const val QUOTE_WIDTH = 0.7f
+
+/** How far the answering bubble covers the foot of its quote, so that the two read as one. */
+private val Tuck = 10.dp
+
+/**
+ * The message a reply answers, out of its bubble as Instagram draws it: a muted line saying who answers whom, over a
+ * faded bubble of the quoted text on the replier's side, its foot tucked under the reply. A quote of your own message
+ * keeps a hint of your colour. A tap scrolls to the original, which flashes.
+ */
+@Composable
+internal fun ReplyContext(reply: ReplyResponse, item: BubbleItem, onJump: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.pseudo)
+    val excerpt = if (reply.removed) "Message retiré" else reply.excerpt ?: "Message"
+
+    Column(Modifier.padding(top = NrSpace.sm).clickable(onClickLabel = "Voir le message cité", onClick = onJump)
+        .clearAndSetSemantics { contentDescription = "$label : $excerpt" },
+        horizontalAlignment = if (item.mine) Alignment.End else Alignment.Start) {
+        Row(Modifier.padding(horizontal = NrSpace.xs).padding(bottom = NrSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(NrSize.iconMeta - NrSpace.hair),
+                colors.onSurfaceVariant)
+            Text(label, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall)
+        }
+
+        QuoteBubble(excerpt, reply.removed, own = reply.senderId != item.peer.id)
+    }
+}
+
+@Composable
+private fun QuoteBubble(excerpt: String, removed: Boolean, own: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val accent = colors.primary
+    val fill = if (own) accent.copy(alpha = OWN_FILL).compositeOver(colors.surface) else colors.surface
+    val ring = if (own) accent.copy(alpha = OWN_RING).compositeOver(colors.surface) else colors.outlineVariant
+    val ink = if (own) accent.copy(alpha = OWN_INK).compositeOver(colors.onSurfaceVariant) else colors.onSurfaceVariant
+
+    Text(excerpt, Modifier.tucked(Tuck).clip(NrShape.large).background(fill).border(NrLayout.hairline, ring,
+        NrShape.large).padding(start = NrSpace.md + NrSpace.hair, end = NrSpace.md + NrSpace.hair, top = NrSpace.sm,
+        bottom = NrSpace.sm + Tuck), ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        fontStyle = if (removed) FontStyle.Italic else null, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** How much of the accent tints the fill, the ring and the ink of a quote of your own message. */
+private const val OWN_FILL = 0.16f
+private const val OWN_RING = 0.28f
+private const val OWN_INK = 0.5f
+
+/** At most [QUOTE_WIDTH] of the room, and [tuck] shorter than drawn, so that what follows covers its foot. */
+private fun Modifier.tucked(tuck: Dp): Modifier = layout { measurable, constraints ->
+    val narrow = constraints.copy(maxWidth = (constraints.maxWidth * QUOTE_WIDTH).toInt())
+    val placeable = measurable.measure(narrow)
+    val shown = (placeable.height - tuck.roundToPx()).coerceAtLeast(0)
+
+    layout(placeable.width, shown) { placeable.place(0, 0) }
+}
+
+/** Who answers whom: « Vous avez répondu à Léa », « Léa vous a répondu », or a reply to one's own message. */
+internal fun replyLabel(mine: Boolean, quotesMine: Boolean, peer: String): String = when {
+    mine && quotesMine -> "Vous avez répondu à votre message"
+    mine -> "Vous avez répondu à $peer"
+    quotesMine -> "$peer vous a répondu"
+    else -> "$peer a répondu à son message"
+}

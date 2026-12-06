@@ -1,0 +1,47 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+package com.novelrealm.mobile.feature.explore.filters
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.theme.header
+
+@Composable
+internal fun CollapsibleBox(heading: String, content: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }
+            .semantics { stateDescription = if (expanded) "Développé" else "Réduit" }
+            .padding(horizontal = 24.dp, vertical = 12.dp)) {
+            Text(heading, style = MaterialTheme.typography.header)
+
+            Spacer(Modifier.weight(1f))
+
+            Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            content()
+        }
+    }
+}

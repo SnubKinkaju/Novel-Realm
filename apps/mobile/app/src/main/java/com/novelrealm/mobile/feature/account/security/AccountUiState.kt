@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.account.security
 
+import com.novelrealm.mobile.core.network.ApiResult
+
 internal const val PASSWORD_MIN_LENGTH = 8
 
 data class PasswordForm(
@@ -27,6 +29,8 @@ data class AccountUiState(
     val isDeleting: Boolean = false,
     val deleteError: String? = null,
     val accountDeleted: Boolean = false,
+    val email: String? = null,
+    val loadError: ApiResult.Error? = null,
 ) {
 
     val canChangePassword: Boolean get() = passwordForm.isComplete && !isChangingPassword

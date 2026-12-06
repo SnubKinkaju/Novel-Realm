@@ -1,204 +1,143 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.novelrealm.mobile.feature.novel.header
 
+import android.content.ClipData
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
-import java.util.Locale
+import kotlinx.coroutines.launch
 
-private val BannerBlur = 28.dp
-private const val BANNER_ALPHA = 0.55f
+private const val BACKDROP_OPACITY = 0.2f
+private const val WIDE_COVER_WIDTH = 0.65f
+private const val SECONDARY_OPACITY = 0.78f
 
-private const val SCRIM_TOP_ALPHA = 0.15f
-private const val SCRIM_MIDDLE_STOP = 0.55f
-private const val SCRIM_MIDDLE_ALPHA = 0.30f
-private const val SCRIM_BOTTOM_ALPHA = 0.45f
-
-private const val FADE_START_STOP = 0.62f
-
-private val CoverWidth = 124.dp
-private val CoverElevation = 18.dp
-private val CoverShape = RoundedCornerShape(12.dp)
-
-
-private const val COMPLETED_LABEL = "Terminé"
-private const val ONGOING_LABEL = "En cours"
-
-private const val TITLE_MAX_LINES = 3
-private const val TITLE_LINE_HEIGHT_SCALE = 1.1f
-private const val META_ALPHA = 0.82f
-
-/**
- * `Modifier.blur` blurs nothing before Android 12: a dark scrim over the banner keeps it legible without the blur, the
- * image then reading as darkened rather than broken.
- */
 @Composable
-fun NovelHeader(novel: NovelDetailResponse, chapterCount: Int, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth()) {
-        BannerBackground(coverImageUrl = novel.coverImageUrl, modifier = Modifier.matchParentSize())
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 22.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            // `clip = false` lets the shadow spill out of the frame, which detaches the cover from the banner.
-            NovelCover(
-                coverUrl = novel.coverImageUrl,
-                contentDescription = novel.title,
-                modifier = Modifier
-                    .width(CoverWidth)
-                    .shadow(elevation = CoverElevation, shape = CoverShape, clip = false),
-            )
+internal fun NovelHeader(novel: NovelDetailResponse, topPadding: Dp, search: (String) -> Unit,
+    wide: Boolean = false) {
+    var coverOpen by rememberSaveable(novel.id) { mutableStateOf(false) }
+    val background = MaterialTheme.colorScheme.background
+    Box(Modifier.fillMaxWidth()) {
+        AsyncImage(resolveImageUrl(novel.coverImageUrl), null, Modifier.matchParentSize().drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, background)))
+        }.blur(4.dp).alpha(BACKDROP_OPACITY), contentScale = ContentScale.Crop)
 
-            Spacer(Modifier.width(18.dp))
-            NovelSummary(novel = novel, chapterCount = chapterCount, modifier = Modifier.padding(bottom = 4.dp))
+        val inset = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topPadding + 16.dp)
+
+        if (wide) {
+            Column(inset, horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                HeaderCover(novel, Modifier.fillMaxWidth(WIDE_COVER_WIDTH)) { coverOpen = true }
+                NovelIdentity(novel, search, centered = true)
+            }
+        } else {
+            Row(inset, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                HeaderCover(novel, Modifier.width(100.dp).align(Alignment.Top)) { coverOpen = true }
+                NovelIdentity(novel, search)
+            }
         }
+    }
+
+    if (coverOpen) Dialog(onDismissRequest = { coverOpen = false }) {
+        HeaderCover(novel, Modifier.fillMaxWidth()) { coverOpen = false }
     }
 }
 
 @Composable
-private fun BannerBackground(coverImageUrl: String?, modifier: Modifier = Modifier) {
-    Box(modifier = modifier) {
-        AsyncImage(
-            model = resolveImageUrl(coverImageUrl),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(BannerBlur)
-                .alpha(BANNER_ALPHA),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = SCRIM_TOP_ALPHA),
-                        SCRIM_MIDDLE_STOP to Color.Black.copy(alpha = SCRIM_MIDDLE_ALPHA),
-                        1f to Color.Black.copy(alpha = SCRIM_BOTTOM_ALPHA),
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        FADE_START_STOP to Color.Transparent,
-                        1f to MaterialTheme.colorScheme.background,
-                    ),
-                ),
-        )
-    }
+private fun HeaderCover(novel: NovelDetailResponse, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    NovelCover(novel.coverImageUrl, "Couverture du roman", modifier.clickable(onClick = onClick),
+        CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title,
+            artworkKey = novel.id.toString()))
 }
 
-/** White rather than a theme color: the banner is dark in both themes, where a light-theme gray would not read. */
 @Composable
-private fun NovelSummary(novel: NovelDetailResponse, chapterCount: Int, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = novel.title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = TITLE_MAX_LINES,
-            overflow = TextOverflow.Ellipsis,
-            color = Color.White,
-            lineHeight = MaterialTheme.typography.headlineMedium.fontSize * TITLE_LINE_HEIGHT_SCALE,
-        )
+private fun NovelIdentity(novel: NovelDetailResponse, search: (String) -> Unit, centered: Boolean = false) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copy = { label: String, value: String ->
+        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(label, value).toClipEntry()) }
+    }
 
-        if (novel.author.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            MetaLine(icon = Icons.Filled.Person, text = novel.author)
-        }
-
-        val status = statusLine(novel.status, chapterCount)
-
-        if (status.isNotEmpty()) {
-            Spacer(Modifier.height(5.dp))
-            MetaLine(icon = statusIcon(novel.status), text = status)
-        }
-
-        if (novel.ratingCount > 0) {
-            Spacer(Modifier.height(5.dp))
-            MetaLine(
-                icon = Icons.Filled.Star,
-                text = "%.1f · %d avis".format(Locale.getDefault(), novel.averageRating, novel.ratingCount),
-                iconTint = MaterialTheme.colorScheme.primary,
-            )
-        }
+    val author = novel.author.ifBlank { "Auteur inconnu" }
+    val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = alignment) {
+        Text(novel.title, style = MaterialTheme.typography.titleLarge,
+            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.combinedClickable(onClick = { search(novel.title) },
+                onLongClick = { copy("Titre", novel.title) }))
+        Spacer(Modifier.height(2.dp))
+        HeaderFact(Icons.Outlined.PersonOutline, author, Modifier.combinedClickable(enabled = novel.author.isNotBlank(),
+            onClick = { search(author) }, onLongClick = { copy("Auteur", author) }))
+        Spacer(Modifier.height(2.dp))
+        HeaderFact(statusIcon(novel.status), statusLine(novel.status))
     }
 }
 
 @Composable
-private fun MetaLine(icon: ImageVector, text: String, iconTint: Color? = null) {
-    val muted = Color.White.copy(alpha = META_ALPHA)
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = iconTint ?: muted)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun HeaderFact(icon: ImageVector, label: String, modifier: Modifier = Modifier) {
+    Row(modifier.alpha(SECONDARY_OPACITY), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(16.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall)
     }
 }
 
-/** A status this version of the app does not know gets the plain book, rather than the clock of an ongoing novel. */
 internal fun statusIcon(status: NovelStatus): ImageVector = when (status) {
     NovelStatus.COMPLETED -> Icons.Filled.DoneAll
-    NovelStatus.ONGOING -> Icons.Filled.Schedule
+    NovelStatus.ONGOING -> Icons.Outlined.Schedule
     NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> Icons.AutoMirrored.Filled.MenuBook
 }
 
-internal fun statusLine(status: NovelStatus, chapterCount: Int): String {
-    val label = when (status) {
-        NovelStatus.COMPLETED -> COMPLETED_LABEL
-        NovelStatus.ONGOING -> ONGOING_LABEL
-        NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> null
-    }
-
-    return listOfNotNull(label, "$chapterCount ch.".takeIf { chapterCount > 0 }).joinToString(" · ")
+internal fun statusLine(status: NovelStatus): String = when (status) {
+    NovelStatus.COMPLETED -> "Terminé"
+    NovelStatus.ONGOING -> "En cours"
+    NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> "Inconnu"
 }

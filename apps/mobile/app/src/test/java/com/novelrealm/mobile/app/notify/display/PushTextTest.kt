@@ -18,7 +18,7 @@ class PushTextTest {
 
     @Test
     fun aReplySaysWhoAnsweredAndWhere() {
-        assertEquals(PushText("Bob a répondu à ton message", "Roman · Chap. 3"), pushTextOf(REPLY))
+        assertEquals(PushText("Bob a répondu à votre commentaire", "Roman · Ch. 3"), pushTextOf(REPLY))
     }
 
     @Test
@@ -30,16 +30,16 @@ class PushTextTest {
             chapterNumber = null,
         )
 
-        assertEquals(PushText("Quelqu'un te mentionne", null), pushTextOf(mention))
+        assertEquals(PushText("Quelqu’un vous mentionne", null), pushTextOf(mention))
     }
 
     @Test
-    fun groupedReactionsNameTheLatestAndCountTheOthers() {
+    fun groupedReactionsNameTheLatestReactorAndCountTheOthers() {
         val reaction = REPLY.copy(type = NotificationType.REACTION)
 
-        assertEquals("Bob a réagi à ton message", pushTextOf(reaction).title)
-        assertEquals("Bob et 1 autre ont réagi à ton message", pushTextOf(reaction.copy(eventCount = 2)).title)
-        assertEquals("Bob et 4 autres ont réagi à ton message", pushTextOf(reaction.copy(eventCount = 5)).title)
+        assertEquals("Bob a réagi à votre commentaire", pushTextOf(reaction).title)
+        assertEquals("Bob et 1 autre ont réagi à votre commentaire", pushTextOf(reaction.copy(eventCount = 2)).title)
+        assertEquals("Bob et 4 autres ont réagi à votre commentaire", pushTextOf(reaction.copy(eventCount = 5)).title)
     }
 
     @Test
@@ -54,6 +54,6 @@ class PushTextTest {
     fun aKindThisVersionDoesNotKnowGuessesNothing() {
         val unknown = REPLY.copy(type = NotificationType.UNKNOWN_DEFAULT_OPEN_API)
 
-        assertEquals(PushText("Du nouveau pour toi", "Roman · Chap. 3"), pushTextOf(unknown))
+        assertEquals(PushText("Nouvelle notification", "Roman · Ch. 3"), pushTextOf(unknown))
     }
 }

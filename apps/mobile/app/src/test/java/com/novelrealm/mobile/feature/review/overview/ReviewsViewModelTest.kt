@@ -9,17 +9,18 @@ import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 private const val NOVEL_ID = 1L
 private const val USER_ID = 7L
@@ -112,14 +113,98 @@ class ReviewsViewModelTest {
     }
 
     @Test
-    fun deletingEmptiesTheForm() = runTest {
+    fun withdrawingKeepsAnUnpublishedDraft() = runTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
 
         val viewModel = viewModel()
 
         viewModel.onAction(ReviewsAction.Delete)
 
-        val emptyForm = MyReviewForm(rating = 0, body = "", published = false, canSave = false)
-        assertEquals(emptyForm, viewModel.uiState.value.myReviewForm)
+        val draft = MyReviewForm(rating = RATING, body = "Superbe", published = false, canSave = true)
+        assertEquals(draft, viewModel.uiState.value.myReviewForm)
     }
+
+    @Test
+    fun theDockActionFollowsThePublishedReviewThroughWithdrawalAndPublication() = runTest {
+        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Un avis")
+
+        val model = viewModel()
+        assertEquals("Modifier mon avis", model.uiState.value.editButton.label)
+        model.onAction(ReviewsAction.Delete)
+        assertEquals("Écrire un avis", model.uiState.value.editButton.label)
+        assertNull(mine)
+
+        model.onAction(ReviewsAction.Save)
+
+        assertEquals("Modifier mon avis", model.uiState.value.editButton.label)
+        assertEquals("Un avis", mine?.body)
+    }
+
+    @Test
+    fun reopeningTheTabLeavesAWithdrawnReviewUnpublished() = runTest {
+        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Un avis")
+
+        val model = viewModel()
+        model.onAction(ReviewsAction.Delete)
+        model.onAction(ReviewsAction.Retry)
+
+        assertNull(mine)
+        assertNull(upserted)
+        assertEquals("Un avis", model.uiState.value.myBody)
+        assertTrue(model.uiState.value.dirty)
+    }
+
+    @Test
+    fun aRefusedPublicationKeepsTheDraftAndCanBeRetried() = runTest {
+        val model = viewModel()
+        val publish = reviewApi.onUpsert
+        reviewApi.onUpsert = { throw java.io.IOException("offline") }
+        model.onAction(ReviewsAction.Rate(RATING))
+        model.onAction(ReviewsAction.ChangeBody("Un monde à découvrir"))
+        model.onAction(ReviewsAction.Save)
+
+        assertEquals("Un monde à découvrir", model.uiState.value.myBody)
+        assertNotNull(model.uiState.value.formError)
+        assertFalse(model.uiState.value.saved)
+
+        reviewApi.onUpsert = publish
+        model.onAction(ReviewsAction.Save)
+
+        assertTrue(model.uiState.value.saved)
+        assertEquals("Un monde à découvrir", mine?.body)
+    }
+
+    @Test
+    fun aPaginationFailureKeepsTheVisibleReviewsAndRetriesTheSamePage() = runTest {
+        val model = viewModel()
+        val list = reviewApi.onList
+        reviewApi.onList = { throw java.io.IOException("offline") }
+
+        model.onAction(ReviewsAction.LoadMore)
+
+        assertEquals(FirstPage, model.uiState.value.reviews)
+        assertTrue(model.uiState.value.pageError != null)
+
+        reviewApi.onList = list
+        model.onAction(ReviewsAction.LoadMore)
+
+        assertEquals(FirstPage + SecondPage, model.uiState.value.reviews)
+        assertNull(model.uiState.value.pageError)
+    }
+
+    @Test
+    fun aDraftSurvivesRecreationAndReloadOfAnExistingReview() = runTest {
+        val handle = androidx.lifecycle.SavedStateHandle()
+        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
+
+        val first = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        first.onAction(ReviewsAction.ChangeBody("Brouillon"))
+
+        val recreated = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        recreated.onAction(ReviewsAction.Retry)
+
+        assertEquals("Brouillon", recreated.uiState.value.myBody)
+        assertEquals("Original", recreated.uiState.value.myReview?.body)
+    }
+
 }

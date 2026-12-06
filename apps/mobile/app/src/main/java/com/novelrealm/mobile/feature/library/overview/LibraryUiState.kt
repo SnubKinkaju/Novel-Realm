@@ -1,69 +1,148 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.library.overview
 
-import com.novelrealm.client.model.CategoryDetailResponse
-import com.novelrealm.client.model.LibraryEntryResponse
-import com.novelrealm.client.model.NovelProgressSummaryResponse
-import com.novelrealm.client.model.NovelResponse
+import com.novelrealm.client.model.LibraryBrowseResponse
+import com.novelrealm.client.model.LibraryItemResponse
+import com.novelrealm.client.model.ResumeChapter
+import com.novelrealm.client.model.ShelfPreferenceResponse
+import com.novelrealm.client.model.ShelfScopeType
+import com.novelrealm.client.model.ShelfSummaryResponse
+import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
+import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.feature.library.cache.LibraryTabPage
+import com.novelrealm.mobile.feature.library.cache.keptFor
+import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
+import com.novelrealm.mobile.feature.library.selection.LibraryUndo
+import com.novelrealm.mobile.feature.library.tabs.tabKey
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.util.UUID
+
+data class LibraryRangeAnchor(val scope: ShelfScopeType, val categoryId: Long?, val novelId: Long)
+
+data class LibraryUiState(
+    val criteria: LibraryCriteria = LibraryCriteria(),
+    val summary: ShelfSummaryResponse? = null,
+    val result: LibraryBrowseResponse? = null,
+    val items: List<LibraryItemResponse> = emptyList(),
+    val preference: ShelfPreferenceResponse? = null,
+    val resumeTargets: Map<Long, ResumeChapter> = emptyMap(),
+    val display: LibraryDisplay = LibraryDisplay(),
+    val selection: Set<Long> = emptySet(),
+    val rangeAnchor: LibraryRangeAnchor? = null,
+    val filingShelfId: Long? = null,
+    val busy: Boolean = false,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val overviewError: String? = null,
+    val error: String? = null,
+    val offline: Boolean = false,
+    val overviewOffline: Boolean = false,
+    val pageError: String? = null,
+    val refreshing: Boolean = false,
+    val lastSyncMillis: Long? = null,
+    val writingShelf: Boolean = false,
+    val shelfError: String? = null,
+    val notices: List<LibraryNotice> = emptyList(),
+    val downloads: LibraryDownloadUiState = LibraryDownloadUiState(),
+    val tabPages: Map<String, LibraryTabPage> = emptyMap(),
+) {
+    val message: String? get() = notices.firstOrNull()?.text
+    val filtered: Boolean get() = criteria.query.isNotBlank() || criteria.status != null || criteria.unread ||
+        criteria.excludeUnread
+    val selecting: Boolean get() = selection.isNotEmpty() || filingShelfId != null
+    val canLoadMore: Boolean
+        get() = !loading && !loadingMore && result.let { it != null && criteria.page + 1 < it.items.totalPages }
+
+    val selectedItems: List<LibraryItemResponse> get() = items.filter { it.novel.id in selection }
+}
+
+data class LibraryNotice(val id: String, val text: String, val undo: List<LibraryUndo> = emptyList(),
+    val retry: Boolean = false)
+
+/** The library with its downloads, its loaded novels kept to those the « Téléchargés » filter accepts. */
+internal fun LibraryUiState.withDownloads(downloads: LibraryDownloadUiState): LibraryUiState =
+    copy(downloads = downloads, items = if (downloads.filtering) items.filter(downloads::accepts) else items)
+
+/** The shelves and the addition preference just asked, each kept from before when its request failed. */
+internal fun LibraryUiState.withOverview(shelves: ApiResult<ShelfSummaryResponse>,
+    preference: ApiResult<ShelfPreferenceResponse>): LibraryUiState {
+    val failure = listOf(shelves, preference).filterIsInstance<ApiResult.Error>().firstOrNull()
+
+    return copy(
+        summary = shelves.dataOrNull() ?: summary,
+        preference = preference.dataOrNull() ?: this.preference,
+        overviewError = failure?.libraryMessage(),
+        overviewOffline = failure?.isConnectionFailure == true,
+    )
+}
+
+internal fun LibraryUiState.withResumeTarget(id: Long, target: ResumeChapter?) =
+    copy(resumeTargets = if (target == null) resumeTargets - id else resumeTargets + (id to target))
+
+internal fun LibraryUiState.withNotice(text: String, undo: List<LibraryUndo> = emptyList(),
+    retry: Boolean = false): LibraryUiState =
+    copy(notices = notices + LibraryNotice(UUID.randomUUID().toString(), text, undo, retry))
+
+internal fun ApiResult.Error.libraryMessage(): String = when (code) {
+    null -> withoutStatus("Vérifiez votre connexion et réessayez.")
+    HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."
+    else -> userMessage()
+}
+
+internal fun LibraryUiState.select(novelId: Long, range: Boolean = false): LibraryUiState {
+    val anchor = LibraryRangeAnchor(criteria.scope, criteria.categoryId, novelId)
+    val selected = when {
+        range -> rangeTo(novelId)
+        novelId in selection -> selection - novelId
+        else -> selection + novelId
+    }
+
+    return copy(selection = selected, rangeAnchor = anchor.takeIf { novelId in selected })
+}
+
+private fun LibraryUiState.rangeTo(novelId: Long): Set<Long> {
+    val ids = items.map { it.novel.id }
+    val anchor = rangeAnchor?.takeIf {
+        it.scope == criteria.scope && it.categoryId == criteria.categoryId && it.novelId in selection
+    }
+
+    val start = ids.indexOf(anchor?.novelId)
+    val end = ids.indexOf(novelId)
+
+    if (start < 0 || end < 0) return selection + novelId
+
+    return selection + ids.subList(minOf(start, end), maxOf(start, end) + 1)
+}
+
+internal fun LibraryUiState.allSelected(): Set<Long> = items.mapTo(linkedSetOf()) { it.novel.id }
+
+internal fun LibraryUiState.inverted(): Set<Long> = items.asSequence().map { it.novel.id }
+    .filterNot { it in selection }.toCollection(linkedSetOf())
 
 /**
- * [readFractionByNovel] runs from 0 to 1 and feeds the progress bar of each cover. [statusFilter] is the ReadingStatus
- * id the library is filtered by, null showing every status.
+ * The state while [first] loads. A tab opened again starts from what it last showed; a change of filter or sort on the
+ * open tab forgets every kept tab, which answered the old one.
  */
-data class LibraryUiState(
-    val isLoading: Boolean = true,
-    val error: String? = null,
-    val entries: List<LibraryEntryResponse> = emptyList(),
-    val unreadByNovel: Map<Long, Long> = emptyMap(),
-    val readFractionByNovel: Map<Long, Float> = emptyMap(),
-    val categories: List<CategoryDetailResponse> = emptyList(),
-    val statusFilter: String? = null,
-)
+internal fun LibraryUiState.loadingCriteria(first: LibraryCriteria, same: Boolean): LibraryUiState {
+    val kept = if (same) null else tabPages.keptFor(first)
+    val refiltered = !same && first.tabKey == criteria.tabKey
 
-/** The novels shown stay on screen while they reload. */
-internal fun LibraryUiState.reloading(): LibraryUiState = copy(isLoading = entries.isEmpty(), error = null)
-
-internal fun LibraryUiState.failed(message: String): LibraryUiState = copy(isLoading = false, error = message)
-
-internal fun LibraryUiState.loaded(
-    entries: List<LibraryEntryResponse>,
-    summary: List<NovelProgressSummaryResponse>,
-    categories: List<CategoryDetailResponse>,
-): LibraryUiState = copy(
-    isLoading = false,
-    entries = entries,
-    unreadByNovel = summary.associate { novel -> novel.novelId to novel.unreadChapters() },
-    readFractionByNovel = summary
-        .filter { novel -> novel.totalChapters > 0 }
-        .associate { novel -> novel.novelId to novel.readChapters.toFloat() / novel.totalChapters },
-    categories = categories,
-)
-
-/** The server takes the novel off every shelf too: the shelves drop it at once, not on the next load. */
-internal fun LibraryUiState.withoutNovel(novelId: Long): LibraryUiState = copy(
-    entries = entries.filterNot { it.novel.id == novelId },
-    categories = categories.map { shelf -> shelf.copy(novels = shelf.novels.filterNot { it.id == novelId }) },
-)
-
-/** Files [novel] on the shelf [shelfId], or takes it off when it is there already. */
-internal fun LibraryUiState.withShelfToggled(novel: NovelResponse, shelfId: Long): LibraryUiState = copy(
-    categories = categories.map { category ->
-        when {
-            category.id != shelfId -> category
-            category.holds(novel.id) -> category.copy(novels = category.novels.filterNot { it.id == novel.id })
-            else -> category.copy(novels = category.novels + novel)
-        }
-    },
-)
-
-internal fun LibraryUiState.withShelf(shelf: CategoryDetailResponse): LibraryUiState =
-    copy(categories = categories + shelf)
-
-internal fun LibraryUiState.withShelfReplaced(shelf: CategoryDetailResponse): LibraryUiState =
-    copy(categories = categories.map { if (it.id == shelf.id) shelf else it })
-
-internal fun LibraryUiState.withoutShelf(shelfId: Long): LibraryUiState =
-    copy(categories = categories.filterNot { it.id == shelfId })
-
-internal fun CategoryDetailResponse.holds(novelId: Long): Boolean = novels.any { it.id == novelId }
-
-private fun NovelProgressSummaryResponse.unreadChapters(): Long = (totalChapters - readChapters).coerceAtLeast(0)
+    return copy(
+        criteria = first,
+        loading = true,
+        loadingMore = false,
+        pageError = null,
+        error = null,
+        offline = false,
+        items = if (same) items else kept?.items.orEmpty(),
+        result = if (same) result else kept?.result,
+        rangeAnchor = rangeAnchor.takeIf { same },
+        selection = if (same) selection else emptySet(),
+        tabPages = if (refiltered) emptyMap() else tabPages,
+    )
+}

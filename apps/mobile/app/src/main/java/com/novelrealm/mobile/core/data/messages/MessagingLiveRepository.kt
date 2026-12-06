@@ -1,0 +1,130 @@
+package com.novelrealm.mobile.core.data.messages
+
+import com.novelrealm.client.api.MessagingStreamApi
+import com.novelrealm.client.model.EventKind
+import com.novelrealm.client.model.MessagingStreamResponse
+import com.novelrealm.client.model.UnreadResponse
+import com.novelrealm.mobile.core.data.live.LiveSignal
+import com.novelrealm.mobile.core.data.live.LiveStreamRefusedException
+import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
+import com.novelrealm.mobile.core.data.live.ReconnectionPolicy
+import com.novelrealm.mobile.core.data.session.InstallationStore
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.safeApiCall
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+private const val STREAM_PATH = "api/messaging/stream"
+private const val DEVICE_PARAMETER = "device"
+
+// Long enough to outlive a rotation or a hop between the shell and a messages screen, which stop and start collecting.
+private val KEEP_AFTER_LAST_COLLECTOR = 5.seconds
+
+/**
+ * The messaging stream of this installation. Its id is read as the stream opens, off the main thread, and lets the
+ * server replace the stream this device opened before rather than evict another device of the account.
+ */
+fun OkHttpChapterLiveApi.messagingStream(installation: InstallationStore): Flow<LiveSignal> = flow {
+    emitAll(connectTo(STREAM_PATH, mapOf(DEVICE_PARAMETER to installation.id())))
+}
+
+/**
+ * One stream for the whole process, however many screens collect [events]: the shell, the session of the activity,
+ * the mailbox and the conversation share it.
+ */
+class MessagingLiveRepository(
+    private val api: MessagingStreamApi,
+    connection: Flow<LiveSignal>,
+    private val json: Json,
+    private val scope: CoroutineScope,
+    timeSource: TimeSource = TimeSource.Monotonic,
+    signedIn: Flow<Boolean> = flowOf(true),
+) {
+    private val unreadLock = Any()
+    private var unreadCall: Deferred<ApiResult<UnreadResponse>>? = null
+    private var unreadAsked = 0L
+
+    // Counts the events that may change the unread counts, so that no answer sent before one is shared after it.
+    @Volatile
+    private var changes = 0L
+
+    private val stream: Flow<MessagingStreamResponse> = flow {
+        val policy = ReconnectionPolicy(timeSource = timeSource)
+
+        while (true) {
+            try {
+                connection.collect { signal ->
+                    when (signal) {
+                        LiveSignal.Opened -> {
+                            policy.opened()
+                            publish(MessagingStreamResponse(null, null, EventKind.REFRESH, null, null))
+                        }
+                        is LiveSignal.Received -> if (signal.event.name == "messaging") {
+                            decode(signal.event.data)?.let { publish(it) }
+                        }
+                    }
+                }
+            } catch (_: IOException) {
+                // The stream has no replay cursor. Refresh on reconnect to cover missed messages.
+            } catch (_: LiveStreamRefusedException) {
+                return@flow
+            }
+
+            delay(policy.nextDelay())
+        }
+    }
+
+    // The stream outlives its last collector for a while: one opened before a sign-out would carry on as the account
+    // that signed out, so it follows the session rather than its collectors alone.
+    val events = channelFlow {
+        signedIn.distinctUntilChanged().collectLatest { session -> if (session) stream.collect { send(it) } }
+    }.shareIn(scope, SharingStarted.WhileSubscribed(KEEP_AFTER_LAST_COLLECTOR.inWholeMilliseconds))
+
+    /**
+     * The unread counts. Every collector of [events] asks for them on the same event: a call that finds one on its way,
+     * sent since the last event, waits for its answer instead of sending another. One sent before the event may answer
+     * with the counts from before the change the event announces, so it is not shared.
+     */
+    suspend fun unread(): ApiResult<UnreadResponse> {
+        val call = synchronized(unreadLock) {
+            unreadCall?.takeIf { it.isActive && unreadAsked == changes } ?: askUnread()
+        }
+
+        return call.await()
+    }
+
+    private fun askUnread(): Deferred<ApiResult<UnreadResponse>> {
+        unreadAsked = changes
+
+        return scope.async { safeApiCall { api.unread() } }.also { unreadCall = it }
+    }
+
+    private suspend fun FlowCollector<MessagingStreamResponse>.publish(event: MessagingStreamResponse) {
+        if (event.kind != EventKind.TYPING) changes++
+
+        emit(event)
+    }
+
+    private fun decode(data: String): MessagingStreamResponse? = try {
+        json.decodeFromString<MessagingStreamResponse>(data)
+    } catch (_: SerializationException) {
+        null
+    }
+}

@@ -1,0 +1,34 @@
+package com.novelrealm.mobile.feature.profile.content
+
+import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.passage.CardSource
+
+/**
+ * Where a tab of the profile leads outside the profile. A feature does not import the routes of another, so a tab hands
+ * one of these to `ProfileTabNavigation.open`, and the shell turns it into the route of the feature that shows it.
+ */
+sealed interface ProfileContentNavigation {
+    data class Chapter(val novelId: Long, val chapterId: Long) : ProfileContentNavigation
+
+    /**
+     * A comment in its chapter, where it was written; [block] is the passage of a passage comment, null for a comment
+     * under the chapter.
+     */
+    data class Comment(val chapter: Chapter, val block: Int?, val commentId: Long) : ProfileContentNavigation
+
+    data class Publication(val postId: Long) : ProfileContentNavigation
+
+    /**
+     * The quote cards of the grid full screen, in its order, from the one at [index]; [ownerId] is the owner's, who may
+     * share and change them, and null for a visitor. [pseudo] signs the cards that ask for it.
+     */
+    data class QuoteGallery(val cards: List<CardSource>, val index: Int, val ownerId: Long?, val pseudo: String) :
+        ProfileContentNavigation
+
+    /** The composer of the Fil with the card of the owner's quote attached, as La Forge's « Publier » opens it. */
+    data class Compose(val quoteId: Long, val passage: CardPassage) : ProfileContentNavigation
+
+    /** « Envoyer en message » for one of the owner's quotes, in the sheet the root draws over every screen. */
+    data class SendTo(val card: MessageShareResponse) : ProfileContentNavigation
+}

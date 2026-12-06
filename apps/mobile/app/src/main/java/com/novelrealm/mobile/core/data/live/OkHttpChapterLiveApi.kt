@@ -30,8 +30,11 @@ class OkHttpChapterLiveApi(
     private val ioDispatcher: CoroutineDispatcher,
 ) : ChapterLiveApi {
 
-    override fun connect(chapterId: Long): Flow<LiveSignal> = channelFlow {
-        val call = client.newCall(request(chapterId))
+    override fun connect(chapterId: Long): Flow<LiveSignal> = connectTo("api/chapters/$chapterId/live")
+
+    fun connectTo(path: String, query: Map<String, String> = emptyMap()): Flow<LiveSignal> = channelFlow {
+        val url = baseUrl.newBuilder().addPathSegments(path).apply { query.forEach(::addQueryParameter) }.build()
+        val call = client.newCall(Request.Builder().url(url).header(ACCEPT_HEADER, EVENT_STREAM).build())
 
         launch(ioDispatcher) {
             relay(call)
@@ -55,15 +58,6 @@ class OkHttpChapterLiveApi(
         }
     }
 
-    private fun request(chapterId: Long): Request {
-        val url = baseUrl.newBuilder()
-            .addPathSegments("api/chapters")
-            .addPathSegment(chapterId.toString())
-            .addPathSegment("live")
-            .build()
-
-        return Request.Builder().url(url).header(ACCEPT_HEADER, EVENT_STREAM).build()
-    }
 
     private fun checkAccepted(response: Response) {
         val status = response.code

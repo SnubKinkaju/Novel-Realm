@@ -64,6 +64,7 @@ class AccountViewModelTest {
 
         assertEquals("Lia", state.pseudo)
         assertTrue(state.isGoogleAccount)
+        assertEquals(ACCOUNT.email, state.email)
     }
 
     @Test
@@ -129,7 +130,7 @@ class AccountViewModelTest {
 
         viewModel.onAction(AccountAction.DeleteAccount)
 
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.deleteError)
+        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.deleteError)
         assertFalse(viewModel.uiState.value.accountDeleted)
         assertTrue(sessionStore.isAuthenticated.value)
         assertNull(viewModel.uiState.value.passwordError)
