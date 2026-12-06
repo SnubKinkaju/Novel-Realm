@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Rewrite the module graph of docs/architecture/api.md from the dependencies the modules of the API declare"
+# ModuleGraphGateTest reads the modules with Spring Modulith, without starting the API or a database, and writes the
+# mermaid block between the module-graph markers of the guide. Without -PwriteModuleGraph, the same test fails when the
+# block is not the graph the modules declare.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$ROOT/apps/api" && ./gradlew test --tests com.novelrealm.ModuleGraphGateTest -PwriteModuleGraph --console=plain
+echo "docs/architecture/api.md rewritten: its diff is the change of the module graph."

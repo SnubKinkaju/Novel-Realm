@@ -71,6 +71,12 @@ tasks.named('test') {
 		systemProperty 'openapi.write', 'true'
 	}
 	inputs.files('openapi.json').withPropertyName('openApiContract')
+	// `-PwriteModuleGraph` makes ModuleGraphGateTest rewrite the module graph of the API guide instead of comparing it
+	// (mise api:module-graph). The guide is an input, so that a hand edit of it runs the test again.
+	if (project.hasProperty('writeModuleGraph')) {
+		systemProperty 'modulegraph.write', 'true'
+	}
+	inputs.files('../../docs/architecture/api.md').withPropertyName('moduleGraphGuide')
 	testLogging {
 		events 'failed'
 		exceptionFormat 'full'
