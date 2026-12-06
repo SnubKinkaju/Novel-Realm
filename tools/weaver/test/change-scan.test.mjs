@@ -449,3 +449,44 @@ describe('change-scan, on the files the guards protect', () => {
     }
   })
 })
+
+describe('change-scan, on the database schema', () => {
+  const applied = '2026-08-09_reaction_emojis.sql'
+  const base = {
+    [`db/migrations/${applied}`]: 'ALTER TABLE a ADD COLUMN IF NOT EXISTS b int;\n',
+    'db/init/01_init.sql': 'CREATE TABLE IF NOT EXISTS a (id int);\n',
+    'db/schema_snapshot.sql': 'SELECT 1;\n',
+  }
+
+  test('lists a new migration and the schema files brought in line, and refuses nothing', () => {
+    const run = scan(base, {
+      'db/migrations/2026-12-05_shelf_order.sql': 'ALTER TABLE a ADD COLUMN IF NOT EXISTS c int;\n',
+      'db/init/01_init.sql': 'CREATE TABLE IF NOT EXISTS a (id int, c int);\n',
+      'db/schema_snapshot.sql': 'SELECT 2;\n',
+    })
+
+    assert.equal(run.code, 0)
+    assert.deepEqual(places(run), [
+      'schema-changes-flagged db/init/01_init.sql',
+      'schema-changes-flagged db/migrations/2026-12-05_shelf_order.sql',
+      'schema-changes-flagged db/schema_snapshot.sql',
+    ])
+  })
+
+  test('refuses an applied migration edited, removed or moved, under the path it had before the unit', () => {
+    const edited = scan(base, { [`db/migrations/${applied}`]: 'ALTER TABLE a ADD COLUMN IF NOT EXISTS z int;\n' })
+    const removed = scan(base, { [`db/migrations/${applied}`]: null })
+    const moved = scan(base, { [`db/migrations/${applied}`]: null, 'db/old/reaction_emojis.sql': base[`db/migrations/${applied}`] })
+
+    for (const run of [edited, removed, moved]) {
+      assert.deepEqual(filesUnder(run, 'applied-migrations-frozen'), [`db/migrations/${applied}`])
+    }
+  })
+
+  test('leaves alone a file of db/ outside the schema and a migration folder elsewhere', () => {
+    const run = scan(base, { 'db/backups/README.md': '# Backups\n', 'apps/api/db/migrations/x.sql': 'SELECT 1;\n' })
+
+    assert.deepEqual(under(run, 'schema-changes-flagged'), [])
+    assert.deepEqual(under(run, 'applied-migrations-frozen'), [])
+  })
+})

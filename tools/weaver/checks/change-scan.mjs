@@ -21,7 +21,9 @@
  *   dependency fields of a `package.json`, a lockfile;
  * - `package-scripts-flagged`: the `scripts` field of a `package.json`;
  * - `new-contributing-guide-flagged`: a file created under `docs/contributing/`;
- * - `protected-files-flagged`: a file that a guard keeps agents from writing, by one of its `writes` globs.
+ * - `protected-files-flagged`: a file that a guard keeps agents from writing, by one of its `writes` globs;
+ * - `schema-changes-flagged`: the database schema: a migration, `db/init/`, `db/schema_snapshot.sql`;
+ * - `applied-migrations-frozen`: a migration that existed before the unit, edited, moved or removed.
  *
  * Usage, from any folder of the repository:
  *
@@ -75,6 +77,8 @@ const GRADLE_BUILD = /(^|\/)(build|settings)\.gradle(\.kts)?$/
 const VERSION_CATALOG = /(^|\/)gradle\/libs\.versions\.toml$/
 const GRADLE_WRAPPER = /(^|\/)gradle\/wrapper\/gradle-wrapper\.(properties|jar)$/
 const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|gradle\.lockfile)$/
+const MIGRATIONS = 'db/migrations/'
+const SCHEMA = /^db\/(init\/|migrations\/|schema_snapshot\.sql$)/
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'overrides', 'engines']
 
 function broken(message) {
@@ -152,6 +156,26 @@ function instructionFindings(file) {
   ]
 }
 
+// A database in service has played every migration that existed before the unit, and `mise db:migrate` replays them
+// as they stand: a new migration is the only way to change the schema.
+function schemaFindings(file) {
+  if (!SCHEMA.test(file.path) && !SCHEMA.test(file.oldPath)) return []
+
+  const changed = { rule: 'schema-changes-flagged', file: file.path, message: 'the database schema changed' }
+  const applied = file.status !== 'A' && file.oldPath.startsWith(MIGRATIONS)
+
+  return applied
+    ? [
+        changed,
+        {
+          rule: 'applied-migrations-frozen',
+          file: file.oldPath,
+          message: 'a migration that existed before the unit is never edited, moved or removed: write a new dated one',
+        },
+      ]
+    : [changed]
+}
+
 // A file moved out of a protected place is a protected file changed: its old path counts as much as its new one.
 function protectedFindings(file, guards) {
   return guards.flatMap(({ name, writes }) => {
@@ -176,5 +200,6 @@ printFindings(
     ...instructionFindings(file),
     ...packageFindings(unit, file),
     ...protectedFindings(file, guards),
+    ...schemaFindings(file),
   ]),
 )

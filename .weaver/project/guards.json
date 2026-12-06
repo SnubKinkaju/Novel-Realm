@@ -83,15 +83,12 @@
     ]
   },
   "protected-files": {
-    "statement": "These files hold the rules agents work under and what was already applied: the checks and their configuration (the detekt limits and baseline of the app, and the lint, type, test and bundle configuration of the web client, included), the generated API types of the web client, which only their generator writes, the commit checks, the shell linter and its configuration (`.shellcheckrc`, `.editorconfig`), the CI workflows and the rest of `.github/`, the database schema and its applied migrations, the Gradle wrappers. An agent does not edit them. Describe the change you need and why; the owner makes it.",
+    "statement": "These files hold the rules agents work under and what was already applied: the checks and their configuration (the detekt limits and baseline of the app, and the lint, type, test and bundle configuration of the web client, included), the generated API types of the web client, which only their generator writes, the commit checks, the shell linter and its configuration (`.shellcheckrc`, `.editorconfig`), the CI workflows and the rest of `.github/`, the Gradle wrappers. An agent does not edit them. Describe the change you need and why; the owner makes it. The database schema is not among them: an agent writes a new migration, with `db/init/01_init.sql` and `db/schema_snapshot.sql` in line, and the check `change-scan` refuses a change to a migration already applied and lists every schema change for the owner.",
     "writes": [
       "tools/weaver/**",
       "tools/ci/commits/**",
       "tools/ci/linters/markdown/**",
       "tools/ci/linters/jvm/**",
-      "db/init/**",
-      "db/migrations/**",
-      "db/schema_snapshot.sql",
       "apps/mobile/gradle/wrapper/**",
       "apps/mobile/config/detekt/**",
       "apps/api/gradle/wrapper/**",
