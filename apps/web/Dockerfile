@@ -1,25 +1,22 @@
-# =====================================================================
-#  Dockerfile de PRODUCTION pour le front (build "multi-stage").
-#  Étape 1 : on construit le bundle statique avec Node.
-#  Étape 2 : on le sert avec nginx (serveur web minuscule et ultra-rapide).
-#  L'image finale ne contient PAS Node, juste les fichiers compilés + nginx.
-# =====================================================================
+# The production image of the web site, in two stages: Node builds the
+# static bundle, then nginx serves it. The final image holds no Node, only
+# the built files and nginx.
 
-# ---- Étape 1 : build du bundle -------------------------------------
-FROM node:22-alpine AS build
+# Stage 1: build the bundle.
+FROM node:24-alpine AS build
 WORKDIR /app
 
-# D'abord les manifestes de dépendances → cache Docker si elles ne changent pas.
+# The dependency manifests first, so Docker reuses this layer while they do not change.
 COPY package*.json ./
 RUN npm ci
 
-# Puis le reste du code, et on génère le dossier statique dans /app/dist.
+# Then the rest of the sources, built into /app/dist.
 COPY . .
 RUN npm run build
 
-# ---- Étape 2 : service des fichiers statiques ----------------------
+# Stage 2: serve the static files.
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
-# (nginx démarre tout seul via la commande par défaut de l'image)
+# nginx starts through the default command of the image.

@@ -1,16 +1,13 @@
-# =====================================================================
-#  Dockerfile de DÉVELOPPEMENT pour le front.
-#  On installe les dépendances dans l'image, puis on lance le serveur de
-#  dev Vite. Le code source est monté en volume (docker-compose.dev.yml),
-#  donc toute modif est rechargée à chaud (HMR), sans reconstruire l'image.
-#  On écoute sur le port 80 pour rester cohérent avec le mode prod (nginx).
-# =====================================================================
-FROM node:22-alpine
+# The development image of the web site: it installs the dependencies, then
+# runs the Vite dev server. docker-compose.dev.yml mounts the sources, so a
+# change reloads in place (HMR) without rebuilding the image. It listens on
+# port 80, like the production image.
+FROM node:24-alpine
 WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci
 
-# Le code source arrive par volume au lancement.
+# The sources arrive through the volume at startup.
 EXPOSE 80
 CMD ["npm", "run", "dev", "--", "--host", "--port", "80"]
