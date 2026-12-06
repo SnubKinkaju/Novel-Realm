@@ -17,7 +17,7 @@ import com.novelrealm.module.ingestion.sync.IngestionStatusResponse;
 /**
  * The admin endpoints of the ingestion, for the administrators of {@code app.admin-emails}. They sit under
  * {@code /api/} so that an unauthenticated call gets the plain 401 of the API. The work runs in the background: the
- * requests answer 202 at once. See docs/INGESTION.md.
+ * requests answer 202 at once. See docs/features/ingestion.md.
  */
 @RestController
 @RequestMapping("/api/admin/ingestion")

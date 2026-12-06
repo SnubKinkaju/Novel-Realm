@@ -7,7 +7,8 @@
 #    installed app, so this key signs every release for good. Its passwords are random and never printed.
 # 2. local.properties names it, so that a release built on this machine is signed like the workflow's.
 # 3. The four secrets the Release workflow reads, sent to GitHub through standard input.
-# 4. The settings of Actions the Release workflow and its self-hosted runner need (docs/DEPLOYMENT.md).
+# 4. The settings of Actions the Release workflow and its self-hosted runner need
+#    (docs/runbooks/set-up-the-deployment.md).
 set -euo pipefail
 # shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"

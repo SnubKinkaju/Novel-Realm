@@ -64,7 +64,7 @@ app:
   upload-dir: ${UPLOAD_DIR:uploads}
 
   # The emails allowed to call the admin endpoints, comma-separated. Empty means nobody: the application has no roles
-  # yet. See docs/INGESTION.md.
+  # yet. See docs/architecture/security.md.
   admin-emails: ${ADMIN_EMAILS:}
 
   # One signed token (HS256): the `Authorization: Bearer` header for the mobile app, an httpOnly cookie for the web.
@@ -103,14 +103,14 @@ app:
 
   # The release this server runs, which the update prompt of the app reads (module.release). tools/server/deploy.sh
   # passes the version through docker-compose.release.yml; a development stack has none and advertises no release.
-  # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/DEPLOYMENT.md.
+  # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/operations/deployment.md.
   release:
     version: ${NOVELREALM_VERSION:}
     minimum-version: ${APP_MINIMUM_VERSION:}
 
   # Push notifications through Firebase Cloud Messaging. FIREBASE_CREDENTIALS_BASE64 is the JSON key of the service
   # account of the Firebase project, in base64; without it the server sends no push and the bell works as before.
-  # See docs/CONFIGURATION.md.
+  # See docs/operations/configuration.md.
   push:
     credentials-base64: ${FIREBASE_CREDENTIALS_BASE64:}
 
@@ -121,7 +121,7 @@ app:
     api-key: ${KLIPY_API_KEY:}
     base-url: https://api.klipy.com/api/v1
 
-# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/INGESTION.md.
+# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/features/ingestion.md.
 novelrealm:
   ingestion:
     enabled: ${INGESTION_ENABLED:true}            # turns the scheduled run off

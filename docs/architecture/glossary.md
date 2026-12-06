@@ -1,0 +1,80 @@
+# Glossary
+
+Novel Realm speaks three vocabularies: the French of its interface, the English of its code and the words its guides use to explain both. This glossary ties them together. The first table gives each term of the domain with the label a reader sees in the app, the names it carries in the code and what it means; the second maps the modules of the API to the features of the app and of the web site that use them. The app holds its labels in its Kotlin sources, without resource keys, so the label column gives the text itself, in bold as the guides write it; a term with no label of its own says "none".
+
+## Terms
+
+The following table lists the terms in alphabetical order:
+
+| Term | Interface label | In the code | Meaning |
+|---|---|---|---|
+| Administrator | **Admin**, in the menu of the web site | `app.admin-emails`, `ADMIN_EMAILS`, `AdminAccessService` of `account.admin`, the `admin` flag of the user | A member whose email is in the allow-list of the server. Administrators import novels and review the reports of members, posts and messages. |
+| Bell | **Notifications** | `notification.bell`, the table `notification`, `feature/inbox` in the app | The list of the notifications of a member, with its count of unread lines, which the feature `inbox` of the app shows. |
+| Block | none | `blockIndex`, `ChapterCatalogService` of `catalog.chapter` | A non-blank line of the text of a chapter, which is a paragraph in practice. Passages, their comments and their reactions stand on blocks. |
+| Category | **Étagère** | `categories`, `category_novel`, `library.category` | The name the API gives a shelf: see Shelf. |
+| Chapter | **Chapitre** | `chapters`, `catalog.chapter` | One chapter of a novel, stored as text by the ingestion. |
+| Comment | **Commentaires** under a chapter; the reader setting **Commentaires dans le texte** shows those on passages | `chapter_comment` and `discussion.comment`; `passage_annotation` of kind `COMMENT` and `passage.comment` | A message about a chapter, written at its end or on a passage of its text, with its replies. |
+| Conversation | **Conversation**, listed under **Messages** | `dm_conversation`, `dm_member`, `messaging.conversation`, `feature/messages` | A thread of direct messages between members. |
+| Discovery | none | `NovelDiscoveryService`, the setting `discovery-cap` | The first part of an ingestion run, which imports the titles of the source that the database does not hold yet. |
+| Download | **Télécharger**, **Téléchargements** | `feature/download`, `core/data/download`, `DownloadWorker` | A chapter kept on the phone to be read without a connection. |
+| Explore | **Explorer** | `TopLevelDestination.Explore`, `feature/explore`; `features/catalog/explorer` on the web site | The tab and the page that search and browse the catalogue. |
+| Feed | **Fil** | `TopLevelDestination.Feed`, `social.feed`, `feature/socialfeed` | The tab where members read and write posts about what they read. |
+| Follow | **Suivre**; the lists **Abonnés** and **Abonnements**; **Demandes d’abonnement** for a private profile | `social_follow`, `social.follow`, `MemberFollowEvent` | One member following another. A member with a private profile accepts each follower first. |
+| Forge | **La Forge** | `feature/quote/forge` | The editor of the app in which a member designs a quote card. |
+| Freshness signals | none | `chapter_count`, `latest_number` and `last_chapter_at` of the source, `SourceFreshnessProjection` | The three values of a novel at the source that tell the ingestion whether it gained chapters, without fetching any. |
+| GIF | **GIF** | `discussion.gif`, `discussion.giffavorite`, `gif_favorite` | An animated image found through KLIPY, which the API proxies, and attached to a comment or a message. A member keeps favourite GIFs. |
+| History | **Historique** | `RecentsTab.History`, `reading.history`, `feature/history` | The chapters a member read, most recent first. It is a page of the **Récents** tab in the app and a page of the web site. |
+| Ingestion | **Ingestion**, the admin page of the web site | `module/ingestion`, `IngestionJob`, `IngestionScheduler` | The part of the API that mirrors novels and chapters from their source into the database. |
+| Library | **Bibliothèque** | `TopLevelDestination.Library`, `module/library`, `feature/library` | The novels a member follows, sorted by reading status and by shelf. |
+| Library entry | none | `library_entry`, `library.entry` | One novel in the library of a member, with its reading status. |
+| Maintenance | none | `NovelMaintenanceService` | The second part of an ingestion run, which fetches the chapters added to the titles already stored. |
+| Member | **Membre** | `users`, `social.member`, `feature/member` | A person with an account, as other members see them. |
+| Mention | **Mentionner un lecteur** | `comment_mention`, `dm_mention`, `discussion.mention`, the notification type `MENTION` | A member named with `@` in a comment or a message, who is notified of it. |
+| Message | **Message** | `dm_message`, `messaging.message`, `messaging.sending` | One direct message in a conversation. |
+| Message request | **Demandes** | `dm_member.state` `REQUEST`, `MessagingReach.REQUEST` | A conversation started by a member the recipient does not follow. It waits under **Demandes** until the recipient accepts it. |
+| Notification | **Notifications** | `notification`, `NotificationType` (`COMMENT_REPLY`, `MENTION`, `NEW_CHAPTER`, `REACTION`) | One line of the bell: a reply, a mention, reactions on a message, or new chapters of a novel in the library. |
+| Novel | **Roman** | `novels`, `catalog.novel` | A web novel of the catalogue, mirrored from the source with its genres and authors. |
+| Passage | **Passage** | `module/passage` | A span of text that a member selects inside a chapter, from one block to another. |
+| Passage annotation | none | `passage_annotation`, `PassageAnnotationKind`, `passage.annotation` | What a member attaches to a passage: a reaction, a comment, a highlight or a quote. It is anchored by its block index, the hash of the text of the block and its offsets, so that it survives a later ingestion of the chapter. |
+| Post | **Publication** | `social_post`, `social.publication`, `social.composer` | A message of the feed, often tied to a novel or a chapter, which members react to and reply to. |
+| Profile | **Profil** | `TopLevelDestination.Profile`, `feature/profile` | The tab of the member's own profile, shown with their avatar as its icon. |
+| Public profile | none | `social.member`, `feature/profile/visit` | The profile of a member as others see it: shared shelves, showcase, stats and posts, unless the profile is private. |
+| Push notification | none | `notification.push`, `notification.device`, `push_device`, `FcmPushAdapter`, `app/notify` | A notification sent to the phone through Firebase Cloud Messaging, even with the app closed. |
+| Quote | **Citation** | `passage_annotation` of kind `QUOTE`, `passage.quote` | A passage a member saves, with its text copied so that it outlives a later ingestion of the chapter. |
+| Quote card | **Carte de citation** | `quote_card`, `passage.quotecard`, `feature/quote` | An image designed from a quote, to keep or to share. |
+| Reaction | **Réactions** | `comment_reaction`, `passage_annotation` of kind `REACTION`, `social_reaction`, `dm_reaction`, the notification type `REACTION` | An emoji put on a comment, a passage, a post or a message. |
+| Reading status | **À lire**, **En cours**, **En pause**, **Terminé** | `ReadingStatus`: `PLAN_TO_READ`, `READING`, `PAUSED`, `COMPLETED` | Where a member stands with a novel of their library. |
+| Recents | **Récents** | `TopLevelDestination.Recents`, `app/recents` | The tab that holds **Nouveautés** and **Historique**, and opens on **Nouveautés**. |
+| Release | none | `module/release`, the releases of GitHub | A published version of the app, whose APK the server points to. |
+| Reply | **Répondre** | `ReplyPostedEvent`, the notification type `COMMENT_REPLY`, `social_reply` | An answer to a comment, a passage comment or a post. |
+| Review | **Avis** | `review`, `module/review`, `feature/review` | A rating from 1 to 5 with an optional text; a member writes one per novel. |
+| Shelf | **Étagère**, **Étagères** | `categories` in the API, `feature/library/shelves` in the app | A named group of novels that a member makes in their library. The API calls it a category. |
+| Social notice | **Notifications** | `social_notice`, `notification.social` | A notice about follows, such as a new follower or a follow request, shown with the notifications. |
+| Source | none | `SourcePort`, `ChikariSourceAdapter`, `IngestionProperties` | The site the ingestion mirrors novels from, chikari.moe. |
+| Spoiler | **Spoiler**, **Marquer comme spoiler** | `is_spoiler` of a passage annotation, the spoiler mark of a post | A mark an author puts on what they wrote, which keeps it veiled for readers who have not reached the chapter. |
+| Spoiler gate | **Masquer les spoilers**, with **Selon ma lecture**, **Toujours** and **Jamais** | the SQL function `spoiler_open`, `social_preference.spoiler_mode`, `SpoilerMode` (`READING`, `ALWAYS`, `NEVER`) | The rule that decides who sees what members wrote about a chapter, from the reading of the viewer, the mark of the author and the mode the viewer chose. |
+| Update prompt | **Mise à jour disponible**, **Mise à jour requise** | `GET /api/releases/latest`, `app/update`, `APP_MINIMUM_VERSION` | The dialog of the app that offers the APK of the latest release, or requires it below the minimum version the server serves. |
+| Updates | **Nouveautés** | `RecentsTab.Updates`, `reading.updates`, `feature/updates` | The new chapters of the novels of the library, most recent first. |
+| Vote | none | `comment_vote`, `discussion.vote` | A vote for or against a comment, worth 1 or -1. |
+
+## Modules and features
+
+Each module of the API owns one subject, and the clients split that subject into features of their own. The following table maps them; "none" means that the client has no feature for that module:
+
+| Module of the API | Feature of the app | Feature or module of the web site |
+|---|---|---|
+| `account` | `auth`, `account`, `settings` | `features/account`, `modules/login`, `modules/session`, `modules/preferences` |
+| `activity` | none | none |
+| `catalog` | `explore`, `novel` | `features/catalog` |
+| `discussion` | `reader` | none |
+| `ingestion` | none | `features/ingestion` |
+| `library` | `library` | `features/library`, `modules/shelving` |
+| `messaging` | `messages` | none |
+| `notification` | `inbox` | `features/notification`, `modules/notifications` |
+| `passage` | `reader`, `quote` | `features/account` (the quotes of the profile), `modules/quote-cards` |
+| `reading` | `reader`, `history`, `updates` | `features/reading`, `modules/reading-progress` |
+| `release` | none: the update prompt lives in `app/update` | none |
+| `review` | `review` | `modules/reviews` |
+| `social` | `socialfeed`, `member`, `profile` | none |
+
+The features `appearance` and `download` of the app are left out of the table: they work on stores of the phone, `core/data/preferences` and `core/data/download`, which several modules feed. [The API and its modules](api.md), [The Android app](mobile.md) and [The web site](web.md) describe the modules and the features in full.

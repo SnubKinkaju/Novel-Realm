@@ -1,0 +1,86 @@
+# Direct messages
+
+Members write to each other privately, from the envelope of the **Fil** tab (the feed). A conversation joins two members, carries text, GIFs and shared books, quotes and posts, and shows when the other member is typing and has read. This page explains who may write to whom, how a first message becomes a request and how the app delivers a message on a bad network without sending it twice. It then covers what a shared post or quote keeps, the reactions and mentions, the stream that keeps a conversation live, and the settings and reports. The `messaging` module of the API owns the conversations; the messages exist in the Android app only (`feature/messages`).
+
+## Conversations and requests
+
+A conversation is a row of `dm_conversation` with a row of `dm_member` for each of its members, created by `2026-12-11_direct_messages.sql`. Each member row keeps that member's view of the conversation: its state, whether they muted, pinned or archived it and the last message they received, read and saw. The schema knows two kinds of conversation, `DIRECT` and `GROUP`, but the API only opens direct ones, and a unique pair of members guarantees one direct conversation per pair. `POST /api/messaging/conversations` returns that conversation, opening it on first use, and `GET /api/messaging/conversations` lists the conversations of a member, pinned first.
+
+A member chooses who may write to them, and the API checks it before the first message of a conversation (`ConversationService.canWrite`). The following table gives the four audiences:
+
+| Audience | Label in the app | Who may write |
+|---|---|---|
+| `EVERYONE` | **Tout le monde** | Any member |
+| `FOLLOWING` | **Personnes que vous suivez** | The members the recipient follows |
+| `FOLLOWERS` | none | The followers of the recipient who may read their profile |
+| `NOBODY` | **Personne** | No one |
+
+A member who never chose an audience gets `EVERYONE` with a public profile and `FOLLOWERS` with a private one, so that a private profile is not open to strangers by default. The app offers the three labelled audiences; `FOLLOWERS` remains the default of a private profile. The blocks between two members apply above all of this, as [Security and privacy](../architecture/security.md#privacy-and-blocking) explains.
+
+A first message to a member who does not follow the sender is a request. The conversation then waits on the recipient's side in the state `REQUEST`, under **Demandes** (requests), and the sender cannot add a second message until it is accepted (`PUT /api/messaging/conversations/{id}/accept`), since a request holds one message. A sender may start at most ten such conversations with strangers in 24 hours, after which the API answers `429`. Declining (`DELETE /api/messaging/conversations/{id}/request`) is silent: the sender is not told, and the conversation stays declined on the recipient's side until the recipient opens it again themselves, which brings it back as a request. Deleting a conversation hides all its messages for the member who deleted it only; a pending request cannot be deleted, only declined.
+
+## Delivery and the outbox
+
+A message is a row of `dm_message`, of kind `TEXT`, `GIF`, `NOVEL`, `CHAPTER`, `QUOTE` or `POST`, with up to 2,000 characters of text and an optional reply to an earlier message. The client gives each message an id of its own, its `clientId`, and the API keeps it with a fingerprint of the content (`DirectMessageService`). A retry of the same message returns the message already stored instead of a second one; the same id with another content answers `409`, and an id whose message its sender deleted answers `410`. `MessageWriterService` stores the message, records its mentions and publishes two events: a `MessagingEvent` for the stream of each member and a `DirectPushEvent` for the push of the recipient.
+
+The app holds what the member is writing in `ConversationOutbox` (`feature/messages/draft`), kept in the saved state of its screen so that a draft and the messages waiting survive the death of the process. Sending splits a long draft into parts of at most 2,000 characters, each a pending message with its own `clientId`, and posts them one after the other. A message that failed for want of a network waits with its id. When the network returns, the outbox sends the waiting messages again, the oldest first, under the same ids, which the API turns into at most one message each. A `403` marks the conversation as refused. When a page of messages loads, the outbox drops the pending messages whose id it finds there, so that a message delivered but never acknowledged does not show twice.
+
+The following diagram shows a message from the composer to the other member:
+
+```mermaid
+sequenceDiagram
+  accTitle: Delivery of a direct message
+  accDescr: The outbox posts the message with its clientId. The API stores it in dm_message, then, once committed, the messaging stream tells the other member's app and the push goes to their phone when it is in the background.
+  actor Sender
+  participant Outbox as ConversationOutbox
+  participant API as API, messaging module
+  participant Store as dm_message
+  participant Peer as Other member's app
+  participant FCM as Firebase Cloud Messaging
+  Sender->>Outbox: Sends the draft
+  Outbox->>API: POST /api/messaging/conversations/{id}/messages with the clientId
+  API->>Store: Insert the message and its mentions
+  API-->>Outbox: The message
+  Outbox->>Outbox: Drops the pending entry
+  API-)Peer: MessagingEvent MESSAGE on GET /api/messaging/stream, after commit
+  API-)FCM: DirectPushEvent, after commit
+  FCM-)Peer: Push on the direct_messages channel
+  Peer->>API: PUT /api/messaging/conversations/{id}/delivered
+```
+
+The sender may change the text of a message within 15 minutes of sending it, which also replaces its mentions. Deleting a message for everyone (`DELETE .../messages/{messageId}/everyone`) empties its content, its mentions and its reactions, and leaves a trace that a message was removed. Deleting it for oneself only hides it from that member, in `dm_hidden`.
+
+The app keeps the first page of the inbox and the latest thirty messages of the twenty conversations opened most recently in `MessagingCacheStore` (`core/data/messagecache`), a folder per account, so that the messages show at once and offline.
+
+## Shared posts and quotes
+
+A member can send a novel, a chapter, a quote or a post into a conversation, from the share button of each (`feature/messages/sendto`). A novel, a chapter or a quote travels as a snapshot. The message copies the title, the chapter number, the cover, the quoted text and the paragraph it shows, so that it still reads the same after the original changes. A shared chapter or quote passes the spoiler gate of [Reading](reading.md#the-spoiler-gate) for the recipient, and a closed one shows veiled (`MessageShareService`).
+
+A shared post, kind `POST`, added by `2026-12-15_message_post_share.sql`, keeps nothing but the id of the post. The post is read live with the rights of the reader of the conversation: a deleted post, or one the reader may no longer see, shows as unavailable, and a post the gate closes shows veiled. A post is not frozen as a book is, because its author may delete or hide it, and a message must not keep showing what its author withdrew.
+
+## Reactions and mentions
+
+A member may put one emoji on a message, a row of `dm_reaction` per member and message: `PUT .../messages/{messageId}/reaction` puts or replaces it and `DELETE` removes it. The emoji goes through the same `EmojiValidator` as the reactions of the discussions, described in [Comments, reviews and quotes](community.md#votes-mentions-and-gifs). A message may mention members who may see it; the API refuses a mention of a member the sender may not see, and stores the mentions in `dm_mention` for the bubbles to draw.
+
+## The messaging stream
+
+While the app runs, it holds one stream, `GET /api/messaging/stream?device=<id>`, shared by every screen (`core/data/messages/MessagingLiveRepository`). The stream sends events named `messaging` that say what changed in which conversation, never the content, which the app reads again through the usual endpoints. The following table gives the kinds of event:
+
+| Kind | Sent when |
+|---|---|
+| `MESSAGE` | A message arrives in a conversation |
+| `UPDATED` | A message is edited, removed for everyone or hidden by the member, or its reactions change |
+| `RECEIPT` | The other member received or read the conversation |
+| `CONVERSATION` | The conversation itself changes: accepted, declined, muted, pinned, archived or deleted |
+| `TYPING` | The other member is typing; the indicator expires after five seconds |
+| `REFRESH` | The member can no longer see the conversation and should reload it |
+
+The events leave once their transaction has committed, so that the app never reads a message the database does not hold yet. The device id lets a phone that reconnects replace its previous stream rather than add one, and a member holds at most ten streams. Deleting an account closes its streams. [The API and its modules](../architecture/api.md#streams-of-server-sent-events) describes the rules every stream of the API shares.
+
+When the app is in the background, the push takes over. `DirectMessagePushListener` of the `notification` module receives the `DirectPushEvent` after commit and asks `MessagingPushService` for the payload. That service checks again that the recipient should be told. The conversation must not be muted or declined, the message must be unread, neither removed nor hidden, and neither member may have blocked the other. The push goes on the `direct_messages` channel with high priority, grouped by conversation, with the sender's pseudo and a preview of up to 120 characters, or **Nouveau message** (new message) when the recipient turned previews off. On the phone, `app/notify/direct` shows it only when the app is not in the foreground, and `MessageDeliveryWorker` tells the API that the message was delivered. [Notifications](notifications.md#push-notifications) explains the channels.
+
+## Settings and reports
+
+The messaging settings of a member live in `dm_settings` and the screen `feature/messages/settings`. **Qui peut vous écrire** (who can write to you) sets the audience. **Confirmations de lecture** (read receipts) says whether to send read receipts, and **Aperçu dans les notifications** (preview in notifications) whether the push shows a preview. Read receipts work both ways: a member who stops sending them also stops seeing those of others.
+
+A member may report a conversation or one of its messages (`POST /api/messaging/conversations/{id}/reports`, `POST .../messages/{messageId}/reports`), with a reason of up to 1,000 characters, once per conversation or message. The reports wait in `dm_report` for an administrator, who lists them with `GET /api/messaging/reports` and marks them reviewed. [Security and privacy](../architecture/security.md#reports-and-moderation) explains who is an administrator and how the reports of the whole product are handled.

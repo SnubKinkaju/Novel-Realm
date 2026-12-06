@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets a server up to run Novel Realm, or brings its setup up to date: run it from the clone that becomes the
 # deployment, as often as needed. `mise server:install <host>` clones the repository and runs it over SSH from the
-# owner's machine (docs/DEPLOYMENT.md).
+# owner's machine (docs/runbooks/set-up-the-deployment.md).
 set -euo pipefail
 
 HOME_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)

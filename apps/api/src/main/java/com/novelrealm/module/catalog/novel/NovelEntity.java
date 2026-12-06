@@ -23,7 +23,7 @@ import com.novelrealm.module.catalog.genre.GenreEntity;
 
 /**
  * A novel stored before the catalogue had a source has no source identity ({@code source}, {@code sourceId},
- * {@code sourceSlug}) nor freshness: every column of them is nullable. See docs/INGESTION.md.
+ * {@code sourceSlug}) nor freshness: every column of them is nullable. See docs/features/ingestion.md.
  */
 @Entity
 @Table(name = "novels")

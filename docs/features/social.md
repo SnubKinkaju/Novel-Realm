@@ -1,0 +1,92 @@
+# The feed and members
+
+The **Fil** tab (the feed) is where members share what they read: a few words about a book, a quote with its card, a review. Around it, members follow each other, discover readers close to their tastes and open public profiles with their shelves and their reading stats. This page explains the posts and how the feed is built and veiled, then the replies, the follows and the profiles. It ends with the images of the posts and how the app delivers a post even when the network fails. The `social` module of the API owns all of it; the feed and the profiles exist in the Android app only.
+
+## Posts and the feed
+
+A post is a row of `social_post`: the author's words, up to 1,000 characters, and at most one attachment, which is a quote, a review or one to four images. The server derives the kind of the post from its attachment, `NOTE`, `QUOTE` or `REVIEW`, and a check constraint of the table ties each kind to what it must carry. A post may name its book, a novel or one of its chapters. A quote post always hangs on the chapter of its quote and a review post on its novel, so that a card or a review never shows without its book. The author may declare the post a spoiler, and a post whose quote is marked as a spoiler counts as one too.
+
+A member publishes once they accepted the community rules (`PUT /api/me/community-terms`), and then at most 20 posts and 40 images a day. An account younger than a day may not attach images, so that a fresh account cannot flood the feed with pictures (`PublicationLimitService`). The composer helps anchor a post: `GET /api/social/composer` and `GET /api/social/composer/novels` offer the novels of the member with the furthest chapter they read of each.
+
+`POST /api/social/posts` publishes a post under an `Idempotency-Key` header, the key of the draft on the device. The API keeps a receipt of each key in `social_post_receipt`, with a fingerprint of the request, so that a retry after a lost answer returns the post already published instead of a second one. A key replayed with another content answers `409`, and a key whose post was deleted since answers `410`. [The post outbox](#the-post-outbox) shows how the app relies on this.
+
+`GET /api/social/feed` reads the feed by pages, with an opaque cursor built from the time and the id of the last post, so that a page never repeats or skips a post published meanwhile. The app shows two feeds: **Abonnements** (Following) holds the posts of the members the viewer follows and their own, and **Communauté** (Community) every post the viewer may read. `GET /api/members/{id}/posts` reads the posts of one member, for their profile.
+
+A post anchored to a chapter passes the spoiler gate that [Reading](reading.md#the-spoiler-gate) explains. A post the gate closes is veiled rather than hidden. The response always carries the book, but replaces the content with a veil that gives only the shape it would take: the kind of its attachment, its ratio and its dominant colour. The feed thus keeps its room and does not jump when the viewer reveals the post with `POST /api/social/posts/{id}/reveal`. The title of the chapter, which may give away what happens there, shows only once the post is open.
+
+A member may hide any post of someone else from their own feed, which writes a row of `social_hidden_post` and changes nothing for anyone else. A post the member reported leaves their feed too. An administrator may take a post down, after which only its author still reads it, or move a misplaced spoiler to a chapter of its novel (`PUT /api/admin/social/posts/{id}/chapter`) rather than remove it. [Security and privacy](../architecture/security.md#reports-and-moderation) explains reports and their review.
+
+## Replies and reactions
+
+A post gathers replies, rows of `social_reply` of up to 2,000 characters, in one flat list under it, the newest first (`GET /api/social/posts/{id}/replies`). A reply is removed by its author, by the author of the post or by an administrator, and its reports are settled with it, since the content they were about is gone. A reader who reported a reply no longer sees it.
+
+A reaction on a post is a single gesture, a like, stored as one row of `social_reaction` per member and post: `PUT /api/social/posts/{id}/reaction` puts it and `DELETE` takes it back. Unlike the reactions of the discussions, it carries no emoji.
+
+## Follows and suggestions
+
+A follow is a row of `social_follow` from a follower to a followed member, with a status. Following a public profile is immediate, with the status `FOLLOWING`; following a private profile sends a request, with the status `REQUESTED`, which its owner accepts or declines (`PUT /api/me/follow-requests/{memberId}/accept`). When a private profile turns public, the `member` part of the module publishes a `ProfileOpenedEvent`, and the `follow` part accepts the pending requests in the same transaction, as Instagram does. Each new follower, request and acceptance publishes a `MemberFollowEvent`, which the notifications turn into a social notice, as [Notifications](notifications.md#social-notices) explains.
+
+The search of members (`GET /api/members/search`) folds case and accents, so that `theo` finds `Théo`. It ranks the exact pseudos first, then the prefixes, then the members the viewer follows, then those who follow the viewer. A profile also lists its followers, the members it follows and the followers the viewer knows.
+
+The suggestions of readers to follow are computed on read by `MemberSuggestionService`, with no table of results. A member is suggested for the strongest of four reasons. Their public library shares novels with the viewer's, members the viewer follows follow them, they follow the viewer, or they were recently active. Each suggestion shows its reason with up to three novels or faces, and the list stops at the hundredth rank, past which a suggestion says little. Shared novels count only when the viewer may read the member, so that a private profile is never suggested through its books. A dismissed suggestion is stored in `social_suggestion_dismissal` and comes back if the member undoes it.
+
+## Public profiles
+
+`GET /api/members/{id}/profile` returns what a visitor sees of a member: their header, up to three novels in their showcase (`social_showcase`), the shelves they chose to share (`social_shared_shelf`), a pinned post, which can only be one of their own published quotes, and their accent colour. A private profile shows all of this to its followers only. Its owner sets these choices through `PATCH /api/me/social-preferences`, kept in `social_preference`, which also holds the spoiler mode of the member.
+
+The server decides the tabs of a profile and their order, and the app shows exactly those, so that no visitor meets an empty tab. The following table gives them:
+
+| Tab | Label in the app | Who sees it |
+|---|---|---|
+| `QUOTES` | **Citations** | everyone who may read the profile; its owner also sees their unpublished quotes |
+| `COMMENTS` | **Commentaires** | its owner, and visitors when the owner turned `show_comments` on |
+| `ACTIVITY` | **Activité** | everyone who may read the profile |
+| `LIBRARY` | **Bibliothèque** | everyone who may read the profile, when the owner shares at least one shelf |
+| `STATS` | **Stats** | its owner, and visitors when the owner turned `show_stats` on |
+
+The comments of a profile come from `GET /api/members/{id}/comments`, which merges the comments under chapters and on passages by date and passes each through the spoiler gate. The stats come from `GET /api/members/{id}/stats` for a period and the time zone of the viewer: the chapters read, the novels completed, the reading days, the months of the period and the genres. They are computed from the chapters the member finished, each dated by its last finished reading; the streaks, the calendar and the hours of reading are given to the owner only.
+
+## Media
+
+The images of a post are uploaded before the post, one at a time, through `POST /api/social/media`. Whatever the client sends, the API stores a fresh JPEG of at most 2,048 pixels on its longest side, without metadata or location, and returns its id with its size and its dominant colour. A row of `social_media` keeps the image with its owner, its place in the post and a description for screen readers of up to 500 characters; publishing the post attaches the images it names. The size limits of an upload are those of [Security and privacy](../architecture/security.md#uploads).
+
+An image can lose its post: the composer was closed before publishing, or the post was deleted. `MediaOrphanJob` runs every hour at minute 20 and removes the images that no post carries a day after their upload. It deletes the files only once the deletion of their rows has committed, so that a file is never served without its row. A sweep that rolls back therefore keeps the files of the rows it restores.
+
+## The post outbox
+
+Publishing from a phone means uploading several images on an unreliable network, and a member who pressed **Publier** (publish) expects the post to arrive. The app therefore hands the post to `PostOutboxRepository`, which sends it in the scope of the application, after the composer has closed. The draft is saved on the device first, in `PostDraftStore`, and stays there until the server has the post. Each image uploaded records its media id in the draft, so that a retry never uploads it twice. The post goes out under the key of its draft, which the idempotency of [Posts and the feed](#posts-and-the-feed) turns into at most one post.
+
+The following diagram shows a post with images, from the composer to the feed:
+
+```mermaid
+sequenceDiagram
+  accTitle: Delivery of a post through the outbox
+  accDescr: The outbox saves the draft, uploads each image not yet uploaded, gives the server the quote card it lacks, then publishes under the key of the draft. A failure keeps the draft for a retry under the same key.
+  actor Member
+  participant Composer
+  participant Outbox as PostOutboxRepository
+  participant Drafts as PostDraftStore
+  participant API
+  Member->>Composer: Publishes
+  Composer->>Outbox: send(draft)
+  Outbox->>Drafts: save(draft)
+  loop Each image without a media id
+    Outbox->>API: POST /api/social/media
+    API-->>Outbox: Media id
+    Outbox->>Drafts: save(draft with the media id)
+  end
+  opt The post carries a quote card the server lacks
+    Outbox->>API: PUT /api/quotes/{quoteId}/card
+  end
+  Outbox->>API: POST /api/social/posts with the Idempotency-Key of the draft
+  alt Published
+    API-->>Outbox: The post
+    Outbox->>Drafts: discard(draft)
+  else Lost connection or refusal
+    API-->>Outbox: Error
+    Member->>Outbox: retry()
+    Outbox->>API: The same request under the same key
+  end
+```
+
+The feed shows the progress of the upload. On a failure it offers three choices: retry, give the post up, or take it back into the composer to change it and send it again under the same key. A post cut short by the end of the process comes back as a failed post at the next start. The outbox belongs to the account that sent the post. A sign-out stops the delivery before its next request and leaves the draft in that account's slot, which the next sign-in of that account finds again. Messages have an outbox of their own, which [Direct messages](messaging.md#delivery-and-the-outbox) explains, and [record 0009](../decisions/0009-publish-events-in-memory-and-keep-outboxes-on-the-client.md) explains why the reliability of delivery lives in the app.

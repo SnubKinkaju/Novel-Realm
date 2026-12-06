@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode;
  * chikari.moe through its public JSON API {@code /api/novels/*}, the text novels; its {@code /api/series/*}, which
  * serve images, are not used. The JSON is read field by field from a {@link JsonNode}, which tolerates unknown fields
  * and saves a second set of records for the wire: a missing or malformed value is absent, never an error. See
- * docs/INGESTION.md for the endpoints.
+ * docs/features/ingestion.md for the endpoints.
  */
 @Component
 class ChikariSourceAdapter implements SourcePort {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Deploys a release on the server. The self-hosted runner of the Release workflow runs it from its checkout of the
-# release; the owner runs it by hand to deploy again or to go back to an earlier release (docs/DEPLOYMENT.md). The
-# deployment is the clone NOVELREALM_HOME (~/novelrealm by default) that tools/server/setup.sh set up: its .env, its
-# backups and the record of the deployed release stay there from one release to the next.
+# release; the owner runs it by hand to deploy again or to go back to an earlier release
+# (docs/operations/deployment.md). The deployment is the clone NOVELREALM_HOME (~/novelrealm by default) that
+# tools/server/setup.sh set up: its .env, its backups and the record of the deployed release stay there from one
+# release to the next.
 set -euo pipefail
 
 readonly HOME_DIR=${NOVELREALM_HOME:-$HOME/novelrealm}
@@ -18,7 +19,7 @@ Usage: bash tools/server/deploy.sh <tag>, such as v1.3.0
 2. Pulls the images of the release from GHCR, then moves the clone to the tag.
 3. Runs the migrations of db/migrations, then starts the stack on the new images.
 4. Waits until the site and the API answer; else starts the previous release again and fails. The migrations are not
-   undone: the backup of step 1 restores the data (docs/DEPLOYMENT.md).
+   undone: the backup of step 1 restores the data (docs/runbooks/restore-a-backup.md).
 EOF
 }
 
@@ -119,13 +120,14 @@ roll_back() {
   local previous=$1
 
   if [[ -z $previous ]]; then
-    echo "No previous release recorded in $DEPLOYED: start the former stack by hand (docs/DEPLOYMENT.md)." >&2
+    echo "No previous release recorded in $DEPLOYED: start the former stack by hand" \
+      "(docs/runbooks/publish-a-release.md)." >&2
     return 0
   fi
 
   echo "Starting $previous again." >&2
   if ! check_out "$previous" || ! release_compose "${previous#v}" up -d --no-build; then
-    echo "$previous did not start either: docs/DEPLOYMENT.md says how to restore by hand." >&2
+    echo "$previous did not start either: docs/runbooks/restore-a-backup.md says how to restore by hand." >&2
   fi
 }
 
@@ -147,7 +149,8 @@ main() {
   fi
 
   [[ -f $HOME_DIR/.env ]] \
-    || fail "No $HOME_DIR/.env: set the server up first, with mise server:install (docs/DEPLOYMENT.md)."
+    || fail "No $HOME_DIR/.env: set the server up first, with mise server:install" \
+      "(docs/runbooks/set-up-the-deployment.md)."
   if [[ -f $DEPLOYED ]]; then
     previous=$(< "$DEPLOYED")
   fi

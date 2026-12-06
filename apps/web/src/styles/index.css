@@ -7,11 +7,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The design tokens of the Novel Realm theme, after the analysis in DESIGN.md. Its principle is "content-first
-   darkness": the interface fades into near-black, the novel covers carry the colour, and a single functional accent
-   (crimson) marks the calls to action, the active states and reading. Changing the accent is one variable, --primary,
-   with --primary-active; the accent setting of the profile overrides both at run time. :root is the light theme of the
-   sign-in pages, .dark the signature look of the rest of the site. */
+/* The design tokens of the Novel Realm theme, after the analysis in docs/design/design-system.md. Its principle is
+   "content-first darkness": the interface fades into near-black, the novel covers carry the colour, and a single
+   functional accent (crimson) marks the calls to action, the active states and reading. Changing the accent is one
+   variable, --primary, with --primary-active; the accent setting of the profile overrides both at run time. :root is
+   the light theme of the sign-in pages, .dark the signature look of the rest of the site. */
 
 @theme inline {
   /* Sora for the headings, Figtree for the body and the interface. */
