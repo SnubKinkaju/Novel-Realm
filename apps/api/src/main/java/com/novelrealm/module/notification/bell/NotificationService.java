@@ -1,6 +1,7 @@
 package com.novelrealm.module.notification.bell;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,11 +20,25 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
+import com.novelrealm.module.notification.read.NotificationReadResponse;
 
 /** The bell of the signed-in user: its pages, its badge, and marking it read. */
 @Service
 public class NotificationService {
+
+    /**
+     * Whether the excerpt of a notification {@code n} shows to its recipient {@code :viewer}: always on a reaction,
+     * whose excerpt is the recipient's own message; else when its message is not marked as a spoiler and the spoiler
+     * gate of the database, {@code spoiler_open}, lets the recipient read its chapter.
+     */
+    public static final String OPEN_EXCERPT = """
+            (n.chapter_id IS NULL OR n.type = 'REACTION' OR (NOT coalesce(
+                (SELECT c.is_spoiler FROM chapter_comment c WHERE n.comment_kind = 'CHAPTER_COMMENT' AND c.id = n.comment_id),
+                (SELECT a.is_spoiler FROM passage_annotation a WHERE n.comment_kind = 'PASSAGE_COMMENT' AND a.id = n.comment_id),
+                false) AND spoiler_open(:viewer, n.actor_id, n.chapter_id, false)))""";
 
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 50;
@@ -97,34 +112,82 @@ public class NotificationService {
         return notificationRepository.findLatestSeq(userId);
     }
 
-    /** @throws NotificationNotFoundException when the notification is not one of the user's */
-    @Transactional
-    void markRead(String email, Long notificationId) {
-        Long userId = userDirectory.requireIdByEmail(email);
-        notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new NotificationNotFoundException(notificationId))
-                .markRead();
-
-        events.publishEvent(new NotificationReadEvent(userId));
+    @Transactional(readOnly = true)
+    List<Long> unreadIds(String email, List<Long> ids) {
+        return notificationRepository.findUnreadIds(userDirectory.requireIdByEmail(email), ids);
     }
 
     @Transactional
-    void markAllRead(String email) {
-        Long userId = userDirectory.requireIdByEmail(email);
-        notificationRepository.markAllRead(userId);
+    NotificationReadResponse markChapterRead(String email, Long chapterId) {
+        Long userId = lockBell(email);
+        int marked = notificationRepository.markChapterRead(userId, chapterId);
 
-        events.publishEvent(new NotificationReadEvent(userId));
+        return readResult(userId, marked);
+    }
+
+    @Transactional
+    NotificationReadResponse markCommentRead(String email, SourceKind kind, Long commentId) {
+        Long userId = lockBell(email);
+        int marked = notificationRepository.markCommentRead(userId, kind, commentId);
+
+        return readResult(userId, marked);
+    }
+
+    private NotificationReadResponse readResult(Long userId, int marked) {
+        announceRead(userId, marked);
+
+        return new NotificationReadResponse(marked, notificationRepository.countByUserIdAndReadFalse(userId));
+    }
+
+    /** @throws NotificationNotFoundException when the notification is not one of the user's */
+    @Transactional
+    public void markRead(String email, Long notificationId) {
+        Long userId = lockBell(email);
+        NotificationEntity notification = notificationRepository.findByIdAndUserId(notificationId, userId)
+                .orElseThrow(() -> new NotificationNotFoundException(notificationId));
+
+        if (!notification.isRead()) {
+            notification.markRead();
+            events.publishEvent(new NotificationReadEvent(userId));
+        }
+    }
+
+    @Transactional
+    public void markAllRead(String email) {
+        Long userId = lockBell(email);
+        announceRead(userId, notificationRepository.markAllRead(userId));
+    }
+
+    /** All inbox writers for a member share this lock when allocating sequence numbers. */
+    @Transactional
+    public void lockForUser(long userId) {
+        notificationRepository.lockBellOf(userId);
+    }
+
+    private Long lockBell(String email) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        notificationRepository.lockBellOf(userId);
+
+        return userId;
+    }
+
+    private void announceRead(Long userId, int marked) {
+        if (marked > 0) {
+            events.publishEvent(new NotificationReadEvent(userId));
+        }
     }
 
     private PageLabels labelsOf(List<NotificationEntity> notifications) {
         Set<Long> actorIds = idsOf(notifications, NotificationEntity::getActorId);
         Set<Long> novelIds = idsOf(notifications, NotificationEntity::getNovelId);
         Set<Long> chapterIds = idsOf(notifications, NotificationEntity::getChapterId);
+        Set<Long> openExcerpts = notifications.isEmpty() ? Set.of() : new HashSet<>(notificationRepository
+                .findOpenExcerpts(notifications.getFirst().getUserId(), idsOf(notifications, NotificationEntity::getId)));
 
         return new PageLabels(
                 actorIds.isEmpty() ? Map.of() : userDirectory.cardsByIds(actorIds),
                 novelIds.isEmpty() ? Map.of() : novelCatalog.novelsByIds(novelIds),
-                chapterIds.isEmpty() ? Map.of() : chapterTitlesByIds(chapterIds));
+                chapterIds.isEmpty() ? Map.of() : chapterTitlesByIds(chapterIds), openExcerpts);
     }
 
     private Map<Long, ChapterTitleProjection> chapterTitlesByIds(Collection<Long> chapterIds) {
@@ -136,11 +199,15 @@ public class NotificationService {
         return notifications.stream().map(id).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
-    /** What the notifications of a page name; an id of a deleted account, novel or chapter has no entry. */
+    /**
+     * What the notifications of a page name; an id of a deleted account, novel or chapter has no entry. An excerpt
+     * shows only when its notification is in {@code openExcerpts}.
+     */
     private record PageLabels(
             Map<Long, UserCardProjection> actors,
             Map<Long, NovelResponse> novels,
-            Map<Long, ChapterTitleProjection> chapters) {
+            Map<Long, ChapterTitleProjection> chapters,
+            Set<Long> openExcerpts) {
 
         NotificationResponse describe(NotificationEntity notification) {
             Optional<UserCardProjection> actor = find(actors, notification.getActorId());
@@ -163,7 +230,7 @@ public class NotificationService {
                     notification.getCommentKind(),
                     notification.getCommentId(),
                     notification.getBlockIndex(),
-                    notification.getExcerpt(),
+                    openExcerpts.contains(notification.getId()) ? notification.getExcerpt() : null,
                     notification.getEventCount(),
                     notification.isRead(),
                     notification.getCreatedAt());

@@ -38,12 +38,17 @@ class PassageThreadService {
     @Transactional(readOnly = true)
     List<PassageCommentResponse> thread(String email, Long chapterId, int blockIndex) {
         Long readerId = userDirectory.requireIdByEmail(email);
+
+        return responses.threads(commentsOf(chapterId, blockIndex), readerId);
+    }
+
+    @Transactional(readOnly = true)
+    List<PassageAnnotationEntity> commentsOf(Long chapterId, int blockIndex) {
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
         String textHash = anchors.requireAnchor(blockIndex).textHash();
 
-        List<PassageAnnotationEntity> comments = annotationRepository.findThread(chapterId, textHash).stream()
+        return annotationRepository.findThread(chapterId, textHash).stream()
                 .filter(comment -> anchors.resolvesTo(comment.getBlockIndex(), comment.getTextHash(), blockIndex))
                 .toList();
-        return responses.threads(comments, readerId);
     }
 }

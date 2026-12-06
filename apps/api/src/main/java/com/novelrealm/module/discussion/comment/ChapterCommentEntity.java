@@ -14,6 +14,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
+
 /**
  * A message under a chapter. Threads are one level deep: {@code parent} is null for a message that opens a thread, and
  * otherwise always a root, never a reply, which the service ensures.
@@ -48,6 +50,15 @@ public class ChapterCommentEntity {
     @Column(name = "gif_preview_url", length = 500)
     private String gifPreviewUrl;
 
+    @Column(name = "gif_id", length = 100)
+    private String gifId;
+
+    @Column(name = "gif_width")
+    private Integer gifWidth;
+
+    @Column(name = "gif_height")
+    private Integer gifHeight;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -79,9 +90,12 @@ public class ChapterCommentEntity {
         this.updatedAt = Instant.now();
     }
 
-    public void attachGif(String gifUrl, String gifPreviewUrl) {
-        this.gifUrl = gifUrl;
-        this.gifPreviewUrl = gifPreviewUrl;
+    public void attachGif(GifAttachment gif) {
+        this.gifUrl = gif.url();
+        this.gifPreviewUrl = gif.previewUrl();
+        this.gifId = gif.providerId();
+        this.gifWidth = gif.width();
+        this.gifHeight = gif.height();
     }
 
     public void softDelete() {
@@ -126,6 +140,19 @@ public class ChapterCommentEntity {
 
     public String getGifPreviewUrl() {
         return gifPreviewUrl;
+    }
+
+    /** The key under which a reader keeps this GIF among their favourites, null when it cannot be one. */
+    public String getGifFavoriteKey() {
+        return GifAttachment.favoriteKey(gifUrl, gifId);
+    }
+
+    public Integer getGifWidth() {
+        return gifWidth;
+    }
+
+    public Integer getGifHeight() {
+        return gifHeight;
     }
 
     public Instant getCreatedAt() {

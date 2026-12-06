@@ -1,5 +1,7 @@
 package com.novelrealm.module.passage.comment;
 
+import java.util.List;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,8 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
@@ -33,6 +37,7 @@ class PassageCommentFeedbackService {
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
+    private final CommentReactorService reactors;
     private final CommentVoteService votes;
     private final ApplicationEventPublisher events;
 
@@ -41,12 +46,14 @@ class PassageCommentFeedbackService {
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
+            CommentReactorService reactors,
             CommentVoteService votes,
             ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
+        this.reactors = reactors;
         this.votes = votes;
         this.events = events;
     }
@@ -65,6 +72,13 @@ class PassageCommentFeedbackService {
                 comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
 
         return after;
+    }
+
+    @Transactional(readOnly = true)
+    List<ReactorResponse> reactors(String email, Long annotationId) {
+        requireComment(annotationId);
+
+        return reactors.reactors(SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email));
     }
 
     @Transactional

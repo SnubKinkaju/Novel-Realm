@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import com.novelrealm.module.notification.bell.NotificationResponse;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.module.notification.device.PushDeviceService;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 @ExtendWith(MockitoExtension.class)
 class PushDispatchListenerTest {
@@ -152,6 +154,16 @@ class PushDispatchListenerTest {
     }
 
     @Test
+    void aQueuedPushSkipsANotificationReadBeforeDispatch() {
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY, true)));
+
+        listener.onCreated(REPLY);
+
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
     void aTokenFcmNoLongerKnowsIsForgotten() {
         answer = PushStatus.TOKEN_GONE;
         when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("dead"));
@@ -173,8 +185,27 @@ class PushDispatchListenerTest {
         verify(deviceService, never()).forget(any());
     }
 
+    @Test
+    void aReadUsesASilentCollapsibleSignalForAllTheRecipientsDevices() {
+        when(deviceService.tokensOf(RECIPIENT)).thenReturn(List.of("a", "b"));
+
+        listener.onRead(new NotificationReadEvent(RECIPIENT));
+
+        assertThat(sent).extracting(PushRequest::token).containsExactly("a", "b");
+        assertThat(sent).allSatisfy(request -> {
+            assertThat(request.urgent()).isFalse();
+            assertThat(request.data()).containsExactlyInAnyOrderEntriesOf(
+                    Map.of("sync", "notification-read", "recipientId", "1"));
+            assertThat(request.collapseKey()).isEqualTo("notification-read");
+        });
+    }
+
     private static NotificationResponse notification(NotificationType type) {
+        return notification(type, false);
+    }
+
+    private static NotificationResponse notification(NotificationType type, boolean read) {
         return new NotificationResponse(NOTIFICATION, 41L, type, 2L, "Bob", null, 3L, "Le roman", "/cover.png", 4L, 7,
-                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, false, Instant.EPOCH);
+                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, read, Instant.EPOCH);
     }
 }

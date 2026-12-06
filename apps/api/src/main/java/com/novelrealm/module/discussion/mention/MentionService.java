@@ -47,7 +47,7 @@ public class MentionService {
             return List.of();
         }
 
-        Map<Long, UserCardProjection> cards = userDirectory.cardsByIds(candidates);
+        Map<Long, UserCardProjection> cards = userDirectory.mentionCards(candidates, message.authorId(), true);
         List<UserCardProjection> written = candidates.stream()
                 .map(cards::get)
                 .filter(Objects::nonNull)
@@ -64,7 +64,7 @@ public class MentionService {
 
     /** The mentions of these messages, by message id: a message without mention has no entry. */
     @Transactional(readOnly = true)
-    public Map<Long, List<MentionResponse>> mentionsOf(SourceKind kind, Collection<Long> messageIds) {
+    public Map<Long, List<MentionResponse>> mentionsOf(SourceKind kind, Collection<Long> messageIds, Long viewer) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
@@ -73,7 +73,7 @@ public class MentionService {
         Set<Long> userIds = mentions.stream()
                 .map(CommentMentionEntity::getMentionedUserId)
                 .collect(Collectors.toSet());
-        Map<Long, UserCardProjection> cards = userIds.isEmpty() ? Map.of() : userDirectory.cardsByIds(userIds);
+        Map<Long, UserCardProjection> cards = userDirectory.mentionCards(userIds, viewer, false);
 
         return mentions.stream()
                 .filter(mention -> cards.containsKey(mention.getMentionedUserId()))

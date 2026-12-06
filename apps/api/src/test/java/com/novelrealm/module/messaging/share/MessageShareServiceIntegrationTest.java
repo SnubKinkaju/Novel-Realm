@@ -1,0 +1,165 @@
+package com.novelrealm.module.messaging.share;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+
+import tools.jackson.databind.JsonNode;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
+import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient.Member;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(PostgresContainerConfiguration.class)
+class MessageShareServiceIntegrationTest {
+
+    @LocalServerPort private int port;
+    @Autowired private JdbcClient jdbc;
+    @Autowired private JwtEncoder tokens;
+
+    private MessagingApiClient api;
+    private Member alice;
+    private Member bob;
+    private Member carol;
+    private long novel;
+    private String messages;
+
+    @BeforeEach
+    void prepare() throws Exception {
+        api = new MessagingApiClient(jdbc, tokens, port);
+        alice = api.member("Alice");
+        bob = api.member("Bob");
+        carol = api.member("Carol");
+        novel = jdbc.sql("""
+                INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                """).query(Long.class).single();
+        api.follow(bob, alice);
+        messages = MessagingApiClient.CHATS + "/" + api.open(alice, bob) + "/messages";
+    }
+
+    @AfterEach
+    void clean() {
+        api.clean();
+        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+    }
+
+    @Test
+    void aSharedPostShowsItsAuthorExcerptImageAndBookToBothMembers() throws Exception {
+        long post = post(carol, "Ce chapitre   m'a\nretourné.", null);
+        jdbc.sql("""
+                INSERT INTO social_media(owner_id, post_id, position, url, width, height, colour)
+                VALUES (?, ?, 0, '/uploads/a.jpg', 800, 600, 0)
+                """).params(carol.id(), post).update();
+
+        var sent = share(alice, post, 201);
+        var seen = message(bob, sent.get("id").asLong(), "");
+
+        assertThat(sent.get("kind").asString()).isEqualTo("POST");
+        assertThat(seen.at("/post/available").asBoolean()).isTrue();
+        assertThat(seen.at("/post/author/pseudo").asString()).isEqualTo(carol.name());
+        assertThat(seen.at("/post/excerpt").asString()).isEqualTo("Ce chapitre m'a retourné.");
+        assertThat(seen.at("/post/thumbnailUrl").asString()).isEqualTo("/uploads/a.jpg");
+        assertThat(seen.at("/post/bookTitle").asString()).isEqualTo("Book");
+        assertThat(seen.get("share").isNull()).isTrue();
+    }
+
+    @Test
+    void aPostOutOfTheReadersReachIsUnavailableWithoutItsContent() throws Exception {
+        long post = post(carol, "Privé", null);
+        api.follow(alice, carol);
+        api.call(carol, "PATCH", "/api/me/social-preferences", Map.of("privateProfile", true), 200);
+        long id = share(alice, post, 201).get("id").asLong();
+
+        var hidden = message(bob, id, "");
+
+        assertThat(hidden.at("/post/available").asBoolean()).isFalse();
+        assertThat(hidden.at("/post/postId").asLong()).isEqualTo(post);
+        assertThat(hidden.at("/post/author").isNull()).isTrue();
+        assertThat(hidden.at("/post/excerpt").isNull()).isTrue();
+        assertThat(message(alice, id, "").at("/post/excerpt").asString()).isEqualTo("Privé");
+        share(bob, post, 404);
+    }
+
+    @Test
+    void aBlockedTakenDownOrDeletedPostIsUnavailable() throws Exception {
+        long blocked = share(alice, post(carol, "Bloqué", null), 201).get("id").asLong();
+        long post = post(carol, "Retiré", null);
+        long takenDown = share(alice, post, 201).get("id").asLong();
+        long deleted = share(alice, post(carol, "Supprimé", null), 201).get("id").asLong();
+
+        api.call(bob, "PUT", "/api/me/blocks/" + carol.id(), null, 204);
+        jdbc.sql("UPDATE social_post SET hidden_at = now() WHERE id = ?").param(post).update();
+        jdbc.sql("DELETE FROM social_post WHERE author_id = ? AND body = 'Supprimé'").param(carol.id()).update();
+
+        assertThat(message(bob, blocked, "").at("/post/available").asBoolean()).isFalse();
+        assertThat(message(alice, blocked, "").at("/post/available").asBoolean()).isTrue();
+        assertThat(message(alice, takenDown, "").at("/post/available").asBoolean()).isFalse();
+        assertThat(message(alice, deleted, "").at("/post/available").asBoolean()).isFalse();
+        assertThat(message(alice, deleted, "").at("/post/excerpt").isNull()).isTrue();
+    }
+
+    @Test
+    void aVeiledPostStaysVeiledForTheRecipientUntilRevealed() throws Exception {
+        long chapter = jdbc.sql("""
+                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                VALUES (?, 1, 'Chapter', 'Text', now(), now()) RETURNING id
+                """).param(novel).query(Long.class).single();
+        long post = post(carol, "La fin", chapter);
+        long id = share(alice, post, 201).get("id").asLong();
+        api.call(bob, "PATCH", "/api/me/social-preferences", Map.of("spoilers", "ALWAYS"), 200);
+
+        var veiled = message(bob, id, "");
+        var revealed = message(bob, id, "?reveal=true");
+
+        assertThat(veiled.at("/post/spoilerHidden").asBoolean()).isTrue();
+        assertThat(veiled.at("/post/excerpt").isNull()).isTrue();
+        assertThat(veiled.at("/post/author/pseudo").asString()).isEqualTo(carol.name());
+        assertThat(veiled.at("/post/bookTitle").asString()).isEqualTo("Book");
+        assertThat(revealed.at("/post/excerpt").asString()).isEqualTo("La fin");
+        assertThat(message(alice, id, "").at("/post/spoilerHidden").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aMarkedPostSaysSoOnceOpenToItsReader() throws Exception {
+        long marked = post(carol, "Elle survit", null);
+        jdbc.sql("UPDATE social_post SET is_spoiler = true WHERE id = ?").param(marked).update();
+        long plain = share(alice, post(carol, "Rien", null), 201).get("id").asLong();
+        long id = share(alice, marked, 201).get("id").asLong();
+
+        var seen = message(bob, id, "");
+
+        assertThat(seen.at("/post/spoilerHidden").asBoolean()).isFalse();
+        assertThat(seen.at("/post/spoiler").asBoolean()).isTrue();
+        assertThat(seen.at("/post/excerpt").asString()).isEqualTo("Elle survit");
+        assertThat(message(bob, plain, "").at("/post/spoiler").asBoolean()).isFalse();
+    }
+
+    private long post(Member author, String body, @Nullable Long chapter) {
+        return jdbc.sql("INSERT INTO social_post(author_id, kind, novel_id, chapter_id, body) VALUES (?, 'NOTE', ?, ?, ?) RETURNING id")
+                .params(author.id(), novel, chapter, body).query(Long.class).single();
+    }
+
+    private JsonNode share(Member sender, long post, int expected) throws Exception {
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "POST", "objectId", post);
+
+        return api.call(sender, "POST", messages, body, expected);
+    }
+
+    private JsonNode message(Member viewer, long id, String query) throws Exception {
+        return api.get(viewer, messages + "/" + id + query);
+    }
+}

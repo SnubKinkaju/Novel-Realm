@@ -2,12 +2,15 @@ package com.novelrealm.module.account.user;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The users as anyone signed in may see them: their public profiles, and the suggestions of a mention. */
 @Service
 class UserService {
+
+    private static final int MAX_SUGGESTIONS = 8;
 
     private final UserRepository userRepository;
 
@@ -16,23 +19,19 @@ class UserService {
     }
 
     @Transactional(readOnly = true)
-    List<UserResponse> publicProfiles() {
-        return userRepository.findAll().stream().map(UserResponse::publicView).toList();
+    List<UserResponse> publicProfiles(String email) {
+        return userRepository.visibleProfiles(email).stream().map(UserResponse::publicView).toList();
     }
 
     @Transactional(readOnly = true)
-    UserResponse publicProfile(Long id) {
-        return userRepository.findById(id)
+    UserResponse publicProfile(String email, Long id) {
+        return userRepository.visibleProfile(email, id)
                 .map(UserResponse::publicView)
                 .orElseThrow(() -> new UserNotFoundException(id));
     }
 
-    /**
-     * The users to suggest for a mention: at most eight whose pseudo contains the query, by pseudo, never the
-     * requester, whom a mention of oneself would not serve.
-     */
     @Transactional(readOnly = true)
-    List<UserSearchResponse> search(String requesterEmail, String query) {
+    List<UserSearchResponse> search(String requesterEmail, @Nullable String query) {
         String cleaned = query == null ? "" : query.strip();
 
         if (cleaned.isEmpty()) {
@@ -42,8 +41,7 @@ class UserService {
         Long requesterId = userRepository.findByEmail(requesterEmail)
                 .orElseThrow(() -> new UserNotFoundException(requesterEmail))
                 .getId();
-        return userRepository.findTop8ByPseudoContainingIgnoreCaseOrderByPseudoAsc(cleaned).stream()
-                .filter(user -> !user.getId().equals(requesterId))
+        return userRepository.findMentionCandidates(cleaned, List.of(), requesterId, MAX_SUGGESTIONS).stream()
                 .map(UserSearchResponse::from)
                 .toList();
     }

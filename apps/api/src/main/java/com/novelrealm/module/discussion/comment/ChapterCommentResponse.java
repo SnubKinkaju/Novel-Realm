@@ -13,6 +13,8 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
  * token, so the client needs not know its own id. A deleted message that still has replies comes as a tombstone:
  * {@code deleted} is true, its body, author, mentions, reactions and votes are empty, its replies stay readable.
  * {@code myVote} is +1, -1, or 0 when the reader did not vote.
+ * {@code gifId} is the key under which a reader keeps the GIF among their favourite GIFs, null when it cannot be one;
+ * its size is null when the GIF was sent without it.
  */
 public record ChapterCommentResponse(
         Long id,
@@ -28,6 +30,9 @@ public record ChapterCommentResponse(
         List<MentionResponse> mentions,
         @Nullable String gifUrl,
         @Nullable String gifPreviewUrl,
+        @Nullable String gifId,
+        @Nullable Integer gifWidth,
+        @Nullable Integer gifHeight,
         List<EmojiTallyResponse> reactions,
         List<String> myReactions,
         long likes,

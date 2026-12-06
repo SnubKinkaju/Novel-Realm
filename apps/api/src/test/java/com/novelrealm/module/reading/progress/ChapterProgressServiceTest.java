@@ -79,8 +79,8 @@ class ChapterProgressServiceTest {
     @Test
     void marksTheKnownChaptersOfABatchOnceEachInTheOrderAsked() {
         when(chapterCatalog.chaptersByIds(List.of(22L, 99L, 21L, 22L))).thenReturn(Map.of(
-                21L, new ChapterResponse(21L, 7L, 1, "One"),
-                22L, new ChapterResponse(22L, 7L, 2, "Two")));
+                21L, new ChapterResponse(21L, 7L, 1, "One", java.time.Instant.EPOCH),
+                22L, new ChapterResponse(22L, 7L, 2, "Two", java.time.Instant.EPOCH)));
         when(progressRepository.findByUserIdAndChapterIdIn(any(), any())).thenReturn(List.of());
 
         List<ChapterProgressResponse> marked =

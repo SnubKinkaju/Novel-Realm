@@ -48,7 +48,7 @@ class PassageCommentResponseService {
         Feedback feedback = new Feedback(
                 readerId,
                 userDirectory.cardsByIds(authorIds),
-                mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, ids),
+                mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, ids, readerId),
                 reactions.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId),
                 votes.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId));
 
@@ -93,6 +93,9 @@ class PassageCommentResponseService {
                 feedback.mentions().getOrDefault(id, List.of()),
                 comment.getGifUrl(),
                 comment.getGifPreviewUrl(),
+                comment.getGifFavoriteKey(),
+                comment.getGifWidth(),
+                comment.getGifHeight(),
                 commentReactions.reactions(),
                 commentReactions.myReactions(),
                 commentVotes.likes(),

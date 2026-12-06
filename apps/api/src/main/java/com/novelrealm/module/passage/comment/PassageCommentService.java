@@ -16,7 +16,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
-import com.novelrealm.module.discussion.message.GifUrlValidator;
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
@@ -114,9 +114,9 @@ class PassageCommentService {
             Long authorId, Optional<PassageAnnotationEntity> thread, Anchor displayed,
             CreatePassageCommentRequest request) {
         String body = Objects.requireNonNullElse(request.body(), "").strip();
-        Optional<String> gifUrl = GifUrlValidator.requireProviderUrl(request.gifUrl());
-        Optional<String> gifPreviewUrl = GifUrlValidator.requireProviderUrl(request.gifPreviewUrl());
-        requireReadable(body, gifUrl.isPresent());
+        Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
+                .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
+        requireReadable(body, gif.isPresent());
         requireNotFlooding(authorId);
 
         // A reply takes the anchor of its thread: it belongs to the same passage and comes back in the same query.
@@ -126,7 +126,9 @@ class PassageCommentService {
         if (request.isSpoiler()) {
             comment.hideAsSpoiler();
         }
-        gifUrl.ifPresent(url -> comment.attachGif(url, gifPreviewUrl.orElse(url)));
+
+        gif.ifPresent(comment::attachGif);
+
         return comment;
     }
 

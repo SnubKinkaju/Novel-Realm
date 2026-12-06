@@ -65,7 +65,7 @@ class ChapterDownloadServiceTest {
     }
 
     @Test
-    void storesAChapterAndNamesItWhenTheSourceDoesNot() {
+    void storesABlankTitleWhenTheSourceGivesNone() {
         when(source.fetchChapter("saga", SEVEN)).thenReturn(new SourceChapterResponse(SEVEN, " ", "Text", false));
         when(catalog.addChapter(any())).thenReturn(true);
 
@@ -73,7 +73,20 @@ class ChapterDownloadServiceTest {
 
         ArgumentCaptor<ChapterImportRequest> stored = ArgumentCaptor.forClass(ChapterImportRequest.class);
         verify(catalog).addChapter(stored.capture());
-        assertThat(stored.getValue()).isEqualTo(new ChapterImportRequest(NOVEL_ID, 7, SEVEN, "Chapitre 7", "Text"));
+        assertThat(stored.getValue()).isEqualTo(new ChapterImportRequest(NOVEL_ID, 7, SEVEN, "", "Text"));
+    }
+
+    @Test
+    void storesTheTitleTheSourceGives() {
+        when(source.fetchChapter("saga", SEVEN)).thenReturn(
+                new SourceChapterResponse(SEVEN, "Chapter 7 - The Tide", "Text", false));
+        when(catalog.addChapter(any())).thenReturn(true);
+
+        downloader.download(NOVEL_ID, "saga", SEVEN, 7);
+
+        ArgumentCaptor<ChapterImportRequest> stored = ArgumentCaptor.forClass(ChapterImportRequest.class);
+        verify(catalog).addChapter(stored.capture());
+        assertThat(stored.getValue().title()).isEqualTo("Chapter 7 - The Tide");
     }
 
     @Test

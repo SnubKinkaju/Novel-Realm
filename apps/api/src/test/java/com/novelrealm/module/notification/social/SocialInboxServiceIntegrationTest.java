@@ -1,0 +1,188 @@
+package com.novelrealm.module.notification.social;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.novelrealm.PostgresContainerConfiguration;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresContainerConfiguration.class)
+class SocialInboxServiceIntegrationTest {
+
+    private static final String INBOX = "/api/social/notifications";
+
+    @Autowired private JdbcClient jdbc;
+    @Autowired private MockMvc mvc;
+
+    private long reader;
+    private String readerEmail;
+    private long neighbour;
+    private long novel;
+    private long chapter;
+
+    @BeforeEach
+    void prepare() {
+        readerEmail = "reader" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
+        reader = member(readerEmail);
+        neighbour = member("voisin" + UUID.randomUUID().toString().substring(0, 8) + "@example.test");
+        novel = jdbc.sql("""
+                INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                """).query(Long.class).single();
+        chapter = jdbc.sql("""
+                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                VALUES (?, 1, 'Title', 'Text', now(), now()) RETURNING id
+                """).param(novel).query(Long.class).single();
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", List.of(reader, neighbour)).update();
+    }
+
+    @Test
+    void aChapterBeyondTheReadersProgressHidesTheTextButKeepsThePlaceOfThePassage() throws Exception {
+        long passage = passageComment();
+        mention("PASSAGE_COMMENT", passage, 3, "Le phare s'effondre");
+        readPrologue();
+
+        JsonNode row = inbox().at("/items/0");
+
+        assertThat(row.get("excerpt").isNull()).isTrue();
+        assertThat(row.get("blockIndex").asInt()).isEqualTo(3);
+        assertThat(row.get("commentId").asLong()).isEqualTo(passage);
+    }
+
+    @Test
+    void aReadChapterShowsTheTextUnlessItsMessageIsMarkedAsASpoiler() throws Exception {
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "Quel chapitre");
+        mention("CHAPTER_COMMENT", chapterComment(true), null, "Le traître est le capitaine");
+        jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
+                .params(reader, chapter).update();
+
+        JsonNode items = inbox().get("items");
+
+        assertThat(items.get(0).get("excerpt").isNull()).isTrue();
+        assertThat(items.get(1).get("excerpt").asString()).isEqualTo("Quel chapitre");
+    }
+
+    @Test
+    void aNovelNotStartedShowsTheTextUnlessItsMessageIsMarkedAsASpoiler() throws Exception {
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "Quel chapitre");
+        mention("CHAPTER_COMMENT", chapterComment(true), null, "Le traître est le capitaine");
+
+        JsonNode items = inbox().get("items");
+
+        assertThat(items.get(0).get("excerpt").isNull()).isTrue();
+        assertThat(items.get(1).get("excerpt").asString()).isEqualTo("Quel chapitre");
+    }
+
+    @Test
+    void aReactionShowsTheReadersOwnMessageBeyondTheirProgress() throws Exception {
+        long own = jdbc.sql("""
+                INSERT INTO chapter_comment(chapter_id, user_id, body, is_spoiler, created_at, updated_at)
+                VALUES (?, ?, 'Mon message', true, now(), now()) RETURNING id
+                """).params(chapter, reader).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO notification(user_id, actor_id, type, novel_id, chapter_id, comment_kind, comment_id, excerpt,
+                    created_at, updated_at)
+                VALUES (?, ?, 'REACTION', ?, ?, 'CHAPTER_COMMENT', ?, 'Mon message', now(), now())
+                """).params(reader, neighbour, novel, chapter, own).update();
+        readPrologue();
+
+        assertThat(inbox().at("/items/0/excerpt").asString()).isEqualTo("Mon message");
+    }
+
+    @Test
+    void theBellWithholdsAMentionBeyondTheReadersProgressAsTheInboxDoes() throws Exception {
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "Le phare s'effondre");
+        readPrologue();
+
+        String body = mvc.perform(get("/api/notifications").with(user(readerEmail))).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(JsonMapper.shared().readTree(body).at("/content/0/excerpt").isNull()).isTrue();
+    }
+
+    @Test
+    void aGroupOfReactionsGrownTodayIsDatedByItsLatestReaction() throws Exception {
+        jdbc.sql("""
+                INSERT INTO notification(user_id, actor_id, type, novel_id, chapter_id, comment_kind, comment_id,
+                    event_count, created_at, updated_at)
+                VALUES (?, ?, 'REACTION', ?, ?, 'CHAPTER_COMMENT', ?,
+                    2, now() AT TIME ZONE 'UTC' - interval '3 days', now())
+                """).params(reader, neighbour, novel, chapter, chapterComment(false)).update();
+
+        Instant dated = Instant.parse(inbox().at("/items/0/createdAt").asString());
+
+        assertThat(dated).isAfter(Instant.now().minus(1, ChronoUnit.HOURS));
+    }
+
+    /** The reader starts the novel with a prologue before the chapter of the fixtures, which stays unread. */
+    private void readPrologue() {
+        long prologue = jdbc.sql("""
+                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                VALUES (?, 0, 'Prologue', 'Text', now(), now()) RETURNING id
+                """).param(novel).query(Long.class).single();
+        jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
+                .params(reader, prologue).update();
+    }
+
+    private long member(String email) {
+        return jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
+                .params(email.substring(0, email.indexOf('@')), email).query(Long.class).single();
+    }
+
+    private long chapterComment(boolean spoiler) {
+        return jdbc.sql("""
+                INSERT INTO chapter_comment(chapter_id, user_id, body, is_spoiler, created_at, updated_at)
+                VALUES (?, ?, 'Body', ?, now(), now()) RETURNING id
+                """).params(chapter, neighbour, spoiler).query(Long.class).single();
+    }
+
+    private long passageComment() {
+        return jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, body,
+                    is_private, created_at)
+                VALUES (?, ?, 3, 'hash', 0, 4, 'COMMENT', 'Body', false, now()) RETURNING id
+                """).params(chapter, neighbour).query(Long.class).single();
+    }
+
+    private void mention(String kind, long comment, Integer block, String excerpt) {
+        jdbc.sql("""
+                INSERT INTO notification(user_id, actor_id, type, novel_id, chapter_id, comment_kind, comment_id, block_index, excerpt,
+                    created_at, updated_at)
+                VALUES (?, ?, 'MENTION', ?, ?, ?, ?, ?, ?, now(), now())
+                """).params(reader, neighbour, novel, chapter, kind, comment, block, excerpt).update();
+    }
+
+    private JsonNode inbox() throws Exception {
+        String body = mvc.perform(get(INBOX).with(user(readerEmail))).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        return JsonMapper.shared().readTree(body);
+    }
+}

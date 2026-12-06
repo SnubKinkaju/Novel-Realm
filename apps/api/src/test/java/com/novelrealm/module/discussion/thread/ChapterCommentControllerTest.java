@@ -39,7 +39,7 @@ class ChapterCommentControllerTest {
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
     private static final ChapterCommentResponse COMMENT = new ChapterCommentResponse(
             10L, 3L, "reader", null, "Hello", false, true, false, WRITTEN_AT, WRITTEN_AT,
-            List.of(), null, null, List.of(), List.of(), 2L, 0L, 1, List.of());
+            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of());
 
     @Autowired
     private MockMvcTester mvc;
@@ -68,7 +68,8 @@ class ChapterCommentControllerTest {
                         {"content": [{"id": 10, "userId": 3, "pseudo": "reader", "avatarUrl": null, "body": "Hello",
                                       "deleted": false, "mine": true, "edited": false,
                                       "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z",
-                                      "mentions": [], "gifUrl": null, "gifPreviewUrl": null, "reactions": [],
+                                      "mentions": [], "gifUrl": null, "gifPreviewUrl": null, "gifId": null,
+                                      "gifWidth": null, "gifHeight": null, "reactions": [],
                                       "myReactions": [], "likes": 2, "dislikes": 0, "myVote": 1, "replies": []}],
                          "page": 1, "size": 10, "totalElements": 11, "totalPages": 2}
                         """);
@@ -97,7 +98,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void postsAMessageUnderTheChapter() {
-        when(commentService.create(EMAIL, 4L, new CreateChapterCommentRequest("Hello", null, null, null, null)))
+        when(commentService.create(EMAIL, 4L, new CreateChapterCommentRequest("Hello", null, null, null, null, null, null, null)))
                 .thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())

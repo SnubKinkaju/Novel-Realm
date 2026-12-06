@@ -78,9 +78,9 @@ class ChapterLiveControllerTest {
     @BeforeEach
     void publish() {
         when(chapterCatalog.chaptersByIds(List.of(CHAPTER_ID)))
-                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, 1L, 1, "Le pont")));
+                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, 1L, 1, "Le pont", java.time.Instant.EPOCH)));
         when(chapterCatalog.chaptersByIds(List.of(OTHER_CHAPTER_ID)))
-                .thenReturn(Map.of(OTHER_CHAPTER_ID, new ChapterResponse(OTHER_CHAPTER_ID, 1L, 2, "La rive")));
+                .thenReturn(Map.of(OTHER_CHAPTER_ID, new ChapterResponse(OTHER_CHAPTER_ID, 1L, 2, "La rive", java.time.Instant.EPOCH)));
     }
 
     @Test

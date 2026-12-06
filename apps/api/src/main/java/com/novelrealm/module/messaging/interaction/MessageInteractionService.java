@@ -1,0 +1,115 @@
+package com.novelrealm.module.messaging.interaction;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.composition.DirectMessageRequest.EditRequest;
+import com.novelrealm.module.messaging.composition.MessageContentValidator;
+import com.novelrealm.module.messaging.composition.MessageKind;
+import com.novelrealm.module.messaging.sending.MessageWriterService;
+import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
+import com.novelrealm.module.messaging.stream.MessagingStreamService;
+
+@Service
+@Transactional
+public class MessageInteractionService {
+
+    private final JdbcClient jdbc;
+    private final MessagingAccessService access;
+    private final MessageWriterService writer;
+    private final MessagingStreamService stream;
+
+    MessageInteractionService(JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream) {
+        this.jdbc = jdbc;
+        this.access = access;
+        this.writer = writer;
+        this.stream = stream;
+    }
+
+    public void edit(long viewer, long conversation, long id, EditRequest request) {
+        var context = access.lock(viewer, conversation);
+        var message = writer.requireMessage(viewer, conversation, id);
+
+        if (message.senderId() != viewer) {
+            throw MessagingAccessService.unavailable();
+        }
+
+        if (message.kind() != MessageKind.TEXT || message.removed()) {
+            throw MessagingAccessService.conflict("Ce message ne peut plus être modifié.");
+        }
+
+        int changed = jdbc.sql("""
+                UPDATE dm_message SET body = ?, edited_at = clock_timestamp()
+                WHERE id = ? AND created_at + interval '15 minutes' > clock_timestamp()
+                """).params(MessageContentValidator.text(request.text()), id).update();
+
+        if (changed == 0) {
+            throw MessagingAccessService.conflict("Le délai de modification de 15 minutes est écoulé.");
+        }
+
+        writer.replaceMentions(id, viewer, MessageContentValidator.mentions(request.mentionedUserIds()));
+        stream.changed(context, id, EventKind.UPDATED, true);
+    }
+
+    public void unsend(long viewer, long conversation, long id) {
+        var context = access.lock(viewer, conversation);
+        var message = writer.requireMessage(viewer, conversation, id);
+
+        if (message.senderId() != viewer) {
+            throw MessagingAccessService.unavailable();
+        }
+
+        if (message.removed()) {
+            return;
+        }
+
+        jdbc.sql("""
+                UPDATE dm_message SET removed_at = clock_timestamp(), edited_at = NULL, body = NULL, gif_url = NULL,
+                    gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
+                    novel_id = NULL, chapter_id = NULL, quote_id = NULL, block_index = NULL, novel_title = NULL,
+                    chapter_number = NULL, cover_url = NULL, quote_text = NULL, post_id = NULL, reply_to_id = NULL WHERE id = ?
+                """).param(id).update();
+        jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
+        jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();
+        stream.changed(context, id, EventKind.UPDATED, true);
+    }
+
+    public void hide(long viewer, long conversation, long id) {
+        var context = access.lock(viewer, conversation);
+        int changed = jdbc.sql("""
+                INSERT INTO dm_hidden(message_id, user_id) SELECT id, ? FROM dm_message WHERE id = ? AND conversation_id = ?
+                ON CONFLICT DO NOTHING
+                """).params(viewer, id, conversation).update();
+
+        if (changed > 0) {
+            stream.changed(context, id, EventKind.UPDATED, false);
+        }
+    }
+
+    public void reaction(long viewer, long conversation, long id, @Nullable String emoji) {
+        var context = access.lock(viewer, conversation);
+        access.requireAccepted(context);
+        var message = writer.requireMessage(viewer, conversation, id);
+
+        if (message.removed()) {
+            throw MessagingAccessService.conflict("Ce message a été retiré.");
+        }
+
+        if (emoji == null) {
+            jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
+        } else {
+            var single = EmojiValidator.sanitize(emoji)
+                    .orElseThrow(() -> MessagingAccessService.invalid("Choisissez un emoji."));
+            jdbc.sql("""
+                    INSERT INTO dm_reaction(message_id, user_id, emoji) VALUES (?, ?, ?)
+                    ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji
+                    """).params(id, viewer, single).update();
+        }
+
+        stream.changed(context, id, EventKind.UPDATED, true);
+    }
+}

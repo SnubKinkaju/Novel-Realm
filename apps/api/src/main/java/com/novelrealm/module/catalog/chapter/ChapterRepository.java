@@ -10,7 +10,13 @@ import org.springframework.data.repository.query.Param;
 
 interface ChapterRepository extends JpaRepository<ChapterEntity, Long> {
 
-    List<ChapterEntity> findByNovelIdOrderByChapterNumber(Long novelId);
+    @Query("select new com.novelrealm.module.catalog.chapter.ChapterResponse(c.id, c.novelId, c.chapterNumber, c.title, c.createdAt) "
+            + "from ChapterEntity c where c.novelId = :novel order by c.chapterNumber, c.id")
+    List<ChapterResponse> summaries(@Param("novel") long novelId);
+
+    @Query(value = "SELECT id FROM chapters WHERE novel_id = :novel AND id = ANY(CAST(:ids AS bigint[])) ORDER BY id FOR KEY SHARE",
+            nativeQuery = true)
+    List<Long> lockIdsInNovel(@Param("novel") long novelId, @Param("ids") Long[] ids);
 
     @Query("select coalesce(max(c.chapterNumber), 0) from ChapterEntity c where c.novelId = :novelId")
     int findMaxChapterNumber(@Param("novelId") Long novelId);

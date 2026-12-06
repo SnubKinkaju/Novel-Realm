@@ -12,6 +12,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.generator.EventType;
 
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -23,6 +24,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  */
 @Entity
 @Table(name = "notification")
+@SQLRestriction("not social_hidden(user_id, actor_id)")
 class NotificationEntity {
 
     static final int MAX_EXCERPT_LENGTH = 200;

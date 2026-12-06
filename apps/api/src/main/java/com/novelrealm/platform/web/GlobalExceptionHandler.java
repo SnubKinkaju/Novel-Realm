@@ -31,6 +31,11 @@ class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(new ValidationErrorResponse(status.value(), VALIDATION_FAILED, errors));
     }
 
+    @ExceptionHandler(SelectionConflictException.class)
+    ResponseEntity<SelectionConflictException.SelectionConflictResponse> handleSelectionConflict(SelectionConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.response());
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException exception) {
         return ErrorResponse.respond(HttpStatus.BAD_REQUEST, FILE_TOO_LARGE);

@@ -23,7 +23,7 @@ class ChapterFavoriteServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth");
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth", java.time.Instant.EPOCH);
 
     private final ChapterFavoriteRepository favoriteRepository = mock(ChapterFavoriteRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
@@ -76,7 +76,7 @@ class ChapterFavoriteServiceTest {
 
     @Test
     void listsTheFavoritesOfANovelInTheOrderOfTheQuery() {
-        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth");
+        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth", java.time.Instant.EPOCH);
         when(favoriteRepository.findInNovelNewestFirst(USER_ID, 7L)).thenReturn(List.of(
                 new ChapterFavoriteEntity(USER_ID, other.id()), new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
         when(chapterCatalog.chaptersByIds(any())).thenReturn(Map.of(CHAPTER.id(), CHAPTER, other.id(), other));

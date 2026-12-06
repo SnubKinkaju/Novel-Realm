@@ -1,5 +1,11 @@
 package com.novelrealm.platform.storage;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -9,6 +15,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +47,15 @@ public class FileStorageService {
     private static final String TOO_LARGE = "Fichier trop volumineux (max %d Mo)";
     private static final String READ_FAILURE = "Lecture du fichier envoyé impossible";
     private static final String WRITE_FAILURE = "Écriture du fichier impossible";
+
+    private static final String UNREADABLE = "Image illisible (JPG ou PNG).";
+
+    /** The long edge of a re-encoded image, and its JPEG quality. */
+    static final int LONG_EDGE = 2048;
+    static final float QUALITY = 0.85f;
+
+    /** A decompression bomb is refused before its pixels are allocated. */
+    static final long MAXIMUM_PIXELS = 50_000_000L;
 
     private static final String FILE_NAME = "u%d-%s.%s";
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
@@ -68,6 +91,41 @@ public class FileStorageService {
         String extension = detectExtension(bytes)
                 .orElseThrow(() -> new InvalidUploadException(UNSUPPORTED_FORMAT));
 
+        String fileName = FILE_NAME.formatted(ownerId, UUID.randomUUID(), extension);
+        write(root.resolve(directory), fileName, bytes);
+
+        return PUBLIC_PREFIX + directory + "/" + fileName;
+    }
+
+    /**
+     * Reads an uploaded image within its size limit and writes it again as a JPEG of at most {@link #LONG_EDGE} pixels
+     * on its long edge, which leaves every metadata behind, location included, and measures its average colour for the
+     * placeholder a client draws first. The caller stores it with {@link #storeBytes}.
+     *
+     * @throws InvalidUploadException when the file is missing, too large, not a JPEG, PNG or WebP image, cannot be
+     *                                decoded, or holds too many pixels
+     */
+    public EncodedImage readEncodedImage(MultipartFile file, int maximumMegabytes) {
+        return encode(readImage(file, maximumMegabytes));
+    }
+
+    private byte[] readImage(MultipartFile file, int maximumMegabytes) {
+        if (file == null || file.isEmpty()) {
+            throw new InvalidUploadException(MISSING_FILE);
+        }
+
+        if (file.getSize() > maximumMegabytes * BYTES_PER_MEGABYTE) {
+            throw new InvalidUploadException(TOO_LARGE.formatted(maximumMegabytes));
+        }
+
+        byte[] bytes = read(file);
+        detectExtension(bytes).orElseThrow(() -> new InvalidUploadException(UNSUPPORTED_FORMAT));
+
+        return bytes;
+    }
+
+    /** Stores bytes the caller produced, such as a re-encoded image, and returns their public path. */
+    public String storeBytes(byte[] bytes, Long ownerId, String directory, String extension) {
         String fileName = FILE_NAME.formatted(ownerId, UUID.randomUUID(), extension);
         write(root.resolve(directory), fileName, bytes);
 
@@ -119,6 +177,90 @@ public class FileStorageService {
                 .map(ImageFormat::extension)
                 .findFirst();
     }
+
+    static EncodedImage encode(byte[] upload) {
+        BufferedImage source = decode(upload);
+        double scale = Math.min(1d, (double) LONG_EDGE / Math.max(source.getWidth(), source.getHeight()));
+        int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        BufferedImage flat = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D canvas = flat.createGraphics();
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        canvas.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        canvas.drawImage(source, 0, 0, width, height, Color.WHITE, null);
+        canvas.dispose();
+
+        return new EncodedImage(jpeg(flat), width, height, average(flat));
+    }
+
+    private static BufferedImage decode(byte[] upload) {
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(upload))) {
+            var readers = input == null ? null : ImageIO.getImageReaders(input);
+
+            if (readers == null || !readers.hasNext()) {
+                throw new InvalidUploadException(UNREADABLE);
+            }
+
+            ImageReader reader = readers.next();
+
+            try {
+                reader.setInput(input, true, true);
+
+                if ((long) reader.getWidth(0) * reader.getHeight(0) > MAXIMUM_PIXELS) {
+                    throw new InvalidUploadException("Image trop grande.");
+                }
+
+                return reader.read(0);
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException exception) {
+            throw new InvalidUploadException(UNREADABLE);
+        }
+    }
+
+    private static byte[] jpeg(BufferedImage image) {
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+        var bytes = new ByteArrayOutputStream();
+
+        try (var output = new MemoryCacheImageOutputStream(bytes)) {
+            ImageWriteParam parameters = writer.getDefaultWriteParam();
+            parameters.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            parameters.setCompressionQuality(QUALITY);
+            writer.setOutput(output);
+            writer.write(null, new IIOImage(image, null, null), parameters);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } finally {
+            writer.dispose();
+        }
+
+        return bytes.toByteArray();
+    }
+
+    /** The mean of a coarse grid of pixels, as an opaque ARGB colour. */
+    static int average(BufferedImage image) {
+        int step = Math.max(1, Math.max(image.getWidth(), image.getHeight()) / 32);
+        long red = 0;
+        long green = 0;
+        long blue = 0;
+        long count = 0;
+
+        for (int y = 0; y < image.getHeight(); y += step) {
+            for (int x = 0; x < image.getWidth(); x += step) {
+                int pixel = image.getRGB(x, y);
+                red += (pixel >> 16) & 0xFF;
+                green += (pixel >> 8) & 0xFF;
+                blue += pixel & 0xFF;
+                count++;
+            }
+        }
+
+        return 0xFF000000 | (int) (red / count) << 16 | (int) (green / count) << 8 | (int) (blue / count);
+    }
+
+    /** A re-encoded image: its JPEG bytes, its size in pixels and its average colour, as an opaque ARGB value. */
+    public record EncodedImage(byte[] jpeg, int width, int height, int colour) {}
 
     private record ImageFormat(String extension, Signature... signatures) {
 

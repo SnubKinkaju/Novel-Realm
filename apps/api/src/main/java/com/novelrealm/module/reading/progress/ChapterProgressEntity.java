@@ -36,6 +36,22 @@ class ChapterProgressEntity {
     @Column(name = "read_at", nullable = false)
     private Instant readAt;
 
+    @Column(name = "last_opened_at")
+    private Instant lastOpenedAt;
+
+    @Column(name = "last_finished_at")
+    private Instant lastFinishedAt;
+
+    void open() {
+        lastOpenedAt = Instant.now();
+    }
+
+    void finish() {
+        lastFinishedAt = Instant.now();
+        read = true;
+        scrollPosition = SaveChapterPositionRequest.END_OF_CHAPTER;
+    }
+
     protected ChapterProgressEntity() {
     }
 
@@ -68,6 +84,14 @@ class ChapterProgressEntity {
 
     void setScrollPosition(int scrollPosition) {
         this.scrollPosition = scrollPosition;
+    }
+
+    Instant getLastOpenedAt() {
+        return lastOpenedAt;
+    }
+
+    Instant getLastFinishedAt() {
+        return lastFinishedAt;
     }
 
     Instant getReadAt() {

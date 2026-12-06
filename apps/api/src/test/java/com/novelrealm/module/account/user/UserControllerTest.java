@@ -54,7 +54,7 @@ class UserControllerTest {
 
     @Test
     void findAllListsThePublicProfiles() {
-        when(userService.publicProfiles()).thenReturn(List.of(BOB));
+        when(userService.publicProfiles(EMAIL)).thenReturn(List.of(BOB));
 
         assertThat(mvc.get().uri("/api/users").with(user(EMAIL)))
                 .hasStatusOk()
@@ -63,7 +63,7 @@ class UserControllerTest {
 
     @Test
     void findByIdReturnsThePublicProfile() {
-        when(userService.publicProfile(2L)).thenReturn(BOB);
+        when(userService.publicProfile(EMAIL, 2L)).thenReturn(BOB);
 
         assertThat(mvc.get().uri("/api/users/2").with(user(EMAIL)))
                 .hasStatusOk()
@@ -72,7 +72,7 @@ class UserControllerTest {
 
     @Test
     void anUnknownUserIsNotFound() {
-        when(userService.publicProfile(99L)).thenThrow(new UserNotFoundException(99L));
+        when(userService.publicProfile(EMAIL, 99L)).thenThrow(new UserNotFoundException(99L));
 
         assertThat(mvc.get().uri("/api/users/99").with(user(EMAIL)))
                 .hasStatus(HttpStatus.NOT_FOUND)

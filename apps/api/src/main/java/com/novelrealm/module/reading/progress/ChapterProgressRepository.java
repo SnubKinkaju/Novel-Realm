@@ -28,6 +28,18 @@ interface ChapterProgressRepository extends JpaRepository<ChapterProgressEntity,
 
     String HISTORY_COUNT = "SELECT COUNT(*) " + HISTORY_FROM;
 
+    /** One row per novel: its latest reading, the chapter id breaking the ties as in the whole history. */
+    String LATEST_FROM = HISTORY_FROM + """
+              AND progress.chapter_id IN (
+                SELECT DISTINCT ON (latest_chapter.novel_id) latest.chapter_id
+                FROM chapter_progress latest
+                JOIN chapters latest_chapter ON latest_chapter.id = latest.chapter_id
+                WHERE latest.user_id = :userId
+                ORDER BY latest_chapter.novel_id, latest.read_at DESC, latest.chapter_id DESC)
+            """;
+
+    String LATEST_COUNT = "SELECT COUNT(*) " + LATEST_FROM;
+
     Optional<ChapterProgressEntity> findByUserIdAndChapterId(Long userId, Long chapterId);
 
     List<ChapterProgressEntity> findByUserIdAndChapterIdIn(Long userId, Collection<Long> chapterIds);
@@ -64,6 +76,16 @@ interface ChapterProgressRepository extends JpaRepository<ChapterProgressEntity,
     @Query(value = "SELECT progress.* " + HISTORY_FROM + " ORDER BY novel.title ASC, chapter.chapter_number ASC",
             countQuery = HISTORY_COUNT, nativeQuery = true)
     Page<ChapterProgressEntity> findHistoryByNovel(
+            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+
+    @Query(value = "SELECT progress.* " + LATEST_FROM + " ORDER BY progress.read_at DESC, progress.chapter_id DESC",
+            countQuery = LATEST_COUNT, nativeQuery = true)
+    Page<ChapterProgressEntity> findLatestHistoryByDate(
+            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+
+    @Query(value = "SELECT progress.* " + LATEST_FROM + " ORDER BY novel.title ASC, chapter.chapter_number ASC",
+            countQuery = LATEST_COUNT, nativeQuery = true)
+    Page<ChapterProgressEntity> findLatestHistoryByNovel(
             @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
 
     @Modifying

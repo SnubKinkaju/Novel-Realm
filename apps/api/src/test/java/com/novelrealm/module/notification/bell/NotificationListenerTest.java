@@ -83,7 +83,7 @@ class NotificationListenerTest {
                 INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
                 VALUES (:novelId, 1, 'Chapter', 'Text', now(), now()) RETURNING id
                 """, Map.of("novelId", novel));
-        when(chapterCatalog.requireChapter(chapter)).thenReturn(new ChapterResponse(chapter, novel, 1, "Chapter"));
+        when(chapterCatalog.requireChapter(chapter)).thenReturn(new ChapterResponse(chapter, novel, 1, "Chapter", java.time.Instant.EPOCH));
     }
 
     @Test

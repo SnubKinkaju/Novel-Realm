@@ -37,7 +37,7 @@ public class ChapterProgressService {
 
     @Transactional
     ChapterProgressResponse setRead(String email, Long chapterId, boolean read) {
-        ChapterProgressEntity progress = findOrStart(userDirectory.requireIdByEmail(email), chapterId);
+        ChapterProgressEntity progress = findOrStart(writer(email), chapterId);
         progress.setRead(read);
 
         return ChapterProgressResponse.from(progressRepository.saveAndFlush(progress));
@@ -46,7 +46,7 @@ public class ChapterProgressService {
     /** Reaching the end of the chapter marks it read; moving back never marks it unread. */
     @Transactional
     ChapterProgressResponse savePosition(String email, Long chapterId, int percent) {
-        ChapterProgressEntity progress = findOrStart(userDirectory.requireIdByEmail(email), chapterId);
+        ChapterProgressEntity progress = findOrStart(writer(email), chapterId);
         progress.setScrollPosition(percent);
 
         if (percent >= SaveChapterPositionRequest.END_OF_CHAPTER) {
@@ -59,7 +59,7 @@ public class ChapterProgressService {
     /** Marks the chapters that exist among the requested ones, in the order of the request; unknown ids are skipped. */
     @Transactional
     List<ChapterProgressResponse> setReadBatch(String email, BatchMarkChaptersReadRequest request) {
-        Long userId = userDirectory.requireIdByEmail(email);
+        Long userId = writer(email);
         Set<Long> knownChapterIds = chapterCatalog.chaptersByIds(request.chapterIds()).keySet();
         Map<Long, ChapterProgressEntity> existing = progressRepository
                 .findByUserIdAndChapterIdIn(userId, knownChapterIds).stream()
@@ -127,14 +127,49 @@ public class ChapterProgressService {
         return progressRepository.findHistoryByNovel(userId, novelId, page).map(ChapterProgressResponse::from);
     }
 
+    /** The latest reading of each novel the reader opened, the latest first; a null novel keeps every novel. */
+    @Transactional(readOnly = true)
+    public Page<ChapterProgressResponse> latestHistoryByDate(Long userId, Long novelId, Pageable page) {
+        return progressRepository.findLatestHistoryByDate(userId, novelId, page).map(ChapterProgressResponse::from);
+    }
+
+    /** The latest reading of each novel the reader opened, by novel title; a null novel keeps every novel. */
+    @Transactional(readOnly = true)
+    public Page<ChapterProgressResponse> latestHistoryByNovel(Long userId, Long novelId, Pageable page) {
+        return progressRepository.findLatestHistoryByNovel(userId, novelId, page).map(ChapterProgressResponse::from);
+    }
+
     @Transactional
     public void forgetAll(Long userId) {
+        userDirectory.lockWriter(userId);
         progressRepository.deleteByUserId(userId);
     }
 
     @Transactional
     public void forgetNovel(Long userId, Long novelId) {
+        userDirectory.lockWriter(userId);
         progressRepository.deleteInNovel(userId, novelId);
+    }
+
+    @Transactional
+    void open(String email, Long chapterId) {
+        ChapterProgressEntity progress = findOrStart(writer(email), chapterId);
+        progress.open();
+        progressRepository.save(progress);
+    }
+
+    @Transactional
+    void finish(String email, Long chapterId) {
+        ChapterProgressEntity progress = findOrStart(writer(email), chapterId);
+        progress.finish();
+        progressRepository.save(progress);
+    }
+
+    private Long writer(String email) {
+        Long userId = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(userId);
+
+        return userId;
     }
 
     private ChapterProgressEntity findOrStart(Long userId, Long chapterId) {

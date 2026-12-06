@@ -106,6 +106,18 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    void theLatestReactorActingAgainBringsTheGroupBackWithoutCountingTwice() {
+        long group = react(recipient);
+        long seqBefore = entities.find(NotificationEntity.class, group).getSeq();
+
+        assertThat(notifications.growReactionGroup(group, actor)).isEqualTo(1);
+
+        NotificationEntity grown = entities.find(NotificationEntity.class, group);
+        assertThat(grown.getEventCount()).isEqualTo(1);
+        assertThat(grown.getSeq()).isGreaterThan(seqBefore);
+    }
+
+    @Test
     void neverGrowsAReactionGroupOnceRead() {
         long group = react(recipient);
         entities.find(NotificationEntity.class, group).markRead();
@@ -148,6 +160,27 @@ class NotificationRepositoryTest {
         assertThat(marked).isEqualTo(2);
         assertThat(notifications.countByUserIdAndReadFalse(recipient)).isZero();
         assertThat(notifications.countByUserIdAndReadFalse(other)).isEqualTo(1);
+    }
+
+    @Test
+    void aVisibleMessageConsumesEveryMatchingRowOnlyForItsRecipientAndSourceKind() {
+        long reply = notify(recipient);
+        long group = react(recipient);
+        long foreign = notify(other);
+        MessagePostedEvent passage = new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, 1L, actor, chapter, 0, "Hi");
+        long mention = entities.persistAndFlush(new NotificationEntity(NotificationType.MENTION, recipient, novel, passage)).getId();
+        long publication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, chapter, 2)).getId();
+        long adjacent = insertChapter(4, "Next");
+        long nextPublication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, adjacent, 1)).getId();
+        List<Long> posted = List.of(reply, group, foreign, mention, publication, nextPublication, -1L);
+
+        assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isEqualTo(2);
+        assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isZero();
+        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, publication, nextPublication);
+        assertThat(notifications.markChapterRead(recipient, chapter)).isEqualTo(1);
+        assertThat(notifications.markChapterRead(recipient, chapter)).isZero();
+        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, nextPublication);
+        assertThat(notifications.findUnreadIds(other, posted)).containsExactly(foreign);
     }
 
     @Test

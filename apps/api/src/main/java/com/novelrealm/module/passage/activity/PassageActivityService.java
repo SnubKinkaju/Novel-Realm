@@ -30,7 +30,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.Reac
 @Service
 class PassageActivityService {
 
-    /** The quick bar of the double tap, shared with the reactions on comments; the full keyboard offers the rest. */
+    /** The defaults of the quick reaction bar, for a reader who has not reacted yet; the full picker offers the rest. */
     static final List<String> QUICK_EMOJIS = List.of("❤️", "😂", "🤯", "😭", "🔥", "😱");
 
     private final PassageAnnotationRepository annotationRepository;

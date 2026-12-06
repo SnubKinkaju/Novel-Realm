@@ -20,12 +20,12 @@ spring:
       hibernate:
         "[format_sql]": true
 
-  # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner) are
-  # checked by FileStorageService.
+  # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner, 8 MB
+  # for an image of the Fil) are checked by FileStorageService.
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 8MB
+      max-request-size: 9MB
 
   mail:
     host: smtp.gmail.com
@@ -128,6 +128,13 @@ server:
   # sign-in fails with redirect_uri_mismatch. `framework` trusts the X-Forwarded-* headers of the proxy to rebuild the
   # public address.
   forward-headers-strategy: framework
+  # JSON only, which shrinks to about a fifth: the chapter list of a long novel goes from 420 KB to 88 KB. The streams
+  # of server-sent events stay out, since a compressed event would wait for the next ones. The nginx of the web
+  # container passes these bodies through without compressing them again.
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 1KB
 
 logging:
   level:

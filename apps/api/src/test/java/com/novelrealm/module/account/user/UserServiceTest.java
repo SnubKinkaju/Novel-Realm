@@ -21,9 +21,9 @@ class UserServiceTest {
 
     @Test
     void thePublicProfilesHideTheEmails() {
-        when(userRepository.findAll()).thenReturn(List.of(withId(alice(), 1L)));
+        when(userRepository.visibleProfiles(EMAIL)).thenReturn(List.of(withId(alice(), 1L)));
 
-        assertThat(service.publicProfiles())
+        assertThat(service.publicProfiles(EMAIL))
                 .singleElement()
                 .satisfies(profile -> {
                     assertThat(profile.pseudo()).isEqualTo("Alice");
@@ -33,9 +33,9 @@ class UserServiceTest {
 
     @Test
     void anUnknownIdHasNoPublicProfile() {
-        when(userRepository.findById(9L)).thenReturn(Optional.empty());
+        when(userRepository.visibleProfile(EMAIL, 9L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.publicProfile(9L))
+        assertThatThrownBy(() -> service.publicProfile(EMAIL, 9L))
                 .isInstanceOf(UserNotFoundException.class)
                 .hasMessage("Aucun utilisateur trouvé avec l'id 9");
     }
@@ -53,8 +53,7 @@ class UserServiceTest {
         UserEntity other = withId(new UserEntity("Alicia", "alicia@example.com", "hash", AuthProviderType.LOCAL), 2L);
         other.setAvatarUrl("/uploads/avatars/a.png");
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(requester));
-        when(userRepository.findTop8ByPseudoContainingIgnoreCaseOrderByPseudoAsc("ali"))
-                .thenReturn(List.of(requester, other));
+        when(userRepository.findMentionCandidates("ali", List.of(), 1L, 8)).thenReturn(List.of(other));
 
         List<UserSearchResponse> suggestions = service.search(EMAIL, "  ali ");
 

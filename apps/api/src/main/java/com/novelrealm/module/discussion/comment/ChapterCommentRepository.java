@@ -60,6 +60,15 @@ public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEn
             """)
     List<ChapterCommentCount> countByChapters(@Param("chapterIds") Collection<Long> chapterIds);
 
+    @Query("""
+            select c.userId from ChapterCommentEntity c
+            where c.chapterId = :chapterId
+              and c.deletedAt is null
+            group by c.userId
+            order by max(c.createdAt) desc
+            """)
+    List<Long> findCommenterIds(@Param("chapterId") Long chapterId, Pageable pageable);
+
     boolean existsByUserIdAndCreatedAtAfter(Long userId, Instant since);
 
     List<ChapterCommentEntity> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId, Pageable pageable);

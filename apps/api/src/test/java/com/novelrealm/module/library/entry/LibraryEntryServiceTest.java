@@ -17,6 +17,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.library.membership.LibraryMembershipService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.catalog.novel.NovelStatus;
@@ -34,7 +35,7 @@ class LibraryEntryServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final LibraryEntryService service =
-            new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog);
+            new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog, mock(LibraryMembershipService.class));
 
     @Test
     void theNewChaptersOfANovelConcernItsReadersAndThoseWhoPlanToReadIt() {

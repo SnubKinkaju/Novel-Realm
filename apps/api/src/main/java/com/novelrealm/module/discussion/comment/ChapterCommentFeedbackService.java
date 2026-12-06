@@ -1,5 +1,7 @@
 package com.novelrealm.module.discussion.comment;
 
+import java.util.List;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,8 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 
@@ -25,6 +29,7 @@ class ChapterCommentFeedbackService {
     private final ChapterCommentRepository commentRepository;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
+    private final CommentReactorService reactors;
     private final CommentVoteService votes;
     private final ApplicationEventPublisher events;
 
@@ -32,11 +37,13 @@ class ChapterCommentFeedbackService {
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
+            CommentReactorService reactors,
             CommentVoteService votes,
             ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
+        this.reactors = reactors;
         this.votes = votes;
         this.events = events;
     }
@@ -55,6 +62,14 @@ class ChapterCommentFeedbackService {
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
 
         return after;
+    }
+
+    /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
+    @Transactional(readOnly = true)
+    List<ReactorResponse> reactors(String email, Long commentId) {
+        requireLiveComment(commentId);
+
+        return reactors.reactors(SourceKind.CHAPTER_COMMENT, commentId, userDirectory.requireIdByEmail(email));
     }
 
     /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */

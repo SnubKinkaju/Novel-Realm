@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -53,8 +54,9 @@ class CategoryController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable Long id, Authentication authentication) {
-        categoryService.delete(authentication.getName(), id);
+    void delete(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean onlyIfEmpty,
+            Authentication authentication) {
+        categoryService.delete(authentication.getName(), id, onlyIfEmpty);
     }
 
     @PostMapping("/{id}/novels")

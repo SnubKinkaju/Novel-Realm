@@ -111,6 +111,38 @@ class ChapterProgressRepositoryTest {
     }
 
     @Test
+    void keepsTheLatestReadingOfEachNovelWhenAsked() {
+        long zebraFirst = rows.chapter(zebra, 1);
+        long appleFirst = rows.chapter(apple, 1);
+        long appleSecond = rows.chapter(apple, 2);
+        rows.progress(reader, zebraFirst, true, "2026-01-01 10:00:00");
+        rows.progress(reader, appleFirst, true, "2026-01-03 10:00:00");
+        rows.progress(reader, appleSecond, false, "2026-01-02 10:00:00");
+        rows.progress(rows.reader("other"), appleSecond, true, "2026-01-04 10:00:00");
+
+        Page<ChapterProgressEntity> page = progress.findLatestHistoryByDate(reader, null, FIRST_PAGE);
+
+        assertThat(page.getContent()).extracting(ChapterProgressEntity::getChapterId)
+                .containsExactly(appleFirst, zebraFirst);
+        assertThat(page.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void ordersTheLatestReadingsByNovelTitle() {
+        long zebraFirst = rows.chapter(zebra, 1);
+        long appleFirst = rows.chapter(apple, 1);
+        long appleSecond = rows.chapter(apple, 2);
+        rows.progress(reader, zebraFirst, true, "2026-01-03 10:00:00");
+        rows.progress(reader, appleFirst, true, "2026-01-01 10:00:00");
+        rows.progress(reader, appleSecond, true, "2026-01-02 10:00:00");
+
+        Page<ChapterProgressEntity> page = progress.findLatestHistoryByNovel(reader, null, FIRST_PAGE);
+
+        assertThat(page.getContent()).extracting(ChapterProgressEntity::getChapterId)
+                .containsExactly(appleSecond, zebraFirst);
+    }
+
+    @Test
     void clearsTheHistoryOfOneNovelOnly() {
         rows.progress(reader, rows.chapter(zebra, 1), true, "2026-01-01 10:00:00");
         long appleChapter = rows.chapter(apple, 1);

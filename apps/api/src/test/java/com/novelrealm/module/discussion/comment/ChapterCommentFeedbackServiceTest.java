@@ -25,6 +25,8 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 
@@ -41,10 +43,11 @@ class ChapterCommentFeedbackServiceTest {
     private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
+    private final CommentReactorService reactors = mock(CommentReactorService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ChapterCommentFeedbackService service =
-            new ChapterCommentFeedbackService(commentRepository, userDirectory, reactions, votes, events);
+            new ChapterCommentFeedbackService(commentRepository, userDirectory, reactions, reactors, votes, events);
 
     @Test
     void votesOnALiveMessage() {
@@ -54,6 +57,26 @@ class ChapterCommentFeedbackServiceTest {
         when(votes.vote(SourceKind.CHAPTER_COMMENT, 10L, READER_ID, 1)).thenReturn(voted);
 
         assertThat(service.vote(EMAIL, 10L, 1)).isSameAs(voted);
+    }
+
+    @Test
+    void listsWhoReactedToALiveMessageForTheReader() {
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(new ChapterCommentEntity(4L, 8L, null, "Text")));
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        List<ReactorResponse> listed = List.of(new ReactorResponse("🔥", READER_ID, "Alice", null, true));
+        when(reactors.reactors(SourceKind.CHAPTER_COMMENT, 10L, READER_ID)).thenReturn(listed);
+
+        assertThat(service.reactors(EMAIL, 10L)).isSameAs(listed);
+    }
+
+    @Test
+    void refusesTheReactorsOfADeletedMessage() {
+        ChapterCommentEntity deleted = new ChapterCommentEntity(4L, 8L, null, "Text");
+        deleted.softDelete();
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> service.reactors(EMAIL, 10L)).isInstanceOf(ChapterCommentNotFoundException.class);
+        verify(reactors, never()).reactors(any(), anyLong(), anyLong());
     }
 
     @Test

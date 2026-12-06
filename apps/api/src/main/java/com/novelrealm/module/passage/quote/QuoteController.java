@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 
 import com.novelrealm.platform.web.PageResponse;
@@ -32,13 +34,18 @@ class QuoteController {
         this.collectionService = collectionService;
     }
 
+    /** Idempotent for one reader and one range: the same selection kept twice answers the first quote, with 200. */
     @PostMapping("/chapters/{chapterId}/quotes")
-    @ResponseStatus(HttpStatus.CREATED)
-    QuoteResponse create(
+    @ApiResponse(responseCode = "201", description = "Kept", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Kept already over the same range", useReturnTypeSchema = true)
+    ResponseEntity<QuoteResponse> create(
             @PathVariable Long chapterId,
             @Valid @RequestBody CreateQuoteRequest request,
             Authentication authentication) {
-        return quoteService.create(authentication.getName(), chapterId, request);
+        QuoteService.QuoteCreation creation = quoteService.create(authentication.getName(), chapterId, request);
+        HttpStatus status = creation.created() ? HttpStatus.CREATED : HttpStatus.OK;
+
+        return ResponseEntity.status(status).body(creation.quote());
     }
 
     @GetMapping("/me/quotes")
@@ -55,6 +62,19 @@ class QuoteController {
     @GetMapping("/quotes/{quoteId}/anchor")
     ResponseEntity<QuoteAnchorResponse> anchor(@PathVariable Long quoteId, Authentication authentication) {
         return ResponseEntity.ok(quoteService.resolveAnchor(authentication.getName(), quoteId));
+    }
+
+    /** Marks the quote as a spoiler, which veils its publication as the spoiler gate says. */
+    @PutMapping("/quotes/{quoteId}/spoiler")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markSpoiler(@PathVariable Long quoteId, Authentication authentication) {
+        quoteService.markSpoiler(authentication.getName(), quoteId, true);
+    }
+
+    @DeleteMapping("/quotes/{quoteId}/spoiler")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unmarkSpoiler(@PathVariable Long quoteId, Authentication authentication) {
+        quoteService.markSpoiler(authentication.getName(), quoteId, false);
     }
 
     @DeleteMapping("/quotes/{quoteId}")

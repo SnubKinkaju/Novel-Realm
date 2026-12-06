@@ -156,7 +156,7 @@ class PassageCommentServiceTest {
 
     private static CreatePassageCommentRequest request(String body, Long parentId) {
         return new CreatePassageCommentRequest(
-                1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null);
+                1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null, null, null, null);
     }
 
     private static PassageAnnotationEntity comment(long userId, PassageAnnotationEntity parent, String body) {

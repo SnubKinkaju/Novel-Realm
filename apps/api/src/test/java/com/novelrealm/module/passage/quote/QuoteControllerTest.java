@@ -1,6 +1,7 @@
 package com.novelrealm.module.passage.quote;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,12 +32,16 @@ class QuoteControllerTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final QuoteResponse QUOTE = new QuoteResponse(
-            9L, "She drew her blade.", 7L, "Blades", null, 4L, 2, "The duel", Instant.parse("2026-12-01T00:00:00Z"));
+            9L, "She drew her blade.", 7L, "Blades", null, 4L, 2, "The duel", Instant.parse("2026-12-01T00:00:00Z"), null,
+            null, "Iris Vey", true);
     private static final String QUOTE_JSON = """
             {"id": 9, "quotedText": "She drew her blade.", "novelId": 7, "novelTitle": "Blades",
              "novelCoverUrl": null, "chapterId": 4, "chapterNumber": 2, "chapterTitle": "The duel",
-             "createdAt": "2026-12-01T00:00:00Z"}
+             "createdAt": "2026-12-01T00:00:00Z", "publishedPostId": null, "card": null, "novelAuthor": "Iris Vey",
+             "spoiler": true}
             """;
+
+    private static final QuoteService.QuoteCreation CREATED = new QuoteService.QuoteCreation(QUOTE, true);
 
     @Autowired
     private MockMvcTester mvc;
@@ -59,11 +64,36 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void keepsAQuote() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19))).thenReturn(QUOTE);
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19, null))).thenReturn(CREATED);
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":19}"))
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson().isStrictlyEqualTo(QUOTE_JSON);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void answersOkWithTheFirstQuoteWhenTheSameRangeIsKeptAgain() {
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19, null)))
+                .thenReturn(new QuoteService.QuoteCreation(QUOTE, false));
+
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":19}"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isStrictlyEqualTo(QUOTE_JSON);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void acceptsAnOptionalEndingBlockWithAnOffsetLocalToIt() {
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 9, 2, 3))).thenReturn(CREATED);
+
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":9,\"endOffset\":2,\"endBlockIndex\":3}"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson().isStrictlyEqualTo(QUOTE_JSON);
     }
@@ -80,7 +110,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersBadRequestForAnEmptySelection() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 3, 4)))
+        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 3, 4, null)))
                 .thenThrow(new InvalidPassageException("La sélection est vide"));
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
@@ -154,6 +184,24 @@ class QuoteControllerTest {
                 .hasStatus(HttpStatus.NO_CONTENT);
 
         verify(quoteService).delete(EMAIL, 9L);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void marksAQuoteAsASpoilerAndTakesTheMarkBack() {
+        assertThat(mvc.put().uri("/api/quotes/9/spoiler")).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(mvc.delete().uri("/api/quotes/9/spoiler")).hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(quoteService).markSpoiler(EMAIL, 9L, true);
+        verify(quoteService).markSpoiler(EMAIL, 9L, false);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void answersNotFoundWhenMarkingTheQuoteOfAnotherReader() {
+        doThrow(new QuoteNotFoundException(9L)).when(quoteService).markSpoiler(EMAIL, 9L, true);
+
+        assertThat(mvc.put().uri("/api/quotes/9/spoiler")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test

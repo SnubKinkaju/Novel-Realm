@@ -10,7 +10,8 @@
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: chapter",
-        "platform.web"
+        "platform.web",
+        "platform.storage"
     })
 @NullMarked
 package com.novelrealm.module.passage;

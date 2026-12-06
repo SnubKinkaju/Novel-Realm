@@ -2,7 +2,9 @@ package com.novelrealm.module.discussion.mention;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
 import java.util.Collection;
@@ -46,7 +48,7 @@ class MentionServiceTest {
 
     @BeforeEach
     void answerFromTheDirectory() {
-        when(userDirectory.cardsByIds(anyCollection())).thenAnswer(invocation -> {
+        when(userDirectory.mentionCards(anyCollection(), anyLong(), anyBoolean())).thenAnswer(invocation -> {
             Collection<?> ids = invocation.getArgument(0);
 
             return directory.entrySet().stream()
@@ -66,7 +68,7 @@ class MentionServiceTest {
                 List.of(alice, bob, author, UNKNOWN_USER_ID, alice));
 
         assertThat(kept).containsExactly(new MentionResponse(alice, "alice", "alice"));
-        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID)))
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author))
                 .containsEntry(MESSAGE_ID, List.of(new MentionResponse(alice, "alice", "alice")));
     }
 
@@ -78,9 +80,9 @@ class MentionServiceTest {
 
         directory.put(alice, new UserCardProjection(alice, "alicia", null));
 
-        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID)))
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author))
                 .containsEntry(MESSAGE_ID, List.of(new MentionResponse(alice, "alice", "alicia")));
-        assertThat(mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID))).isEmpty();
+        assertThat(mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID), author)).isEmpty();
     }
 
     @Test
@@ -109,7 +111,7 @@ class MentionServiceTest {
 
         mentions.deleteFor(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID));
 
-        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID))).isEmpty();
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author)).isEmpty();
     }
 
     private static MessagePostedEvent message(long authorId, String body) {

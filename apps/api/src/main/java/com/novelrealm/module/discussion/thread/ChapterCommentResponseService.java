@@ -75,7 +75,7 @@ class ChapterCommentResponseService {
         return new Feedback(
                 readerId,
                 userDirectory.cardsByIds(authorIds),
-                mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids),
+                mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids, readerId),
                 reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId),
                 votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId));
     }
@@ -113,6 +113,9 @@ class ChapterCommentResponseService {
                 feedback.mentions().getOrDefault(id, List.of()),
                 comment.getGifUrl(),
                 comment.getGifPreviewUrl(),
+                comment.getGifFavoriteKey(),
+                comment.getGifWidth(),
+                comment.getGifHeight(),
                 reactionSummary.reactions(),
                 reactionSummary.myReactions(),
                 voteSummary.likes(),
@@ -126,7 +129,7 @@ class ChapterCommentResponseService {
         return new ChapterCommentResponse(
                 comment.getId(), null, null, null, null, true, false, false,
                 comment.getCreatedAt(), comment.getUpdatedAt(),
-                List.of(), null, null, List.of(), List.of(), 0L, 0L, 0, replies);
+                List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replies);
     }
 
     private record Feedback(

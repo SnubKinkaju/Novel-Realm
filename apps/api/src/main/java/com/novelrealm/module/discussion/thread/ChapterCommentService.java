@@ -20,7 +20,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.CommentRateLimitedException;
-import com.novelrealm.module.discussion.message.GifUrlValidator;
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
 
@@ -72,15 +72,16 @@ class ChapterCommentService {
     private ChapterCommentEntity compose(
             Long authorId, Long chapterId, ChapterCommentEntity repliedTo, CreateChapterCommentRequest request) {
         String body = Objects.requireNonNullElse(request.body(), "").strip();
-        Optional<String> gifUrl = GifUrlValidator.requireProviderUrl(request.gifUrl());
-        Optional<String> gifPreviewUrl = GifUrlValidator.requireProviderUrl(request.gifPreviewUrl());
+        Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
+                .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
 
-        if (body.isEmpty() && gifUrl.isEmpty()) {
+        if (body.isEmpty() && gif.isEmpty()) {
             throw new InvalidCommentException("Le message ne peut pas être vide");
         }
 
         ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, authorId, threadRootOf(repliedTo), body);
-        gifUrl.ifPresent(url -> comment.attachGif(url, gifPreviewUrl.orElse(url)));
+        gif.ifPresent(comment::attachGif);
+
         return comment;
     }
 

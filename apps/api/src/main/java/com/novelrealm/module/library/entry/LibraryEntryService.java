@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.library.membership.LibraryMembershipService;
 import com.novelrealm.module.library.category.CategoryService;
 
 /**
@@ -28,16 +29,19 @@ public class LibraryEntryService {
     private final CategoryService categoryService;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
+    private final LibraryMembershipService memberships;
 
     LibraryEntryService(
             LibraryEntryRepository libraryEntryRepository,
             CategoryService categoryService,
             UserDirectoryService userDirectory,
-            NovelCatalogService novelCatalog) {
+            NovelCatalogService novelCatalog,
+            LibraryMembershipService memberships) {
         this.libraryEntryRepository = libraryEntryRepository;
         this.categoryService = categoryService;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
+        this.memberships = memberships;
     }
 
     @Transactional(readOnly = true)
@@ -55,12 +59,14 @@ public class LibraryEntryService {
     @Transactional
     LibraryEntryResponse add(String email, AddLibraryEntryRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
+        memberships.lock(userId);
         NovelResponse novel = novelCatalog.requireNovel(request.novelId());
 
         if (libraryEntryRepository.existsByUserIdAndNovelId(userId, novel.id())) {
             throw new LibraryEntryAlreadyExistsException(novel.id());
         }
 
+        memberships.clearLinks(userId, novel.id());
         ReadingStatus status = Objects.requireNonNullElse(request.status(), ReadingStatus.PLAN_TO_READ);
         LibraryEntryEntity entry = libraryEntryRepository.save(new LibraryEntryEntity(userId, novel.id(), status));
 
@@ -69,7 +75,9 @@ public class LibraryEntryService {
 
     @Transactional
     LibraryEntryResponse updateStatus(String email, Long novelId, ReadingStatus status) {
-        LibraryEntryEntity entry = requireOwnedEntry(userDirectory.requireIdByEmail(email), novelId);
+        long userId = userDirectory.requireIdByEmail(email);
+        memberships.lock(userId);
+        LibraryEntryEntity entry = requireOwnedEntry(userId, novelId);
         entry.setStatus(status);
 
         return toResponse(entry, novelCatalog.requireNovel(novelId));
@@ -78,6 +86,7 @@ public class LibraryEntryService {
     @Transactional
     void remove(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
+        memberships.lock(userId);
         LibraryEntryEntity entry = requireOwnedEntry(userId, novelId);
 
         categoryService.removeNovelFromAllCategories(userId, novelId);

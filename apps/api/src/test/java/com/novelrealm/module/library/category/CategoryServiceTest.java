@@ -14,6 +14,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.library.membership.LibraryMembershipService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 import com.novelrealm.module.catalog.novel.NovelResponse;
@@ -30,7 +31,7 @@ class CategoryServiceTest {
     private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
-    private final CategoryService service = new CategoryService(categoryRepository, userDirectory, novelCatalog);
+    private final CategoryService service = new CategoryService(categoryRepository, userDirectory, novelCatalog, mock(LibraryMembershipService.class));
 
     @Test
     void listsEachCategoryWithItsNovels() {
@@ -38,6 +39,7 @@ class CategoryServiceTest {
         shelf.addNovel(NOVEL.id());
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
         when(categoryRepository.findByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(shelf));
+        when(categoryRepository.followedInOrder(USER_ID)).thenReturn(List.of(NOVEL.id()));
         when(novelCatalog.novelsByIds(List.of(NOVEL.id()))).thenReturn(Map.of(NOVEL.id(), NOVEL));
 
         List<CategoryDetailResponse> categories = service.listForUser(EMAIL);
@@ -85,6 +87,7 @@ class CategoryServiceTest {
         when(categoryRepository.findByIdAndUserId(CATEGORY_ID, USER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getDetail(EMAIL, CATEGORY_ID)).isInstanceOf(CategoryNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(EMAIL, CATEGORY_ID, true)).isInstanceOf(CategoryNotFoundException.class);
     }
 
     @Test

@@ -21,13 +21,13 @@ class UserController {
     }
 
     @GetMapping
-    ResponseEntity<List<UserResponse>> findAll() {
-        return ResponseEntity.ok(userService.publicProfiles());
+    ResponseEntity<List<UserResponse>> findAll(Authentication authentication) {
+        return ResponseEntity.ok(userService.publicProfiles(authentication.getName()));
     }
 
     @GetMapping("/{id}")
-    ResponseEntity<UserResponse> findById(@PathVariable Long id) {
-        return ResponseEntity.ok(userService.publicProfile(id));
+    ResponseEntity<UserResponse> findById(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(userService.publicProfile(authentication.getName(), id));
     }
 
     @GetMapping("/search")

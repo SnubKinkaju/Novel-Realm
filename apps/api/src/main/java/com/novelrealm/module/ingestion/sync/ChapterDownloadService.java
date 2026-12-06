@@ -32,8 +32,6 @@ class ChapterDownloadService {
     /** A bound on the pages of one novel, so that a source that always announces more cannot loop forever. */
     private static final int MAX_CHAPTER_PAGES = 1000;
 
-    private static final String UNTITLED_CHAPTER = "Chapitre ";
-
     /** What became of a chapter to download. */
     enum Outcome {
         STORED,
@@ -75,7 +73,8 @@ class ChapterDownloadService {
                 return Outcome.WITHHELD;
             }
 
-            String title = chapter.title().isBlank() ? UNTITLED_CHAPTER + chapterNumber : chapter.title();
+            // A blank title is stored blank: each client names the chapter by its number, in its own language.
+            String title = chapter.title().isBlank() ? "" : chapter.title();
             boolean stored = catalog.addChapter(
                     new ChapterImportRequest(novelId, chapterNumber, sourceNumber, title, chapter.body()));
             return stored ? Outcome.STORED : Outcome.WITHHELD;

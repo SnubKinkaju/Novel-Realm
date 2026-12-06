@@ -6,9 +6,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A page of the reading history, from the query parameters: {@code novelId} keeps one novel when present, {@code sort}
- * names a {@link HistorySort}; a missing parameter takes its default.
+ * names a {@link HistorySort}, {@code latest} keeps only the latest reading of each novel, as Mihon's history shows it;
+ * a missing parameter takes its default.
  */
-record HistoryPageRequest(@Nullable Long novelId, @Nullable String sort, Integer page, Integer size) {
+record HistoryPageRequest(
+        @Nullable Long novelId, @Nullable String sort, Integer page, Integer size, @Nullable Boolean latest) {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
 
@@ -19,5 +21,9 @@ record HistoryPageRequest(@Nullable Long novelId, @Nullable String sort, Integer
 
     HistorySort order() {
         return HistorySort.fromParameter(sort);
+    }
+
+    boolean latestOnly() {
+        return Boolean.TRUE.equals(latest);
     }
 }

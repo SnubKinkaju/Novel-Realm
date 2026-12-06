@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.novelrealm.module.discussion.message.SourceKind;
+
 interface NotificationRepository extends JpaRepository<NotificationEntity, Long> {
 
     /** The first key of the advisory locks of the bells; the second is the id of the user. */
@@ -63,6 +65,24 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
 
     Optional<NotificationEntity> findByIdAndUserId(Long id, Long userId);
 
+    @Query("select x.id from NotificationEntity x where x.userId = :userId and x.read = false and x.id in :ids")
+    List<Long> findUnreadIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
+
+    @Modifying
+    @Query("""
+            update NotificationEntity x set x.read = true
+            where x.userId = :userId and x.read = false and x.type = NEW_CHAPTER and x.chapterId = :chapterId
+            """)
+    int markChapterRead(@Param("userId") Long userId, @Param("chapterId") Long chapterId);
+
+    @Modifying
+    @Query("""
+            update NotificationEntity x set x.read = true
+            where x.userId = :userId and x.read = false and x.commentKind = :kind and x.commentId = :commentId
+            """)
+    int markCommentRead(@Param("userId") Long userId, @Param("kind") SourceKind kind,
+            @Param("commentId") Long commentId);
+
     @Modifying(clearAutomatically = true)
     @Query("update NotificationEntity x set x.read = true where x.userId = :userId and x.read = false")
     int markAllRead(@Param("userId") Long userId);
@@ -89,15 +109,16 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
 
     /**
      * Adds a reaction to an open group: one more event, the latest reactor as its actor, and a new seq, so that the
-     * line comes back to the top of the bell and to the clients that read {@code after}. Nothing when the line was
-     * read meanwhile.
+     * line comes back to the top of the bell and to the clients that read {@code after}. The latest reactor acting
+     * again, a vote for and then an emoji, is not counted twice: the clients name the count as people. Nothing when
+     * the line was read meanwhile.
      *
      * @return 1 when the group grew, 0 when it was read
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE notification
-            SET event_count = event_count + 1,
+            SET event_count = event_count + CASE WHEN actor_id = :actorId THEN 0 ELSE 1 END,
                 actor_id = :actorId,
                 updated_at = now(),
                 seq = nextval('notification_seq')
@@ -105,6 +126,11 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             """,
             nativeQuery = true)
     int growReactionGroup(@Param("id") Long id, @Param("actorId") Long actorId);
+
+    /** The notifications of a page whose excerpt shows to their recipient, as {@link NotificationService#OPEN_EXCERPT} says. */
+    @Query(value = "SELECT n.id FROM notification n WHERE n.user_id = :viewer AND n.id IN (:ids) AND "
+            + NotificationService.OPEN_EXCERPT, nativeQuery = true)
+    List<Long> findOpenExcerpts(@Param("viewer") Long viewer, @Param("ids") Collection<Long> ids);
 
     /** Read in SQL from the catalog table: the chapter of the catalog loads the whole text of the chapter. */
     @Query(value = """

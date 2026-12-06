@@ -18,12 +18,15 @@ import org.springframework.data.domain.Sort;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.catalog.genre.GenreEntity;
 import com.novelrealm.module.catalog.genre.GenreResponse;
+import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchCriteria;
+import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchOrder;
 
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, NovelCatalogService.class})
 class NovelCatalogServiceTest {
 
     private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
+    private static final SearchCriteria ALL = new SearchCriteria(null, null, List.of());
 
     @Autowired
     private TestEntityManager entities;
@@ -53,17 +56,17 @@ class NovelCatalogServiceTest {
     }
 
     @Test
-    void sortsByThePageAndMapsTheNovels() {
+    void searchesInTheOrderAskedAndMapsTheNovels() {
         entities.persistAndFlush(novel("a", "Alpha", NovelStatus.COMPLETED));
         entities.persistAndFlush(novel("b", "Beta", NovelStatus.ONGOING));
 
-        Page<NovelResponse> byTitle = catalog.search(null, null, null, FIRST_PAGE.withSort(Sort.by("title")));
-        Page<NovelResponse> newest = catalog.search(null, null, null,
-                FIRST_PAGE.withSort(Sort.by("createdAt").descending()));
+        Page<NovelResponse> byTitle = catalog.search(ALL, new SearchOrder("title", false), FIRST_PAGE);
+        Page<NovelResponse> oldest = catalog.search(ALL, new SearchOrder("recent", false),
+                FIRST_PAGE.withSort(Sort.by("title").descending()));
 
         assertThat(byTitle.getContent()).extracting(NovelResponse::title).containsExactly("Alpha", "Beta");
         assertThat(byTitle.getContent().getFirst().status()).isEqualTo(NovelStatus.COMPLETED);
-        assertThat(newest.getContent()).extracting(NovelResponse::title).containsExactly("Beta", "Alpha");
+        assertThat(oldest.getContent()).extracting(NovelResponse::title).containsExactly("Alpha", "Beta");
     }
 
     @Test
@@ -71,12 +74,12 @@ class NovelCatalogServiceTest {
         entities.persist(novel("dragon", "The Dragon", NovelStatus.ONGOING));
         entities.persist(novel("dragon-done", "Dragon Done", NovelStatus.COMPLETED));
         entities.persist(novel("other", "Other", NovelStatus.ONGOING));
+        var popular = new SearchOrder("popularity", true);
 
-        assertThat(catalog.search("  DRAGON ", NovelStatus.ONGOING, null, FIRST_PAGE).getContent())
-                .extracting(NovelResponse::title).containsExactly("The Dragon");
-        assertThat(catalog.searchByPopularity("dragon", NovelStatus.COMPLETED, null, FIRST_PAGE).getContent())
-                .extracting(NovelResponse::title).containsExactly("Dragon Done");
-        assertThat(catalog.searchByRating(" ", null, null, FIRST_PAGE).getTotalElements()).isEqualTo(3);
+        assertThat(catalog.search(new SearchCriteria("  DRAGON ", NovelStatus.ONGOING, List.of()), popular, FIRST_PAGE)
+                .getContent()).extracting(NovelResponse::title).containsExactly("The Dragon");
+        assertThat(catalog.search(new SearchCriteria(" ", null, List.of()), new SearchOrder("rating", true), FIRST_PAGE)
+                .getTotalElements()).isEqualTo(3);
     }
 
     @Test

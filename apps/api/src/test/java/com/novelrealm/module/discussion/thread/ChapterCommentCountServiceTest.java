@@ -33,7 +33,7 @@ class ChapterCommentCountServiceTest {
     @Test
     void countsTheMessagesOfTheChaptersOfANovel() {
         when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, 1, "One"), new ChapterResponse(2L, NOVEL_ID, 2, "Two")));
+                new ChapterResponse(1L, NOVEL_ID, 1, "One", java.time.Instant.EPOCH), new ChapterResponse(2L, NOVEL_ID, 2, "Two", java.time.Instant.EPOCH)));
         when(commentRepository.countByChapters(List.of(1L, 2L))).thenReturn(List.of(count(2L, 5)));
 
         assertThat(service.countsByNovel(NOVEL_ID)).isEqualTo(Map.of(2L, 5L));

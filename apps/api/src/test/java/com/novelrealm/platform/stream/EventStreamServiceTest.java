@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -86,6 +87,44 @@ class EventStreamServiceTest {
         assertThat(tabs.getFirst().completed).isTrue();
         assertThat(tabs.subList(1, tabs.size())).noneMatch(tab -> tab.completed);
         assertThat(streams.openStreams(BELL)).isEqualTo(LIMIT);
+    }
+
+    @Test
+    void aDeviceThatOpensAStreamAgainEndsItsPreviousOneOnly() {
+        RecordingEmitter phone = open(BELL, "phone");
+        RecordingEmitter tablet = open(BELL, "tablet");
+
+        RecordingEmitter phoneAgain = open(BELL, "phone");
+
+        assertThat(phone.completed).isTrue();
+        assertThat(tablet.completed).isFalse();
+        assertThat(phoneAgain.completed).isFalse();
+        assertThat(streams.openStreams(BELL)).isEqualTo(2);
+    }
+
+    @Test
+    void aDeviceReconnectingPastTheLimitNeverEvictsTheOtherDevices() {
+        List<RecordingEmitter> others = new ArrayList<>();
+
+        for (int device = 1; device < LIMIT; device++) {
+            others.add(open(BELL, "device-" + device));
+        }
+
+        for (int reconnection = 0; reconnection < LIMIT * 2; reconnection++) {
+            open(BELL, "phone");
+        }
+
+        assertThat(others).noneMatch(other -> other.completed);
+        assertThat(streams.openStreams(BELL)).isEqualTo(LIMIT);
+    }
+
+    @Test
+    void theSameDeviceOnAnotherTopicKeepsBothStreams() {
+        RecordingEmitter mine = open(BELL, "phone");
+        RecordingEmitter other = open(OTHER_BELL, "phone");
+
+        assertThat(mine.completed).isFalse();
+        assertThat(other.completed).isFalse();
     }
 
     @Test
@@ -173,7 +212,11 @@ class EventStreamServiceTest {
 
     /** Opens a stream and forgets the ping of its opening, which a test of its own covers. */
     private RecordingEmitter open(String topic) {
-        streams.open(topic, LIMIT);
+        return open(topic, null);
+    }
+
+    private RecordingEmitter open(String topic, @Nullable String device) {
+        streams.open(topic, device, LIMIT);
         RecordingEmitter emitter = emitters.getLast();
         emitter.sent.clear();
 

@@ -47,7 +47,7 @@ class PassageThreadServiceTest {
         when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR)).thenReturn(List.of(root, otherSeparator));
         List<PassageCommentResponse> thread = List.of(new PassageCommentResponse(
                 10L, 8L, "writer", null, "Text", false, false, Instant.EPOCH, List.of(), null, null,
-                List.of(), List.of(), 0L, 0L, 0, List.of()));
+                null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of()));
         when(responses.threads(List.of(root), READER_ID)).thenReturn(thread);
 
         assertThat(service.thread(EMAIL, CHAPTER_ID, 0)).isSameAs(thread);

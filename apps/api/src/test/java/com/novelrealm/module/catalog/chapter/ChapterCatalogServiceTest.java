@@ -43,7 +43,7 @@ class ChapterCatalogServiceTest {
         assertThat(detail.content()).isEqualTo("Once upon a time");
         assertThat(detail.createdAt()).isNotNull();
         assertThat(chapterCatalogService.requireChapter(chapter.getId()))
-                .isEqualTo(new ChapterResponse(chapter.getId(), novelId, 1, "Opening"));
+                .isEqualTo(new ChapterResponse(chapter.getId(), novelId, 1, "Opening", chapter.getCreatedAt()));
         assertThat(chapterCatalogService.requireContent(chapter.getId())).isEqualTo("Once upon a time");
     }
 

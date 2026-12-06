@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
@@ -20,16 +21,20 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.novelrealm.module.catalog.genre.GenreResponse;
+import com.novelrealm.module.catalog.browsing.NovelSort.NovelSortDirection;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
+import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchCriteria;
+import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchOrder;
 import com.novelrealm.module.catalog.novel.NovelDetailResponse;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.catalog.novel.NovelStatus;
 
-@WebMvcTest(controllers = NovelController.class,
+@WebMvcTest(controllers = {NovelController.class, GenreCatalogController.class},
         excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = OncePerRequestFilter.class))
 class NovelControllerTest {
 
@@ -52,14 +57,16 @@ class NovelControllerTest {
         NovelResponse novel = new NovelResponse(1L, "Saga", "Author", "Text", null, NovelStatus.ONGOING, CREATED_AT);
         when(novelSearchService.search(any())).thenReturn(new PageImpl<>(List.of(novel), PageRequest.of(2, 5), 11));
 
-        assertThat(mvc.get().uri("/api/novels").param("q", "saga").param("genreId", "4").param("status", "COMPLETED")
-                        .param("sort", "rating").param("page", "2").param("size", "5"))
+        assertThat(mvc.get().uri("/api/novels").param("q", "saga").param("genreId", "4").param("genreIds", "5", "6")
+                        .param("excludedGenreIds", "7").param("status", "COMPLETED").param("sort", "rating")
+                        .param("direction", "ASC").param("page", "2").param("size", "5"))
                 .hasStatusOk()
                 .bodyJson().isLenientlyEqualTo("""
                         {"content": [{"title": "Saga", "status": "ONGOING"}],
                          "page": 2, "size": 5, "totalElements": 11, "totalPages": 3}""");
 
-        verify(novelSearchService).search(new NovelSearchRequest("saga", 4L, NovelStatus.COMPLETED, "rating", 2, 5));
+        verify(novelSearchService).search(new NovelSearchRequest("saga", 4L, List.of(5L, 6L), List.of(7L),
+                NovelStatus.COMPLETED, "rating", NovelSortDirection.ASC, 2, 5));
     }
 
     @Test
@@ -71,7 +78,62 @@ class NovelControllerTest {
                 .hasStatusOk()
                 .bodyJson().isLenientlyEqualTo("{\"content\": []}");
 
-        verify(novelSearchService).search(new NovelSearchRequest(null, null, null, null, null, null));
+        verify(novelSearchService).search(new NovelSearchRequest(null, null, null, null, null, null, null, null, null));
+    }
+
+    @Test
+    @WithMockUser
+    void rejectsAnUnknownDirection() {
+        assertThat(mvc.get().uri("/api/novels").param("direction", "sideways"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(novelSearchService);
+    }
+
+    @Test
+    @WithMockUser
+    void bindsTheGenreUnionAndPageFromTheOriginalQueryParameters() {
+        var criteria = new SearchCriteria("saga", NovelStatus.COMPLETED, List.of(4L, 6L));
+        var window = PageRequest.of(2, 5);
+        when(novelCatalogService.search(criteria, new SearchOrder("rating", true), window))
+                .thenReturn(new PageImpl<>(List.of(), window, 0));
+
+        assertThat(mvc.get().uri("/api/novels/by-genres").param("genreIds", "4", "6").param("q", "saga")
+                .param("status", "COMPLETED").param("sort", "RATING").param("page", "2").param("size", "5"))
+                .hasStatusOk();
+
+        verify(novelCatalogService).search(criteria, new SearchOrder("rating", true), window);
+    }
+
+    @Test
+    @WithMockUser
+    void requiresTheGenreIdsForTheUnionSearch() {
+        assertThat(mvc.get().uri("/api/novels/by-genres")).hasStatus(HttpStatus.BAD_REQUEST)
+                .failure().isInstanceOf(MissingServletRequestParameterException.class);
+
+        verifyNoInteractions(novelCatalogService);
+    }
+
+    @Test
+    @WithMockUser
+    void keepsAnExplicitlyEmptyGenreSelectionAndDefaultsTheWindow() {
+        var criteria = new SearchCriteria(null, null, List.of());
+        var window = PageRequest.of(0, 20);
+        when(novelCatalogService.search(criteria, new SearchOrder("recent", true), window))
+                .thenReturn(new PageImpl<>(List.of(), window, 0));
+
+        assertThat(mvc.get().uri("/api/novels/by-genres").param("genreIds", "")).hasStatusOk();
+
+        verify(novelCatalogService).search(criteria, new SearchOrder("recent", true), window);
+    }
+
+    @Test
+    @WithMockUser
+    void rejectsAMalformedPageAsAQueryParameterConversionError() {
+        assertThat(mvc.get().uri("/api/novels/by-genres").param("genreIds", "4").param("size", "bad"))
+                .hasStatus(HttpStatus.BAD_REQUEST).failure().isInstanceOf(TypeMismatchException.class);
+
+        verifyNoInteractions(novelCatalogService);
     }
 
     @Test

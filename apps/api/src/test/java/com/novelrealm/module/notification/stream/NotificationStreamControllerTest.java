@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
-import com.novelrealm.module.notification.bell.NotificationReadEvent;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.platform.security.JwtService;

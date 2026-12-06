@@ -12,6 +12,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,6 +36,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter.SseEvent
  * is found out at the next write.
  * The writes run on the threads of {@link #EXECUTOR}, never on the thread that publishes: a slow client never holds a
  * request or a transaction. A stream that completes, times out, fails, or cannot be written to leaves its topic.
+ *
+ * <p>A stream may name the device that opened it. A device reads one stream of a topic at a time, so the stream it opens
+ * replaces the one it opened before, which it has stopped reading, without waiting for a write to find that out.
  */
 @Service
 public class EventStreamService {
@@ -52,7 +56,7 @@ public class EventStreamService {
     private static final long HEARTBEAT_SECONDS = 25;
     private static final String PING = "ping";
 
-    private final Map<String, Deque<SseEmitter>> streams = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Stream>> streams = new ConcurrentHashMap<>();
     private final Executor executor;
 
     EventStreamService(@Qualifier(EXECUTOR) Executor executor) {
@@ -76,6 +80,14 @@ public class EventStreamService {
      * site in a sixth tab closes the stream of the first rather than holding connections without end.
      */
     public SseEmitter open(String topic, int limit) {
+        return open(topic, null, limit);
+    }
+
+    /**
+     * Opens the stream of a device on the topic, which completes the stream the same device opened there before. A
+     * device kept to one stream, the limit only bounds the devices: past it, the oldest streams are completed.
+     */
+    public SseEmitter open(String topic, @Nullable String device, int limit) {
         SseEmitter emitter = newEmitter();
         emitter.onCompletion(() -> leave(topic, emitter));
         emitter.onTimeout(() -> {
@@ -84,10 +96,12 @@ public class EventStreamService {
         });
         emitter.onError(error -> leave(topic, emitter));
 
-        List<SseEmitter> evicted = new ArrayList<>();
+        List<Stream> evicted = new ArrayList<>();
         streams.compute(topic, (key, open) -> {
-            Deque<SseEmitter> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
-            joined.addLast(emitter);
+            Deque<Stream> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
+            joined.stream().filter(stream -> stream.openedBy(device)).forEach(evicted::add);
+            joined.removeAll(evicted);
+            joined.addLast(new Stream(emitter, device));
 
             while (joined.size() > limit) {
                 evicted.add(joined.pollFirst());
@@ -97,7 +111,7 @@ public class EventStreamService {
         });
 
         // Outside compute: completing an emitter runs its callbacks, which update this same topic.
-        evicted.forEach(SseEmitter::complete);
+        evicted.forEach(stream -> stream.emitter().complete());
 
         // A first ping sends the headers at once: without it they wait for the first event, and the client for them.
         send(topic, emitter, SseEmitter.event().comment(PING));
@@ -119,10 +133,10 @@ public class EventStreamService {
 
     /** Completes every stream of the topic, such as those of an account just deleted. */
     public void close(String topic) {
-        Deque<SseEmitter> closed = streams.remove(topic);
+        Deque<Stream> closed = streams.remove(topic);
 
         if (closed != null) {
-            closed.forEach(SseEmitter::complete);
+            closed.forEach(stream -> stream.emitter().complete());
         }
     }
 
@@ -133,7 +147,7 @@ public class EventStreamService {
         }
 
         executor.execute(() -> streams.forEach((topic, open) ->
-                open.forEach(emitter -> send(topic, emitter, SseEmitter.event().comment(PING)))));
+                open.forEach(stream -> send(topic, stream.emitter(), SseEmitter.event().comment(PING)))));
     }
 
     /**
@@ -146,7 +160,7 @@ public class EventStreamService {
     }
 
     int openStreams(String topic) {
-        Deque<SseEmitter> open = streams.get(topic);
+        Deque<Stream> open = streams.get(topic);
 
         return open == null ? 0 : open.size();
     }
@@ -156,7 +170,7 @@ public class EventStreamService {
     }
 
     private void deliver(String topic, String name, Supplier<?> data) {
-        Deque<SseEmitter> open = streams.get(topic);
+        Deque<Stream> open = streams.get(topic);
 
         if (open == null) {
             return;
@@ -173,8 +187,8 @@ public class EventStreamService {
         }
 
         // One builder per stream: a builder is consumed by the send it is given to.
-        open.forEach(emitter ->
-                send(topic, emitter, SseEmitter.event().name(name).data(payload, MediaType.APPLICATION_JSON)));
+        open.forEach(stream -> send(topic, stream.emitter(),
+                SseEmitter.event().name(name).data(payload, MediaType.APPLICATION_JSON)));
     }
 
     private void send(String topic, SseEmitter emitter, SseEventBuilder event) {
@@ -188,9 +202,16 @@ public class EventStreamService {
 
     private void leave(String topic, SseEmitter emitter) {
         streams.computeIfPresent(topic, (key, open) -> {
-            open.remove(emitter);
+            open.removeIf(stream -> stream.emitter() == emitter);
 
             return open.isEmpty() ? null : open;
         });
+    }
+
+    private record Stream(SseEmitter emitter, @Nullable String device) {
+
+        boolean openedBy(@Nullable String other) {
+            return device != null && device.equals(other);
+        }
     }
 }

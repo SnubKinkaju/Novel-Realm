@@ -92,9 +92,13 @@ public class ChapterCatalogService {
     /** The chapters of a novel in reading order. */
     @Transactional(readOnly = true)
     public List<ChapterResponse> chaptersOfNovel(Long novelId) {
-        return chapterRepository.findByNovelIdOrderByChapterNumber(novelId).stream()
-                .map(ChapterResponse::from)
-                .toList();
+        return chapterRepository.summaries(novelId);
+    }
+
+    /** The caller's batch transaction needs these chapters to remain in the novel until the write completes. */
+    @Transactional
+    public List<Long> lockIdsInNovel(long novelId, Collection<Long> ids) {
+        return chapterRepository.lockIdsInNovel(novelId, ids.toArray(Long[]::new));
     }
 
     @Transactional(readOnly = true)

@@ -26,6 +26,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -35,6 +36,8 @@ import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
+import com.novelrealm.module.notification.read.NotificationReadResponse;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
@@ -44,6 +47,7 @@ class NotificationServiceTest {
     private static final long ACTOR_ID = 2L;
     private static final long NOVEL_ID = 3L;
     private static final long CHAPTER_ID = 4L;
+    private static final long NOTIFICATION_ID = 6L;
     private static final int MAX_PAGE_SIZE = 50;
 
     @Mock
@@ -107,6 +111,17 @@ class NotificationServiceTest {
         assertThat(line.novelTitle()).isNull();
         assertThat(line.chapterTitle()).isNull();
         assertThat(line.excerpt()).isEqualTo("Bien vu");
+    }
+
+    @Test
+    void listWithholdsAnExcerptTheSpoilerGateKeepsClosed() {
+        bellOf(notification("Le traître est le capitaine"));
+        when(notificationRepository.findOpenExcerpts(eq(USER_ID), anyCollection())).thenReturn(List.of());
+
+        NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
+
+        assertThat(line.excerpt()).isNull();
+        assertThat(line.commentId()).isEqualTo(5L);
     }
 
     @Test
@@ -176,7 +191,32 @@ class NotificationServiceTest {
     }
 
     @Test
+    void aRepeatedReadProducesNoFurtherStreamOrPushSignal() {
+        NotificationEntity notification = notification("Hello");
+        notification.markRead();
+        when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.of(notification));
+        when(notificationRepository.countByUserIdAndReadFalse(USER_ID)).thenReturn(2L);
+
+        service.markRead(EMAIL, 9L);
+        service.markAllRead(EMAIL);
+        assertThat(service.markChapterRead(EMAIL, CHAPTER_ID)).isEqualTo(new NotificationReadResponse(0, 2L));
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void markingACommentReturnsTheRemainingBadgeAndAnnouncesTheChange() {
+        when(notificationRepository.markCommentRead(USER_ID, SourceKind.PASSAGE_COMMENT, 8L)).thenReturn(2);
+        when(notificationRepository.countByUserIdAndReadFalse(USER_ID)).thenReturn(1L);
+
+        assertThat(service.markCommentRead(EMAIL, SourceKind.PASSAGE_COMMENT, 8L))
+                .isEqualTo(new NotificationReadResponse(2, 1L));
+        verify(events).publishEvent(new NotificationReadEvent(USER_ID));
+    }
+
+    @Test
     void markAllReadMarksTheWholeBellOfTheUserAndSaysSo() {
+        when(notificationRepository.markAllRead(USER_ID)).thenReturn(2);
+
         service.markAllRead(EMAIL);
 
         verify(notificationRepository).markAllRead(USER_ID);
@@ -211,6 +251,8 @@ class NotificationServiceTest {
 
     private void bellOf(NotificationEntity... notifications) {
         Page<NotificationEntity> page = new PageImpl<>(List.of(notifications));
+        lenient().when(notificationRepository.findOpenExcerpts(eq(USER_ID), anyCollection()))
+                .thenReturn(List.of(NOTIFICATION_ID));
         when(notificationRepository.findForUser(eq(USER_ID), any(Boolean.class), any(Pageable.class)))
                 .thenReturn(page);
     }
@@ -218,7 +260,10 @@ class NotificationServiceTest {
     private static NotificationEntity notification(String body) {
         MessagePostedEvent message =
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 5L, ACTOR_ID, CHAPTER_ID, null, body);
-        return new NotificationEntity(NotificationType.MENTION, USER_ID, NOVEL_ID, message);
+        var notification = new NotificationEntity(NotificationType.MENTION, USER_ID, NOVEL_ID, message);
+        ReflectionTestUtils.setField(notification, "id", NOTIFICATION_ID);
+
+        return notification;
     }
 
     private record ChapterTitle(Long id, Integer chapterNumber, String title) implements ChapterTitleProjection {

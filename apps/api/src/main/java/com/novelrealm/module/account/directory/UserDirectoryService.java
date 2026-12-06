@@ -1,6 +1,7 @@
 package com.novelrealm.module.account.directory;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -47,10 +48,35 @@ public class UserDirectoryService {
                 .orElseThrow(() -> new UserNotFoundException(userId));
     }
 
+    /** Lock the reader because concurrent first writes have no progress row to lock. */
+    @Transactional
+    public void lockWriter(Long userId) {
+        userRepository.lockWriter(userId);
+    }
+
     /** The cards of the users that exist among these ids, by id: an unknown id has no entry. */
     @Transactional(readOnly = true)
     public Map<Long, UserCardProjection> cardsByIds(Collection<Long> userIds) {
         return userRepository.findAllById(userIds).stream()
+                .map(UserDirectoryService::toCard)
+                .collect(Collectors.toUnmodifiableMap(UserCardProjection::id, Function.identity()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserCardProjection> mentionCandidates(
+            String query, List<Long> closestFirst, Long requesterId, int limit) {
+        return userRepository.findMentionCandidates(query, closestFirst, requesterId, limit).stream()
+                .map(UserDirectoryService::toCard)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, Long viewer, boolean writing) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+
+        return userRepository.visibleMentions(ids, viewer, writing).stream()
                 .map(UserDirectoryService::toCard)
                 .collect(Collectors.toUnmodifiableMap(UserCardProjection::id, Function.identity()));
     }

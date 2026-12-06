@@ -113,9 +113,29 @@ class ChapterCommentRepositoryTest {
                 .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L));
     }
 
+    @Test
+    void listsTheAuthorsOfTheLiveMessagesOfAChapterTheLatestToHaveWrittenFirst() {
+        long early = user("early");
+        long late = user("late");
+        long gone = user("gone");
+        ChapterCommentEntity root = comment(early, chapter, null, "2026-12-01T00:00:00Z");
+        comment(late, chapter, root, "2026-12-01T01:00:00Z");
+        comment(early, chapter, root, "2026-12-01T02:00:00Z");
+        deleted(comment(gone, chapter, null, "2026-12-01T03:00:00Z"));
+        comment(gone, otherChapter, null, "2026-12-01T04:00:00Z");
+
+        List<Long> commenters = comments.findCommenterIds(chapter, FIRST_PAGE);
+
+        assertThat(commenters).containsExactly(early, late);
+    }
+
     private ChapterCommentEntity comment(long chapterId, ChapterCommentEntity parent, String createdAt) {
+        return comment(reader, chapterId, parent, createdAt);
+    }
+
+    private ChapterCommentEntity comment(long userId, long chapterId, ChapterCommentEntity parent, String createdAt) {
         ChapterCommentEntity comment =
-                entities.persistAndFlush(new ChapterCommentEntity(chapterId, reader, parent, "Text"));
+                entities.persistAndFlush(new ChapterCommentEntity(chapterId, userId, parent, "Text"));
         entities.getEntityManager()
                 .createNativeQuery("UPDATE chapter_comment SET created_at = :createdAt WHERE id = :id")
                 .setParameter("createdAt", Instant.parse(createdAt))
@@ -131,10 +151,16 @@ class ChapterCommentRepositoryTest {
     }
 
     private long user() {
-        return insert("""
-                INSERT INTO users (pseudo, email, provider, created_at, updated_at)
-                VALUES ('reader', 'reader@example.com', 'LOCAL', now(), now()) RETURNING id
-                """);
+        return user("reader");
+    }
+
+    private long user(String pseudo) {
+        return ((Number) entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO users (pseudo, email, provider, created_at, updated_at)
+                        VALUES (:pseudo, :pseudo || '@example.com', 'LOCAL', now(), now()) RETURNING id
+                        """)
+                .setParameter("pseudo", pseudo)
+                .getSingleResult()).longValue();
     }
 
     private long novel() {
