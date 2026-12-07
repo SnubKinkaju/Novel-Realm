@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,7 +15,7 @@ private val DATA = mapOf("recipientId" to "7", "notificationId" to "30", "seq" t
 
 class PushHandlerTest {
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val store = PushStore(InMemorySharedPreferences())
     private val shown = mutableListOf<PushMessage>()
     private var changes = 0

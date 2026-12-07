@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import okhttp3.Protocol
@@ -58,7 +59,7 @@ class AccountViewModelTest {
         }
     }
 
-    private val sessionStore = SessionStore(TokenStore { InMemorySharedPreferences() }).apply {
+    private val sessionStore = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }).apply {
         onAuthenticated(token = "jeton", pseudo = ACCOUNT.pseudo)
     }
 

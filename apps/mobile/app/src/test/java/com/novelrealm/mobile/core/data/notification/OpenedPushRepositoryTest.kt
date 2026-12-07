@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.notification
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ import retrofit2.HttpException
 import retrofit2.Response
 
 class OpenedPushRepositoryTest {
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val api = FakeNotificationApi()
     private val repository = OpenedPushRepository(notificationRepository(api), session) { _, _ -> }
 

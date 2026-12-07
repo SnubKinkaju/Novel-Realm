@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -17,7 +18,7 @@ private const val TOKEN = "header.payload.signature"
 
 class AuthRepositoryTest {
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val authApi = FakeAuthApi()
 
     @Test

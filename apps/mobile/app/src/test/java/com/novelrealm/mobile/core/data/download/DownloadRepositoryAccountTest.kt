@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.offline.scan
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -52,7 +53,7 @@ class DownloadRepositoryAccountTest {
     val folder = TemporaryFolder()
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val tokens = TokenStore { InMemorySharedPreferences() }
+    private val tokens = TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }
     private val session = SessionStore(tokens)
     private val requests = mutableListOf<String>()
 

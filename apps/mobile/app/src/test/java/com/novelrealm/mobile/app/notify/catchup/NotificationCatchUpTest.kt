@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,7 +27,7 @@ class NotificationCatchUpTest {
 
     private val api = FakeNotificationApi()
     private val store = PushStore(InMemorySharedPreferences())
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val shown = mutableListOf<PushMessage>()
     private val catchUp = NotificationCatchUp(notificationRepository(api), store, session) { shown += it }
 

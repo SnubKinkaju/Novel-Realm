@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import okhttp3.logging.HttpLoggingInterceptor.Level
@@ -24,7 +25,7 @@ class AppNetworkTest {
     val cacheFolder = TemporaryFolder()
 
     private fun network(bodyLogRequested: Boolean = false): AppNetwork {
-        val tokens = TokenStore { InMemorySharedPreferences() }
+        val tokens = TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }
 
         return AppNetwork(tokens, SessionStore(tokens), cacheFolder.root) { bodyLogRequested }
     }

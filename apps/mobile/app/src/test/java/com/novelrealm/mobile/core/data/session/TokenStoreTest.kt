@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.core.data.session
 
 import androidx.core.content.edit
+import com.novelrealm.mobile.core.data.vault.LegacySession
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,32 +15,30 @@ private const val PSEUDO = "Lectrice"
 
 class TokenStoreTest {
 
-    private val secure = InMemorySharedPreferences()
+    private val vault = InMemoryTokenVault()
     private val identity = InMemorySharedPreferences()
-    private var secureOpenings = 0
+    private val legacy = LegacyFile()
 
-    private fun newStore() = TokenStore(openSecure = { secureOpenings++; secure }, openIdentity = { identity })
+    private fun newStore() = TokenStore(vault, legacy) { identity }
 
     @Test
-    fun theSignedInMemberIsKnownWithoutOpeningTheEncryptedFile() {
+    fun theSignedInMemberIsKnownWithoutOpeningTheVault() {
         newStore().apply { saveSession(TOKEN, PSEUDO); saveUserId(7) }
-        secureOpenings = 0
 
+        val reads = vault.reads
+        val legacyReads = legacy.reads
         val store = newStore()
 
         assertTrue(store.isSignedIn())
         assertEquals(PSEUDO, store.getPseudo())
         assertEquals(7L, store.getUserId())
-        assertEquals(0, secureOpenings)
+        assertEquals(reads, vault.reads)
+        assertEquals(legacyReads, legacy.reads)
     }
 
     @Test
-    fun theFirstLaunchAfterTheUpdateTakesTheSessionFromTheEncryptedFile() {
-        secure.edit {
-            putString("jwt_token", TOKEN)
-            putString("user_pseudo", PSEUDO)
-            putLong("user_id", 7)
-        }
+    fun theFirstLaunchAfterTheUpdateTakesTheWholeSessionFromTheLegacyFile() {
+        legacy.entries = mapOf("jwt_token" to TOKEN, "user_pseudo" to PSEUDO, "user_id" to 7L)
 
         val store = newStore()
 
@@ -46,10 +46,54 @@ class TokenStoreTest {
         assertEquals(PSEUDO, store.getPseudo())
         assertEquals(7L, store.getUserId())
         assertEquals(TOKEN, store.getToken())
+        assertEquals(TOKEN, vault.read())
+        assertNull(legacy.entries)
     }
 
     @Test
-    fun anEmptyEncryptedFileMeansNobodyIsSignedIn() {
+    fun anUpdateKeepsTheMemberSignedInByMovingTheLegacyTokenToTheVault() {
+        identity.edit { putBoolean("signed_in", true) }
+        legacy.entries = mapOf("jwt_token" to TOKEN)
+
+        assertEquals(TOKEN, newStore().getToken())
+        assertEquals(TOKEN, vault.read())
+        assertNull(legacy.entries)
+        assertEquals(TOKEN, newStore().getToken())
+        assertEquals(1, legacy.reads)
+    }
+
+    @Test
+    fun aTokenAlreadyInTheVaultWinsOverALegacyFileLeftBehind() {
+        vault.write("newer.token")
+        legacy.entries = mapOf("jwt_token" to TOKEN)
+
+        assertEquals("newer.token", newStore().getToken())
+    }
+
+    @Test
+    fun aLegacyFileThatNoLongerOpensIsDeletedAndSignsTheMemberOut() {
+        legacy.entries = emptyMap()
+
+        val store = newStore()
+
+        assertFalse(store.isSignedIn())
+        assertNull(store.getToken())
+        assertNull(legacy.entries)
+    }
+
+    @Test
+    fun signingOutBeforeTheTokenWasReadDeletesTheLegacyFileToo() {
+        identity.edit { putBoolean("signed_in", true) }
+        legacy.entries = mapOf("jwt_token" to TOKEN)
+
+        newStore().clear()
+
+        assertNull(newStore().getToken())
+        assertNull(legacy.entries)
+    }
+
+    @Test
+    fun anEmptyVaultMeansNobodyIsSignedIn() {
         val store = newStore()
 
         assertFalse(store.isSignedIn())
@@ -58,19 +102,19 @@ class TokenStoreTest {
     }
 
     @Test
-    fun theTokenIsReadFromTheFileOnceThenServedFromMemory() {
+    fun theTokenIsReadFromTheVaultOnceThenServedFromMemory() {
         newStore().saveSession(TOKEN, PSEUDO)
 
         val store = newStore()
 
         store.getToken()
-        secure.edit { putString("jwt_token", "changed.elsewhere") }
+        vault.write("changed.elsewhere")
 
         assertEquals(TOKEN, store.getToken())
     }
 
     @Test
-    fun anAdoptedTokenReplacesTheOneInMemoryAndOnTheDisk() {
+    fun anAdoptedTokenReplacesTheOneInMemoryAndInTheVault() {
         val store = newStore().apply { saveSession(TOKEN, PSEUDO) }
 
         store.adoptToken("refreshed.token")
@@ -92,11 +136,30 @@ class TokenStoreTest {
     }
 
     @Test
-    fun aSignedOutLaunchNeverOpensTheEncryptedFile() {
+    fun aSignedOutLaunchNeverOpensTheVault() {
         newStore().apply { saveSession(TOKEN, PSEUDO) }.clear()
-        secureOpenings = 0
+
+        val reads = vault.reads
+        val legacyReads = legacy.reads
 
         assertFalse(newStore().isSignedIn())
-        assertEquals(0, secureOpenings)
+        assertEquals(reads, vault.reads)
+        assertEquals(legacyReads, legacy.reads)
+    }
+
+    private class LegacyFile : LegacySession {
+
+        var entries: Map<String, Any>? = null
+        var reads = 0
+
+        override fun read(): Map<String, Any>? {
+            reads++
+
+            return entries
+        }
+
+        override fun delete() {
+            entries = null
+        }
     }
 }

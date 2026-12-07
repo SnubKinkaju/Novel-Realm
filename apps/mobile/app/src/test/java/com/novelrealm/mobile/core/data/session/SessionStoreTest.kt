@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.session
 
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,7 +37,7 @@ class SessionStoreTest {
     @Before
     fun setUp() {
         val storage = InMemorySharedPreferences()
-        tokenStore = TokenStore { storage }
+        tokenStore = TokenStore(InMemoryTokenVault()) { storage }
         endedSessions = 0
     }
 
@@ -115,9 +116,9 @@ class SessionStoreTest {
     @Test
     fun aSessionWhoseTokenWasLostEndsAsExpiredOnceRestored() {
         val identity = InMemorySharedPreferences()
-        TokenStore(openSecure = { InMemorySharedPreferences() }, openIdentity = { identity }).saveSession(TOKEN, PSEUDO)
+        TokenStore(InMemoryTokenVault()) { identity }.saveSession(TOKEN, PSEUDO)
 
-        val tokens = TokenStore(openSecure = { InMemorySharedPreferences() }, openIdentity = { identity })
+        val tokens = TokenStore(InMemoryTokenVault()) { identity }
         val session = SessionStore(tokens)
         assertTrue(session.isAuthenticated.value)
 

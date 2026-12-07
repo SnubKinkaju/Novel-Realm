@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +37,7 @@ class AppRootViewModelTest {
 
     private var logoutFailure: Exception? = null
     private val authApi = FakeAuthApi().apply { onLogout = { logoutFailure?.let { throw it } } }
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val markedRead = mutableListOf<Long>()
     private val retries = mutableListOf<Pair<Long, Long?>>()
     private val notificationApi = FakeNotificationApi().apply { onMarkRead = { markedRead += it } }

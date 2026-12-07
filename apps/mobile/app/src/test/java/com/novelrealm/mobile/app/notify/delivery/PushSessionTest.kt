@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -19,7 +20,7 @@ private const val TOKEN = "header.payload.signature"
 
 class PushSessionTest {
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val api = FakePushDeviceApi()
     private val tokens = FakePushTokenSource()
     private val devices = PushDeviceRepository(api, tokens, PushStore(InMemorySharedPreferences()), appVersion = "dev")

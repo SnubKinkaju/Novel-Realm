@@ -14,6 +14,7 @@ import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,7 @@ class ShellViewModelTest {
 
     private val notificationApi = FakeNotificationApi()
     private val notifications = notificationRepository(notificationApi)
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val avatars = OwnAvatarStore(InMemorySharedPreferences())
 
     // Built once the rule set the main dispatcher: it starts to follow the pushes at once.
