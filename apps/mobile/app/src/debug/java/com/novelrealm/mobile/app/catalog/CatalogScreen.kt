@@ -62,7 +62,7 @@ import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
-private val families = listOf(
+internal val families = listOf(
     ThemeGallery, ReaderAppearanceGallery, LibraryGallery, DenseGallery, FilterGallery, SelectionGallery,
     ChapterGallery, PreferenceGallery, StatesGallery, ActionFamily, ColorFamily, TypeFamily, SurfaceFamily,
     GeometryFamily, MotionFamily, HapticFamily, NavigationFamily, FieldFamily, ChoiceFamily, PickerFamily,
