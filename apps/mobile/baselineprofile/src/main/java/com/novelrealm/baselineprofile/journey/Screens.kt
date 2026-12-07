@@ -18,6 +18,10 @@ internal val EXPLORE_TAB: BySelector = By.text("Explorer")
 internal val PROFILE_TAB: BySelector = By.text("Profil")
 internal val SEARCH_BUTTON: BySelector = By.desc("Rechercher")
 internal val TEXT_FIELD: BySelector = By.clazz("android.widget.EditText")
+// The library has a search button and a search field too: Explorer shows itself by its listings, its search by the
+// tabs of the results.
+internal val CATALOG_HEADER: BySelector = By.text("Populaire")
+internal val NOVELS_TAB: BySelector = By.text("Romans")
 internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*|Relire depuis le début"))
 // The reader is the one screen built on a ScrollView. Its reading time sits above the title, out of sight when the
 // chapter opens at the position where the reading stopped.
