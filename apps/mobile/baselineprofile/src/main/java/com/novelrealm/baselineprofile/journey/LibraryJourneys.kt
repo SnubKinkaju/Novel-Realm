@@ -8,16 +8,23 @@ import androidx.test.uiautomator.UiObject2
 private const val LIBRARY_TABS_SWIPED = 3
 
 fun UiDevice.awaitLibrary() {
-    await(LIBRARY_TAB, "the library")
+    poll("the library") { libraryTitle() }
     firstCover()
 }
 
+/**
+ * Opens the first cover of the library, then waits for the chapters of its page. A click is tried again only while
+ * the library's own title shows: a click that led elsewhere, to a tab that keeps the bottom bar, is never followed by
+ * another on that screen, and the page that loads is not clicked on.
+ */
 fun UiDevice.openFirstNovel() {
-    clickUntil(NOVEL_RESUME, "the novel page") { if (hasObject(LIBRARY_TAB)) firstCover() else null }
+    clickUntil(NOVEL_PAGE, "the novel page") { libraryTitle()?.let { firstCover() } }
+    awaitNovelPage()
 }
 
+/** A cover of the grid, which a long press selects: not the button over it that resumes the reading in the reader. */
 private fun UiDevice.firstCover(): UiObject2 = poll("the first cover of the library") {
-    mainScrollable("the grid of the library").findObject(By.clickable(true))
+    mainScrollable("the grid of the library").findObject(By.longClickable(true))
 }
 
 fun UiDevice.backToLibrary() {
@@ -29,21 +36,21 @@ fun UiDevice.backToLibrary() {
 fun UiDevice.scrollLibrary() {
     repeat(LIBRARY_TABS_SWIPED) {
         flingGrid()
-        mainScrollable("the library").swipe(Direction.LEFT, 1f)
-        waitForIdle()
+        swipeLibrary(Direction.LEFT)
     }
 
-    repeat(LIBRARY_TABS_SWIPED) {
-        mainScrollable("the library").swipe(Direction.RIGHT, 1f)
-        waitForIdle()
-    }
+    repeat(LIBRARY_TABS_SWIPED) { swipeLibrary(Direction.RIGHT) }
+}
+
+/** The pager composes the page it reaches and drops the one it leaves: each gesture finds the grid again. */
+private fun UiDevice.swipeLibrary(direction: Direction) {
+    retrying("a swipe of the library") { mainScrollable("the library").swipe(direction, 1f) }
+    waitForIdle()
 }
 
 private fun UiDevice.flingGrid() {
-    val grid = mainScrollable("the library")
-
-    grid.fling(Direction.DOWN)
-    grid.fling(Direction.UP)
+    flingMain("the library", Direction.DOWN)
+    flingMain("the library", Direction.UP)
 }
 
 fun UiDevice.openProfile() {

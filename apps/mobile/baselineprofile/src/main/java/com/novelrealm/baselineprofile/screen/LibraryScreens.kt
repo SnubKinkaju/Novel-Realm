@@ -3,6 +3,7 @@ package com.novelrealm.baselineprofile.screen
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.LIBRARY_TAB
@@ -12,7 +13,7 @@ import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.awaitLibrary
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.mainScrollable
-import com.novelrealm.baselineprofile.journey.poll
+import com.novelrealm.baselineprofile.journey.retrying
 import com.novelrealm.baselineprofile.journey.tab
 import java.util.regex.Pattern
 
@@ -36,30 +37,34 @@ private val CLEAR_HISTORY = By.desc("Effacer l’historique")
 private const val TAB_ROW_SHARE = 8
 private const val HISTORY_FLINGS = 2
 
-/** Opens each category tab of the library from its row, then the first again: each tab loads a page of its own. */
+/**
+ * Opens each category tab of the library from its row, then the first again: each tab loads a page of its own. The row
+ * is found again for each click, since the pager rebuilds the page under it.
+ */
 fun UiDevice.browseLibraryTabs() {
-    val row = poll("the tabs of the library") {
-        findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() < displayHeight / TAB_ROW_SHARE }
-    }
+    val count = retrying("the tabs of the library") { tabRow()?.findObjects(By.clickable(true))?.size }
 
-    val labels = row.findObjects(By.clazz("android.widget.TextView")).map { it.visibleCenter }
-
-    check(labels.size > 1) { "The library shows ${labels.size} category tab: the account needs a category" }
-    (labels.drop(1) + labels.first()).forEach { label ->
-        click(label.x, label.y)
+    check(count > 1) { "The library shows $count category tab: the account needs a category" }
+    ((1 until count) + 0).forEach { index ->
+        retrying("the category tab $index") { tabRow()?.findObjects(By.clickable(true))?.getOrNull(index)?.click() }
         waitForIdle()
     }
 
     awaitLibrary()
 }
 
+private fun UiDevice.tabRow(): UiObject2? =
+    findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() < displayHeight / TAB_ROW_SHARE }
+
 /**
  * Long-presses the first cover of the library, which selects it and swaps the bottom bar for the actions of the
  * selection, selects every cover, and leaves the selection with back, which brings the bottom bar again.
  */
 fun UiDevice.selectInLibrary() {
-    poll("a cover of the library") { mainScrollable("the grid of the library").findObject(By.longClickable(true)) }
-        .longClick()
+    retrying("a cover of the library") {
+        mainScrollable("the grid of the library").findObject(By.longClickable(true))?.longClick()
+    }
+
     await(SELECTION_EXIT, "the selection of the library")
     check(wait(Until.gone(LIBRARY_TAB), CONTENT_TIMEOUT_MS)) { "The bottom bar stays under the selection" }
     await(SELECT_ALL, "the selection of every cover").click()

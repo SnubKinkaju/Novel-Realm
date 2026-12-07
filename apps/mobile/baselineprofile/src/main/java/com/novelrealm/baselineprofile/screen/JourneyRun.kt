@@ -11,6 +11,7 @@ import com.novelrealm.baselineprofile.journey.ITERATIONS
 import com.novelrealm.baselineprofile.journey.JourneyRule
 import com.novelrealm.baselineprofile.journey.awaitLibrary
 import com.novelrealm.baselineprofile.journey.poll
+import com.novelrealm.baselineprofile.journey.retrying
 
 private const val BACK_PRESSES = 3
 private const val BACK_ARRIVAL_MS = 3_000L
@@ -63,13 +64,13 @@ internal fun flingBoth(times: Int, list: () -> UiObject2) {
 
 /**
  * Flings the [list] of a sheet down only: the first fling may grow the sheet rather than scroll it, and a fling back
- * up at the top of its content would then close it. The list is found again for each fling, since the sheet that grows
- * replaces its node.
+ * up at the top of its content would then close it.
  */
 internal fun flingDown(times: Int, list: () -> UiObject2) = fling(Direction.DOWN, times, list)
 
+/** The list is found again for each fling: a sheet that grows, or a list that reloads, replaces its node. */
 private fun fling(direction: Direction, times: Int, list: () -> UiObject2) {
     var flings = 0
 
-    while (flings < times && list().fling(direction)) flings++
+    while (flings < times && retrying("a fling") { list().fling(direction) }) flings++
 }

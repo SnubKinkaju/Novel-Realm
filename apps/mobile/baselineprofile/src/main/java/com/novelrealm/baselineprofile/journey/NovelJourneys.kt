@@ -7,9 +7,12 @@ import androidx.test.uiautomator.UiDevice
 
 private const val READER_FLINGS = 4
 
-/** Waits for the resume bar of a novel page, which shows once its chapters and the reading position have loaded. */
+/**
+ * Waits for the chapters of a novel page: its resume bar, which shows once the chapters and the reading position have
+ * loaded, or the count of its chapters for a novel read to its end, whose page shows no resume bar.
+ */
 fun UiDevice.awaitNovelPage() {
-    await(NOVEL_RESUME, "the resume bar of the novel page")
+    pollOnScreen("the chapters of the novel page") { findObject(NOVEL_RESUME) ?: findObject(NOVEL_CHAPTERS) }
 }
 
 /** Opens the page of [READER_NOVEL] through the search of Explorer, which finds it in the library or out of it. */
@@ -41,8 +44,7 @@ fun UiDevice.openChapter() {
 }
 
 fun UiDevice.scrollChapter() {
-    val text = mainScrollable("the text of the chapter")
-
-    repeat(READER_FLINGS) { text.fling(Direction.DOWN) }
-    repeat(READER_FLINGS) { text.fling(Direction.UP) }
+    listOf(Direction.DOWN, Direction.UP).forEach { direction ->
+        repeat(READER_FLINGS) { flingMain("the text of the chapter", direction) }
+    }
 }

@@ -14,6 +14,7 @@ import com.novelrealm.baselineprofile.journey.TEXT_FIELD
 import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.poll
+import com.novelrealm.baselineprofile.journey.retrying
 import com.novelrealm.baselineprofile.journey.tab
 import java.util.regex.Pattern
 
@@ -86,12 +87,7 @@ fun UiDevice.openFeed() {
     clickUntil(FEED_POST, "the posts of the Fil") { tab(FEED_TAB) }
 }
 
-fun UiDevice.scrollFeed() {
-    val list = largestScrollable("the list of the Fil")
-
-    repeat(FEED_FLINGS) { list.fling(Direction.DOWN) }
-    repeat(FEED_FLINGS) { list.fling(Direction.UP) }
-}
+fun UiDevice.scrollFeed() = flingList("the list of the Fil", FEED_FLINGS)
 
 /** Opens the first post of the Fil through its time, which leads to the post and to nothing else. */
 fun UiDevice.openPost() {
@@ -106,20 +102,38 @@ fun UiDevice.backToFeed() {
 fun UiDevice.browseComposer() {
     clickUntil(COMPOSER_TITLE, "the composer") { findObject(COMPOSE_BUTTON) }
     clickUntil(MY_QUOTES, "the quote cards of the composer") { findObject(COMPOSER_CARDS) }
-    largestScrollable("the quote cards of the composer").fling(Direction.DOWN)
+    fling("the quote cards of the composer", Direction.DOWN)
     clickUntil(COMPOSER_TITLE, "the composer after its quote cards") { findObject(CLOSE) }
     clickUntil(FEED_POST, "the Fil after the composer") { findObject(CLOSE) }
 }
 
 fun UiDevice.openGallery() {
+    revealQuoteCards()
     clickUntil(GALLERY_COUNTER, "the gallery of the quote cards") { firstQuoteCard() }
 }
 
+/**
+ * Drags the profile up until a quote card shows enough of itself to take a tap. The header of a member with favourite
+ * novels, or a large font, pushes the cards below the screen; a slow drag scrolls the profile without a fling, and the
+ * tabs then stay at the top of the screen, the first cards under them. Nothing is dragged before the profile shows.
+ */
+fun UiDevice.revealQuoteCards() {
+    poll("a quote card on screen") {
+        firstQuoteCard() ?: null.also {
+            if (hasObject(PROFILE_AVATAR) || hasObject(QUOTES_TAB)) {
+                swipe(displayWidth / 2, displayHeight * 3 / 4, displayWidth / 2, displayHeight / 2, SWIPE_STEPS)
+                waitForIdle()
+            }
+        }
+    }
+}
+
+/** The highest quote card under the tabs of the profile that shows at least half its width tall. */
 private fun UiDevice.firstQuoteCard(): UiObject2? {
-    val tabs = findObject(QUOTES_TAB) ?: return null
+    val tabs = findObject(QUOTES_TAB)?.visibleBounds ?: return null
 
     return findObjects(QUOTE_CARD)
-        .filter { it.visibleBounds.top > tabs.visibleBounds.bottom }
+        .filter { it.visibleBounds.top > tabs.bottom && it.visibleBounds.height() * 2 >= it.visibleBounds.width() }
         .minByOrNull { it.visibleBounds.top }
 }
 
@@ -135,8 +149,9 @@ fun UiDevice.swipeGallery() {
     }
 }
 
+/** Closes the gallery for the tabs of the profile: the profile may have been dragged up past its photo to the cards. */
 fun UiDevice.closeGallery() {
-    clickUntil(PROFILE_AVATAR, "the profile after the gallery") { findObject(CLOSE) }
+    clickUntil(QUOTES_TAB, "the profile after the gallery") { findObject(CLOSE) }
 }
 
 /**
@@ -167,10 +182,11 @@ fun UiDevice.openEditProfile() {
 fun UiDevice.browseShowcase() {
     clickUntil(SHOWCASE_SEARCH, "the favourite novels") { reveal(SHOWCASE_ROW, "the favourite novels row") }
 
-    val novels = largestScrollable("the novels offered as favourites")
-    val title = poll("a novel offered as a favourite") { novels.findObject(By.clazz(TEXT_VIEW)) }.text
+    val title = retrying("a novel offered as a favourite") {
+        largestScrollable("the novels offered as favourites").findObject(By.clazz(TEXT_VIEW))?.text
+    }
 
-    novels.fling(Direction.DOWN)
+    fling("the novels offered as favourites", Direction.DOWN)
     clickUntil(TEXT_FIELD, "the search of the favourite novels") { findObject(SHOWCASE_SEARCH) }.text = title
     await(By.clazz(TEXT_VIEW).text(title), "$title among the favourite novels")
     backToEditProfile()
@@ -189,26 +205,26 @@ fun UiDevice.browsePinnedQuote() {
  * only opens them. Ticks a shelf and unticks it, then cancels.
  */
 fun UiDevice.browseSharedShelves() {
-    val page = largestScrollable("the editing of the profile")
-
-    repeat(PAGE_FLINGS) { page.fling(Direction.DOWN) }
-    (findObject(SHARED_SHELVES_ROW) ?: librarySwitch()).click()
-
-    val cancel = await(DIALOG_CANCEL, "the shared shelves")
+    repeat(PAGE_FLINGS) { fling("the editing of the profile", Direction.DOWN) }
+    clickUntil(DIALOG_CANCEL, "the shared shelves") { findObject(SHARED_SHELVES_ROW) ?: librarySwitch() }
 
     repeat(2) {
-        val shelf = poll("a shelf to share") {
-            findObjects(By.checkable(true)).firstOrNull { it.visibleBounds.bottom < cancel.visibleBounds.top }
+        val ticked = retrying("a shelf to share") {
+            shelfToShare()?.let { shelf -> shelf.isChecked.also { shelf.click() } }
         }
 
-        val ticked = shelf.isChecked
-
-        shelf.click()
-        shelf.wait(Until.checked(!ticked), CHOICE_TIMEOUT_MS)
+        wait(Until.hasObject(By.checkable(true).checked(!ticked)), CHOICE_TIMEOUT_MS)
     }
 
-    cancel.click()
-    await(EDIT_PROFILE_TITLE, "the editing of the profile after the shared shelves")
+    // The editing of the profile stays under the dialog: the dialog's own button tells that it has closed.
+    retrying("the cancel of the shared shelves") { findObject(DIALOG_CANCEL)?.click() }
+    check(wait(Until.gone(DIALOG_CANCEL), CONTENT_TIMEOUT_MS)) { "The shared shelves stay open" }
+}
+
+private fun UiDevice.shelfToShare(): UiObject2? {
+    val buttons = findObject(DIALOG_CANCEL)?.visibleBounds ?: return null
+
+    return findObjects(By.checkable(true)).firstOrNull { it.visibleBounds.bottom < buttons.top }
 }
 
 /**
@@ -216,14 +232,15 @@ fun UiDevice.browseSharedShelves() {
  * tap would stop sharing it, a write the journeys never make.
  */
 private fun UiDevice.librarySwitch(): UiObject2 {
-    val row = await(LIBRARY_SWITCH_ROW, "the library switch").visibleBounds
+    val row = await(LIBRARY_SWITCH_ROW, "the library switch")
+    val bounds = row.visibleBounds
     val shared = findObjects(By.checkable(true)).any {
-        it.isChecked && it.visibleBounds.top <= row.bottom && it.visibleBounds.bottom >= row.top
+        it.isChecked && it.visibleBounds.top <= bounds.bottom && it.visibleBounds.bottom >= bounds.top
     }
 
     check(!shared) { "The library is shared but its shelves row is missing" }
 
-    return await(LIBRARY_SWITCH_ROW, "the library switch")
+    return row
 }
 
 private fun UiDevice.backToEditProfile() {
@@ -247,11 +264,12 @@ fun UiDevice.browseMemberLists() {
     await(PROFILE_AVATAR, "the profile after its member lists")
 }
 
-private fun UiDevice.flingList(what: String) {
-    val list = largestScrollable(what)
+private fun UiDevice.flingList(what: String, times: Int = LIST_FLINGS) {
+    listOf(Direction.DOWN, Direction.UP).forEach { direction -> repeat(times) { fling(what, direction) } }
+}
 
-    repeat(LIST_FLINGS) { list.fling(Direction.DOWN) }
-    repeat(LIST_FLINGS) { list.fling(Direction.UP) }
+private fun UiDevice.fling(what: String, direction: Direction) {
+    retrying("a fling of $what") { largestScrollable(what).fling(direction) }
 }
 
 fun UiDevice.openVisitedMember() {
@@ -263,13 +281,12 @@ fun UiDevice.browseVisitedMember() {
     waitForIdle()
 
     MEMBER_TABS.forEach { label ->
-        findObject(By.text(label))?.let { tab ->
-            tab.click()
-            waitForIdle(CHOICE_TIMEOUT_MS)
-        }
+        val shown = retrying("the tab $label") { findObject(By.text(label))?.click() != null }
+
+        if (shown) waitForIdle(CHOICE_TIMEOUT_MS)
     }
 
-    largestScrollable("the tab of the profile").fling(Direction.DOWN)
+    fling("the tab of the profile", Direction.DOWN)
     pressBack()
     check(wait(Until.gone(MEMBER_SINCE), CONTENT_TIMEOUT_MS)) { "The profile of $VISITED_MEMBER stays open" }
     await(MEMBER_ROW, "the followers after the profile")
@@ -280,6 +297,7 @@ private fun UiDevice.largestScrollable(what: String): UiObject2 = poll(what) {
     findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
 }
 
-private fun UiDevice.reveal(selector: BySelector, what: String): UiObject2 =
+private fun UiDevice.reveal(selector: BySelector, what: String): UiObject2 = retrying(what) {
     findObject(selector) ?: largestScrollable("the list holding $what").scrollUntil(Direction.DOWN,
-        Until.findObject(selector)) ?: error("$what is not on screen")
+        Until.findObject(selector))
+}

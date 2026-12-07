@@ -54,7 +54,10 @@ class SocialJourneys {
     fun openComposerAndClose() = journey(setup = { device.openFeed() }) { device.browseComposer() }
 
     @Test
-    fun browseGallery() = journey(setup = { device.openProfile() }) {
+    fun browseGallery() = journey(setup = {
+        device.openProfile()
+        device.revealQuoteCards()
+    }) {
         device.openGallery()
         device.swipeGallery()
         device.closeGallery()
