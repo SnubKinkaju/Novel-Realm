@@ -26,10 +26,16 @@ class ProfileMessagesSettingsJourneys {
     fun signIn() = signInOnce()
 
     @Test
-    fun scrollProfile() = journey(setup = { device.awaitOwnProfile() }) { device.flingThrough("the profile") }
+    fun scrollProfile() = journey(setup = {
+        device.awaitOwnProfile()
+        device.revealProfileTabs()
+    }) { device.flingThrough("the profile", mayLeave = true) }
 
     @Test
-    fun profileTabs() = journey(setup = { device.awaitOwnProfile() }) { device.browseProfileTabs() }
+    fun profileTabs() = journey(setup = {
+        device.awaitOwnProfile()
+        device.revealProfileTabs()
+    }) { device.browseProfileTabs() }
 
     @Test
     fun editProfile() = journey(setup = { device.awaitOwnProfile() }) {

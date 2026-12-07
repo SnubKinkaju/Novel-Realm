@@ -41,12 +41,20 @@ internal fun UiDevice.backTo(arrival: BySelector, what: String): UiObject2 = pol
     wait(Until.findObject(arrival), ARRIVAL_TIMEOUT_MS)
 }
 
-/** The list is found again before each fling: a collapsing header grows it as it scrolls. */
-internal fun UiDevice.flingThrough(what: String, first: Direction = Direction.DOWN) {
+/**
+ * The list is found again before each fling: a collapsing header grows it as it scrolls. A header taller than the
+ * screen, as a profile's with favourite novels or in a large font, pushes the list off the screen once it is flung
+ * back to its top: when [mayLeave], the flings back stop there.
+ */
+internal fun UiDevice.flingThrough(what: String, first: Direction = Direction.DOWN, mayLeave: Boolean = false) {
     val back = if (first == Direction.DOWN) Direction.UP else Direction.DOWN
 
     repeat(FLINGS) { scrollableOf(what).fling(first) }
-    repeat(FLINGS) { scrollableOf(what).fling(back) }
+    repeat(FLINGS) {
+        val list = if (mayLeave) largestScrollable() else scrollableOf(what)
+
+        list?.fling(back) ?: return
+    }
 }
 
 private fun UiDevice.scrollableOf(what: String): UiObject2 = poll(what) { largestScrollable() }

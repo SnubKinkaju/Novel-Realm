@@ -5,8 +5,11 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.novelrealm.baselineprofile.journey.LIBRARY_TAB
+import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.clickUntil
+import com.novelrealm.baselineprofile.journey.dragProfileUntil
+import com.novelrealm.baselineprofile.journey.findInRow
 import com.novelrealm.baselineprofile.journey.openProfile
 import com.novelrealm.baselineprofile.journey.poll
 import java.util.regex.Pattern
@@ -26,11 +29,28 @@ private val NOTIFICATION: BySelector = By.text(Pattern.compile(".+ · .+|Aucune 
  */
 private val PROFILE_TABS = listOf("Citations", "Commentaires", "Activité", "Stats")
 
-internal val PROFILE_HEADER: BySelector = By.text(PROFILE_TABS.first())
+private val SCROLLING_TAB_ROW: BySelector =
+    By.scrollable(true).hasDescendant(By.text(Pattern.compile(PROFILE_TABS.joinToString("|"))))
+
+/**
+ * The button of the own profile's header, at its top: the tabs under the header may sit below the screen, with
+ * favourite novels or a large font.
+ */
+internal val PROFILE_HEADER: BySelector = EDIT_PROFILE
 
 fun UiDevice.awaitOwnProfile() {
     openProfile()
-    await(PROFILE_HEADER, "the tabs of the profile")
+    await(PROFILE_HEADER, "the header of the profile")
+}
+
+/**
+ * Drags the profile up until its tab row sits in the upper half of the screen: under the header of a member with
+ * favourite novels, or in a large font, it sits at the bottom, under the bottom bar, or below the screen.
+ */
+fun UiDevice.revealProfileTabs() {
+    dragProfileUntil("the tabs of the profile in the upper half of the screen") {
+        findObject(PROFILE_QUOTES_TAB)?.takeIf { it.visibleBounds.bottom < displayHeight / 2 }
+    }
 }
 
 fun UiDevice.browseProfileTabs() {
@@ -46,11 +66,15 @@ fun UiDevice.browseProfileTabs() {
     }
 }
 
-/** The tab of the pager that [label] names: the selected one holds its label and is no longer clickable. */
+/**
+ * The tab of the pager that [label] names: the selected one holds its label and is no longer clickable, and the row
+ * keeps it in view. Another is scrolled into view when the row scrolls.
+ */
 private fun UiDevice.profileTab(label: String, selected: Boolean): UiObject2? {
-    val tab = if (selected) By.selected(true) else By.clickable(true)
+    val shown = By.text(label)
 
-    return findObject(tab.hasDescendant(By.text(label)))
+    return if (selected) findObject(By.selected(true).hasDescendant(shown))
+    else findInRow(SCROLLING_TAB_ROW, By.clickable(true).hasDescendant(shown))
 }
 
 fun UiDevice.openEditProfile() {

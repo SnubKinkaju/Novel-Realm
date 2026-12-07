@@ -9,10 +9,12 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.PROFILE_AVATAR
+import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.TARGET_PACKAGE
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
 import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.clickUntil
+import com.novelrealm.baselineprofile.journey.dragProfileUntil
 import com.novelrealm.baselineprofile.journey.poll
 import com.novelrealm.baselineprofile.journey.retrying
 import com.novelrealm.baselineprofile.journey.tab
@@ -30,7 +32,6 @@ private val COMPOSER_TITLE: BySelector = By.text("Nouvelle publication")
 private val COMPOSER_CARDS: BySelector = By.text("Carte")
 private val MY_QUOTES: BySelector = By.text("Mes citations")
 private val CLOSE: BySelector = By.desc("Fermer")
-private val QUOTES_TAB: BySelector = By.text("Citations")
 private val QUOTE_CARD: BySelector = By.desc(Pattern.compile("(?s).{40,}"))
 private val GALLERY_COUNTER: BySelector = By.text(Pattern.compile("\\d+ / \\d+"))
 private val EDIT_CARD: BySelector = By.text("Modifier")
@@ -112,25 +113,14 @@ fun UiDevice.openGallery() {
     clickUntil(GALLERY_COUNTER, "the gallery of the quote cards") { firstQuoteCard() }
 }
 
-/**
- * Drags the profile up until a quote card shows enough of itself to take a tap. The header of a member with favourite
- * novels, or a large font, pushes the cards below the screen; a slow drag scrolls the profile without a fling, and the
- * tabs then stay at the top of the screen, the first cards under them. Nothing is dragged before the profile shows.
- */
+/** Drags the profile up until a quote card under its tabs shows enough of itself to take a tap. */
 fun UiDevice.revealQuoteCards() {
-    poll("a quote card on screen") {
-        firstQuoteCard() ?: null.also {
-            if (hasObject(PROFILE_AVATAR) || hasObject(QUOTES_TAB)) {
-                swipe(displayWidth / 2, displayHeight * 3 / 4, displayWidth / 2, displayHeight / 2, SWIPE_STEPS)
-                waitForIdle()
-            }
-        }
-    }
+    dragProfileUntil("a quote card on screen") { firstQuoteCard() }
 }
 
 /** The highest quote card under the tabs of the profile that shows at least half its width tall. */
 private fun UiDevice.firstQuoteCard(): UiObject2? {
-    val tabs = findObject(QUOTES_TAB)?.visibleBounds ?: return null
+    val tabs = findObject(PROFILE_QUOTES_TAB)?.visibleBounds ?: return null
 
     return findObjects(QUOTE_CARD)
         .filter { it.visibleBounds.top > tabs.bottom && it.visibleBounds.height() * 2 >= it.visibleBounds.width() }
@@ -151,7 +141,7 @@ fun UiDevice.swipeGallery() {
 
 /** Closes the gallery for the tabs of the profile: the profile may have been dragged up past its photo to the cards. */
 fun UiDevice.closeGallery() {
-    clickUntil(QUOTES_TAB, "the profile after the gallery") { findObject(CLOSE) }
+    clickUntil(PROFILE_QUOTES_TAB, "the profile after the gallery") { findObject(CLOSE) }
 }
 
 /**

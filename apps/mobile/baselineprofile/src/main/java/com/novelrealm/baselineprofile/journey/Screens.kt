@@ -34,12 +34,15 @@ internal val NOVEL_CHAPTERS: BySelector = By.text(Pattern.compile("\\d+ (chapitr
 // chapter opens at the position where the reading stopped.
 internal val READER_TEXT: BySelector = By.clazz("android.widget.ScrollView").scrollable(true)
 internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil de .*"))
+internal val PROFILE_QUOTES_TAB: BySelector = By.text("Citations")
 internal val NOTIFICATION_ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
 
 /** How long a screen may take to show its content, a network request included. */
 internal const val CONTENT_TIMEOUT_MS = 15_000L
 
 private const val POLL_INTERVAL_MS = 100L
+private const val DRAG_STEPS = 20
+private const val DRAG_SHARE = 4
 private const val ARRIVAL_TIMEOUT_MS = 2_000L
 private const val LOG_TAG = "NovelRealmBenchmark"
 
@@ -122,6 +125,43 @@ internal fun <T : Any> poll(what: String, find: () -> T?): T {
 
     return found
 }
+
+/**
+ * Drags the profile up until [find] finds what it looks for. The header of a member with favourite novels, or a large
+ * font, pushes the tab row and the pages below the screen; a slow drag scrolls the profile without a fling, its header
+ * collapsing until the tabs stay at the top of the screen. Nothing is dragged before the profile shows.
+ */
+internal fun <T : Any> UiDevice.dragProfileUntil(what: String, find: () -> T?): T = poll(what) {
+    find() ?: null.also {
+        if (hasObject(PROFILE_AVATAR) || hasObject(PROFILE_QUOTES_TAB)) {
+            val start = profileDragStart()
+
+            swipe(displayWidth / 2, start, displayWidth / 2, start - displayHeight / DRAG_SHARE, DRAG_STEPS)
+            waitForIdle()
+        }
+    }
+}
+
+/**
+ * Where a drag of the profile starts: at three quarters of the screen, or above the tab row when it sits there, since
+ * the row scrolls only sideways and a vertical drag on it moves nothing. The row is taller than its labels.
+ */
+private fun UiDevice.profileDragStart(): Int {
+    val start = displayHeight * 3 / DRAG_SHARE
+    val label = findObject(PROFILE_QUOTES_TAB)?.visibleBounds ?: return start
+    val margin = label.height()
+
+    return if (start in label.top - margin..label.bottom + margin) label.top - margin else start
+}
+
+/**
+ * What [target] finds, scrolled into view in the row that [row] finds: in a large font, a row of tabs or of chips is
+ * wider than the screen and scrolls sideways. Null while neither shows.
+ */
+internal fun UiDevice.findInRow(row: BySelector, target: BySelector): UiObject2? = findObject(target)
+    ?: findObjects(row).minByOrNull { it.visibleBounds.height() }?.let { shown ->
+        listOf(Direction.RIGHT, Direction.LEFT).firstNotNullOfOrNull { shown.scrollUntil(it, Until.findObject(target)) }
+    }
 
 /**
  * Runs [action] until it completes, with a result, again when it found nothing or the screen replaced what it acted

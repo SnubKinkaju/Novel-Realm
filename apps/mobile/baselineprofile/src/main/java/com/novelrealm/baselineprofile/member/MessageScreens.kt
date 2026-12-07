@@ -4,18 +4,22 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
 import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.clickUntil
+import com.novelrealm.baselineprofile.journey.findInRow
+import com.novelrealm.baselineprofile.journey.pollOnScreen
 import com.novelrealm.baselineprofile.journey.tab
 import java.util.regex.Pattern
 
 private val FEED_TAB: BySelector = By.text("Fil")
 private val MESSAGES_BUTTON: BySelector = By.desc(Pattern.compile("Messages(, .*)?"))
 private val MAILBOX_FOLDERS = listOf("Non lues", "Demandes", "Archivées", "Toutes")
-private val MAILBOX: BySelector = By.desc(MAILBOX_FOLDERS.last())
+private val MAILBOX: BySelector = folder(MAILBOX_FOLDERS.last())
+private val FOLDER_ROW: BySelector = By.scrollable(true).hasDescendant(folder(MAILBOX_FOLDERS.joinToString("|")))
 private val NEW_MESSAGE: BySelector = By.desc("Nouveau message")
 private val RECIPIENT: BySelector = By.desc("Destinataire")
 private val MESSAGE_SETTINGS: BySelector = By.desc("Paramètres des messages")
@@ -38,6 +42,15 @@ private val BUBBLE: BySelector = By.desc(Pattern.compile(".+, (.+ )?\\d{1,2}:\\d
 private const val RECIPIENT_QUERY = "qa"
 private val RECIPIENT_FOUND: BySelector = By.text(Pattern.compile("(?i)qa.+"))
 
+/**
+ * The chip of the folder [label] names, a regular expression: a chip counts what waits there, as « Demandes, 1 » for
+ * the requests.
+ */
+private fun folder(label: String): BySelector = By.desc(Pattern.compile("($label)(, \\d+)?"))
+
+private fun UiDevice.revealFolder(label: String): UiObject2 =
+    pollOnScreen("the folder $label of the messages") { findInRow(FOLDER_ROW, folder(label)) }
+
 fun UiDevice.openFeed() {
     clickUntil(MESSAGES_BUTTON, "the Fil") { tab(FEED_TAB) }
 }
@@ -53,7 +66,7 @@ fun UiDevice.closeMailbox() {
 
 fun UiDevice.browseMailboxFolders() {
     MAILBOX_FOLDERS.forEach { label ->
-        await(By.desc(label), "the folder $label of the messages").click()
+        revealFolder(label).click()
         waitForIdle()
     }
 
