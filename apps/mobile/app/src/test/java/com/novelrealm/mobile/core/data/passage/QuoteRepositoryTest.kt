@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.passage
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.QuoteApi
 import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.mobile.core.network.dataOrNull
@@ -13,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val BASE_URL = "http://localhost/"
 private const val EMPTY_PAGE = """{"content":[],"page":0,"size":20,"totalElements":0,"totalPages":0}"""

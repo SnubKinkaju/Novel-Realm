@@ -13,8 +13,8 @@ The following table gives the toolchain of the app; the exact versions live in `
 | Language | Kotlin 2.2, Jetpack Compose, Material 3 |
 | Build | Android Gradle Plugin 9.1 with its built-in Kotlin support, Gradle 9.3 through the wrapper |
 | SDK | `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0) |
-| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage); Firebase Cloud Messaging (push notifications) and WorkManager (downloads, the sync of reading progress, the catch-up of missed notifications) |
-| Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device |
+| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation 3, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage); Firebase Cloud Messaging (push notifications) and WorkManager (downloads, the sync of reading progress, the catch-up of missed notifications) |
+| Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device; Macrobenchmark and UI Automator in the `baselineprofile` module |
 
 ## Run
 
@@ -44,3 +44,46 @@ The limits of size and complexity are configured in `config/detekt/detekt.yml`, 
 Unit tests live in `app/src/test/`, with the Konsist gates `ArchitectureGateTest`, `ScreenAnatomyGateTest` and `BackupRulesGateTest` at its root, and instrumented tests in `app/src/androidTest/`.
 
 A release build runs from this folder with `./gradlew :app:assembleRelease`. Without a release key in `local.properties` it is signed with the debug key, which serves to measure a release on your own phone; [The Android app build](../../docs/operations/configuration.md#the-android-app-build) says how a distributed build is signed.
+
+The versions that the build resolves, transitive ones included, are locked in `app/gradle.lockfile` and `baselineprofile/gradle.lockfile`. After a change of `gradle/libs.versions.toml` or of the dependencies of a build file, write them again from this folder with `./gradlew :app:dependencies :baselineprofile:dependencies --write-locks`, and commit their diff with the change: a library that moves another, Compose say, shows there.
+
+## Measure
+
+The `baselineprofile` module measures the app on a device and generates its baseline profile, with Macrobenchmark and UI Automator. It drives the `benchmarkRelease` build of the app: release code, profileable, signed with the debug key and installed as its own app, Novel Realm Bench (`com.novelrealm.mobile.benchmark`), beside the real one, so that a run on a phone never replaces the app nor signs it out. On their first launch the tests sign in with an account that the command passes as instrumentation arguments, so that no password is written in the sources:
+
+```bash
+cd apps/mobile
+./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest \
+  -Pnovelrealm.baseUrl=http://localhost:8080/ \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkEmail=<email> \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkPassword=<password>
+```
+
+The following table gives the tests of the module:
+
+| Test | What it measures |
+|---|---|
+| `StartupBenchmark` | The cold, warm and hot starts to the library, without compiled code and with the baseline profile of the APK: the time to initial and to full display. |
+| `NavigationBenchmark` | The frames of opening a novel from the library, of going back from it, of opening Profil and of going back from the reader, each the first of its kind in a new process. |
+| `ScrollBenchmark` | The frames of swiping through the tabs of the library and of scrolling the text of a chapter. |
+| `SocialJourneys` | The frames of the social screens, each journey also failing when its screen shows no content: opening and scrolling the Fil, a post and back, the composer and its quote cards, the gallery of quote cards and La Forge, the favourite novels, the pinned quote and the shared shelves of the profile, the member lists, and opening and browsing the public profile of another member. None writes to the server. |
+| `LibraryScreenJourneys`, `ExploreScreenJourneys`, `NovelScreenJourneys`, `ReaderScreenJourneys` | One journey per screen of the library, Recents, Explorer, the novel page with its reviews, and the reader: the frames of opening the screen, scrolling it and using it without writing to the server, its opening measured apart from its scrolling where it loads a lot. A journey fails when its screen does not show its content. |
+| `ProfileMessagesSettingsJourneys` | One journey per screen of the member's own space, each also failing when its screen shows no content: the profile, its tabs and its form, the notifications and their filter, the mailbox, its folders, a conversation and its composer, a new message, the settings of the messages, and the settings with their search and each of their pages. None writes to the server or changes a setting. |
+| `BaselineProfileGenerator` | The start of the app to its library, which the baseline profile and the startup profile record, on an emulator of API 33 or later. |
+
+Other arguments adjust a run: `benchmarkNovel` names the novel the reader journeys open through the search of Explorer (Shadow Slave by default), `benchmarkMember` names the follower of the account whose public profile the social journeys open (Anais_M by default), `benchmarkGenre` names the genre the screen journeys filter the catalog on and look up from the novel page (Fantasy by default), `benchmarkCommentsNovel` names the novel whose first chapter holds the comments the reader journeys open (Les Marées d'Ardent by default), `benchmarkIterations` sets the iterations of every measurement, 10 by default, `androidx.benchmark.suppressErrors=EMULATOR` lets the measurements run on an emulator, and `androidx.benchmark.dryRunMode.enable=true` runs each test once, to check its journey. The results, a JSON file and a Perfetto trace per iteration, land in `baselineprofile/build/outputs/connected_android_test_additional_output/`.
+
+The baseline profile of the app, `app/src/release/generated/baselineProfiles/baseline-prof.txt`, and its startup profile, `startup-prof.txt` beside it, are generated, never written by hand. Generate them again after a change of the screens or of a library, on an emulator of API 33 or later that reaches the development stack, with an account of its database:
+
+```bash
+cd apps/mobile
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile \
+  -Pnovelrealm.baseUrl=http://10.0.2.2:8080/ \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkEmail=<email> \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkPassword=<password>
+```
+
+The command runs `BaselineProfileGenerator` and every journey of the module, whose rule collects, three times, the code that the journey runs rather than measuring its frames, then merges it all: the profile covers each screen a journey visits. The release build compiles it into the APK, at `assets/dexopt/baseline.prof`, and into the dex metadata beside it, which `mise app:release` copies to `assets/art-profile/baseline.prof`; the startup profile orders the classes of the dex files for the start.
+
+> [!NOTE]
+> A Xiaomi phone needs three things. It asks to confirm each install over USB, Gradle's included. It drops the broadcasts that Macrobenchmark sends to the stopped app, to install its profile and to clear its shader cache, unless the app may start on its own: `adb shell cmd appops set com.novelrealm.mobile.benchmark 10008 allow`, the Autostart switch of its Security app. And its system trace loses the name of the app's RenderThread in some iterations, which fails the frame measurements: `benchmarkFrames=gfxinfo` reads the frames from `dumpsys gfxinfo` instead.

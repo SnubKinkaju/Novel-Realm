@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec

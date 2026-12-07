@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,7 +94,7 @@ internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotific
         }
 
         // The view model selects among the novels its downloads show; until it holds these, the frame shows them too.
-        LaunchedEffect(viewModel, downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
+        SideEffect(downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
 
         val shown = remember(state, downloads) { state.withDownloads(downloads) }
         LibraryContent(shown, dispatch, navigation, modifier)

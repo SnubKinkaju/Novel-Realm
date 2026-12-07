@@ -1,9 +1,9 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
 import android.graphics.Bitmap
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -12,7 +12,8 @@ import kotlinx.serialization.json.Json
  * its row in the Fil does.
  */
 @Serializable
-data class ComposerRoute(val quoteId: Long? = null, val passage: String? = null, val outboxKey: String? = null) {
+data class ComposerRoute(val quoteId: Long? = null, val passage: String? = null, val outboxKey: String? = null) :
+    NavKey {
     internal val card: Pair<Long, CardPassage>? get() =
         if (quoteId != null && passage != null) quoteId to Json.decodeFromString<CardPassage>(passage) else null
 

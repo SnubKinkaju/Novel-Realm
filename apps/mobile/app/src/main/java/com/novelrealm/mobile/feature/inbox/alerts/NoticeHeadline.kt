@@ -51,7 +51,7 @@ internal fun SocialNoticeResponse.preview(): NoticePreview = when {
     kind == KIND_CHAPTER -> NoticePreview.Text(chapters())
     kind !in COMMENT_KINDS -> NoticePreview.None
     excerpt.isNullOrBlank() -> if (chapterId != null) NoticePreview.Masked else NoticePreview.None
-    else -> NoticePreview.Text(excerpt.orEmpty())
+    else -> NoticePreview.Text(excerpt)
 }
 
 private fun SocialNoticeResponse.chapters(): String = when {

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -104,8 +105,8 @@ internal fun HistoryContent(ui: HistoryUiState, onAction: (HistoryAction) -> Uni
 
     LaunchedEffect(list, chrome.scrollToTop) { chrome.scrollToTop.collect { list.scrollToItem(0) } }
     LaunchedEffect(query) { if (query != null) list.scrollToItem(0) }
-    LaunchedEffect(fetch, ui.entries.size) { if (fetch) dispatch(HistoryAction.LoadMore) }
-    LaunchedEffect(bar, chrome.onBar) { chrome.onBar(bar) }
+    SideEffect(fetch, ui.entries.size) { if (fetch) dispatch(HistoryAction.LoadMore) }
+    SideEffect(bar, chrome.onBar) { chrome.onBar(bar) }
 
     Scaffold(modifier, bars = ScaffoldBars(snackbarHost = {
             val pending = ui.removals.associateBy { "${it.accountId}/${it.chapterId}/${it.readAt}" }

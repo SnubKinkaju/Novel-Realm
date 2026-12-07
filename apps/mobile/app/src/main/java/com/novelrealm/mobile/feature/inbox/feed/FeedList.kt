@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,7 +109,7 @@ private fun <T> LazyListScope.footerItems(page: FeedPage<T>, spec: FeedSpec<T>) 
 private fun <T> EmptyFeed(page: FeedPage<T>, spec: FeedSpec<T>, modifier: Modifier = Modifier) {
     val failure = page.failure
 
-    if (page.canLoadMore) LaunchedEffect(page) { spec.more() }
+    if (page.canLoadMore) SideEffect(page) { spec.more() }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             failure != null -> FeedMessage(failure, spec.retry)

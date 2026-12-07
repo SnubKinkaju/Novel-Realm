@@ -1,22 +1,21 @@
 package com.novelrealm.mobile.app.root
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.app.cardprinter.printingCards
 import com.novelrealm.mobile.app.navigation.composer.composerDestinations
@@ -39,11 +38,13 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
-import com.novelrealm.mobile.core.ui.navigation.RetainedLayers
-import com.novelrealm.mobile.core.ui.navigation.RetainedScreens
-import com.novelrealm.mobile.core.ui.navigation.isRoute
-import com.novelrealm.mobile.core.ui.navigation.rememberRetainedScreens
+import com.novelrealm.mobile.core.ui.navigation.RetainedDisplay
+import com.novelrealm.mobile.core.ui.navigation.SceneTransitions
+import com.novelrealm.mobile.core.ui.navigation.asRoute
 import com.novelrealm.mobile.core.ui.navigation.retainedScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.sendto.SendItem
@@ -104,84 +105,95 @@ import com.novelrealm.mobile.feature.socialfeed.post.PostScreen
 
 @Composable
 internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
-    val motion = appearance.motion
     val pendingTarget = navigation.pendingTarget
     val socialLink = navigation.socialLink
-    val onLogout = navigation.onLogout
-    val navController = rememberNavController()
+    val stack = rememberRouteStack(ShellRoute)
     val currentOnOpenTarget by rememberUpdatedState(navigation.onOpenTarget)
     val consumeLink by rememberUpdatedState(navigation.consumeLink)
 
-    LaunchedEffect(socialLink) {
+    SideEffect(socialLink) {
         socialLink?.let(::socialDestination)?.let { route ->
-            navController.navigate(route) { launchSingleTop = true }
+            stack.pushSingleTop(route.asRoute())
             consumeLink()
         }
     }
 
-    LaunchedEffect(pendingTarget) {
+    SideEffect(pendingTarget) {
         if (pendingTarget != null) {
-            val route = routeOf(pendingTarget)
+            val route = routeOf(pendingTarget).asRoute()
 
-            if (pendingTarget.conversationId == null && route != InboxRoute &&
-                navController.currentDestination?.isRoute<ShellRoute>() == true) {
-                navController.navigate(InboxRoute)
+            if (pendingTarget.conversationId == null && route != InboxRoute && stack.top is ShellRoute) {
+                stack.push(InboxRoute)
             }
 
-            if (route == InboxRoute) navController.navigate(InboxRoute) { launchSingleTop = true }
-            else navController.navigate(route)
+            if (route == InboxRoute) stack.pushSingleTop(InboxRoute) else stack.push(route)
             currentOnOpenTarget(pendingTarget)
         }
     }
 
-    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val sending = rememberSending()
     val send: (SendItem) -> Unit = { sending.value = it }
     val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-
-    val current by navController.currentBackStackEntryAsState()
-    val retained = rememberRetainedScreens(navController)
+    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo)
 
     Box(modifier.fillMaxSize()) {
-        AppStatePanel(immersive = current?.destination?.isRoute<ReaderRoute>() == true) {
-            Box(Modifier.fillMaxSize()) {
-                NavHost(
-                    navController = navController, startDestination = ShellRoute, modifier = Modifier.fillMaxSize(),
-                    enterTransition = { motion.enter(direction) }, exitTransition = { motion.exit(direction) },
-                    popEnterTransition = { motion.enter(-direction) }, popExitTransition = { motion.exit(-direction) },
-                ) {
-                    retainedScreen<ShellRoute>(retained) { nav -> ShellEntry(nav, motion, send) }
+        AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
 
-                    preferenceDestinations(navController, onLogout)
-                    settingsDestinations(navController, onLogout, appearance, sendTo)
-                    memberDestinations(navController, send)
-                    contentDestinations(navController, retained, appearance, sendTo)
-                    messageDestinations(navController)
-                }
-
-                RetainedLayers(retained, Modifier.zIndex(-1f))
-            }
-        }
-
-        SendToLayer(sending.value, navController) { sending.value = null }
+        SendToLayer(sending.value, stack) { sending.value = null }
     }
 }
 
-/** The tab shell, whose navigation is kept as long as its entry, so that its graph is never built again. */
+/** What the root's destinations read when they compose; they are built once per back stack. */
+private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
+    val sendTo: (MessageShareResponse) -> Unit)
+
+/** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
+@Composable
+private fun RootDisplay(stack: RouteStack, inputs: RootInputs) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val current = rememberUpdatedState(inputs)
+    val provider = remember(stack) { entryProvider<NavKey> { rootDestinations(stack, current) } }
+    val entries = rememberRouteEntries(stack.places, stack.entries, provider)
+    val transitions = remember(direction) {
+        SceneTransitions(push = { current.value.appearance.motion.slide(direction) },
+            pop = { current.value.appearance.motion.slide(-direction) })
+    }
+
+    RetainedDisplay(entries, onBack = { stack.pop() }, transitions = transitions)
+}
+
+/** A screen comes in from the side of [direction] and pushes the one it covers to the other side. */
+private fun NrMotion.slide(direction: Int) = ContentTransform(enter(direction), exit(direction), sizeTransform = null)
+
+private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, inputs: State<RootInputs>) {
+    val onLogout = { inputs.value.onLogout() }
+    val send: (SendItem) -> Unit = { inputs.value.send(it) }
+    val sendTo: (MessageShareResponse) -> Unit = { inputs.value.sendTo(it) }
+
+    retainedScreen<ShellRoute>(stack) { nav -> ShellEntry(nav, inputs.value.appearance.motion, send) }
+
+    preferenceDestinations(stack, onLogout)
+    settingsDestinations(stack, onLogout, inputs, sendTo)
+    memberDestinations(stack, send)
+    contentDestinations(stack, inputs, sendTo)
+    messageDestinations(stack)
+}
+
+/** The tab shell, whose navigation is kept as long as its entry, so that its back stacks are never built again. */
 @Composable
 private fun ShellEntry(nav: EntryNavigator, motion: NrMotion, send: (SendItem) -> Unit) {
     val navigation = remember(nav) {
         ShellNavigation(onOpen = { nav.openOrSend(it, send) },
-            feedRequest = nav.entry.savedStateHandle.getStateFlow(SHOW_FEED, false),
-            feedShown = { nav.entry.savedStateHandle[SHOW_FEED] = false })
+            feedRequest = nav.handle.getStateFlow(SHOW_FEED, false),
+            feedShown = { nav.handle[SHOW_FEED] = false })
     }
 
     ShellScreen(motion = motion, navigation = navigation)
 }
 
-private fun NavGraphBuilder.settingsDestinations(navController: NavHostController, onLogout: () -> Unit,
-    appearance: NrAppearance, sendTo: (MessageShareResponse) -> Unit) {
-    screen<EditProfileRoute>(navController) { nav ->
+private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, onLogout: () -> Unit,
+    inputs: State<RootInputs>, sendTo: (MessageShareResponse) -> Unit) {
+    screen<EditProfileRoute>(stack) { nav ->
         EditProfileScreen(navigation = EditProfileNavigation(nav.back, CustomizeNavigation(
             onShowcase = { memberId -> nav.navigate(ShowcaseRoute(memberId)) },
             onPinned = { nav.navigate(PinnedQuoteRoute) },
@@ -190,75 +202,75 @@ private fun NavGraphBuilder.settingsDestinations(navController: NavHostControlle
         )))
     }
 
-    screen<PinnedQuoteRoute>(navController) { nav -> PinnedQuoteScreen(PinnedQuoteNavigation(nav.back)) }
+    screen<PinnedQuoteRoute>(stack) { nav -> PinnedQuoteScreen(PinnedQuoteNavigation(nav.back)) }
     // The account no longer exists: the session is closed already, and the root switches to the sign-in on its own.
-    screen<AccountRoute>(navController) { nav ->
+    screen<AccountRoute>(stack) { nav ->
         AccountScreen(navigation = AccountNavigation(onBack = nav.back, onAccountDeleted = nav.back,
             onLogout = onLogout, onEditProfile = { nav.navigate(EditProfileRoute) }))
     }
 
-    screen<AppearanceRoute>(navController) { nav ->
-        AppearanceScreen(AppearanceNavigation(nav.back), appearance = appearance)
+    screen<AppearanceRoute>(stack) { nav ->
+        AppearanceScreen(AppearanceNavigation(nav.back), appearance = inputs.value.appearance)
     }
 
-    screen<ReaderSettingsRoute>(navController) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
-    composerDestinations(navController, appearance) { nav ->
+    screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
+    composerDestinations(stack, { inputs.value.appearance }) { nav ->
         nav.move {
-            getBackStackEntry<ShellRoute>().savedStateHandle[SHOW_FEED] = true
-            popBackStack<ShellRoute>(inclusive = false)
+            handleOf(0)[SHOW_FEED] = true
+            popTo(ShellRoute::class)
         }
     }
 
-    screen<GalleryRoute>(navController) { nav ->
+    screen<GalleryRoute>(stack) { nav ->
         GalleryScreen(GalleryNavigation(nav.back, { source -> nav.navigate(ForgeRoute.from(source)) },
             { postId -> nav.navigate(PostRoute(postId)) }, { novelId ->
                 nav.move {
-                    popBackStack()
-                    navigate(NovelDetailRoute(novelId))
+                    pop()
+                    push(NovelDetailRoute(novelId))
                 }
             }, sendTo))
     }
 
-    inboxDestinations(navController)
+    inboxDestinations(stack)
 }
 
-private fun NavGraphBuilder.memberDestinations(navController: NavHostController, send: (SendItem) -> Unit) {
-    screen<PostRoute>(navController) { nav ->
+private fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, send: (SendItem) -> Unit) {
+    screen<PostRoute>(stack) { nav ->
         val open: (Any) -> Unit = { nav.openOrSend(it, send) }
         val feed = feedNavigation(open) { open(it) }.printingCards()
-        PostScreen(nav.entry.toRoute(), PostNavigation(feed, nav.back))
+        PostScreen(nav.route(), PostNavigation(feed, nav.back))
     }
 
-    screen<PublicProfileRoute>(navController) { nav ->
+    screen<PublicProfileRoute>(stack) { nav ->
         PublicProfileScreen(PublicProfileNavigation(profileNavigation({ nav.openOrSend(it, send) }, nav.back)))
     }
 
-    screen<ReaderSearchRoute>(navController) { nav ->
+    screen<ReaderSearchRoute>(stack) { nav ->
         ReaderSearchScreen(ReaderSearchNavigation(nav.back, { id -> nav.navigate(PublicProfileRoute(id)) },
             { id -> nav.navigate(ConversationRoute(memberId = id)) },
             { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }))
     }
 
-    screen<MemberListsRoute>(navController) { nav ->
-        MemberListsScreen(nav.entry.toRoute(), MemberListsNavigation(nav.back,
+    screen<MemberListsRoute>(stack) { nav ->
+        MemberListsScreen(nav.route(), MemberListsNavigation(nav.back,
             { nav.navigate(PublicProfileRoute(it)) }, { nav.navigate(ConversationRoute(memberId = it)) },
             { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }, { nav.openOrSend(it, send) },
             { nav.navigate(ReaderSearchRoute()) }))
     }
 
-    screen<ShowcaseRoute>(navController) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }
-    screen<SharedShelfRoute>(navController) { nav ->
-        SharedShelfScreen(nav.entry.toRoute(), SharedShelfNavigation(nav.back) { nav.navigate(NovelDetailRoute(it)) })
+    screen<ShowcaseRoute>(stack) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }
+    screen<SharedShelfRoute>(stack) { nav ->
+        SharedShelfScreen(nav.route(), SharedShelfNavigation(nav.back) { nav.navigate(NovelDetailRoute(it)) })
     }
 
-    screen<ReportMemberRoute>(navController) { nav ->
-        ReportMemberScreen(nav.entry.toRoute(), ReportMemberNavigation(nav.back))
+    screen<ReportMemberRoute>(stack) { nav ->
+        ReportMemberScreen(nav.route(), ReportMemberNavigation(nav.back))
     }
 }
 
-private fun NavGraphBuilder.contentDestinations(navController: NavHostController, retained: RetainedScreens,
-    appearance: NrAppearance, sendTo: (MessageShareResponse) -> Unit) {
-    retainedScreen<NovelDetailRoute>(retained) { nav ->
+private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack, inputs: State<RootInputs>,
+    sendTo: (MessageShareResponse) -> Unit) {
+    retainedScreen<NovelDetailRoute>(stack) { nav ->
         NovelDetailScreen(
             navigation = NovelDetailNavigation(
                 onBack = nav.back,
@@ -272,18 +284,21 @@ private fun NavGraphBuilder.contentDestinations(navController: NavHostController
         )
     }
 
-    screen<NovelLookupRoute>(navController) { nav ->
-        val route = nav.entry.toRoute<NovelLookupRoute>()
+    screen<NovelLookupRoute>(stack) { nav ->
+        val route = nav.route<NovelLookupRoute>()
         NovelLookupScreen(route, NovelLookupNavigation(nav.back) { id -> nav.navigate(NovelDetailRoute(id)) })
     }
 
-    screen<ReviewsRoute>(navController) { nav ->
-        val owner = remember(nav) { navController.previousBackStackEntry ?: nav.entry }
-        ReviewDestination(nav.entry.toRoute(), owner, nav.back) { nav.navigate(PostRoute(it)) }
+    screen<ReviewsRoute>(stack) { nav ->
+        // The reviews share the ViewModels of the novel under them, which stays composed.
+        val depth = stack.routes.lastIndexOf(nav.key)
+        val entryOwner = checkNotNull(LocalViewModelStoreOwner.current) { "The reviews have no ViewModels" }
+        val owner = remember(nav) { stack.ownerOf(depth - 1) ?: entryOwner }
+        ReviewDestination(nav.route(), owner, nav.back) { nav.navigate(PostRoute(it)) }
     }
 
-    screen<ReaderRoute>(navController) { nav ->
-        ReaderScreen(appearance = appearance,
+    screen<ReaderRoute>(stack) { nav ->
+        ReaderScreen(appearance = inputs.value.appearance,
             navigation = ReaderNavigation(
                 onBack = nav.back,
                 onCreateCard = { source -> nav.navigate(ForgeRoute.from(source)) },

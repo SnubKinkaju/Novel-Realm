@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.messages.thread
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
@@ -15,6 +14,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class ConversationSignalsTest {
     @Test

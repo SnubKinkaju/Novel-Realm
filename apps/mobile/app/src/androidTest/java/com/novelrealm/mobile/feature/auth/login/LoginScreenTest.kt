@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,7 +26,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -83,7 +84,10 @@ class LoginScreenTest {
 
         val address = composeRule.onNodeWithText(EMAIL_LABEL)
         address.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
-        address.performClick().performSemanticsAction(SemanticsActions.OnAutofillText) { it(AnnotatedString(EMAIL)) }
+        address.performClick().performSemanticsAction(SemanticsActions.OnFillData) {
+            it(requireNotNull(FillableData.createFromText(EMAIL)))
+        }
+
         address.performImeAction()
 
         val password = composeRule.onNodeWithText("Mot de passe")

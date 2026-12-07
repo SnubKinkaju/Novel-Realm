@@ -8,7 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,7 +34,7 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
     attachmentsHeight: Dp, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val reply = uiState.replyTo
-    LaunchedEffect(reply?.id, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
+    SideEffect(reply?.id, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
 
     Column(modifier.padding(horizontal = NrSpace.md)) {
         Column(Modifier.heightIn(max = attachmentsHeight).verticalScroll(rememberScrollState())) {

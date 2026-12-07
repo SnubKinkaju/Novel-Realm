@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,6 +43,12 @@ fun BaseSliderItem(setting: SliderSetting, value: Int, onChange: (Int) -> Unit, 
     val haptics = rememberNrHaptics()
     val range = setting.values
     val intervals = if (range.isEmpty()) 0 else (range.last - range.first) / range.step
+    val steps = (setting.steps ?: (intervals - 1)).coerceAtLeast(0)
+    val track = 0f..intervals.coerceAtLeast(1).toFloat()
+    // The value stays the caller's: the slider reports a drag through onValueChange and shows what comes back.
+    val state = remember(steps, track) { SliderState(steps = steps, trackRange = track) }
+    state.value = ((value - range.first) / range.step).coerceIn(0, intervals).toFloat()
+
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
@@ -56,7 +64,7 @@ fun BaseSliderItem(setting: SliderSetting, value: Int, onChange: (Int) -> Unit, 
                 style = MaterialTheme.typography.bodyMedium)
         }
 
-        Slider(value = ((value - range.first) / range.step).coerceIn(0, intervals).toFloat(),
+        Slider(state,
             onValueChange = { position ->
                 val next = range.first + position.roundToInt() * range.step
 
@@ -64,7 +72,6 @@ fun BaseSliderItem(setting: SliderSetting, value: Int, onChange: (Int) -> Unit, 
                     onChange(next)
                     haptics.tick()
                 }
-            }, enabled = intervals > 0, valueRange = 0f..intervals.coerceAtLeast(1).toFloat(),
-            steps = (setting.steps ?: (intervals - 1)).coerceAtLeast(0))
+            }, enabled = intervals > 0)
     }
 }

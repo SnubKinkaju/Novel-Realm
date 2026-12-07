@@ -4,7 +4,6 @@ import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.model.DirectMessageRequest
 import com.novelrealm.client.model.MessageKind
 import java.util.UUID
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

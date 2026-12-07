@@ -162,7 +162,8 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
             Modifier.offset { IntOffset(0, header.offset.roundToInt()) })
         ArrivalsPill(Arrivals(state.pending.size, state.pending.map { it.author }) { merge(page) },
             Modifier.align(Alignment.TopCenter).then(pill))
-        PublishButton(navigation.compose, Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset(y = -rise))
+        PublishButton(navigation.compose,
+            Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset { IntOffset(0, -rise.roundToPx()) })
         Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { notice = it.height }) {
             NrSnackbarHost(NrNoticeQueue(state.shownNotices) { id, result ->
                 model.onAction(FeedAction.Noticed(id, result))
@@ -196,7 +197,7 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
         val model = tabs.models[index]
         val post = tabs.states[index].visible.firstOrNull { it.id == id }
 
-        LaunchedEffect(post == null) { if (post == null) menu = null }
+        SideEffect(post == null) { if (post == null) menu = null }
 
         if (post != null) PostMenuSheet(post, PostMenuEvents(
             delete = { model.onAction(FeedAction.Delete(post)) }, hide = { model.onAction(FeedAction.Hide(post)) },

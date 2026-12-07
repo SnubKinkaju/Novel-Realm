@@ -44,7 +44,7 @@ class CacheFallbackInterceptorTest {
         server.close()
 
         client.get(server.url).use { offline ->
-            assertEquals(CHAPTER, offline.body?.string())
+            assertEquals(CHAPTER, offline.body.string())
             assertNotNull(offline.cacheResponse)
         }
     }
@@ -77,13 +77,13 @@ class CacheFallbackInterceptorTest {
         val server = OneAnswerServer(KEPT, gzipped = true)
         val client = client(cacheFolder)
 
-        assertEquals(CHAPTER, client.get(server.url).use { it.body?.string() })
+        assertEquals(CHAPTER, client.get(server.url).use { it.body.string() })
         server.close()
 
         val stored = cacheFolder.listFiles { file -> file.name.endsWith(".1") }.orEmpty().single().readBytes()
 
         assertTrue(stored[0] == GZIP_MAGIC_FIRST && stored[1] == GZIP_MAGIC_SECOND)
-        assertEquals(CHAPTER, client.get(server.url).use { it.body?.string() })
+        assertEquals(CHAPTER, client.get(server.url).use { it.body.string() })
     }
 
     private fun OkHttpClient.get(url: String): Response = newCall(Request.Builder().url(url).build()).execute()

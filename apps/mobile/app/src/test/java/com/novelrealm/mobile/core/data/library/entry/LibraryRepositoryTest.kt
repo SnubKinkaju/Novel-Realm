@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.library.entry
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.LibraryEntryApi
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.ReadingStatus
@@ -13,6 +12,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val NOVEL_ID = 5L
 private const val JSON_MEDIA_TYPE = "application/json"

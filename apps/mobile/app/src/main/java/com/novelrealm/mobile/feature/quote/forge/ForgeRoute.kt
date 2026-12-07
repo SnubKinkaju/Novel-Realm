@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.quote.forge
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.cardprint.composition.CardCatalogue
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFonts
 import com.novelrealm.mobile.core.data.cardprint.printing.CardPrinter
@@ -17,7 +18,6 @@ import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -35,7 +35,7 @@ data class ForgeRoute(
     val anchor: String? = null,
     val fromComposer: Boolean = false,
     val design: String? = null,
-) {
+) : NavKey {
     companion object {
         fun from(source: CardSource): ForgeRoute = ForgeRoute(
             Json.encodeToString(source.passage), source.quoteId, source.postId, source.chapterId,

@@ -10,8 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -117,11 +117,11 @@ private fun rememberOwnSeed(banner: OwnBanner?, onSample: (String, Int?) -> Unit
     val sampled = rememberImageSeed(resolveImageUrl(url).takeIf { known == null })
     val report by rememberUpdatedState(onSample)
 
-    LaunchedEffect(url, sampled) {
+    SideEffect(url, sampled) {
         if (url != null && sampled != null) report(url, sampled)
     }
 
-    LaunchedEffect(url, known) {
+    SideEffect(url, known) {
         val resolved = resolveImageUrl(url)
 
         if (resolved != null && known != null) knowImageSeed(resolved, known)

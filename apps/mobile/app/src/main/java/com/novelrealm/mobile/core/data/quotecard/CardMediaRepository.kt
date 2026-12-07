@@ -15,11 +15,14 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import coil.size.Precision
-import coil.size.Scale
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.bitmapConfig
+import coil3.size.Precision
+import coil3.size.Scale
+import coil3.toBitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -58,7 +61,7 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
             .bitmapConfig(Bitmap.Config.ARGB_8888).build()
         val result = context.imageLoader.execute(request) as? SuccessResult
 
-        return result?.drawable?.toBitmap()
+        return result?.image?.toBitmap()
     }
 
     /** An image as a JPEG of at most [IMAGE_SIDE] pixels, for the server, which encodes it again. */

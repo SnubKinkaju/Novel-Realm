@@ -51,7 +51,7 @@ class OkHttpChapterLiveApi(
             call.execute().use { response ->
                 checkAccepted(response)
                 send(LiveSignal.Opened)
-                response.body?.source()?.readServerSentEvents { event -> send(LiveSignal.Received(event)) }
+                response.body.source().readServerSentEvents { event -> send(LiveSignal.Received(event)) }
             }
         } catch (error: IOException) {
             if (!call.isCanceled()) throw error

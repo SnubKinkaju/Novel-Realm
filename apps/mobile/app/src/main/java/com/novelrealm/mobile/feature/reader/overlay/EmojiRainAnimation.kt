@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,7 +60,7 @@ fun EmojiRainAnimation(emoji: String, onDone: () -> Unit, modifier: Modifier = M
     val currentOnDone by rememberUpdatedState(onDone)
 
     if (motion != NrMotion.Full) {
-        LaunchedEffect(emoji) { currentOnDone() }
+        SideEffect(emoji) { currentOnDone() }
 
         return
     }

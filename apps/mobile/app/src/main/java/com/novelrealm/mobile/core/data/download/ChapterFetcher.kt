@@ -41,11 +41,9 @@ class ChapterFetcher(
 
     private fun request(url: HttpUrl, onProgress: (Int) -> Unit): ApiResult<ChapterDetailResponse> =
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            val body = response.body
+            if (!response.isSuccessful) return ApiResult.Error(response.code, FAILED_DOWNLOAD)
 
-            if (!response.isSuccessful || body == null) return ApiResult.Error(response.code, FAILED_DOWNLOAD)
-
-            val text = read(body.source(), body.contentLength(), onProgress)
+            val text = read(response.body.source(), response.body.contentLength(), onProgress)
 
             ApiResult.Success(json.decodeFromString(ChapterDetailResponse.serializer(), text))
         }

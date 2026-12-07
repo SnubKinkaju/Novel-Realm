@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -83,7 +83,8 @@ private fun Swatch(swatch: SwatchChoice, chosen: Boolean, enabled: Boolean, sele
     }
 
     Box(Modifier.size(NrSize.touch).then(ring).padding(NrSpace.xs).clip(NrShape.circle).background(swatch.fill)
-        .selectable(chosen, enabled, Role.RadioButton, select).semantics { contentDescription = swatch.label },
+        .selectable(chosen, enabled, Role.RadioButton, onClick = select)
+        .semantics { contentDescription = swatch.label },
         contentAlignment = Alignment.Center) {
         url?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
 

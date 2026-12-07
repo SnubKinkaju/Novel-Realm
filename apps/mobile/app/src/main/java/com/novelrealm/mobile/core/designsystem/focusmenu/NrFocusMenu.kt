@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -166,7 +167,7 @@ private fun FocusOverlay(frame: FocusFrame, progress: Animatable<Float, *>, cont
 private fun ClearWindowDim() {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
-    LaunchedEffect(window) {
+    SideEffect(window) {
         window?.setDimAmount(0f)
         window?.setWindowAnimations(0)
     }

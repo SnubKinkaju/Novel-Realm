@@ -19,7 +19,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,7 +51,7 @@ import com.novelrealm.mobile.feature.quote.gallery.chrome.StatusBarShown
 import com.novelrealm.mobile.feature.quote.gallery.chrome.rememberGallerySave
 import com.novelrealm.mobile.feature.quote.gallery.page.GalleryPage
 import com.novelrealm.mobile.feature.quote.gallery.page.PageEvents
-import com.novelrealm.mobile.feature.quote.gallery.page.rememberArrival
+import com.novelrealm.mobile.feature.quote.gallery.page.arrival
 import com.novelrealm.mobile.feature.quote.gallery.page.rememberDismiss
 
 /**
@@ -116,7 +116,7 @@ internal fun GalleryContent(state: GalleryUiState, onAction: (GalleryAction) -> 
             }
 
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().onSizeChanged { width = it.width }
-                .then(drop.modifier).then(rememberArrival(motion)), beyondViewportPageCount = 1,
+                .then(drop.modifier).arrival(motion), beyondViewportPageCount = 1,
                 userScrollEnabled = !zoomed) { page ->
                 GalleryPage(state, page, PageEvents({ chrome = !chrome }) { zoomed = it },
                     Modifier.padding(PaddingValues(horizontal = NrSpace.lg, vertical = NrSpace.md)))
@@ -140,8 +140,8 @@ internal fun GalleryContent(state: GalleryUiState, onAction: (GalleryAction) -> 
 private fun PrintRequests(page: Int, width: Int, onAction: (GalleryAction) -> Unit) {
     val act by rememberUpdatedState(onAction)
 
-    LaunchedEffect(width) { if (width > 0) act(GalleryAction.Refresh(width)) }
-    LaunchedEffect(page, width) { if (width > 0) act(GalleryAction.Show(page, width)) }
+    SideEffect(width) { if (width > 0) act(GalleryAction.Refresh(width)) }
+    SideEffect(page, width) { if (width > 0) act(GalleryAction.Show(page, width)) }
 }
 
 /** A card on the tint of its print, an image on black, the one fading into the other as a swipe changes kind. */

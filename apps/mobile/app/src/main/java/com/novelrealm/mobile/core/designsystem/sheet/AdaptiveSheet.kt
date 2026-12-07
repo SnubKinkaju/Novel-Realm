@@ -14,7 +14,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -97,7 +97,7 @@ internal fun NrAppearance.AdaptiveSheetSurface(onDismissRequest: () -> Unit, anc
                 shape = MaterialTheme.shapes.extraLarge, color = background, content = sheetContent)
         }
     } else {
-        val state = rememberModalBottomSheetState(skipPartiallyExpanded = !anchors.partial,
+        val state = rememberBottomSheetState(SheetValue.Hidden, anchors.stops,
             confirmValueChange = { dismissible || it != SheetValue.Hidden })
         LaunchedEffect(state, anchors.expanded) {
             if (anchors.partial && anchors.expanded) {
@@ -138,4 +138,10 @@ internal fun DialogSystemBars(dark: Boolean, navigationColor: Int?) {
     }
 }
 
-internal data class SheetAnchors(val dismissible: Boolean, val partial: Boolean = false, val expanded: Boolean = true)
+internal data class SheetAnchors(val dismissible: Boolean, val partial: Boolean = false, val expanded: Boolean = true) {
+    /** Where the sheet settles: a partial sheet stops at half the height on the way up and down, others open full. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    val stops: Set<SheetValue>
+        get() = if (partial) setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+            else setOf(SheetValue.Hidden, SheetValue.Expanded)
+}

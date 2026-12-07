@@ -6,10 +6,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.graphics.drawable.toBitmap
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.novelrealm.mobile.core.designsystem.tonal.seedOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,7 @@ private suspend fun sample(context: Context, url: String,
         ?: return Result.failure(IllegalStateException("The picture did not load"))
 
     return withContext(dispatcher) {
-        val bitmap = result.drawable.toBitmap()
+        val bitmap = result.image.toBitmap()
         val pixels = IntArray(bitmap.width * bitmap.height)
 
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)

@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -27,8 +27,8 @@ internal fun SendToScreen(item: SendItem?, navigation: SendToNavigation, modifie
     val close by rememberUpdatedState(navigation.onClose)
     val receipt = state.receipt
 
-    LaunchedEffect(item) { item?.let { viewModel.onAction(SendToAction.Open(it)) } }
-    LaunchedEffect(receipt) { if (receipt != null) close() }
+    SideEffect(item) { item?.let { viewModel.onAction(SendToAction.Open(it)) } }
+    SideEffect(receipt) { if (receipt != null) close() }
 
     if (item != null && state.item == item && receipt == null) {
         SendToSheet(state, viewModel::onAction, navigation.onClose)

@@ -16,7 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,7 +98,7 @@ internal fun NrAppearance.ThreadReplies(
     val focused = root.replies.indexOfLast { it.highlighted || it.sending || it.id == geometry.editor?.commentId }
     val reducedMotion = rememberReducedMotion(owner = appearance)
 
-    LaunchedEffect(focused, root.highlighted) {
+    SideEffect(focused, root.highlighted) {
         if (focused >= 0) shown = maxOf(shown, focused + 1)
         else if (root.highlighted && shown == 0) shown = paging.next()
     }

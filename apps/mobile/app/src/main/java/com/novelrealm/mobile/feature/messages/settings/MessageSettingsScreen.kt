@@ -2,7 +2,7 @@
 package com.novelrealm.mobile.feature.messages.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +39,7 @@ internal fun messagePrivacyScreen(privateProfile: Boolean?,
     viewModel: MessageSettingsViewModel = viewModel(factory = MessageSettingsViewModel.Factory)): Preference.Group {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var known by remember { mutableStateOf(privateProfile) }
-    LaunchedEffect(privateProfile) {
+    SideEffect(privateProfile) {
         if (known != null && privateProfile != known) viewModel.onAction(MessageSettingsAction.Retry)
 
         if (privateProfile != null) known = privateProfile

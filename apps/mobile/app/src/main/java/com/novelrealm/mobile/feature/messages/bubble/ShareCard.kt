@@ -18,7 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.designsystem.shape.NrShape

@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.messages.draft
 
 import androidx.lifecycle.SavedStateHandle
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.model.ConversationStatus
@@ -40,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private val wireJson = Json { serializersModule = SerializersModule { contextual(UUID::class, MessageUuidSerializer) } }
 

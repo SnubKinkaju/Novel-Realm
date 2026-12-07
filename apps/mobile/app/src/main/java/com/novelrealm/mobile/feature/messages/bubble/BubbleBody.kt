@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,7 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.MessageKind
@@ -125,7 +126,7 @@ private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: Bub
     val gif = msg.attachedGif() ?: return
     val url = gif.url
     val known = gifAspectRatio(gif.width, gif.height).takeIf { gif.width > 0 && gif.height > 0 }
-    var ratio by remember(url) { mutableStateOf(GifRatioCache.ratioOf(url) ?: known ?: NrLayout.coverRatio) }
+    var ratio by remember(url) { mutableFloatStateOf(GifRatioCache.ratioOf(url) ?: known ?: NrLayout.coverRatio) }
     val shape = nrBubbleShape(item.position, item.mine)
     val heart = events.gifFavorites?.heartOf(gif)
 

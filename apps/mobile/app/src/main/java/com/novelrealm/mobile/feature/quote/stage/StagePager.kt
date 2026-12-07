@@ -11,6 +11,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -74,11 +75,11 @@ private fun PagerSync(pager: PagerState, context: StageContext) {
         }
     }
 
-    LaunchedEffect(pager.settledPage) {
+    SideEffect(pager.settledPage) {
         val current = latest.value.state
-        val look = current.pagerLooks.getOrNull(pager.settledPage) ?: return@LaunchedEffect
+        val look = current.pagerLooks.getOrNull(pager.settledPage) ?: return@SideEffect
 
-        if (pager.settledPage == current.pagerIndex) return@LaunchedEffect
+        if (pager.settledPage == current.pagerIndex) return@SideEffect
 
         haptics.segmentTick()
         latest.value.onAction(ForgeAction.Edit(CardEdit.Look(look)))

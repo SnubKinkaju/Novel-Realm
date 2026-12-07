@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.catalog
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.GenreApi
 import com.novelrealm.client.api.NovelApi
 import com.novelrealm.client.model.ChapterDetailResponse
@@ -21,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.io.IOException
 
 private const val BASE_URL = "http://localhost/"

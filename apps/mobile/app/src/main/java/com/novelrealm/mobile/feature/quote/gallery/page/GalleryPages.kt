@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,7 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntSize
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
@@ -60,7 +61,7 @@ internal fun GalleryPage(state: GalleryUiState, page: Int, events: PageEvents, m
     val zoom = rememberZoomState()
     val onZoom by rememberUpdatedState(events.onZoom)
 
-    LaunchedEffect(shown) { if (!shown) zoom.reset() }
+    SideEffect(shown) { if (!shown) zoom.reset() }
     LaunchedEffect(zoom, shown) {
         if (shown) snapshotFlow { zoom.zoomed }.collect { onZoom(it) }
     }

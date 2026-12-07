@@ -17,7 +17,7 @@ fun SwitchPreferenceWidget(title: String, checked: Boolean, onCheckedChange: (Bo
 fun SwitchPreferenceWidget(preference: TogglePreference, onCheckedChange: (Boolean) -> Unit, modifier: Modifier =
     Modifier) {
     val (title, checked, options) = preference
-    val input = modifier.toggleable(checked, options.enabled, Role.Switch, onCheckedChange)
+    val input = modifier.toggleable(checked, options.enabled, Role.Switch, onValueChange = onCheckedChange)
     TextPreferenceWidget(title, input, options.copy(widget = {
         Switch(checked, onCheckedChange = null, enabled = options.enabled)
     }))

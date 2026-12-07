@@ -16,7 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +67,7 @@ fun NrAppearance.NrMenu(menu: NrMenuSpec, onDismissRequest: () -> Unit, modifier
     anchor: @Composable () -> Unit) {
     val focus = remember { FocusRequester() }
     var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(menu.expanded) {
+    SideEffect(menu.expanded) {
         if (!menu.expanded && opened) focus.requestFocus()
         opened = menu.expanded
     }
@@ -108,7 +108,7 @@ private fun NrAppearance.MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     val first = menu.actions.indexOfFirst { it.enabled }
-    LaunchedEffect(first) { if (first >= 0) focus.requestFocus() }
+    SideEffect(first) { if (first >= 0) focus.requestFocus() }
 
     Column(modifier.semantics { paneTitle = menu.title }.onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) false else when (event.key) {

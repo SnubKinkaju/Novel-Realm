@@ -1,6 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.app.shell
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,25 +20,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.createGraph
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import com.novelrealm.mobile.app.recents.RecentsNavigation
 import com.novelrealm.mobile.app.recents.RecentsRoute
 import com.novelrealm.mobile.app.recents.RecentsScreen
@@ -46,8 +40,15 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
-import com.novelrealm.mobile.core.ui.navigation.isRoute
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.backstack.TabStacks
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberTabStacks
+import com.novelrealm.mobile.core.ui.navigation.SceneTransition
+import com.novelrealm.mobile.core.ui.navigation.SceneTransitions
+import com.novelrealm.mobile.core.ui.navigation.StartedNavDisplay
 import com.novelrealm.mobile.core.ui.navigation.screen
+import com.novelrealm.mobile.core.ui.navigation.topRoute
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.selection.TabSelection
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
@@ -68,9 +69,10 @@ import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.updates.overview.UpdatesNavigation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
+
+/** The first screens of the tabs, in the order of the bar; the library's stays at the bottom of the back stack. */
+private val TabRoots: List<NavKey> = TopLevelDestination.entries.map { it.route }
 
 @Composable
 fun ShellScreen(
@@ -79,18 +81,16 @@ fun ShellScreen(
     modifier: Modifier = Modifier,
     viewModel: ShellViewModel = viewModel(factory = ShellViewModel.Factory),
 ) {
-    val navController = rememberNavController()
+    val stacks = rememberTabStacks(TabRoots)
     var selecting by rememberSaveable { mutableStateOf(false) }
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination
+    val top = stacks.shown.top
     val shell by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ReleaseOnDispose(navController)
-    ShellChecks(navController, viewModel::onAction)
+    ShellChecks(stacks.shown, viewModel::onAction)
 
     val rail = isTabletLayout()
-    val showNavigation = currentDestination.showsTabBar(selecting) && !keyboardOpen()
-    val selected = currentDestination.selectedTab()
+    val showNavigation = top.showsTabBar(selecting) && !keyboardOpen()
+    val selected = selectedTab(top)
     val unread = rememberUpdatedState(shell.unreadCount)
     val bell = rememberUpdatedState(remember(shell.unreadCount, navigation) {
         inboxBell(shell.unreadCount, navigation.onOpen)
@@ -102,25 +102,26 @@ fun ShellScreen(
     val account = AvatarIdentity(shell.accountId, shell.pseudo, shell.avatarUrl)
     val bar: @Composable () -> Unit = {
         ShellNavigationBar(selected, account, ShellBarStyle(rail = rail, messages = shell.messageUnread > 0)) { tab ->
-            navController.selectTab(selected, tab) { requests.getValue(tab).tryEmit(Unit) }
+            stacks.selectTab(selected, tab) { requests.getValue(tab).tryEmit(Unit) }
         }
     }
 
-    val tabs = remember(navController) {
+    val tabs = remember(stacks) {
         val selection = TopLevelDestination.entries.associateWith { tab ->
-            TabSelection({ selecting = it }) { navController.currentDestination.selectedTab() == tab }
+            TabSelection({ selecting = it }) { selectedTab(stacks.shown.top) == tab }
         }
 
         ShellTabs({ unread.value }, requests::getValue, selection::getValue, { bell.value }, { messages.value })
     }
 
     val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bar else null)
-    FeedRequestEffect(navigation, navController)
+    val owner = checkNotNull(LocalViewModelStoreOwner.current) { "The shell has no ViewModels" }
+    FeedRequestEffect(navigation, stacks)
 
     NrScreen(frame, modifier = modifier) { innerPadding ->
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
             if (showNavigation && rail) bar()
-            ShellNavHost(navController, ShellGraphInputs(navigation, tabs, motion))
+            ShellDisplay(stacks, ShellGraphInputs(navigation, tabs, motion, owner))
         }
     }
 }
@@ -131,15 +132,14 @@ fun ShellScreen(
  * of messages is followed while the shell is resumed.
  */
 @Composable
-private fun ShellChecks(controller: NavHostController, onAction: (ShellAction) -> Unit) {
+private fun ShellChecks(stack: RouteStack, onAction: (ShellAction) -> Unit) {
     val current by rememberUpdatedState(onAction)
 
-    LaunchedEffect(controller) {
-        controller.currentBackStackEntryFlow.map { it.destination.route }.distinctUntilChanged().drop(1)
-            .collect { current(ShellAction.RefreshBell) }
+    LaunchedEffect(stack) {
+        snapshotFlow { stack.top::class }.drop(1).collect { current(ShellAction.RefreshBell) }
     }
 
-    LifecycleResumeEffect(controller) {
+    LifecycleResumeEffect(stack) {
         current(ShellAction.RefreshBell)
         current(ShellAction.Watch)
         onPauseOrDispose { current(ShellAction.Unwatch) }
@@ -147,88 +147,84 @@ private fun ShellChecks(controller: NavHostController, onAction: (ShellAction) -
 }
 
 /**
- * Navigation 2.8 leaves the controller of a NavHost observing the lifecycle of the entry that hosted it once the
- * NavHost leaves. The shell's entry lives as long as the activity, so each return from a full-screen screen would keep
- * the previous controller and its back stack: a destroyed owner takes that observer away.
+ * The entries are built once per back stack: rebuilding them, at each new [ShellTabs] or [ShellNavigation], would
+ * compose every tab again. Its destinations read the current [inputs] when they compose. Back, predictive back
+ * included, leaves a tab for the library, and a library task for its list.
  */
 @Composable
-private fun ReleaseOnDispose(controller: NavHostController) = DisposableEffect(controller) {
-    onDispose { controller.setLifecycleOwner(DestroyedOwner()) }
-}
-
-private class DestroyedOwner : LifecycleOwner {
-    override val lifecycle = LifecycleRegistry(this).apply {
-        currentState = Lifecycle.State.CREATED
-        currentState = Lifecycle.State.DESTROYED
-    }
-}
-
-/**
- * The graph is built once per controller: rebuilding it, at each new [ShellTabs] or [ShellNavigation], looked every
- * route's serializer up again, 4 to 10 ms a time. Its destinations read the current [inputs] when they compose.
- */
-@Composable
-private fun RowScope.ShellNavHost(controller: NavHostController, inputs: ShellGraphInputs) {
+private fun RowScope.ShellDisplay(stacks: TabStacks, inputs: ShellGraphInputs) {
     val axis = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val current = rememberUpdatedState(inputs)
-    val graph = remember(controller) {
-        controller.createGraph(startDestination = TopLevelDestination.Library.route) {
-            libraryTasks(controller)
-            tabDestinations(current, controller)
+    val stack = stacks.shown
+    val provider = remember(stacks) {
+        entryProvider<NavKey> {
+            libraryTasks(stack, current)
+            tabDestinations(current, stacks)
         }
     }
 
-    NavHost(
-        navController = controller,
-        graph = graph,
-        modifier = Modifier.weight(1f),
-        enterTransition = { current.value.motion.shellEnter(initialState.destination, targetState.destination, axis) },
-        exitTransition = { current.value.motion.shellExit(initialState.destination, targetState.destination, axis) },
-    )
+    val entries = rememberRouteEntries(stacks.kept, stack.entries, provider)
+    val shownKeys = stack.places.map { it.contentKey }
+    val shown = remember(entries, shownKeys) { entries.filter { it.contentKey in shownKeys } }
+    val move: SceneTransition = {
+        val motion = current.value.motion
+        val from = initialState.topRoute
+        val to = targetState.topRoute
+
+        ContentTransform(motion.shellEnter(from, to, axis), motion.shellExit(from, to, axis), sizeTransform = null)
+    }
+
+    StartedNavDisplay(shown, { stack.pop() }, SceneTransitions(move, move), Modifier.weight(1f))
 }
 
-/** What the shell's destinations read when they compose: its navigation, what it hands its tabs, and the motion. */
-private data class ShellGraphInputs(val navigation: ShellNavigation, val tabs: ShellTabs, val motion: NrMotion)
+/**
+ * What the shell's destinations read when they compose: its navigation, what it hands its tabs, the motion, and the
+ * shell's ViewModels, which the library shares with its tasks.
+ */
+private data class ShellGraphInputs(val navigation: ShellNavigation, val tabs: ShellTabs, val motion: NrMotion,
+    val owner: ViewModelStoreOwner)
 
-/** Use the library entry's scope so opening another task preserves the selection and server versions. */
-private fun NavGraphBuilder.libraryTasks(controller: NavHostController) {
-    screen<LibraryTaskRoute>(controller) { nav ->
-        val library = remember(nav.entry) { controller.getBackStackEntry(LibraryRoute) }
+/** The library and its tasks share the shell's ViewModels, so opening another task preserves the selection. */
+private fun EntryProviderScope<NavKey>.libraryTasks(stack: RouteStack, inputs: State<ShellGraphInputs>) {
+    screen<LibraryTaskRoute>(stack) { nav ->
         val navigation = LibraryTaskNavigation(
             onBack = nav.back,
             onOpen = { task -> nav.navigate(LibraryTaskRoute(task)) },
         )
 
-        CompositionLocalProvider(LocalViewModelStoreOwner provides library) {
-            LibraryTaskScreen(nav.entry.toRoute(), navigation)
+        CompositionLocalProvider(LocalViewModelStoreOwner provides inputs.value.owner) {
+            LibraryTaskScreen(nav.route(), navigation)
         }
     }
 }
 
-private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, controller: NavHostController) {
+private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphInputs>, stacks: TabStacks) {
+    val stack = stacks.shown
     val open: (Any) -> Unit = { route -> inputs.value.navigation.onOpen(route) }
     val onOpenNovel: (Long) -> Unit = { novelId -> open(NovelDetailRoute(novelId)) }
     val openReader = { novel: Long, chapter: Long -> open(ReaderRoute(novel, chapter)) }
-    val openExplore = { controller.navigateToTab(TopLevelDestination.Explore) }
+    val openExplore = { stacks.navigateToTab(TopLevelDestination.Explore) }
 
-    screen<LibraryRoute>(controller) { nav ->
-        val (_, tabs, motion) = inputs.value
+    screen<LibraryRoute>(stack) { nav ->
+        val (_, tabs, motion, owner) = inputs.value
 
-        motion.LibraryScreen(
-            navigation = LibraryNavigation(
-                onOpenNovel = onOpenNovel,
-                onOpenChapter = openReader,
-                onOpenExplore = openExplore,
-                onTask = { route -> nav.navigate(route) { launchSingleTop = true } },
-                selection = tabs.selection(TopLevelDestination.Library),
-                scrollToTop = tabs.topRequest(TopLevelDestination.Library),
-                bell = tabs.bell,
-            ),
-            unreadNotifications = tabs.unread(),
-        )
+        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+            motion.LibraryScreen(
+                navigation = LibraryNavigation(
+                    onOpenNovel = onOpenNovel,
+                    onOpenChapter = openReader,
+                    onOpenExplore = openExplore,
+                    onTask = { route -> nav.move { pushSingleTop(route) } },
+                    selection = tabs.selection(TopLevelDestination.Library),
+                    scrollToTop = tabs.topRequest(TopLevelDestination.Library),
+                    bell = tabs.bell,
+                ),
+                unreadNotifications = tabs.unread(),
+            )
+        }
     }
 
-    composable<RecentsRoute> {
+    entry<RecentsRoute> {
         val tabs = inputs.value.tabs
 
         RecentsScreen(RecentsNavigation(
@@ -239,7 +235,7 @@ private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, con
         ))
     }
 
-    screen<ExploreRoute>(controller) { nav ->
+    screen<ExploreRoute>(stack) { nav ->
         val tabs = inputs.value.tabs
 
         ExploreScreen(navigation = ExploreNavigation(
@@ -250,11 +246,11 @@ private fun NavGraphBuilder.tabDestinations(inputs: State<ShellGraphInputs>, con
         ))
     }
 
-    // The tabs' holder lives as long as the shell, so the Fil's graph may keep the one it is built with.
+    // The tabs' holder lives as long as the shell, so the Fil's entry may keep the one it is built with.
     val feed = inputs.value.tabs
     feedDestinations(open, feed.topRequest(TopLevelDestination.Feed), feed.bell, feed.messages)
 
-    composable<ProfileRoute> {
+    entry<ProfileRoute> {
         val tabs = inputs.value.tabs
 
         ProfileScreen(navigation = profileNavigation(open).copy(scrollToTop = tabs.topRequest(
@@ -272,12 +268,12 @@ private data class ShellTabs(val unread: () -> Long, val topRequest: (TopLevelDe
 
 /** Shows the Fil when a screen over the shell asks for it, as a post published from La Forge does. */
 @Composable
-private fun FeedRequestEffect(navigation: ShellNavigation, controller: NavHostController) {
+private fun FeedRequestEffect(navigation: ShellNavigation, stacks: TabStacks) {
     val requested by navigation.feedRequest.collectAsStateWithLifecycle()
 
-    LaunchedEffect(requested) {
+    SideEffect(requested) {
         if (requested) {
-            controller.navigateToTab(TopLevelDestination.Feed)
+            stacks.navigateToTab(TopLevelDestination.Feed)
             navigation.feedShown()
         }
     }
@@ -288,8 +284,7 @@ private fun FeedRequestEffect(navigation: ShellNavigation, controller: NavHostCo
 @Composable
 private fun keyboardOpen(): Boolean = WindowInsets.isImeVisible
 
-private fun NavDestination?.showsTabBar(selecting: Boolean): Boolean = when {
-    this == null -> true
-    isRoute<LibraryRoute>() || isRoute<RecentsRoute>() -> !selecting
-    else -> !isRoute<LibraryTaskRoute>()
+private fun NavKey.showsTabBar(selecting: Boolean): Boolean = when (this) {
+    is LibraryRoute, is RecentsRoute -> !selecting
+    else -> this !is LibraryTaskRoute
 }

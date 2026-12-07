@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -132,7 +133,7 @@ private fun freshCount(list: LazyListState, state: ConversationUiState): Int {
     var reached by rememberSaveable(chat.id) { mutableLongStateOf(latest) }
     val atEnd by remember(list) { derivedStateOf { list.firstVisibleItemIndex <= 1 } }
 
-    LaunchedEffect(atEnd, latest) { if (atEnd) reached = latest }
+    SideEffect(atEnd, latest) { if (atEnd) reached = latest }
 
     return state.messages.count { it.id > reached && it.senderId == chat.member.id }
 }

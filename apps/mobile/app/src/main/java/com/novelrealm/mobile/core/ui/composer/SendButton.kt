@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +33,7 @@ internal fun ConfirmSent(sending: Boolean, publishedId: Long?) {
     val haptics = rememberNrHaptics()
     var pending by remember { mutableStateOf(sending) }
 
-    LaunchedEffect(sending, publishedId) {
+    SideEffect(sending, publishedId) {
         if (pending && !sending && publishedId != null) haptics.confirm()
         pending = sending
     }

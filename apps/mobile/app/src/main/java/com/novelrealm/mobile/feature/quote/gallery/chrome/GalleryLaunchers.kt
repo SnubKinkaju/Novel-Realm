@@ -9,7 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -59,8 +59,8 @@ internal fun GalleryEffects(state: GalleryUiState, onAction: (GalleryAction) -> 
     val latest = rememberUpdatedState(onAction)
     val haptics = rememberNrHaptics()
 
-    LaunchedEffect(state.send) {
-        val intent = state.send ?: return@LaunchedEffect
+    SideEffect(state.send) {
+        val intent = state.send ?: return@SideEffect
 
         try {
             context.startActivity(intent)
@@ -71,7 +71,7 @@ internal fun GalleryEffects(state: GalleryUiState, onAction: (GalleryAction) -> 
         latest.value(GalleryAction.Consumed)
     }
 
-    LaunchedEffect(state.notice) {
+    SideEffect(state.notice) {
         when (state.notice) {
             GalleryNotice.SAVED -> haptics.confirm()
             GalleryNotice.SAVE_FAILED, GalleryNotice.SHARE_FAILED -> haptics.reject()

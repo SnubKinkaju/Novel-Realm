@@ -16,7 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,7 +56,7 @@ internal fun SettingsSearchScreen(navigation: SettingsSearchNavigation, modifier
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberLazyListState()
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
-    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
+    SideEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = {
         SearchBar(query, { value -> query = value }, navigation.onBack, focus::clearFocus)
@@ -93,7 +93,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onBack: () -> Un
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+    SideEffect(focusRequester) { focusRequester.requestFocus() }
 
     val style = MaterialTheme.typography.bodyLarge
     BasicTextField(query, onQuery, Modifier.fillMaxWidth().focusRequester(focusRequester),

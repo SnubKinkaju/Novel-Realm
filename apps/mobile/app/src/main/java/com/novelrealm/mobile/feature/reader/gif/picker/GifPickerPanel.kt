@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.reader.gif.picker
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +46,6 @@ private fun GifPickerContentPanel(onPick: (GifResponse) -> Unit, modifier: Modif
         }
     }
 
-    LaunchedEffect(viewModel) { viewModel.onAction(GifPickerAction.Open) }
+    SideEffect(Unit) { viewModel.onAction(GifPickerAction.Open) }
     GifPickerSheet(state, onAction, modifier)
 }

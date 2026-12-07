@@ -9,7 +9,7 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -169,7 +169,7 @@ private fun NoticeHaptics(state: ForgeUiState) {
     val haptics = rememberNrHaptics()
     val latest = state.notices.lastOrNull()?.id
 
-    LaunchedEffect(latest) {
+    SideEffect(latest) {
         when {
             latest == null -> Unit
             latest.startsWith(CONFIRMED) -> haptics.confirm()

@@ -4,7 +4,7 @@ package com.novelrealm.mobile.feature.account.security
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,7 +86,7 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
                 { onAction(AccountAction.ChangePassword) }, Modifier.padding(pad))
         }
 
-        LaunchedEffect(uiState.passwordChanged) { if (uiState.passwordChanged) password = false }
+        SideEffect(uiState.passwordChanged) { if (uiState.passwordChanged) password = false }
     } else {
         val links = AccountLinks(onPassword = {
             onAction(AccountAction.DismissSuccess)

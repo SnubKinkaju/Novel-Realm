@@ -5,24 +5,21 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
-import com.novelrealm.mobile.core.ui.navigation.isRoute
+import com.novelrealm.mobile.core.ui.navigation.asRoute
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** Material's navigation bar, which the snackbar of the sheet clears over the tabs. */
@@ -53,13 +50,10 @@ internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit) = 
  * for it changed; over the tabs, the snackbar rises above their bar.
  */
 @Composable
-internal fun BoxScope.SendToLayer(item: SendItem?, navController: NavHostController, onClose: () -> Unit) {
-    val entry by navController.currentBackStackEntryAsState()
-    val tabs = entry?.destination?.isRoute<ShellRoute>() == true
+internal fun BoxScope.SendToLayer(item: SendItem?, stack: RouteStack, onClose: () -> Unit) {
+    val tabs = stack.top is ShellRoute
     val place = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
         .padding(bottom = if (tabs) TabBarHeight else NrSpace.none)
 
-    SendToScreen(item, SendToNavigation(onClose) { route ->
-        entry?.let { EntryNavigator(navController, it).navigate(route) }
-    }, place)
+    SendToScreen(item, SendToNavigation(onClose) { route -> stack.push(route.asRoute()) }, place)
 }

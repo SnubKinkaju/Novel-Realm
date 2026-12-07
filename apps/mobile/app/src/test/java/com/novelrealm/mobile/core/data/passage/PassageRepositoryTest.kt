@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.passage
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.model.CreatePassageCommentRequest
@@ -16,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val BASE_URL = "http://localhost/"
 private const val CHAPTER_ID = 7L

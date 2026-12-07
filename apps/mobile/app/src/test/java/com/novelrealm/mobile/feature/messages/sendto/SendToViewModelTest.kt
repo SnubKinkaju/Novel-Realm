@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.MemberFollowApi
@@ -27,6 +26,7 @@ import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.util.UUID
 import java.util.concurrent.AbstractExecutorService
@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import okhttp3.Dispatcher
@@ -54,6 +53,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private val wireJson = Json {
     ignoreUnknownKeys = true
@@ -179,7 +179,7 @@ class SendToViewModelTest {
             .client(OkHttpClient.Builder().dispatcher(Dispatcher(inline)).addInterceptor(server).build())
             .addConverterFactory(wireJson.asConverterFactory("application/json".toMediaType()))
             .build()
-        val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+        val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
         val directory = MessageDirectoryRepository(retrofit.create(MessagingCandidateApi::class.java),
             retrofit.create(MemberFollowApi::class.java), retrofit.create(MemberSafetyApi::class.java),
             retrofit.create(ProfileApi::class.java), session, MemberRepository(

@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -172,7 +173,10 @@ internal fun NrAppearance.ReaderBottomBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 appearance.ChapterArrow(next = false, enabled =
                     content.hasPrevious) { onAction(ReaderAction.OpenPrevious) }
-                Slider(percentFraction(percent()), { onAction(ReaderAction.Seek(it)) },
+                // The position stays the reader's: a drag seeks, and the slider shows where the reader lands.
+                val seek = remember { SliderState() }
+                seek.value = percentFraction(percent())
+                Slider(seek, { onAction(ReaderAction.Seek(it)) },
                     Modifier.weight(1f).semantics { contentDescription = "Progression du chapitre" })
                 appearance.ChapterArrow(next = true, enabled = content.hasNext) { onAction(ReaderAction.OpenNext) }
             }

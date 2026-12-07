@@ -9,7 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +61,7 @@ fun NrEditableRow(value: NrEditableValue, events: NrEditEvents, modifier: Modifi
     }
 
     BackHandler { if (!value.busy) events.onCancel() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(Unit) { focus.requestFocus() }
 
     Column(modifier.padding(NrSpace.lg)) {
         NrTextField(NrFieldModel(draft, value.label, error = value.error, readOnly = value.busy,

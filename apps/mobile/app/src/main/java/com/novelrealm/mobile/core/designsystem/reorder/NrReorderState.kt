@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -169,7 +169,7 @@ fun <T : Any> rememberNrReorderState(source: List<T>, list: LazyListState, keyOf
         NrReorderState(host, keyOf, edge).also { it.sync(source) }
     }
 
-    LaunchedEffect(state, source) { state.sync(source) }
+    SideEffect(state, source) { state.sync(source) }
 
     return state
 }

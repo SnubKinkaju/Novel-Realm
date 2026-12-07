@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
@@ -38,10 +40,12 @@ internal fun ReaderTrack(
     val colors = MaterialTheme.colorScheme
     val accent = if (spec.enabled) colors.primary else colors.outline
     val fraction = ((spec.value - spec.range.start) / (spec.range.endInclusive - spec.range.start)).coerceIn(0f, 1f)
+    // The value stays the caller's: the slider reports a drag through onValueChange and shows what comes back.
+    val state = remember(spec.steps, spec.range) { SliderState(steps = spec.steps, trackRange = spec.range) }
+    state.value = spec.value
 
     Slider(
-        value = spec.value, onValueChange = onChange, valueRange = spec.range,
-        steps = spec.steps, enabled = spec.enabled,
+        state = state, onValueChange = onChange, enabled = spec.enabled,
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = spec.label
             stateDescription = spec.valueLabel

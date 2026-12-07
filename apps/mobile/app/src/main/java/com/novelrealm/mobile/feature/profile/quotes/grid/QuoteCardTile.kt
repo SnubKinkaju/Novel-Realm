@@ -23,7 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -94,7 +94,7 @@ internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, 
             ?: Modifier.nrPress(NrPressActions("Ouvrir la citation", events.onClick, "", null)))) {
         val width = constraints.maxWidth.coerceAtMost(TILE_MAX_WIDTH)
 
-        LaunchedEffect(tile.key, width) { events.onPrint(width) }
+        SideEffect(tile.key, width) { events.onPrint(width) }
         DisposableEffect(tile.key) { onDispose { forget() } }
 
         when (val veil = look.veil) {

@@ -12,7 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -58,7 +58,7 @@ internal fun ChapterComposerSheet(uiState: ChapterCommentsUiState, onAction: (Ch
 private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit,
     accessoriesHeight: Dp) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(uiState.target, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
+    SideEffect(uiState.target, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
         Column(Modifier.heightIn(max = accessoriesHeight).verticalScroll(rememberScrollState())) {

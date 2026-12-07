@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -92,7 +93,7 @@ internal fun ReaderSearchBody(state: ReaderSearchUiState, events: ReaderSearchEv
     val focus = LocalFocusManager.current
     val more = if (state.idle) state.suggestions else state.results
 
-    LaunchedEffect(list.isScrollInProgress) {
+    SideEffect(list.isScrollInProgress) {
         if (list.isScrollInProgress) {
             keyboard?.hide()
             focus.clearFocus()
@@ -132,7 +133,9 @@ private fun LazyListScope.idleItems(state: ReaderSearchUiState, events: ReaderSe
         }
         page.rows.isEmpty() -> item(key = "suggestions/empty") { NoSuggestion() }
         else -> {
-            items(page.rows, key = { "suggestion/${it.member.id}" }) { SuggestionRow(it, state, events, rowMotion()) }
+            items(page.rows, key = { "suggestion/${it.member.id}" }) {
+                SuggestionRow(it, state, events, Modifier.rowMotion(this))
+            }
 
             nextPageItem(page, "suggestions/next") { events.send(ReaderSearchAction.More) }
         }
@@ -154,7 +157,7 @@ private fun LazyListScope.resultItems(state: ReaderSearchUiState, events: Reader
                 Modifier.fillParentMaxSize())
         }
         else -> {
-            items(page.rows, key = { "result/${it.id}" }) { ResultRow(it, state, events, rowMotion()) }
+            items(page.rows, key = { "result/${it.id}" }) { ResultRow(it, state, events, Modifier.rowMotion(this)) }
 
             nextPageItem(page, "results/next") { events.send(ReaderSearchAction.More) }
         }

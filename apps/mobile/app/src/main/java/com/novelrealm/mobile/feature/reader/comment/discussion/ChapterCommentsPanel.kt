@@ -9,6 +9,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,7 @@ internal fun ChapterCommentsPanel(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val revealedId = discussion.revealedId
 
-    LaunchedEffect(revealedId) {
+    SideEffect(revealedId) {
         if (revealedId != NO_COMMENT) viewModel.onAction(ChapterCommentsAction.Reveal(revealedId))
     }
 
@@ -172,7 +173,7 @@ private fun NrAppearance.ChapterThreads(shown: List<ThreadComment>, highlightedI
     shown.forEach { root ->
         key(root.id) {
             this@ChapterThreads.CommentThread(rememberHighlighted(root, highlightedId), actions,
-                rememberThreadReveal(root, highlightedId), style)
+                Modifier.threadReveal(root, highlightedId), style)
         }
     }
 }
@@ -183,7 +184,7 @@ private fun NrAppearance.ChapterThreads(shown: List<ThreadComment>, highlightedI
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun rememberThreadReveal(root: ThreadComment, revealedId: Long?): Modifier {
+private fun Modifier.threadReveal(root: ThreadComment, revealedId: Long?): Modifier {
     val requester = remember { BringIntoViewRequester() }
     val size = remember { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { NrSize.expandedBar.toPx() }
@@ -200,7 +201,7 @@ private fun rememberThreadReveal(root: ThreadComment, revealedId: Long?): Modifi
         requester.bringIntoView(Rect(0f, start - margin, size.value.width.toFloat(), end + margin))
     }
 
-    return Modifier.bringIntoViewRequester(requester).onSizeChanged { size.value = it }
+    return bringIntoViewRequester(requester).onSizeChanged { size.value = it }
 }
 
 private fun ChapterCommentsUiState.pendingPost(): PendingComment? {

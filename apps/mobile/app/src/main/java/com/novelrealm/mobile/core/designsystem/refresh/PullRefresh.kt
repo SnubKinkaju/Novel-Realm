@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.pullToRefreshIndicator
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -63,9 +62,8 @@ fun PullRefresh(
 @Composable
 private fun StillIndicator(state: PullToRefreshState, refreshing: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val disc = modifier.pullToRefreshIndicator(state, refreshing, containerColor = colors.surfaceVariant)
 
-    Box(disc, contentAlignment = Alignment.Center) {
+    PullToRefreshDefaults.IndicatorBox(state, refreshing, modifier, containerColor = colors.surfaceVariant) {
         CircularProgressIndicator(
             progress = { STATIC_ARC * if (refreshing) 1f else state.distanceFraction.coerceIn(0f, 1f) },
             modifier = Modifier.size(NrSize.iconMeta),

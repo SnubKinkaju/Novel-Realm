@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,7 +40,7 @@ import com.novelrealm.mobile.feature.explore.results.pageFooter
 internal fun NovelLookupScreen(route: NovelLookupRoute, navigation: NovelLookupNavigation,
     model: ExploreViewModel = viewModel(factory = ExploreViewModel.Factory)) {
     val page by model.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(route) {
+    SideEffect(route) {
         val genreId = route.genreId
 
         if (genreId != null) {

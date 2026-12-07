@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ internal fun RewriteStage(context: StageContext, modifier: Modifier = Modifier) 
     val ime = rememberUpdatedState(WindowInsets.isImeVisible)
     val close = { latest.value.onAction(ForgeAction.Rewrite(false)) }
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(Unit) {
         snapshotFlow { ime.value }.first { it }
         snapshotFlow { ime.value }.first { !it }

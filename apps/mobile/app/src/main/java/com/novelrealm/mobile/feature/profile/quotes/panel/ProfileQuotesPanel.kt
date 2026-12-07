@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -108,11 +108,11 @@ private fun QuoteEffects(args: ProfileTabArgs, state: ProfileQuotesUiState, curr
     val act by rememberUpdatedState(onAction)
     val changed by rememberUpdatedState(args.navigation.onChanged)
 
-    LaunchedEffect(args.member.pinnedPostId) { act(ProfileQuotesAction.PinnedChanged(args.member.pinnedPostId)) }
-    LaunchedEffect(state.edits) { if (state.edits > 0) changed() }
-    LaunchedEffect(current) { if (!current) act(ProfileQuotesAction.ClearSelection) }
-    LaunchedEffect(state.send) {
-        val intent = state.send ?: return@LaunchedEffect
+    SideEffect(args.member.pinnedPostId) { act(ProfileQuotesAction.PinnedChanged(args.member.pinnedPostId)) }
+    SideEffect(state.edits) { if (state.edits > 0) changed() }
+    SideEffect(current) { if (!current) act(ProfileQuotesAction.ClearSelection) }
+    SideEffect(state.send) {
+        val intent = state.send ?: return@SideEffect
 
         try {
             context.startActivity(intent)

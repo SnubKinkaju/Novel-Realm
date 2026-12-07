@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -43,8 +43,8 @@ internal fun rememberForgeLaunchers(launch: ForgeLaunch?, chapter: Int, onAction
         else document.launch(CardMediaRepository.filename(chapter))
     }
 
-    LaunchedEffect(launch) {
-        val intent = launch?.intent ?: return@LaunchedEffect
+    SideEffect(launch) {
+        val intent = launch?.intent ?: return@SideEffect
 
         try {
             context.startActivity(intent)

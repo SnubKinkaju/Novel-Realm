@@ -18,7 +18,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,7 +60,7 @@ internal fun NovelPage(data: NovelPageData, onAction: (NovelDetailAction) -> Uni
     // Every row takes this callback: one that captured the page would be new at each emission and recompose them all.
     val act = remember(state, onAction) { { action: NovelDetailAction -> state.dispatch(action, latest, onAction) } }
     BackHandler(enabled = back != NovelDetailAction.Back) { onAction(back) }
-    LaunchedEffect(page.awaitingChapters, page.filter.isActive, page.searchOpen, page.filtersOpen) {
+    SideEffect(page.awaitingChapters, page.filter.isActive, page.searchOpen, page.filtersOpen) {
         state.restoreList(data)
     }
 

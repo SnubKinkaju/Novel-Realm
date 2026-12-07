@@ -5,7 +5,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,7 +49,7 @@ private fun LoadMoreEffect(onLoadMore: () -> Unit, key: Any? = null, nearEnd: ()
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     val currentNearEnd by rememberUpdatedState(nearEnd)
     val reachedEnd by remember { derivedStateOf { currentNearEnd() } }
-    LaunchedEffect(reachedEnd, key) { if (reachedEnd) currentOnLoadMore() }
+    SideEffect(reachedEnd, key) { if (reachedEnd) currentOnLoadMore() }
 }
 
 private fun isNearEnd(lastVisible: Int?, total: Int): Boolean =

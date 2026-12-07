@@ -29,11 +29,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.compose.AsyncImagePainter
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.gif.GifDecoder
+import coil3.gif.AnimatedImageDecoder
+import coil3.request.ImageRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
@@ -124,7 +124,7 @@ private fun rememberAnimationRequest(source: GifSource): ImageRequest {
     val context = LocalContext.current.applicationContext
 
     return remember(context, source.gifUrl, source.stillUrl) {
-        val decoder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ImageDecoderDecoder.Factory()
+        val decoder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) AnimatedImageDecoder.Factory()
             else GifDecoder.Factory()
 
         ImageRequest.Builder(context).data(source.gifUrl).decoderFactory(decoder)

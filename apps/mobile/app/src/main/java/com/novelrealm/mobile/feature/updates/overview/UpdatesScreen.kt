@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -58,7 +59,7 @@ fun UpdatesScreen(
 
     ReloadEffect { viewModel.onAction(UpdatesAction.Resume) }
     TabSelectionEffect(navigation.selection, { selecting }) { viewModel.onAction(UpdatesAction.ClearSelection) }
-    LaunchedEffect(bar, navigation.onBar) { navigation.onBar(bar) }
+    SideEffect(bar, navigation.onBar) { navigation.onBar(bar) }
     LaunchedEffect(list, navigation.scrollToTop) { navigation.scrollToTop.collect { list.scrollToItem(0) } }
     BackHandler(selecting) { viewModel.onAction(UpdatesAction.ClearSelection) }
 

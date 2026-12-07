@@ -23,7 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,7 +90,7 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    SideEffect(Unit) {
         if (!focused) focus.requestFocus()
         focused = true
     }

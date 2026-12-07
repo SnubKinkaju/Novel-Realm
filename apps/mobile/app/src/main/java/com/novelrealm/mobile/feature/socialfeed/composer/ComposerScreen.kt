@@ -18,7 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -151,7 +151,7 @@ private fun ComposerField(text: String, ready: Boolean, onChange: (String) -> Un
     val colors = materialAppearance().colors
     val style = MaterialTheme.typography.postFocus.copy(color = colors.ink)
 
-    LaunchedEffect(ready) {
+    SideEffect(ready) {
         if (ready) {
             focus.requestFocus()
             keyboard?.show()

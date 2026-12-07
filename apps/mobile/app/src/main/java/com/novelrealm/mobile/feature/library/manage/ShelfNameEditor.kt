@@ -6,7 +6,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,10 +55,10 @@ internal fun ShelfNameEditor(id: Long?, state: LibraryUiState, onAction: (Librar
         draft.text.trim() != original
     val submitLabel = if (id == null) "Ajouter" else "Renommer"
     val close by rememberUpdatedState(onClose)
-    LaunchedEffect(saved?.id, sent) { saved?.let { close(it.id) } }
+    SideEffect(saved?.id, sent) { saved?.let { close(it.id) } }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(Unit) { focus.requestFocus() }
     AlertDialog(onDismissRequest = { onClose(null) }, title = { Text(request.title) }, text = {
         OutlinedTextField(draft, { draft = it; sent = null }, Modifier.focusRequester(focus), label = { Text("Nom") },
             isError = problem != null, supportingText = { Text(problem ?: state.shelfError ?: "Obligatoire") },

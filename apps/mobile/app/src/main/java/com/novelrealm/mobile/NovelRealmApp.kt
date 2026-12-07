@@ -6,8 +6,12 @@ import android.app.Application
 import android.provider.Settings
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
-import coil.ImageLoader
-import coil.ImageLoaderFactory
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowRgb565
+import coil3.request.crossfade
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.novelrealm.mobile.app.offline.OfflineComponents
@@ -19,19 +23,25 @@ import com.novelrealm.mobile.app.notify.delivery.PushSources
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
 import com.novelrealm.mobile.app.notify.direct.MessageVisibility
 import com.novelrealm.mobile.app.startup.DeferredStart
+import com.novelrealm.mobile.app.startup.enableStrictMode
 import com.novelrealm.mobile.app.startup.warmTextStack
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
 import kotlinx.coroutines.launch
+import java.io.File
 
 private const val CROSSFADE_MILLIS = 300
 
 // The single page the library kept before it kept a file per tab.
 private const val RETIRED_LIBRARY_SNAPSHOT = "library-snapshot"
 
+// The disk cache of Coil 2, whose entries Coil 3 cannot read: Coil 3 keeps its own, of the same size, in
+// coil3_disk_cache.
+private const val RETIRED_IMAGE_CACHE = "image_cache"
+
 class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, OfflineComponentsOwner,
-    Configuration.Provider, ImageLoaderFactory {
+    Configuration.Provider, SingletonImageLoader.Factory {
     override lateinit var appContainer: AppContainer
         private set
 
@@ -75,6 +85,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         }
 
     override fun onCreate() {
+        enableStrictMode()
         super.onCreate()
         initializeFirebase()
         appContainer = AppContainer(this)
@@ -84,6 +95,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         // As Mihon's PreferencesPreload: the library's last pages are read while the activity starts, not after it.
         appContainer.librarySnapshotStore.preload(appContainer.appScope)
         appContainer.appScope.launch { deleteSharedPreferences(RETIRED_LIBRARY_SNAPSHOT) }
+        appContainer.appScope.launch { File(cacheDir, RETIRED_IMAGE_CACHE).deleteRecursively() }
 
         deferredStart = DeferredStart(appContainer.appScope) {
             pushComponents.start()
@@ -101,20 +113,22 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
     fun onAppVisible() = deferredStart.afterStart { pushComponents.onAppVisible() }
 
     // As Mihon's App.newImageLoader: Coil would otherwise start a thread per image, and an OkHttp client of its own
-    // with a second pool of connections to the API. The cache headers are ignored, as Coil 3 does: an image keeps its
+    // with a second pool of connections to the API. The cache headers are ignored, Coil 3's default: an image keeps its
     // URL only while it is unchanged (uploads are named after a UUID), so a disk hit draws at once, without asking
-    // first.
-    override fun newImageLoader(): ImageLoader {
+    // first. The memory and disk caches keep Coil's default sizes, a fifth of the app's memory class and 2% of the free
+    // disk between 10 and 250 MB, the same in Coil 2 and Coil 3.
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
-        return ImageLoader.Builder(this)
-            .okHttpClient { appContainer.network.downloadClient }
-            .respectCacheHeaders(false)
-            .components { add(DuplicateImageInterceptor()) }
+        return ImageLoader.Builder(context)
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { appContainer.network.downloadClient }))
+                add(DuplicateImageInterceptor())
+            }
             .crossfade((CROSSFADE_MILLIS * animatorScale).toInt())
             .allowRgb565(getSystemService(ActivityManager::class.java).isLowRamDevice)
-            .fetcherDispatcher(appContainer.network.imageFetches)
-            .decoderDispatcher(appContainer.network.imageDecodes)
+            .fetcherCoroutineContext(appContainer.network.imageFetches)
+            .decoderCoroutineContext(appContainer.network.imageDecodes)
             .build()
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -66,7 +67,7 @@ internal fun SharePickerPanel(kind: MessageKind, events: SharePickerEvents,
         } else events.onPick(state.kind, row.card)
     }
 
-    LaunchedEffect(kind) {
+    SideEffect(kind) {
         if (state.kind != kind || state.rows.isEmpty()) viewModel.onAction(SharePickerAction.Kind(kind))
     }
 

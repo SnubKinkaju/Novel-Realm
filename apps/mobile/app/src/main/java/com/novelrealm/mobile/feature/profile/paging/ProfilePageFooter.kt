@@ -3,7 +3,7 @@ package com.novelrealm.mobile.feature.profile.paging
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -28,6 +28,6 @@ internal fun ProfilePageFooter(page: ProfilePage<*>, load: (Boolean) -> Unit) {
         page.loading && page.items.isNotEmpty() -> NrLoadingFooter()
         page.error != null -> NrPageError(page.error.memberMessage(), { load(page.cursor == null) })
         page.loading -> NrSkeleton(NrSkeletonPattern.Row, Modifier.fillMaxWidth().padding(NrSpace.lg))
-        page.cursor != null -> LaunchedEffect(page.cursor) { request(false) }
+        page.cursor != null -> SideEffect(page.cursor) { request(false) }
     }
 }

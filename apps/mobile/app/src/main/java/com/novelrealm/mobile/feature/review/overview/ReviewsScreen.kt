@@ -12,7 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -113,7 +113,7 @@ private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -
         close()
     }
 
-    LaunchedEffect(page.saved) { if (page.saved) finish() }
+    SideEffect(page.saved) { if (page.saved) finish() }
 
     return back
 }

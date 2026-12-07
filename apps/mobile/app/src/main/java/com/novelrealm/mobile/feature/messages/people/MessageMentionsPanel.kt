@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.feature.messages.people
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,7 +17,7 @@ internal fun MessageMentionsPanel(lookup: MentionLookup, onPick: (DirectMemberRe
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val peer = lookup.peer
 
-    LaunchedEffect(lookup.query, peer.id) { viewModel.onAction(MessageMentionsAction.Query(lookup.query, peer)) }
+    SideEffect(lookup.query, peer.id) { viewModel.onAction(MessageMentionsAction.Query(lookup.query, peer)) }
     MentionSuggestions(state, { onPick(DirectMemberResponse(it.avatarUrl, it.id, it.pseudo)) },
         { viewModel.onAction(MessageMentionsAction.Query(null, peer)) }, modifier)
 }

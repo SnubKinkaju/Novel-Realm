@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.detekt)
     alias(libs.plugins.openapi.generator)
+    alias(libs.plugins.roborazzi)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // The base URL of the API, set without editing this file. Precedence: -Pnovelrealm.baseUrl, then local.properties
@@ -84,7 +86,7 @@ fun signingValue(key: String, variable: String): String? = localProperties.getPr
 android {
     namespace = "com.novelrealm.mobile"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }
@@ -147,6 +149,19 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+
+        // The builds of the :baselineprofile module, which its plugin completes from the release (profileable, not
+        // debuggable): benchmarkRelease is the one it measures, named "Novel Realm Bench" by src/benchmarkRelease/res,
+        // and nonMinifiedRelease the one it profiles on an emulator. Both install as their own app beside the real
+        // one, so a run on a phone never replaces its Novel Realm nor signs it out. They are signed with the debug key.
+        listOf("benchmarkRelease", "nonMinifiedRelease").forEach { name ->
+            create(name) {
+                initWith(getByName("release"))
+                applicationIdSuffix = ".benchmark"
+                signingConfig = signingConfigs.getByName("debug")
+                matchingFallbacks += "release"
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -161,6 +176,21 @@ android {
     testFixtures {
         enable = true
     }
+    // The screenshot tests render with the resources of the app, under Robolectric's native graphics.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Draws shadows and clipped shapes as a device does, rather than the software approximation.
+            all { it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware" }
+        }
+    }
+}
+
+// The screenshots of the kit and of the main screens, committed so that a change of the toolchain or of the design
+// system shows as a reviewed image diff: `./gradlew :app:recordRoborazziDebug` writes them, and
+// `./gradlew :app:verifyRoborazziDebug` fails on any pixel that moved. A plain testDebugUnitTest renders them only.
+roborazzi {
+    outputDir = layout.projectDirectory.dir("src/test/screenshots")
 }
 
 // The limits of the project's Kotlin code, on top of detekt's defaults: config/detekt/detekt.yml.
@@ -232,18 +262,36 @@ tasks.withType<Detekt>().configureEach {
 
 // Left out of what detekt reports on, the client must still resolve in its type-resolved analysis: without it, every
 // call into the client is unresolved, and the rules that need types report false findings on the code that uses it, a
-// redundant `suspend` among them. The tasks read it from the compiled classes of the app. The plugin sets their
-// libraries once the project is evaluated, so this adds to them afterwards; the plain detekt task has none.
+// redundant `suspend` among them. The tasks read it from the compiled classes of the app, as a friend module, since the
+// compiler builds the client and the app as one module: a property of the client smart casts as it does there.
+// BuildConfig is Java, compiled apart by javac. The plugin sets their libraries once the project is evaluated, so this
+// adds to them afterwards; the plain detekt task has none.
 afterEvaluate {
-    val compileDebugKotlin = tasks.named<KotlinJvmCompile>("compileDebugKotlin")
+    val kotlinClasses = tasks.named<KotlinJvmCompile>("compileDebugKotlin").flatMap { it.destinationDirectory }
+    val javaClasses = tasks.named<JavaCompile>("compileDebugJavaWithJavac").flatMap { it.destinationDirectory }
     tasks.withType<Detekt>().matching { it.name != "detekt" }.configureEach {
-        libraries.from(compileDebugKotlin.flatMap { it.destinationDirectory })
+        libraries.from(kotlinClasses, javaClasses)
+        friendPaths.from(kotlinClasses)
     }
+}
+
+// Every configuration resolves to the versions that app/gradle.lockfile records, so that a transitive move, a library
+// pulling a newer Compose say, shows as a reviewed diff of that file: after a change of the catalog or of the
+// dependencies below, `./gradlew :app:dependencies :baselineprofile:dependencies --write-locks` writes it again.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+// AGP gives the test fixtures to the device tests too, and Robolectric with them: Compose's test rule then takes the
+// device for a Robolectric run and fails every test on a Looper cast. The screenshot tooling stays on the JVM.
+configurations.named("androidTestImplementation") {
+    exclude(group = "org.robolectric")
+    exclude(group = "io.github.takahirom.roborazzi")
 }
 
 dependencies {
     detektPlugins(libs.compose.rules.detekt)
-    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -261,19 +309,25 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.androidx.security.crypto)
-
     // Push notifications: Firebase Cloud Messaging without the google-services plugin, and WorkManager for the catch-up
     // of missed notifications and the polling of a phone without Google Play services.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.work.runtime.ktx)
 
-    implementation(libs.androidx.navigation.compose)
+    // Installs the baseline profile of the APK on the phones whose store or installer does not, and lets the
+    // :baselineprofile module install and measure it (BaselineProfileMode.Require).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
+
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.compose.material.icons.extended)
 
     implementation(libs.coil.compose)
-    // Without this decoder Coil shows a GIF frozen on its first frame; GifImage.kt builds the ImageLoader that uses it.
+    implementation(libs.coil.network.okhttp)
+    // Without this decoder Coil shows a GIF frozen on its first frame; GifImage.kt builds the requests that use it.
     implementation(libs.coil.gif)
 
     testImplementation(libs.junit)
@@ -287,7 +341,16 @@ dependencies {
     testFixturesImplementation(libs.retrofit)
     testFixturesImplementation(libs.okhttp)
     testFixturesImplementation(libs.kotlinx.serialization.json)
+    // The screenshot rule and application of src/testFixtures render under Robolectric and draw images with Coil.
+    testFixturesImplementation(libs.androidx.compose.ui.test.junit4)
+    testFixturesImplementation(libs.robolectric)
+    testFixturesImplementation(libs.roborazzi)
+    testFixturesImplementation(libs.coil.compose)
+    testFixturesImplementation(libs.androidx.core)
     testImplementation(libs.turbine)
+    // The screenshot tests: their runner and device come from Robolectric, the capture from ScreenshotRule.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     // The architecture gate tests (ArchitectureGateTest, ScreenAnatomyGateTest) read the sources with Konsist.
     testImplementation(libs.konsist)
     androidTestImplementation(libs.androidx.junit)
@@ -296,4 +359,5 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.leakcanary.android)
 }

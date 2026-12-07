@@ -17,7 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +47,7 @@ fun AppUpdatePanel(
     val context = LocalContext.current
     val pendingInstall = uiState.pendingInstall
 
-    LaunchedEffect(pendingInstall) {
+    SideEffect(pendingInstall) {
         if (pendingInstall != null) {
             openInstaller(context, File(pendingInstall))
             viewModel.onAction(AppUpdateAction.InstallerOpened)

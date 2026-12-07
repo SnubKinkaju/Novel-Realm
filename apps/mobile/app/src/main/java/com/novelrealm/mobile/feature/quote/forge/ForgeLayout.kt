@@ -44,7 +44,7 @@ import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -269,7 +269,7 @@ private fun SaveButton(save: SaveStatus, onAction: (ForgeAction) -> Unit) {
     var previous by remember { mutableStateOf(save) }
     val saved = save == SaveStatus.SAVED
 
-    LaunchedEffect(save) {
+    SideEffect(save) {
         if (saved && previous == SaveStatus.SAVING) haptics.confirm()
 
         previous = save

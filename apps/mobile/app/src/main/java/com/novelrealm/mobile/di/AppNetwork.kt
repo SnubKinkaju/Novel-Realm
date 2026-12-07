@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.di
 
 import android.util.Log
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.messages.MessageFolderConverter
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
@@ -23,6 +22,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val JSON_MEDIA_TYPE = "application/json"
 

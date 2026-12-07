@@ -9,12 +9,15 @@ import android.net.Uri
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import coil.size.Precision
-import coil.size.Scale
+import androidx.core.graphics.createBitmap
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.bitmapConfig
+import coil3.size.Precision
+import coil3.size.Scale
+import coil3.toBitmap
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -66,13 +69,13 @@ internal suspend fun loadCropSource(context: Context, model: Any): CropSource {
         .precision(Precision.INEXACT).allowHardware(false).bitmapConfig(Bitmap.Config.ARGB_8888).build()
     val result = context.imageLoader.execute(request) as? SuccessResult
 
-    return result?.drawable?.toBitmap()?.let(CropSource::Ready) ?: CropSource.Unreadable
+    return result?.image?.toBitmap()?.let(CropSource::Ready) ?: CropSource.Unreadable
 }
 
 /** Draws [region] of the picture at the size of [target] and writes it as a JPEG in the cache; null when that fails. */
 internal suspend fun Bitmap.cropped(context: Context, region: Rect, target: CropTarget,
     dispatcher: CoroutineDispatcher = Dispatchers.IO): CroppedImage? = withContext(dispatcher) {
-    val output = Bitmap.createBitmap(target.outputWidth, target.outputHeight, Bitmap.Config.ARGB_8888)
+    val output = createBitmap(target.outputWidth, target.outputHeight)
     val source = android.graphics.Rect(region.left.roundToInt(), region.top.roundToInt(), region.right.roundToInt(),
         region.bottom.roundToInt())
     val canvas = Canvas(output)

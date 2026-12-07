@@ -17,7 +17,7 @@ fun CheckboxPreferenceWidget(title: String, checked: Boolean, onCheckedChange: (
 fun CheckboxPreferenceWidget(preference: TogglePreference, onCheckedChange: (Boolean) -> Unit, modifier: Modifier =
     Modifier) {
     val (title, checked, options) = preference
-    val input = modifier.toggleable(checked, options.enabled, Role.Checkbox, onCheckedChange)
+    val input = modifier.toggleable(checked, options.enabled, Role.Checkbox, onValueChange = onCheckedChange)
     TextPreferenceWidget(title, input, options.copy(widget = {
         Checkbox(checked, onCheckedChange = null, enabled = options.enabled)
     }))

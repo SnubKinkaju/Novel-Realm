@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,7 +106,7 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
     val notices = state.removals.notices() + state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
     val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it.id, it.message, it.row != null) }
 
-    LaunchedEffect(args.query) { send(MemberListAction.Filter(args.query)) }
+    SideEffect(args.query) { send(MemberListAction.Filter(args.query)) }
 
     if (page.owner && page.tab == MemberListTab.Followers) {
         ReloadEffect { send(MemberListAction.RefreshSummary) }
@@ -165,7 +166,8 @@ private fun LazyListScope.listItems(state: MemberListUiState, args: MemberListAr
     }
 
     itemsIndexed(state.rows, key = { _, member -> member.id }) { index, member ->
-        ListRow(member, ListRowLook(look, member.id in state.busy, index < args.fresh), events, rowMotion())
+        ListRow(member, ListRowLook(look, member.id in state.busy, index < args.fresh), events,
+            Modifier.rowMotion(this))
     }
 
     nextPageItem(state.page, "next") { events.send(MemberListAction.More) }

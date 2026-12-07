@@ -27,7 +27,7 @@ readonly AVD=${AVD:-NovelRealm}
 readonly APP_ID=com.novelrealm.mobile
 
 # In step with compileSdk in apps/mobile/app/build.gradle.kts.
-readonly SDK_PACKAGES=('platform-tools' 'platforms;android-36.1' 'build-tools;36.0.0')
+readonly SDK_PACKAGES=('platform-tools' 'platforms;android-37.1' 'build-tools;36.0.0')
 
 booted() {
   local state

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.novelrealm.mobile.core.data.session.SessionStore
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private const val RECENT_LIMIT = 8

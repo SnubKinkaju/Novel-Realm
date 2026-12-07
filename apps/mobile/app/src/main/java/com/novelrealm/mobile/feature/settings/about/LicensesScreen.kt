@@ -41,7 +41,7 @@ private fun notice(entry: String): License? = when {
         License(entry, "AndroidX · " + entry.substringBeforeLast('/').substringAfterLast('/'))
     entry == "assets/quote-cards/fonts/figtree/OFL.txt" -> License(entry, "Figtree")
     entry == "assets/quote-cards/fonts/spectral/OFL.txt" -> License(entry, "Spectral")
-    entry == "okhttp3/internal/publicsuffix/NOTICE" -> License(entry, "OkHttp · Public Suffix List")
+    entry == "assets/okhttp/NOTICE-public-suffix-list.txt" -> License(entry, "OkHttp · Public Suffix List")
     else -> null
 }
 

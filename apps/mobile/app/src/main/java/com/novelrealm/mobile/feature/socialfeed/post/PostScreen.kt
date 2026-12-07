@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -197,11 +198,11 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostN
     val post = page.post
     val dispatch by rememberUpdatedState(send)
 
-    LaunchedEffect(route) {
+    SideEffect(route) {
         if (post == null && page.error == null) dispatch(PostAction.Read(route.postId, route.revealed))
     }
 
-    LaunchedEffect(post?.spoilerHidden, page.revealed) {
+    SideEffect(post?.spoilerHidden, page.revealed) {
         if (post?.spoilerHidden == false && !page.repliesLoaded && page.error == null) {
             dispatch(PostAction.Replies(post.id, page.revealed, null))
         }

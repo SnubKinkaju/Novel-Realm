@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,11 +107,11 @@ private fun AuthFormMode.canSubmit(pseudo: String, email: String, password: Stri
 private fun AuthFieldFocus(state: AuthFormState, focus: Map<AuthField, FocusRequester>) {
     val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(state.error, state.errorField) {
+    SideEffect(state.error, state.errorField) {
         state.errorField?.let { focus.getValue(it).requestFocus() }
     }
 
-    LaunchedEffect(state.isSubmitting) {
+    SideEffect(state.isSubmitting) {
         if (state.isSubmitting) keyboard?.hide()
     }
 }

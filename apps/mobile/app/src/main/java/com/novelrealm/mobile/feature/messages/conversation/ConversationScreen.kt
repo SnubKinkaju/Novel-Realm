@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,7 +60,7 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
         onPauseOrDispose { viewModel.onAction(ConversationAction.Stop) }
     }
 
-    LaunchedEffect(online) { if (online) viewModel.onAction(ConversationAction.Online) }
+    SideEffect(online) { if (online) viewModel.onAction(ConversationAction.Online) }
     MoveWhenResumed(state.exit != null) { state.exit?.let { leave(it, state, session, navigation.onBack) } }
     MoveWhenResumed(state.anchor != null) {
         state.anchor?.let {

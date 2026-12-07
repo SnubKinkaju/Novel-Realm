@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +63,7 @@ fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: M
 
     Dialog(onDismissRequest = { if (!prompt.busy) events.onCancel() }) {
         val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        SideEffect(Unit) { focus.requestFocus() }
         NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal),
             modifier.semantics { paneTitle = prompt.title }) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.xl),
