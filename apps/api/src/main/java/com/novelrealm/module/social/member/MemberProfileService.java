@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -24,6 +26,10 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class MemberProfileService {
+
+    // The mapper query(ShowcaseNovelResponse.class) uses, typed without the null of a single column.
+    private static final RowMapper<ShowcaseNovelResponse> SHOWCASE_NOVELS =
+            new SimplePropertyRowMapper<>(ShowcaseNovelResponse.class);
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -147,7 +153,7 @@ class MemberProfileService {
                 SELECT n.id, n.title, n.author, n.cover_image_url FROM category_novel cn JOIN novels n ON n.id = cn.novel_id
                 WHERE cn.user_id = ? AND cn.category_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT ?
                 """).params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
-                .query(ShowcaseNovelResponse.class).list();
+                .query(SHOWCASE_NOVELS).list();
 
         return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
     }
@@ -156,7 +162,7 @@ class MemberProfileService {
         return jdbc.sql("""
                 SELECT n.id, n.title, n.author, n.cover_image_url FROM social_showcase s JOIN novels n ON n.id = s.novel_id
                 WHERE s.user_id = ? ORDER BY s.position
-                """).param(member).query(ShowcaseNovelResponse.class).list();
+                """).param(member).query(SHOWCASE_NOVELS).list();
     }
 
     private List<SharedShelfResponse> shelves(long member) {

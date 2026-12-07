@@ -35,10 +35,12 @@ class LibraryEntryEntity {
     protected LibraryEntryEntity() {
     }
 
+    /** The time is that of the creation until {@link #onAdd()} sets that of the insert. */
     LibraryEntryEntity(Long userId, Long novelId, ReadingStatus status) {
         this.userId = userId;
         this.novelId = novelId;
         this.status = status;
+        this.addedAt = Instant.now();
     }
 
     @PrePersist

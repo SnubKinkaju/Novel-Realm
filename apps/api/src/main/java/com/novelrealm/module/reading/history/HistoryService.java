@@ -1,6 +1,7 @@
 package com.novelrealm.module.reading.history;
 
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -75,9 +76,9 @@ class HistoryService {
                 chapters.values().stream().map(ChapterResponse::novelId).distinct().toList());
 
         return progress.map(entry -> {
-            ChapterResponse chapter = chapters.get(entry.chapterId());
+            ChapterResponse chapter = Objects.requireNonNull(chapters.get(entry.chapterId()));
 
-            return HistoryEntryResponse.from(entry, chapter, novels.get(chapter.novelId()));
+            return HistoryEntryResponse.from(entry, chapter, Objects.requireNonNull(novels.get(chapter.novelId())));
         });
     }
 }

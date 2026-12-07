@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -33,7 +34,8 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().message()).isEqualTo(GlobalExceptionHandler.VALIDATION_FAILED);
+        assertThat(Objects.requireNonNull(response.getBody()).message())
+                .isEqualTo(GlobalExceptionHandler.VALIDATION_FAILED);
         assertThat(response.getBody().errors())
                 .containsEntry("pseudo", "Le pseudo doit faire entre 3 et 30 caractères");
     }
@@ -45,7 +47,8 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().message()).isEqualTo(GlobalExceptionHandler.FILE_TOO_LARGE);
+        assertThat(Objects.requireNonNull(response.getBody()).message())
+                .isEqualTo(GlobalExceptionHandler.FILE_TOO_LARGE);
     }
 
     @Test
@@ -55,7 +58,7 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().code()).isEqualTo("STALE_SELECTION");
+        assertThat(Objects.requireNonNull(response.getBody()).code()).isEqualTo("STALE_SELECTION");
     }
 
     @Test
@@ -67,7 +70,7 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().message()).isEqualTo(SafeTextValidator.UNSAFE_CHARACTER);
+        assertThat(Objects.requireNonNull(response.getBody()).message()).isEqualTo(SafeTextValidator.UNSAFE_CHARACTER);
     }
 
     @Test

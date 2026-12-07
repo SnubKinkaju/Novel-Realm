@@ -26,6 +26,8 @@ public record IngestionProperties(
         @DefaultValue Source source) {
 
     /**
+     * Where the novels come from, and how the requests present themselves to it.
+     *
      * @param baseUrl   the address of the JSON API of the source
      * @param userAgent the User-Agent of the requests: the source blocks those of bots
      */

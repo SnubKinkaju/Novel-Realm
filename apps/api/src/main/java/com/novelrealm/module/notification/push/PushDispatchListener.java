@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -141,7 +142,7 @@ class PushDispatchListener {
         return data;
     }
 
-    private static void putIfPresent(Map<String, String> data, String key, Object value) {
+    private static void putIfPresent(Map<String, String> data, String key, @Nullable Object value) {
         if (value != null) {
             data.put(key, value.toString());
         }

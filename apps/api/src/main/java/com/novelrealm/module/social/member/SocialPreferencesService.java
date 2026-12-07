@@ -106,9 +106,9 @@ class SocialPreferencesService {
                         r.getBoolean(4), r.getString(5), r.getObject(6, Long.class), SpoilerMode.valueOf(r.getString(7))))
                 .optional().orElse(new Flags(false, false, false, false, null, null, SpoilerMode.READING));
         var shelves = jdbc.sql("SELECT shelf_id FROM social_shared_shelf WHERE user_id = ? ORDER BY shelf_id")
-                .param(owner).query(Long.class).list();
+                .param(owner).query((r, i) -> r.getLong(1)).list();
         var novels = jdbc.sql("SELECT novel_id FROM social_showcase WHERE user_id = ? ORDER BY position")
-                .param(owner).query(Long.class).list();
+                .param(owner).query((r, i) -> r.getLong(1)).list();
 
         return new SocialPreferencesResponse(flags.privateProfile(), flags.shareLibrary(), shelves, novels,
                 flags.showComments(), flags.showStats(), flags.accent(), flags.pinnedPostId(), flags.spoilers());

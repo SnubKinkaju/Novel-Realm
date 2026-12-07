@@ -13,6 +13,8 @@ import org.jspecify.annotations.Nullable;
 public record IngestionStatusResponse(@Nullable ActiveImport active, List<QueuedImport> queue) {
 
     /**
+     * The import running: its novel, its phase and its chapters.
+     *
      * @param title   the slug until the detail of the novel arrives
      * @param phase   {@code fetching-detail}, {@code listing-chapters}, {@code downloading} or {@code finishing}
      * @param done    the chapters of the novel stored so far

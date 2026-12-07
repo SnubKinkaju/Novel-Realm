@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -106,7 +107,7 @@ class PassageActivityService {
      * {@code ❤️}: they count as the same reaction, and the reader's toggle removes them. A stored string the validator
      * no longer accepts stays as it is.
      */
-    private static String qualified(String stored) {
+    private static @Nullable String qualified(@Nullable String stored) {
         return stored == null ? null : EmojiValidator.sanitize(stored).orElse(stored);
     }
 

@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -45,7 +46,8 @@ public class LibraryItemRepository {
                 WHERE e.user_id=:owner AND e.novel_id IN (:ids) GROUP BY e.user_id,e.novel_id
                 """).param("owner", owner).param("ids", ids).query((r,i) -> entry(r)).list();
         var catalog = novels.novelsByIds(rows.stream().map(Entry::id).toList());
-        return rows.stream().map(row -> LibraryItemResponse.of(catalog.get(row.id()), row.status(),
+        return rows.stream().map(row -> LibraryItemResponse.of(
+                        Objects.requireNonNull(catalog.get(row.id())), row.status(),
                         row.added().toInstant(ZoneOffset.UTC), row.shelves(), row.total(), row.read()))
                 .collect(Collectors.toMap(item -> item.novel().id(), Function.identity()));
     }

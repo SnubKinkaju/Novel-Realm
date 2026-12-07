@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -47,8 +48,8 @@ class PassageCommentResponseServiceTest {
         PassageAnnotationEntity laterReply = comment(12L, WRITER_ID, root);
         PassageAnnotationEntity reply = comment(11L, WRITER_ID, root);
         when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of(
-                READER_ID, new UserCardProjection(READER_ID, "reader", null),
-                WRITER_ID, new UserCardProjection(WRITER_ID, "writer", null)));
+                READER_ID, new UserCardProjection(READER_ID, "reader", "https://avatars/reader.png"),
+                WRITER_ID, new UserCardProjection(WRITER_ID, "writer", "https://avatars/writer.png")));
         when(reactions.summarize(eq(SourceKind.PASSAGE_COMMENT), anyCollection(), eq(READER_ID), eq(NOBODY)))
                 .thenReturn(Map.of(11L,
                         new CommentReactionsResponse(11L, List.of(new EmojiTallyResponse("🔥", 2)), List.of("🔥"))));
@@ -101,7 +102,7 @@ class PassageCommentResponseServiceTest {
         assertThat(posted.myVote()).isZero();
     }
 
-    private static PassageAnnotationEntity comment(long id, long userId, PassageAnnotationEntity parent) {
+    private static PassageAnnotationEntity comment(long id, long userId, @Nullable PassageAnnotationEntity parent) {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(userId, ANCHOR, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", Instant.ofEpochSecond(id));

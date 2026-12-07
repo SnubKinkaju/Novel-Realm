@@ -8,6 +8,8 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.platform.web.SelectionConflictException;
 
 public final class SelectionValidator {
@@ -22,7 +24,7 @@ public final class SelectionValidator {
         return ids;
     }
 
-    public static void version(String current, String expected) {
+    public static void version(String current, @Nullable String expected) {
         if (!current.equals(expected)) {
             throw SelectionConflictException.stale();
         }

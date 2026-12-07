@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -56,11 +58,11 @@ public class FileStorageService {
     private static final String FILE_NAME = "u%d-%s.%s";
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
 
+    /** The first bytes of each format, in hexadecimal: 0x89 then "PNG" for PNG, "RIFF" then "WEBP" at 8 for WebP. */
     private static final List<ImageFormat> FORMATS = List.of(
-            new ImageFormat("jpg", new Signature(0, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF})),
-            new ImageFormat("png", new Signature(0, new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})),
-            new ImageFormat("webp", new Signature(0, new byte[] {'R', 'I', 'F', 'F'}),
-                    new Signature(8, new byte[] {'W', 'E', 'B', 'P'})));
+            new ImageFormat("jpg", List.of(new Signature(0, "FFD8FF"))),
+            new ImageFormat("png", List.of(new Signature(0, "89504E470D0A1A0A"))),
+            new ImageFormat("webp", List.of(new Signature(0, "52494646"), new Signature(8, "57454250"))));
 
     private final Path root;
 
@@ -102,7 +104,10 @@ public class FileStorageService {
         }
 
         byte[] bytes = read(file);
-        detectExtension(bytes).orElseThrow(() -> new InvalidUploadException(UNSUPPORTED_FORMAT));
+
+        if (detectExtension(bytes).isEmpty()) {
+            throw new InvalidUploadException(UNSUPPORTED_FORMAT);
+        }
 
         return bytes;
     }
@@ -123,7 +128,7 @@ public class FileStorageService {
      * Deletes a stored file from its public path once the transaction that stops naming it commits, so that a rollback
      * keeps the file of the row it restores; outside a transaction, at once.
      */
-    public void deleteAfterCommit(String publicUrl) {
+    public void deleteAfterCommit(@Nullable String publicUrl) {
         UploadCleanupListener.afterCommit(() -> deleteIfLocal(publicUrl));
     }
 
@@ -139,7 +144,7 @@ public class FileStorageService {
      * Deletes a stored file from its public path. An external URL (a Google picture) or a path that leaves the upload
      * directory is ignored, and so is a disk error: a file left orphaned on disk is better than a failed request.
      */
-    void deleteIfLocal(String publicUrl) {
+    void deleteIfLocal(@Nullable String publicUrl) {
         if (publicUrl == null || !publicUrl.startsWith(PUBLIC_PREFIX)) {
             return;
         }
@@ -258,18 +263,48 @@ public class FileStorageService {
     }
 
     /** A re-encoded image: its JPEG bytes, its size in pixels and its average colour, as an opaque ARGB value. */
-    public record EncodedImage(byte[] jpeg, int width, int height, int colour) {}
+    public static final class EncodedImage {
 
-    private record ImageFormat(String extension, Signature... signatures) {
+        private final byte[] jpeg;
+        private final int width;
+        private final int height;
+        private final int colour;
 
-        boolean matches(byte[] bytes) {
-            return Arrays.stream(signatures).allMatch(signature -> signature.matches(bytes));
+        EncodedImage(byte[] jpeg, int width, int height, int colour) {
+            this.jpeg = jpeg;
+            this.width = width;
+            this.height = height;
+            this.colour = colour;
+        }
+
+        public byte[] jpeg() {
+            return jpeg;
+        }
+
+        public int width() {
+            return width;
+        }
+
+        public int height() {
+            return height;
+        }
+
+        public int colour() {
+            return colour;
         }
     }
 
-    private record Signature(int offset, byte[] expected) {
+    private record ImageFormat(String extension, List<Signature> signatures) {
 
         boolean matches(byte[] bytes) {
+            return signatures.stream().allMatch(signature -> signature.matches(bytes));
+        }
+    }
+
+    private record Signature(int offset, String hex) {
+
+        boolean matches(byte[] bytes) {
+            byte[] expected = HexFormat.of().parseHex(hex);
             int end = offset + expected.length;
 
             return bytes.length >= end && Arrays.equals(bytes, offset, end, expected, 0, expected.length);

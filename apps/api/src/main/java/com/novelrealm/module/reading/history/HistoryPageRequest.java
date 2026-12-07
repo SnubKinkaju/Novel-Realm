@@ -14,9 +14,14 @@ record HistoryPageRequest(
 
     private static final int DEFAULT_PAGE_SIZE = 20;
 
-    HistoryPageRequest {
-        page = Objects.requireNonNullElse(page, 0);
-        size = Objects.requireNonNullElse(size, DEFAULT_PAGE_SIZE);
+    /** The binding passes null for a missing parameter: a missing page or size takes its default here. */
+    HistoryPageRequest(@Nullable Long novelId, @Nullable String sort, @Nullable Integer page, @Nullable Integer size,
+            @Nullable Boolean latest) {
+        this.novelId = novelId;
+        this.sort = sort;
+        this.page = Objects.requireNonNullElse(page, 0);
+        this.size = Objects.requireNonNullElse(size, DEFAULT_PAGE_SIZE);
+        this.latest = latest;
     }
 
     HistorySort order() {

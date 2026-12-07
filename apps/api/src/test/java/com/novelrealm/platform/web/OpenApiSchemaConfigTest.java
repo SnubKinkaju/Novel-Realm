@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -69,6 +70,6 @@ class OpenApiSchemaConfigTest {
     }
 
     private static Schema<?> schema(OpenAPI openApi, String name) {
-        return openApi.getComponents().getSchemas().get(name);
+        return Objects.requireNonNull(openApi.getComponents().getSchemas().get(name));
     }
 }

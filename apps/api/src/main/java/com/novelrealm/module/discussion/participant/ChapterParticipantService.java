@@ -72,7 +72,7 @@ class ChapterParticipantService {
     }
 
     private List<ParticipantProjection> threadOf(ChapterCommentEntity answered) {
-        ChapterCommentEntity root = answered.isRoot() ? answered : answered.getParent();
+        ChapterCommentEntity root = answered.getThreadRoot();
         List<ChapterCommentEntity> messages = new ArrayList<>(commentRepository.findRepliesOf(List.of(root.getId())));
 
         if (!root.isDeleted()) {

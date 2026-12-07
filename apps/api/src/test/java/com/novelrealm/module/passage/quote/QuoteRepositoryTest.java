@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,8 +112,9 @@ class QuoteRepositoryTest {
         String text = "One\n\nTwo";
         long single = quote(reader, chapter, "Before", "2026-12-01T00:00:00Z");
         QuoteSpan span = new QuoteSpan(2, "span-hash");
-        Long multiple = entities.persistAndGetId(PassageAnnotationEntity.quote(reader, new Anchor(chapter, 1, "first"),
-                new Quotation(0, 3, text, span)), Long.class);
+        Long multiple = Objects.requireNonNull(entities.persistAndGetId(
+                PassageAnnotationEntity.quote(reader, new Anchor(chapter, 1, "first"), new Quotation(0, 3, text, span)),
+                Long.class));
         entities.flush();
         entities.clear();
 

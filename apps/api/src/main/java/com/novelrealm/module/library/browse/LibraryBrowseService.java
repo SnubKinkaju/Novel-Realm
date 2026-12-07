@@ -85,7 +85,7 @@ class LibraryBrowseService {
             byStatus.put(status, 0L);
         }
         counts.forEach(count -> byStatus.put(count.status(), count.filtered()));
-        long filtered = req.status() == null ? counts.stream().mapToLong(Count::filtered).sum() : byStatus.get(req.status());
+        long filtered = req.status() == null ? counts.stream().mapToLong(Count::filtered).sum() : byStatus.getOrDefault(req.status(), 0L);
         String order = sortOrder(req.sort(), req.effectiveDirection());
 
         String statusFilter = "";
@@ -97,7 +97,7 @@ class LibraryBrowseService {
 
         var ids = jdbc.sql(scoped + " SELECT novel_id FROM results WHERE matches" + statusFilter
                 + " ORDER BY " + order + " LIMIT :size OFFSET :offset").params(params)
-                .param("size", req.size()).param("offset", (long) req.page()*req.size()).query(Long.class).list();
+                .param("size", req.size()).param("offset", (long) req.page()*req.size()).query((row, index) -> row.getLong(1)).list();
         var found = items.items(owner, ids);
         var page = new PageResponse<>(ids.stream().map(found::get).toList(), req.page(), req.size(), filtered,
                 (int) Math.ceilDiv(filtered, req.size()));

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -181,11 +182,12 @@ class ChapterCommentRepositoryTest {
         assertThat(commenters).containsExactly(early, late);
     }
 
-    private ChapterCommentEntity comment(long chapterId, ChapterCommentEntity parent, String createdAt) {
+    private ChapterCommentEntity comment(long chapterId, @Nullable ChapterCommentEntity parent, String createdAt) {
         return comment(reader, chapterId, parent, createdAt);
     }
 
-    private ChapterCommentEntity comment(long userId, long chapterId, ChapterCommentEntity parent, String createdAt) {
+    private ChapterCommentEntity comment(
+            long userId, long chapterId, @Nullable ChapterCommentEntity parent, String createdAt) {
         ChapterCommentEntity comment =
                 entities.persistAndFlush(new ChapterCommentEntity(chapterId, userId, parent, "Text"));
         entities.getEntityManager()

@@ -1,7 +1,9 @@
 package com.novelrealm.platform.web;
 
 import java.time.Instant;
+import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -12,8 +14,13 @@ public record ErrorResponse(int status, String message, Instant timestamp) {
         this(status, message, Instant.now());
     }
 
-    /** The response of an exception handler: this status, and a body that repeats it with the message. */
-    public static ResponseEntity<ErrorResponse> respond(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(new ErrorResponse(status.value(), message));
+    /**
+     * The response of an exception handler: this status, and a body that repeats it with the message. An exception
+     * thrown without a message answers the reason phrase of its status.
+     */
+    public static ResponseEntity<ErrorResponse> respond(HttpStatus status, @Nullable String message) {
+        String said = Objects.requireNonNullElse(message, status.getReasonPhrase());
+
+        return ResponseEntity.status(status).body(new ErrorResponse(status.value(), said));
     }
 }

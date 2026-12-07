@@ -135,7 +135,7 @@ class AuthControllerTest {
     @Test
     void aSignInOverItsLimitAnswersTooManyRequestsWithTheDelay() {
         when(authenticationService.login(any(), any(), any()))
-                .thenThrow(new TooManyAttemptsException(Duration.ofSeconds(840)));
+                .thenThrow(new TooManyAttemptsException(Duration.ofMinutes(14)));
 
         assertThat(mvc.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(CREDENTIALS))
                 .hasStatus(HttpStatus.TOO_MANY_REQUESTS)

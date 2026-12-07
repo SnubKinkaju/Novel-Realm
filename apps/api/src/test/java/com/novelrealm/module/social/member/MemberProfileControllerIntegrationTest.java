@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -146,7 +147,7 @@ class MemberProfileControllerIntegrationTest {
         return call(member, "GET", path, null, 200);
     }
 
-    private JsonNode call(Member member, String method, String path, Object body, int expected) throws Exception {
+    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
         var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
 
         if (body != null) {

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +61,7 @@ class PassageCommentService {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         Anchor displayed = anchorService.anchorsOf(chapterId).requireAnchor(request.blockIndex());
         Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId(), author.id());
-        Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageCommentService::threadRootOf);
+        Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageAnnotationEntity::getThreadRoot);
         PassageAnnotationEntity saved = annotationRepository.save(compose(author.id(), thread, displayed, request));
 
         List<MentionResponse> mentions = discussion.announce(
@@ -94,7 +95,7 @@ class PassageCommentService {
      * The comment a reply answers, as the client names it: a comment of the same chapter, in a thread whose root and
      * answered comment were not written by a member with a block between them and the author.
      */
-    private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, Long parentId, Long authorId) {
+    private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, @Nullable Long parentId, Long authorId) {
         if (parentId == null) {
             return Optional.empty();
         }
@@ -103,17 +104,9 @@ class PassageCommentService {
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
                 .filter(candidate -> candidate.isRoot()
-                        || !userDirectory.blocked(authorId, candidate.getParent().getUserId()))
+                        || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
                 .orElseThrow(() -> new PassageAnnotationNotFoundException(parentId));
         return Optional.of(parent);
-    }
-
-    /**
-     * The root of the thread a reply joins. A reply to a reply joins the same root rather than failing: for the reader
-     * the gesture is the same, and the thread stays one level deep whatever the client sends.
-     */
-    private static PassageAnnotationEntity threadRootOf(PassageAnnotationEntity repliedTo) {
-        return repliedTo.isRoot() ? repliedTo : repliedTo.getParent();
     }
 
     private PassageAnnotationEntity compose(

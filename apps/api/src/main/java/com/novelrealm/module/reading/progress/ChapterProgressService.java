@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -117,25 +118,25 @@ public class ChapterProgressService {
 
     /** Every chapter the reader opened, the latest reading first; a null novel keeps every novel. */
     @Transactional(readOnly = true)
-    public Page<ChapterProgressResponse> historyByDate(Long userId, Long novelId, Pageable page) {
+    public Page<ChapterProgressResponse> historyByDate(Long userId, @Nullable Long novelId, Pageable page) {
         return progressRepository.findHistoryByDate(userId, novelId, page).map(ChapterProgressResponse::from);
     }
 
     /** Every chapter the reader opened, by novel title then chapter number; a null novel keeps every novel. */
     @Transactional(readOnly = true)
-    public Page<ChapterProgressResponse> historyByNovel(Long userId, Long novelId, Pageable page) {
+    public Page<ChapterProgressResponse> historyByNovel(Long userId, @Nullable Long novelId, Pageable page) {
         return progressRepository.findHistoryByNovel(userId, novelId, page).map(ChapterProgressResponse::from);
     }
 
     /** The latest reading of each novel the reader opened, the latest first; a null novel keeps every novel. */
     @Transactional(readOnly = true)
-    public Page<ChapterProgressResponse> latestHistoryByDate(Long userId, Long novelId, Pageable page) {
+    public Page<ChapterProgressResponse> latestHistoryByDate(Long userId, @Nullable Long novelId, Pageable page) {
         return progressRepository.findLatestHistoryByDate(userId, novelId, page).map(ChapterProgressResponse::from);
     }
 
     /** The latest reading of each novel the reader opened, by novel title; a null novel keeps every novel. */
     @Transactional(readOnly = true)
-    public Page<ChapterProgressResponse> latestHistoryByNovel(Long userId, Long novelId, Pageable page) {
+    public Page<ChapterProgressResponse> latestHistoryByNovel(Long userId, @Nullable Long novelId, Pageable page) {
         return progressRepository.findLatestHistoryByNovel(userId, novelId, page).map(ChapterProgressResponse::from);
     }
 

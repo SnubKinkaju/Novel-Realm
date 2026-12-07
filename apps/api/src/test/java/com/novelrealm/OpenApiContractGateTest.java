@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -116,7 +117,7 @@ class OpenApiContractGateTest {
 
     private static Set<String> describedRoutes(JsonNode description) {
         return operations(description)
-                .map(operation -> operation.getKey().toUpperCase() + " " + operation.getValue())
+                .map(operation -> operation.getKey().toUpperCase(Locale.ROOT) + " " + operation.getValue())
                 .collect(Collectors.toSet());
     }
 

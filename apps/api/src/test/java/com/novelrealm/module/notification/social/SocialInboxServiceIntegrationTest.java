@@ -11,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -171,12 +172,12 @@ class SocialInboxServiceIntegrationTest {
                 """).params(chapter, neighbour).query(Long.class).single();
     }
 
-    private void mention(String kind, long comment, Integer block, String excerpt) {
+    private void mention(String kind, long comment, @Nullable Integer block, String excerpt) {
         jdbc.sql("""
                 INSERT INTO notification(user_id, actor_id, type, novel_id, chapter_id, comment_kind, comment_id, block_index, excerpt,
                     created_at, updated_at)
                 VALUES (?, ?, 'MENTION', ?, ?, ?, ?, ?, ?, now(), now())
-                """).params(reader, neighbour, novel, chapter, kind, comment, block, excerpt).update();
+                """).params(reader, neighbour, novel, chapter, kind, comment).param(block).param(excerpt).update();
     }
 
     private JsonNode inbox() throws Exception {

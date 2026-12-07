@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManagerFactory;
@@ -72,7 +73,7 @@ class ChapterControllerRevalidationTest {
 
         MockHttpServletResponse list = call(get("/api/chapters/novel/{novelId}", novelId));
         MockHttpServletResponse resume = call(get("/api/progress/novels/{novelId}/resume", novelId));
-        String tag = list.getHeader(HttpHeaders.ETAG);
+        String tag = Objects.requireNonNull(list.getHeader(HttpHeaders.ETAG));
         MockHttpServletResponse again = call(get("/api/chapters/novel/{novelId}", novelId)
                 .header(HttpHeaders.IF_NONE_MATCH, tag));
 

@@ -47,7 +47,11 @@ class AdminIngestionService {
                 "Import de « " + slug + " » ajouté à la file. Suis la progression ci-dessous.");
     }
 
-    /** @return not accepted when the queue of the ingestion thread is full */
+    /**
+     * Queues the sync of the whole catalogue of the source.
+     *
+     * @return not accepted when the queue of the ingestion thread is full
+     */
     IngestionJobResponse startFullSync() {
         try {
             job.launchFullSync();

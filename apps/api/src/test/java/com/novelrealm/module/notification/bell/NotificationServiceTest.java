@@ -48,6 +48,7 @@ class NotificationServiceTest {
     private static final long NOVEL_ID = 3L;
     private static final long CHAPTER_ID = 4L;
     private static final long NOTIFICATION_ID = 6L;
+    private static final long NOTIFICATION_SEQ = 42L;
     private static final int MAX_PAGE_SIZE = 50;
 
     @Mock
@@ -262,6 +263,7 @@ class NotificationServiceTest {
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 5L, ACTOR_ID, CHAPTER_ID, null, body);
         var notification = new NotificationEntity(NotificationType.MENTION, USER_ID, NOVEL_ID, message);
         ReflectionTestUtils.setField(notification, "id", NOTIFICATION_ID);
+        ReflectionTestUtils.setField(notification, "seq", NOTIFICATION_SEQ);
 
         return notification;
     }

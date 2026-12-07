@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -443,7 +444,7 @@ class DirectConversationControllerIntegrationTest {
         return call(member, "GET", uri, null, 200);
     }
 
-    private void put(Member member, String uri, Object data) throws Exception {
+    private void put(Member member, String uri, @Nullable Object data) throws Exception {
         call(member, "PUT", uri, data, 204);
     }
 
@@ -451,7 +452,8 @@ class DirectConversationControllerIntegrationTest {
         call(member, "PATCH", uri, data, 200);
     }
 
-    private JsonNode call(Member member, String method, String path, Object data, int expected) throws Exception {
+    private JsonNode call(Member member, String method, String path, @Nullable Object data, int expected)
+            throws Exception {
         var body = data == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(data));
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(15))
                 .header("Authorization", "Bearer " + member.token()).header("Content-Type", "application/json").method(method, body).build();

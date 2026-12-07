@@ -4,6 +4,8 @@ import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -30,6 +32,8 @@ class SocialInboxService {
                 FROM social_notice WHERE user_id = :viewer AND NOT social_hidden(:viewer, actor_id)
             )
             """;
+    private static final RowMapper<SocialNoticeResponse> NOTICES =
+            new SimplePropertyRowMapper<>(SocialNoticeResponse.class);
 
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
@@ -57,7 +61,7 @@ class SocialInboxService {
                 LEFT JOIN chapters c ON c.id = e.chapter_id
                 WHERE e.seq < :before AND (NOT :unread OR NOT e.is_read) ORDER BY e.seq DESC LIMIT :limit
                 """).param("viewer", viewer).param("before", CursorPageResponse.before(cursor)).param("unread", unreadOnly)
-                .param("limit", CursorPageResponse.limit(limit) + 1).query(SocialNoticeResponse.class).list();
+                .param("limit", CursorPageResponse.limit(limit) + 1).query(NOTICES).list();
         var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.seq()));
         long unread = jdbc.sql(ENTRIES + "SELECT count(*) FROM entries WHERE NOT is_read").param("viewer", viewer).query(Long.class).single();
 

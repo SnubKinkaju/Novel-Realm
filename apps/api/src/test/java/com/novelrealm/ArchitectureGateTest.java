@@ -103,7 +103,7 @@ class ArchitectureGateTest {
                 Stream.concat(Stream.of(method.getReturnType()), method.getParameterTypes().stream())
                         .map(JavaType::getAllInvolvedRawTypes)
                         .flatMap(Set::stream)
-                        .filter(PERSISTENCE::test)
+                        .filter(PERSISTENCE)
                         .distinct()
                         .forEach(type -> events.add(SimpleConditionEvent.violated(method,
                                 "%s exposes %s".formatted(method.getFullName(), type.getName()))));

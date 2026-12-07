@@ -150,7 +150,7 @@ class MessageShareServiceIntegrationTest {
 
     private long post(Member author, String body, @Nullable Long chapter) {
         return jdbc.sql("INSERT INTO social_post(author_id, kind, novel_id, chapter_id, body) VALUES (?, 'NOTE', ?, ?, ?) RETURNING id")
-                .params(author.id(), novel, chapter, body).query(Long.class).single();
+                .param(author.id()).param(novel).param(chapter).param(body).query(Long.class).single();
     }
 
     private JsonNode share(Member sender, long post, int expected) throws Exception {

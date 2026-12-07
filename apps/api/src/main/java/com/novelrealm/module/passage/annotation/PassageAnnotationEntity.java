@@ -82,24 +82,24 @@ public class PassageAnnotationEntity {
     private boolean isSpoiler;
 
     @Column(name = "gif_url", length = 500)
-    private String gifUrl;
+    private @Nullable String gifUrl;
 
     @Column(name = "gif_preview_url", length = 500)
-    private String gifPreviewUrl;
+    private @Nullable String gifPreviewUrl;
 
     @Column(name = "gif_id", length = 100)
-    private String gifId;
+    private @Nullable String gifId;
 
     @Column(name = "gif_width")
-    private Integer gifWidth;
+    private @Nullable Integer gifWidth;
 
     @Column(name = "gif_height")
-    private Integer gifHeight;
+    private @Nullable Integer gifHeight;
 
     /** The root comment of the thread, or null when this one opens it: threads are one level deep. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
-    private PassageAnnotationEntity parent;
+    private @Nullable PassageAnnotationEntity parent;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -119,7 +119,7 @@ public class PassageAnnotationEntity {
 
     /** A public comment on the whole anchored block, or a reply to the root comment {@code parent}. */
     public static PassageAnnotationEntity comment(
-            Long userId, Anchor anchor, PassageAnnotationEntity parent, String body) {
+            Long userId, Anchor anchor, @Nullable PassageAnnotationEntity parent, String body) {
         PassageAnnotationEntity annotation = anchored(PassageAnnotationKind.COMMENT, userId, anchor);
         annotation.parent = parent;
         annotation.body = body;
@@ -226,11 +226,11 @@ public class PassageAnnotationEntity {
         return isSpoiler;
     }
 
-    public String getGifUrl() {
+    public @Nullable String getGifUrl() {
         return gifUrl;
     }
 
-    public String getGifPreviewUrl() {
+    public @Nullable String getGifPreviewUrl() {
         return gifPreviewUrl;
     }
 
@@ -239,16 +239,21 @@ public class PassageAnnotationEntity {
         return GifAttachment.favoriteKey(gifUrl, gifId);
     }
 
-    public Integer getGifWidth() {
+    public @Nullable Integer getGifWidth() {
         return gifWidth;
     }
 
-    public Integer getGifHeight() {
+    public @Nullable Integer getGifHeight() {
         return gifHeight;
     }
 
-    public PassageAnnotationEntity getParent() {
+    public @Nullable PassageAnnotationEntity getParent() {
         return parent;
+    }
+
+    /** The comment that opens the thread: this one when it is a root, its parent otherwise. */
+    public PassageAnnotationEntity getThreadRoot() {
+        return parent == null ? this : parent;
     }
 
     public boolean isRoot() {

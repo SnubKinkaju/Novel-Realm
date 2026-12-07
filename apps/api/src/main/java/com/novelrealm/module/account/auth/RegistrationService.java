@@ -2,6 +2,7 @@ package com.novelrealm.module.account.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -69,12 +70,12 @@ class RegistrationService {
      * The account of this Google email, created on its first sign-in without a password, with the Google picture as
      * its avatar. An existing account of the same email, local or Google and whatever its case, is the one signed in.
      */
-    UserEntity googleAccount(String email, String pseudo, String pictureUrl) {
+    UserEntity googleAccount(String email, String pseudo, @Nullable String pictureUrl) {
         return userRepository.findByEmail(email).orElseGet(() -> createGoogleAccount(email, pseudo, pictureUrl));
     }
 
     /** Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. */
-    private UserEntity createGoogleAccount(String email, String pseudo, String pictureUrl) {
+    private UserEntity createGoogleAccount(String email, String pseudo, @Nullable String pictureUrl) {
         UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
         user.setAvatarUrl(pictureUrl);
 

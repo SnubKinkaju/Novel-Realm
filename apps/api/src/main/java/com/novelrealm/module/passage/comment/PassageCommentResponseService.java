@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
@@ -48,7 +49,7 @@ class PassageCommentResponseService {
      * @param hidden the members whose reactions and votes the reader does not see
      */
     List<PassageCommentResponse> threads(
-            List<PassageAnnotationEntity> comments, Long readerId, HiddenMembersProjection hidden) {
+            List<PassageAnnotationEntity> comments, @Nullable Long readerId, HiddenMembersProjection hidden) {
         List<Long> ids = comments.stream().map(PassageAnnotationEntity::getId).toList();
         List<Long> authorIds = comments.stream().map(PassageAnnotationEntity::getUserId).distinct().toList();
         Feedback feedback = new Feedback(
@@ -60,7 +61,7 @@ class PassageCommentResponseService {
 
         Map<Long, List<PassageAnnotationEntity>> repliesByRoot = comments.stream()
                 .filter(comment -> !comment.isRoot())
-                .collect(Collectors.groupingBy(reply -> reply.getParent().getId()));
+                .collect(Collectors.groupingBy(reply -> reply.getThreadRoot().getId()));
         return comments.stream()
                 .filter(PassageAnnotationEntity::isRoot)
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
@@ -78,7 +79,8 @@ class PassageCommentResponseService {
     private static PassageCommentResponse toResponse(
             PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies, Feedback feedback) {
         Long id = comment.getId();
-        UserCardProjection author = feedback.authorOf(comment);
+        Long authorId = comment.getUserId();
+        UserCardProjection author = feedback.authors().get(authorId);
         CommentReactionsResponse commentReactions =
                 feedback.reactions().getOrDefault(id, CommentReactionsResponse.none(id));
         CommentVotesResponse commentVotes = feedback.votes().getOrDefault(id, CommentVotesResponse.none(id));
@@ -89,12 +91,12 @@ class PassageCommentResponseService {
 
         return new PassageCommentResponse(
                 id,
-                author.id(),
-                author.pseudo(),
-                author.avatarUrl(),
+                authorId,
+                author == null ? null : author.pseudo(),
+                author == null ? null : author.avatarUrl(),
                 comment.getBody(),
                 comment.isSpoiler(),
-                author.id().equals(feedback.readerId()),
+                authorId.equals(feedback.readerId()),
                 comment.getCreatedAt(),
                 feedback.mentions().getOrDefault(id, List.of()),
                 comment.getGifUrl(),
@@ -110,16 +112,12 @@ class PassageCommentResponseService {
                 replyResponses);
     }
 
+    /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */
     private record Feedback(
-            Long readerId,
+            @Nullable Long readerId,
             Map<Long, UserCardProjection> authors,
             Map<Long, List<MentionResponse>> mentions,
             Map<Long, CommentReactionsResponse> reactions,
             Map<Long, CommentVotesResponse> votes) {
-
-        /** The card of the author, blank for an author deleted between the two reads. */
-        UserCardProjection authorOf(PassageAnnotationEntity comment) {
-            return authors.getOrDefault(comment.getUserId(), new UserCardProjection(comment.getUserId(), null, null));
-        }
     }
 }

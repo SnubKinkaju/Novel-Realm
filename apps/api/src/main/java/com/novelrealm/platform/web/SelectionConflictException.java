@@ -1,6 +1,7 @@
 package com.novelrealm.platform.web;
 
 import java.time.Instant;
+import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
 
@@ -19,6 +20,7 @@ public class SelectionConflictException extends RuntimeException {
     }
 
     SelectionConflictResponse response() {
-        return new SelectionConflictResponse(HttpStatus.CONFLICT.value(), getMessage(), Instant.now(), code);
+        return new SelectionConflictResponse(HttpStatus.CONFLICT.value(), Objects.requireNonNull(getMessage()),
+                Instant.now(), code);
     }
 }

@@ -1,5 +1,6 @@
 package com.novelrealm.module.account.profile;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -110,7 +111,10 @@ class ProfileService {
         UserEntity user = lockedOwnUser(email);
         String previous = kind.urlOf(user);
         kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
-        fileStorageService.deleteAfterCommit(previous);
+
+        if (previous != null) {
+            fileStorageService.deleteAfterCommit(previous);
+        }
 
         return ownResponse(user);
     }
@@ -118,7 +122,12 @@ class ProfileService {
     @Transactional
     UserResponse removeImage(String email, ProfileImageKind kind) {
         UserEntity user = lockedOwnUser(email);
-        fileStorageService.deleteAfterCommit(kind.urlOf(user));
+        String previous = kind.urlOf(user);
+
+        if (previous != null) {
+            fileStorageService.deleteAfterCommit(previous);
+        }
+
         kind.setUrl(user, null);
 
         return ownResponse(user);
@@ -156,7 +165,7 @@ class ProfileService {
         return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
     }
 
-    private static void requireObjectOrNull(JsonNode preferences) {
+    private static void requireObjectOrNull(@Nullable JsonNode preferences) {
         if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
             throw new InvalidProfileFieldException(PREFERENCES_NOT_AN_OBJECT);
         }
@@ -173,7 +182,7 @@ class ProfileService {
     }
 
     /** An explicit JSON {@code null} clears the preferences. */
-    private static String storedPreferences(JsonNode preferences) {
+    private static @Nullable String storedPreferences(JsonNode preferences) {
         if (preferences.isNull()) {
             return null;
         }

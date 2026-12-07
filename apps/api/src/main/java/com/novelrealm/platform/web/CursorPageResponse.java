@@ -30,6 +30,7 @@ public record CursorPageResponse<T>(List<T> items, @Nullable String nextCursor) 
                 return id;
             }
         } catch (NumberFormatException ignored) {
+            // A malformed cursor is refused below, as an out-of-range one.
         }
 
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Curseur invalide.");
@@ -48,6 +49,7 @@ public record CursorPageResponse<T>(List<T> items, @Nullable String nextCursor) 
                 return offset;
             }
         } catch (NumberFormatException ignored) {
+            // A malformed cursor is refused below, as an out-of-range one.
         }
 
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Curseur invalide.");

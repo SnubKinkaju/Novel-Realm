@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -71,22 +72,22 @@ interface ChapterProgressRepository extends JpaRepository<ChapterProgressEntity,
     @Query(value = "SELECT progress.* " + HISTORY_FROM + " ORDER BY progress.read_at DESC, progress.chapter_id DESC",
             countQuery = HISTORY_COUNT, nativeQuery = true)
     Page<ChapterProgressEntity> findHistoryByDate(
-            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+            @Param("userId") Long userId, @Param("novelId") @Nullable Long novelId, Pageable pageable);
 
     @Query(value = "SELECT progress.* " + HISTORY_FROM + " ORDER BY novel.title ASC, chapter.chapter_number ASC",
             countQuery = HISTORY_COUNT, nativeQuery = true)
     Page<ChapterProgressEntity> findHistoryByNovel(
-            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+            @Param("userId") Long userId, @Param("novelId") @Nullable Long novelId, Pageable pageable);
 
     @Query(value = "SELECT progress.* " + LATEST_FROM + " ORDER BY progress.read_at DESC, progress.chapter_id DESC",
             countQuery = LATEST_COUNT, nativeQuery = true)
     Page<ChapterProgressEntity> findLatestHistoryByDate(
-            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+            @Param("userId") Long userId, @Param("novelId") @Nullable Long novelId, Pageable pageable);
 
     @Query(value = "SELECT progress.* " + LATEST_FROM + " ORDER BY novel.title ASC, chapter.chapter_number ASC",
             countQuery = LATEST_COUNT, nativeQuery = true)
     Page<ChapterProgressEntity> findLatestHistoryByNovel(
-            @Param("userId") Long userId, @Param("novelId") Long novelId, Pageable pageable);
+            @Param("userId") Long userId, @Param("novelId") @Nullable Long novelId, Pageable pageable);
 
     @Modifying
     @Query("delete from ChapterProgressEntity progress where progress.userId = :userId")

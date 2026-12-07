@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,7 +36,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public class RevalidationFilter extends ShallowEtagHeaderFilter implements Ordered {
 
-    private static final String REVALIDATED = revalidated().getHeaderValue();
+    private static final String REVALIDATED = Objects.requireNonNull(revalidated().getHeaderValue());
 
     private final List<PathPattern> paths;
 

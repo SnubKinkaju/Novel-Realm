@@ -3,6 +3,8 @@ package com.novelrealm.module.messaging.moderation;
 import java.time.Instant;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +15,9 @@ import com.novelrealm.platform.web.CursorPageResponse;
 
 @Service
 class MessageReportService {
+
+    private static final RowMapper<DirectReportResponse> REPORTS =
+            new SimplePropertyRowMapper<>(DirectReportResponse.class);
 
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
@@ -42,7 +47,7 @@ class MessageReportService {
         var rows = jdbc.sql("""
                 SELECT id, reporter_id, conversation_id, message_id, reason, created_at FROM dm_report
                 WHERE reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
-                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(DirectReportResponse.class).list();
+                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
 
         return CursorPageResponse.from(rows, limit, row -> row, row -> Long.toString(row.id()));
     }

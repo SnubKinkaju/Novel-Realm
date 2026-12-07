@@ -96,6 +96,6 @@ public class ChapterMarksService {
         Long[] distinctIds = ids.stream().distinct().toArray(Long[]::new);
 
         return jdbc.sql(sql).param("user", user).param("ids", distinctIds, Types.ARRAY)
-                .query(Long.class).list();
+                .query((r, i) -> r.getLong(1)).list();
     }
 }

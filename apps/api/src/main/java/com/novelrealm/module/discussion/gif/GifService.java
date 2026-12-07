@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -73,12 +74,12 @@ class GifService {
     }
 
     /** @param cursor the {@code next} of the previous page, or null for the first page */
-    GifPageResponse search(String query, int limit, String cursor) {
+    GifPageResponse search(String query, int limit, @Nullable String cursor) {
         return fetch(new KlipyRequest(SEARCH_ENDPOINT, query, limit, pageOf(cursor)));
     }
 
     /** The GIF of the moment, which the picker shows before the reader types. */
-    GifPageResponse featured(int limit, String cursor) {
+    GifPageResponse featured(int limit, @Nullable String cursor) {
         return fetch(new KlipyRequest(TRENDING_ENDPOINT, null, limit, pageOf(cursor)));
     }
 
@@ -143,7 +144,7 @@ class GifService {
     }
 
     /** A cursor that is not a page number, tampered or from another version, starts over rather than fails. */
-    private static int pageOf(String cursor) {
+    private static int pageOf(@Nullable String cursor) {
         if (cursor == null || cursor.isBlank()) {
             return FIRST_PAGE;
         }
@@ -155,7 +156,7 @@ class GifService {
         }
     }
 
-    private record KlipyRequest(String endpoint, String query, int limit, int page) {
+    private record KlipyRequest(String endpoint, @Nullable String query, int limit, int page) {
 
         // KLIPY takes the API key in the path, not as a parameter.
         URI toUri(UriBuilder builder, String apiKey) {

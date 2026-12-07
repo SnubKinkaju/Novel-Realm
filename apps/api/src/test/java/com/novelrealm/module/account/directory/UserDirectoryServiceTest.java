@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ class UserDirectoryServiceTest {
     }
 
     private static UserEntity user(Long id, String pseudo) {
-        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase() + "@example.com", "hash", AuthProviderType.LOCAL);
+        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase(Locale.ROOT) + "@example.com", "hash", AuthProviderType.LOCAL);
         ReflectionTestUtils.setField(user, "id", id);
         user.setAvatarUrl(AVATAR);
 

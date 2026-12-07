@@ -26,7 +26,7 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
             throw MessagingAccessService.invalid("Le contenu ne correspond pas au type du message.");
         }
 
-        return new MessageContentValidator(request.kind(), isText ? text(text) : null,
+        return new MessageContentValidator(request.kind(), text == null ? null : text(text),
                 isGif ? gifOf(request) : null,
                 request.objectId(), request.replyToId(), mentions);
     }

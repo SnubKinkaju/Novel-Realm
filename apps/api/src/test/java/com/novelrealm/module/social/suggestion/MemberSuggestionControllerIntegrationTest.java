@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,13 +77,16 @@ class MemberSuggestionControllerIntegrationTest {
         Map<String, JsonNode> reasons = reasons();
 
         assertThat(reasons.keySet()).containsExactlyInAnyOrder(shelf.pseudo(), closed.pseudo(), friendOfFriend.pseudo());
-        assertThat(reasons.get(shelf.pseudo()).get("kind").asString()).isEqualTo("SHARED_NOVELS");
-        assertThat(reasons.get(shelf.pseudo()).get("novelCount").asLong()).isEqualTo(2);
-        assertThat(reasons.get(shelf.pseudo()).get("novels").get(0).get("title").asString()).isEqualTo("Reading");
-        assertThat(reasons.get(closed.pseudo()).get("kind").asString()).isEqualTo("FOLLOWS_YOU");
-        assertThat(reasons.get(closed.pseudo()).get("novels").size()).isZero();
-        assertThat(reasons.get(friendOfFriend.pseudo()).get("kind").asString()).isEqualTo("FOLLOWED_BY");
-        assertThat(reasons.get(friendOfFriend.pseudo()).get("faces").get(0).get("pseudo").asString()).isEqualTo(friend.pseudo());
+        JsonNode sharedNovels = Objects.requireNonNull(reasons.get(shelf.pseudo()));
+        JsonNode followsYou = Objects.requireNonNull(reasons.get(closed.pseudo()));
+        JsonNode followedBy = Objects.requireNonNull(reasons.get(friendOfFriend.pseudo()));
+        assertThat(sharedNovels.get("kind").asString()).isEqualTo("SHARED_NOVELS");
+        assertThat(sharedNovels.get("novelCount").asLong()).isEqualTo(2);
+        assertThat(sharedNovels.get("novels").get(0).get("title").asString()).isEqualTo("Reading");
+        assertThat(followsYou.get("kind").asString()).isEqualTo("FOLLOWS_YOU");
+        assertThat(followsYou.get("novels").size()).isZero();
+        assertThat(followedBy.get("kind").asString()).isEqualTo("FOLLOWED_BY");
+        assertThat(followedBy.get("faces").get(0).get("pseudo").asString()).isEqualTo(friend.pseudo());
     }
 
     @Test

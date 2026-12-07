@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -543,11 +544,12 @@ class SocialFeedControllerIntegrationTest {
         return exchange(member, "POST", POSTS, body, expected, key);
     }
 
-    private JsonNode call(Member member, String method, String path, Object body, int expected) throws Exception {
+    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
         return exchange(member, method, path, body, expected, null);
     }
 
-    private JsonNode exchange(Member member, String method, String path, Object body, int expected, String key) throws Exception {
+    private JsonNode exchange(Member member, String method, String path, @Nullable Object body, int expected,
+            @Nullable String key) throws Exception {
         var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
 
         if (body != null) {

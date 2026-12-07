@@ -2,6 +2,7 @@ package com.novelrealm.module.account.user;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,13 +15,15 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import org.jspecify.annotations.Nullable;
+
 @Entity
 @Table(name = "users")
 public class UserEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @Column(nullable = false)
     private String pseudo;
@@ -28,7 +31,7 @@ public class UserEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
-    private String password;
+    private @Nullable String password;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -44,23 +47,28 @@ public class UserEntity {
     @Column(nullable = false)
     private AuthProviderType provider;
 
-    private String bio;
+    private @Nullable String bio;
 
     // A local path under /uploads/avatars/, or the external URL of the Google picture.
-    private String avatarUrl;
+    private @Nullable String avatarUrl;
 
-    private String bannerUrl;
+    private @Nullable String bannerUrl;
 
     // An opaque JSON object of the clients, such as the accent colour and the reader settings.
-    private String preferences;
+    private @Nullable String preferences;
 
     protected UserEntity() {}
 
-    public UserEntity(String pseudo, String email, String password, AuthProviderType provider) {
+    /** The times are those of the creation until {@link #onCreate()} sets those of the insert. */
+    public UserEntity(String pseudo, String email, @Nullable String password, AuthProviderType provider) {
+        Instant now = Instant.now();
         this.pseudo = pseudo;
         this.email = normalizeEmail(email);
         this.password = password;
         this.provider = provider;
+        this.createdAt = now;
+        this.updatedAt = now;
+        this.sessionsValidFrom = now;
     }
 
     /**
@@ -84,8 +92,9 @@ public class UserEntity {
         this.updatedAt = Instant.now();
     }
 
+    /** The id the database gave the user: reading it before the user is saved is a bug. */
     public Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The user is not saved yet");
     }
 
     public String getPseudo() {
@@ -100,7 +109,7 @@ public class UserEntity {
         return email;
     }
 
-    public String getPassword() {
+    public @Nullable String getPassword() {
         return password;
     }
 
@@ -122,35 +131,35 @@ public class UserEntity {
         return createdAt;
     }
 
-    public String getBio() {
+    public @Nullable String getBio() {
         return bio;
     }
 
-    public void setBio(String bio) {
+    public void setBio(@Nullable String bio) {
         this.bio = bio;
     }
 
-    public String getAvatarUrl() {
+    public @Nullable String getAvatarUrl() {
         return avatarUrl;
     }
 
-    public void setAvatarUrl(String avatarUrl) {
+    public void setAvatarUrl(@Nullable String avatarUrl) {
         this.avatarUrl = avatarUrl;
     }
 
-    public String getBannerUrl() {
+    public @Nullable String getBannerUrl() {
         return bannerUrl;
     }
 
-    public void setBannerUrl(String bannerUrl) {
+    public void setBannerUrl(@Nullable String bannerUrl) {
         this.bannerUrl = bannerUrl;
     }
 
-    public String getPreferences() {
+    public @Nullable String getPreferences() {
         return preferences;
     }
 
-    public void setPreferences(String preferences) {
+    public void setPreferences(@Nullable String preferences) {
         this.preferences = preferences;
     }
 }

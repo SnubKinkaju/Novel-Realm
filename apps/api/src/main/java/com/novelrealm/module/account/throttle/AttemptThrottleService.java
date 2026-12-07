@@ -54,7 +54,11 @@ public class AttemptThrottleService {
         windows.remove(new Key(Kind.LOGIN_EMAIL, email));
     }
 
-    /** @throws TooManyAttemptsException when this client created too many accounts in the window */
+    /**
+     * Counts an account creation of this client before it runs.
+     *
+     * @throws TooManyAttemptsException when this client created too many accounts in the window
+     */
     public void requireRegistrationAllowed(HttpServletRequest request) {
         countWithinLimit(Kind.REGISTRATION_ADDRESS, clientAddress(request));
     }

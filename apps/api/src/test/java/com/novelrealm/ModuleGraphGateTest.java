@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
@@ -120,8 +121,8 @@ class ModuleGraphGateTest {
                 .toList();
     }
 
-    private static TreeSet<String> identifiers() {
-        TreeSet<String> identifiers = new TreeSet<>();
+    private static SortedSet<String> identifiers() {
+        SortedSet<String> identifiers = new TreeSet<>();
         MODULES.forEach(module -> identifiers.add(identifierOf(module)));
 
         return identifiers;
@@ -131,8 +132,8 @@ class ModuleGraphGateTest {
      * Each declared pair of source and target, keyed by the source then the target identifier, with the names of the
      * interfaces it reaches: an empty set when the pair reaches the whole module only.
      */
-    private static Map<List<String>, TreeSet<String>> edges() {
-        Map<List<String>, TreeSet<String>> edges = new TreeMap<>(ModuleGraphGateTest::comparePairs);
+    private static Map<List<String>, SortedSet<String>> edges() {
+        Map<List<String>, SortedSet<String>> edges = new TreeMap<>(ModuleGraphGateTest::comparePairs);
 
         for (ApplicationModule module : MODULES) {
             for (AllowedDependency dependency : module.getAllowedDependencies(MODULES)) {
@@ -142,7 +143,7 @@ class ModuleGraphGateTest {
                     continue;
                 }
 
-                TreeSet<String> names = edges.computeIfAbsent(List.of(identifierOf(module), target),
+                SortedSet<String> names = edges.computeIfAbsent(List.of(identifierOf(module), target),
                         pair -> new TreeSet<>());
                 Optional.ofNullable(dependency.getTargetNamedInterface())
                         .filter(NamedInterface::isNamed)
@@ -159,7 +160,7 @@ class ModuleGraphGateTest {
         return bySource != 0 ? bySource : left.get(1).compareTo(right.get(1));
     }
 
-    private static String edge(List<String> pair, TreeSet<String> names) {
+    private static String edge(List<String> pair, SortedSet<String> names) {
         String source = nodeId(pair.get(0));
         String target = nodeId(pair.get(1));
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,9 +59,10 @@ class CommentReactionServiceTest {
                 reactions.summarize(SourceKind.PASSAGE_COMMENT, List.of(MESSAGE_ID, OTHER_MESSAGE_ID), bob, NOBODY);
 
         assertThat(summaries).containsOnlyKeys(MESSAGE_ID);
-        assertThat(summaries.get(MESSAGE_ID).reactions())
+        CommentReactionsResponse summary = Objects.requireNonNull(summaries.get(MESSAGE_ID));
+        assertThat(summary.reactions())
                 .containsExactly(new EmojiTallyResponse(FIRE, 2), new EmojiTallyResponse(HEART, 1));
-        assertThat(summaries.get(MESSAGE_ID).myReactions()).containsExactly(FIRE);
+        assertThat(summary.myReactions()).containsExactly(FIRE);
     }
 
     @Test
@@ -68,9 +70,9 @@ class CommentReactionServiceTest {
         long alice = reader("alice");
         reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
 
-        CommentReactionsResponse summary = reactions
+        CommentReactionsResponse summary = Objects.requireNonNull(reactions
                 .summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY)
-                .get(MESSAGE_ID);
+                .get(MESSAGE_ID));
 
         assertThat(summary.myReactions()).isEmpty();
         assertThat(summary.reactions()).containsExactly(new EmojiTallyResponse(FIRE, 1));
@@ -84,11 +86,13 @@ class CommentReactionServiceTest {
         block(alice, bob);
 
         CommentReactionsResponse after = reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, FIRE);
+        CommentReactionsResponse summary = Objects.requireNonNull(reactions
+                .summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY)
+                .get(MESSAGE_ID));
 
         assertThat(after).isEqualTo(new CommentReactionsResponse(
                 MESSAGE_ID, List.of(new EmojiTallyResponse(FIRE, 1)), List.of(FIRE)));
-        assertThat(reactions.summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), null, NOBODY)
-                .get(MESSAGE_ID).reactions()).containsExactly(new EmojiTallyResponse(FIRE, 2));
+        assertThat(summary.reactions()).containsExactly(new EmojiTallyResponse(FIRE, 2));
     }
 
     @Test

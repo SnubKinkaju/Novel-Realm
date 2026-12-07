@@ -112,7 +112,8 @@ class ChapterProgressServiceTest {
 
         Page<ChapterProgressResponse> history = service.historyByDate(USER_ID, null, page);
 
-        assertThat(history.getContent()).containsExactly(new ChapterProgressResponse(CHAPTER_ID, false, 35, null));
+        assertThat(history.getContent())
+                .containsExactly(new ChapterProgressResponse(CHAPTER_ID, false, 35, started.getReadAt()));
     }
 
     private static ChapterProgressRepository.NovelReadCount readCount(Long novelId, long readChapters) {

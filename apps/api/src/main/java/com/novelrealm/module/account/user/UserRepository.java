@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,7 +13,7 @@ import org.springframework.data.repository.query.Param;
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
-    Long lockWriter(@Param("id") Long id);
+    @Nullable Long lockWriter(@Param("id") Long id);
 
     @Query(value = "SELECT id FROM users WHERE lower(email) = lower(:email) FOR NO KEY UPDATE", nativeQuery = true)
     Optional<Long> lockWriterByEmail(@Param("email") String email);
@@ -44,7 +45,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
             SELECT u.* FROM users u WHERE u.id IN (:ids) AND NOT social_hidden(:viewer, u.id)
                 AND (:writing = false OR NOT social_hidden(u.id, :viewer))
             """, nativeQuery = true)
-    List<UserEntity> visibleMentions(Collection<Long> ids, Long viewer, boolean writing);
+    List<UserEntity> visibleMentions(Collection<Long> ids, @Nullable Long viewer, boolean writing);
 
     /** The members {@code social_hidden(:viewer, member)} holds for, read once rather than per row of a discussion. */
     @Query(value = """

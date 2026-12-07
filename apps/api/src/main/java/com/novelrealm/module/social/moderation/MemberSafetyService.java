@@ -3,6 +3,8 @@ package com.novelrealm.module.social.moderation;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,10 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class MemberSafetyService {
 
     enum RestrictionKind { BLOCK, MUTE }
+
+    // The mapper query(SocialReportResponse.class) uses, typed without the null of a single column.
+    private static final RowMapper<SocialReportResponse> REPORTS =
+            new SimplePropertyRowMapper<>(SocialReportResponse.class);
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -51,7 +57,7 @@ class MemberSafetyService {
         jdbc.sql("""
                 INSERT INTO social_report(reporter_id, member_id, kind, reason_code, reason) VALUES (?, ?, 'MEMBER', ?, ?)
                 ON CONFLICT DO NOTHING
-                """).params(viewer, member, code(request), describe(request)).update();
+                """).param(viewer).param(member).param(code(request)).param(describe(request)).update();
     }
 
     void reportPost(String email, long post, SocialReportRequest request) {
@@ -60,12 +66,17 @@ class MemberSafetyService {
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         access.lockOther(viewer, author);
         access.requireReadable(viewer, author);
-        jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
-                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+                .query(Long.class).optional().isPresent();
+
+        if (!postExists) {
+            throw SocialAccessService.unavailable();
+        }
+
         jdbc.sql("""
                 INSERT INTO social_report(reporter_id, member_id, post_id, kind, reason_code, reason)
                 SELECT ?, author_id, id, 'POST', ?, ? FROM social_post WHERE id = ? ON CONFLICT DO NOTHING
-                """).params(viewer, code(request), describe(request), post).update();
+                """).param(viewer).param(code(request)).param(describe(request)).param(post).update();
     }
 
     /**
@@ -81,12 +92,17 @@ class MemberSafetyService {
         access.lockOther(viewer, authors.replyAuthor());
         access.requireReadable(viewer, authors.postAuthor());
         access.requireReadable(viewer, authors.replyAuthor());
-        jdbc.sql("SELECT id FROM social_reply WHERE id = ? FOR KEY SHARE").param(reply)
-                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+        boolean replyExists = jdbc.sql("SELECT id FROM social_reply WHERE id = ? FOR KEY SHARE").param(reply)
+                .query(Long.class).optional().isPresent();
+
+        if (!replyExists) {
+            throw SocialAccessService.unavailable();
+        }
+
         jdbc.sql("""
                 INSERT INTO social_report(reporter_id, member_id, post_id, reply_id, kind, reason_code, reason)
                 SELECT ?, author_id, post_id, id, 'REPLY', ?, ? FROM social_reply WHERE id = ? ON CONFLICT DO NOTHING
-                """).params(viewer, code(request), describe(request), reply).update();
+                """).param(viewer).param(code(request)).param(describe(request)).param(reply).update();
     }
 
     /** The members the viewer blocked, as they are listed elsewhere: a block removed the follows of both sides. */
@@ -112,7 +128,7 @@ class MemberSafetyService {
         var rows = jdbc.sql("""
                 SELECT id, reporter_id, member_id, kind, post_id, reply_id, reason_code, reason, created_at FROM social_report
                 WHERE reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
-                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(SocialReportResponse.class).list();
+                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
 
         return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
     }

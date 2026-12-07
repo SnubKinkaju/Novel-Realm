@@ -32,6 +32,7 @@ class ChapterFavoriteEntity {
     ChapterFavoriteEntity(Long userId, Long chapterId) {
         this.userId = userId;
         this.chapterId = chapterId;
+        this.favoritedAt = Instant.now();
     }
 
     @PrePersist

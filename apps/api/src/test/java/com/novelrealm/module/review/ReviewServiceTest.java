@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -28,6 +29,7 @@ class ReviewServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long NOVEL_ID = 7L;
+    private static final long REVIEW_ID = 11L;
     private static final UserCardProjection AUTHOR =
             new UserCardProjection(3L, "reader", "/uploads/avatars/reader.png");
 
@@ -41,7 +43,7 @@ class ReviewServiceTest {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
         ArgumentCaptor<ReviewEntity> saved = ArgumentCaptor.forClass(ReviewEntity.class);
-        when(reviewRepository.saveAndFlush(saved.capture())).thenAnswer(call -> call.getArgument(0));
+        when(reviewRepository.saveAndFlush(saved.capture())).thenAnswer(call -> stored(call.getArgument(0)));
 
         ReviewResponse response = service.upsert(EMAIL, NOVEL_ID, new UpsertReviewRequest(4, "   "));
 
@@ -54,7 +56,7 @@ class ReviewServiceTest {
 
     @Test
     void revisesTheExistingReviewOfTheReaderRatherThanAddingOne() {
-        ReviewEntity existing = new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 2, "Meh");
+        ReviewEntity existing = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 2, "Meh"));
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.of(existing));
         when(reviewRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
@@ -85,7 +87,7 @@ class ReviewServiceTest {
     @Test
     void listsTheNewestReviewsFirstInABoundedPageWithTheirAuthors() {
         PageRequest bounded = PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "createdAt"));
-        ReviewEntity review = new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null);
+        ReviewEntity review = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null));
         when(reviewRepository.findByNovelId(NOVEL_ID, bounded)).thenReturn(new PageImpl<>(List.of(review), bounded, 1));
         when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
 
@@ -121,6 +123,13 @@ class ReviewServiceTest {
                 return count;
             }
         };
+    }
+
+    /** The review with the id the database gives it on insert. */
+    private static ReviewEntity stored(ReviewEntity review) {
+        ReflectionTestUtils.setField(review, "id", REVIEW_ID);
+
+        return review;
     }
 
     private static ReviewRepository.RatingSummary summary(double average, long count) {

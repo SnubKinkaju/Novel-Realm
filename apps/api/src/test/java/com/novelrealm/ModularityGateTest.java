@@ -54,7 +54,7 @@ class ModularityGateTest {
     private static boolean concernsTheSelectedModule(String message) {
         return selectedModule()
                 .map(module -> message.startsWith("Module '" + module + "'")
-                        || message.startsWith("Cycle") && message.contains(" " + module + " "))
+                        || (message.startsWith("Cycle") && message.contains(" " + module + " ")))
                 .orElse(true);
     }
 }

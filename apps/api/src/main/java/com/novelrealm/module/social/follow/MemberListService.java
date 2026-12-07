@@ -3,6 +3,8 @@ package com.novelrealm.module.social.follow;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -43,6 +45,10 @@ class MemberListService {
     private static final String MARKS = """
             EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer AND status = 'FOLLOWING')
                 AS follows_you, coalesce(p.private_profile, false) AS private_profile""";
+
+    // The mapper query(MemberFaceResponse.class) uses, typed without the null of a single column.
+    private static final RowMapper<MemberFaceResponse> FACES =
+            new SimplePropertyRowMapper<>(MemberFaceResponse.class);
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -119,7 +125,7 @@ class MemberListService {
                 SELECT u.id, u.pseudo, u.avatar_url FROM social_follow f JOIN users u ON u.id = f.follower_id
                 WHERE f.followed_id = :viewer AND f.status = 'REQUESTED' AND NOT social_hidden(:viewer, u.id)
                 ORDER BY f.id DESC LIMIT 3
-                """).param("viewer", viewer).query(MemberFaceResponse.class).list();
+                """).param("viewer", viewer).query(FACES).list();
 
         return new FollowRequestSummaryResponse(counts[0], counts[1], faces);
     }

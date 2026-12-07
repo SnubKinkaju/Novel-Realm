@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -185,7 +186,7 @@ class ChapterCommentServiceTest {
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
-    private static CreateChapterCommentRequest request(String body, Long parentId) {
+    private static CreateChapterCommentRequest request(String body, @Nullable Long parentId) {
         return new CreateChapterCommentRequest(body, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null, null, null, null);
     }
 

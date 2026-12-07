@@ -2,6 +2,7 @@ package com.novelrealm.module.reading.favorite;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -89,7 +90,8 @@ public class ChapterFavoriteService {
         Map<Long, ChapterResponse> chapters = chapterCatalog.chaptersByIds(
                 favorites.stream().map(ChapterFavoriteEntity::getChapterId).toList());
         return favorites.stream()
-                .map(favorite -> ChapterFavoriteResponse.from(favorite, chapters.get(favorite.getChapterId())))
+                .map(favorite -> ChapterFavoriteResponse.from(favorite,
+                        Objects.requireNonNull(chapters.get(favorite.getChapterId()))))
                 .toList();
     }
 }

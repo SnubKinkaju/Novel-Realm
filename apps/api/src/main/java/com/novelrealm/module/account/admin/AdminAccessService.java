@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -26,7 +27,7 @@ public class AdminAccessService {
         this.adminEmails = parse(adminEmails);
     }
 
-    public boolean isAdmin(String email) {
+    public boolean isAdmin(@Nullable String email) {
         if (email == null || email.isBlank()) {
             return false;
         }
@@ -34,8 +35,12 @@ public class AdminAccessService {
         return adminEmails.contains(UserEntity.normalizeEmail(email));
     }
 
-    /** @throws AdminAccessDeniedException when the caller is not an administrator */
-    public void require(Authentication authentication) {
+    /**
+     * Lets an administrator through.
+     *
+     * @throws AdminAccessDeniedException when the caller is not an administrator
+     */
+    public void require(@Nullable Authentication authentication) {
         if (authentication == null || !isAdmin(authentication.getName())) {
             throw new AdminAccessDeniedException();
         }

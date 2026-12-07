@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,7 +71,8 @@ class ChapterCommentService {
     }
 
     private ChapterCommentEntity compose(
-            Long authorId, Long chapterId, ChapterCommentEntity repliedTo, CreateChapterCommentRequest request) {
+            Long authorId, Long chapterId, @Nullable ChapterCommentEntity repliedTo,
+            CreateChapterCommentRequest request) {
         String body = Objects.requireNonNullElse(request.body(), "").strip();
         Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
                 .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
@@ -90,7 +92,7 @@ class ChapterCommentService {
      * reply would not show where it was written; so does a target in a thread whose root or answered message was
      * written by a member with a block between them and the author.
      */
-    private ChapterCommentEntity replyTargetOf(Long parentId, Long chapterId, Long authorId) {
+    private @Nullable ChapterCommentEntity replyTargetOf(@Nullable Long parentId, Long chapterId, Long authorId) {
         if (parentId == null) {
             return null;
         }
@@ -100,7 +102,7 @@ class ChapterCommentService {
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
                 .filter(candidate -> candidate.isRoot()
-                        || !userDirectory.blocked(authorId, candidate.getParent().getUserId()))
+                        || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
                 .orElseThrow(() -> new ChapterCommentNotFoundException(parentId));
     }
 
@@ -108,12 +110,8 @@ class ChapterCommentService {
      * The root of the thread a reply joins: the target when it opens a thread, its root otherwise, so that threads stay
      * one level deep whatever the client sends.
      */
-    private static ChapterCommentEntity threadRootOf(ChapterCommentEntity repliedTo) {
-        if (repliedTo == null) {
-            return null;
-        }
-
-        return repliedTo.isRoot() ? repliedTo : repliedTo.getParent();
+    private static @Nullable ChapterCommentEntity threadRootOf(@Nullable ChapterCommentEntity repliedTo) {
+        return repliedTo == null ? null : repliedTo.getThreadRoot();
     }
 
     /** The database rather than a counter in memory: the limit survives a restart and holds across instances. */

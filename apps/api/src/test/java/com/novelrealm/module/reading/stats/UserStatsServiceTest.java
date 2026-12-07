@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +21,7 @@ class UserStatsServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final LocalDate TODAY = LocalDate.now();
+    private static final LocalDate TODAY = LocalDate.now(ZoneOffset.UTC);
 
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final LibraryEntryService libraryEntryService = mock(LibraryEntryService.class);

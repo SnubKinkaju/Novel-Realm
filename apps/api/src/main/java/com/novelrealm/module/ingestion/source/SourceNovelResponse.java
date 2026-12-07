@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.novel.NovelImportRequest;
 import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.catalog.novel.SourceFreshnessProjection;
@@ -32,12 +34,12 @@ public record SourceNovelResponse(
         String title,
         String author,
         String description,
-        String coverUrl,
+        @Nullable String coverUrl,
         String rawStatus,
         boolean nsfw,
         int chapterCount,
-        BigDecimal latestNumber,
-        Instant lastChapterAt,
+        @Nullable BigDecimal latestNumber,
+        @Nullable Instant lastChapterAt,
         List<String> genres) {
 
     private static final Pattern WORD_SEPARATOR = Pattern.compile("[^\\p{L}]+");

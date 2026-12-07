@@ -31,6 +31,7 @@ record FeedCursorRequest(@Nullable OffsetDateTime time, long id) {
                     }
                 }
             } catch (IllegalArgumentException | DateTimeException ignored) {
+                // A malformed cursor is refused below, as an out-of-range one.
             }
         }
 

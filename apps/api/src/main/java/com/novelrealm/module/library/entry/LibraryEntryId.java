@@ -3,13 +3,15 @@ package com.novelrealm.module.library.entry;
 import java.io.Serializable;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 /** The key of {@link LibraryEntryEntity}: its fields bear the names of the entity's {@code @Id} attributes. */
 class LibraryEntryId implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private Long userId;
-    private Long novelId;
+    private @Nullable Long userId;
+    private @Nullable Long novelId;
 
     @Override
     public boolean equals(Object other) {

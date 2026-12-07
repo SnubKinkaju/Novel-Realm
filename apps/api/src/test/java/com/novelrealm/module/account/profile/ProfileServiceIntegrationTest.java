@@ -9,10 +9,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,10 +131,12 @@ class ProfileServiceIntegrationTest {
         return List.of(avatar, banner, post, photo);
     }
 
-    private String tracked(String url) {
-        tracked(stored(url));
+    /** A picture the service just stored always has its url. */
+    private String tracked(@Nullable String url) {
+        String present = Objects.requireNonNull(url);
+        tracked(stored(present));
 
-        return url;
+        return present;
     }
 
     private Path tracked(Path file) {
@@ -141,7 +145,7 @@ class ProfileServiceIntegrationTest {
         return file;
     }
 
-    private String avatarUrl() {
+    private @Nullable String avatarUrl() {
         return jdbc.sql("SELECT avatar_url FROM users WHERE id = ?")
                 .param(member)
                 .query(String.class)

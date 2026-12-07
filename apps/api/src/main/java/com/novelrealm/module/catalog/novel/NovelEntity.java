@@ -3,6 +3,7 @@ package com.novelrealm.module.catalog.novel;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import jakarta.persistence.Column;
@@ -19,6 +20,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.catalog.genre.GenreEntity;
 
 /**
@@ -30,7 +33,7 @@ import com.novelrealm.module.catalog.genre.GenreEntity;
 class NovelEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @Column(unique = true)
     private String slug;
@@ -45,7 +48,7 @@ class NovelEntity {
     private String description = "";
 
     @Column(nullable = true)
-    private String coverImageUrl;
+    private @Nullable String coverImageUrl;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -55,25 +58,25 @@ class NovelEntity {
     private boolean nsfw = false;
 
     @Column(name = "source")
-    private String source;
+    private @Nullable String source;
 
     @Column(name = "source_id")
-    private Long sourceId;
+    private @Nullable Long sourceId;
 
     @Column(name = "source_slug")
-    private String sourceSlug;
+    private @Nullable String sourceSlug;
 
     @Column(name = "source_chapter_count")
-    private Integer sourceChapterCount;
+    private @Nullable Integer sourceChapterCount;
 
     @Column(name = "source_latest_number")
-    private BigDecimal sourceLatestNumber;
+    private @Nullable BigDecimal sourceLatestNumber;
 
     @Column(name = "source_last_chapter_at")
-    private Instant sourceLastChapterAt;
+    private @Nullable Instant sourceLastChapterAt;
 
     @Column(name = "last_synced_at")
-    private Instant lastSyncedAt;
+    private @Nullable Instant lastSyncedAt;
 
     @ManyToMany
     @JoinTable(
@@ -90,12 +93,18 @@ class NovelEntity {
 
     protected NovelEntity() {}
 
-    /** A novel with an empty description and no cover. */
+    /**
+     * A novel with an empty description and no cover. The times are those of the creation until {@link #onCreate()}
+     * sets those of the insert.
+     */
     NovelEntity(String slug, String title, String author, NovelStatus status) {
+        Instant now = Instant.now();
         this.slug = slug;
         this.title = title;
         this.author = author;
         this.status = status;
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PrePersist
@@ -110,7 +119,7 @@ class NovelEntity {
     }
 
     Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The novel is not saved yet");
     }
 
     String getSlug() {
@@ -129,7 +138,7 @@ class NovelEntity {
         return description;
     }
 
-    String getCoverUrl() {
+    @Nullable String getCoverUrl() {
         return coverImageUrl;
     }
 
@@ -145,15 +154,15 @@ class NovelEntity {
         return createdAt;
     }
 
-    String getSource() {
+    @Nullable String getSource() {
         return source;
     }
 
-    Long getSourceId() {
+    @Nullable Long getSourceId() {
         return sourceId;
     }
 
-    String getSourceSlug() {
+    @Nullable String getSourceSlug() {
         return sourceSlug;
     }
 
@@ -161,7 +170,7 @@ class NovelEntity {
         return new SourceFreshnessProjection(sourceChapterCount, sourceLatestNumber, sourceLastChapterAt);
     }
 
-    Instant getLastSyncedAt() {
+    @Nullable Instant getLastSyncedAt() {
         return lastSyncedAt;
     }
 

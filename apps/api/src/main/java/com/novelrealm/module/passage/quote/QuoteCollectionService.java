@@ -6,8 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -74,8 +76,8 @@ class QuoteCollectionService {
         Map<Long, QuoteCardResponse> cards = quoteCards.cards(quotes.map(PassageAnnotationEntity::getId).toList());
 
         return quotes.map(quote -> {
-            ChapterResponse chapter = chapters.get(quote.getChapterId());
-            var place = new QuotePlace(chapter, novels.get(chapter.novelId()));
+            ChapterResponse chapter = Objects.requireNonNull(chapters.get(quote.getChapterId()));
+            var place = new QuotePlace(chapter, Objects.requireNonNull(novels.get(chapter.novelId())));
 
             return QuoteResponse.from(quote, place, publications.get(quote.getId()), cards.get(quote.getId()));
         });
@@ -101,13 +103,13 @@ class QuoteCollectionService {
                 countsByChapter.stream().map(ChapterQuoteCountProjection::getChapterId).toList());
 
         Map<Long, Long> countsByNovel = countsByChapter.stream().collect(Collectors.groupingBy(
-                count -> chapters.get(count.getChapterId()).novelId(),
+                count -> Objects.requireNonNull(chapters.get(count.getChapterId())).novelId(),
                 Collectors.summingLong(ChapterQuoteCountProjection::getCount)));
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(countsByNovel.keySet());
 
         return countsByNovel.entrySet().stream()
                 .map(count -> new NovelQuoteCountResponse(
-                        count.getKey(), novels.get(count.getKey()).title(), count.getValue()))
+                        count.getKey(), Objects.requireNonNull(novels.get(count.getKey())).title(), count.getValue()))
                 .sorted(Comparator.comparingLong(NovelQuoteCountResponse::count).reversed()
                         .thenComparing(NovelQuoteCountResponse::novelId))
                 .toList();
@@ -146,7 +148,7 @@ class QuoteCollectionService {
      * The {@code like} pattern of a search, every text for a blank one. The wildcards of SQL are escaped, since the
      * reader looks for these characters themselves, with {@code !}, which needs no escaping in Java nor in JPQL.
      */
-    private static String likePattern(String search) {
+    private static String likePattern(@Nullable String search) {
         if (search == null || search.isBlank()) {
             return EVERY_TEXT;
         }

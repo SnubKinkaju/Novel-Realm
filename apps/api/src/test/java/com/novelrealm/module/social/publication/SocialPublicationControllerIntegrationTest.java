@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -211,11 +212,11 @@ class SocialPublicationControllerIntegrationTest {
         return perform(multipart("/api/social/media").file(file), member, expected);
     }
 
-    private JsonNode call(Member member, String method, String path, Object body, int expected) throws Exception {
+    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
         return perform(json(request(HttpMethod.valueOf(method), path), body), member, expected);
     }
 
-    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, Object body) {
+    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, @Nullable Object body) {
         return body == null ? builder : builder.contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(body));
     }
 

@@ -1,5 +1,7 @@
 package com.novelrealm.module.account.throttle;
 
+import java.util.Objects;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,6 @@ class ThrottleExceptionHandler {
 
         return ResponseEntity.status(status)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.retryAfter().toSeconds()))
-                .body(new ErrorResponse(status.value(), exception.getMessage()));
+                .body(new ErrorResponse(status.value(), Objects.requireNonNull(exception.getMessage())));
     }
 }

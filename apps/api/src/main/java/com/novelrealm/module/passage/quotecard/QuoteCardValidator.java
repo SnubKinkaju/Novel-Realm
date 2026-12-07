@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -33,11 +34,12 @@ final class QuoteCardValidator {
             throw QuoteCardException.invalid(QuoteCardRequest.LONG_REWRITE);
         }
 
-        if (!apart(design.marks(), shown(design, quoted))) {
+        // The request turns a missing list into an empty one.
+        if (!apart(Objects.requireNonNull(design.marks()), shown(design, quoted))) {
             throw QuoteCardException.invalid(QuoteCardRequest.TOO_MANY_MARKS);
         }
 
-        if (!distinct(design.layout())) {
+        if (!distinct(Objects.requireNonNull(design.layout()))) {
             throw QuoteCardException.invalid(QuoteCardRequest.INVALID_LAYOUT);
         }
     }

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -139,7 +140,11 @@ public class NotificationService {
         return new NotificationReadResponse(marked, notificationRepository.countByUserIdAndReadFalse(userId));
     }
 
-    /** @throws NotificationNotFoundException when the notification is not one of the user's */
+    /**
+     * Marks one notification of the user as read.
+     *
+     * @throws NotificationNotFoundException when the notification is not one of the user's
+     */
     @Transactional
     public void markRead(String email, Long notificationId) {
         Long userId = lockBell(email);
@@ -195,7 +200,8 @@ public class NotificationService {
                 .collect(Collectors.toMap(ChapterTitleProjection::getId, Function.identity()));
     }
 
-    private static Set<Long> idsOf(List<NotificationEntity> notifications, Function<NotificationEntity, Long> id) {
+    private static Set<Long> idsOf(
+            List<NotificationEntity> notifications, Function<NotificationEntity, @Nullable Long> id) {
         return notifications.stream().map(id).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
@@ -236,7 +242,7 @@ public class NotificationService {
                     notification.getCreatedAt());
         }
 
-        private static <T> Optional<T> find(Map<Long, T> labels, Long id) {
+        private static <T> Optional<T> find(Map<Long, T> labels, @Nullable Long id) {
             return id == null ? Optional.empty() : Optional.ofNullable(labels.get(id));
         }
     }

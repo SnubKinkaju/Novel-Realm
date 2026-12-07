@@ -69,7 +69,7 @@ class QuoteCollectionServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(quote), call.getArgument(1), 1));
 
         Page<QuoteResponse> page = service.list(
-                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", null, null, null));
+                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", 0, 0, QuoteListRequest.DEFAULT_PAGE_SIZE));
 
         assertThat(search.getValue().pattern()).isEqualTo("%100!%!_!!%");
         assertThat(search.getValue().since()).isEqualTo(Instant.EPOCH);
@@ -123,10 +123,12 @@ class QuoteCollectionServiceTest {
 
     private static ChapterQuoteCountProjection count(long chapterId, long count) {
         return new ChapterQuoteCountProjection() {
+            @Override
             public Long getChapterId() {
                 return chapterId;
             }
 
+            @Override
             public long getCount() {
                 return count;
             }

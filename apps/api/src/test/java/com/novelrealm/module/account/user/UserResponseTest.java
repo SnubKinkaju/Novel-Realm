@@ -2,6 +2,7 @@ package com.novelrealm.module.account.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -38,7 +39,7 @@ class UserResponseTest {
         assertThat(UserResponse.own(user(null), false).preferences()).isNull();
     }
 
-    private static UserEntity user(String preferences) {
+    private static UserEntity user(@Nullable String preferences) {
         UserEntity user = new UserEntity("Alice", EMAIL, "hash", AuthProviderType.LOCAL);
         ReflectionTestUtils.setField(user, "id", 7L);
         user.setAvatarUrl("/uploads/avatars/a.png");

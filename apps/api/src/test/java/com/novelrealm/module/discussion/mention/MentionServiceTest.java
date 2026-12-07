@@ -78,7 +78,7 @@ class MentionServiceTest {
         long alice = reader("alice");
         mentions.attach(message(author, "hi @alice"), List.of(alice));
 
-        directory.put(alice, new UserCardProjection(alice, "alicia", null));
+        directory.put(alice, new UserCardProjection(alice, "alicia", "https://avatars/alicia.png"));
 
         assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author))
                 .containsEntry(MESSAGE_ID, List.of(new MentionResponse(alice, "alice", "alicia")));
@@ -127,7 +127,7 @@ class MentionServiceTest {
                 .setParameter("pseudo", pseudo)
                 .setParameter("email", pseudo + "@example.com")
                 .getSingleResult()).longValue();
-        directory.put(id, new UserCardProjection(id, pseudo, null));
+        directory.put(id, new UserCardProjection(id, pseudo, "https://avatars/" + pseudo + ".png"));
 
         return id;
     }

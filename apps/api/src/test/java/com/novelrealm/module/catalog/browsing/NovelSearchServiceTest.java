@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -90,11 +91,11 @@ class NovelSearchServiceTest {
         return new Searched(criteria.getValue(), order.getValue(), page.getValue());
     }
 
-    private static NovelSearchRequest request(String sort, NovelSortDirection direction) {
+    private static NovelSearchRequest request(@Nullable String sort, @Nullable NovelSortDirection direction) {
         return new NovelSearchRequest(null, null, null, null, null, sort, direction, null, null);
     }
 
-    private static NovelSearchRequest paged(Integer page, Integer size) {
+    private static NovelSearchRequest paged(@Nullable Integer page, @Nullable Integer size) {
         return new NovelSearchRequest(null, null, null, null, null, null, null, page, size);
     }
 

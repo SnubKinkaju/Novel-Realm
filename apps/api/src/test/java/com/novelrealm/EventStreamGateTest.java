@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -76,14 +77,14 @@ class EventStreamGateTest {
                 INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
                 VALUES ('Stream reader', ?, 'hash', 'LOCAL', now(), now())
                 """, EMAIL);
-        novelId = jdbc.queryForObject("""
+        novelId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO novels (title, author, description, status, created_at, updated_at)
                 VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
-                """, Long.class);
-        chapterId = jdbc.queryForObject("""
+                """, Long.class));
+        chapterId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
                 VALUES (?, 1, 'Chapter', 'Text', now(), now()) RETURNING id
-                """, Long.class, novelId);
+                """, Long.class, novelId));
     }
 
     /** The server commits what it is given, outside any transaction of the test: the other tests share its database. */

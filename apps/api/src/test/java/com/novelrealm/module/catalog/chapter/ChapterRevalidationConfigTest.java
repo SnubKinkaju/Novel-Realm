@@ -6,6 +6,7 @@ import java.io.IOException;
 
 import jakarta.servlet.ServletException;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -29,7 +30,7 @@ class ChapterRevalidationConfigTest {
         assertThat(etagOf("/api/chapters/320/live")).isNull();
     }
 
-    private String etagOf(String path) throws ServletException, IOException {
+    private @Nullable String etagOf(String path) throws ServletException, IOException {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(new MockHttpServletRequest("GET", path), response,

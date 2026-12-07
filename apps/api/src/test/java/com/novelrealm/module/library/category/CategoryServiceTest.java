@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.library.membership.LibraryMembershipService;
@@ -35,7 +36,7 @@ class CategoryServiceTest {
 
     @Test
     void listsEachCategoryWithItsNovels() {
-        CategoryEntity shelf = new CategoryEntity(USER_ID, "Shelf");
+        CategoryEntity shelf = stored(new CategoryEntity(USER_ID, "Shelf"));
         shelf.addNovel(NOVEL.id());
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
         when(categoryRepository.findByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(shelf));
@@ -61,7 +62,7 @@ class CategoryServiceTest {
 
     @Test
     void keepsTheNameOfACategoryWithoutAConflict() {
-        CategoryEntity shelf = new CategoryEntity(USER_ID, "Same");
+        CategoryEntity shelf = stored(new CategoryEntity(USER_ID, "Same"));
         ownedCategory(shelf);
         when(categoryRepository.existsByUserIdAndName(USER_ID, "Same")).thenReturn(true);
 
@@ -103,6 +104,13 @@ class CategoryServiceTest {
 
         assertThat(shelf.getNovelIds()).containsExactly(8L);
         assertThat(other.getNovelIds()).isEmpty();
+    }
+
+    /** The category with the id the database gives it on insert. */
+    private static CategoryEntity stored(CategoryEntity category) {
+        ReflectionTestUtils.setField(category, "id", CATEGORY_ID);
+
+        return category;
     }
 
     private void ownedCategory(CategoryEntity category) {

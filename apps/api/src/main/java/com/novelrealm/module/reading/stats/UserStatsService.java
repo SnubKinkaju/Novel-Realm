@@ -1,6 +1,7 @@
 package com.novelrealm.module.reading.stats;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,7 +44,7 @@ class UserStatsService {
                 countCompletedNovels(userId),
                 favoriteService.countFavorites(userId),
                 readingDays.size(),
-                currentStreak(readingDays, LocalDate.now()),
+                currentStreak(readingDays, LocalDate.now(ZoneOffset.UTC)),
                 longestStreak(readingDays));
     }
 

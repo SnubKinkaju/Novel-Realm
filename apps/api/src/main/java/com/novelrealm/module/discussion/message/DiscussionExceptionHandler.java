@@ -1,5 +1,7 @@
 package com.novelrealm.module.discussion.message;
 
+import java.util.Objects;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,16 +14,16 @@ class DiscussionExceptionHandler {
 
     @ExceptionHandler(CommentRateLimitedException.class)
     ResponseEntity<ErrorResponse> handleCommentRateLimited(CommentRateLimitedException exception) {
-        return ErrorResponse.respond(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage());
+        return ErrorResponse.respond(HttpStatus.TOO_MANY_REQUESTS, Objects.requireNonNull(exception.getMessage()));
     }
 
     @ExceptionHandler(InvalidMentionException.class)
     ResponseEntity<ErrorResponse> handleInvalidMention(InvalidMentionException exception) {
-        return ErrorResponse.respond(HttpStatus.BAD_REQUEST, exception.getMessage());
+        return ErrorResponse.respond(HttpStatus.BAD_REQUEST, Objects.requireNonNull(exception.getMessage()));
     }
 
     @ExceptionHandler(InvalidCommentException.class)
     ResponseEntity<ErrorResponse> handleInvalidComment(InvalidCommentException exception) {
-        return ErrorResponse.respond(HttpStatus.BAD_REQUEST, exception.getMessage());
+        return ErrorResponse.respond(HttpStatus.BAD_REQUEST, Objects.requireNonNull(exception.getMessage()));
     }
 }

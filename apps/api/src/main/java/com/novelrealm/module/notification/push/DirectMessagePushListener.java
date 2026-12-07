@@ -1,5 +1,7 @@
 package com.novelrealm.module.notification.push;
 
+import java.util.Objects;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -27,7 +29,7 @@ class DirectMessagePushListener {
 
             if (!tokens.isEmpty()) {
                 messages.payload(event).ifPresent(data -> tokens.forEach(token -> dispatcher.send(
-                        new PushRequest(token, data, true, data.get("groupKey")))));
+                        new PushRequest(token, data, true, Objects.requireNonNull(data.get("groupKey"))))));
             }
         });
     }

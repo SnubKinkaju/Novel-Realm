@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -132,7 +133,7 @@ class DiscussionRestrictionGateTest {
         assertThat(threads(alice).at("/content/0/replies").size()).isZero();
     }
 
-    private long comment(Member author, Long parentId) throws Exception {
+    private long comment(Member author, @Nullable Long parentId) throws Exception {
         var body = parentId == null ? Map.of("body", "Message") : Map.of("body", "Reply", "parentId", parentId);
         long id = call(author, "POST", "/api/chapters/" + chapter + "/comments", body, 201).get("id").asLong();
 
@@ -167,7 +168,8 @@ class DiscussionRestrictionGateTest {
         return StreamSupport.stream(threads.get("content").spliterator(), false).map(root -> root.get("id").asLong()).toList();
     }
 
-    private JsonNode call(Member member, String method, String path, Object body, int expected) throws Exception {
+    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected)
+            throws Exception {
         var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
 
         if (body != null) {

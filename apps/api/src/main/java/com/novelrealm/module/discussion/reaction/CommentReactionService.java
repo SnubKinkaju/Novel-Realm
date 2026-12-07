@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,7 +62,8 @@ public class CommentReactionService {
      */
     @Transactional(readOnly = true)
     public Map<Long, CommentReactionsResponse> summarize(
-            SourceKind kind, Collection<Long> messageIds, Long currentUserId, HiddenMembersProjection hidden) {
+            SourceKind kind, Collection<Long> messageIds, @Nullable Long currentUserId,
+            HiddenMembersProjection hidden) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
@@ -89,7 +91,7 @@ public class CommentReactionService {
     // The sort is stable: emoji used as often keep the order they first appeared in, the same from one call to the
     // next for the same rows.
     private static CommentReactionsResponse summaryOf(
-            Long messageId, List<CommentReactionEntity> reactions, Long currentUserId) {
+            Long messageId, List<CommentReactionEntity> reactions, @Nullable Long currentUserId) {
         Map<String, Long> countsByEmoji = reactions.stream()
                 .collect(Collectors.groupingBy(
                         CommentReactionEntity::getEmoji, LinkedHashMap::new, Collectors.counting()));

@@ -3,6 +3,7 @@ package com.novelrealm.module.reading.libraryresume;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,7 +52,7 @@ class LibraryResumeService {
                 """).param("owner",owner).param("everywhere",scope == ResumeScopeType.ALL_READINGS).param("limit",limit)
                 .query((r,i) -> new Opening(r.getLong(1),r.getObject(2,OffsetDateTime.class).toInstant())).list();
         var novels = catalog.novelsByIds(opened.stream().map(Opening::novel).toList());
-        return opened.stream().map(row -> new LibraryResumeResponse(novels.get(row.novel()), row.opened(),
+        return opened.stream().map(row -> new LibraryResumeResponse(Objects.requireNonNull(novels.get(row.novel())), row.opened(),
                 resolver.resolve(owner,row.novel()))).toList();
     }
 }

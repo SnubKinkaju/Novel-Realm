@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -168,7 +169,7 @@ class AuthenticationGateTest {
         assertThat(status(get("/api/users/me"), phone)).isEqualTo(200);
 
         MockHttpServletResponse change = changePassword(laptop, PASSWORD, NEW_PASSWORD);
-        String renewed = change.getHeader(REFRESHED_TOKEN_HEADER);
+        String renewed = Objects.requireNonNull(change.getHeader(REFRESHED_TOKEN_HEADER));
 
         assertThat(change.getStatus()).isEqualTo(204);
         assertThat(status(get("/api/users/me"), phone)).isEqualTo(401);
@@ -183,8 +184,8 @@ class AuthenticationGateTest {
         startSessionsAtTheEpoch(reader);
         String owner = token(login(reader, PASSWORD));
         String stolen = tokenIssued(reader, Duration.ofDays(5));
-        String renewed = perform(get("/api/users/me").header("Authorization", "Bearer " + stolen))
-                .getHeader(REFRESHED_TOKEN_HEADER);
+        String renewed = Objects.requireNonNull(perform(get("/api/users/me").header("Authorization", "Bearer " + stolen))
+                .getHeader(REFRESHED_TOKEN_HEADER));
 
         assertThat(status(get("/api/users/me"), renewed)).isEqualTo(200);
         assertThat(changePassword(owner, PASSWORD, NEW_PASSWORD).getStatus()).isEqualTo(204);

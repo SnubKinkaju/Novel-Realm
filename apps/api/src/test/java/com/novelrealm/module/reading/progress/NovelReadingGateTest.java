@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.persistence.EntityManager;
 
@@ -19,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.reading.mark.ChapterMarksRequest;
 import com.novelrealm.module.reading.mark.ChapterMarksService;
+import com.novelrealm.module.reading.resume.NovelResumeResponse;
+import com.novelrealm.module.reading.resume.NovelResumeResponse.ResumeChapter;
 import com.novelrealm.module.reading.resume.NovelResumeResponse.ResumeMode;
 import com.novelrealm.module.reading.view.ChapterListViewService;
 import com.novelrealm.module.reading.view.ChapterViewRequest;
@@ -72,15 +75,15 @@ class NovelReadingGateTest {
     void resumesTheLastRealOpeningRegardlessOfManualChanges() {
         progress.savePosition(EMAIL, first, 20);
         progress.savePosition(EMAIL, second, 42);
-        assertThat(resume.resolve(reader, novel).target().chapterId()).isEqualTo(first);
+        assertThat(target(resume.resolve(reader, novel)).chapterId()).isEqualTo(first);
 
         progress.open(EMAIL, second);
         progress.setRead(EMAIL, first, true);
         progress.setRead(EMAIL, first, false);
 
         var next = resume.resolve(reader, novel);
-        assertThat(next.target().chapterId()).isEqualTo(second);
-        assertThat(next.target().scrollPosition()).isEqualTo(42);
+        assertThat(target(next).chapterId()).isEqualTo(second);
+        assertThat(target(next).scrollPosition()).isEqualTo(42);
         assertThat(next.lastFinished()).isNull();
     }
 
@@ -91,12 +94,12 @@ class NovelReadingGateTest {
         var all = resume.resolve(reader, novel);
 
         assertThat(all.mode()).isEqualTo(ResumeMode.REREAD);
-        assertThat(all.target().chapterId()).isEqualTo(first);
+        assertThat(target(all).chapterId()).isEqualTo(first);
         progress.setRead(EMAIL, second, false);
 
         var undone = resume.resolve(reader, novel);
         assertThat(undone.lastFinished()).isEqualTo(all.lastFinished());
-        assertThat(undone.target().scrollPosition()).isZero();
+        assertThat(target(undone).scrollPosition()).isZero();
         assertThat(progress.getNovelProgress(EMAIL, novel)).filteredOn(p -> p.chapterId() == second)
                 .extracting(ChapterProgressResponse::scrollPosition).containsExactly(100);
     }
@@ -110,7 +113,7 @@ class NovelReadingGateTest {
         assertThat(marks.read(reader, novel, change)).containsExactly(first, second);
         assertThat(marks.read(reader, novel, change)).isEmpty();
         entities.clear();
-        assertThat(resume.resolve(reader, novel).target().scrollPosition()).isEqualTo(42);
+        assertThat(target(resume.resolve(reader, novel)).scrollPosition()).isEqualTo(42);
     }
 
     @Test
@@ -134,6 +137,11 @@ class NovelReadingGateTest {
 
         views.replace(reader, novel, new ChapterViewRequest(null, null, null, null, null));
         assertThat(views.get(reader, novel).effective()).isEqualTo(settings.account());
+    }
+
+    /** The chapter a resume opens: a novel with chapters always has one. */
+    private static ResumeChapter target(NovelResumeResponse resolved) {
+        return Objects.requireNonNull(resolved.target());
     }
 
     private long chapter(int number) {

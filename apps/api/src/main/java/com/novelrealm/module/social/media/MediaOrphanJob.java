@@ -30,7 +30,7 @@ class MediaOrphanJob {
     public void sweep() {
         List<String> urls = jdbc.sql("""
                 DELETE FROM social_media WHERE post_id IS NULL AND created_at < now() - interval '1 day' RETURNING url
-                """).query(String.class).list();
+                """).query((r, i) -> r.getString(1)).list();
 
         urls.forEach(storage::deleteAfterCommit);
     }

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -60,7 +61,7 @@ public class MemberFollowControllerIntegrationTest {
         members.follow(viewer, followed);
         members.follow(fan, viewer);
 
-        JsonNode page = members.get(viewer, "/api/members/search?q=" + word.toLowerCase() + "&limit=3");
+        JsonNode page = members.get(viewer, "/api/members/search?q=" + word.toLowerCase(Locale.ROOT) + "&limit=3");
         assertThat(SocialMembers.pseudos(page.get("items"), null)).containsExactly(exact.pseudo(), prefix.pseudo(), followed.pseudo());
         assertThat(page.get("nextCursor").asString()).isEqualTo("3");
 

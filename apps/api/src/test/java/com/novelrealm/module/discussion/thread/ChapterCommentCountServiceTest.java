@@ -89,10 +89,12 @@ class ChapterCommentCountServiceTest {
 
     private static ChapterCommentCount count(long chapterId, long count) {
         return new ChapterCommentCount() {
+            @Override
             public Long getChapterId() {
                 return chapterId;
             }
 
+            @Override
             public long getCount() {
                 return count;
             }

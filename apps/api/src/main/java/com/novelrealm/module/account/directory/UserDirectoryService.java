@@ -28,13 +28,21 @@ public class UserDirectoryService {
         this.userRepository = userRepository;
     }
 
-    /** @throws UserNotFoundException when no user signs in with this email */
+    /**
+     * The id of the user who signs in with this email.
+     *
+     * @throws UserNotFoundException when no user signs in with this email
+     */
     @Transactional(readOnly = true)
     public Long requireIdByEmail(String email) {
         return requireCardByEmail(email).id();
     }
 
-    /** @throws UserNotFoundException when no user signs in with this email */
+    /**
+     * The card of the user who signs in with this email.
+     *
+     * @throws UserNotFoundException when no user signs in with this email
+     */
     @Transactional(readOnly = true)
     public UserCardProjection requireCardByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -42,7 +50,11 @@ public class UserDirectoryService {
                 .orElseThrow(() -> new UserNotFoundException(email));
     }
 
-    /** @throws UserNotFoundException when the user does not exist */
+    /**
+     * The card of the user of this id.
+     *
+     * @throws UserNotFoundException when the user does not exist
+     */
     @Transactional(readOnly = true)
     public UserCardProjection requireCard(Long userId) {
         return userRepository.findById(userId)
@@ -73,7 +85,7 @@ public class UserDirectoryService {
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, Long viewer, boolean writing) {
+    public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, @Nullable Long viewer, boolean writing) {
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -83,7 +95,11 @@ public class UserDirectoryService {
                 .collect(Collectors.toUnmodifiableMap(UserCardProjection::id, Function.identity()));
     }
 
-    /** @param viewerId the signed-in reader, or null for an anonymous one, who hides nobody */
+    /**
+     * The members this reader does not see in the discussions.
+     *
+     * @param viewerId the signed-in reader, or null for an anonymous one, who hides nobody
+     */
     @Transactional(readOnly = true)
     public HiddenMembersProjection hiddenFrom(@Nullable Long viewerId) {
         if (viewerId == null) {

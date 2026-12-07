@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -33,7 +34,7 @@ class RevalidationFilterTest {
 
     @Test
     void aRequestNamingTheEtagReceivesA304WithoutABody() throws ServletException, IOException {
-        String etag = call(get("/api/kept/10"), writingTheBody()).getHeader(HttpHeaders.ETAG);
+        String etag = Objects.requireNonNull(call(get("/api/kept/10"), writingTheBody()).getHeader(HttpHeaders.ETAG));
         MockHttpServletRequest again = get("/api/kept/10");
 
         again.addHeader(HttpHeaders.IF_NONE_MATCH, etag);

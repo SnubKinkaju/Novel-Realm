@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -109,7 +110,7 @@ class OwnChapterCommentServiceTest {
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
-    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+    private static ChapterCommentEntity comment(long id, long userId, @Nullable ChapterCommentEntity parent) {
         ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", Instant.EPOCH);

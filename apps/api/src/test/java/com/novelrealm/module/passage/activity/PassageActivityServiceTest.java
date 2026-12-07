@@ -200,14 +200,17 @@ class PassageActivityServiceTest {
 
     private static CommentTallyProjection comments(int blockIndex, String textHash, long total) {
         return new CommentTallyProjection() {
+            @Override
             public int getBlockIndex() {
                 return blockIndex;
             }
 
+            @Override
             public String getTextHash() {
                 return textHash;
             }
 
+            @Override
             public long getTotal() {
                 return total;
             }
@@ -222,22 +225,27 @@ class PassageActivityServiceTest {
     private static ReactionTallyProjection reactions(
             int blockIndex, String textHash, String emoji, long total, boolean mine) {
         return new ReactionTallyProjection() {
+            @Override
             public int getBlockIndex() {
                 return blockIndex;
             }
 
+            @Override
             public String getTextHash() {
                 return textHash;
             }
 
+            @Override
             public String getEmoji() {
                 return emoji;
             }
 
+            @Override
             public long getTotal() {
                 return total;
             }
 
+            @Override
             public long getMine() {
                 return mine ? 1 : 0;
             }

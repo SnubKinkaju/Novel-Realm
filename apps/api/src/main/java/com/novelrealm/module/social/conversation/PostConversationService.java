@@ -76,13 +76,17 @@ class PostConversationService {
      */
     void removeReply(Reader reader, long post, long reply) {
         long viewer = access.viewer(reader.email());
-        jdbc.sql("""
+        boolean removable = jdbc.sql("""
                 SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
                 WHERE r.id = :reply AND r.post_id = :post
                   AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_can_read(:viewer, r.author_id)))
                 FOR UPDATE OF r
                 """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
-                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+                .query(Long.class).optional().isPresent();
+
+        if (!removable) {
+            throw SocialAccessService.unavailable();
+        }
 
         jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE reply_id = ? AND kind = 'REPLY'")
                 .param(reply).update();
@@ -110,8 +114,12 @@ class PostConversationService {
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         access.lockMembers(viewer, author);
 
-        jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
-                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+        boolean exists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+                .query(Long.class).optional().isPresent();
+
+        if (!exists) {
+            throw SocialAccessService.unavailable();
+        }
     }
 
     private static void requireOpen(SocialPostResponse post) {

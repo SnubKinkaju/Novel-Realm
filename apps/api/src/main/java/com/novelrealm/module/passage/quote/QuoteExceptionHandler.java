@@ -1,5 +1,7 @@
 package com.novelrealm.module.passage.quote;
 
+import java.util.Objects;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,6 +14,6 @@ class QuoteExceptionHandler {
 
     @ExceptionHandler(QuoteNotFoundException.class)
     ResponseEntity<ErrorResponse> handleNotFound(QuoteNotFoundException exception) {
-        return ErrorResponse.respond(HttpStatus.NOT_FOUND, exception.getMessage());
+        return ErrorResponse.respond(HttpStatus.NOT_FOUND, Objects.requireNonNull(exception.getMessage()));
     }
 }

@@ -2,6 +2,7 @@ package com.novelrealm.platform.security;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -50,6 +51,11 @@ class SessionJwtValidator implements OAuth2TokenValidator<Jwt> {
     /** The value of {@value #SESSIONS_CLAIM}, in microseconds, the precision the database keeps. */
     static long claimOf(Instant sessionsValidFrom) {
         return ChronoUnit.MICROS.between(Instant.EPOCH, sessionsValidFrom);
+    }
+
+    /** The subject of a token this validator accepted, which it refuses without one. */
+    static String subjectOf(Jwt jwt) {
+        return Objects.requireNonNull(jwt.getSubject());
     }
 
     /** Empty for a token issued before the claim existed. */

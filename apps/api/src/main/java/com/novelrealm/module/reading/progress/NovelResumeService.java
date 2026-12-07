@@ -3,6 +3,7 @@ package com.novelrealm.module.reading.progress;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -55,7 +56,8 @@ public class NovelResumeService {
                 .filter(c -> !progress.containsKey(c.id()) || !progress.get(c.id()).isRead()).toList();
         var finished = rows.stream().filter(p -> p.getLastFinishedAt() != null)
                 .max(Comparator.comparing(ChapterProgressEntity::getLastFinishedAt).thenComparing(ChapterProgressEntity::getChapterId))
-                .map(p -> new FinishedChapter(p.getChapterId(), byId.get(p.getChapterId()).chapterNumber(), p.getLastFinishedAt()));
+                .map(p -> new FinishedChapter(p.getChapterId(), Objects.requireNonNull(byId.get(p.getChapterId())).chapterNumber(),
+                        Objects.requireNonNull(p.getLastFinishedAt())));
 
         if (unread.isEmpty()) {
             return new NovelResumeResponse(chapters.size(), chapters.size(), ResumeMode.REREAD,

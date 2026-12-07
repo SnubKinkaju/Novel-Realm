@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -118,7 +119,8 @@ class ChapterParticipantServiceTest {
         verifyNoInteractions(mentionSuggestions);
     }
 
-    private static ChapterCommentEntity comment(long id, long userId, long chapterId, ChapterCommentEntity parent) {
+    private static ChapterCommentEntity comment(
+            long id, long userId, long chapterId, @Nullable ChapterCommentEntity parent) {
         ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, userId, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
 

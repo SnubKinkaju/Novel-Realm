@@ -85,34 +85,38 @@ class SocialPublicationService {
             throw SocialAccessService.invalid("Joignez une seule chose : une carte, un avis ou des images.");
         }
 
-        if (request.quoteId() != null) {
-            return quote(author, request);
+        Long quoteId = request.quoteId();
+
+        if (quoteId != null) {
+            return quote(author, quoteId, request);
         }
 
-        return request.reviewId() != null ? review(author, request) : note(author, request);
+        Long reviewId = request.reviewId();
+
+        return reviewId != null ? review(author, reviewId, request) : note(author, request);
     }
 
     /** A card always shows its book: the post hangs on the quote's chapter, whatever the request names. */
-    private Draft quote(long author, CreateSocialPostRequest request) {
+    private Draft quote(long author, long quoteId, CreateSocialPostRequest request) {
         Draft draft = jdbc.sql("""
                 SELECT 'QUOTE' AS kind, c.novel_id AS novel, q.chapter_id AS chapter
                 FROM passage_annotation q JOIN chapters c ON c.id = q.chapter_id
                 WHERE q.id = ? AND q.user_id = ? AND q.kind = 'QUOTE' FOR KEY SHARE OF q, c
-                """).params(request.quoteId(), author).query(Draft.class).optional().orElseThrow(SocialAccessService::unavailable);
+                """).params(quoteId, author).query(Draft.class).optional().orElseThrow(SocialAccessService::unavailable);
 
         requireSame(request.novelId(), draft.novel(), "Le roman ne correspond pas à la citation.");
         requireSame(request.chapterId(), draft.chapter(), "Le chapitre ne correspond pas à la citation.");
-        requireUnpublished("quote_id", request.quoteId(), "Cette citation est déjà publiée.");
+        requireUnpublished("quote_id", quoteId, "Cette citation est déjà publiée.");
 
         return draft;
     }
 
-    private Draft review(long author, CreateSocialPostRequest request) {
+    private Draft review(long author, long reviewId, CreateSocialPostRequest request) {
         long novel = jdbc.sql("SELECT novel_id FROM review WHERE id = ? AND user_id = ? FOR SHARE")
-                .params(request.reviewId(), author).query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+                .params(reviewId, author).query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
 
         requireSame(request.novelId(), novel, "Le roman ne correspond pas à l’avis.");
-        requireUnpublished("review_id", request.reviewId(), "Cet avis est déjà publié.");
+        requireUnpublished("review_id", reviewId, "Cet avis est déjà publié.");
 
         return new Draft(SocialPostKind.REVIEW, novel, chapter(novel, request.chapterId()));
     }
@@ -132,8 +136,12 @@ class SocialPublicationService {
             requireSame(novel, owner, "Le chapitre ne correspond pas au roman.");
             novel = owner;
         } else if (novel != null) {
-            jdbc.sql("SELECT id FROM novels WHERE id = ? FOR KEY SHARE").param(novel).query(Long.class).optional()
-                    .orElseThrow(SocialAccessService::unavailable);
+            boolean exists = jdbc.sql("SELECT id FROM novels WHERE id = ? FOR KEY SHARE").param(novel)
+                    .query(Long.class).optional().isPresent();
+
+            if (!exists) {
+                throw SocialAccessService.unavailable();
+            }
         }
 
         return new Draft(SocialPostKind.NOTE, novel, request.chapterId());
@@ -145,7 +153,7 @@ class SocialPublicationService {
             String alt = image.alt() == null || image.alt().isBlank() ? null : image.alt().strip();
             int bound = jdbc.sql("""
                     UPDATE social_media SET post_id = ?, position = ?, alt = ? WHERE id = ? AND owner_id = ? AND post_id IS NULL
-                    """).params(post, position, alt, image.id(), author).update();
+                    """).param(post).param(position).param(alt).param(image.id()).param(author).update();
 
             if (bound != 1) {
                 throw SocialAccessService.invalid("Image indisponible. Ajoutez-la de nouveau.");

@@ -65,6 +65,7 @@ class AuthenticationServiceTest {
     @Test
     void loginLooksTheAccountUpWhateverCaseTheMemberTypes() {
         UserEntity user = new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL);
+        ReflectionTestUtils.setField(user, "id", 1L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
         when(tokenService.issue(EMAIL, response)).thenReturn(TOKEN);

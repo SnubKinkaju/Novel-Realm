@@ -27,7 +27,7 @@ public final class GifUrlValidator {
      *
      * @throws InvalidCommentException when the URL is malformed or does not come from the provider
      */
-    public static Optional<String> requireProviderUrl(String raw) {
+    public static Optional<String> requireProviderUrl(@Nullable String raw) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }
@@ -64,7 +64,7 @@ public final class GifUrlValidator {
         }
     }
 
-    private static boolean isProviderHost(String host) {
+    private static boolean isProviderHost(@Nullable String host) {
         return host != null && (host.equals(PROVIDER_DOMAIN) || host.endsWith(PROVIDER_SUBDOMAIN_SUFFIX));
     }
 

@@ -15,6 +15,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -63,13 +64,21 @@ public class ChapterCatalogService {
         this.events = events;
     }
 
-    /** @throws ChapterNotFoundException when the chapter does not exist */
+    /**
+     * The chapter of this id.
+     *
+     * @throws ChapterNotFoundException when the chapter does not exist
+     */
     @Transactional(readOnly = true)
     public ChapterResponse requireChapter(Long chapterId) {
         return ChapterResponse.from(requireEntity(chapterId));
     }
 
-    /** @throws ChapterNotFoundException when the chapter does not exist */
+    /**
+     * The text of the chapter of this id.
+     *
+     * @throws ChapterNotFoundException when the chapter does not exist
+     */
     @Transactional(readOnly = true)
     public String requireContent(Long chapterId) {
         return requireEntity(chapterId).getContent();
@@ -181,14 +190,14 @@ public class ChapterCatalogService {
     }
 
     /** The blocks of a chapter, in order. */
-    public static List<String> splitBlocks(String content) {
+    public static List<String> splitBlocks(@Nullable String content) {
         List<String> blocks = new ArrayList<>();
 
         if (content == null) {
             return blocks;
         }
 
-        for (String line : content.split(LINE_BREAK)) {
+        for (String line : content.split(LINE_BREAK, -1)) {
             String trimmed = line.strip();
 
             if (!trimmed.isEmpty()) {
@@ -217,7 +226,7 @@ public class ChapterCatalogService {
      * neighbours, else anywhere. When the hash matches nowhere the anchor is dead: losing the passage is better than
      * pointing at a text that is not the original.
      */
-    public static BlockResolution resolveBlock(List<String> blocks, int storedIndex, String storedHash) {
+    public static BlockResolution resolveBlock(List<String> blocks, int storedIndex, @Nullable String storedHash) {
         if (storedHash == null || blocks.isEmpty()) {
             return BlockResolution.dead();
         }

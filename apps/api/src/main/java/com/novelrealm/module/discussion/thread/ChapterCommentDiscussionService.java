@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -50,8 +51,8 @@ class ChapterCommentDiscussionService {
      * @param repliedTo the message the client answered, a reply of the thread or its root; null for a new thread
      * @return the mentions kept
      */
-    List<MentionResponse> announce(ChapterCommentEntity saved, ChapterCommentEntity repliedTo,
-            List<Long> mentionedUserIds) {
+    List<MentionResponse> announce(ChapterCommentEntity saved, @Nullable ChapterCommentEntity repliedTo,
+            @Nullable List<Long> mentionedUserIds) {
         MessagePostedEvent message = new MessagePostedEvent(
                 SourceKind.CHAPTER_COMMENT, saved.getId(), saved.getUserId(), saved.getChapterId(), null,
                 saved.getBody());
@@ -80,7 +81,7 @@ class ChapterCommentDiscussionService {
      * The author of the thread a reply joins, unless the root is a tombstone that left the conversation, then the
      * author of the reply it answers, each once.
      */
-    private static Set<Long> repliedAuthorsOf(ChapterCommentEntity saved, ChapterCommentEntity repliedTo) {
+    private static Set<Long> repliedAuthorsOf(ChapterCommentEntity saved, @Nullable ChapterCommentEntity repliedTo) {
         Set<Long> authors = new LinkedHashSet<>();
         ChapterCommentEntity root = saved.getParent();
 

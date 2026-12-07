@@ -113,7 +113,8 @@ class MemberCommentPlaceService {
     private static @Nullable Integer resolved(MemberCommentRow row, @Nullable List<String> blocks) {
         var anchor = row.anchor();
 
-        if (row.kind() != MemberCommentKind.PASSAGE || blocks == null || anchor.storedIndex() == null) {
+        if (row.kind() != MemberCommentKind.PASSAGE || blocks == null || anchor.storedIndex() == null
+                || anchor.hash() == null) {
             return null;
         }
 

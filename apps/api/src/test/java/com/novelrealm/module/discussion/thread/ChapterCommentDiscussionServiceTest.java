@@ -78,7 +78,7 @@ class ChapterCommentDiscussionServiceTest {
 
     @Test
     void announcesNothingForAThreadWithoutMention() {
-        ChapterCommentEntity root = new ChapterCommentEntity(CHAPTER_ID, AUTHOR_ID, null, "Hi");
+        ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, AUTHOR_ID, null, "Hi"), MESSAGE_ID);
         when(mentions.attach(any(), any())).thenReturn(List.of());
 
         assertThat(service.announce(root, null, null)).isEmpty();

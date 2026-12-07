@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +45,7 @@ class MemberStatsServiceTest {
         assertThat(stats.months()).hasSize(12);
         assertThat(stats.months().get(2).month()).isEqualTo("2026-03");
         assertThat(stats.months().get(11).chapters()).isEqualTo(2);
-        assertThat(stats.hours().get(23)).isEqualTo(1);
+        assertThat(Objects.requireNonNull(stats.hours()).get(23)).isEqualTo(1);
         assertThat(stats.days()).hasSize(182).last().satisfies(day -> assertThat(day.chapters()).isEqualTo(1));
         assertThat(stats.genres()).extracting(genre -> genre.name() + "=" + genre.chapters())
                 .containsExactly("Fantasy=3", "Romance=1");

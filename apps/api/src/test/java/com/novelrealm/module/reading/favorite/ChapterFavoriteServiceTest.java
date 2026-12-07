@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
@@ -38,14 +39,14 @@ class ChapterFavoriteServiceTest {
 
     @Test
     void answersTheBookmarkOfAChapterBookmarkedAlready() {
+        ChapterFavoriteEntity existing = new ChapterFavoriteEntity(USER_ID, CHAPTER.id());
         when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
-        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id()))
-                .thenReturn(Optional.of(new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
+        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(Optional.of(existing));
 
         ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
 
         assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
-                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null), false));
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", existing.getFavoritedAt()), false));
         verify(favoriteRepository, never()).save(any());
     }
 
@@ -55,9 +56,11 @@ class ChapterFavoriteServiceTest {
         when(favoriteRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
         ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
+        ArgumentCaptor<ChapterFavoriteEntity> saved = ArgumentCaptor.forClass(ChapterFavoriteEntity.class);
 
+        verify(favoriteRepository).save(saved.capture());
         assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
-                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null), true));
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", saved.getValue().getFavoritedAt()), true));
         verify(userDirectory).lockWriter(USER_ID);
     }
 

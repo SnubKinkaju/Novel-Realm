@@ -3,6 +3,8 @@ package com.novelrealm.module.social.composer;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,10 @@ class ComposerService {
                 WHERE cp.user_id = :viewer AND cp.is_read AND c.novel_id = n.id
                 ORDER BY c.chapter_number DESC LIMIT 1) furthest ON true
             """;
+
+    // The mapper query(AnchorNovelResponse.class) uses, typed without the null of a single column.
+    private static final RowMapper<AnchorNovelResponse> ANCHOR_NOVELS =
+            new SimplePropertyRowMapper<>(AnchorNovelResponse.class);
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -58,7 +64,7 @@ class ComposerService {
                     ORDER BY (SELECT max(cp.read_at) FROM chapter_progress cp JOIN chapters c ON c.id = cp.chapter_id
                         WHERE cp.user_id = :viewer AND c.novel_id = n.id) DESC NULLS LAST, n.title
                     LIMIT :limit
-                    """).param("viewer", viewer).param("limit", NOVELS).query(AnchorNovelResponse.class).list();
+                    """).param("viewer", viewer).param("limit", NOVELS).query(ANCHOR_NOVELS).list();
         }
 
         return jdbc.sql("""
@@ -69,7 +75,7 @@ class ComposerService {
                     LIKE '%' || lower(regexp_replace(normalize(CAST(:term AS text), NFD), '[\\u0300-\\u036f]', '', 'g')) || '%'
                 ORDER BY furthest.id IS NULL, n.title LIMIT :limit
                 """).param("viewer", viewer).param("term", escape(term)).param("limit", NOVELS)
-                .query(AnchorNovelResponse.class).list();
+                .query(ANCHOR_NOVELS).list();
     }
 
     @Transactional

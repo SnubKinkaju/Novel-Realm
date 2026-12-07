@@ -138,7 +138,7 @@ public class DirectMessageQueryService {
     private Map<Long, List<DirectMemberResponse>> mentions(long viewer, Collection<Long> ids) {
         record Mention(long messageId, long userId) {}
         var rows = jdbc.sql("SELECT message_id, user_id FROM dm_mention WHERE message_id IN (:ids) ORDER BY user_id")
-                .param("ids", ids).query(Mention.class).list();
+                .param("ids", ids).query((r, i) -> new Mention(r.getLong(1), r.getLong(2))).list();
         var visible = directory.mentionCards(rows.stream().map(Mention::userId).distinct().toList(), viewer, false);
         var mentions = new HashMap<Long, List<DirectMemberResponse>>();
 

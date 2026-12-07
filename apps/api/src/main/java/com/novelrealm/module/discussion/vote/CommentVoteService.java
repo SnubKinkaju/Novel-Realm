@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +61,8 @@ public class CommentVoteService {
      */
     @Transactional(readOnly = true)
     public Map<Long, CommentVotesResponse> summarize(
-            SourceKind kind, Collection<Long> messageIds, Long currentUserId, HiddenMembersProjection hidden) {
+            SourceKind kind, Collection<Long> messageIds, @Nullable Long currentUserId,
+            HiddenMembersProjection hidden) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
@@ -93,7 +95,8 @@ public class CommentVoteService {
         }
     }
 
-    private static CommentVotesResponse summaryOf(Long messageId, List<CommentVoteEntity> votes, Long currentUserId) {
+    private static CommentVotesResponse summaryOf(
+            Long messageId, List<CommentVoteEntity> votes, @Nullable Long currentUserId) {
         long likes = votes.stream()
                 .filter(vote -> vote.getValue() == VoteType.FOR.value())
                 .count();

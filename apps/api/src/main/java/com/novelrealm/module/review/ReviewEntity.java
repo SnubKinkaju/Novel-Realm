@@ -1,6 +1,7 @@
 package com.novelrealm.module.review;
 
 import java.time.Instant;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,6 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A reader's rating of a novel, with an optional text. The pair (user, novel) is unique in the table: a reader revises
@@ -21,7 +24,7 @@ class ReviewEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
@@ -33,7 +36,7 @@ class ReviewEntity {
     private short rating;
 
     @Column(columnDefinition = "TEXT")
-    private String body;
+    private @Nullable String body;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -44,11 +47,15 @@ class ReviewEntity {
     protected ReviewEntity() {
     }
 
-    ReviewEntity(Long userId, Long novelId, short rating, String body) {
+    /** The times are those of the creation until {@link #onCreate()} sets those of the insert. */
+    ReviewEntity(Long userId, Long novelId, short rating, @Nullable String body) {
+        Instant now = Instant.now();
         this.userId = userId;
         this.novelId = novelId;
         this.rating = rating;
         this.body = body;
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PrePersist
@@ -63,13 +70,13 @@ class ReviewEntity {
         this.updatedAt = Instant.now();
     }
 
-    void revise(short newRating, String newBody) {
+    void revise(short newRating, @Nullable String newBody) {
         this.rating = newRating;
         this.body = newBody;
     }
 
     Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The review is not saved yet");
     }
 
     Long getUserId() {
@@ -84,7 +91,7 @@ class ReviewEntity {
         return rating;
     }
 
-    String getBody() {
+    @Nullable String getBody() {
         return body;
     }
 

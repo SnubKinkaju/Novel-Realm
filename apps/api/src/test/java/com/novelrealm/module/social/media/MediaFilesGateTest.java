@@ -7,10 +7,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ class MediaFilesGateTest {
 
     private String email;
     private long member;
-    private String uploaded;
+    private @Nullable String uploaded;
 
     /** A member of three days who accepted the rules, so that the image gate lets the upload through. */
     @BeforeEach
@@ -75,7 +77,8 @@ class MediaFilesGateTest {
         });
 
         assertThat(rows()).isZero();
-        assertThat(stored(uploaded)).as("a file no row names, which the sweep could never find").doesNotExist();
+        assertThat(stored(Objects.requireNonNull(uploaded))).as("a file no row names, which the sweep could never find")
+                .doesNotExist();
     }
 
     @Test

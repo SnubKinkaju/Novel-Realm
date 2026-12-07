@@ -149,12 +149,13 @@ class ProfileServiceTest {
     @Test
     void changePasswordRefusesAWrongCurrentPassword() {
         ChangePasswordRequest guess = new ChangePasswordRequest("wrong", "brand new password");
+        Instant sessionsValidFrom = user.getSessionsValidFrom();
         when(passwordEncoder.matches("wrong", HASH)).thenReturn(false);
 
         assertThatThrownBy(() -> service.changePassword(EMAIL, guess))
                 .isInstanceOf(WrongCurrentPasswordException.class);
         assertThat(user.getPassword()).isEqualTo(HASH);
-        assertThat(user.getSessionsValidFrom()).isNull();
+        assertThat(user.getSessionsValidFrom()).isEqualTo(sessionsValidFrom);
         verify(throttle).requirePasswordCheckAllowed(1L);
         verify(throttle, never()).passwordCheckSucceeded(anyLong());
     }

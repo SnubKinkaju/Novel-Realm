@@ -22,7 +22,7 @@ record MemberCommentCursorRequest(@Nullable Instant time, String kind, long id) 
 
         if (cursor.length() <= MAX_LENGTH) {
             try {
-                String[] parts = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.US_ASCII).split("\\|");
+                String[] parts = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.US_ASCII).split("\\|", -1);
 
                 if (parts.length == 3) {
                     var time = Instant.parse(parts[0]);
@@ -34,6 +34,7 @@ record MemberCommentCursorRequest(@Nullable Instant time, String kind, long id) 
                     }
                 }
             } catch (IllegalArgumentException | DateTimeException ignored) {
+                // A malformed cursor is refused below, as an out-of-range one.
             }
         }
 

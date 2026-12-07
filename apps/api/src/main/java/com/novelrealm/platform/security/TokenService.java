@@ -66,7 +66,7 @@ public class TokenService {
      */
     void renew(Jwt jwt, HttpServletResponse response) {
         Instant sessionsValidFrom = SessionJwtValidator.sessionsValidFromOf(jwt).orElse(Instant.EPOCH);
-        String token = set(jwtService.generate(jwt.getSubject(), sessionsValidFrom), response);
+        String token = set(jwtService.generate(SessionJwtValidator.subjectOf(jwt), sessionsValidFrom), response);
 
         response.setHeader(REFRESHED_TOKEN_HEADER, token);
     }

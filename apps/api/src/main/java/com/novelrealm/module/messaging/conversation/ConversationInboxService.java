@@ -5,8 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +47,8 @@ public class ConversationInboxService {
                 ORDER BY msg.id DESC LIMIT 1) last ON true
             """ + VISIBLE;
 
+    private static final RowMapper<InboxRow> INBOX_ROWS = new SimplePropertyRowMapper<>(InboxRow.class);
+
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
     private final DirectMessageQueryService messages;
@@ -73,7 +78,7 @@ public class ConversationInboxService {
 
     public DirectConversationResponse one(long viewer, long conversation) {
         var row = jdbc.sql(ROWS + " AND c.id = :id").param("viewer", viewer).param("id", conversation)
-                .query(InboxRow.class).optional().orElseThrow(MessagingAccessService::unavailable);
+                .query(INBOX_ROWS).optional().orElseThrow(MessagingAccessService::unavailable);
 
         return response(row, directory.requireCard(row.peer()), messages.byIds(viewer, row.activity() == 0 ? List.of() : List.of(row.activity())));
     }
@@ -98,7 +103,7 @@ public class ConversationInboxService {
                      AND (m.pinned, coalesce(last.id, 0), c.id) < (:pin, :activity, :id)
                      ORDER BY m.pinned DESC, coalesce(last.id, 0) DESC, c.id DESC LIMIT :batch
                     """).param("viewer", viewer).param("pin", boundary.pinned()).param("activity", boundary.activity())
-                    .param("id", boundary.id()).param("batch", batch).query(InboxRow.class).list();
+                    .param("id", boundary.id()).param("batch", batch).query(INBOX_ROWS).list();
             var cards = directory.cardsByIds(rows.stream().map(InboxRow::peer).toList());
 
             for (var row : rows) {
@@ -119,7 +124,8 @@ public class ConversationInboxService {
 
         var last = messages.byIds(viewer, matches.stream().limit(limit).map(InboxRow::activity).filter(id -> id > 0).toList());
 
-        return CursorPageResponse.from(matches, limit, row -> response(row, members.get(row.peer()), last), row -> row.cursor().encoded());
+        return CursorPageResponse.from(matches, limit,
+                row -> response(row, Objects.requireNonNull(members.get(row.peer())), last), row -> row.cursor().encoded());
     }
 
     private static DirectConversationResponse response(InboxRow row, UserCardProjection member, Map<Long, DirectMessageResponse> last) {
@@ -155,6 +161,7 @@ public class ConversationInboxService {
                     }
                 }
             } catch (NumberFormatException ignored) {
+                // A malformed cursor is refused below, as an out-of-range one.
             }
 
             throw MessagingAccessService.invalid("Curseur de conversation invalide.");

@@ -27,7 +27,7 @@ public class SocialAccessService {
     /** Relationship and preference writers must acquire member locks in the same order to avoid deadlocks. */
     public void lockMembers(long viewer, long member) {
         List<Long> locked = jdbc.sql("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR NO KEY UPDATE")
-                .params(viewer, member).query(Long.class).list();
+                .params(viewer, member).query((r, i) -> r.getLong(1)).list();
 
         if (!locked.contains(member) || !locked.contains(viewer)) {
             throw unavailable();

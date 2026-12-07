@@ -202,11 +202,15 @@ public class ConversationService {
     @Transactional
     public void acknowledge(long viewer, long conversation, long message, boolean read) {
         var context = access.lock(viewer, conversation);
-        jdbc.sql("""
+        boolean visible = jdbc.sql("""
                 SELECT id FROM dm_message WHERE id = ? AND conversation_id = ?
                 AND NOT EXISTS (SELECT 1 FROM dm_hidden WHERE message_id = ? AND user_id = ?)
-                """).params(message, conversation, message, viewer).query(Long.class).optional()
-                .orElseThrow(MessagingAccessService::unavailable);
+                """).params(message, conversation, message, viewer).query(Long.class).optional().isPresent();
+
+        if (!visible) {
+            throw MessagingAccessService.unavailable();
+        }
+
         boolean shareDelivery = context.accepted();
         boolean shareRead = read && shareDelivery && settings.get(viewer).readReceipts();
         var rows = jdbc.sql("""

@@ -51,7 +51,9 @@ class ChapterCommentFeedbackServiceTest {
 
     @Test
     void votesOnALiveMessage() {
-        when(commentRepository.findById(10L)).thenReturn(Optional.of(new ChapterCommentEntity(4L, 8L, null, "Text")));
+        ChapterCommentEntity comment = new ChapterCommentEntity(4L, 8L, null, "Text");
+        ReflectionTestUtils.setField(comment, "id", 10L);
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         CommentVotesResponse voted = new CommentVotesResponse(10L, 1, 0, 1);
         when(votes.vote(SourceKind.CHAPTER_COMMENT, 10L, READER_ID, 1)).thenReturn(voted);

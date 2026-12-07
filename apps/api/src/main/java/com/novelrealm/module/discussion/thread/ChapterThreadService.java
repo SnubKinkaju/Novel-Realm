@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -46,7 +47,7 @@ class ChapterThreadService {
 
     /** @param email the signed-in reader, or null for an anonymous one, whose messages are then never marked */
     @Transactional(readOnly = true)
-    Page<ChapterCommentResponse> listThreads(String email, Long chapterId, ThreadPageRequest request) {
+    Page<ChapterCommentResponse> listThreads(@Nullable String email, Long chapterId, ThreadPageRequest request) {
         chapterCatalog.requireChapter(chapterId);
         Pageable pageable = PageRequest.of(Math.max(request.page(), 0), Math.clamp(request.size(), 1, MAX_PAGE_SIZE));
         Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
@@ -71,7 +72,7 @@ class ChapterThreadService {
         List<Long> rootIds = roots.stream().map(ChapterCommentEntity::getId).toList();
 
         for (ChapterCommentEntity reply : commentRepository.findVisibleRepliesOf(rootIds, hidden.asParameter())) {
-            repliesByRoot.computeIfAbsent(reply.getParent().getId(), rootId -> new ArrayList<>()).add(reply);
+            repliesByRoot.computeIfAbsent(reply.getThreadRoot().getId(), rootId -> new ArrayList<>()).add(reply);
         }
 
         return repliesByRoot;

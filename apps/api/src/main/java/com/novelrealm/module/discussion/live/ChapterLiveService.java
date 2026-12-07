@@ -1,5 +1,6 @@
 package com.novelrealm.module.discussion.live;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -78,6 +79,7 @@ class ChapterLiveService {
     }
 
     private String deviceOf(String email, String device) {
-        return EventStreamService.deviceOf(userDirectory.requireIdByEmail(email), device);
+        // The name of a device the client named is never null.
+        return Objects.requireNonNull(EventStreamService.deviceOf(userDirectory.requireIdByEmail(email), device));
     }
 }

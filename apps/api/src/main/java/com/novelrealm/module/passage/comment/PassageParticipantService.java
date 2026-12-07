@@ -67,6 +67,6 @@ class PassageParticipantService {
     }
 
     private static Long rootIdOf(PassageAnnotationEntity comment) {
-        return comment.isRoot() ? comment.getId() : comment.getParent().getId();
+        return comment.getThreadRoot().getId();
     }
 }

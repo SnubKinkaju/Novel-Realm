@@ -2,6 +2,7 @@ package com.novelrealm.module.catalog.browsing;
 
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,7 @@ class NovelSearchService {
         return novelCatalogService.search(request.criteria(), request.order(), page(request.page(), request.size()));
     }
 
-    static PageRequest page(Integer number, Integer length) {
+    static PageRequest page(@Nullable Integer number, @Nullable Integer length) {
         int page = Math.max(FIRST_PAGE, Optional.ofNullable(number).orElse(FIRST_PAGE));
         int size = Math.clamp(Optional.ofNullable(length).orElse(DEFAULT_PAGE_SIZE), MIN_PAGE_SIZE,
                 MAX_PAGE_SIZE);

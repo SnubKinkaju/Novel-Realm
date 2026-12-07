@@ -2,10 +2,12 @@ package com.novelrealm.module.review;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -42,7 +44,9 @@ class ReviewService {
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
-        return reviews.map(review -> ReviewResponse.from(review, authors.get(review.getUserId())));
+
+        return reviews.map(
+                review -> ReviewResponse.from(review, Objects.requireNonNull(authors.get(review.getUserId()))));
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +65,7 @@ class ReviewService {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
         novelCatalog.requireNovel(novelId);
         short rating = request.rating().shortValue();
-        String body = normalizeBody(request.body());
+        @Nullable String body = normalizeBody(request.body());
         userDirectory.lockWriter(author.id());
 
         Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), novelId);
@@ -105,7 +109,7 @@ class ReviewService {
                 .orElseThrow(() -> new ReviewNotFoundException(novelId));
     }
 
-    private static String normalizeBody(String body) {
+    private static @Nullable String normalizeBody(@Nullable String body) {
         if (body == null || body.isBlank()) {
             return null;
         }

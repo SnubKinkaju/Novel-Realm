@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -219,7 +220,7 @@ class MemberStatsService {
                 .sorted(Map.Entry.<Long, Long>comparingByValue().reversed().thenComparing(Map.Entry::getKey))
                 .limit(TOP_NOVELS)
                 .map(entry -> {
-                    Novel novel = library.novels().get(entry.getKey());
+                    Novel novel = Objects.requireNonNull(library.novels().get(entry.getKey()));
 
                     return new StatsNovelResponse(entry.getKey(), novel.title(), novel.coverUrl(), entry.getValue());
                 }).toList();

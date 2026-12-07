@@ -31,7 +31,7 @@ class NovelRepositoryTest {
 
     @Test
     void sortsByPopularityThenByNewest() {
-        NovelEntity quiet = entities.persist(novel("quiet", NovelStatus.ONGOING));
+        entities.persist(novel("quiet", NovelStatus.ONGOING));
         NovelEntity popular = entities.persist(novel("popular", NovelStatus.ONGOING));
         NovelEntity known = entities.persist(novel("known", NovelStatus.ONGOING));
         long first = reader("first");

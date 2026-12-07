@@ -143,7 +143,7 @@ class CatalogImportServiceTest {
 
     @Test
     void refusesAChapterOfAnUnknownNovel() {
-        ChapterImportRequest orphan = new ChapterImportRequest(-1L, 1, null, "Opening", "Text");
+        ChapterImportRequest orphan = new ChapterImportRequest(-1L, 1, BigDecimal.ONE, "Opening", "Text");
 
         assertThatThrownBy(() -> imports.addChapter(orphan)).isInstanceOf(NovelNotFoundException.class);
     }

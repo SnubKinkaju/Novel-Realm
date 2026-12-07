@@ -53,7 +53,7 @@ public class LibraryEntryService {
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(
                 entries.stream().map(LibraryEntryEntity::getNovelId).toList());
         return entries.stream()
-                .map(entry -> toResponse(entry, novels.get(entry.getNovelId())))
+                .map(entry -> toResponse(entry, Objects.requireNonNull(novels.get(entry.getNovelId()))))
                 .toList();
     }
 

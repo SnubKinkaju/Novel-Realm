@@ -21,7 +21,7 @@ enum NovelSort {
     }
 
     /** The order a request names, ignoring case: none, or one this list does not hold, is {@link #RECENT}. */
-    static NovelSort parse(String value) {
+    static NovelSort parse(@Nullable String value) {
         if (value == null) {
             return RECENT;
         }

@@ -25,7 +25,11 @@ public class NovelCatalogService {
         this.novelRepository = novelRepository;
     }
 
-    /** @throws NovelNotFoundException when the novel does not exist */
+    /**
+     * The novel of this id.
+     *
+     * @throws NovelNotFoundException when the novel does not exist
+     */
     @Transactional(readOnly = true)
     public NovelResponse requireNovel(Long novelId) {
         return novelRepository.findById(novelId)

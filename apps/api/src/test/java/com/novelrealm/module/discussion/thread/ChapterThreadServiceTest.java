@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -64,12 +65,13 @@ class ChapterThreadServiceTest {
         when(commentRepository.findVisibleRepliesOf(List.of(10L), NOBODY.asParameter())).thenReturn(List.of(reply));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(userDirectory.cardsByIds(anyCollection()))
-                .thenReturn(Map.of(READER_ID, new UserCardProjection(READER_ID, "reader", null)));
+                .thenReturn(Map.of(
+                        READER_ID, new UserCardProjection(READER_ID, "reader", "https://avatars/reader.png")));
         when(reactions.summarize(any(), anyCollection(), any(), any()))
                 .thenReturn(Map.of(10L, new CommentReactionsResponse(10L, List.of(), List.of("🔥"))));
 
         Page<ChapterCommentResponse> threads =
-                service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", null, null));
+                service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", 0, 10));
 
         ChapterCommentResponse root = threads.getContent().getFirst();
         assertThat(root.deleted()).isTrue();
@@ -103,7 +105,7 @@ class ChapterThreadServiceTest {
         return new PageImpl<>(List.of(root));
     }
 
-    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+    private static ChapterCommentEntity comment(long id, long userId, @Nullable ChapterCommentEntity parent) {
         ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", WRITTEN_AT);

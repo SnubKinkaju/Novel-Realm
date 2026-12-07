@@ -1,5 +1,6 @@
 package com.novelrealm;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.modulith.Modulithic;
@@ -9,6 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @Modulithic(systemName = "Novel Realm")
 @EnableScheduling
+@NullMarked
 public class ApiApplication {
 
     public static void main(String[] args) {

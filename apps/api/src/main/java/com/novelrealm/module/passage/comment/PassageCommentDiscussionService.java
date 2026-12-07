@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -52,8 +53,8 @@ class PassageCommentDiscussionService {
      * @return the mentions kept
      */
     List<MentionResponse> announce(
-            PassageAnnotationEntity saved, PassageAnnotationEntity repliedTo, int displayedBlockIndex,
-            List<Long> mentionedUserIds) {
+            PassageAnnotationEntity saved, @Nullable PassageAnnotationEntity repliedTo, int displayedBlockIndex,
+            @Nullable List<Long> mentionedUserIds) {
         MessagePostedEvent message = new MessagePostedEvent(
                 SourceKind.PASSAGE_COMMENT, saved.getId(), saved.getUserId(), saved.getChapterId(), displayedBlockIndex,
                 saved.getBody());
@@ -79,11 +80,13 @@ class PassageCommentDiscussionService {
     }
 
     /** The author of the thread a reply joins, then the author of the reply it answers, each once. */
-    private static Set<Long> repliedAuthorsOf(PassageAnnotationEntity saved, PassageAnnotationEntity repliedTo) {
+    private static Set<Long> repliedAuthorsOf(
+            PassageAnnotationEntity saved, @Nullable PassageAnnotationEntity repliedTo) {
         Set<Long> authors = new LinkedHashSet<>();
+        PassageAnnotationEntity root = saved.getParent();
 
-        if (!saved.isRoot()) {
-            authors.add(saved.getParent().getUserId());
+        if (root != null) {
+            authors.add(root.getUserId());
         }
 
         if (repliedTo != null && !repliedTo.isRoot()) {

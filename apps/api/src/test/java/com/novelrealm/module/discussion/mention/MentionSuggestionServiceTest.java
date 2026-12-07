@@ -35,8 +35,9 @@ class MentionSuggestionServiceTest {
         List<MentionSuggestionResponse> suggestions = service.suggest(REQUESTER_ID, "al", participants);
 
         assertThat(suggestions).containsExactly(
-                new MentionSuggestionResponse(5L, "Alba", null, ConversationRole.THREAD_PARTICIPANT),
-                new MentionSuggestionResponse(9L, "Alpha", null, null));
+                new MentionSuggestionResponse(
+                        5L, "Alba", "https://avatars/Alba.png", ConversationRole.THREAD_PARTICIPANT),
+                new MentionSuggestionResponse(9L, "Alpha", "https://avatars/Alpha.png", null));
     }
 
     @Test
@@ -46,7 +47,8 @@ class MentionSuggestionServiceTest {
         when(userDirectory.mentionCandidates("", List.of(4L), REQUESTER_ID, 8)).thenReturn(List.of(card(4L, "Bob")));
 
         assertThat(service.suggest(REQUESTER_ID, null, participants))
-                .containsExactly(new MentionSuggestionResponse(4L, "Bob", null, ConversationRole.PASSAGE_COMMENTER));
+                .containsExactly(new MentionSuggestionResponse(
+                        4L, "Bob", "https://avatars/Bob.png", ConversationRole.PASSAGE_COMMENTER));
     }
 
     @Test
@@ -62,6 +64,6 @@ class MentionSuggestionServiceTest {
     }
 
     private static UserCardProjection card(long id, String pseudo) {
-        return new UserCardProjection(id, pseudo, null);
+        return new UserCardProjection(id, pseudo, "https://avatars/" + pseudo + ".png");
     }
 }

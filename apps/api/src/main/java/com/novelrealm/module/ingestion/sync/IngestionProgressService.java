@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.ingestion.sync.IngestionStatusResponse.ActiveImport;
@@ -19,7 +20,7 @@ public class IngestionProgressService {
 
     private static final int UNKNOWN_TOTAL = 0;
 
-    private final AtomicReference<ActiveImport> active = new AtomicReference<>(null);
+    private final AtomicReference<@Nullable ActiveImport> active = new AtomicReference<>();
     private final ConcurrentLinkedQueue<QueuedImport> queue = new ConcurrentLinkedQueue<>();
 
     public void enqueue(String slug) {
