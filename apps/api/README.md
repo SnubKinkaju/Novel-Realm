@@ -1,10 +1,10 @@
 # Novel Realm API
 
-The API of Novel Realm, a Spring Boot 4.1 application in Java 21 on PostgreSQL 18, with Spring Data JPA and Spring Security. It serves the Android app of `apps/mobile` and the web site of `apps/web` under `/api/**`, and describes itself in the OpenAPI contract `openapi.json`, which both clients are generated from. It is one application split into business modules and technical libraries that Spring Modulith verifies; [The API and its modules](../../docs/architecture/api.md) describes them, and [The API contract](../../docs/architecture/contract.md) the contract.
+The API of Novel Realm, a Spring Boot 4.2 application in Java 25 on PostgreSQL 18, with Spring Data JPA and Spring Security. It serves the Android app of `apps/mobile` and the web site of `apps/web` under `/api/**`, and describes itself in the OpenAPI contract `openapi.json`, which both clients are generated from. It is one application split into business modules and technical libraries that Spring Modulith verifies; [The API and its modules](../../docs/architecture/api.md) describes them, and [The API contract](../../docs/architecture/contract.md) the contract.
 
 ## Requirements
 
-The API builds with the JDK 21 that `mise.toml` pins, which `mise install` at the repository root installs, and with the Gradle wrapper of this folder. Docker runs the development stack and the tests: the tests that need a database start their own PostgreSQL with Testcontainers. `mise dev:doctor` says what the machine still lacks.
+The API builds with the Gradle wrapper of this folder, which runs on the JDK 21 that `mise.toml` pins (`mise install` at the repository root installs it) and compiles the API with the Temurin 25 of its toolchain, which Gradle downloads once into `~/.gradle/jdks` when the machine has none. Docker runs the development stack and the tests: the tests that need a database start their own PostgreSQL with Testcontainers. `mise dev:doctor` says what the machine still lacks.
 
 ## Run
 

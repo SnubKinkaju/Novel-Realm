@@ -5,14 +5,19 @@ plugins
 	id 'jacoco'
 	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'net.ltgt.errorprone' version '5.2.0'
 }
 
 group = 'com.novelrealm'
 version = '0.0.1-SNAPSHOT'
 
+// The API compiles, runs its tests and runs in production on Temurin 25, the JDK of its images, while Gradle itself
+// runs on the JDK 21 of mise.toml, which the Gradle build of the app shares. settings.gradle lets Gradle download the
+// JDK 25 once on a machine that has none; Dockerfile and Dockerfile.dev run Gradle on their JDK 25.
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
+		languageVersion = JavaLanguageVersion.of(25)
+		vendor = JvmVendorSpec.ADOPTIUM
 	}
 }
 
@@ -76,6 +81,10 @@ dependencies {
 	testImplementation 'org.springframework.modulith:spring-modulith-docs'
 	testImplementation 'com.tngtech.archunit:archunit:1.5.1'
 
+	// Error Prone runs inside javac on every compilation, and NullAway with it: see the end of this file.
+	errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+	errorprone 'com.uber.nullaway:nullaway:0.14.4'
+
 	mockitoAgent('org.mockito:mockito-core') {
 		transitive = false
 	}
@@ -130,5 +139,17 @@ tasks.named('jacocoTestReport') {
 tasks.named('bootRun') {
 	if (project.hasProperty('debugPort')) {
 		jvmArgs "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${project.property('debugPort')}"
+	}
+}
+
+// NullAway reads the JSpecify annotations of the code: every package under com.novelrealm is null-marked, so a
+// reference is non-null unless declared @Nullable, and a possible null dereference fails the compilation. The other
+// checks of Error Prone run with their default severities.
+tasks.withType(JavaCompile).configureEach {
+	options.compilerArgs += ['-XDaddTypeAnnotationsToSymbol=true']
+	options.errorprone {
+		error('NullAway')
+		option('NullAway:AnnotatedPackages', 'com.novelrealm')
+		option('NullAway:JSpecifyMode', 'true')
 	}
 }

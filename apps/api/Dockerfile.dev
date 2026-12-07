@@ -1,6 +1,7 @@
-# Development image of the API: a JDK only. docker-compose.dev.yml mounts the sources and the Gradle cache, and
-# bootRun compiles them at each start, so `mise stack:restart-api` picks up a change without a rebuild.
-FROM eclipse-temurin:21-jdk
+# Development image of the API: the JDK 25 of the toolchain of build.gradle, so that Gradle downloads none, and nothing
+# else. docker-compose.dev.yml mounts the sources and the Gradle cache, and bootRun compiles them at each start, so
+# `mise stack:restart-api` picks up a change without a rebuild.
+FROM eclipse-temurin:25-jdk
 WORKDIR /app
 
 EXPOSE 8080

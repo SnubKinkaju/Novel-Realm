@@ -44,7 +44,8 @@ echo "upgrade" >> "$LOG"
 EOF
 }
 
-# docker: a running database; `up` and `pull` logged with the version of the release; the site on port 80.
+# docker: a running database; `up`, `run` and `pull` logged with the version of the release, `run` failing when
+# HAND_OVER_FAILS is set; the site on port 80.
 fake_docker() {
   fake_program "$BIN/docker" << 'EOF'
 case $1 in
@@ -55,6 +56,7 @@ case $1 in
       *" version "*) ;;
       *" port web 80 "*) echo '0.0.0.0:80' ;;
       *" up "*) for last; do :; done; echo "up $NOVELREALM_VERSION $last" >> "$LOG" ;;
+      *" run "*) for last; do :; done; echo "run $NOVELREALM_VERSION $last" >> "$LOG"; [ -z "$HAND_OVER_FAILS" ] ;;
       *) ;;
     esac
     ;;
@@ -123,7 +125,7 @@ EOF
   [[ $output == *'mise server:install'* ]]
 }
 
-@test "deploy.sh backs up, pulls, checks out, upgrades, migrates, then starts the release and records it" {
+@test "deploy.sh backs up, pulls, checks out, upgrades, migrates, hands the uploads over, then starts the release" {
   touch "$DEPLOYMENT/.env"
 
   run -0 deploy v1.3.0
@@ -136,8 +138,24 @@ checkout v1.3.0
 upgrade
 up 1.3.0 postgres
 migrate
+run 1.3.0 /app/uploads
 up 1.3.0 --no-build" ]]
   [[ $(< "$DEPLOYMENT/.deployed") == v1.3.0 ]]
+}
+
+@test "deploy.sh starts the previous release again, and not the new API, when the uploads cannot be handed over" {
+  touch "$DEPLOYMENT/.env"
+  echo v1.2.0 > "$DEPLOYMENT/.deployed"
+
+  HAND_OVER_FAILS=1 run -1 deploy v1.3.0
+
+  [[ $output == *'Starting v1.2.0 again.'* ]]
+  run -0 tail -n 4 "$LOG"
+  [[ $output == "migrate
+run 1.3.0 /app/uploads
+checkout v1.2.0
+up 1.2.0 --no-build" ]]
+  [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
 }
 
 @test "deploy.sh starts the previous release again when the new one does not answer, and fails" {

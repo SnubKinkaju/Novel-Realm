@@ -1,1 +1,7 @@
+// Downloads the JDK of the toolchain of build.gradle, from the distributions the Foojay Disco API lists, on a machine
+// that has none: Gradle runs on the JDK 21 of mise.toml and does not look into the other JDKs mise installs.
+plugins {
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'api'

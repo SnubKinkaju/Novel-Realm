@@ -30,7 +30,7 @@ From `~/novelrealm` on the server, or from the root of the clone in the developm
 docker compose -p novelrealm exec -T api tar -xzf - -C /app < db/backups/uploads_<stamp>.tar.gz
 ```
 
-The archive puts back every file it holds in `/app/uploads`, overwriting the files of the same name. It does not delete the files uploaded after the backup: no row of the restored database names them any more, so no screen shows them, and they stay on the volume until someone removes them by hand.
+The archive puts back every file it holds in `/app/uploads`, overwriting the files of the same name. On the server, `tar` runs as the user of the API image, so the files it writes belong to that user, whoever owned them in the archive. It does not delete the files uploaded after the backup: no row of the restored database names them any more, so no screen shows them, and they stay on the volume until someone removes them by hand.
 
 ## Copy the backups off the server
 

@@ -61,7 +61,7 @@ flowchart LR
     app["Android app<br>[Container: Kotlin, Jetpack Compose]<br>Every feature of the product"]
     web["Web site<br>[Container: nginx, React bundle]<br>Serves the site, relays the API"]
     tunnel["cloudflared<br>[Container: Cloudflare tunnel]<br>Brings public traffic in"]
-    api["API<br>[Container: Spring Boot, Java 21]<br>Serves the contract, runs the jobs"]
+    api["API<br>[Container: Spring Boot, Java 25]<br>Serves the contract, runs the jobs"]
     db[("Database<br>[Container: PostgreSQL 18]<br>Every table")]
     uploads[("Uploads<br>[Container: Docker volume]<br>Avatars, banners, images")]
   end
@@ -93,7 +93,7 @@ The Android app runs on the reader's phone and holds every feature of the produc
 
 The web site is a React bundle that Vite builds and nginx serves from the `web` container, published on a port of the server. nginx also relays `/api/` and `/uploads/` to the API, so the browser and the API share one origin and the session travels in an httpOnly cookie. The web site holds the catalogue and its reviews, the library, the reader, the bell and the admin page of the ingestion; the feed, the follows and the direct messages are the app's alone. In development, the Vite dev server serves the site in nginx's place and the browser calls the API on its own port, which the CORS settings of the API allow, as [Configuration](../operations/configuration.md#compose-files) describes.
 
-The API is one Spring Boot application on Java 21, in the `api` container. It serves the OpenAPI contract both clients are generated from and runs the scheduled jobs and the ingestion. It is also the only container that reaches the database, the source of the novels, the mail server and the services of Google, Firebase and KLIPY. PostgreSQL 18 holds every table in the volume `postgres18_data`, and the uploaded images live as files in the volume `uploads_data`, which the API serves under `/uploads/`. [The API and its modules](api.md) opens the API up, and [The data model](data.md) the database.
+The API is one Spring Boot application on Java 25, in the `api` container. It serves the OpenAPI contract both clients are generated from and runs the scheduled jobs and the ingestion. It is also the only container that reaches the database, the source of the novels, the mail server and the services of Google, Firebase and KLIPY. PostgreSQL 18 holds every table in the volume `postgres18_data`, and the uploaded images live as files in the volume `uploads_data`, which the API serves under `/uploads/`. [The API and its modules](api.md) opens the API up, and [The data model](data.md) the database.
 
 ## Quality goals
 

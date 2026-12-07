@@ -19,7 +19,8 @@ Usage: bash tools/server/deploy.sh <tag>, such as v1.3.0
 2. Pulls the images of the release from GHCR, then moves the clone to the tag.
 3. Moves the database to the PostgreSQL major of the release when it is still on the former one, into a new volume
    (docs/runbooks/upgrade-postgresql.md); else starts the previous release again and fails.
-4. Runs the migrations of db/migrations, then starts the stack on the new images.
+4. Runs the migrations of db/migrations, hands the uploads over to the user the API image runs as, then starts the
+   stack on the new images.
 5. Waits until the site and the API answer; else starts the previous release again and fails. The migrations are not
    undone: the backup of step 1 restores the data (docs/runbooks/restore-a-backup.md).
 EOF
@@ -104,12 +105,24 @@ upgrade_database() {
     "(docs/runbooks/upgrade-postgresql.md)."
 }
 
-# The database first, the migrations, then the rest of the stack; returns 1 at the first step that fails.
+# The API image runs as the user novelrealm, who owns the uploads folder of the image, and a new volume takes that
+# owner. A volume that an image running as root filled keeps root as the owner of its folders, where the API could not
+# add a file: the image hands them over as root before the API starts, at every deployment, which changes nothing on a
+# volume already handed over.
+hand_over_uploads() {
+  local version=$1
+
+  release_compose "$version" run --rm --no-deps -T --user root --entrypoint chown api -R novelrealm:novelrealm \
+    /app/uploads
+}
+
+# The database first, the migrations, the uploads, then the rest of the stack; returns 1 at the first step that fails.
 start_release() {
   local version=$1
 
   release_compose "$version" up -d --no-build --wait postgres || return 1
   bash "$HOME_DIR/tools/tasks/db/migrate" || return 1
+  hand_over_uploads "$version" || return 1
   release_compose "$version" up -d --no-build
 }
 

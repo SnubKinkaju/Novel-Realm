@@ -79,7 +79,7 @@ class LibraryMarkService {
                 """).param("user",user).param("ids",novels).query((r,i) -> {
                     long novel = r.getLong(1);
                     Long chapter = r.getObject(3,Long.class);
-                    var group = unread.computeIfAbsent(novel, unused -> new ArrayList<>());
+                    var group = unread.computeIfAbsent(novel, _ -> new ArrayList<>());
                     catalog.append('|').append(novel).append('/').append(r.getString(2)).append('/').append(chapter);
 
                     if (chapter != null && !r.getBoolean(4)) {
