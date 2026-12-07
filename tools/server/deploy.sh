@@ -17,8 +17,10 @@ Usage: bash tools/server/deploy.sh <tag>, such as v1.3.0
 
 1. Backs up the database and the uploads, when the stack runs.
 2. Pulls the images of the release from GHCR, then moves the clone to the tag.
-3. Runs the migrations of db/migrations, then starts the stack on the new images.
-4. Waits until the site and the API answer; else starts the previous release again and fails. The migrations are not
+3. Moves the database to the PostgreSQL major of the release when it is still on the former one, into a new volume
+   (docs/runbooks/upgrade-postgresql.md); else starts the previous release again and fails.
+4. Runs the migrations of db/migrations, then starts the stack on the new images.
+5. Waits until the site and the API answer; else starts the previous release again and fails. The migrations are not
    undone: the backup of step 1 restores the data (docs/runbooks/restore-a-backup.md).
 EOF
 }
@@ -80,6 +82,26 @@ check_out() {
   fi
 
   git -C "$HOME_DIR" checkout --quiet --detach "$tag"
+}
+
+# A new PostgreSQL major takes the data into a new volume while the former stack runs. When that fails, or the job is
+# cancelled, which stops the upgrade too and lets it undo its steps first, the former release starts again: the clone
+# then matches the stack that runs.
+upgrade_database() {
+  local previous=$1
+  local status=0
+
+  trap 'status=130' INT
+  trap 'status=143' TERM
+  bash "$HOME_DIR/tools/tasks/db/upgrade" || status=$?
+  trap - INT TERM
+  if ((status == 0)); then
+    return 0
+  fi
+
+  roll_back "$previous"
+  fail "The database did not move to the PostgreSQL of the release: nothing was deployed, the former release runs" \
+    "(docs/runbooks/upgrade-postgresql.md)."
 }
 
 # The database first, the migrations, then the rest of the stack; returns 1 at the first step that fails.
@@ -158,6 +180,7 @@ main() {
   back_up_if_running
   pull_images "${tag#v}"
   check_out "$tag" || fail "The clone $HOME_DIR cannot move to $tag: nothing was deployed."
+  upgrade_database "$previous"
 
   if start_release "${tag#v}" && wait_until_answers "${tag#v}"; then
     echo "$tag" > "$DEPLOYED"

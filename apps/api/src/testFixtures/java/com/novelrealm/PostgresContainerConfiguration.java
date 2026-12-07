@@ -14,7 +14,7 @@ import org.testcontainers.utility.MountableFile;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresContainerConfiguration {
 
-    private static final String IMAGE = "postgres:16.16";
+    private static final String IMAGE = "postgres:18.7";
     private static final String SCHEMA = "../../db/init/01_init.sql";
     private static final String INIT_DIRECTORY = "/docker-entrypoint-initdb.d/01_init.sql";
 

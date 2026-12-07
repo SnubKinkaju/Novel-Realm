@@ -12,8 +12,9 @@ x-logging: &logging
 services:
   postgres:
     # The version is pinned: a data volume only opens with the major version that created it, and the minor version
-    # moves in a reviewed change rather than whenever the server pulls the image again.
-    image: postgres:16.16
+    # moves in a reviewed change rather than whenever the server pulls the image again. A new major takes a new volume,
+    # which `mise db:upgrade` fills from the former one (docs/runbooks/upgrade-postgresql.md).
+    image: postgres:18.7
     container_name: novelrealm-postgres
     logging: *logging
     environment:
@@ -26,7 +27,8 @@ services:
       # On a server, DB_PUBLISH=127.0.0.1:5433 keeps it off the network.
       - "${DB_PUBLISH:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # From PostgreSQL 18 on, the image keeps its cluster in 18/docker under this folder.
+      - postgres18_data:/var/lib/postgresql
       # Run once, when the volume is created; an existing database gets db/migrations/ through `mise db:migrate`.
       - ./db/init:/docker-entrypoint-initdb.d
     healthcheck:
@@ -117,5 +119,7 @@ services:
       - "${WEB_PUBLISH:-5173}:80"
 
 volumes:
-  postgres_data:
+  # The PostgreSQL 16 volume, postgres_data, is no longer named here: kept after the upgrade, a former release still
+  # starts on it, until the owner removes it.
+  postgres18_data:
   uploads_data:

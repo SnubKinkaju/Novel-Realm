@@ -77,6 +77,7 @@ The runbooks are the procedures of an operator, each one a sequence of commands 
 | [Set up the deployment](runbooks/set-up-the-deployment.md) | Prepare GitHub once, then a server, with `mise release:setup` and `mise server:install` | How-to guide |
 | [Publish a release](runbooks/publish-a-release.md) | Start a release, follow it, deploy again or go back, raise the minimum version of the app | How-to guide |
 | [Restore a backup](runbooks/restore-a-backup.md) | Restore the database and the uploads from a backup | How-to guide |
+| [Upgrade PostgreSQL](runbooks/upgrade-postgresql.md) | Move the database from PostgreSQL 16 to 18, on the server and in the development stack, and go back | How-to guide |
 | [Move to a new server](runbooks/move-to-a-new-server.md) | Move the deployment, its data and its runner to another server | How-to guide |
 | [Rotate the secrets](runbooks/rotate-the-secrets.md) | Replace each secret of `.env` and of GitHub, and what each replacement breaks | How-to guide |
 | [Run the ingestion](runbooks/run-the-ingestion.md) | Import one title, start a full run, follow it, pause or resume the nightly run | How-to guide |

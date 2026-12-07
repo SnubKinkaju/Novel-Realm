@@ -1,6 +1,6 @@
 # The data model
 
-The API keeps everything it knows in one PostgreSQL 16 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 44 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
+The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 44 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
 
 ## Schema and migrations
 

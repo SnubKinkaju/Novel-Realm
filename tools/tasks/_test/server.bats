@@ -38,6 +38,10 @@ EOF
   fake_program "$DEPLOYMENT/tools/tasks/db/migrate" << 'EOF'
 echo "migrate" >> "$LOG"
 EOF
+  fake_program "$DEPLOYMENT/tools/tasks/db/upgrade" << 'EOF'
+echo "upgrade" >> "$LOG"
+[ -z "$UPGRADE_FAILS" ]
+EOF
 }
 
 # docker: a running database; `up` and `pull` logged with the version of the release; the site on port 80.
@@ -119,7 +123,7 @@ EOF
   [[ $output == *'mise server:install'* ]]
 }
 
-@test "deploy.sh backs up, pulls, checks out, migrates, then starts the release and records it" {
+@test "deploy.sh backs up, pulls, checks out, upgrades, migrates, then starts the release and records it" {
   touch "$DEPLOYMENT/.env"
 
   run -0 deploy v1.3.0
@@ -129,6 +133,7 @@ EOF
 pull ghcr.io/snubkinkaju/novel-realm-api:1.3.0
 pull ghcr.io/snubkinkaju/novel-realm-web:1.3.0
 checkout v1.3.0
+upgrade
 up 1.3.0 postgres
 migrate
 up 1.3.0 --no-build" ]]
@@ -144,6 +149,21 @@ up 1.3.0 --no-build" ]]
   [[ $output == *'Starting v1.2.0 again.'* ]]
   run -0 tail -n 2 "$LOG"
   [[ $output == "checkout v1.2.0
+up 1.2.0 --no-build" ]]
+  [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
+}
+
+@test "deploy.sh starts the previous release again, and not the new one, when the database cannot move" {
+  touch "$DEPLOYMENT/.env"
+  echo v1.2.0 > "$DEPLOYMENT/.deployed"
+
+  UPGRADE_FAILS=1 run -1 deploy v1.3.0
+
+  [[ $output == *'nothing was deployed, the former release runs'* ]]
+  run -0 tail -n 4 "$LOG"
+  [[ $output == "checkout v1.3.0
+upgrade
+checkout v1.2.0
 up 1.2.0 --no-build" ]]
   [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
 }

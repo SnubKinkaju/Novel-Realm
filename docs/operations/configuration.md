@@ -12,7 +12,7 @@ flowchart LR
   accDescr: On the host, the Compose project novelrealm runs postgres, api, web and the optional cloudflared. The web service relays /api/ and /uploads/ to the API in production, the API reaches the database at postgres:5432, and cloudflared reaches the API at api:8080 and holds an outbound connection to Cloudflare.
   subgraph host["Host machine"]
     subgraph compose["Compose project novelrealm"]
-      postgres[("postgres<br>PostgreSQL 16")]
+      postgres[("postgres<br>PostgreSQL 18")]
       api["api<br>Spring Boot"]
       web["web<br>Vite (dev) or nginx (prod)"]
       tunnel["cloudflared<br>profile tunnel"]
@@ -32,7 +32,7 @@ The following table lists the services, their containers and where each one is p
 
 | Service | Container | Image | Host port (default) | Container port | Publication variable |
 |---|---|---|---|---|---|
-| `postgres` | `novelrealm-postgres` | `postgres:16.16` | `5433` | `5432` | `DB_PUBLISH` |
+| `postgres` | `novelrealm-postgres` | `postgres:18.7` | `5433` | `5432` | `DB_PUBLISH` |
 | `api` | `novelrealm-api` | built from `apps/api` | `8080` | `8080` | `API_PUBLISH` |
 | `api`, debugger (development only) | `novelrealm-api` | | `127.0.0.1:5005` | `5005` | none |
 | `web` | `novelrealm-web` | built from `apps/web` | `5173` | `80` | `WEB_PUBLISH` |
@@ -71,7 +71,7 @@ The following table lists the volumes and bind mounts of both modes:
 
 | Volume | Mounted at | Mode | What it keeps |
 |---|---|---|---|
-| `postgres_data` | `/var/lib/postgresql/data` in `postgres` | both | The database. |
+| `postgres18_data` | `/var/lib/postgresql` in `postgres` | both | The database, which PostgreSQL 18 keeps in `18/docker` under that folder. The PostgreSQL 16 volume, `postgres_data`, stays beside it after the upgrade until the owner removes it, as [Upgrade PostgreSQL](../runbooks/upgrade-postgresql.md) explains. |
 | `./db/init` (bind) | `/docker-entrypoint-initdb.d` in `postgres` | both | The schema scripts, played once on an empty data volume. |
 | `uploads_data` | `/app/uploads` in `api` | production | The uploaded images, which survive a deployment that recreates the container. |
 | `./apps/api/uploads` (bind) | `/app/uploads` in `api` | development | The same files, visible on the host; it replaces `uploads_data`, and `mise stack:clean` leaves it alone. |

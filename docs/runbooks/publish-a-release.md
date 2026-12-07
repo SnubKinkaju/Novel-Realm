@@ -26,7 +26,7 @@ To deploy a release again, or an earlier one to go back, open Actions, then Depl
 bash ~/novelrealm/tools/server/deploy.sh v1.4.0
 ```
 
-`~/novelrealm/.deployed` names the release that runs. Going back does not undo the migrations of the newer release; when the data has to go back too, [Restore a backup](restore-a-backup.md) restores the one the deployment took first.
+`~/novelrealm/.deployed` names the release that runs. Going back does not undo the migrations of the newer release; when the data has to go back too, [Restore a backup](restore-a-backup.md) restores the one the deployment took first. Going back across the move to PostgreSQL 18 starts the former release on the PostgreSQL 16 volume, as it was at the upgrade: [Upgrade PostgreSQL](upgrade-postgresql.md#go-back-to-postgresql-16) says what that leaves behind.
 
 When a deployment fails, the script starts the previous release again by itself. It cannot when no release was recorded yet, and it then says so; to start a release by hand, run the following from `~/novelrealm` on the server, with its tag and version, and add `--profile tunnel` after `-p novelrealm` when the `.env` holds a tunnel token:
 

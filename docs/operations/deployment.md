@@ -31,7 +31,7 @@ Two jobs then build in parallel. `mise app:release <version>` builds the APK, si
 
 Once the APK and both images exist, the tag and the GitHub release are created at the commit they were built from, with the notes, the APK and its checksum. Nothing is committed: the version lives in the tag alone, and the reviewer rule `workflows-no-bot-commits` lets `release.yml` alone publish. The last job calls `.github/workflows/deploy.yml`, which runs on the runner of the server, labelled `novelrealm`, in the GitHub environment `production`, one deployment at a time.
 
-The runner calls `tools/server/deploy.sh` with the tag. The script backs up the database and the uploads when the stack runs, pulls the images of the release, moves the clone of the server to the tag, starts the database, runs the migrations of `db/migrations` and starts the rest of the stack over `docker-compose.release.yml`, which uses the images of the release and restarts every service after a reboot. It then waits until the site answers and relays the API, which [Rollback and migrations](#rollback-and-migrations) describes.
+The runner calls `tools/server/deploy.sh` with the tag. The script backs up the database and the uploads when the stack runs, pulls the images of the release, moves the clone of the server to the tag, moves the data to a new PostgreSQL major when the release brings one, starts the database, runs the migrations of `db/migrations` and starts the rest of the stack over `docker-compose.release.yml`, which uses the images of the release and restarts every service after a reboot. It then waits until the site answers and relays the API, which [Rollback and migrations](#rollback-and-migrations) describes.
 
 ## The deployment
 
@@ -52,7 +52,7 @@ flowchart LR
     subgraph stack["Compose project novelrealm in ~/novelrealm"]
       web["web<br>[Container: nginx]<br>Serves the site"]
       api["api<br>[Container: Spring Boot]<br>Serves the contract"]
-      db[("postgres<br>[Container: PostgreSQL 16]<br>The database")]
+      db[("postgres<br>[Container: PostgreSQL 18]<br>The database")]
       tunnel["cloudflared<br>[Container]<br>Outbound tunnel"]
     end
     cron["Daily backup<br>[cron at 03:17]<br>Writes db/backups/"]
@@ -123,5 +123,7 @@ Every deployment also takes a backup first, when the database runs, so the lates
 ## Rollback and migrations
 
 After starting the new images, `deploy.sh` probes the server for up to three minutes (`PROBE_SECONDS`, 180 by default): the site has to answer on its published port, and `/api/users/me` has to answer `401`, which a running API returns without a session while nginx returns `502` during the start of the API. When the probe passes, the script writes the tag into `.deployed`. When it does not, the script moves the clone back to the tag recorded in `.deployed`, starts that release's images again and fails the job, so the server keeps serving the previous release.
+
+A release that brings a new PostgreSQL major moves the data before anything starts: `mise db:upgrade`, which the script runs, dumps the former cluster while the API is stopped, restores it into a new volume and compares the row count of every table, and leaves the former volume untouched. When a step fails, the script removes the new volume, starts the API again, moves the clone back and fails, so the former stack runs as before; [Upgrade PostgreSQL](../runbooks/upgrade-postgresql.md) gives the procedure and the way back.
 
 Going back does not undo the migrations, which [The data model](../architecture/data.md#schema-and-migrations) describes: the previous release then runs on the schema the new one migrated. When a migration changed data that the previous release needs, the backup the deployment took first is what restores it. The script also refuses to deploy when the clone of the server has local changes, which a release would overwrite, and stops before touching anything when an image is missing from GHCR. [Publish a release](../runbooks/publish-a-release.md#deploy-again-or-go-back) shows how to deploy a release again or go back by hand, and [Restore a backup](../runbooks/restore-a-backup.md) how to restore the data.

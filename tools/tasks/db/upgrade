@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+#MISE description="Move the database of the stack from PostgreSQL 16 to the version of docker-compose.yml, keeping the 16 volume"
+# A data volume opens only with the major version that created it. This dumps the cluster of the volume postgres_data
+# with pg_dumpall into db/backups/, restores the dump into a new cluster in the volume postgres18_data, compares the
+# row count of every table and marks the new volume done. The old volume is only read, so a former release starts on
+# it as it was. It does nothing without a 16 volume, or once done. A failure removes the new volume and starts the API
+# again. tools/server/deploy.sh runs it before a release starts; docs/runbooks/upgrade-postgresql.md tells the rest.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+readonly OLD_VOLUME=novelrealm_postgres_data
+readonly NEW_VOLUME=novelrealm_postgres18_data
+readonly OLD_IMAGE=postgres:16.16
+# The scratch servers of the upgrade, which publish no port.
+readonly OLD_SERVER=novelrealm-postgres16-upgrade
+readonly NEW_SERVER=novelrealm-postgres-upgrade
+# Written at the root of the new volume once it is verified: the checkpoint of the old cluster, stopped, at that time.
+readonly MARK=upgraded-from-16
+# The exact row count of every table, one `table|count` line each.
+readonly COUNT_ROWS="SELECT format('SELECT %L, count(*) FROM %I.%I',
+    n.nspname || '.' || c.relname, n.nspname, c.relname)
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1 \gexec"
+
+# The image of the new version, read from docker-compose.yml by main.
+image=''
+# What a failure undoes, set by the steps as they go: the API container and the database container stopped, the old
+# server started for the dump, the new volume, and the folder of the row counts.
+api=''
+stack_db=''
+old_server=''
+new_volume_made=false
+work=''
+
+# The image of the postgres service in docker-compose.yml, such as postgres:18.7.
+new_image() {
+  local line
+
+  line=$(grep -m 1 -E '^ +image: postgres:' "$ROOT/docker-compose.yml") \
+    || fail "No postgres image in docker-compose.yml."
+  echo "${line##*image: }"
+}
+
+# Runs a command in a throwaway container of the new image, with a volume mounted read-only on /volume.
+in_volume() {
+  local volume=$1
+
+  shift
+  docker run --rm --network none --user postgres -v "$volume:/volume:ro" "$image" "$@"
+}
+
+# The state and the checkpoint of the old cluster: they change as soon as a server starts on it again.
+old_checkpoint() {
+  docker run --rm --network none --user postgres -v "$OLD_VOLUME:/volume:ro" "$OLD_IMAGE" \
+    sh -c "pg_controldata /volume | grep -E '^(Database cluster state|Latest checkpoint location):'"
+}
+
+# Answers yes when the old volume holds a 16 cluster that the new volume does not hold yet; fails when a server ran on
+# the old cluster after its upgrade, since the new volume then misses what that server wrote.
+needs_upgrade() {
+  local version mark now
+
+  docker volume inspect "$OLD_VOLUME" > /dev/null 2>&1 || return 1
+  version=$(in_volume "$OLD_VOLUME" cat /volume/PG_VERSION 2> /dev/null) || return 1
+  [[ $version == 16 ]] || return 1
+  docker volume inspect "$NEW_VOLUME" > /dev/null 2>&1 || return 0
+  mark=$(in_volume "$NEW_VOLUME" cat "/volume/$MARK" 2> /dev/null) || return 0
+  now=$(old_checkpoint) || fail "Cannot read the control file of $OLD_VOLUME."
+  [[ $now == "$mark" ]] \
+    || fail "A server ran on $OLD_VOLUME after its upgrade into $NEW_VOLUME, which misses what it wrote:" \
+      "docs/runbooks/upgrade-postgresql.md#after-a-rollback says what to keep."
+  return 1
+}
+
+# Removes the new volume a failed run left behind; refuses one that the stack created on the new version.
+clear_new_volume() {
+  local label
+
+  docker volume inspect "$NEW_VOLUME" > /dev/null 2>&1 || return 0
+  label=$(docker volume inspect -f '{{index .Labels "novelrealm.upgrade"}}' "$NEW_VOLUME")
+  [[ $label == from-16 ]] \
+    || fail "$NEW_VOLUME was created by the stack on the new version, not by this upgrade. If it holds nothing you" \
+      "need: docker compose -p novelrealm down, docker volume rm $NEW_VOLUME, then this again."
+  docker volume rm "$NEW_VOLUME" > /dev/null
+}
+
+stop_api() {
+  declare -g api
+
+  api=$(docker ps -q --filter label=com.docker.compose.project=novelrealm --filter label=com.docker.compose.service=api)
+  if [[ -n $api ]]; then
+    docker stop "$api" > /dev/null
+    echo "API stopped: nothing writes during the dump."
+  fi
+}
+
+# The server of the old volume: the database of the stack when it runs, else a scratch one.
+start_old_server() {
+  local mounts
+  declare -g stack_db old_server
+
+  stack_db=$(docker ps -q --filter label=com.docker.compose.project=novelrealm \
+    --filter label=com.docker.compose.service=postgres)
+  if [[ -n $stack_db ]]; then
+    mounts=$(docker inspect -f '{{range .Mounts}} {{.Name}}{{end}}' "$stack_db")
+    [[ "$mounts " == *" $OLD_VOLUME "* ]] || fail "The running postgres container does not use $OLD_VOLUME."
+    old_server=$stack_db
+    return 0
+  fi
+
+  docker run -d --name "$OLD_SERVER" -v "$OLD_VOLUME:/var/lib/postgresql/data" "$OLD_IMAGE" > /dev/null
+  old_server=$OLD_SERVER
+  wait_until_ready "$old_server"
+}
+
+# Waits for the server over TCP: the entrypoint's first server, which runs the init, listens on its socket only.
+wait_until_ready() {
+  local container=$1
+  local tries
+
+  for tries in {1..60}; do
+    docker exec "$container" pg_isready -q -h 127.0.0.1 && return 0
+    sleep 1
+  done
+
+  fail "$container does not answer after $tries seconds: docker logs $container."
+}
+
+count_rows() {
+  local container=$1
+
+  docker exec -i "$container" psql -X -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 -tA <<< "$COUNT_ROWS"
+}
+
+# pg_dumpall of the new version, over the network of the old server, where 127.0.0.1 is trusted.
+dump() {
+  local file=$1
+  local end
+
+  docker run --rm --network "container:$old_server" "$image" pg_dumpall -h 127.0.0.1 -U novelrealm > "$file" \
+    || fail "pg_dumpall failed: nothing changed."
+  end=$(tail -n 3 "$file")
+  [[ $end == *'PostgreSQL database cluster dump complete'* ]] || fail "The dump $file is truncated."
+  echo "Dump:     $file"
+}
+
+start_new_server() {
+  declare -g new_volume_made
+
+  docker volume create --label com.docker.compose.project=novelrealm \
+    --label com.docker.compose.volume=postgres18_data --label novelrealm.upgrade=from-16 "$NEW_VOLUME" > /dev/null
+  new_volume_made=true
+  docker run -d --name "$NEW_SERVER" -v "$NEW_VOLUME:/var/lib/postgresql" -e POSTGRES_USER=novelrealm \
+    -e POSTGRES_DB=postgres -e "POSTGRES_PASSWORD=$RANDOM$RANDOM$RANDOM" "$image" > /dev/null
+  wait_until_ready "$NEW_SERVER"
+}
+
+# The dump creates the role novelrealm, which the new cluster already has as its owner: that one line goes.
+restore() {
+  local file=$1
+  local log
+
+  if ! sed '/^CREATE ROLE novelrealm;$/d' "$file" \
+    | docker exec -i "$NEW_SERVER" psql -X -q -U novelrealm -d postgres -v ON_ERROR_STOP=1 \
+      > /dev/null 2> "$work/restore.log"; then
+    log=$(tail -n 3 "$work/restore.log")
+    fail "The restore into the new cluster failed.${log:+ $log}"
+  fi
+
+  docker exec "$NEW_SERVER" vacuumdb -U novelrealm --all --analyze-only --quiet
+}
+
+# Stops the old server for good, then records its checkpoint in the new volume.
+mark_done() {
+  local checkpoint
+  declare -g old_server
+
+  docker stop -t 60 "$old_server" > /dev/null
+  if [[ $old_server == "$OLD_SERVER" ]]; then
+    docker rm "$OLD_SERVER" > /dev/null
+  fi
+
+  old_server=''
+  checkpoint=$(old_checkpoint)
+  docker exec -i "$NEW_SERVER" sh -c "cat > /var/lib/postgresql/$MARK" <<< "$checkpoint"
+  docker stop -t 60 "$NEW_SERVER" > /dev/null
+  docker rm "$NEW_SERVER" > /dev/null
+}
+
+undo() {
+  local status=$?
+
+  rm -rf -- "$work"
+  ((status != 0)) || return 0
+  docker rm -f "$NEW_SERVER" > /dev/null 2>&1 || true
+  if [[ $new_volume_made == true ]]; then
+    docker volume rm "$NEW_VOLUME" > /dev/null || echo "Remove $NEW_VOLUME by hand: docker volume rm $NEW_VOLUME." >&2
+  fi
+
+  if [[ $old_server == "$OLD_SERVER" ]]; then
+    docker stop -t 60 "$OLD_SERVER" > /dev/null && docker rm "$OLD_SERVER" > /dev/null
+  elif [[ -n $stack_db && -z $old_server ]]; then
+    docker start "$stack_db" > /dev/null
+  fi
+
+  [[ -z $api ]] || docker start "$api" > /dev/null
+  echo "The upgrade failed: $OLD_VOLUME is as it was, and the stack runs as before." >&2
+}
+
+# The rows of the old and the new database, compared table by table.
+compare_rows() {
+  local differences tables
+
+  count_rows "$NEW_SERVER" > "$work/new.txt"
+  if ! differences=$(diff "$work/old.txt" "$work/new.txt"); then
+    fail "The row counts differ: $differences"
+  fi
+
+  tables=$(wc -l < "$work/old.txt")
+  echo "Rows:     the same count in each of the $tables tables"
+}
+
+main() {
+  local stamp
+  declare -g image work
+
+  image=$(new_image)
+  if ! needs_upgrade; then
+    echo "Nothing to upgrade: no PostgreSQL 16 volume, or $NEW_VOLUME already holds it."
+    return 0
+  fi
+
+  echo "Moving $OLD_VOLUME (PostgreSQL 16) into $NEW_VOLUME ($image)."
+  work=$(mktemp -d)
+  trap undo EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  clear_new_volume
+  stop_api
+  start_old_server
+
+  mkdir -p "$BACKUP_DIR"
+  stamp=$(date +%Y-%m-%d_%H%M%S)
+  dump "$BACKUP_DIR/postgres16_$stamp.sql"
+  count_rows "$old_server" > "$work/old.txt"
+
+  start_new_server
+  restore "$BACKUP_DIR/postgres16_$stamp.sql"
+  compare_rows
+  mark_done
+  echo "Upgraded. $OLD_VOLUME is kept until you remove it (docs/runbooks/upgrade-postgresql.md)."
+}
+
+main "$@"
