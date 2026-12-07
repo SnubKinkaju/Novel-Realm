@@ -240,7 +240,7 @@ private fun NrAppearance.ReaderPageArea(
         ChapterPage(
             content = ChapterPageContent(chapter, uiState.nextChapter,
                 PageDisplay(style, uiState.preferences.inTextComments, uiState.preferences.inTextReactions),
-                    uiState.isRead),
+                    uiState.isRead, uiState.opensAtTop(screen)),
             screen = screen, onAction = onAction,
             modifier = Modifier.fillMaxSize().then(offset).windowInsetsPadding(readerPageInsets(
                 uiState.preferences.fullscreen)).readingScroll(screen).verticalScroll(screen.scroll),
@@ -271,6 +271,10 @@ private fun BoxScope.ReaderOverlayPanel(
     QuoteConfirmationBanner(quote = screen.quote, policy = appearance.motion,
         onCreateCard = { onAction(ReaderAction.CreateCard(CardSource.of(it))) })
 }
+
+/** Whether the chapter shows from its top, as ReaderEffect leaves it: no saved position, passage or discussion. */
+private fun ReaderUiState.opensAtTop(screen: ReaderScreenState): Boolean =
+    initialPercent <= 0 && screen.focus.requestedBlock < 0 && !(route.openComments && chapter?.id == route.chapterId)
 
 /** The card a message carries for the chapter read. */
 private fun ReaderUiState.chapterShare(): MessageShareResponse? {

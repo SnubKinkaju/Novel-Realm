@@ -235,6 +235,7 @@ class ReaderViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
+                container.prepareReader()
                 ReaderViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     chapterRepository = container.chapterRepository,

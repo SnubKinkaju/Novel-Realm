@@ -122,6 +122,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.create
@@ -329,6 +330,21 @@ class AppContainer(context: Context) {
 
     internal val readerDiscussions by lazy {
         ReaderDiscussions(userRepository, gifRepository, appScope, gifFavoritesRepository)
+    }
+
+    /**
+     * Builds on a worker what the panels of the reader build when they first compose: the emoji habits and the
+     * favourite GIFs decoded from their preferences, and the clients of the comments, passages and quotes. The reader
+     * calls it while its chapter loads, so that the frame that shows the text does not read the disk.
+     */
+    fun prepareReader() {
+        appScope.launch {
+            reactionPaletteRepository
+            readerDiscussions
+            commentRepository
+            passageRepository
+            quoteRepository
+        }
     }
 
     val gifRepository: GifRepository by lazy { GifRepository(retrofit.create(GifApi::class.java)) }

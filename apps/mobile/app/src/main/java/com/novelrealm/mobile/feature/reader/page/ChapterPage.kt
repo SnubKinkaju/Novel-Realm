@@ -56,6 +56,7 @@ data class ChapterPageContent(
     val next: ChapterResponse?,
     val display: PageDisplay,
     val isRead: Boolean = false,
+    val opensAtTop: Boolean = false,
 )
 
 @Composable
@@ -68,6 +69,8 @@ fun ChapterPage(
     val text = content.chapter.content
     val words = remember(text) { wordCount(text) }
 
+    val paragraphs = rememberComposedParagraphs(screen.blocks, content.opensAtTop, content.display.style)
+
     val chapterId = content.chapter.id
     val page = modifier.onContentVisible(chapterId) { onAction(ReaderAction.ChapterShown(chapterId)) }
 
@@ -77,13 +80,16 @@ fun ChapterPage(
             content.display.style.foreground)
 
         Spacer(Modifier.height(NrSpace.xxl + NrSpace.hair))
-        ChapterTextPanel(screen = screen, display = content.display)
+        ChapterTextPanel(screen = screen, display = content.display, paragraphs = paragraphs)
 
-        Spacer(Modifier.height(NrSpace.xxl + NrSpace.xl).onGloballyPositioned { screen.textBottom =
-            it.positionInParent().y.toInt() })
-        ChapterEndSection(content = content, screen = screen, onAction = onAction)
+        // The end of the page waits for the whole text: placed after part of it, it would measure a wrong bottom.
+        if (paragraphs == screen.blocks.size) {
+            Spacer(Modifier.height(NrSpace.xxl + NrSpace.xl).onGloballyPositioned { screen.textBottom =
+                it.positionInParent().y.toInt() })
+            ChapterEndSection(content = content, screen = screen, onAction = onAction)
 
-        Spacer(Modifier.height(NrSize.twoLineRow + NrSpace.md))
+            Spacer(Modifier.height(NrSize.twoLineRow + NrSpace.md))
+        }
     }
 }
 

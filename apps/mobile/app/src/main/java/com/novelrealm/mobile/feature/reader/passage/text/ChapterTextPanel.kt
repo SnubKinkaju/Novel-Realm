@@ -23,13 +23,15 @@ import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 private const val HIGHLIGHT_FADE_MILLIS = 600
 
 /**
- * The paragraphs of the chapter, with the reactions and comments of their passages. They sit directly in the
- * scrolling column: the offset each one reports is then its scroll target, which "go to passage" relies on.
+ * The first [paragraphs] paragraphs of the chapter, with the reactions and comments of their passages. They sit
+ * directly in the scrolling column: the offset each one reports is then its scroll target, which "go to passage"
+ * relies on.
  */
 @Composable
 internal fun ColumnScope.ChapterTextPanel(
     screen: ReaderScreenState,
     display: PageDisplay,
+    paragraphs: Int,
     viewModel: PassageSocialViewModel = viewModel(
         key = passagesKey(screen.chapterId),
         factory = PassageSocialViewModel.factory(screen.chapterId),
@@ -49,7 +51,7 @@ internal fun ColumnScope.ChapterTextPanel(
     val measured = screen.focus.requestedBlock >= 0
 
     ReactionPalettePanel(content = { palette ->
-        screen.blocks.forEachIndexed { index, text ->
+        screen.blocks.take(paragraphs).forEachIndexed { index, text ->
             if (index > 0) Spacer(Modifier.height(display.style.paragraphSpacing))
             ParagraphItem(
                 paragraph = ParagraphContent(
