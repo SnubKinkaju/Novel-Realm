@@ -2,6 +2,7 @@ plugins
  {
 	id 'java'
 	id 'java-test-fixtures'
+	id 'jacoco'
 	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -102,6 +103,25 @@ tasks.named('test') {
 	testLogging {
 		events 'failed'
 		exceptionFormat 'full'
+	}
+}
+
+// The coverage of the tests, a report read by hand (mise api:coverage): HTML in build/reports/jacoco/test/html/ and
+// XML in build/reports/jacoco/test/jacocoTestReport.xml. No threshold, and `check` does not run it. The JaCoCo agent
+// instruments the tests only when the report is asked for, so that `mise api:test` runs as before.
+def coverageAsked = gradle.startParameter.taskNames.any { it.endsWith('jacocoTestReport') }
+
+tasks.named('test') {
+	jacoco {
+		enabled = coverageAsked
+	}
+}
+
+tasks.named('jacocoTestReport') {
+	dependsOn tasks.named('test')
+	reports {
+		xml.required = true
+		html.required = true
 	}
 }
 
