@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The builds of the :baselineprofile module install beside the real app: their own name tells them apart. -->
+    <string name="app_name">Novel Realm Bench</string>
+</resources>
