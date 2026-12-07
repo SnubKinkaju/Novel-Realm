@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.core.ui.navigation
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,46 +18,46 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.zIndex
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 @Serializable
-private object HomeRoute
+private data object HomeRoute : NavKey
 
 @Serializable
-private object CoverRoute
+private data object CoverRoute : NavKey
 
 class RetainedLayersTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private lateinit var controller: NavHostController
+    private lateinit var stack: RouteStack
     private var compositions = 0
     private var measures = 0
     private val measured = mutableIntStateOf(0)
 
     private fun showHost() {
         compose.setContent {
-            val navController = rememberNavController()
-            val retained = rememberRetainedScreens(navController)
-
-            controller = navController
-
-            Box {
-                NavHost(navController, startDestination = HomeRoute) {
-                    retainedScreen<HomeRoute>(retained) { Home() }
-                    composable<CoverRoute> { Text("cover") }
+            val routes = rememberRouteStack(HomeRoute)
+            val provider = remember(routes) {
+                entryProvider<NavKey> {
+                    retainedScreen<HomeRoute>(routes) { Home() }
+                    screen<CoverRoute>(routes) { Text("cover") }
                 }
-
-                RetainedLayers(retained, Modifier.zIndex(-1f))
             }
+
+            val fade = SceneTransitions(push = { fadeIn() togetherWith fadeOut() },
+                pop = { fadeIn() togetherWith fadeOut() })
+
+            stack = routes
+            RetainedDisplay(rememberRouteEntries(routes.places, routes.entries, provider), { routes.pop() }, fade)
         }
     }
 
@@ -75,7 +77,7 @@ class RetainedLayersTest {
         })
     }
 
-    private fun open(route: Any) = compose.runOnIdle { controller.navigate(route) }
+    private fun open(route: NavKey) = compose.runOnIdle { stack.push(route) }
 
     @Test
     fun aCoveredScreenComesBackWithItsStateWithoutBeingComposedAgain() {
@@ -84,7 +86,7 @@ class RetainedLayersTest {
 
         open(CoverRoute)
         compose.onNodeWithText("cover").assertIsDisplayed()
-        compose.runOnIdle { controller.popBackStack() }
+        compose.runOnIdle { stack.pop() }
 
         compose.onNodeWithText("home 1").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, compositions) }

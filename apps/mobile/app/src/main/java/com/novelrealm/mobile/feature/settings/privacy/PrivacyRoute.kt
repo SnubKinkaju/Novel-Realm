@@ -1,12 +1,13 @@
 package com.novelrealm.mobile.feature.settings.privacy
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object PrivacyRoute
+data object PrivacyRoute : NavKey
 
 @Serializable
-data class SharedShelvesRoute(val enableSharing: Boolean)
+data class SharedShelvesRoute(val enableSharing: Boolean) : NavKey
 
 /**
  * [onBack] is null beside the list of the settings on a tablet; [onCustomize] opens the editor of the profile and

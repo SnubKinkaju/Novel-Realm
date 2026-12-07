@@ -7,7 +7,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.mobile.core.data.carddesign.CardDesignRepository
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardArtwork
@@ -31,6 +30,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.quote.drafting.CardAutosave
 import com.novelrealm.mobile.feature.quote.drafting.CardHistory

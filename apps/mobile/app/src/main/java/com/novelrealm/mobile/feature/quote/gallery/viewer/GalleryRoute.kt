@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.quote.gallery.viewer
 
 import android.content.Intent
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.carddesign.toCard
@@ -60,7 +61,7 @@ enum class GalleryOrigin { PROFILE, POST }
  * may change them, and null otherwise.
  */
 @Serializable
-data class GalleryRoute(val items: String, val index: Int, val account: String?, val origin: GalleryOrigin) {
+data class GalleryRoute(val items: String, val index: Int, val account: String?, val origin: GalleryOrigin) : NavKey {
     companion object {
         fun of(items: List<GalleryItem>, index: Int, account: String?, origin: GalleryOrigin) = GalleryRoute(
             Json.encodeToString(ITEMS, items), index.coerceIn(0, (items.size - 1).coerceAtLeast(0)), account, origin,

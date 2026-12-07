@@ -1,6 +1,6 @@
 # Navigation
 
-This page maps the screens of the Android app: the five tabs of its shell, the screens that open above the shell, and the links and notifications that lead into them. The routes are the serialisable types of Navigation Compose; the root graph lives in `app/root/AppNavHost.kt` and `app/navigation/`, and the tabs in `app/shell/`, under `apps/mobile/app/src/main/java/com/novelrealm/mobile/`. [The Android app](../architecture/mobile.md) explains the layers these screens belong to, and the [Glossary](../architecture/glossary.md) maps each label of the interface to its name in the code.
+This page maps the screens of the Android app: the five tabs of its shell, the screens that open above the shell, and the links and notifications that lead into them. The routes are the serialisable `NavKey` types of Navigation 3, held in back stacks the app owns, `core/ui/backstack/`; the root back stack lives in `app/root/AppNavHost.kt` and `app/navigation/`, and the tabs in `app/shell/`, under `apps/mobile/app/src/main/java/com/novelrealm/mobile/`. [The Android app](../architecture/mobile.md) explains the layers these screens belong to, and the [Glossary](../architecture/glossary.md) maps each label of the interface to its name in the code.
 
 The following diagram shows the tabs and the first-level screens they open:
 
@@ -40,17 +40,19 @@ flowchart TB
 
 ## The tabs
 
-The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a nested graph of their own; on a wide screen the bar becomes a rail beside the content. The following table describes each tab, with the label the bar shows:
+The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a back stack of their own: the library stays at its bottom, the current tab sits over it, and a tab left for another keeps its screens until it is chosen again; on a wide screen the bar becomes a rail beside the content. The following table describes each tab, with the label the bar shows:
 
 | Tab | Label | Route | What it holds |
 |---|---|---|---|
 | Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with the library tasks (manage, file, filters, display, destination) that open inside the shell through `LibraryTaskRoute`. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
 | Explore | **Explorer** | `ExploreRoute` | The catalogue of novels with its search and filters, and the way to other readers' profiles. |
-| Feed | **Fil** | `FeedStack`, starting at `FeedRoute` | The feed of posts; its bar opens the composer and the messages, and a dot on the tab marks unread messages. |
+| Feed | **Fil** | `FeedRoute` | The feed of posts; its bar opens the composer and the messages, and a dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 
 Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
+
+System back, the predictive gesture included, closes the topmost transient element first, as in Mihon: the keyboard, then a menu, a sheet or a dialog, then a search or a selection, and only then the screen. Back on a tab other than the library goes back to the library, and back on the library leaves the app. The shell and the page of a novel stay composed under the screens opened over them (`RetainedDisplay` in `core/ui/navigation/`); while covered they only keep their composition, so their back handlers, and the one of the tabs' back stack (`StartedNavDisplay`), give back up to the screen shown.
 
 ## Screens above the shell
 
@@ -83,4 +85,4 @@ The app declares the `novelrealm` scheme in `apps/mobile/app/src/main/AndroidMan
 
 The identifier is a positive integer, and a link with any other host, a port or user information is ignored (`socialDestination` in `app/root/AppRootScreen.kt`). A link reaches the app when it starts and while it runs, since the activity is `singleTop` and listens for new intents.
 
-A tap on a push notification enters the graph the same way, through `routeOf` in `app/navigation/inbox/NotificationDestinations.kt`: a direct message opens its conversation, a notification about a chapter opens the reader at that chapter, at the commented block or with its comments open, a notification about a novel opens the novel, and any other notification opens the inbox. [Notifications](../features/notifications.md) explains where these notifications come from.
+A tap on a push notification enters the back stack the same way, through `routeOf` in `app/navigation/inbox/NotificationDestinations.kt`: a direct message opens its conversation, a notification about a chapter opens the reader at that chapter, at the commented block or with its comments open, a notification about a novel opens the novel, and any other notification opens the inbox. [Notifications](../features/notifications.md) explains where these notifications come from.

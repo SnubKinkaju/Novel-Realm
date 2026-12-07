@@ -1,8 +1,7 @@
 package com.novelrealm.mobile.app.shell
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.navigation
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.cardprinter.printingCards
 import com.novelrealm.mobile.app.navigation.profile.profileContentRoute
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
@@ -29,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object ShellRoute
+data object ShellRoute : NavKey
 
 /**
  * [onOpen] opens a route of the root navigation full screen over the shell, such as a novel or the inbox.
@@ -73,18 +72,14 @@ internal fun profileNavigation(open: (Any) -> Unit, back: (() -> Unit)? = null) 
 /** The bell every tab's bar shows: its badge counts [unread], and a tap opens the inbox over the shell. */
 internal fun inboxBell(unread: Long, open: (Any) -> Unit) = NotificationBellSpec(unread) { open(InboxRoute) }
 
-@Serializable
-internal data object FeedStack
-
 /**
  * The Fil's tab. A post opens through [open], full screen over the shell like a novel, so that its page has no bottom
  * bar and the bar comes back with the Fil as it was, with no change of height under either screen. Its bar shows the
  * shell's [bell] and the count of conversations with [unreadMessages].
  */
-internal fun NavGraphBuilder.feedDestinations(open: (Any) -> Unit, topRequest: Flow<Unit>,
+internal fun EntryProviderScope<NavKey>.feedDestinations(open: (Any) -> Unit, topRequest: Flow<Unit>,
     bell: () -> NotificationBellSpec?, unreadMessages: () -> Long) {
     val routes = feedNavigation(open, open).copy(bell = bell, unreadMessages = unreadMessages, scrollToTop = topRequest)
-    navigation<FeedStack>(startDestination = FeedRoute) {
-        composable<FeedRoute> { FeedScreen(routes.printingCards()) }
-    }
+
+    entry<FeedRoute> { FeedScreen(routes.printingCards()) }
 }

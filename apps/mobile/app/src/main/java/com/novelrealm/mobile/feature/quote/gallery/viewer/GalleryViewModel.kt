@@ -7,9 +7,9 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.quote.gallery.export.GalleryExport
 import kotlinx.coroutines.CoroutineStart

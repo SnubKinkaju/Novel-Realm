@@ -17,10 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
@@ -32,13 +29,14 @@ import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
 import com.novelrealm.mobile.app.recents.RecentsRoute
 import com.novelrealm.mobile.core.ui.avatar.AccountTabIcon
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
-import com.novelrealm.mobile.core.ui.navigation.isRoute
+import com.novelrealm.mobile.core.ui.backstack.TabStacks
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
 import com.novelrealm.mobile.feature.library.overview.LibraryRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
+import com.novelrealm.mobile.feature.socialfeed.timeline.FeedRoute
 
 enum class TopLevelDestination(
-    val route: Any,
+    val route: NavKey,
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val outline: androidx.compose.ui.graphics.vector.ImageVector,
@@ -46,7 +44,7 @@ enum class TopLevelDestination(
     Library(LibraryRoute, "Bibliothèque", Icons.Filled.CollectionsBookmark, Icons.Outlined.CollectionsBookmark),
     Recents(RecentsRoute, "Récents", Icons.Filled.History, Icons.Outlined.History),
     Explore(ExploreRoute, "Explorer", Icons.Filled.Explore, Icons.Outlined.Explore),
-    Feed(FeedStack, "Fil", Icons.AutoMirrored.Filled.Article, Icons.AutoMirrored.Outlined.Article),
+    Feed(FeedRoute, "Fil", Icons.AutoMirrored.Filled.Article, Icons.AutoMirrored.Outlined.Article),
     Profile(ProfileRoute, "Profil", Icons.Filled.Person, Icons.Outlined.Person),
 }
 
@@ -75,46 +73,34 @@ internal enum class TabMove { Switch, ScrollToTop }
 internal fun tabMove(current: TopLevelDestination, target: TopLevelDestination): TabMove =
     if (current != target) TabMove.Switch else TabMove.ScrollToTop
 
-internal fun NavHostController.selectTab(current: TopLevelDestination, target: TopLevelDestination, top: () -> Unit) {
+internal fun TabStacks.selectTab(current: TopLevelDestination, target: TopLevelDestination, top: () -> Unit) {
     when (tabMove(current, target)) {
         TabMove.Switch -> navigateToTab(target)
         TabMove.ScrollToTop -> top()
     }
 }
 
-internal fun NavHostController.navigateToTab(destination: TopLevelDestination) {
-    navigate(destination.route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
-        }
+internal fun TabStacks.navigateToTab(destination: TopLevelDestination) = select(destination.route)
 
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
-internal fun NavDestination?.isTab(destination: TopLevelDestination): Boolean =
-    this?.hierarchy?.any { it.isRoute(destination.route::class) } == true
+/** The tab whose first screen [route] is, if it is one. */
+internal fun tabOf(route: NavKey?): TopLevelDestination? = TopLevelDestination.entries.firstOrNull { it.route == route }
 
 /** The tab the bar shows as current; a library task, pushed over the library, belongs to it. */
-internal fun NavDestination?.selectedTab(): TopLevelDestination =
-    TopLevelDestination.entries.firstOrNull { isTab(it) } ?: TopLevelDestination.Library
+internal fun selectedTab(route: NavKey?): TopLevelDestination = tabOf(route) ?: TopLevelDestination.Library
 
-internal fun tabDirection(from: NavDestination, to: NavDestination): Int {
+internal fun tabDirection(from: NavKey?, to: NavKey?): Int {
     val tabs = TopLevelDestination.entries
 
-    return if (tabs.indexOfFirst { to.isTab(it) } >= tabs.indexOfFirst { from.isTab(it) }) 1 else -1
+    return if (tabs.indexOf(tabOf(to)) >= tabs.indexOf(tabOf(from))) 1 else -1
 }
-
-private fun NavDestination.tab(): TopLevelDestination? = TopLevelDestination.entries.firstOrNull { isTab(it) }
 
 /** Whether a move goes from one tab to another, rather than to or from a screen pushed inside a tab. */
 internal fun switchesTab(from: TopLevelDestination?, to: TopLevelDestination?): Boolean =
     from != null && to != null && from != to
 
 /** As in Mihon, a switch of tab fades through in place, and a screen pushed inside a tab slides along the axis. */
-internal fun NrMotion.shellEnter(from: NavDestination, to: NavDestination, axis: Int): EnterTransition =
-    if (switchesTab(from.tab(), to.tab())) tabEnter() else enter(axis * tabDirection(from, to))
+internal fun NrMotion.shellEnter(from: NavKey?, to: NavKey?, axis: Int): EnterTransition =
+    if (switchesTab(tabOf(from), tabOf(to))) tabEnter() else enter(axis * tabDirection(from, to))
 
-internal fun NrMotion.shellExit(from: NavDestination, to: NavDestination, axis: Int): ExitTransition =
-    if (switchesTab(from.tab(), to.tab())) tabExit() else exit(axis * tabDirection(from, to))
+internal fun NrMotion.shellExit(from: NavKey?, to: NavKey?, axis: Int): ExitTransition =
+    if (switchesTab(tabOf(from), tabOf(to))) tabExit() else exit(axis * tabDirection(from, to))

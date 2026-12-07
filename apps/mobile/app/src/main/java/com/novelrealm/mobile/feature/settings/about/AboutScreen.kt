@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
@@ -18,13 +19,13 @@ import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object AboutRoute
+data object AboutRoute : NavKey
 
 @Serializable
-data object LicensesRoute
+data object LicensesRoute : NavKey
 
 @Serializable
-data class LicenseTextRoute(val entry: String)
+data class LicenseTextRoute(val entry: String) : NavKey
 
 data class LicenseTextNavigation(val onBack: () -> Unit)
 

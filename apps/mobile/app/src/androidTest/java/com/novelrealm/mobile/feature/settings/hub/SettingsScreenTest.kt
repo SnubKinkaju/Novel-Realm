@@ -7,10 +7,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.remember
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_TARGET
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsNavigation
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsScreen
@@ -20,7 +23,14 @@ import com.novelrealm.mobile.feature.settings.search.SettingsSearchNavigation
 import com.novelrealm.mobile.feature.settings.search.SettingsSearchScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import kotlinx.serialization.Serializable
 import org.junit.Test
+
+@Serializable
+private data object SearchKey : NavKey
+
+@Serializable
+private data object ReaderKey : NavKey
 
 class SettingsScreenTest {
     @get:Rule
@@ -44,17 +54,21 @@ class SettingsScreenTest {
     fun aSettingFoundUnderItsBreadcrumbsOpensItsScreenOnIt() {
         compose.setContent {
             NovelRealmTheme {
-                val nav = rememberNavController()
-                NavHost(nav, startDestination = "search") {
-                    composable("search") {
-                        SettingsSearchScreen(SettingsSearchNavigation({}) { _, key ->
-                            nav.navigate("reader")
-                            nav.currentBackStackEntry?.savedStateHandle?.set(PREFERENCE_TARGET, key)
-                        }) { page -> if (page == Page.Reader) readerSearchScreen() else emptyList() }
-                    }
+                val nav = rememberRouteStack(SearchKey)
+                val provider = remember(nav) {
+                    entryProvider<NavKey> {
+                        entry<SearchKey> {
+                            SettingsSearchScreen(SettingsSearchNavigation({}) { _, key ->
+                                nav.push(ReaderKey)
+                                nav.handleOf(nav.routes.lastIndex)[PREFERENCE_TARGET] = key
+                            }) { page -> if (page == Page.Reader) readerSearchScreen() else emptyList() }
+                        }
 
-                    composable("reader") { ReaderSettingsScreen(ReaderSettingsNavigation { nav.popBackStack() }) }
+                        entry<ReaderKey> { ReaderSettingsScreen(ReaderSettingsNavigation { nav.pop() }) }
+                    }
                 }
+
+                NavDisplay(rememberRouteEntries(nav.places, nav.entries, provider), onBack = { nav.pop() })
             }
         }
 

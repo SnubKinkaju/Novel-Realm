@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.lifecycle.SavedStateHandle
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.data.passage.CardSource
@@ -27,7 +28,7 @@ data class ReaderRoute(
      * under the chapter with [openComments].
      */
     val commentId: Long = NO_COMMENT,
-) {
+) : NavKey {
     /** Whether [chapterId] is only looked at for one of its comments: opening it for that is not reading it. */
     fun visitsComment(chapterId: Long): Boolean = commentId != NO_COMMENT && chapterId == this.chapterId
 

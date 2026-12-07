@@ -1,11 +1,11 @@
 package com.novelrealm.mobile.app.navigation.settings
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.dialogScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
@@ -63,49 +63,49 @@ import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 private val privacyMessages: @Composable (Boolean?) -> List<Preference> = { listOf(messagePrivacyScreen(it)) }
 
 /** The settings, Mihon's way: the list of categories, its search, and the category screens, which the root opens. */
-internal fun NavGraphBuilder.preferenceDestinations(controller: NavHostController, onLogout: () -> Unit) {
-    screen<SettingsRoute>(controller) { nav ->
+internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
+    screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
             { nav.navigate(SettingsSearchRoute) }, { nav.navigate(DownloadQueueRoute) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }
 
-    screen<SettingsSearchRoute>(controller) { nav ->
+    screen<SettingsSearchRoute>(stack) { nav ->
         val twoPane = isTabletLayout()
         val navigation = SettingsSearchNavigation(nav.back) { page, key -> nav.openFound(page, key, twoPane) }
 
         SettingsSearchScreen(navigation) { page -> settingsPreferences(page) }
     }
 
-    screen<PrivacyRoute>(controller) { nav ->
+    screen<PrivacyRoute>(stack) { nav ->
         PrivacyScreen(nav.privacyNavigation(nav.back), messages = privacyMessages)
     }
 
-    dialogScreen<SharedShelvesRoute>(controller) { nav ->
-        SharedShelvesScreen(nav.entry.toRoute(), SharedShelvesNavigation(nav.back))
+    dialogScreen<SharedShelvesRoute>(stack) { nav ->
+        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back))
     }
 
-    screen<BlockedMembersRoute>(controller) { nav ->
+    screen<BlockedMembersRoute>(stack) { nav ->
         BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
     }
 
-    screen<LibrarySettingsRoute>(controller) { nav -> LibrarySettingsScreen(nav.back) }
-    screen<NotificationSettingsRoute>(controller) { nav -> NotificationSettingsScreen(nav.back) }
-    screen<DownloadSettingsRoute>(controller) { nav -> DownloadSettingsScreen(nav.back) }
-    screen<StorageSettingsRoute>(controller) { nav -> StorageSettingsScreen(nav.back) }
-    screen<AdvancedSettingsRoute>(controller) { nav -> AdvancedSettingsScreen(nav.back) }
-    screen<DownloadQueueRoute>(controller) { nav ->
+    screen<LibrarySettingsRoute>(stack) { nav -> LibrarySettingsScreen(nav.back) }
+    screen<NotificationSettingsRoute>(stack) { nav -> NotificationSettingsScreen(nav.back) }
+    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.back) }
+    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.back) }
+    screen<AdvancedSettingsRoute>(stack) { nav -> AdvancedSettingsScreen(nav.back) }
+    screen<DownloadQueueRoute>(stack) { nav ->
         DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
     }
 
-    screen<AboutRoute>(controller) { nav -> AboutScreen(nav.back, { nav.navigate(LicensesRoute) }) }
-    screen<LicensesRoute>(controller) { nav ->
+    screen<AboutRoute>(stack) { nav -> AboutScreen(nav.back, { nav.navigate(LicensesRoute) }) }
+    screen<LicensesRoute>(stack) { nav ->
         LicensesScreen(nav.back, { entry -> nav.navigate(LicenseTextRoute(entry)) })
     }
 
-    screen<LicenseTextRoute>(controller) { nav ->
-        LicenseTextScreen(nav.entry.toRoute(), LicenseTextNavigation(nav.back))
+    screen<LicenseTextRoute>(stack) { nav ->
+        LicenseTextScreen(nav.route(), LicenseTextNavigation(nav.back))
     }
 }
 
@@ -137,16 +137,17 @@ private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavig
  */
 private fun EntryNavigator.openFound(page: SettingsNavigation.Page, key: String, twoPane: Boolean) = move {
     if (twoPane) {
-        popBackStack()
-        currentBackStackEntry?.savedStateHandle?.set(PREFERENCE_PANE, page.name)
+        pop()
+        handleOf(routes.lastIndex)[PREFERENCE_PANE] = page.name
     } else {
-        navigate(page.route()) { popUpTo<SettingsSearchRoute> { inclusive = true } }
+        popTo(SettingsSearchRoute::class, inclusive = true)
+        push(page.route())
     }
 
-    currentBackStackEntry?.savedStateHandle?.set(PREFERENCE_TARGET, key)
+    handleOf(routes.lastIndex)[PREFERENCE_TARGET] = key
 }
 
-private fun SettingsNavigation.Page.route(): Any = when (this) {
+private fun SettingsNavigation.Page.route(): NavKey = when (this) {
     SettingsNavigation.Page.Appearance -> AppearanceRoute
     SettingsNavigation.Page.Library -> LibrarySettingsRoute
     SettingsNavigation.Page.Reader -> ReaderSettingsRoute

@@ -3,12 +3,13 @@ package com.novelrealm.mobile.feature.messages.conversation
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ConversationRoute(val conversationId: Long = 0, val memberId: Long = 0)
+data class ConversationRoute(val conversationId: Long = 0, val memberId: Long = 0) : NavKey
 
 data class ConversationNavigation(
     val onBack: () -> Unit,

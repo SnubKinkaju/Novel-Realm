@@ -6,9 +6,9 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
 import com.novelrealm.mobile.core.data.download.DownloadRepository
 import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
 import kotlinx.coroutines.flow.SharingStarted

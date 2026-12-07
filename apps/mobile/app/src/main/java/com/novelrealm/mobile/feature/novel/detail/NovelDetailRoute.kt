@@ -1,10 +1,11 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class NovelDetailRoute(val novelId: Long)
+data class NovelDetailRoute(val novelId: Long) : NavKey
 
 data class NovelDetailNavigation(
     val onBack: () -> Unit,

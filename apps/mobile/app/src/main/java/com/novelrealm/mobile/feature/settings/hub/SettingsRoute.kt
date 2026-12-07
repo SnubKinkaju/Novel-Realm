@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.feature.settings.hub
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object SettingsRoute
+data object SettingsRoute : NavKey
 
 /**
  * [onOpen] opens a category on a phone; a tablet shows it beside the list instead. [onOpenQueue] opens the download

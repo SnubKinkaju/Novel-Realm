@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.feature.account.security
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object AccountRoute
+data object AccountRoute : NavKey
 
 /** [onBack] is null beside the list of the settings on a tablet; [onAccountDeleted] runs once the account is gone. */
 data class AccountNavigation(

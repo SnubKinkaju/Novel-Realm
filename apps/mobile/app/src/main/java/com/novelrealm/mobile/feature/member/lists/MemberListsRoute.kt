@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.member.lists
 
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import kotlinx.serialization.Serializable
 
@@ -16,7 +17,7 @@ data class MemberListsRoute(
     val owner: Boolean = false,
     val fresh: Int = 0,
     val known: Boolean = false,
-)
+) : NavKey
 
 data class MemberListsNavigation(
     val onBack: () -> Unit,

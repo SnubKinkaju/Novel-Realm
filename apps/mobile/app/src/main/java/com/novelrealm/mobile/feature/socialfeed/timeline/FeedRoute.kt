@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -10,7 +11,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object FeedRoute
+data object FeedRoute : NavKey
 
 /**
  * Where the Fil leads, and what it borrows from La Forge: [printCard] prints a post's card so many pixels wide; [share]

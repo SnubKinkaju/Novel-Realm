@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.library.overview
 
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.selection.TabSelection
 import kotlinx.coroutines.flow.Flow
@@ -8,7 +9,7 @@ import com.novelrealm.mobile.feature.library.shelves.LibraryTaskRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object LibraryRoute
+data object LibraryRoute : NavKey
 
 /** Where the library leads; in the shell, its bar shows the shell's [bell]. */
 data class LibraryNavigation(

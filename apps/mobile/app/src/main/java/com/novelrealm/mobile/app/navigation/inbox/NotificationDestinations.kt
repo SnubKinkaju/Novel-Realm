@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.app.navigation.inbox
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.MemberListTab
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.inbox.overview.InboxNavigation
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
@@ -14,8 +15,8 @@ import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 
-internal fun NavGraphBuilder.inboxDestinations(navController: NavHostController) {
-    screen<InboxRoute>(navController) { nav ->
+internal fun EntryProviderScope<NavKey>.inboxDestinations(stack: RouteStack) {
+    screen<InboxRoute>(stack) { nav ->
         InboxScreen(InboxNavigation(
             onBack = nav.back,
             onOpenChapter = { place ->

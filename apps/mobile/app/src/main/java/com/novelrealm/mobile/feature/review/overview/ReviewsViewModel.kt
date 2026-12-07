@@ -7,7 +7,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
 import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.core.data.review.ReviewRepository
@@ -16,6 +15,7 @@ import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.presentationMessage
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.Job
@@ -35,7 +35,7 @@ private const val EDITOR_ROUTE = "review-editor-route"
 class ReviewsViewModel(
     private val novelId: Long,
     private val reviewRepository: ReviewRepository,
-    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false,
         dirty = savedState.contains(DRAFT_BODY), myBody = savedState[DRAFT_BODY] ?: "",

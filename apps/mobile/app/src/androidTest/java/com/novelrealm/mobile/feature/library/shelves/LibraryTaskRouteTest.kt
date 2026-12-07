@@ -1,20 +1,22 @@
 package com.novelrealm.mobile.feature.library.shelves
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import com.novelrealm.client.model.ShelfDestinationType
 import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.client.model.ShelfSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberListTab
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
 import com.novelrealm.mobile.feature.library.manage.AddDestination
 import com.novelrealm.mobile.feature.library.overview.LibraryAction
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
@@ -28,34 +30,37 @@ class LibraryTaskRouteTest {
 
     @Test
     fun memberDirectionAndLibraryTaskSurviveRestoringTheBackStack() {
-        lateinit var navigation: NavHostController
+        lateinit var navigation: RouteStack
         var saved: ShelfPreferenceResponse? = null
         val state = LibraryUiState(summary = ShelfSummaryResponse(0, emptyList(), "version", 0, 0))
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            navigation = rememberNavController()
-            NavHost(navigation, startDestination = LibraryTaskRoute.Manage) {
-                composable<LibraryTaskRoute> {
-                    val task = it.toRoute<LibraryTaskRoute>().task
+            val stack = rememberRouteStack(LibraryTaskRoute.Manage)
+            val provider = remember(stack) {
+                entryProvider<NavKey> {
+                    entry<LibraryTaskRoute> { route ->
+                        if (route.task == LibraryTask.Destination) {
+                            AddDestination(state, { stack.pop() }, { action ->
+                                saved = (action as LibraryAction.ChooseDestination).preference
+                            })
+                        } else Text(route.task.name)
+                    }
 
-                    if (task == LibraryTask.Destination) {
-                        AddDestination(state, { navigation.popBackStack() }, { action ->
-                            saved = (action as LibraryAction.ChooseDestination).preference
-                        })
-                    } else Text(task.name)
+                    entry<MemberListsRoute> { route -> Text(route.tab.name) }
                 }
-
-                composable<MemberListsRoute> { Text(it.toRoute<MemberListsRoute>().tab.name) }
             }
+
+            navigation = stack
+            NavDisplay(rememberRouteEntries(stack.places, stack.entries, provider), onBack = { stack.pop() })
         }
 
-        compose.runOnIdle { navigation.navigate(LibraryTaskRoute(LibraryTask.Destination)) }
+        compose.runOnIdle { navigation.push(LibraryTaskRoute(LibraryTask.Destination)) }
         compose.onNodeWithText("Toujours demander").assertIsDisplayed()
-        compose.runOnIdle { navigation.navigate(MemberListsRoute(17, tab = MemberListTab.Following)) }
+        compose.runOnIdle { navigation.push(MemberListsRoute(17, tab = MemberListTab.Following)) }
         compose.onNodeWithText("Following").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Following").assertIsDisplayed()
-        compose.runOnIdle { navigation.popBackStack() }
+        compose.runOnIdle { navigation.pop() }
         compose.onNodeWithText("Toujours demander").assertIsDisplayed()
         compose.onNodeWithText("Toujours demander").performClick()
         compose.onNodeWithText("Manage").assertIsDisplayed()

@@ -1,10 +1,11 @@
 package com.novelrealm.mobile.feature.inbox.overview
 
+import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.feature.inbox.feed.ChapterDestination
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object InboxRoute
+data object InboxRoute : NavKey
 
 data class InboxNavigation(
     val onBack: () -> Unit,

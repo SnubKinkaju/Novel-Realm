@@ -1,8 +1,9 @@
 package com.novelrealm.mobile.feature.profile.shelf
 
+import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SharedShelfRoute(val userId: Long, val shelfId: Long, val name: String)
+data class SharedShelfRoute(val userId: Long, val shelfId: Long, val name: String) : NavKey
 
 data class SharedShelfNavigation(val onBack: () -> Unit, val onNovel: (Long) -> Unit)
