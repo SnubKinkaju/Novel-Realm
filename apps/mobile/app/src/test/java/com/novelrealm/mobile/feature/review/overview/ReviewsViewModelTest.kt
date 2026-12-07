@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.review.overview
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.UpsertReviewRequest
@@ -55,7 +56,7 @@ class ReviewsViewModelTest {
         onDeleteMine = { mine = null }
     }
 
-    private fun viewModel() = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi))
+    private fun viewModel() = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), SavedStateHandle())
 
     @Test
     fun loadShowsTheFirstPageAndAnEmptyFormWhileTheUserHasNoReview() = runTest {
@@ -211,7 +212,7 @@ class ReviewsViewModelTest {
 
     @Test
     fun aDraftSurvivesRecreationAndReloadOfAnExistingReview() = runTest {
-        val handle = androidx.lifecycle.SavedStateHandle()
+        val handle = SavedStateHandle()
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
 
         val first = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)

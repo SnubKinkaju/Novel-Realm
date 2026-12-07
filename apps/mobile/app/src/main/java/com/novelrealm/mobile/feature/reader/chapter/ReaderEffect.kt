@@ -61,7 +61,7 @@ fun ReaderEffect(
 }
 
 @Composable
-internal fun rememberReadingScroll(screen: ReaderScreenState): Modifier = Modifier.nestedScroll(
+internal fun Modifier.readingScroll(screen: ReaderScreenState): Modifier = nestedScroll(
     remember(screen) {
         object : NestedScrollConnection {
             private var previousOffset = 0

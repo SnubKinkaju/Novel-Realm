@@ -15,6 +15,7 @@ import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.MetricAffectingSpan
+import androidx.core.graphics.toColorInt
 import androidx.core.graphics.withTranslation
 import com.novelrealm.mobile.core.data.cardprint.artwork.alpha
 import com.novelrealm.mobile.core.data.cardprint.composition.CardBlock
@@ -100,12 +101,16 @@ internal class CardLettering(
         val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, frame.column.width)
             .setAlignment(alignment)
             .setIncludePad(true)
-            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
             .setLineSpacing(run.size * run.leading - (paint.descent() - paint.ascent()), 1f)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(true)
+
+        // The strategies are LineBreaker's since Android 10; an older system breaks the lines simply.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
+        }
 
         builder.build()
     }
@@ -140,7 +145,7 @@ internal class CardLettering(
         if (words.marks.isEmpty() && words.ghosts.isEmpty() && !words.placeholder) return text
 
         val colors = frame.catalogue.colors
-        val mark = Color.parseColor(if (Color.luminance(ink) > LIGHT_INK) colors.markLight else colors.markDark)
+        val mark = (if (Color.luminance(ink) > LIGHT_INK) colors.markLight else colors.markDark).toColorInt()
 
         return SpannableString(text).apply {
             fun paint(range: IntRange, span: Any) {

@@ -1,10 +1,11 @@
 package com.novelrealm.mobile.app.offline
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.download.DownloadRepository
@@ -12,7 +13,6 @@ import com.novelrealm.mobile.core.data.download.DownloadRequest
 import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
 import com.novelrealm.mobile.core.data.offline.PendingProgressStore
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.network.dataOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
@@ -45,7 +45,7 @@ class OfflineComponents(context: Context, private val sources: OfflineSources, p
     private val appContext: Context = context.applicationContext
     private val workerDeps by lazy {
         DownloadWorkerDeps(sources.downloads, sources.settings, DownloadNetwork(appContext,
-            Uri.parse(BuildConfig.BASE_URL).host), DownloadNotifier(appContext))
+            BuildConfig.BASE_URL.toUri().host), DownloadNotifier(appContext))
     }
 
     val workerFactory: WorkerFactory = object : WorkerFactory() {

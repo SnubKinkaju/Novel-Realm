@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.stats
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -62,7 +63,9 @@ class ProfileStatsViewModel(handle: SavedStateHandle, private val content: Profi
 
     companion object {
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
-            initializer { ProfileStatsViewModel(member.handle(), appContainer().profileContentRepository) }
+            initializer {
+                ProfileStatsViewModel(member.savedIn(createSavedStateHandle()), appContainer().profileContentRepository)
+            }
         }
     }
 }

@@ -169,7 +169,10 @@ private fun PreviewLine(row: MailboxRowSpec) {
             when {
                 row.typing -> PreviewText("écrit…", colors.primary)
                 shared != null -> {
-                    chat.ownPrefix().takeIf { it.isNotEmpty() }?.let { PreviewText(it.trimEnd(), ink, Modifier) }
+                    chat.ownPrefix().takeIf { it.isNotEmpty() }?.let {
+                        PreviewText(it.trimEnd(), ink, weighted = false)
+                    }
+
                     Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), ink)
                     PreviewText(shared, ink)
                 }
@@ -182,9 +185,9 @@ private fun PreviewLine(row: MailboxRowSpec) {
 }
 
 @Composable
-private fun RowScope.PreviewText(text: String, ink: Color, modifier: Modifier = Modifier.weight(1f, fill = false)) {
-    Text(text, modifier, ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.bodyMedium)
+private fun RowScope.PreviewText(text: String, ink: Color, weighted: Boolean = true) {
+    Text(text, if (weighted) Modifier.weight(1f, fill = false) else Modifier, ink, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** A request shows a dot; a conversation its count, in the accent or grey with a crossed bell when muted. */

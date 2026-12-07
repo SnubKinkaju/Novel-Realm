@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
 import com.novelrealm.mobile.core.data.history.HistoryChanges
 import com.novelrealm.mobile.core.data.offline.AccountFolders
 import com.novelrealm.mobile.core.data.offline.ChapterFiles
+import com.novelrealm.mobile.core.data.offline.allocatableBytes
 import com.novelrealm.mobile.core.data.offline.DownloadIndex
 import com.novelrealm.mobile.core.data.offline.DownloadedShelf
 import com.novelrealm.mobile.core.data.offline.PendingProgressStore
@@ -37,7 +38,9 @@ internal class OfflineGraph(
 
     private val folders by lazy { AccountFolders(appContext.filesDir) }
 
-    private val files by lazy { ChapterFiles(folders.chapters(null), network.json) }
+    private val files by lazy {
+        ChapterFiles(folders.chapters(null), network.json) { file -> allocatableBytes(appContext, file) }
+    }
 
     private val downloadedShelf by lazy { DownloadedShelf(files, DownloadIndex(files::scan), Dispatchers.IO, folders) }
 

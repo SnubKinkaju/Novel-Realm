@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.member.lists
 
+import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.MemberSuggestionApi
@@ -13,6 +14,7 @@ import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +74,10 @@ class MemberListViewModelTest {
     }
 
     private fun viewModel(tab: MemberListTab, owner: Boolean = true) = MemberListViewModel(
-        MemberListPage(1, tab, owner).handle(), relationships, SessionStore(TokenStore { InMemorySharedPreferences() }))
+        MemberListPage(1, tab, owner).savedIn(SavedStateHandle()),
+        relationships,
+        SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }),
+    )
 
     @Test
     fun aRemovedFollowerLeavesAtOnceAndTheServerHearsOnlyOnceTheNoticeEnds() = runTest {

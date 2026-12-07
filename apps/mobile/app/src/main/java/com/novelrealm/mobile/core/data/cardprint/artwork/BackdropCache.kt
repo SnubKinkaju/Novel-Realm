@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.cardprint.artwork
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.LruCache
+import androidx.core.graphics.scale
 import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -63,7 +64,7 @@ private fun blur(source: Bitmap, area: BlurArea): Bitmap {
     val width = (source.width * factor).roundToInt().coerceAtLeast(1)
     val height = (source.height * factor).roundToInt().coerceAtLeast(1)
     val shrunk = if (area.averaged) halved(source, width, height) else source
-    val small = Bitmap.createScaledBitmap(shrunk, width, height, true)
+    val small = shrunk.scale(width, height)
     val pixels = IntArray(width * height)
     small.getPixels(pixels, 0, width, 0, 0, width, height)
 
@@ -87,7 +88,7 @@ private fun halved(source: Bitmap, width: Int, height: Int): Bitmap {
     var shrunk = source
 
     while (shrunk.width >= width * 2 && shrunk.height >= height * 2) {
-        shrunk = Bitmap.createScaledBitmap(shrunk, shrunk.width / 2, shrunk.height / 2, true)
+        shrunk = shrunk.scale(shrunk.width / 2, shrunk.height / 2)
     }
 
     return shrunk

@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.core.data.offline
 
+import android.content.Context
+import android.os.StatFs
+import android.os.storage.StorageManager
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
@@ -18,9 +21,9 @@ private const val PARTIAL_SUFFIX = ".part"
  * The downloaded chapters in the private files of the app: a folder per novel, named after its id, holds a file per
  * chapter, `<chapterId>.json`, the chapter as the API returns it, beside the novel and the list of its downloaded
  * chapters, which the novel page reads without a network. Every call blocks: the callers run it on the IO dispatcher.
- * [DownloadedNovels] decides when they are written.
+ * [DownloadedNovels] decides when they are written. [room] tells what the storage holding a file has left.
  */
-open class ChapterFiles(root: File, private val json: Json) {
+open class ChapterFiles(root: File, private val json: Json, internal val room: (File) -> Long = ::freeBytes) {
 
     /** The folder the novels sit in, the account's own once [open] named it. */
     @Volatile var root: File = root
@@ -103,7 +106,23 @@ fun ChapterFiles.space(): StorageSpace {
     val used = root.walkBottomUp().filter(File::isFile).sumOf(File::length)
     val disk = generateSequence(root) { it.parentFile }.first(File::exists)
 
-    return StorageSpace(used, disk.usableSpace, disk.totalSpace)
+    return StorageSpace(used, room(disk), disk.totalSpace)
+}
+
+private fun freeBytes(file: File): Long = StatFs(file.path).availableBytes
+
+/**
+ * The bytes the app may still write on the storage holding [file], the cached data of other apps the system would clear
+ * for it counted in, or the free bytes when the storage manager cannot tell.
+ */
+fun allocatableBytes(context: Context, file: File): Long {
+    val storage = context.getSystemService(StorageManager::class.java) ?: return freeBytes(file)
+
+    return try {
+        storage.getAllocatableBytes(storage.getUuidForPath(file))
+    } catch (_: IOException) {
+        freeBytes(file)
+    }
 }
 
 /**

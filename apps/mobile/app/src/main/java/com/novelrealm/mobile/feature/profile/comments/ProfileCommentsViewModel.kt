@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.comments
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -93,7 +94,7 @@ class ProfileCommentsViewModel(
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ProfileCommentsViewModel(member.handle(), container.profileContentRepository,
+                ProfileCommentsViewModel(member.savedIn(createSavedStateHandle()), container.profileContentRepository,
                     container.commentRepository, container.passageRepository)
             }
         }

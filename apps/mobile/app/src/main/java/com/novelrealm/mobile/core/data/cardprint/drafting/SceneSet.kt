@@ -2,7 +2,8 @@ package com.novelrealm.mobile.core.data.cardprint.drafting
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
-import android.graphics.Color
+import androidx.core.graphics.get
+import androidx.core.graphics.toColorInt
 import com.novelrealm.mobile.core.data.cardprint.artwork.CoverPalette
 import com.novelrealm.mobile.core.data.cardprint.artwork.coverPalette
 import com.novelrealm.mobile.core.data.cardprint.composition.CardCatalogue
@@ -97,14 +98,14 @@ internal class SceneSet(assets: AssetManager) {
             val x = ((i % grid + HALF) * image.width / grid).toInt()
             val y = ((i / grid + HALF) * image.height / grid).toInt()
 
-            image.getPixel(x, y)
+            image[x, y]
         }
 
-        return coverPalette(pixels, catalogue.palette, fallbackPalette(), Color.parseColor(catalogue.colors.ivory))
+        return coverPalette(pixels, catalogue.palette, fallbackPalette(), catalogue.colors.ivory.toColorInt())
     }
 
-    private fun fallbackPalette() = CoverPalette(listOf(Color.parseColor(catalogue.colors.ink),
-        Color.parseColor(catalogue.colors.accent)))
+    private fun fallbackPalette() = CoverPalette(listOf(catalogue.colors.ink.toColorInt(),
+        catalogue.colors.accent.toColorInt()))
 
     companion object {
         private const val HALF = 0.5

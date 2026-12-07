@@ -1,8 +1,8 @@
 package com.novelrealm.mobile.core.data.cardprint.export
 
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
+import androidx.core.graphics.toColorInt
 import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropCache
 import com.novelrealm.mobile.core.data.cardprint.composition.CardWords
 import com.novelrealm.mobile.core.data.cardprint.drafting.SceneSet
@@ -24,7 +24,7 @@ internal class CardExporter(private val media: CardMediaRepository, private val 
             val pictures = scenes.pictures
             val picture = pictures.photo.takeIf { card.picture.source == PictureSource.PHOTO } ?: pictures.cover
             val parts = StoryParts(scenes.pages(card, text).first(), picture.takeIf { scene.frame.template.hasPicture },
-                scene.backdrop.tone.top, Color.parseColor(scenes.catalogue.colors.night))
+                scene.backdrop.tone.top, scenes.catalogue.colors.night.toColorInt())
             StoryWrap.wrap(parts, blurs)
         }
 

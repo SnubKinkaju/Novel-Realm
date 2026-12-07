@@ -71,11 +71,11 @@ private fun deviceNotifications(onResume: () -> Unit): DeviceNotifications {
     val context = LocalContext.current
     val manager = remember(context) { NotificationManagerCompat.from(context) }
     var enabled by remember { mutableStateOf(manager.areNotificationsEnabled()) }
-    var channels by remember { mutableStateOf(manager.notificationChannelsCompat) }
+    var channels by remember { mutableStateOf(manager.notificationChannelsCompat.toList()) }
     val resumed by rememberUpdatedState(onResume)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         enabled = manager.areNotificationsEnabled()
-        channels = manager.notificationChannelsCompat
+        channels = manager.notificationChannelsCompat.toList()
         resumed()
     }
 

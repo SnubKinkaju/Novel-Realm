@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,7 +95,7 @@ internal fun LiftedGif(gif: GifResponse, motion: NrMotion) {
  * so that the grid does not jump when the GIF comes back.
  */
 private class GifRatio(private val url: String, known: Float?) {
-    var value by mutableStateOf(shownGifRatio(known ?: GifRatioCache.ratioOf(url) ?: DEFAULT_RATIO))
+    var value by mutableFloatStateOf(shownGifRatio(known ?: GifRatioCache.ratioOf(url) ?: DEFAULT_RATIO))
         private set
 
     private var measured = known != null || GifRatioCache.ratioOf(url) != null

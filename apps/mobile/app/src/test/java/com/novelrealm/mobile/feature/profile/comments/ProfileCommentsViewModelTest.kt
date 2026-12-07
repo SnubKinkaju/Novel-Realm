@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.comments
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -57,7 +58,8 @@ class ProfileCommentsViewModelTest {
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
         val content = ProfileContentRepository(unusedApi(), unusedApi(), members, unusedApi(), unusedApi(), outbox)
-        val created = ProfileCommentsViewModel(ProfileTabKey(1, owner = true, preview = false, pseudo = "qa").handle(),
+        val member = ProfileTabKey(1, owner = true, preview = false, pseudo = "qa")
+        val created = ProfileCommentsViewModel(member.savedIn(SavedStateHandle()),
             content, CommentRepository(chapters, unusedApi()), PassageRepository(unusedApi(), unusedApi()))
 
         return ViewModelProvider(store, object : ViewModelProvider.Factory {

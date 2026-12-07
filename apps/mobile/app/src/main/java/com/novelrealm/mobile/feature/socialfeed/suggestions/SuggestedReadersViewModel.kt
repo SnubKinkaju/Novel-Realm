@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.socialfeed.suggestions
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -30,7 +31,7 @@ class SuggestedReadersViewModel(handle: SavedStateHandle, relationships: Relatio
     companion object {
         internal fun factory(limit: Int) = viewModelFactory {
             initializer {
-                val handle = SavedStateHandle(mapOf(LIMIT to limit))
+                val handle = createSavedStateHandle().apply { set(LIMIT, limit) }
                 SuggestedReadersViewModel(handle, appContainer().relationshipRepository)
             }
         }

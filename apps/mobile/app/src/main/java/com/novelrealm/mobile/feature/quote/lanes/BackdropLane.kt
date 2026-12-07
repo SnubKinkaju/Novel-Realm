@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.core.graphics.toColorInt
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.quotecard.CardTint
 import com.novelrealm.mobile.core.data.quotecard.PictureSource
@@ -164,4 +165,4 @@ private fun SplitCircle(first: Color, second: Color) {
     }
 }
 
-private fun parsed(hex: String) = Color(android.graphics.Color.parseColor(hex))
+private fun parsed(hex: String) = Color(hex.toColorInt())

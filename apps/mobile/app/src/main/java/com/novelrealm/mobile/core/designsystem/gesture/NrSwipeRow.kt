@@ -106,7 +106,7 @@ fun NrAppearance.NrSwipeRow(swipe: NrSwipeSpec, modifier: Modifier = Modifier, c
     key(swipe.key) {
         when {
             actions.isEmpty() -> Box(modifier) { rowContent() }
-            static -> Box(accessibility.then(keyboardActions(swipe, keyboard))) { rowContent() }
+            static -> Box(accessibility.keyboardActions(swipe, keyboard)) { rowContent() }
             else -> this@NrSwipeRow.SlidingRow(swipe, accessibility, rowContent)
         }
     }
@@ -204,12 +204,12 @@ private fun BoxScope.SwipeBackdrop(swipe: NrSwipeSpec, position: SwipePosition) 
 }
 
 @Composable
-private fun keyboardActions(swipe: NrSwipeSpec, keyboard: Boolean): Modifier {
-    if (!keyboard) return Modifier
+private fun Modifier.keyboardActions(swipe: NrSwipeSpec, keyboard: Boolean): Modifier {
+    if (!keyboard) return this
 
     val start = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Key.DirectionLeft else Key.DirectionRight
 
-    return Modifier.onPreviewKeyEvent { event ->
+    return onPreviewKeyEvent { event ->
         val command = when (event.key) {
             start -> swipe.start
             Key.DirectionLeft, Key.DirectionRight -> swipe.end

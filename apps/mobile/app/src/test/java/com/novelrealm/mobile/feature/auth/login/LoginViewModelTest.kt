@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -53,8 +54,8 @@ class LoginViewModelTest {
         }
     }
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
-    private val viewModel by lazy { LoginViewModel(AuthRepository(authApi, session), session) }
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+    private val viewModel by lazy { LoginViewModel(AuthRepository(authApi, session), session, SavedStateHandle()) }
 
     @Test
     fun aSuccessfulLoginOpensTheSession() = runTest {
@@ -154,7 +155,7 @@ class LoginViewModelTest {
         session.onAuthenticated(TOKEN, PSEUDO)
         session.onUnauthorized()
 
-        val freshSession = SessionStore(TokenStore { InMemorySharedPreferences() })
+        val freshSession = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
         val restored = LoginViewModel(AuthRepository(authApi, freshSession), freshSession, saved)
         assertTrue(restored.uiState.value.showsExpiryNotice)
         freshSession.onAuthenticated(TOKEN, PSEUDO)

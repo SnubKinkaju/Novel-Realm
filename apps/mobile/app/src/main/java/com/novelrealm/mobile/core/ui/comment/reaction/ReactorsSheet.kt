@@ -18,8 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import com.novelrealm.client.model.ReactorResponse
@@ -102,7 +102,9 @@ private fun ColumnScope.ReactorTabs(reactors: List<ReactorResponse>, onOpenUser:
         onSelect = { page -> scope.launch { pager.animateScrollToPage(page) } },
     )
 
-    val listHeight = (LocalConfiguration.current.screenHeightDp * LIST_SCREEN_FRACTION).dp
+    val listHeight = with(LocalDensity.current) {
+        (LocalWindowInfo.current.containerSize.height * LIST_SCREEN_FRACTION).toDp()
+    }
 
     HorizontalPager(pager, Modifier.fillMaxWidth().height(listHeight), key = { tabs[it].emoji.orEmpty() }) { page ->
         ReactorList(reactors, tabs[page], onOpenUser)

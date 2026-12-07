@@ -73,6 +73,7 @@ internal fun LazyListScope.nextPageItem(page: PeoplePage<*>, key: String, retry:
 
 /** A row leaving a list fades out while the rows below close up, as a dismissed suggestion or an answered request. */
 @Composable
-internal fun LazyItemScope.rowMotion(): Modifier = if (rememberReducedMotion()) Modifier else Modifier.animateItem(
-    fadeInSpec = null, placementSpec = tween(Duration.enter, easing = Curve.standard),
-    fadeOutSpec = tween(Duration.exit))
+internal fun Modifier.rowMotion(item: LazyItemScope): Modifier = if (rememberReducedMotion()) this else with(item) {
+    this@rowMotion.animateItem(fadeInSpec = null, placementSpec = tween(Duration.enter, easing = Curve.standard),
+        fadeOutSpec = tween(Duration.exit))
+}

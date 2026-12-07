@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.history
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,17 +31,19 @@ internal class HistoryEntryStore(
     override suspend fun hide(id: Long, readAt: String): HiddenReading? = withContext(dispatcher) {
         val owner = accountId() ?: return@withContext null
         val prefs = preferences(owner)
-        synchronized(prefs) {
-            HiddenReading(owner, id, readAt).takeIf { prefs.edit().putString(id.toString(), readAt).commit() }
-        }
+        synchronized(prefs) { prefs.edit(commit = true) { putString(id.toString(), readAt) } }
+
+        HiddenReading(owner, id, readAt)
     }
 
     override suspend fun restore(reading: HiddenReading): Boolean = withContext(dispatcher) {
         val prefs = preferences(reading.accountId)
         val key = reading.chapterId.toString()
         synchronized(prefs) {
-            prefs.getString(key, null) != reading.readAt || prefs.edit().remove(key).commit()
+            if (prefs.getString(key, null) == reading.readAt) prefs.edit(commit = true) { remove(key) }
         }
+
+        true
     }
 
     private fun preferences(owner: Long) = context.getSharedPreferences("history.hidden.$owner", Context.MODE_PRIVATE)

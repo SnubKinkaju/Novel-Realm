@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.core.graphics.toColorInt
+import androidx.core.graphics.withClip
 import com.novelrealm.mobile.core.data.cardprint.composition.CardColors
 import com.novelrealm.mobile.core.data.cardprint.composition.CardComposition
 import com.novelrealm.mobile.core.data.cardprint.composition.CardContrast
@@ -32,7 +34,7 @@ internal data class CardFraming(val x: Float, val y: Float, val zoom: Float) {
 internal data class BackdropTone(val top: Int, val bottom: Int, val veil: Int, val light: Boolean) {
     companion object {
         fun of(role: String, tint: CardTint, palette: CoverPalette, colors: CardColors): BackdropTone {
-            val night = Color.parseColor(colors.night)
+            val night = colors.night.toColorInt()
             val chosen = chosenColor(tint, palette, colors)
             val (top, bottom) = when (role) {
                 "panel" -> (chosen ?: CardContrast.mix(palette.first, night, PANEL_BASE)).let { it to it }
@@ -41,7 +43,7 @@ internal data class BackdropTone(val top: Int, val bottom: Int, val veil: Int, v
                 } else {
                     chosen to CardContrast.mix(chosen, night, TINT_DEPTH)
                 }
-                "paper" -> (chosen ?: Color.parseColor(colors.paper)).let { it to it }
+                "paper" -> (chosen ?: colors.paper.toColorInt()).let { it to it }
                 else -> (chosen ?: night).let { it to it }
             }
 
@@ -53,8 +55,8 @@ internal data class BackdropTone(val top: Int, val bottom: Int, val veil: Int, v
 
         private fun chosenColor(tint: CardTint, palette: CoverPalette, colors: CardColors): Int? = when (tint) {
             CardTint.AUTO -> null
-            CardTint.PAPER -> Color.parseColor(colors.paper)
-            CardTint.NIGHT -> Color.parseColor(colors.night)
+            CardTint.PAPER -> colors.paper.toColorInt()
+            CardTint.NIGHT -> colors.night.toColorInt()
             CardTint.PALETTE_1 -> palette.colors.getOrElse(0) { palette.first }
             CardTint.PALETTE_2 -> palette.colors.getOrElse(1) { palette.second }
             CardTint.PALETTE_3 -> palette.colors.getOrElse(2) { palette.second }
@@ -80,7 +82,7 @@ internal class CoverBackdrop(
     val bounds = RectF(0f, 0f, width, height)
     val colors = frame.catalogue.colors
     val light = tone.light
-    val ink = Color.parseColor(if (light) colors.ink else colors.ivory)
+    val ink = (if (light) colors.ink else colors.ivory).toColorInt()
     val shield = BackdropTone.shieldOf(light)
     val pictureArea: RectF? = pictureArea(frame)
     val framing = CardFraming(frame.template.focus.first(), frame.template.focus.last(), 1f)
@@ -116,10 +118,7 @@ internal class CoverBackdrop(
         val y = area.top - (drawnHeight - area.height()) * framing.y
         placed.set(x, y, x + drawnWidth, y + drawnHeight)
 
-        val saved = canvas.save()
-        canvas.clipRect(area)
-        canvas.drawBitmap(image, null, placed, pictureFill)
-        canvas.restoreToCount(saved)
+        canvas.withClip(area) { drawBitmap(image, null, placed, pictureFill) }
     }
 
     /**

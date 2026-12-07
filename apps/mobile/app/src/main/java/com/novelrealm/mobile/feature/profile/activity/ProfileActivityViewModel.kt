@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.activity
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -47,7 +48,10 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
         private val KINDS = listOf(SocialPostKind.REVIEW, SocialPostKind.NOTE)
 
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
-            initializer { ProfileActivityViewModel(member.handle(), appContainer().profileContentRepository) }
+            initializer {
+                ProfileActivityViewModel(member.savedIn(createSavedStateHandle()),
+                    appContainer().profileContentRepository)
+            }
         }
     }
 }

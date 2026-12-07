@@ -31,7 +31,7 @@ private const val EXPIRY_NOTICE = "show-session-expiry"
 class LoginViewModel(
     private val authRepository: AuthRepository,
     private val sessionStore: SessionStore,
-    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(LoginUiState(sessionExpired =

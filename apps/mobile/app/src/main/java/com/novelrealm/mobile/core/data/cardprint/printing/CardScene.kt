@@ -10,12 +10,13 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.core.graphics.createBitmap
 import com.novelrealm.mobile.core.data.cardprint.arrangement.LayerBox
 import com.novelrealm.mobile.core.data.cardprint.arrangement.SceneLayer
 import com.novelrealm.mobile.core.data.cardprint.arrangement.SceneLayers
 import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropCache
-import com.novelrealm.mobile.core.data.cardprint.artwork.BlurArea
 import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropTone
+import com.novelrealm.mobile.core.data.cardprint.artwork.BlurArea
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardFraming
 import com.novelrealm.mobile.core.data.cardprint.artwork.CoverBackdrop
 import com.novelrealm.mobile.core.data.cardprint.artwork.CoverPalette
@@ -137,7 +138,7 @@ internal class SceneBuilder(val catalogue: CardCatalogue, fonts: CardFonts, priv
     private fun band(backdrop: CoverBackdrop, rows: IntRange, framing: CardFraming): ContrastBand? {
         val scale = SAMPLE_WIDTH / backdrop.width
         val sampleHeight = (backdrop.height * scale).roundToInt().coerceAtLeast(1)
-        val sample = Bitmap.createBitmap(SAMPLE_WIDTH.roundToInt(), sampleHeight, Bitmap.Config.ARGB_8888)
+        val sample = createBitmap(SAMPLE_WIDTH.roundToInt(), sampleHeight)
         Canvas(sample).apply { scale(scale, scale) }.also { backdrop.draw(it, framing) }
 
         val column = backdrop.frame.column

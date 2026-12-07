@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropCache
 import com.novelrealm.mobile.core.data.cardprint.artwork.BlurArea
 import com.novelrealm.mobile.core.data.cardprint.artwork.alpha
@@ -37,7 +39,7 @@ internal object StoryWrap {
     fun wrap(parts: StoryParts, blurs: BackdropCache = BackdropCache()): Bitmap {
         if (parts.card.width * HEIGHT == parts.card.height * WIDTH) return parts.card
 
-        val story = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val story = createBitmap(WIDTH, HEIGHT)
         val canvas = Canvas(story)
         drawBackground(canvas, parts, blurs)
         drawCard(canvas, parts.card)
@@ -76,9 +78,8 @@ internal object StoryWrap {
 
         canvas.drawRoundRect(area, CORNER, CORNER, shadow)
 
-        val saved = canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(area, CORNER, CORNER, Path.Direction.CW) })
-        canvas.drawBitmap(card, null, area, Paint(Paint.FILTER_BITMAP_FLAG))
-        canvas.restoreToCount(saved)
+        canvas.withClip(Path().apply { addRoundRect(area, CORNER, CORNER, Path.Direction.CW) }) {
+            drawBitmap(card, null, area, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
     }
 }

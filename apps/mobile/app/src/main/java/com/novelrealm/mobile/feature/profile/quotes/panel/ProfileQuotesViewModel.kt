@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.quotes.panel
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -210,8 +211,8 @@ class ProfileQuotesViewModel(
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ProfileQuotesViewModel(member.handle(), container.profileContentRepository, container.quoteRepository,
-                    container.cardMediaRepository)
+                ProfileQuotesViewModel(member.savedIn(createSavedStateHandle()), container.profileContentRepository,
+                    container.quoteRepository, container.cardMediaRepository)
             }
         }
     }

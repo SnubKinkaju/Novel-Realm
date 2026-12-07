@@ -64,7 +64,7 @@ internal fun rememberDismiss(enabled: Boolean, motion: NrMotion, onClose: () -> 
 
 /** The stage arriving: it fades in and grows to its size; with reduced motion it only fades. */
 @Composable
-internal fun rememberArrival(motion: NrMotion): Modifier {
+internal fun Modifier.arrival(motion: NrMotion): Modifier {
     val shown = remember { Animatable(if (motion == NrMotion.Instant) 1f else 0f) }
     val full = motion == NrMotion.Full
 
@@ -73,7 +73,7 @@ internal fun rememberArrival(motion: NrMotion): Modifier {
         shown.animateTo(1f, tween(duration, easing = NrSharedTokens.Curve.decelerate))
     }
 
-    return Modifier.graphicsLayer {
+    return graphicsLayer {
         val scale = if (full) ARRIVAL_SCALE + (1f - ARRIVAL_SCALE) * shown.value else 1f
         alpha = shown.value
         scaleX = scale

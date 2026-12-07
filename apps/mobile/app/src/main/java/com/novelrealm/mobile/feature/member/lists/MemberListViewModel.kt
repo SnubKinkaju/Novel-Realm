@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.member.lists
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -37,7 +38,11 @@ private const val SUGGESTIONS = 8
 internal data class MemberListPage(val memberId: Long, val tab: MemberListTab, val owner: Boolean) {
     val key: String get() = "member-list-$memberId-$tab"
 
-    fun handle() = SavedStateHandle(mapOf(MEMBER to memberId, TAB to tab.name, OWNER to owner))
+    fun savedIn(handle: SavedStateHandle) = handle.apply {
+        set(MEMBER, memberId)
+        set(TAB, tab.name)
+        set(OWNER, owner)
+    }
 
     companion object {
         const val MEMBER = "memberId"
@@ -229,7 +234,8 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         internal fun factory(page: MemberListPage) = viewModelFactory {
             initializer {
                 val container = appContainer()
-                MemberListViewModel(page.handle(), container.relationshipRepository, container.sessionStore)
+                MemberListViewModel(page.savedIn(createSavedStateHandle()), container.relationshipRepository,
+                    container.sessionStore)
             }
         }
     }

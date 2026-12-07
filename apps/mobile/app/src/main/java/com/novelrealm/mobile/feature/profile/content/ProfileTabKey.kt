@@ -14,8 +14,13 @@ internal data class ProfileTabKey(
     val pseudo: String,
     val pinnedPostId: Long? = null,
 ) {
-    fun handle() = SavedStateHandle(mapOf(MEMBER to memberId, OWNER to owner, PREVIEW to preview, PSEUDO to pseudo,
-        PINNED to pinnedPostId))
+    fun savedIn(handle: SavedStateHandle) = handle.apply {
+        set(MEMBER, memberId)
+        set(OWNER, owner)
+        set(PREVIEW, preview)
+        set(PSEUDO, pseudo)
+        set(PINNED, pinnedPostId)
+    }
 
     companion object {
         private const val MEMBER = "memberId"

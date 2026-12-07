@@ -87,7 +87,7 @@ private fun liftWindow(state: NrLiftState): Boolean {
         onDispose {}
     }
 
-    if (blurs && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    if (blurs) {
         LaunchedEffect(window) {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             snapshotFlow { if (state.closing) 0 else radius.roundToInt() }.collect { window.blurBehind(it) }

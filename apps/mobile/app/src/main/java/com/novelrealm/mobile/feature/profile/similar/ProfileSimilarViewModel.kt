@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.similar
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -31,7 +32,7 @@ class ProfileSimilarViewModel(handle: SavedStateHandle, relationships: Relations
     companion object {
         internal fun factory(memberId: Long) = viewModelFactory {
             initializer {
-                val handle = SavedStateHandle(mapOf(MEMBER to memberId))
+                val handle = createSavedStateHandle().apply { set(MEMBER, memberId) }
                 ProfileSimilarViewModel(handle, appContainer().relationshipRepository)
             }
         }

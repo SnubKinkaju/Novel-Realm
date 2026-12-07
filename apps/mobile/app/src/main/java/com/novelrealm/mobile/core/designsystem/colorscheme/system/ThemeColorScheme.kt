@@ -58,7 +58,7 @@ private fun resolvedColorScheme(context: Context, appearance: NrAppearance): Col
     val choice = appearance.choice
     val dynamic = choice.theme == ThemePalette.MONET && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scheme = when {
-        dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamic ->
             if (appearance.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         choice.theme == ThemePalette.BANNER && choice.seed != null -> seedColorScheme(choice.seed, appearance.dark)
         else -> fixedColorScheme(choice.theme, appearance.dark) ?: appearance.materialScheme()

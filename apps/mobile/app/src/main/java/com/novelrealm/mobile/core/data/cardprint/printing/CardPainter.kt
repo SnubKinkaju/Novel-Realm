@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.cardprint.printing
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PointF
+import androidx.core.graphics.withSave
 import com.novelrealm.mobile.core.data.cardprint.arrangement.SceneLayer
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardFraming
 import com.novelrealm.mobile.core.data.cardprint.composition.CardBlock
@@ -74,28 +75,27 @@ internal class CardPainter {
 
     /** One block where its layer stands; a line of the details is cut out of the details' block. */
     private fun drawLayer(canvas: Canvas, scene: CardScene, layer: SceneLayer) {
-        val count = canvas.save()
-        val home = layer.home
+        canvas.withSave {
+            val home = layer.home
 
-        if (layer.moved) {
-            canvas.translate(layer.placed.centerX, layer.placed.centerY)
-            canvas.scale(layer.scale, layer.scale)
-            canvas.translate(-home.centerX, -home.centerY)
-        }
-
-        when (layer.layer) {
-            CardLayer.BODY -> drawBlock(canvas, scene, scene.plan.body)
-            CardLayer.TITLE -> {
-                drawRule(canvas, scene)
-                drawBlock(canvas, scene, scene.plan.title)
+            if (layer.moved) {
+                translate(layer.placed.centerX, layer.placed.centerY)
+                scale(layer.scale, layer.scale)
+                translate(-home.centerX, -home.centerY)
             }
-            else -> {
-                canvas.clipRect(0f, home.top, scene.width.toFloat(), home.bottom)
-                drawBlock(canvas, scene, scene.plan.blocks.last())
+
+            when (layer.layer) {
+                CardLayer.BODY -> drawBlock(this, scene, scene.plan.body)
+                CardLayer.TITLE -> {
+                    drawRule(this, scene)
+                    drawBlock(this, scene, scene.plan.title)
+                }
+                else -> {
+                    clipRect(0f, home.top, scene.width.toFloat(), home.bottom)
+                    drawBlock(this, scene, scene.plan.blocks.last())
+                }
             }
         }
-
-        canvas.restoreToCount(count)
     }
 
     private fun drawRule(canvas: Canvas, scene: CardScene) {

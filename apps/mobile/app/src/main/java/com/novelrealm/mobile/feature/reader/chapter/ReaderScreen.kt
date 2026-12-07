@@ -243,7 +243,7 @@ private fun NrAppearance.ReaderPageArea(
                     uiState.isRead),
             screen = screen, onAction = onAction,
             modifier = Modifier.fillMaxSize().then(offset).windowInsetsPadding(readerPageInsets(
-                uiState.preferences.fullscreen)).then(rememberReadingScroll(screen)).verticalScroll(screen.scroll),
+                uiState.preferences.fullscreen)).readingScroll(screen).verticalScroll(screen.scroll),
         )
     }
 }
