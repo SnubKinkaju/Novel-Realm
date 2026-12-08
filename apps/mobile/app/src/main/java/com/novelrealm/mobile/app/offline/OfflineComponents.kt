@@ -96,7 +96,7 @@ class OfflineComponents(context: Context, private val sources: OfflineSources, p
 
         scope.launch {
             val novel = sources.novels.getNovelDetail(novelId).dataOrNull() ?: return@launch
-            val chapters = sources.chapters.orderedChapters(novelId) ?: return@launch
+            val chapters = sources.chapters.getChapters(novelId).dataOrNull() ?: return@launch
 
             sources.downloads.enqueue(DownloadRequest(novel, chapters.takeLast(count.coerceAtLeast(1))))
         }

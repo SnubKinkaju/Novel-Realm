@@ -3,9 +3,9 @@ package com.novelrealm.mobile.core.data.catalog
 import com.novelrealm.client.api.ChapterApi
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.data.offline.ChapterFiles
 import com.novelrealm.mobile.core.data.offline.OfflineShelf
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.coroutines.CompletableDeferred
@@ -53,22 +53,20 @@ class ChapterRepository(
     /** The chapters being fetched ahead, each done once its answer is in [chapters] or failed. */
     private val prefetches = mutableMapOf<Long, CompletableDeferred<Unit>>()
 
-    /** The chapters of a novel, without their content. */
+    /**
+     * The chapters of a novel in reading order, without their content: the server's list, or the downloads when it
+     * cannot be reached.
+     */
     suspend fun getChapters(novelId: Long): ApiResult<List<ChapterResponse>> =
         when (val result = safeApiCall { chapterApi.findAllByNovel(novelId) }) {
-            is ApiResult.Success -> result.also { lists.put(novelId, it.data) }
+            is ApiResult.Success -> ApiResult.Success(result.data.sortedWith(ChapterFiles.chapterOrder))
+                .also { lists.put(novelId, it.data) }
             is ApiResult.Error -> offline.chapters(novelId).takeIf { result.isConnectionFailure && it.isNotEmpty() }
                 ?.let { ApiResult.Success(it) } ?: result
         }
 
-    /** The list of the novel as it was last fetched in this session, or null when it was not. */
+    /** The list of the novel in reading order as it was last fetched in this session, or null when it was not. */
     fun cachedChapters(novelId: Long): List<ChapterResponse>? = lists[novelId]
-
-    /** Null distinguishes a failed chapter list from a novel with no chapters. */
-    suspend fun orderedChapters(novelId: Long): List<ChapterResponse>? = getChapters(novelId).dataOrNull()?.inOrder()
-
-    /** [cachedChapters] in the order of [orderedChapters]. */
-    fun cachedOrderedChapters(novelId: Long): List<ChapterResponse>? = lists[novelId]?.inOrder()
 
     /**
      * The memory answers first: a chapter fetched ahead then opens without suspending, in the frame of the tap. A
@@ -122,9 +120,6 @@ class ChapterRepository(
      */
     fun shape(id: Long, content: String, percent: Int) = preparation.shapeText(id, content, percent)
 }
-
-private fun List<ChapterResponse>.inOrder(): List<ChapterResponse> =
-    sortedWith(compareBy<ChapterResponse> { it.chapterNumber }.thenBy { it.id })
 
 /** The last [capacity] entries put or read, the least recent one dropped first. */
 internal class RecentEntries<K, V>(capacity: Int) {

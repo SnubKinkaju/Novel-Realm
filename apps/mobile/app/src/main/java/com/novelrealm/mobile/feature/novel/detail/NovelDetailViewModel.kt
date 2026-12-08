@@ -79,7 +79,7 @@ class NovelDetailViewModel(
     /** A page opened again in the session draws what it last showed, then refreshes it under the indicator. */
     private fun seeded(): NovelDetailUiState? {
         val novel = novelRepository.cachedDetail(novelId)
-        val chapters = chapterRepository.cachedOrderedChapters(novelId)
+        val chapters = chapterRepository.cachedChapters(novelId)
         val reading = activityRepository.lastShown(novelId)
 
         return if (novel == null || chapters == null || reading == null) null
@@ -123,7 +123,7 @@ class NovelDetailViewModel(
 
     private fun fetch(refresh: Boolean) {
         viewModelScope.launch {
-            val chapters = async { chapterRepository.orderedChapters(novelId) }
+            val chapters = async { chapterRepository.getChapters(novelId).dataOrNull() }
             val progress = launch { refreshProgress() }
             val detail = novelRepository.getNovelDetail(novelId)
 

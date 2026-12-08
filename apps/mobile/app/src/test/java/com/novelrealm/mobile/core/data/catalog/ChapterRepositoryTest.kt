@@ -61,6 +61,16 @@ class ChapterRepositoryTest {
     }
 
     @Test
+    fun theListComesInReadingOrderWhateverOrderTheServerSendsItIn() = runTest {
+        api.onFindAllByNovel = { Chapters.reversed() }
+
+        val result = repository.getChapters(NOVEL_ID)
+
+        assertEquals(Chapters, (result as ApiResult.Success).data)
+        assertEquals(Chapters, repository.cachedChapters(NOVEL_ID))
+    }
+
+    @Test
     fun aFailedListLeavesNothingRemembered() = runTest {
         listFails = true
 

@@ -73,7 +73,7 @@ open class ChapterFiles(root: File, private val json: Json, internal val room: (
     companion object {
         private val listSerializer = ListSerializer(ChapterResponse.serializer())
 
-        /** The order of the list: by number, then by id. */
+        /** The reading order of a novel's chapters, by number then by id, on the device and from the server alike. */
         val chapterOrder: Comparator<ChapterResponse> =
             compareBy<ChapterResponse> { it.chapterNumber }.thenBy { it.id }
     }

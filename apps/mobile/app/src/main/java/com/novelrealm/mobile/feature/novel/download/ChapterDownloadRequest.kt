@@ -53,7 +53,7 @@ internal fun ChapterDownloadRequest.resolve(page: NovelDetailUiState, downloads:
 /** The next unread chapters in the order of their numbers, leaving out those downloaded or queued already. */
 internal fun NovelDetailUiState.downloadTargets(request: ChapterDownloadRequest.Amount,
     downloads: NovelDownloadUiState): List<ChapterResponse> {
-    val free = chapters.sortedBy { it.chapterNumber }.filterNot { downloads.isTaken(it.id) }
+    val free = chapters.filterNot { downloads.isTaken(it.id) }
     val unread = free.filterNot { isRead(it.id) }
 
     return when (request.amount) {

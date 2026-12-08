@@ -113,7 +113,7 @@ class ReaderViewModelLoadingTest {
 
     @Test
     fun aReaderOpenedFromTheNovelPageReusesTheListItFetched() = runTest {
-        repository.orderedChapters(NOVEL_ID)
+        repository.getChapters(NOVEL_ID)
 
         val reader = readerViewModel(Second.id)
 
@@ -124,7 +124,7 @@ class ReaderViewModelLoadingTest {
     @Test
     fun aRememberedListWithoutTheRequestedChapterIsFetchedAgain() = runTest {
         chapters = listOf(First, Second)
-        repository.orderedChapters(NOVEL_ID)
+        repository.getChapters(NOVEL_ID)
         chapters = listOf(First, Second, Third)
 
         val reader = readerViewModel(Third.id)
