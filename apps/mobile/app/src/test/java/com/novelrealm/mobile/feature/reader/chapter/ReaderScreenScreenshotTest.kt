@@ -93,7 +93,7 @@ class ReaderScreenScreenshotTest {
 
         screenshots.capture("reader", { screenshots.compose.onAllNodes(hasText(paragraphs.first()))
             .fetchSemanticsNodes().isNotEmpty() }) {
-            ReaderContent(state, {}, appearance = this)
+            ReaderContent(state, {})
         }
     }
 

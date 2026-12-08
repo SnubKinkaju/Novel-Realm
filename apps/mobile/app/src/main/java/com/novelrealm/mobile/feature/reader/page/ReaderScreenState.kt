@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.reader.page
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -16,16 +15,14 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
+import com.novelrealm.mobile.feature.reader.chapter.ReaderUiState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
 import com.novelrealm.mobile.feature.reader.swipe.rememberChapterSwipeState
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 
 /** The chapter id the chapter panels are keyed by before the first chapter is loaded. */
 const val NO_CHAPTER_ID = 0L
@@ -104,14 +101,11 @@ fun CoverPageEffect(covering: Boolean, chrome: ReaderChromeState) {
 }
 
 /**
- * The passage the reader came for, as a quote or a notification names it, and the offsets that let the page reach it.
- * Only a requested passage is measured: a plain opening has nothing to reach. [requestedComment] is a comment to show:
- * in the thread of the passage once the page reached it, or in the discussion under the chapter without a passage.
+ * The passage the reader came for, as a quote or a notification names it. [requestedComment] is a comment to show: in
+ * the thread of the passage once the page reached it, or in the discussion under the chapter without a passage.
  */
 @Stable
 class PassageFocus(val requestedBlock: Int = NO_BLOCK, val requestedComment: Long = NO_COMMENT) {
-
-    private var offsets by mutableStateOf(emptyMap<Int, Int>())
 
     var highlightedBlock by mutableIntStateOf(NO_BLOCK)
         private set
@@ -128,13 +122,6 @@ class PassageFocus(val requestedBlock: Int = NO_BLOCK, val requestedComment: Lon
         threadComment = NO_COMMENT
     }
 
-    /** Keeps the first offset of a block, measured while the page is at its top: it is then its scroll target. */
-    fun recordOffset(index: Int, y: Int) {
-        if (requestedBlock >= 0 && index !in offsets) offsets = offsets + (index to y)
-    }
-
-    suspend fun awaitOffset(index: Int): Int = snapshotFlow { offsets[index] }.filterNotNull().first()
-
     suspend fun highlight(index: Int) {
         highlightedBlock = index
         delay(HIGHLIGHT_MILLIS)
@@ -142,130 +129,128 @@ class PassageFocus(val requestedBlock: Int = NO_BLOCK, val requestedComment: Lon
     }
 }
 
+/** The first line on screen before a change of the type of the page, null for its top, and the type it was in. */
+internal data class Reflow(val anchor: TextAnchor?, val type: PageType?)
+
+/** Where the page shows its chapter first. */
+sealed interface PageOpening {
+    /** At its top, its heading on screen. */
+    data object Top : PageOpening
+
+    /** At the reading percentage saved for it; [countsText] when saved as a share of the text, as now. */
+    data class Saved(val percent: Int, val countsText: Boolean) : PageOpening
+
+    /** At the first line on screen when the page was left: after a rotation, or after the process was ended. */
+    data class Kept(val anchor: TextAnchor?) : PageOpening
+
+    /** At a passage, just under the top bar. */
+    data class Passage(val block: Int) : PageOpening
+
+    /** At the discussion under the chapter. */
+    data object Discussion : PageOpening
+}
+
 /**
- * The state of the reader's interface for one chapter: the [blocks] of its text, the chrome, the scroll, the swipe and
- * the passage in focus.
+ * The state of the reader's interface for one chapter: the [blocks] of its text, the chrome, the list of the page, the
+ * swipe and the passage in focus.
  */
 @Stable
-class ReaderScreenState(
+class ReaderScreenState internal constructor(
     val chapterId: Long,
     val quote: QuoteSelectionState,
     val chrome: ReaderChromeState,
-    val scroll: ScrollState,
+    val page: ChapterList,
     val swipe: ChapterSwipeState,
     val focus: PassageFocus,
 ) {
     val blocks: List<String> get() = quote.blocks
 
-    var textBottom by mutableIntStateOf(0)
+    /** Whether the page took its place once, and where it was left: it keeps its place across a rotation. */
+    internal val visit: ReaderPageVisit get() = page.visit
+
     var discussionTop by mutableIntStateOf(0)
 
-    internal var beforeReflow: ReaderPagePosition? = null
+    /** The first line on screen before the type changed, kept on screen in the type that follows. */
+    internal var beforeReflow: Reflow? = null
+
+    /** Whether the page took its opening place, which its first composition gives it. */
+    internal var placed = false
+
     var lastReadingPercent by mutableIntStateOf(UNMEASURED_PERCENT)
         private set
-    val textScrollMax: Int get() = (textBottom - scroll.viewportSize).coerceAtLeast(0)
 
-    /** The reading percentage, or [UNMEASURED_PERCENT] until the page is measured. */
-    val percent: Int by derivedStateOf {
-        if (textBottom == 0 || scroll.viewportSize == 0) UNMEASURED_PERCENT
-        else readingPercent(scroll.value, textScrollMax)
-    }
+    /** The reading percentage, or [UNMEASURED_PERCENT] until the page is laid out. */
+    val percent: Int get() = page.percent
 
-    private val inDiscussion: Boolean by derivedStateOf {
-        discussionTop > 0 && scroll.viewportSize > 0 && scroll.value >= discussionTop - scroll.viewportSize
+    private val inDiscussion: Boolean by derivedStateOf { page.discussionShown(discussionTop) }
+
+    init {
+        quote.layout.geometry = page
     }
 
     internal fun chapterPercent(saved: Int): Int =
         if (inDiscussion) lastReadingPercent.takeUnless { it == UNMEASURED_PERCENT } ?: saved else percent
 
-    fun recordReadingScroll(previousOffset: Int) {
-        val measured = discussionTop > 0 && scroll.viewportSize > 0
+    /**
+     * Follows the reading percentage as the page moves, by a finger, by a seek or by an accessibility service: a move
+     * that lands in the discussion, or starts past the end of the text, leaves the position where the text was left.
+     */
+    internal fun recordReadingPercent(previous: Int, current: Int) {
+        if (chrome.pageCovered || quote.active) return
 
-        if (!measured || chrome.pageCovered || quote.active) return
-
-        progressFromTextScroll(previousOffset, scroll.value, textScrollMax, discussionTop - scroll.viewportSize)
-            ?.let { lastReadingPercent = it }
+        progressFromScroll(previous, current, inDiscussion)?.let { lastReadingPercent = it }
     }
 
     suspend fun seek(fraction: Float) {
-        scroll.scrollTo((fraction.coerceIn(0f, 1f) * textScrollMax).roundToInt())
+        val (index, offset) = page.target(page.anchorAt((fraction.coerceIn(0f, 1f) * FULL_PERCENT).toInt()))
 
-        if (textScrollMax > 0) lastReadingPercent = percent
+        page.state.scrollToItem(index, offset)
     }
 
     /** The block to quote, or `null` when the index lies outside the chapter. */
     fun quotedBlock(index: Int): Int? = index.takeIf { it in blocks.indices }
 }
 
-/** The share of the page scrolled, in percent; a page that fits on screen counts as read to its end. */
-fun readingPercent(scrollValue: Int, scrollMax: Int): Int = when {
-    scrollMax == Int.MAX_VALUE -> UNMEASURED_PERCENT
-    scrollMax <= 0 -> FULL_PERCENT
-    else -> (scrollValue.toLong() * FULL_PERCENT / scrollMax).toInt().coerceIn(0, FULL_PERCENT)
-}
-
-/** Rounds up so that [readingPercent] reads the restored offset back as the same percent, not one below. */
-fun scrollForPercent(percent: Int, scrollMax: Int): Int =
-    ((percent.coerceIn(0, FULL_PERCENT).toLong() * scrollMax + FULL_PERCENT - 1) / FULL_PERCENT).toInt()
-
-/** A fling into the discussion can cross the end of the text without the reader having finished the chapter. */
-internal fun progressFromTextScroll(previous: Int, current: Int, textEnd: Int, firstCommentVisible: Int): Int? =
-    if (textEnd > 0 && previous < textEnd && current < firstCommentVisible) readingPercent(current, textEnd) else null
+/**
+ * The reading percentage a move from [previous] to [current] records: none when it starts past the end of the text or
+ * lands in the discussion, which a fling can reach without the reader having read the end.
+ */
+internal fun progressFromScroll(previous: Int, current: Int, inDiscussion: Boolean): Int? =
+    current.takeIf { previous != UNMEASURED_PERCENT && previous < FULL_PERCENT && it != UNMEASURED_PERCENT &&
+        !inDiscussion }
 
 @Composable
 fun rememberReaderScreenState(
     chapterId: Long, quote: QuoteSelectionState, requestedBlock: Int, requestedComment: Long = NO_COMMENT,
 ): ReaderScreenState {
     val chrome = rememberReaderChromeState()
-    val scroll = key(chapterId) { rememberScrollState() }
     val swipe = rememberChapterSwipeState()
     val focus = remember(chapterId) { PassageFocus(requestedBlock, requestedComment) }
-
-    return remember(chapterId, quote, chrome, scroll, swipe, focus) {
-        ReaderScreenState(chapterId, quote, chrome, scroll, swipe, focus)
-    }
-}
-
-/** A paragraph and fractional offset survive text reflow after rotation or a font change. */
-internal data class ReaderPagePosition(val block: Int, val fraction: Float, val pixels: Int) {
-    fun offset(screen: ReaderScreenState): Int? {
-        val paragraph = screen.quote.layout.paragraphs.getOrNull(block) ?: return pixels
-
-        return paragraph.bounds.takeIf { it.height > 0f }?.let { bounds ->
-            (bounds.top + bounds.height * fraction).roundToInt().coerceAtLeast(0)
+    val page = key(chapterId) {
+        rememberSaveable(quote.blocks, saver = ChapterList.saver(quote.blocks)) {
+            ChapterList(LazyListState(), quote.blocks)
         }
     }
 
-    companion object {
-        fun capture(screen: ReaderScreenState): ReaderPagePosition {
-            val pixels = screen.scroll.value
-            val layout = screen.quote.layout
-            val index = layout.nearestParagraph(pixels.toFloat())
-            val fallback = ReaderPagePosition(-1, 0f, pixels)
-            val bounds = index?.let { layout.paragraphs[it].bounds } ?: return fallback
-
-            return if (bounds.height > 0f && pixels.toFloat() in bounds.top..bounds.bottom) {
-                ReaderPagePosition(index, (pixels - bounds.top) / bounds.height, pixels)
-            } else fallback
-        }
+    return remember(chapterId, quote, chrome, page, swipe, focus) {
+        ReaderScreenState(chapterId, quote, chrome, page, swipe, focus)
     }
 }
 
-internal class ReaderPageVisit(var position: ReaderPagePosition? = null, var initialized: Boolean = false)
+/**
+ * Whether the page took its place once, and the first line on screen when it was left, which a recreated page shows
+ * again: the line, not the pixels, since the text may lay out otherwise in the new window.
+ */
+internal class ReaderPageVisit(val kept: TextAnchor? = null, var initialized: Boolean = false)
 
-@Composable
-internal fun rememberReaderPageVisit(screen: ReaderScreenState): ReaderPageVisit = key(screen.chapterId) {
-    val saver = listSaver<ReaderPageVisit, Number>(
-        save = { visit ->
-            val position = if (visit.initialized) ReaderPagePosition.capture(screen) else visit.position
-            position?.let { listOf(it.block, it.fraction, it.pixels) }.orEmpty()
-        },
-        restore = { values ->
-            ReaderPageVisit(values.takeIf { it.isNotEmpty() }?.let {
-                ReaderPagePosition(it[0].toInt(), it[1].toFloat(), it[2].toInt())
-            })
-        },
-    )
-
-    rememberSaveable(saver = saver) { ReaderPageVisit() }
+/**
+ * Where the page shows the chapter first: where it was left before a rotation, else what the route asks for, the
+ * discussion or a passage, else the saved position, else its top.
+ */
+internal fun ReaderUiState.opening(screen: ReaderScreenState): PageOpening = when {
+    screen.visit.initialized -> PageOpening.Kept(screen.visit.kept)
+    route.openComments && chapter?.id == route.chapterId -> PageOpening.Discussion
+    screen.focus.requestedBlock >= 0 -> PageOpening.Passage(screen.focus.requestedBlock)
+    initialPercent > 0 -> PageOpening.Saved(initialPercent, initialPercentCountsText)
+    else -> PageOpening.Top
 }

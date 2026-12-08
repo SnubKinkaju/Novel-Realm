@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.feature.reader.quote.handles
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -37,14 +37,19 @@ internal data class SelectionHandle(val boundary: QuoteBoundary, val caret: Rect
 internal data class HandleDrag(val boundary: QuoteBoundary, val origin: QuotePosition, val finger: Offset,
     val grip: Offset)
 
-/** Track the finger in viewport coordinates because the chapter can scroll beneath a held handle. */
+/**
+ * Track the finger in viewport coordinates because the chapter can scroll beneath a held handle. [scroll] is the list
+ * of the chapter, which the handles scroll.
+ */
 @Stable
-internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll: ScrollState) {
+internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll: ScrollableState) {
     var bounds by mutableStateOf(Rect.Zero)
     var drag by mutableStateOf<HandleDrag?>(null)
         private set
     private var tickedAt: QuotePosition? = null
-    private val documentOrigin: Offset get() = bounds.topLeft + Offset(0f, scroll.value.toFloat())
+    /** How far the chapter has scrolled, which turns a place in the chapter into one on screen. */
+    val shift: Float get() = quote.layout.shift
+    private val documentOrigin: Offset get() = bounds.topLeft + Offset(0f, shift)
 
     fun handle(boundary: QuoteBoundary): SelectionHandle? {
         val point = quote.drawn?.at(boundary) ?: return null
@@ -103,15 +108,15 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
 
         val step = fraction.coerceIn(-1f, 1f) * maxStep
         val paragraphs = quote.layout.paragraphs
+        // The first and the last paragraphs have bounds only once the page lays them out: until then the text goes on.
+        val edgeParagraph = (if (step < 0f) paragraphs.firstOrNull() else paragraphs.lastOrNull())?.takeIf { it.shown }
 
-        if (paragraphs.isEmpty()) return 0f
-
-        return if (step < 0f) {
-            val available = documentOrigin.y + edge - paragraphs.first().bounds.top
-            maxOf(step, -available.coerceAtLeast(0f))
-        } else {
-            val available = paragraphs.last().bounds.bottom - documentOrigin.y - bounds.height + edge
-            minOf(step, available.coerceAtLeast(0f))
+        return when {
+            paragraphs.isEmpty() -> 0f
+            edgeParagraph == null -> step
+            step < 0f -> maxOf(step, -(documentOrigin.y + edge - edgeParagraph.bounds.top).coerceAtLeast(0f))
+            else -> minOf(step, (edgeParagraph.bounds.bottom - documentOrigin.y - bounds.height + edge)
+                .coerceAtLeast(0f))
         }
     }
 }
@@ -120,5 +125,6 @@ private fun QuoteRange.at(boundary: QuoteBoundary): QuotePosition =
     if (boundary == QuoteBoundary.START) start else end
 
 @Composable
-internal fun rememberSelectionViewportState(quote: QuoteSelectionState, scroll: ScrollState): SelectionViewportState =
+internal fun rememberSelectionViewportState(quote: QuoteSelectionState, scroll: ScrollableState):
+    SelectionViewportState =
     remember(quote, scroll) { SelectionViewportState(quote, scroll) }

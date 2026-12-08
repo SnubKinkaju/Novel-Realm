@@ -16,19 +16,10 @@ fun readerBlocks(content: String): List<String> =
  * characters before it, as a percentage of the chapter's.
  */
 fun openingOrder(blocks: List<String>, percent: Int): List<Int> {
-    val total = blocks.sumOf { it.length }
-    val target = total.toLong() * percent.coerceIn(0, FULL_PERCENT) / FULL_PERCENT
-    var before = 0L
-    var opening = blocks.indices.lastOrNull() ?: return emptyList()
+    if (blocks.isEmpty()) return emptyList()
 
-    for ((index, block) in blocks.withIndex()) {
-        if (before + block.length > target) {
-            opening = index
-            break
-        }
-
-        before += block.length
-    }
+    val offsets = ChapterOffsets(blocks)
+    val opening = offsets.anchorAt(offsets.total * percent.coerceIn(0, FULL_PERCENT) / FULL_PERCENT).block
 
     return (opening until blocks.size) + (opening - 1 downTo 0)
 }

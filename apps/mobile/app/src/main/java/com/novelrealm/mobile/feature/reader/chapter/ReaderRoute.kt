@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
+import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.serialization.Serializable
 
@@ -86,4 +87,12 @@ internal fun SavedStateHandle.showReading(chapterId: Long, route: ReaderRoute): 
     set(TARGET_LEFT_KEY, true)
 
     return route.withoutTarget()
+}
+
+/**
+ * Receives the state of the page and the actions of the screen at each composition: the instrumented tests of the
+ * reader read the geometry of the list through it. The app passes none.
+ */
+internal fun interface ReaderProbe {
+    fun onScreen(screen: ReaderScreenState, onAction: (ReaderAction) -> Unit)
 }

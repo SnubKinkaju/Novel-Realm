@@ -19,6 +19,7 @@ import com.novelrealm.mobile.core.data.offline.scan
 import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.textposition.TextPositionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -68,5 +69,6 @@ internal class OfflineGraph(
 
     /** The progress the reader cannot send waits on the device; a chapter it finishes may lose its download. */
     fun progressRepository(api: ChapterProgressApi) =
-        ProgressRepository(api, pendingProgressStore, downloadRepository::onChaptersRead, historyChanges)
+        ProgressRepository(api, pendingProgressStore, downloadRepository::onChaptersRead, historyChanges,
+            TextPositionStore(appContext))
 }

@@ -115,6 +115,12 @@ class ChapterRepository(
         launch { preparation.fetchMarks(id) }
         prefetch(id)?.let { chapter -> preparation.shapeText(id, chapter.content, percent) }
     }
+
+    /**
+     * Shapes the words of a chapter about to show at [percent], from the paragraph there, off the main thread and
+     * without delaying it; a chapter prepared before is not shaped again.
+     */
+    fun shape(id: Long, content: String, percent: Int) = preparation.shapeText(id, content, percent)
 }
 
 private fun List<ChapterResponse>.inOrder(): List<ChapterResponse> =

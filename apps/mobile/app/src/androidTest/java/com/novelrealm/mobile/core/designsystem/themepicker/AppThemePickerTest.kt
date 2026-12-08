@@ -133,7 +133,7 @@ class AppThemePickerTest {
         val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
         compose.setContent {
             NovelRealmTheme(NrAppearance(true, AccentPalette.Crimson, NrMotion.Instant, theme)) {
-                ReaderContent(state, {}, Modifier.testTag("reader"), appearance = this)
+                ReaderContent(state, {}, Modifier.testTag("reader"))
             }
         }
 

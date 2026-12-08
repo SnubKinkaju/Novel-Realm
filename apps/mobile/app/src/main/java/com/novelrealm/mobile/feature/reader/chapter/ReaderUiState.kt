@@ -43,6 +43,11 @@ data class ReaderUiState(
     val chapters: List<ChapterResponse> = emptyList(),
     /** The resume position to restore, as a percentage; 0 once the chapter is read. */
     val initialPercent: Int = 0,
+    /**
+     * Whether [initialPercent] is a share of the text, as the reader saves it now, rather than of the pixels of the
+     * page, as it saved it before reading a chapter as a list of paragraphs.
+     */
+    val initialPercentCountsText: Boolean = true,
     val isFavorite: Boolean = false,
     val notices: List<ReaderNotice> = emptyList(),
     val isRead: Boolean = false,
@@ -175,9 +180,15 @@ internal class ReaderProgress(
         }
     }
 
+    /** Whether the position saved for [chapterId] counts characters, as the reader writes it now. */
+    fun countsText(chapterId: Long): Boolean = resumePercent(entries[chapterId]).let { percent ->
+        percent == 0 || progressRepository.textPositions.countsText(chapterId, percent)
+    }
+
     private fun finish(id: Long) {
         val previous = entries[id] ?: ChapterProgress(id)
         finishedChapter = id
+        progressRepository.textPositions.forget(id)
         updateProgress(previous.copy(read = true, scrollPosition = FINISHED_PERCENT))
         write {
             val result = progressRepository.finish(id)
@@ -202,8 +213,10 @@ internal class ReaderProgress(
     }
 
     private fun recordProgress(chapterId: Long, change: (ChapterProgress) -> ChapterProgress) {
-        val current = entries[chapterId] ?: ChapterProgress(chapterId = chapterId)
-        entries = entries + (chapterId to change(current))
+        val updated = change(entries[chapterId] ?: ChapterProgress(chapterId = chapterId))
+
+        entries = entries + (chapterId to updated)
+        progressRepository.textPositions.recordText(chapterId, updated.scrollPosition)
     }
 }
 

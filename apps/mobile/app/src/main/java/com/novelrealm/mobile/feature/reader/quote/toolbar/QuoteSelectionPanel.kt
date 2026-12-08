@@ -34,13 +34,13 @@ internal fun QuoteSelectionPanel(
     owner: NrAppearance = materialAppearance(),
 ) {
     val quote = screen.quote
-    val viewport = rememberSelectionViewportState(quote, screen.scroll)
+    val viewport = rememberSelectionViewportState(quote, screen.page.state)
 
     BackHandler(enabled = quote.active, onBack = quote::clear)
     Box(Modifier.fillMaxSize()) {
         SelectionGlow(
             motion = quote.motion,
-            bloomAt = { quote.motion.origin?.minus(Offset(0f, screen.scroll.value.toFloat())) },
+            bloomAt = { quote.motion.origin?.minus(Offset(0f, viewport.shift)) },
             modifier = Modifier.fillMaxSize(),
             owner = owner,
         )

@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,9 +47,10 @@ import com.novelrealm.mobile.feature.reader.page.ReaderBarsContent
 import com.novelrealm.mobile.feature.reader.page.ReaderBottomBar
 import com.novelrealm.mobile.feature.reader.page.ReaderEmptyFooter
 import com.novelrealm.mobile.feature.reader.page.ReaderLoading
-import com.novelrealm.mobile.feature.reader.page.ReaderPagePosition
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
+import com.novelrealm.mobile.feature.reader.page.Reflow
+import com.novelrealm.mobile.feature.reader.page.opening
 import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
@@ -64,6 +65,7 @@ import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipe
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeLayout
 import com.novelrealm.mobile.feature.reader.swipe.SwipeDirection
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,9 +77,8 @@ fun ReaderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ReaderContent(
+    appearance.ReaderContent(
         uiState = uiState,
-        appearance = appearance,
         onAction = { action ->
             when (action) {
                 ReaderAction.Back -> navigation.onBack()
@@ -92,11 +93,11 @@ fun ReaderScreen(
 }
 
 @Composable
-internal fun ReaderContent(
+internal fun NrAppearance.ReaderContent(
     uiState: ReaderUiState,
     onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
-    appearance: NrAppearance = materialAppearance(),
+    probe: ReaderProbe? = null,
 ) {
     val chapter = uiState.chapter
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
@@ -105,13 +106,32 @@ internal fun ReaderContent(
     val block = if (requested) uiState.route.block else NO_BLOCK
     val comment = if (requested) uiState.route.commentId else NO_COMMENT
 
-    appearance.QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
+    QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
         uiState.cardPassage(text)?.let { passage ->
             onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId, anchor = range.toRequest())))
         }
     }) { quote ->
         val screen = rememberReaderScreenState(chapterId, quote, block, comment)
-        appearance.ReaderSurface(uiState, screen, onAction, modifier)
+        val scope = rememberCoroutineScope()
+        val onScreenAction: (ReaderAction) -> Unit = { action -> screen.act(action, scope, onAction) }
+
+        probe?.let { SideEffect { it.onScreen(screen, onScreenAction) } }
+        ReaderSurface(uiState, screen, onScreenAction, modifier)
+    }
+}
+
+/** Handles on the screen the actions that only move the page or its chrome, and sends the others to [onAction]. */
+private fun ReaderScreenState.act(action: ReaderAction, scope: CoroutineScope, onAction: (ReaderAction) -> Unit) {
+    when (action) {
+        ReaderAction.ToggleSettings -> chrome.toggleSettings()
+        ReaderAction.CloseSettings -> chrome.closeSettings()
+        is ReaderAction.Quote -> quote.selectParagraph(action.blockIndex)
+        is ReaderAction.Seek -> scope.launch { seek(action.fraction) }
+        is ReaderAction.UpdatePreferences, ReaderAction.ResetPreferences -> {
+            beforeReflow = Reflow(page.topAnchor(), page.type)
+            onAction(action)
+        }
+        else -> onAction(action)
     }
 }
 
@@ -123,26 +143,12 @@ private fun NrAppearance.ReaderSurface(
     modifier: Modifier = Modifier,
 ) {
     val style = rememberReaderStyle(uiState.preferences, this)
-    val scope = rememberCoroutineScope()
-    val onScreenAction: (ReaderAction) -> Unit = { action ->
-        when (action) {
-            ReaderAction.ToggleSettings -> screen.chrome.toggleSettings()
-            ReaderAction.CloseSettings -> screen.chrome.closeSettings()
-            is ReaderAction.Quote -> screen.quote.selectParagraph(action.blockIndex)
-            is ReaderAction.Seek -> scope.launch { screen.seek(action.fraction) }
-            is ReaderAction.UpdatePreferences, ReaderAction.ResetPreferences -> {
-                screen.beforeReflow = ReaderPagePosition.capture(screen)
-                onAction(action)
-            }
-            else -> onAction(action)
-        }
-    }
 
     ReaderEffect(uiState, screen, onAction, dark)
     Box(modifier.fillMaxSize()) {
-        ReaderFrame(uiState, screen, style, onScreenAction)
+        ReaderFrame(uiState, screen, style, onAction)
 
-        if (uiState.chapter != null) ReaderOverlayPanel(uiState, screen, onScreenAction, style)
+        if (uiState.chapter != null) ReaderOverlayPanel(uiState, screen, onAction, style)
 
         if (uiState.loadingAdjacent) style.appearance.ReaderAdjacentLoading()
     }
@@ -240,10 +246,10 @@ private fun NrAppearance.ReaderPageArea(
         ChapterPage(
             content = ChapterPageContent(chapter, uiState.nextChapter,
                 PageDisplay(style, uiState.preferences.inTextComments, uiState.preferences.inTextReactions),
-                    uiState.isRead, uiState.opensAtTop(screen)),
+                uiState.isRead, uiState.preferences.fullscreen, uiState.opening(screen)),
             screen = screen, onAction = onAction,
             modifier = Modifier.fillMaxSize().then(offset).windowInsetsPadding(readerPageInsets(
-                uiState.preferences.fullscreen)).readingScroll(screen).verticalScroll(screen.scroll),
+                uiState.preferences.fullscreen)),
         )
     }
 }
@@ -271,10 +277,6 @@ private fun BoxScope.ReaderOverlayPanel(
     QuoteConfirmationBanner(quote = screen.quote, policy = appearance.motion,
         onCreateCard = { onAction(ReaderAction.CreateCard(CardSource.of(it))) })
 }
-
-/** Whether the chapter shows from its top, as ReaderEffect leaves it: no saved position, passage or discussion. */
-private fun ReaderUiState.opensAtTop(screen: ReaderScreenState): Boolean =
-    initialPercent <= 0 && screen.focus.requestedBlock < 0 && !(route.openComments && chapter?.id == route.chapterId)
 
 /** The card a message carries for the chapter read. */
 private fun ReaderUiState.chapterShare(): MessageShareResponse? {

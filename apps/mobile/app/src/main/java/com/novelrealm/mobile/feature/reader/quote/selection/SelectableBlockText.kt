@@ -3,11 +3,13 @@ package com.novelrealm.mobile.feature.reader.quote.selection
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onLayoutRectChanged
-import androidx.compose.ui.layout.onPlaced
 import com.novelrealm.mobile.feature.reader.quote.highlight.selectionHighlight
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
+/**
+ * The text of a paragraph, with no callback of its own: plain text takes the fast path of `BasicText`, and the page
+ * measures the same layout itself when a selection or a position needs it.
+ */
 @Composable
 internal fun SelectableBlockText(
     text: String,
@@ -20,10 +22,6 @@ internal fun SelectableBlockText(
     BasicText(
         text = text,
         style = style.textStyle.copy(color = style.foreground),
-        onTextLayout = selection.onTextLayout,
-        modifier = modifier
-            .onPlaced(selection.onPlaced)
-            .onLayoutRectChanged(callback = selection.onMoved)
-            .selectionHighlight(selection.highlight, highlight),
+        modifier = modifier.selectionHighlight(selection.highlight, highlight),
     )
 }

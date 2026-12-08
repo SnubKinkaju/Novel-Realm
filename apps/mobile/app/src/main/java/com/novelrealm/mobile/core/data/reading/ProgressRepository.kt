@@ -7,6 +7,7 @@ import com.novelrealm.client.model.MarkChapterReadRequest
 import com.novelrealm.client.model.NovelProgressSummaryResponse
 import com.novelrealm.client.model.SaveChapterPositionRequest
 import com.novelrealm.mobile.core.data.history.HistoryChanges
+import com.novelrealm.mobile.core.data.textposition.TextPositionStore
 import com.novelrealm.mobile.core.data.offline.PendingProgress
 import com.novelrealm.mobile.core.data.offline.PendingProgressStore
 import com.novelrealm.mobile.core.data.session.AccountKey
@@ -33,13 +34,15 @@ data class ChapterProgress(
  * position that the server did not take for now, by [writeFate], waits in [pending], and [sendPending] delivers it
  * later. [onRead]
  * hears the chapters the reader finished or the user marked read, for the downloads to delete, and [changes] every
- * reading sent, for the history to know it is old.
+ * reading sent, for the history to know it is old. [textPositions] tells the positions this device saved as a share
+ * of the text from those that count the pixels of a page.
  */
 class ProgressRepository(
     private val chapterProgressApi: ChapterProgressApi,
     private val pending: PendingProgressStore? = null,
     private val onRead: (List<Long>) -> Unit = {},
     private val changes: HistoryChanges = HistoryChanges(),
+    val textPositions: TextPositionStore = TextPositionStore(),
 ) {
 
     suspend fun getNovelProgress(novelId: Long): ApiResult<List<ChapterProgress>> =

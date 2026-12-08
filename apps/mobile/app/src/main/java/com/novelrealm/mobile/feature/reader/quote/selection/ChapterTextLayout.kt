@@ -1,26 +1,48 @@
 package com.novelrealm.mobile.feature.reader.quote.selection
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
 
-internal class ParagraphLayout {
-    var textLayout by mutableStateOf<TextLayoutResult?>(null)
-    var bounds by mutableStateOf(Rect.Zero)
+/**
+ * Where the page shows the text of its paragraphs. Places are in the coordinates of the chapter: those of the window,
+ * moved by how far the page has scrolled, so that a place in the text keeps its value while the page scrolls.
+ */
+internal interface PageGeometry {
+    /** How far the page has scrolled, in pixels from an origin of its own: a chapter place minus it is a window one. */
+    val shift: Float
 
-    fun offsetAt(root: Offset): Int? = textLayout?.let { layout ->
+    /** The paragraphs the page lays out on screen, in order. */
+    val shownBlocks: List<Int>
+
+    /** The layout of the text of [block], as the page draws it, or null before the page knows its width. */
+    fun textLayout(block: Int): TextLayoutResult?
+
+    /** The bounds of the text of [block], or null when the page does not lay it out on screen. */
+    fun textBounds(block: Int): Rect?
+}
+
+internal class ParagraphLayout(private val index: Int, private val chapter: ChapterTextLayout) {
+    val textLayout: TextLayoutResult? get() = chapter.geometry?.textLayout(index)
+
+    /** The bounds of the text, or [Rect.Zero] while the page does not lay it out on screen. */
+    val bounds: Rect get() = chapter.geometry?.textBounds(index) ?: Rect.Zero
+
+    /** Whether the page lays the paragraph out on screen, the only place where its text has bounds. */
+    val shown: Boolean get() = chapter.geometry?.textBounds(index) != null
+
+    fun offsetAt(point: Offset): Int? = textLayout?.let { layout ->
+        val bounds = bounds
+
         when {
-            root.y < bounds.top -> 0
-            root.y >= bounds.bottom -> layout.layoutInput.text.length
-            else -> layout.getOffsetForPosition(root - bounds.topLeft)
+            point.y < bounds.top -> 0
+            point.y >= bounds.bottom -> layout.layoutInput.text.length
+            else -> layout.getOffsetForPosition(point - bounds.topLeft)
         }
     }
 
-    fun caret(offset: Int, boundary: QuoteBoundary): Rect? = textLayout?.let { layout ->
+    fun caret(offset: Int, boundary: QuoteBoundary): Rect? = textLayout?.takeIf { shown }?.let { layout ->
         val previous = (offset - 1).coerceAtLeast(0)
         val line = layout.getLineForOffset(previous)
         val caret = if (boundary == QuoteBoundary.END && layout.getLineForOffset(offset) != line) {
@@ -35,8 +57,19 @@ internal class ParagraphLayout {
     }
 }
 
+/**
+ * The text of the chapter as the selection sees it: a layout per paragraph, which the page measures on demand, and the
+ * bounds of the paragraphs the page shows. A paragraph off screen has no bounds, and the selection reads its range from
+ * its own model, never from the paragraph.
+ */
 internal class ChapterTextLayout(blockCount: Int) {
-    val paragraphs = List(blockCount) { ParagraphLayout() }
+    /** Set by the page that shows the chapter. */
+    var geometry: PageGeometry? = null
+
+    val paragraphs = List(blockCount) { ParagraphLayout(it, this) }
+
+    /** How far the page has scrolled, as [PageGeometry.shift] says; nothing before a page shows the chapter. */
+    val shift: Float get() = geometry?.shift ?: 0f
 
     fun wordAt(index: Int, local: Offset): QuoteRange? {
         val layout = paragraphs[index].textLayout ?: return null
@@ -66,21 +99,26 @@ internal class ChapterTextLayout(blockCount: Int) {
         } else point
     }
 
-    fun positionAt(root: Offset): QuotePosition? {
-        val index = nearestParagraph(root.y) ?: return null
+    fun positionAt(point: Offset): QuotePosition? {
+        val index = nearestParagraph(point.y) ?: return null
 
-        return paragraphs[index].offsetAt(root)?.let { QuotePosition(index, it) }
+        return paragraphs[index].offsetAt(point)?.let { QuotePosition(index, it) }
     }
 
-    fun nearestParagraph(y: Float): Int? {
-        if (paragraphs.isEmpty()) return null
+    /** The paragraph on screen nearest to [y]: dragged into the heading or the discussion, the first or the last. */
+    fun nearestParagraph(y: Float): Int? = geometry?.shownBlocks?.minByOrNull { index ->
+        val bounds = paragraphs[index].bounds
 
-        val found = paragraphs.binarySearchBy(y) { it.bounds.bottom }
-        val index = (if (found >= 0) found else -found - 1).coerceAtMost(paragraphs.lastIndex)
-        val above = paragraphs.getOrNull(index - 1)
-        val gap = paragraphs[index].bounds.top - y
+        when {
+            y < bounds.top -> bounds.top - y
+            y > bounds.bottom -> y - bounds.bottom
+            else -> 0f
+        }
+    }
 
-        return if (above != null && y - above.bounds.bottom < gap) index - 1 else index
+    /** The paragraph whose text lies under [point], and the point in that text. */
+    fun paragraphUnder(point: Offset): Pair<Int, Offset>? = geometry?.shownBlocks?.firstNotNullOfOrNull { index ->
+        paragraphs[index].bounds.takeIf { it.contains(point) }?.let { index to point - it.topLeft }
     }
 
     fun caret(point: QuotePosition, boundary: QuoteBoundary): Rect? =

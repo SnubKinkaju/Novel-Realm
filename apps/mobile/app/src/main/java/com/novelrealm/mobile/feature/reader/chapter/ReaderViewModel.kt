@@ -176,6 +176,10 @@ class ReaderViewModel(
     private fun showChapter(chapterId: Long, chapter: ChapterDetailResponse) {
         val saved = progress.entries[chapterId]
         val route = savedStateHandle.showReading(chapterId, reading.value.route)
+        val percent = route.openingPercent(chapterId, progress.entries)
+        // The page composes only the paragraphs on screen: those below come in the next frames, whose words the
+        // worker shapes meanwhile. A chapter prepared ahead is already shaped, and is left alone.
+        chapterRepository.shape(chapterId, chapter.content, percent)
         progress.beginChapter(chapterId)
         opened = null
 
@@ -186,7 +190,8 @@ class ReaderViewModel(
                 loadingAdjacent = false,
                 error = null,
                 chapter = chapter,
-                initialPercent = route.openingPercent(chapterId, progress.entries),
+                initialPercent = percent,
+                initialPercentCountsText = progress.countsText(chapterId),
                 isFavorite = chapterId in favorites.ids,
                 isRead = saved?.read == true,
             ).withNeighbours()
@@ -196,8 +201,7 @@ class ReaderViewModel(
     /**
      * As Mihon does, the next chapter is fetched once the current one shows, so that opening it takes no wait; the
      * marks under its paragraphs too, so that they show with its text, and its words shaped, so that its first frame
-     * does not shape them. A chapter opened without being prepared is not shaped on its way to the screen: shaped
-     * while the main thread lays it out, its words would contend for the text engine's cache and slow that frame.
+     * does not shape them.
      */
     private fun prefetchNext() {
         val state = reading.value

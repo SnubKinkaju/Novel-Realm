@@ -22,6 +22,7 @@ import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsVi
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
+import com.novelrealm.mobile.feature.reader.page.discussionShown
 
 @Composable
 internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel: ChapterCommentsViewModel = viewModel(
@@ -36,11 +37,7 @@ internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel:
     val notice = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = inset)
 
     // Read in a derived state, the scroll recomposes this panel only when the discussion enters or leaves the screen.
-    val visible by remember(screen) {
-        derivedStateOf {
-            screen.discussionTop > 0 && screen.scroll.value + screen.scroll.viewportSize >= screen.discussionTop
-        }
-    }
+    val visible by remember(screen) { derivedStateOf { screen.page.discussionShown(screen.discussionTop) } }
 
     if (state.removals.isNotEmpty()) {
         NrSnackbarHost(removalNotices(state.removals, null, {}) { id, undo ->

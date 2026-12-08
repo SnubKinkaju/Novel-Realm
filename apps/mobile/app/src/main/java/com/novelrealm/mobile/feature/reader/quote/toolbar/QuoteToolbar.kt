@@ -61,7 +61,7 @@ internal fun NrAppearance.QuoteToolbar(viewport: SelectionViewportState, showCom
     LaunchedEffect(visible, spatial) { motion.show(visible, spatial) }
     LaunchedEffect(viewport, spacing, spatial) {
         val placements = snapshotFlow { viewport.placement(size, spacing) }.filterNotNull()
-        motion.follow(placements, { viewport.scroll.value.toFloat() }, spatial)
+        motion.follow(placements, { viewport.shift }, spatial)
     }
 
     if (!visible) return
@@ -69,7 +69,7 @@ internal fun NrAppearance.QuoteToolbar(viewport: SelectionViewportState, showCom
     val compact = with(LocalDensity.current) { viewport.bounds.width.toDp() < NrSize.twoLineRow * 5 * fontScale }
     Box(
         Modifier
-            .offset { (motion.position.value - Offset(0f, viewport.scroll.value.toFloat())).round() }
+            .offset { (motion.position.value - Offset(0f, viewport.shift)).round() }
             .onSizeChanged { size = it }
             .graphicsLayer {
                 val shown = motion.appearance.value

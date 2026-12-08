@@ -39,8 +39,9 @@ private class HighlightPaint(val color: Color, val padding: Offset, val corner: 
 
 internal fun Modifier.selectionHighlight(highlight: ParagraphHighlight, color: Color): Modifier = drawWithCache {
     val offsets = highlight.offsets()
-    val layout = highlight.layout()
-    val boxes = if (layout == null || offsets.isEmpty()) emptyList() else lineBoxes(layout, offsets)
+    // The layout is measured on demand: a paragraph outside the selection never asks for it.
+    val layout = if (offsets.isEmpty()) null else highlight.layout()
+    val boxes = if (layout == null) emptyList() else lineBoxes(layout, offsets)
 
     val glide = Snapshot.withoutReadObservation { highlight.motion.level.decorated }
     highlight.tween.retarget(boxes, System.nanoTime(), glide)

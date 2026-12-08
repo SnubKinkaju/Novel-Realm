@@ -30,12 +30,16 @@ internal val NOVEL_PAGE: BySelector = By.desc("Couverture du roman")
 internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*|Relire depuis le début"))
 // The count above the chapter list, which shows once the chapters have loaded, on a novel read to its end too.
 internal val NOVEL_CHAPTERS: BySelector = By.text(Pattern.compile("\\d+ (chapitres?|visibles? sur \\d+)"))
-// The reader is the one screen built on a ScrollView. Its reading time sits above the title, out of sight when the
-// chapter opens at the position where the reading stopped.
-internal val READER_TEXT: BySelector = By.clazz("android.widget.ScrollView").scrollable(true)
+// The reader is the one list whose items are long paragraphs that a long press opens: its reading time sits above the
+// title, out of sight when the chapter opens at the position where the reading stopped.
+internal val READER_TEXT: BySelector =
+    By.scrollable(true).hasDescendant(By.longClickable(true).text(Pattern.compile("(?s).{$PARAGRAPH_LENGTH,}")), 2)
 internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil de .*"))
 internal val PROFILE_QUOTES_TAB: BySelector = By.text("Citations")
 internal val NOTIFICATION_ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
+
+/** The length from which a text is a paragraph of a chapter rather than a label or a title. */
+private const val PARAGRAPH_LENGTH = 80
 
 /** How long a screen may take to show its content, a network request included. */
 internal const val CONTENT_TIMEOUT_MS = 15_000L

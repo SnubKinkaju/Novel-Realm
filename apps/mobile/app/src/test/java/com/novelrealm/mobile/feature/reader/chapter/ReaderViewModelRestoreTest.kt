@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.data.reading.chapterProgress
+import com.novelrealm.mobile.core.data.textposition.TextPositionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -151,6 +152,36 @@ class ReaderViewModelRestoreTest {
     }
 
     @Test
+    fun aPositionSavedBeforeTheListCountsThePageUntilTheReaderSavesOneInText() = runTest {
+        progress = listOf(chapterProgress(chapterId = Fifth.id, scrollPosition = SAVED_PERCENT))
+
+        val positions = TextPositionStore()
+
+        val first = reader(routeHandle(), positions)
+        val before = first.uiState.value.initialPercentCountsText
+
+        first.onAction(ReaderAction.ScrollPercent(SAVED_PERCENT + 1, Fifth.id))
+        progress = listOf(chapterProgress(chapterId = Fifth.id, scrollPosition = SAVED_PERCENT + 1))
+
+        val again = reader(routeHandle(), positions).uiState.value
+
+        assertFalse(before)
+        assertTrue(again.initialPercentCountsText)
+    }
+
+    @Test
+    fun aPositionTheWebSavesAfterTheReaderCountsThePageAgain() = runTest {
+        progress = listOf(chapterProgress(chapterId = Fifth.id, scrollPosition = SAVED_PERCENT))
+
+        val positions = TextPositionStore()
+
+        reader(routeHandle(), positions).onAction(ReaderAction.ScrollPercent(SAVED_PERCENT + 1, Fifth.id))
+        progress = listOf(chapterProgress(chapterId = Fifth.id, scrollPosition = SAVED_PERCENT + 2))
+
+        assertFalse(reader(routeHandle(), positions).uiState.value.initialPercentCountsText)
+    }
+
+    @Test
     fun aRetryAfterAFailedFirstOpeningKeepsWhatTheReaderWasOpenedFor() = runTest {
         progress = listOf(chapterProgress(chapterId = Fifth.id, scrollPosition = SAVED_PERCENT))
         offline = true
@@ -171,10 +202,10 @@ class ReaderViewModelRestoreTest {
     /** What the system gives back after the death of the process: every key the handle held. */
     private fun SavedStateHandle.restored() = SavedStateHandle(keys().associateWith { get<Any>(it) })
 
-    private fun reader(handle: SavedStateHandle) = ReaderViewModel(
+    private fun reader(handle: SavedStateHandle, positions: TextPositionStore = TextPositionStore()) = ReaderViewModel(
         savedStateHandle = handle,
         chapterRepository = ChapterRepository(chapterApi),
-        progressRepository = ProgressRepository(progressApi),
+        progressRepository = ProgressRepository(progressApi, textPositions = positions),
         favoriteRepository = FavoriteRepository(FakeChapterFavoriteApi()),
         preferencesStore = PreferencesStore(
             storage = InMemorySharedPreferences(),
