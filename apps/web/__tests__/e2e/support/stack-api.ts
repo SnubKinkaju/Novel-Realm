@@ -51,17 +51,19 @@ export async function deleteAccount(request: APIRequestContext): Promise<void> {
   await send(request, 'DELETE', '/api/users/me')
 }
 
-/** The first novel of the catalogue that has a chapter. The stack's catalogue comes from ingestion, not from the specs. */
+/** The first novel of the catalogue that has a titled chapter: the specs find its link by title. The stack's catalogue comes from ingestion, not from the specs. */
 export async function catalogNovel(request: APIRequestContext): Promise<CatalogNovel> {
   const novels = NOVEL_PAGE.parse(await send(request, 'GET', '/api/novels?sort=recent&size=20')).content
 
   for (const novel of novels) {
-    const [chapter] = CHAPTERS.parse(await send(request, 'GET', `/api/chapters/novel/${String(novel.id)}`))
+    const chapter = CHAPTERS.parse(await send(request, 'GET', `/api/chapters/novel/${String(novel.id)}`)).find(
+      (candidate) => candidate.title.trim() !== '',
+    )
 
     if (chapter !== undefined) return { ...novel, chapter: { id: chapter.id, title: chapter.title } }
   }
 
   throw new Error(
-    'The stack has no novel with a chapter: import one through the admin page, or apply __tests__/e2e/fixtures/catalogue.sql, before running the specs.',
+    'The stack has no novel with a titled chapter: import one through the admin page, or apply __tests__/e2e/fixtures/catalogue.sql, before running the specs.',
   )
 }
