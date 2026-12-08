@@ -15,15 +15,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
+import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 
 @Composable
-internal fun ShelfChoiceDialog(choice: ShelfChoice, onConfirm: (Set<Long>) -> Unit, onDismiss: () -> Unit,
+internal fun ShelfChoiceDialog(choice: ShelfChoice, onConfirm: (ShelfDraft) -> Unit, onDismiss: () -> Unit,
     onManage: (() -> Unit)? = null) {
-    var selected by rememberSaveable { mutableStateOf(choice.initialIds.toLongArray()) }
+    var present by rememberSaveable { mutableStateOf(choice.added.toLongArray()) }
+    var absent by rememberSaveable { mutableStateOf(longArrayOf()) }
+    val ids = choice.shelves.map { it.id }.toSet()
+    val draft = ShelfDraft(present.filter { it in ids }, absent.filter { it in ids })
     AlertDialog(onDismissRequest = { if (choice.enabled) onDismiss() }, title = { Text("Définir la catégorie") },
         text = {
-            ShelfChoiceRows(choice, selected) { selected = it }
+            ShelfChoiceRows(choice, draft) { next ->
+                present = next.present.toLongArray()
+                absent = next.absent.toLongArray()
+            }
         }, confirmButton = {
             Row {
                 if (onManage != null) {
@@ -32,24 +39,24 @@ internal fun ShelfChoiceDialog(choice: ShelfChoice, onConfirm: (Set<Long>) -> Un
                 }
 
                 TextButton(enabled = choice.enabled, onClick = onDismiss) { Text("Annuler") }
-                TextButton(enabled = choice.enabled, onClick = { onConfirm(selected.toSet()) }) { Text("OK") }
+                TextButton(enabled = choice.enabled && choice.shelves.isNotEmpty(), onClick = { onConfirm(draft) }) {
+                    Text("OK")
+                }
             }
         })
 }
 
 @Composable
-private fun ShelfChoiceRows(choice: ShelfChoice, selected: LongArray, select: (LongArray) -> Unit) {
+private fun ShelfChoiceRows(choice: ShelfChoice, draft: ShelfDraft, change: (ShelfDraft) -> Unit) {
     LazyColumn {
         items(choice.shelves, key = { it.id }) { shelf ->
-            val checked = shelf.id in selected
-            val toggle = {
-                select(if (checked) selected.filterNot { it == shelf.id }.toLongArray() else selected + shelf.id)
-            }
+            val original = choice.original(shelf.id)
 
-            CheckboxItem(shelf.name, checked, onClick = toggle.takeIf { choice.enabled })
+            NrCheckRow(NrChoiceRow(shelf.name, enabled = choice.enabled), draft.stateOf(shelf.id, original),
+                { change(draft.toggle(shelf.id, original)) })
         }
 
-        if (choice.shelves.isEmpty()) item { Text("Aucune étagère") }
+        if (choice.shelves.isEmpty()) item { Text("Vous n’avez pas encore de catégories.") }
         choice.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
     }
 }

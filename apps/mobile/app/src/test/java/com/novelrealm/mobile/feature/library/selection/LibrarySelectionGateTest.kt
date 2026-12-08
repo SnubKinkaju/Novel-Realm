@@ -5,6 +5,8 @@ import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.SelectedEntryRequest
 import com.novelrealm.mobile.core.data.library.followedNovel
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfDraft
+import com.novelrealm.mobile.feature.library.shelves.shelfState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,27 +23,35 @@ class LibrarySelectionGateTest {
 
     @Test
     fun untouchedShelvesReflectAllNoneAndMixedMemberships() {
-        assertEquals(ToggleableState.On, selectionState(selection, 5, null))
-        assertEquals(ToggleableState.Off, selectionState(selection, 8, null))
-        assertEquals(ToggleableState.Indeterminate, selectionState(selection, 6, null))
+        assertEquals(ToggleableState.On, shelfState(selection, 5))
+        assertEquals(ToggleableState.Off, shelfState(selection, 8))
+        assertEquals(ToggleableState.Indeterminate, shelfState(selection, 6))
     }
 
     @Test
     fun anExplicitChoiceReplacesAMixedState() {
-        assertEquals(ToggleableState.On, selectionState(selection, 6, true))
-        assertEquals(ToggleableState.Off, selectionState(selection, 6, false))
+        assertEquals(ToggleableState.On, ShelfDraft(listOf(6), emptyList()).stateOf(6, ToggleableState.Indeterminate))
+        assertEquals(ToggleableState.Off, ShelfDraft(emptyList(), listOf(6)).stateOf(6, ToggleableState.Indeterminate))
     }
 
     @Test
     fun cyclingAMixedShelfRestoresTheUntouchedDraft() {
         val original = ShelfDraft(emptyList(), emptyList())
-        val added = original.toggle(6, selection)
-        val removed = added.toggle(6, selection)
+        val mixed = shelfState(selection, 6)
+        val added = original.toggle(6, mixed)
+        val removed = added.toggle(6, mixed)
 
         assertEquals(listOf(6L), added.present)
         assertEquals(listOf(6L), removed.absent)
-        assertEquals(original, removed.toggle(6, selection))
-        assertEquals(original, original.toggle(5, selection).toggle(5, selection))
+        assertEquals(original, removed.toggle(6, mixed))
+        assertEquals(original, original.toggle(5, ToggleableState.On).toggle(5, ToggleableState.On))
+    }
+
+    @Test
+    fun oneNovelKeepsItsOtherCategoriesWhenTheDraftApplies() {
+        val draft = ShelfDraft(emptyList(), emptyList()).toggle(7, ToggleableState.Off).toggle(5, ToggleableState.On)
+
+        assertEquals(setOf(6L, 7L), draft.applyTo(setOf(5, 6)))
     }
 
     @Test

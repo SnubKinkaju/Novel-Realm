@@ -26,7 +26,7 @@ internal fun BrowseLibraryPanel(onEditShelves: () -> Unit,
     state.picker?.let { picker ->
         key(picker.book) {
             ShelfChoiceDialog(ShelfChoice(picker.choices.shelves, emptySet(), !picker.saving),
-                onConfirm = { model.onAction(BrowseLibraryAction.Choose(it.toList())) },
+                onConfirm = { model.onAction(BrowseLibraryAction.Choose(it.present)) },
                 onDismiss = { model.onAction(BrowseLibraryAction.Dismiss) }, onManage = onEditShelves)
         }
     }

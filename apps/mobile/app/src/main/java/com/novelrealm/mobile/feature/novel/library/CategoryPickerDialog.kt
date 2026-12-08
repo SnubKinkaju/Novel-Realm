@@ -10,6 +10,7 @@ internal fun CategoryPickerDialog(uiState: NovelLibraryUiState, onAction: (Novel
     onDismiss: () -> Unit) {
     key(uiState.novelId, uiState.entry?.membershipVersion, uiState.summary?.shelfVersion) {
         ShelfChoiceDialog(ShelfChoice(uiState.categories, uiState.shelvedIds, !uiState.busy, uiState.error),
-            onConfirm = { onAction(NovelLibraryAction.ApplyShelves(it)) }, onDismiss = onDismiss)
+            onConfirm = { onAction(NovelLibraryAction.ApplyShelves(it.applyTo(uiState.shelvedIds))) },
+            onDismiss = onDismiss)
     }
 }
