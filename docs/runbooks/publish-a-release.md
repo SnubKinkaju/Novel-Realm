@@ -6,6 +6,8 @@ This guide shows you how to publish a release of the app, the API and the web si
 
 The deployment is set up as [Set up the deployment](set-up-the-deployment.md) describes, and the changes to release are merged into `main` with a green `CI result`. To see which version the release will take, run `mise release:next` on an up-to-date `main` with its tags fetched: it prints the version that the bump `auto` would choose.
 
+Measure the release on the phone before you publish it: `mise app:bench` installs it, runs the opening and scrolling journeys and fails when one exceeds its budget or regresses on the last release, as [The check before a release](../../apps/mobile/README.md#the-check-before-a-release) describes. A journey that fails gets a Perfetto trace before any fix.
+
 ## Start a release
 
 To publish a release, follow these steps on GitHub:

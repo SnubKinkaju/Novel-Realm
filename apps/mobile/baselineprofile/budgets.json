@@ -1,0 +1,28 @@
+{
+  "regression": { "percent": 20, "minimumMs": 2 },
+  "jank": { "percent": 5, "minFrames": 60 },
+  "journeys": {
+    "startup.StartupBenchmark#startCold[BaselineProfile]": { "timeToInitialDisplayMs": 450 },
+    "reading.ReaderScreenJourneys#openReaderAtTop": { "gfxFrameTime99thPercentileMs": 25, "tapToReaderFirstMs": 300 },
+    "reading.ReaderScreenJourneys#openReaderResumed": { "gfxFrameTime99thPercentileMs": 33, "tapToReaderFirstMs": 300 },
+    "reading.ReaderScreenJourneys#turnPages": { "gfxFrameTime99thPercentileMs": 25 },
+    "reading.ReaderScreenJourneys#quotePassage": { "gfxFrameTime99thPercentileMs": 33 },
+    "reading.ReaderScreenJourneys#readerSettingsSheet": { "gfxFrameTime99thPercentileMs": 33 },
+    "reading.ReaderScreenJourneys#passageComments": { "gfxFrameTime99thPercentileMs": 33 },
+    "reading.NovelScreenJourneys#openNovel": { "gfxFrameTime99thPercentileMs": 33, "tapToNovelFirstMs": 200 },
+    "navigation.NavigationBenchmark#openNovelFromLibrary": { "gfxFrameTime99thPercentileMs": 33, "tapToNovelFirstMs": 200 },
+    "navigation.NavigationBenchmark#openProfile": { "gfxFrameTime99thPercentileMs": 33, "tapToProfileFirstMs": 200 },
+    "member.ProfileMessagesSettingsJourneys#newMessage": { "gfxFrameTime99thPercentileMs": 33, "tapToNewMessageFirstMs": 200 },
+    "member.ProfileMessagesSettingsJourneys#openSettings": { "gfxFrameTime99thPercentileMs": 33, "tapToSettingsFirstMs": 200 },
+    "member.ProfileMessagesSettingsJourneys#openMailbox": { "gfxFrameTime99thPercentileMs": 33, "tapToMailboxFirstMs": 200 },
+    "scroll.ScrollBenchmark#scrollLibrary": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "scroll.ScrollBenchmark#scrollChapter": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "reading.NovelScreenJourneys#scrollChapters": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "reading.ExploreScreenJourneys#scrollExplore": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "member.ProfileMessagesSettingsJourneys#scrollProfile": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "member.ProfileMessagesSettingsJourneys#scrollMailbox": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "member.ProfileMessagesSettingsJourneys#scrollNotifications": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "member.ProfileMessagesSettingsJourneys#scrollConversation": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 },
+    "social.SocialJourneys#scrollFeed": { "gfxFrameTime99thPercentileMs": 17, "gfxFrameTime90thPercentileMs": 10 }
+  }
+}

@@ -73,6 +73,8 @@ The following table gives the tests of the module:
 
 Other arguments adjust a run: `benchmarkNovel` names the novel the reader journeys open through the search of Explorer (Shadow Slave by default), `benchmarkMember` names the follower of the account whose public profile the social journeys open (Anais_M by default), `benchmarkGenre` names the genre the screen journeys filter the catalog on and look up from the novel page (Fantasy by default), `benchmarkCommentsNovel` names the novel whose first chapter holds the comments the reader journeys open (Les Marées d'Ardent by default), `benchmarkIterations` sets the iterations of every measurement, 10 by default, `androidx.benchmark.suppressErrors=EMULATOR` lets the measurements run on an emulator, and `androidx.benchmark.dryRunMode.enable=true` runs each test once, to check its journey. The results, a JSON file and a Perfetto trace per iteration, land in `baselineprofile/build/outputs/connected_android_test_additional_output/`.
 
+The opening journeys also measure what an opening costs the runtime and how long it makes the member wait. `ArtMetric` counts the class loading, verification and JIT of each one, `artClassLoadCount` and the like: much of it is code the baseline profile misses, little of it leaves the cost to composition and text. The app writes an asynchronous trace section, `open:reader`, `open:novel`, `open:newMessage`, `open:settings`, `open:profile` and `open:mailbox`, from the tap that pushes the screen's route to the first frame that draws its content (`app/src/main/java/com/novelrealm/mobile/core/ui/opening/OpeningTrace.kt`), and `TraceSectionMetric` reports it as `tapToReaderFirstMs` and the like: the latency of the opening rather than its worst frame. It reads the section from the app's process, so the Xiaomi, whose trace loses the RenderThread, reports it too. The reader opens two ways: `openReaderAtTop` at the top of a chapter, and `openReaderResumed` where the reading stopped, the common case; each first places the account's reading of the novel there, once.
+
 The baseline profile of the app, `app/src/release/generated/baselineProfiles/baseline-prof.txt`, and its startup profile, `startup-prof.txt` beside it, are generated, never written by hand. Generate them again after a change of the screens or of a library, on an emulator of API 33 or later that reaches the development stack, with an account of its database:
 
 ```bash
@@ -87,3 +89,17 @@ The command runs `BaselineProfileGenerator` and every journey of the module, who
 
 > [!NOTE]
 > A Xiaomi phone needs three things. It asks to confirm each install over USB, Gradle's included. It drops the broadcasts that Macrobenchmark sends to the stopped app, to install its profile and to clear its shader cache, unless the app may start on its own: `adb shell cmd appops set com.novelrealm.mobile.benchmark 10008 allow`, the Autostart switch of its Security app. And its system trace loses the name of the app's RenderThread in some iterations, which fails the frame measurements: `benchmarkFrames=gfxinfo` reads the frames from `dumpsys gfxinfo` instead.
+
+### The check before a release
+
+`mise app:bench` measures the release on the phone before it ships, from the repository root, with the development stack up and the account of the journeys in two variables:
+
+```bash
+NOVELREALM_BENCH_EMAIL=<email> NOVELREALM_BENCH_PASSWORD=<password> mise app:bench
+```
+
+It refuses a phone whose battery is under 50 %, that charges, whose battery is at 35 °C or more, or that saves power, and says which: charging warms the phone and throttles it, so reach it over wireless debugging (`adb pair`, then `adb connect`) rather than USB. It then installs the release APK over the app as a member installs it, built by `mise app:release` at the version of the last tag, or given with `--apk`, and says whether ART compiled its profile at install (`speed-profile`) or queued it for its background compilation. An app that adb refuses to replace, one signed with another key, is never uninstalled. Novel Realm Bench and the tests are installed beside it, built for the API of `--api` or given with `--bench-apks`.
+
+The journeys it runs are those of `baselineprofile/budgets.json`, 10 iterations each, their frames read from `dumpsys gfxinfo`. It writes `summary.txt` and `medians.json` to `.cache/agents/bench/<tag or commit>/`, and compares them with the latest earlier run of the same phone model, or with the run of `--base`. A journey offends when a median exceeds its budget, when its jank exceeds 5 % over 60 frames or more, or when a budgeted median grows by more than 20 % and 2 ms on the earlier run; an offending journey runs a second time, and the check fails only when it offends again, never on one run. Each budget caps the median of a metric of the JSON, the worst frame being read as `gfxFrameTime99thPercentileMs`: `dumpsys gfxinfo` gives no longest frame, so the frames over 50 ms and the frozen frames are left to a Perfetto trace of the journey.
+
+`--emulator` runs the check on an emulator, for the check itself rather than for its numbers: it skips the battery, lets Macrobenchmark measure an emulator, turns off the task snapshots that crash the system server of the repository's emulator image, and fails only on a regression against the earlier runs of the emulator, the budgets being the phone's.
