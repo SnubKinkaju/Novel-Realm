@@ -105,7 +105,7 @@ services:
     # so a required token would break `mise stack:prod`. `mise stack:tunnel` checks the token instead.
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
-  # The React web client, being retired. nginx serves it and relays /api and /uploads to the API.
+  # The React web client. nginx serves it and relays /api and /uploads to the API.
   web:
     build:
       context: ./apps/web

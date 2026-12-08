@@ -12,8 +12,8 @@
 #   public *;
 #}
 
-# Une trace d'un build minifié est illisible sans ça : on garde les numéros de ligne,
-# et on masque le nom du fichier d'origine (R8 le remplace par « SourceFile »).
+# A stack trace of a minified build is unreadable without them: line numbers are kept, and the name of the source file
+# is hidden (R8 replaces it with "SourceFile").
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
@@ -44,6 +44,6 @@
 -keepnames enum com.novelrealm.**
 
 # ── Retrofit ────────────────────────────────────────────────────────────────
-# Le type de retour de chaque méthode d'API est lu par réflexion sur la signature
-# générique : sans elle, Retrofit ne sait plus quoi désérialiser.
+# Retrofit reads the return type of each API method by reflection on its generic signature: without it, Retrofit no
+# longer knows what to deserialize.
 -keepattributes Signature, Exceptions

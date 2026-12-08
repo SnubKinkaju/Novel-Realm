@@ -4,7 +4,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** The web parity test reads these declarations directly to compare them with the CSS theme. */
+/** The raw values of the kit: spacing, radii, sizes, type, motion, opacity and colours, which the Nr* tokens name. */
 object NrSharedTokens {
     object Space {
         val none = 0.dp
