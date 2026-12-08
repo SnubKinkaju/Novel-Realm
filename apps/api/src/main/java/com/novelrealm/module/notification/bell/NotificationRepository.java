@@ -89,7 +89,8 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
 
     /**
      * The open group of reactions on a message of the user: its unread REACTION line. The lock of the bell keeps two
-     * first reactions from opening two; were there two, the latest takes the next.
+     * first reactions from opening two; were there two, the latest takes the next. A group whose latest reactor the user
+     * hides is out of the bell, so it is not grown: the next reaction opens one the bell shows.
      */
     @Query(value = """
             SELECT n.id FROM notification n
@@ -98,6 +99,7 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
               AND n.comment_kind = :commentKind
               AND n.comment_id = :commentId
               AND NOT n.is_read
+              AND NOT social_hidden(n.user_id, n.actor_id)
             ORDER BY n.seq DESC
             LIMIT 1
             """,
@@ -126,6 +128,9 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             """,
             nativeQuery = true)
     int growReactionGroup(@Param("id") Long id, @Param("actorId") Long actorId);
+
+    @Query(value = "SELECT social_hidden(:userId, :memberId)", nativeQuery = true)
+    boolean hides(@Param("userId") Long userId, @Param("memberId") Long memberId);
 
     /** The notifications of a page whose excerpt shows to their recipient, as {@link NotificationService#OPEN_EXCERPT} says. */
     @Query(value = "SELECT n.id FROM notification n WHERE n.user_id = :viewer AND n.id IN (:ids) AND "

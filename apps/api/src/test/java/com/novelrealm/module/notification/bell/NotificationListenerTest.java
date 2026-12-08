@@ -190,6 +190,33 @@ class NotificationListenerTest {
     }
 
     @Test
+    void aReactionFromAHiddenMemberNeitherOpensNorTakesOverAGroup() {
+        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        hide(otherReader);
+
+        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+
+        NotificationEntity group = notifications.findAll().getFirst();
+        assertThat(notifications.count()).isEqualTo(1);
+        assertThat(group.getActorId()).isEqualTo(author);
+        assertThat(group.getEventCount()).isEqualTo(1);
+        assertThat(published.stream(NotificationCreatedEvent.class)).hasSize(1);
+    }
+
+    @Test
+    void aGroupLedByAMemberHiddenSinceIsLeftAndTheNextReactionOpensAVisibleOne() {
+        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+        hide(otherReader);
+
+        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+
+        assertThat(notifications.findAll()).singleElement().satisfies(group -> {
+            assertThat(group.getActorId()).isEqualTo(author);
+            assertThat(group.getEventCount()).isEqualTo(1);
+        });
+    }
+
+    @Test
     void nobodyIsNotifiedOfTheirOwnReaction() {
         events.publishEvent(new ReactionPostedEvent(recipient, messageOf(recipient)));
 
@@ -223,6 +250,15 @@ class NotificationListenerTest {
 
     private MessagePostedEvent message(String body) {
         return new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, author, chapter, BLOCK_INDEX, body);
+    }
+
+    private void hide(long member) {
+        entities.getEntityManager()
+                .createNativeQuery(
+                        "INSERT INTO social_restriction (owner_id, member_id, kind) VALUES (:owner, :member, 'MUTE')")
+                .setParameter("owner", recipient)
+                .setParameter("member", member)
+                .executeUpdate();
     }
 
     private long insert(String sql, Map<String, Object> parameters) {

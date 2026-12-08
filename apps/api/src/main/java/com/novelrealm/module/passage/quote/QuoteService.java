@@ -71,6 +71,8 @@ public class QuoteService {
         Quotation quotation = range.capture(blocks);
         NovelResponse novel = novelCatalog.requireNovel(chapter.novelId());
 
+        // Two saves of one selection at once would both find no quote and both insert: the second waits here.
+        userDirectory.lockWriter(userId);
         Optional<PassageAnnotationEntity> kept = findSame(userId, chapterId, range.first(), quotation);
 
         if (kept.isPresent()) {

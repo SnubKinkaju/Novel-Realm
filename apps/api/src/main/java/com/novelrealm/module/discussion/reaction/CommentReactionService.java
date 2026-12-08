@@ -33,7 +33,8 @@ public class CommentReactionService {
     /**
      * Puts the emoji on the message, or removes it when the user had put it, and returns the reactions after it. The
      * toggles of one reader run one after the other: two taps at once would both find nothing to remove, and the
-     * second insert would break the unique key.
+     * second insert would break the unique key. A reaction stored before the emojis were qualified, {@code ❤} for
+     * {@code ❤️}, is the same reaction: the toggle removes it.
      *
      * @throws InvalidCommentException when the string is not an emoji
      */
@@ -44,10 +45,17 @@ public class CommentReactionService {
 
         userDirectory.lockWriter(userId);
 
-        reactionRepository.findBySourceKindAndSourceIdAndUserIdAndEmoji(kind, messageId, userId, emoji)
-                .ifPresentOrElse(
-                        reactionRepository::delete,
-                        () -> reactionRepository.save(new CommentReactionEntity(kind, messageId, userId, emoji)));
+        List<CommentReactionEntity> same = reactionRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
+                .stream()
+                .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
+                .toList();
+
+        if (same.isEmpty()) {
+            reactionRepository.save(new CommentReactionEntity(kind, messageId, userId, emoji));
+        } else {
+            reactionRepository.deleteAll(same);
+        }
+
         reactionRepository.flush();
 
         return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
@@ -88,13 +96,24 @@ public class CommentReactionService {
         }
     }
 
+    /**
+     * The emoji of a stored reaction as the validator qualifies it today: rows stored before may hold {@code ❤} for
+     * {@code ❤️}, and count as the same emoji. A stored string the validator no longer accepts stays as it is.
+     */
+    private static String qualified(String stored) {
+        return EmojiValidator.sanitize(stored).orElse(stored);
+    }
+
     // The sort is stable: emoji used as often keep the order they first appeared in, the same from one call to the
-    // next for the same rows.
+    // next for the same rows. A reader counts once per emoji, whichever forms of it their rows hold.
     private static CommentReactionsResponse summaryOf(
             Long messageId, List<CommentReactionEntity> reactions, @Nullable Long currentUserId) {
         Map<String, Long> countsByEmoji = reactions.stream()
                 .collect(Collectors.groupingBy(
-                        CommentReactionEntity::getEmoji, LinkedHashMap::new, Collectors.counting()));
+                        reaction -> qualified(reaction.getEmoji()), LinkedHashMap::new,
+                        Collectors.collectingAndThen(
+                                Collectors.mapping(CommentReactionEntity::getUserId, Collectors.toSet()),
+                                readers -> (long) readers.size())));
         List<EmojiTallyResponse> tallies = countsByEmoji.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
                 .map(entry -> new EmojiTallyResponse(entry.getKey(), entry.getValue()))
@@ -102,7 +121,8 @@ public class CommentReactionService {
 
         List<String> mine = reactions.stream()
                 .filter(reaction -> reaction.getUserId().equals(currentUserId))
-                .map(CommentReactionEntity::getEmoji)
+                .map(reaction -> qualified(reaction.getEmoji()))
+                .distinct()
                 .toList();
         return new CommentReactionsResponse(messageId, tallies, mine);
     }

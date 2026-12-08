@@ -96,6 +96,25 @@ class CommentReactionServiceTest {
     }
 
     @Test
+    void aHeartStoredWithoutItsSelectorCountsAsTheQualifiedOneAndItsToggleRemovesIt() {
+        long alice = reader("alice");
+        long bob = reader("bob");
+        entities.persist(new CommentReactionEntity(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, "\u2764"));
+        entities.persist(new CommentReactionEntity(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, HEART));
+        reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, bob, HEART);
+
+        CommentReactionsResponse before = Objects.requireNonNull(reactions
+                .summarize(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), alice, NOBODY)
+                .get(MESSAGE_ID));
+        CommentReactionsResponse after = reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, "\u2764");
+
+        assertThat(before).isEqualTo(new CommentReactionsResponse(
+                MESSAGE_ID, List.of(new EmojiTallyResponse(HEART, 2)), List.of(HEART)));
+        assertThat(after).isEqualTo(new CommentReactionsResponse(
+                MESSAGE_ID, List.of(new EmojiTallyResponse(HEART, 1)), List.of()));
+    }
+
+    @Test
     void refusesAStringThatIsNotAnEmoji() {
         long alice = reader("alice");
 

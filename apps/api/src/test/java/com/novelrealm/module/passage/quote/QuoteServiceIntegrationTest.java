@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +45,7 @@ class QuoteServiceIntegrationTest {
     private String email;
     private long member;
     private long novel;
+    private long chapter;
     private long quote;
     private Path photo;
 
@@ -55,7 +61,7 @@ class QuoteServiceIntegrationTest {
                 INSERT INTO novels(title, author, description, status, created_at, updated_at)
                 VALUES ('Tides', 'Iris Vey', '', 'ONGOING', now(), now()) RETURNING id
                 """).query(Long.class).single();
-        long chapter = jdbc.sql("""
+        chapter = jdbc.sql("""
                 INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
                 VALUES (?, 1, 'The dyke', 'The sea rose.', now(), now()) RETURNING id
                 """).param(novel).query(Long.class).single();
@@ -77,6 +83,35 @@ class QuoteServiceIntegrationTest {
         jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
         jdbc.sql("DELETE FROM users WHERE id = ?").param(member).update();
         Files.deleteIfExists(photo);
+    }
+
+    @Test
+    void concurrentSavesOfOneSelectionKeepOneQuote() throws Exception {
+        int calls = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(calls);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Boolean> created = new ArrayList<>();
+
+        try {
+            List<CompletableFuture<Boolean>> saves = IntStream.range(0, calls)
+                    .mapToObj(attempt -> CompletableFuture.supplyAsync(() -> {
+                        await(start);
+
+                        return quotes.create(email, chapter, new CreateQuoteRequest(0, 4, 7, null)).created();
+                    }, pool))
+                    .toList();
+            start.countDown();
+
+            for (CompletableFuture<Boolean> save : saves) {
+                created.add(save.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(created).containsOnlyOnce(true);
+        assertThat(jdbc.sql("SELECT count(*) FROM passage_annotation WHERE chapter_id = ? AND start_offset = 4")
+                .param(chapter).query(Long.class).single()).isOne();
     }
 
     @Test

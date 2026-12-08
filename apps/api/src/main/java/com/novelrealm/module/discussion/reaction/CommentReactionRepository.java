@@ -3,7 +3,6 @@ package com.novelrealm.module.discussion.reaction;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,8 +16,8 @@ interface CommentReactionRepository extends JpaRepository<CommentReactionEntity,
     List<CommentReactionEntity> findBySourceKindAndSourceIdOrderByCreatedAtDescIdDesc(
             SourceKind sourceKind, Long sourceId);
 
-    Optional<CommentReactionEntity> findBySourceKindAndSourceIdAndUserIdAndEmoji(
-            SourceKind sourceKind, Long sourceId, Long userId, String emoji);
+    /** Every emoji the reader put on the message: the service compares them, as a legacy form may be stored. */
+    List<CommentReactionEntity> findBySourceKindAndSourceIdAndUserId(SourceKind sourceKind, Long sourceId, Long userId);
 
     void deleteBySourceKindAndSourceIdIn(SourceKind sourceKind, Collection<Long> sourceIds);
 
