@@ -1,4 +1,4 @@
-# Novel Realm
+# ![Novel Realm](docs/assets/banner.png)
 
 Novel Realm is a reading app for web novels, with a community around the books. Readers build their library, read in a reader they tune to their taste, and talk about what they read with other readers, down to a single paragraph.
 
@@ -15,13 +15,6 @@ The Android app has every feature; the web site covers reading, the library, rev
 
 ## How it works
 
-```mermaid
-flowchart LR
-  app["Android app"] --> api["API"]
-  web["Web site"] --> api
-  api --> db[("Database")]
-  api --> source["Novel source"]
-```
 
 One server runs the API and its database. The API keeps a copy of the novels from the source it is connected to, so reading never depends on the source being up, and stores everything readers create: libraries, progress, comments, messages. The Android app and the web site are two clients of the same API. The app reaches the server over HTTPS from anywhere, and offers its own updates when a new release is out.
 
