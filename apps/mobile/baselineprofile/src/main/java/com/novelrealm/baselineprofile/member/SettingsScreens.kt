@@ -5,6 +5,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
 import com.novelrealm.baselineprofile.journey.await
+import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import java.util.regex.Pattern
 

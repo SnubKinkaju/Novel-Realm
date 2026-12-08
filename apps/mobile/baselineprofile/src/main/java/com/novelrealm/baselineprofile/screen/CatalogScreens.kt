@@ -10,6 +10,7 @@ import com.novelrealm.baselineprofile.journey.NOVELS_TAB
 import com.novelrealm.baselineprofile.journey.NOVEL_RESUME
 import com.novelrealm.baselineprofile.journey.READER_NOVEL
 import com.novelrealm.baselineprofile.journey.await
+import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.exploreCover
 import com.novelrealm.baselineprofile.journey.mainScrollable

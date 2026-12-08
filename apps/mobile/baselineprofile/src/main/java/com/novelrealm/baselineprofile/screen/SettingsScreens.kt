@@ -5,6 +5,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.await
+import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.mainScrollable
 import com.novelrealm.baselineprofile.journey.openProfile

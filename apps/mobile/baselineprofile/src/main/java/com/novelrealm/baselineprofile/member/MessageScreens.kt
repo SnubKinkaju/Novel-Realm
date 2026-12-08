@@ -4,11 +4,11 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
 import com.novelrealm.baselineprofile.journey.await
+import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.findInRow
 import com.novelrealm.baselineprofile.journey.pollOnScreen
@@ -48,8 +48,10 @@ private val RECIPIENT_FOUND: BySelector = By.text(Pattern.compile("(?i)qa.+"))
  */
 private fun folder(label: String): BySelector = By.desc(Pattern.compile("($label)(, \\d+)?"))
 
-private fun UiDevice.revealFolder(label: String): UiObject2 =
-    pollOnScreen("the folder $label of the messages") { findInRow(FOLDER_ROW, folder(label)) }
+/** Finds the chip and clicks it in one attempt: a chip that the mailbox recomposed between the two is found again. */
+private fun UiDevice.openFolder(label: String) {
+    pollOnScreen("the folder $label of the messages") { findInRow(FOLDER_ROW, folder(label))?.also { it.click() } }
+}
 
 fun UiDevice.openFeed() {
     clickUntil(MESSAGES_BUTTON, "the Fil") { tab(FEED_TAB) }
@@ -66,7 +68,7 @@ fun UiDevice.closeMailbox() {
 
 fun UiDevice.browseMailboxFolders() {
     MAILBOX_FOLDERS.forEach { label ->
-        revealFolder(label).click()
+        openFolder(label)
         waitForIdle()
     }
 

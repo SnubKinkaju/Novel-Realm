@@ -48,6 +48,8 @@ private const val POLL_INTERVAL_MS = 100L
 private const val DRAG_STEPS = 20
 private const val DRAG_SHARE = 4
 private const val ARRIVAL_TIMEOUT_MS = 2_000L
+private const val BACK_PRESSES = 3
+private const val BACK_ARRIVAL_MS = 3_000L
 private const val LOG_TAG = "NovelRealmBenchmark"
 
 /** The top bar of a screen sits in the first quarter of the display, the tab row of a profile below it. */
@@ -178,6 +180,20 @@ private fun <T : Any> attempt(what: String, find: () -> T?): T? = try {
 } catch (replaced: StaleObjectException) {
     Log.d(LOG_TAG, "Looking again for $what: the screen replaced it", replaced)
     null
+}
+
+/**
+ * Presses back until [screen] shows, at most [BACK_PRESSES] times: a field may take the first press to close its
+ * keyboard or its search. Each press waits for the screen first, since one press too many would leave the app.
+ */
+internal fun UiDevice.backTo(screen: BySelector, what: String) {
+    repeat(BACK_PRESSES) {
+        pressBack()
+
+        if (wait(Until.hasObject(screen), BACK_ARRIVAL_MS)) return
+    }
+
+    error("Back did not return to $what")
 }
 
 /** The tab of the bottom bar that [label] names: the lowest match, since a screen may show the same word above it. */

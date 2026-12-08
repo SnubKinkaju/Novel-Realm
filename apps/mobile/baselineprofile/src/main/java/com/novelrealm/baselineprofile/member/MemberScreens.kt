@@ -13,7 +13,6 @@ import com.novelrealm.baselineprofile.journey.poll
 private val DIALOG_CANCEL: BySelector = By.text("Annuler")
 
 private const val FLINGS = 3
-private const val ARRIVAL_TIMEOUT_MS = 2_000L
 
 /** A row this low may sit under the navigation bar or the bottom bar: the list is scrolled first, if it can be. */
 private const val REACHABLE_HEIGHT = 0.85f
@@ -30,15 +29,6 @@ private fun UiDevice.reachable(target: BySelector): UiObject2? {
     val scrolls = largestScrollable()?.scroll(Direction.DOWN, SCROLL_PERCENT) ?: false
 
     return found.takeUnless { scrolls }
-}
-
-/**
- * Presses back until [arrival] shows: a first press may only close the keyboard or a dialog. A press too many would
- * leave the app, so [arrival] must be what the last press reveals.
- */
-internal fun UiDevice.backTo(arrival: BySelector, what: String): UiObject2 = poll(what) {
-    pressBack()
-    wait(Until.findObject(arrival), ARRIVAL_TIMEOUT_MS)
 }
 
 /**

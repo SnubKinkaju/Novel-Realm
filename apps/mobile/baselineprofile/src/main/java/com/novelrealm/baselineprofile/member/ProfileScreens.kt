@@ -7,6 +7,7 @@ import androidx.test.uiautomator.UiObject2
 import com.novelrealm.baselineprofile.journey.LIBRARY_TAB
 import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.await
+import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.dragProfileUntil
 import com.novelrealm.baselineprofile.journey.findInRow

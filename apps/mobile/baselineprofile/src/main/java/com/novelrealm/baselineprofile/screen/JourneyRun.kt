@@ -7,16 +7,12 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.ITERATIONS
 import com.novelrealm.baselineprofile.journey.JourneyRule
 import com.novelrealm.baselineprofile.journey.awaitLibrary
 import com.novelrealm.baselineprofile.journey.frameMetric
 import com.novelrealm.baselineprofile.journey.poll
 import com.novelrealm.baselineprofile.journey.retrying
-
-private const val BACK_PRESSES = 3
-private const val BACK_ARRIVAL_MS = 3_000L
 
 /** A sheet starts below the top of the screen, which the scrollable of a full screen does not. */
 private const val SHEET_TOP_SHARE = 6
@@ -41,20 +37,6 @@ fun JourneyRule.journey(
     metrics = metrics,
     measureBlock = measure,
 )
-
-/**
- * Presses back until [screen] shows, at most [BACK_PRESSES] times: a field may take the first press to close its
- * keyboard or its search. Each press waits for the screen first, since one press too many would leave the app.
- */
-internal fun UiDevice.backTo(screen: BySelector, what: String) {
-    repeat(BACK_PRESSES) {
-        pressBack()
-
-        if (wait(Until.hasObject(screen), BACK_ARRIVAL_MS)) return
-    }
-
-    error("Back did not return to $what")
-}
 
 /** The scrollable of the sheet over the screen: the tallest one that starts below the top. */
 internal fun UiDevice.sheetScrollable(what: String): UiObject2 = poll(what) {
