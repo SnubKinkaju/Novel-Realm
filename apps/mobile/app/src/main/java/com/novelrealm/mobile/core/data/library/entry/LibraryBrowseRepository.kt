@@ -6,6 +6,7 @@ import com.novelrealm.client.api.LibraryMarkApi
 import com.novelrealm.client.model.LibraryBatchRequest
 import com.novelrealm.client.model.LibraryBrowseResponse
 import com.novelrealm.client.model.LibraryBrowseSort
+import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.LibraryMarkApplyRequest
 import com.novelrealm.client.model.LibraryMarkSelectionRequest
 import com.novelrealm.client.model.LibrarySortDirection
@@ -64,10 +65,21 @@ class LibraryBrowseRepository(
         return first.copy(items = page)
     }
 
-    suspend fun randomNovel(criteria: LibraryCriteria): ApiResult<Long?> = safeApiCall {
+    /**
+     * A novel drawn among those of [criteria]. With [shown], the filter the device applies on its own (the
+     * downloads), the draw reads every page and picks among the novels that filter keeps, as the grid shows them.
+     */
+    suspend fun randomNovel(criteria: LibraryCriteria, shown: ((LibraryItemResponse) -> Boolean)? = null):
+        ApiResult<Long?> = safeApiCall {
         val page = pageFor(criteria.copy(page = 0)).items
 
         if (page.content.isEmpty()) return@safeApiCall null
+
+        if (shown != null) {
+            val rest = (1 until page.totalPages).flatMap { pageFor(criteria.copy(page = it)).items.content }
+
+            return@safeApiCall (page.content + rest).filter(shown).randomOrNull()?.novel?.id
+        }
 
         val offset = kotlin.random.Random.nextLong(page.totalElements)
         val firstSize = page.content.size.toLong()

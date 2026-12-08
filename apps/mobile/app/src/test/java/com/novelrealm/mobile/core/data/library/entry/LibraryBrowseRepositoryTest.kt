@@ -33,6 +33,16 @@ class LibraryBrowseRepositoryTest {
     }
 
     @Test
+    fun aRandomNovelUnderAFilterOfTheDeviceIsDrawnOnlyAmongTheNovelsItKeeps() = runTest {
+        api.pages = listOf(listOf(first, second), listOf(last))
+
+        val drawn = List(10) { repository.randomNovel(LibraryCriteria()) { item -> item.novel.id == 3L }.dataOrNull() }
+
+        assertEquals(setOf(3L), drawn.toSet())
+        assertEquals(null, repository.randomNovel(LibraryCriteria()) { false }.dataOrNull())
+    }
+
+    @Test
     fun excludingUnreadChaptersFindsCompletedNovelsBeyondTheFirstPage() = runTest {
         api.pages = listOf(listOf(first, second), listOf(last))
 

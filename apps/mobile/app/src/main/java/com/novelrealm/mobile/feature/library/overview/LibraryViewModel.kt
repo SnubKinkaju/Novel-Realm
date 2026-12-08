@@ -98,11 +98,15 @@ class LibraryViewModel internal constructor(
         }
     }
 
-    internal suspend fun randomNovel(): Long? = when (val result = library.randomNovel(state.value.criteria)) {
-        is ApiResult.Success -> result.data
-        is ApiResult.Error -> {
-            state.update { it.withNotice(result.libraryMessage()) }
-            null
+    internal suspend fun randomNovel(): Long? {
+        val downloads = state.value.downloads.takeIf { it.filtering }
+
+        return when (val result = library.randomNovel(state.value.criteria, downloads?.let { it::accepts })) {
+            is ApiResult.Success -> result.data
+            is ApiResult.Error -> {
+                state.update { it.withNotice(result.libraryMessage()) }
+                null
+            }
         }
     }
 
