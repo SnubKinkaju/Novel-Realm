@@ -27,7 +27,7 @@ internal val CATALOG_HEADER: BySelector = By.text("Populaire")
 internal val NOVELS_TAB: BySelector = By.text("Romans")
 // The cover in the header of a novel page, which shows once the novel has loaded, before its chapters.
 internal val NOVEL_PAGE: BySelector = By.desc("Couverture du roman")
-internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*|Relire depuis le début"))
+internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*"))
 // The count above the chapter list, which shows once the chapters have loaded, on a novel read to its end too.
 internal val NOVEL_CHAPTERS: BySelector = By.text(Pattern.compile("\\d+ (chapitres?|visibles? sur \\d+)"))
 // The reader is the one list whose items are long paragraphs that a long press opens: its reading time sits above the

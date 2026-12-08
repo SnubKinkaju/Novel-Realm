@@ -67,7 +67,7 @@ private const val POSITION_SAVE_MS = 1_500L
  * chapter, or at the position where the reading stopped, which the bar shows as a percentage.
  */
 enum class ReadingPlace(val resume: BySelector) {
-    Top(By.text(Pattern.compile("Commencer|Reprendre ch\\. \\d+|Relire depuis le début"))),
+    Top(By.text(Pattern.compile("Commencer|Reprendre ch\\. \\d+"))),
     Saved(By.text(Pattern.compile("Reprendre ch\\. \\d+ · \\d+ %"))),
 }
 

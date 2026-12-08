@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -118,8 +117,7 @@ private fun PageError(data: NovelPageData, act: (NovelDetailAction) -> Unit, mod
 private fun ReadingBar(data: NovelPageData, state: NovelPageState, act: (NovelDetailAction) -> Unit) {
     val page = data.page
     val target = page.resumeTarget
-    val shown = target != null && !page.selection.isActive && !page.searchOpen &&
-        page.resume?.mode != ResumeMode.REREAD
+    val shown = target != null && !page.selection.isActive && !page.searchOpen
     val placement = if (usesTwoNovelPanes()) {
         Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).fillMaxWidth(CHAPTER_PANE_SHARE)
     } else Modifier
@@ -130,7 +128,7 @@ private fun ReadingBar(data: NovelPageData, state: NovelPageState, act: (NovelDe
     AnimatedVisibility(shown, placement, enter = expandVertically(expandFrom = Alignment.Bottom),
         exit = shrinkVertically(shrinkTowards = Alignment.Bottom)) {
         val resume = target ?: return@AnimatedVisibility
-        ResumeBar(resume, ResumeActions({ act(NovelDetailAction.OpenChapter(resume.chapter.id, resume.fromTop)) },
+        ResumeBar(resume, ResumeActions({ act(NovelDetailAction.OpenChapter(resume.chapter.id)) },
             state.locator(resume.chapter, data.chapters, scope, glide)))
     }
 }
