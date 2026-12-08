@@ -6,13 +6,18 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.util.DefaultUriBuilderFactory;
+import org.springframework.web.util.UriBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -55,6 +60,20 @@ class ChikariSourceAdapterTest {
             assertThat(card.author()).isEmpty();
             assertThat(card.latestNumber()).isEqualByComparingTo("3");
         });
+    }
+
+    @Test
+    void asksTheCatalogForTheNovelsOnly() {
+        ArgumentCaptor<Function<UriBuilder, URI>> uri = ArgumentCaptor.captor();
+        when(client.get(uri.capture(), anyString())).thenReturn(json("""
+                {"items": [], "total": 0}
+                """));
+
+        adapter().listCatalog("added", 48, 24);
+
+        URI asked = uri.getValue().apply(new DefaultUriBuilderFactory("https://source.test").builder());
+        assertThat(asked.getPath()).isEqualTo("/api/series");
+        assertThat(asked.getQuery()).isEqualTo("type=novel&offset=48&limit=24&sort=added");
     }
 
     @Test
