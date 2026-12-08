@@ -2,16 +2,19 @@ package com.novelrealm.mobile.core.ui.profilecard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,28 +25,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.network.resolveImageUrl
 
 private const val UNKNOWN_INITIAL = "?"
-private const val FADE_START = 0f
 private const val FADE_MIDDLE = 0.55f
-private const val FADE_END = 1f
 private const val FADE_MIDDLE_ALPHA = 0.35f
-private const val BIO_ALPHA = 0.78f
+private const val SCRIM_ALPHA = 0.4f
+private const val PARALLAX = 0.5f
+private const val AVATAR_MIN_SCALE = 0.6f
 
 private val BANNER_HEIGHT = 190.dp
-private val AVATAR_SIZE = 112.dp
-private val AVATAR_BORDER = 4.dp
-private val AVATAR_OVERLAP = (-56).dp
-
-// The avatar is moved up over the banner, which leaves an empty band below it that the identity moves up into.
-private val IDENTITY_OFFSET = (-44).dp
+private val AVATAR_SIZE = 88.dp
+private val AVATAR_BORDER = NrSpace.xs
+private val SCRIM_HEIGHT = 96.dp
 
 /** The pictures of a profile, as the server stores them: relative paths, or null when the user has none. */
 @Immutable
@@ -53,123 +60,147 @@ data class ProfileHeader(
     val avatarUrl: String?,
 )
 
-private fun initialOf(pseudo: String): String = pseudo.take(1).uppercase().ifBlank { UNKNOWN_INITIAL }
+/**
+ * [accent] is the profile colour's name, for the banner without a picture. [topInset] grows the banner under the
+ * status bar. [scrolled] gives how far the header has scrolled away, in pixels, for the parallax. [onAvatar] opens
+ * the picture. [bannerBadge] and [avatarBadge] lay a control over the banner's top end and the avatar's bottom end.
+ * [actions] fill the band beside the avatar, aligned to the end, as X lays its message and follow buttons.
+ */
+data class ProfileHeroStyle(
+    val accent: String? = null,
+    val topInset: Dp = 0.dp,
+    val scrolled: () -> Float = { 0f },
+    val onAvatar: (() -> Unit)? = null,
+    val bannerBadge: (@Composable BoxScope.() -> Unit)? = null,
+    val avatarBadge: (@Composable BoxScope.() -> Unit)? = null,
+    val actions: (@Composable RowScope.() -> Unit)? = null,
+)
 
+/** The banner, then the avatar on its bottom start edge with [ProfileHeroStyle.actions] beside it, then [content]. */
 @Composable
-fun ProfileHero(header: ProfileHeader, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BANNER_HEIGHT),
-        ) {
-            BannerPicture(bannerUrl = header.bannerUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
-            BannerFade()
+fun ProfileHero(header: ProfileHeader, style: ProfileHeroStyle, modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit) {
+    val moving = platformMotion() == NrMotion.Full
+    val bannerHeight = BANNER_HEIGHT + style.topInset
+
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(bannerHeight)) {
+            Box(Modifier.matchParentSize().graphicsLayer {
+                if (moving) translationY = style.scrolled() * PARALLAX
+            }) {
+                BannerPicture(header.bannerUrl, style.accent, Modifier.fillMaxSize())
+                BannerFade()
+            }
+
+            if (style.topInset > 0.dp) TopScrim(style.topInset)
+            style.bannerBadge?.let { Box(Modifier.align(Alignment.TopEnd).padding(NrSpace.sm)) { it() } }
         }
 
-        AvatarFrame(size = AVATAR_SIZE, modifier = Modifier.offset(y = AVATAR_OVERLAP)) {
-            AvatarPicture(avatarUrl = header.avatarUrl, pseudo = header.pseudo)
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.offset(y = IDENTITY_OFFSET),
-            content = content,
-        )
+        HeroBand(header, style, bannerHeight)
+        Column(Modifier.fillMaxWidth().padding(top = NrSpace.sm), content = content)
     }
 }
 
 @Composable
-internal fun BannerPicture(bannerUrl: String?, contentDescription: String?, modifier: Modifier = Modifier) {
-    val url = resolveImageUrl(bannerUrl)
+private fun HeroBand(header: ProfileHeader, style: ProfileHeroStyle, bannerHeight: Dp) {
+    val moving = platformMotion() == NrMotion.Full
+
+    Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg), verticalAlignment = Alignment.Top) {
+        Box(Modifier.raised(AVATAR_SIZE / 2).graphicsLayer {
+            if (!moving) return@graphicsLayer
+
+            val progress = (style.scrolled() / (bannerHeight - AVATAR_SIZE / 2).toPx()).coerceIn(0f, 1f)
+            val scale = 1f - (1f - AVATAR_MIN_SCALE) * progress
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - progress
+        }) {
+            AvatarFrame(style.onAvatar.takeIf { header.avatarUrl != null }) {
+                AvatarPicture(header.avatarUrl, header.pseudo)
+            }
+
+            style.avatarBadge?.let { Box(Modifier.align(Alignment.BottomEnd)) { it() } }
+        }
+
+        Row(Modifier.weight(1f).padding(start = NrSpace.md, top = NrSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(NrSpace.sm, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically) {
+            style.actions?.invoke(this)
+        }
+    }
+}
+
+/** Draws the content [by] higher than its place and gives the band below only what is left of its height. */
+private fun Modifier.raised(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = by.roundToPx()
+
+    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
+}
+
+private val LOCAL_SCHEMES = listOf("android.resource://", "content://", "file://")
+
+/** A picture of the device, such as one just picked and not saved yet, loads as it is; the server's from its base. */
+internal fun pictureUrl(path: String?): String? =
+    if (path != null && LOCAL_SCHEMES.any(path::startsWith)) path else resolveImageUrl(path)
+
+/** The banner's height once the header sits under a status bar of [topInset]. */
+fun profileBannerHeight(topInset: Dp): Dp = BANNER_HEIGHT + topInset
+
+@Composable
+internal fun BannerPicture(bannerUrl: String?, accent: String?, modifier: Modifier = Modifier) {
+    val url = pictureUrl(bannerUrl)
 
     if (url != null) {
-        AsyncImage(
-            model = url,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
+        AsyncImage(url, null, modifier, contentScale = ContentScale.Crop)
     } else {
-        val accents = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
-        Box(modifier = modifier.background(Brush.linearGradient(accents)))
+        val scheme = MaterialTheme.colorScheme
+        val palette = AccentPalette.find(accent)
+        val colors = if (palette != null) listOf(palette.base, palette.light)
+            else listOf(scheme.primary, scheme.tertiary)
+        Box(modifier.background(Brush.linearGradient(colors)))
     }
 }
 
 @Composable
-internal fun AvatarFrame(size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = modifier
-            .size(size)
-            .border(AVATAR_BORDER, MaterialTheme.colorScheme.background, CircleShape)
-            .clip(CircleShape),
-        content = content,
-    )
+private fun AvatarFrame(onOpen: (() -> Unit)?, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val open = onOpen?.let { Modifier.clickable(role = Role.Image, onClickLabel = "Agrandir la photo", onClick = it) }
+    Surface(Modifier.size(AVATAR_SIZE).border(AVATAR_BORDER, scheme.background, NrShape.circle).clip(NrShape.circle)
+        .then(open ?: Modifier), NrShape.circle, scheme.primaryContainer, content = content)
 }
 
 @Composable
-internal fun AvatarPicture(avatarUrl: String?, pseudo: String, modifier: Modifier = Modifier) {
-    val url = resolveImageUrl(avatarUrl)
+private fun AvatarPicture(avatarUrl: String?, pseudo: String) {
+    val url = pictureUrl(avatarUrl)
 
     if (url != null) {
-        AsyncImage(
-            model = url,
-            contentDescription = "Photo de profil",
-            contentScale = ContentScale.Crop,
-            modifier = modifier.fillMaxSize(),
-        )
+        AsyncImage(url, "Photo de profil de $pseudo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     } else {
-        Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize()) {
-            Text(
-                text = initialOf(pseudo),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(pseudo.take(1).uppercase().ifBlank { UNKNOWN_INITIAL }, style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
-}
-
-@Composable
-fun ProfileBio(bio: String, modifier: Modifier = Modifier) {
-    Text(
-        text = bio,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = BIO_ALPHA),
-        textAlign = TextAlign.Center,
-        modifier = modifier.padding(horizontal = 36.dp),
-    )
 }
 
 @Composable
 fun ProfileChip(text: String, modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = CircleShape,
-        modifier = modifier,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+    Surface(modifier, NrShape.pill, MaterialTheme.colorScheme.surfaceVariant) {
+        Text(text, Modifier.padding(horizontal = NrSpace.md, vertical = NrSpace.xs + NrSpace.hair),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun BannerFade() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    FADE_START to Color.Transparent,
-                    FADE_MIDDLE to MaterialTheme.colorScheme.background.copy(alpha = FADE_MIDDLE_ALPHA),
-                    FADE_END to MaterialTheme.colorScheme.background,
-                ),
-            ),
-    )
+private fun BoxScope.BannerFade() {
+    val background = MaterialTheme.colorScheme.background
+    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent,
+        FADE_MIDDLE to background.copy(alpha = FADE_MIDDLE_ALPHA), 1f to background)))
+}
+
+@Composable
+private fun BoxScope.TopScrim(topInset: Dp) {
+    Box(Modifier.fillMaxWidth().height(SCRIM_HEIGHT + topInset).align(Alignment.TopCenter).background(
+        Brush.verticalGradient(listOf(Color.Black.copy(alpha = SCRIM_ALPHA), Color.Transparent))))
 }

@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.library.membership.LibraryMembershipService;
+import com.novelrealm.platform.web.SelectionConflictException;
 
 /**
  * The categories of a reader. The reader is the signed-in email, and every category touched is first loaded as one
@@ -21,14 +23,17 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
+    private final LibraryMembershipService memberships;
 
     CategoryService(
             CategoryRepository categoryRepository,
             UserDirectoryService userDirectory,
-            NovelCatalogService novelCatalog) {
+            NovelCatalogService novelCatalog,
+            LibraryMembershipService memberships) {
         this.categoryRepository = categoryRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
+        this.memberships = memberships;
     }
 
     @Transactional(readOnly = true)
@@ -42,8 +47,10 @@ public class CategoryService {
                 .toList();
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(novelIds);
 
+        List<Long> ordered = categoryRepository.followedInOrder(userId);
+
         return categories.stream()
-                .map(category -> toDetail(category, novels))
+                .map(category -> toDetail(category, novels, ordered))
                 .toList();
     }
 
@@ -56,6 +63,8 @@ public class CategoryService {
     CategoryDetailResponse create(String email, String name) {
         Long userId = userDirectory.requireIdByEmail(email);
 
+        memberships.lock(userId);
+
         if (categoryRepository.existsByUserIdAndName(userId, name)) {
             throw new CategoryNameAlreadyUsedException(name);
         }
@@ -66,6 +75,7 @@ public class CategoryService {
     /** Keeping the same name is no conflict: a category does not collide with itself. */
     @Transactional
     CategoryDetailResponse rename(String email, Long categoryId, String name) {
+        memberships.lock(userDirectory.requireIdByEmail(email));
         CategoryEntity category = requireOwnedCategory(email, categoryId);
         boolean nameChanges = !category.getName().equals(name);
 
@@ -79,15 +89,25 @@ public class CategoryService {
     }
 
     @Transactional
-    void delete(String email, Long categoryId) {
-        categoryRepository.delete(requireOwnedCategory(email, categoryId));
+    void delete(String email, Long categoryId, boolean onlyIfEmpty) {
+        memberships.lock(userDirectory.requireIdByEmail(email));
+        CategoryEntity category = requireOwnedCategory(email, categoryId);
+
+        if (onlyIfEmpty && !category.getNovelIds().isEmpty()) {
+            throw new SelectionConflictException("CATEGORY_NOT_EMPTY", "Le contenu de l’étagère a changé.");
+        }
+
+        categoryRepository.delete(category);
     }
 
     /** Adding a novel the category already holds changes nothing. */
     @Transactional
     CategoryDetailResponse addNovel(String email, Long categoryId, Long novelId) {
-        CategoryEntity category = requireOwnedCategory(email, categoryId);
+        long userId = userDirectory.requireIdByEmail(email);
+        memberships.lock(userId);
         novelCatalog.requireNovel(novelId);
+        memberships.ensureFollow(userId, novelId);
+        CategoryEntity category = requireOwnedCategory(email, categoryId);
         category.addNovel(novelId);
 
         return toDetail(category);
@@ -96,6 +116,7 @@ public class CategoryService {
     /** Removing a novel the category does not hold changes nothing. */
     @Transactional
     void removeNovel(String email, Long categoryId, Long novelId) {
+        memberships.lock(userDirectory.requireIdByEmail(email));
         CategoryEntity category = requireOwnedCategory(email, categoryId);
         novelCatalog.requireNovel(novelId);
         category.removeNovel(novelId);
@@ -116,11 +137,11 @@ public class CategoryService {
     }
 
     private CategoryDetailResponse toDetail(CategoryEntity category) {
-        return toDetail(category, novelCatalog.novelsByIds(category.getNovelIds()));
+        return toDetail(category, novelCatalog.novelsByIds(category.getNovelIds()), categoryRepository.followedInOrder(category.getUserId()));
     }
 
-    private static CategoryDetailResponse toDetail(CategoryEntity category, Map<Long, NovelResponse> novels) {
-        List<NovelResponse> shelved = category.getNovelIds().stream()
+    private static CategoryDetailResponse toDetail(CategoryEntity category, Map<Long, NovelResponse> novels, List<Long> ordered) {
+        List<NovelResponse> shelved = ordered.stream().filter(category.getNovelIds()::contains)
                 .map(novels::get)
                 .filter(Objects::nonNull)
                 .toList();

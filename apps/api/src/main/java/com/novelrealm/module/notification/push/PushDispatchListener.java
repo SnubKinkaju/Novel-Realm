@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,6 +18,7 @@ import com.novelrealm.module.notification.bell.NotificationResponse;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.module.notification.device.PushDeviceService;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 /**
  * Rings the devices of the recipient once the notification is committed, on the threads of the push: the request that
@@ -32,6 +34,7 @@ class PushDispatchListener {
 
     static final String SOCIAL = "social";
     static final String CHAPTERS = "chapters";
+    private static final String READ_SYNC = "notification-read";
 
     private final NotificationService notificationService;
     private final PushDeviceService deviceService;
@@ -51,31 +54,40 @@ class PushDispatchListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCreated(NotificationCreatedEvent event) {
-        pushExecutor.execute(() -> dispatchSafely(event));
+        submit(event.recipientId(), () -> dispatch(event));
     }
 
-    /** A push that fails is logged and dropped: the bell still holds the notification, and the thread lives on. */
-    void dispatchSafely(NotificationCreatedEvent event) {
-        try {
-            dispatch(event);
-        } catch (RuntimeException ex) {
-            log.warn("Push of notification {} not dispatched: {}", event.notificationId(), ex.toString());
-        }
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onRead(NotificationReadEvent event) {
+        submit(event.userId(), () -> {
+            Map<String, String> data = Map.of("recipientId", event.userId().toString(), "sync", READ_SYNC);
+            deviceService.tokensOf(event.userId()).forEach(token -> send(new PushRequest(token, data, false, READ_SYNC)));
+        });
     }
 
-    void dispatch(NotificationCreatedEvent event) {
+    void submit(Long recipient, Runnable dispatch) {
+        pushExecutor.execute(() -> {
+            try {
+                dispatch.run();
+            } catch (RuntimeException ex) {
+                log.warn("Push for recipient {} not dispatched: {}", recipient, ex.toString());
+            }
+        });
+    }
+
+    private void dispatch(NotificationCreatedEvent event) {
         List<String> tokens = deviceService.tokensShowing(event.recipientId(), event.type());
 
         if (tokens.isEmpty()) {
             return;
         }
 
-        notificationService.find(event.notificationId()).ifPresent(notification -> {
+        notificationService.find(event.notificationId()).filter(notification -> !notification.read()).ifPresent(notification -> {
             Map<String, String> data = dataOf(event.recipientId(), notification);
             boolean urgent = isUrgent(event.type());
             String collapseKey = collapseKeyOf(event.type());
 
-            tokens.forEach(token -> ringSafely(new PushRequest(token, data, urgent, collapseKey), event));
+            tokens.forEach(token -> send(new PushRequest(token, data, urgent, collapseKey)));
         });
     }
 
@@ -96,21 +108,17 @@ class PushDispatchListener {
     }
 
     /** One device that fails never keeps the others from ringing. */
-    private void ringSafely(PushRequest request, NotificationCreatedEvent event) {
+    void send(PushRequest request) {
         try {
-            ring(request, event);
+            PushStatus status = pushPort.send(request);
+
+            switch (status) {
+                case TOKEN_GONE -> deviceService.forget(request.token());
+                case FAILED -> log.warn("Push failed for {}", request.collapseKey());
+                case SENT, DISABLED -> log.debug("Push for {}: {}", request.collapseKey(), status);
+            }
         } catch (RuntimeException ex) {
-            log.warn("Push of notification {} to one device failed: {}", event.notificationId(), ex.toString());
-        }
-    }
-
-    private void ring(PushRequest request, NotificationCreatedEvent event) {
-        PushStatus status = pushPort.send(request);
-
-        switch (status) {
-            case TOKEN_GONE -> deviceService.forget(request.token());
-            case FAILED -> log.warn("Push of notification {} failed", event.notificationId());
-            case SENT, DISABLED -> log.debug("Push of notification {}: {}", event.notificationId(), status);
+            log.warn("Push for {} to one device failed: {}", request.collapseKey(), ex.toString());
         }
     }
 
@@ -134,7 +142,7 @@ class PushDispatchListener {
         return data;
     }
 
-    private static void putIfPresent(Map<String, String> data, String key, Object value) {
+    private static void putIfPresent(Map<String, String> data, String key, @Nullable Object value) {
         if (value != null) {
             data.put(key, value.toString());
         }

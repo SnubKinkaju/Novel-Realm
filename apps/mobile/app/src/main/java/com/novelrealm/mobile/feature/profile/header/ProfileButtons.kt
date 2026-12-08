@@ -1,0 +1,101 @@
+package com.novelrealm.mobile.feature.profile.header
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import com.novelrealm.client.model.MemberAction
+import com.novelrealm.client.model.MemberAudience
+import com.novelrealm.client.model.MemberProfileResponse
+import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.core.data.account.MemberCommand
+import com.novelrealm.mobile.core.data.account.followCommand
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrOutlinedIconButton
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.ui.profilecard.FollowPill
+import com.novelrealm.mobile.core.ui.profilecard.FollowPillSpec
+import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
+import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
+
+private val followActions = setOf(MemberAction.FOLLOW, MemberAction.REQUEST_FOLLOW, MemberAction.UNFOLLOW,
+    MemberAction.CANCEL_REQUEST)
+
+/**
+ * A visitor's round message button and follow pill, on the band beside the avatar as X lays them. The owner has none:
+ * the pencil on the avatar edits, the bar shares. A preview shows neither.
+ */
+@Composable
+internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions, tinted: Boolean) {
+    val profile = state.profile ?: return
+
+    if (state.preview || MemberAction.EDIT in profile.actions) return
+
+    val command = profile.member.relation.followCommand()
+    val writes = !profile.muted && !profile.reported && profile.audience != MemberAudience.LIMITED
+
+    if (writes && state.reach?.reach != MessagingReach.CLOSED) {
+        NrOutlinedIconButton(NrIconButtonSpec("Message", Icons.Outlined.MailOutline), { message(state, actions) })
+    }
+
+    if (command != null && profile.actions.any { it in followActions }) {
+        FollowPill(FollowPillSpec(relation(profile, command), state.busy, tinted), { actions.change(command) })
+    }
+}
+
+/** Back to the conversation the profile was opened from, else into the existing one, else a new one. */
+private fun message(state: ProfileUiState, actions: ProfileHeaderActions) {
+    val navigation = actions.navigation
+    val id = state.profile?.member?.id ?: return
+    val existing = state.reach?.conversationId
+    val back = navigation.onBack
+
+    when {
+        state.fromConversation && back != null -> back()
+        existing != null -> navigation.onConversation(existing)
+        else -> navigation.onMessage(id)
+    }
+}
+
+internal fun relation(profile: MemberProfileResponse, command: MemberCommand): FollowRelation = when {
+    command == MemberCommand.Unfollow -> FollowRelation.Following
+    command == MemberCommand.CancelRequest -> FollowRelation.Pending
+    profile.followsYou -> FollowRelation.FollowBack
+    MemberAction.REQUEST_FOLLOW in profile.actions -> FollowRelation.Request
+    else -> FollowRelation.None
+}
+
+/**
+ * The pencil on the avatar's edge that opens the editor, in the profile's colour. It draws small, ringed with the
+ * page as the avatar is, and keeps a full touch target centred on it.
+ */
+@Composable
+internal fun AvatarEditBadge(tint: Color, onEdit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val reach = (NrSize.touch - NrSize.iconState) / 2
+
+    Box(Modifier.offset(x = reach, y = reach).size(NrSize.touch).clickable(role = Role.Button,
+        onClickLabel = "Modifier le profil", onClick = onEdit), contentAlignment = Alignment.Center) {
+        Surface(Modifier.size(NrSize.iconState).border(NrLayout.focusStroke, colors.background, NrShape.circle),
+            NrShape.circle, tint, colors.onPrimary) {
+            Box(contentAlignment = Alignment.Center) {
+                NrIcon(NrIconSpec(Icons.Outlined.Edit, "Modifier le profil", NrSize.iconMeta))
+            }
+        }
+    }
+}

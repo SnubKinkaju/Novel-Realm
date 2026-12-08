@@ -31,6 +31,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
 import com.novelrealm.module.passage.quote.QuoteRepository.ChapterQuoteCountProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
+import com.novelrealm.module.passage.quotecard.QuoteCardService;
 
 class QuoteCollectionServiceTest {
 
@@ -44,15 +45,16 @@ class QuoteCollectionServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final QuoteCollectionService service =
-            new QuoteCollectionService(quoteRepository, chapterCatalog, novelCatalog, userDirectory);
+            new QuoteCollectionService(quoteRepository, chapterCatalog, novelCatalog, userDirectory,
+                    mock(QuoteCardService.class));
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(chapterCatalog.chaptersByIds(anyCollection())).thenReturn(Map.of(
-                1L, new ChapterResponse(1L, NOVEL_ID, 1, "One"),
-                2L, new ChapterResponse(2L, NOVEL_ID, 2, "Two"),
-                3L, new ChapterResponse(3L, OTHER_NOVEL_ID, 1, "Other")));
+                1L, new ChapterResponse(1L, NOVEL_ID, 1, "One", java.time.Instant.EPOCH),
+                2L, new ChapterResponse(2L, NOVEL_ID, 2, "Two", java.time.Instant.EPOCH),
+                3L, new ChapterResponse(3L, OTHER_NOVEL_ID, 1, "Other", java.time.Instant.EPOCH)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(
                 NOVEL_ID, novel(NOVEL_ID, "Blades"), OTHER_NOVEL_ID, novel(OTHER_NOVEL_ID, "Seas")));
     }
@@ -67,7 +69,7 @@ class QuoteCollectionServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(quote), call.getArgument(1), 1));
 
         Page<QuoteResponse> page = service.list(
-                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", null, null, null));
+                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", 0, 0, QuoteListRequest.DEFAULT_PAGE_SIZE));
 
         assertThat(search.getValue().pattern()).isEqualTo("%100!%!_!!%");
         assertThat(search.getValue().since()).isEqualTo(Instant.EPOCH);
@@ -82,7 +84,7 @@ class QuoteCollectionServiceTest {
     @Test
     void keepsTheQuotesOfTheChaptersOfTheNovelAsked() {
         when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, 1, "One"), new ChapterResponse(2L, NOVEL_ID, 2, "Two")));
+                new ChapterResponse(1L, NOVEL_ID, 1, "One", java.time.Instant.EPOCH), new ChapterResponse(2L, NOVEL_ID, 2, "Two", java.time.Instant.EPOCH)));
         ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
         when(quoteRepository.findQuotesInChapters(search.capture(), any())).thenReturn(Page.empty());
 
@@ -121,10 +123,12 @@ class QuoteCollectionServiceTest {
 
     private static ChapterQuoteCountProjection count(long chapterId, long count) {
         return new ChapterQuoteCountProjection() {
+            @Override
             public Long getChapterId() {
                 return chapterId;
             }
 
+            @Override
             public long getCount() {
                 return count;
             }

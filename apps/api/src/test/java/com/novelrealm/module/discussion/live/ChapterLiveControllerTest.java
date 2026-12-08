@@ -2,12 +2,12 @@ package com.novelrealm.module.discussion.live;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executor;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,16 +18,18 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
@@ -53,6 +55,7 @@ class ChapterLiveControllerTest {
     private static final long CHAPTER_ID = 4L;
     private static final long OTHER_CHAPTER_ID = 5L;
     private static final String EMAIL = "alice@example.com";
+    private static final long USER_ID = 7L;
 
     @Autowired
     private MockMvc mvc;
@@ -75,12 +78,14 @@ class ChapterLiveControllerTest {
     @MockitoBean
     private AuthenticationSuccessHandler googleSignIn;
 
+    @MockitoBean
+    private UserDirectoryService userDirectory;
+
     @BeforeEach
     void publish() {
-        when(chapterCatalog.chaptersByIds(List.of(CHAPTER_ID)))
-                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, 1L, 1, "Le pont")));
-        when(chapterCatalog.chaptersByIds(List.of(OTHER_CHAPTER_ID)))
-                .thenReturn(Map.of(OTHER_CHAPTER_ID, new ChapterResponse(OTHER_CHAPTER_ID, 1L, 2, "La rive")));
+        when(chapterCatalog.exists(CHAPTER_ID)).thenReturn(true);
+        when(chapterCatalog.exists(OTHER_CHAPTER_ID)).thenReturn(true);
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
     }
 
     @Test
@@ -116,14 +121,28 @@ class ChapterLiveControllerTest {
                 :ping
 
                 event:discussion
-                data:{"kind":"PASSAGE_COMMENT","blockIndex":2}
+                data: {"chapterId":4,"kind":"PASSAGE_COMMENT","blockIndex":2}
 
                 event:discussion
-                data:{"kind":"CHAPTER_COMMENT","blockIndex":null}
+                data: {"chapterId":4,"kind":"CHAPTER_COMMENT","blockIndex":null}
 
                 """);
         assertThat(mvc.perform(asyncDispatch(otherChapter)).andReturn().getResponse().getContentAsString())
                 .isEqualTo(":ping\n\n");
+    }
+
+    @Test
+    void aDeviceFollowsAChapterWithItsOpenStreamOnly() throws Exception {
+        streams.open("messaging:" + USER_ID, EventStreamService.deviceOf(USER_ID, "phone"), 1);
+
+        assertThat(follow("PUT", CHAPTER_ID, "tablet").getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
+        assertThat(follow("PUT", CHAPTER_ID, "phone").getStatus()).isEqualTo(HttpStatus.NO_CONTENT.value());
+        assertThat(follow("PUT", 99L, "phone").getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
+        assertThat(follow("DELETE", CHAPTER_ID, "phone").getStatus()).isEqualTo(HttpStatus.NO_CONTENT.value());
+        assertThat(mvc.perform(request(HttpMethod.PUT, "/api/chapters/{chapterId}/live?device=phone", CHAPTER_ID))
+                .andReturn().getResponse().getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+
+        streams.close("messaging:" + USER_ID);
     }
 
     @Test
@@ -140,6 +159,11 @@ class ChapterLiveControllerTest {
 
     private static MockHttpServletRequestBuilder live(long chapterId) {
         return get("/api/chapters/{chapterId}/live", chapterId).accept(MediaType.TEXT_EVENT_STREAM);
+    }
+
+    private MockHttpServletResponse follow(String method, long chapterId, String device) throws Exception {
+        return mvc.perform(request(HttpMethod.valueOf(method), "/api/chapters/{chapterId}/live", chapterId)
+                .param("device", device).with(user(EMAIL)).with(csrf())).andReturn().getResponse();
     }
 
     private MvcResult open(MockHttpServletRequestBuilder request) throws Exception {

@@ -12,6 +12,18 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // React and its renderer in a chunk of their own. Since Rolldown 1.3, the modules the entry shares with the
+          // pages are folded into the entry instead of a common chunk beside it, which made the entry the one chunk
+          // that dwarfs the rest. This chunk changes only with a React upgrade, so it also stays cached across deploys.
+          groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
   server: {
     // Listens on every interface, not only 127.0.0.1: under WSL2 the Windows browser reaches the server through
     // localhost:5173 only this way.

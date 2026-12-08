@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
@@ -19,7 +21,7 @@ import com.novelrealm.PostgresContainerConfiguration;
 
 @DataJpaTest
 @RecordApplicationEvents
-@Import({PostgresContainerConfiguration.class, ChapterCatalogService.class})
+@Import({PostgresContainerConfiguration.class, ChapterCatalogService.class, ChapterIndexService.class})
 class ChapterCatalogServiceTest {
 
     @Autowired
@@ -34,7 +36,12 @@ class ChapterCatalogServiceTest {
     @Test
     void readsAChapterWithItsText() {
         long novelId = novel(entities, "saga");
-        ChapterEntity chapter = entities.persist(new ChapterEntity(novelId, 1, "Opening", "Once upon a time"));
+        // Read back as stored: the database keeps the creation time to the microsecond.
+        long chapterId = Objects.requireNonNull(
+                entities.persistAndGetId(new ChapterEntity(novelId, 1, "Opening", "Once upon a time"), Long.class));
+        entities.flush();
+        entities.clear();
+        ChapterEntity chapter = Objects.requireNonNull(entities.find(ChapterEntity.class, chapterId));
 
         ChapterDetailResponse detail = chapterCatalogService.requireDetail(chapter.getId());
 
@@ -43,7 +50,7 @@ class ChapterCatalogServiceTest {
         assertThat(detail.content()).isEqualTo("Once upon a time");
         assertThat(detail.createdAt()).isNotNull();
         assertThat(chapterCatalogService.requireChapter(chapter.getId()))
-                .isEqualTo(new ChapterResponse(chapter.getId(), novelId, 1, "Opening"));
+                .isEqualTo(new ChapterResponse(chapter.getId(), novelId, 1, "Opening", chapter.getCreatedAt()));
         assertThat(chapterCatalogService.requireContent(chapter.getId())).isEqualTo("Once upon a time");
     }
 
@@ -94,6 +101,40 @@ class ChapterCatalogServiceTest {
                 .isEqualByComparingTo("1");
 
         assertThat(chapterCatalogService.addChapter(first)).isFalse();
+    }
+
+    @Test
+    void storesATitleLongerThanItsColumnCut() {
+        long novelId = novel(entities, "saga");
+        String title = "t".repeat(ChapterCatalogService.TITLE_MAX_LENGTH + 40);
+
+        assertThat(chapterCatalogService.addChapter(new ChapterImportRequest(novelId, 1, BigDecimal.ONE, title, "Text")))
+                .isTrue();
+        assertThat(chapterCatalogService.chaptersOfNovel(novelId)).singleElement()
+                .extracting(ChapterResponse::title)
+                .isEqualTo("t".repeat(ChapterCatalogService.TITLE_MAX_LENGTH));
+    }
+
+    @Test
+    void reportsAnIntegrityErrorOtherThanAChapterStoredMeanwhile() {
+        long novelId = novel(entities, "saga");
+        ChapterImportRequest outOfRange =
+                new ChapterImportRequest(novelId, 1, new BigDecimal("1000000000"), "Opening", "Text");
+
+        assertThatThrownBy(() -> chapterCatalogService.addChapter(outOfRange))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aChapterTheIngestionStoresShowsInTheListOfItsNovelAtOnce() {
+        long novelId = novel(entities, "saga");
+        chapterCatalogService.addChapter(new ChapterImportRequest(novelId, 1, BigDecimal.ONE, "Opening", "Text"));
+        assertThat(chapterCatalogService.chaptersOfNovel(novelId)).hasSize(1);
+
+        chapterCatalogService.addChapter(new ChapterImportRequest(novelId, 2, BigDecimal.TWO, "Bridge", "Text"));
+
+        assertThat(chapterCatalogService.chaptersOfNovel(novelId)).extracting(ChapterResponse::title)
+                .containsExactly("Opening", "Bridge");
     }
 
     /** A novel row for the chapters to belong to: its entity is the novel sub-feature's own. */

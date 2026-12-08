@@ -30,13 +30,13 @@
     {
       "name": "app.jwt.cookie-secure",
       "type": "java.lang.Boolean",
-      "description": "Whether the token cookie is Secure, sent over HTTPS only: true in production.",
+      "description": "Whether the token cookie is Secure, sent over HTTPS only: docker-compose.yml passes true, its development override false.",
       "defaultValue": false
     },
     {
       "name": "app.jwt.cookie-same-site",
       "type": "java.lang.String",
-      "description": "The SameSite attribute of the token cookie: Lax in development, None in production across sites.",
+      "description": "The SameSite attribute of the token cookie: Lax, since nginx serves the web client and relays its /api/ on one origin.",
       "defaultValue": "Lax"
     },
     {

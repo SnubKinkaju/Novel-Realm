@@ -1,92 +1,102 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-import type { LibraryEntryResponse, NovelResponse } from '@/lib/api/schema'
-import { useShelfBoard, type ShelfBoardState } from '../hooks/use-shelf-board'
+import type { ShelfRowResponse } from '@/lib/api/schema'
+import { remainingByNovel, statusCounts } from '../lib/shelf-board.helpers'
+import { useShelfBoard } from '../hooks/use-shelf-board'
 import { BoardItems } from './board-items'
 import { BoardEmptyState, BoardSkeleton, LoadError } from './board-states'
 import { BoardToolbar } from './board-toolbar'
+import { LibrarySelection } from '@/features/library/selection'
 import { StatusFilter } from './status-filter'
 
-const NO_ENTRIES: LibraryEntryResponse[] = []
-
 interface ShelfBoardProps {
-  /** The name of the shelf on display, or of the whole library. */
+  active: 'all' | 'uncategorized' | number
   title: string
-  /** The board shows the whole library rather than one shelf. */
-  isAll: boolean
-  novels: readonly NovelResponse[]
-  /** The library, undefined while it loads. */
-  entries: readonly LibraryEntryResponse[] | undefined
-  remainingByNovel: ReadonlyMap<number, number>
-  libraryError: Error | null
-  categoriesError: Error | null
-  /** The actions on the shelf on display. */
+  shelves: readonly ShelfRowResponse[]
   actions?: ReactNode
 }
 
-interface BoardContentProps {
-  board: ShelfBoardState
-  isAll: boolean
-  loading: boolean
-  libraryError: Error | null
-  remainingByNovel: ReadonlyMap<number, number>
-}
+export function ShelfBoard({ active, title, shelves, actions }: Readonly<ShelfBoardProps>) {
+  const board = useShelfBoard(active)
+  const [selection, setSelection] = useState(false)
+  const { data, error } = board.result
 
-function BoardContent({ board, isAll, loading, libraryError, remainingByNovel }: Readonly<BoardContentProps>) {
-  if (isAll && libraryError !== null) return <LoadError message={`Impossible de charger votre bibliothèque : ${libraryError.message}`} />
-
-  if (loading) return <BoardSkeleton />
-
-  if (board.items.length === 0) return <BoardEmptyState isAll={isAll} filtered={board.filtered} onReset={board.resetFilters} />
-
-  return <BoardItems items={board.items} view={board.view} remainingByNovel={remainingByNovel} />
-}
-
-/** The novels of the library or of one shelf, with their search, status filter, sort and view. */
-export function ShelfBoard({
-  title,
-  isAll,
-  novels,
-  entries,
-  remainingByNovel,
-  libraryError,
-  categoriesError,
-  actions,
-}: Readonly<ShelfBoardProps>) {
-  const board = useShelfBoard({ novels, entries: entries ?? NO_ENTRIES, remainingByNovel })
-  const loading = entries === undefined
-  const count = board.items.length
+  const rows = data?.items.content ?? []
+  const counts = statusCounts(data)
+  const remaining = remainingByNovel(rows)
 
   return (
     <>
-      {categoriesError !== null && (
-        <LoadError message={`Impossible de charger vos étagères : ${categoriesError.message}`} className='mb-4' />
-      )}
-
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex items-baseline gap-2.5'>
-          <h2 className='font-heading text-xl font-bold tracking-tight'>{title}</h2>
-          {!loading && (
-            <span className='text-sm tabular-nums text-muted-foreground'>
-              {count} roman{count > 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
+      <div className='flex flex-wrap items-baseline gap-3'>
+        <h2 className='font-heading text-2xl font-bold'>{title}</h2>
+        {data && (
+          <p className='text-muted-foreground'>
+            {data.items.totalElements} résultat{data.items.totalElements > 1 ? 's' : ''} sur {data.scopeTotal}
+          </p>
+        )}
         {actions}
       </div>
-
       <BoardToolbar
-        search={board.search}
-        onSearch={board.setSearch}
+        search={board.q}
+        onSearch={(value) => void board.update({ q: value, page: 0 })}
         sort={board.sort}
-        onSort={board.setSort}
+        onSort={(value) => void board.update({ sort: value, page: 0 })}
         view={board.view}
         onView={board.setView}
       />
-      <StatusFilter value={board.statusFilter} counts={board.statusCounts} onChange={board.setStatusFilter} />
-
-      <div className='mt-6'>
-        <BoardContent board={board} isAll={isAll} loading={loading} libraryError={libraryError} remainingByNovel={remainingByNovel} />
+      <StatusFilter value={board.status} counts={counts} onChange={(value) => void board.update({ status: value, page: 0 })} />
+      <div className='flex gap-4 py-3'>
+        <label>
+          <input
+            type='checkbox'
+            checked={board.unread}
+            onChange={(event) => void board.update({ unread: event.target.checked, page: 0 })}
+          />{' '}
+          Chapitres non lus
+        </label>
+        {rows.length > 0 && (
+          <button
+            onClick={() => {
+              setSelection(true)
+            }}
+          >
+            Sélectionner
+          </button>
+        )}
       </div>
+      {error && <LoadError message={error.message} />}
+      {board.result.isLoading && <BoardSkeleton />}
+      {data &&
+        (rows.length === 0 ? (
+          <BoardEmptyState
+            isAll={active === 'all'}
+            filtered={board.unread || board.q !== '' || board.status !== null}
+            onReset={board.reset}
+          />
+        ) : (
+          <BoardItems items={rows} view={board.view} remainingByNovel={remaining} />
+        ))}
+      {data && data.items.totalPages > 1 && (
+        <div className='flex items-center justify-center gap-4 py-4'>
+          <button disabled={board.page === 0} onClick={() => void board.update({ page: board.page - 1 })}>
+            Précédent
+          </button>
+          {board.page + 1} / {data.items.totalPages}
+          <button disabled={board.page + 1 >= data.items.totalPages} onClick={() => void board.update({ page: board.page + 1 })}>
+            Suivant
+          </button>
+        </div>
+      )}
+      {selection && (
+        <LibrarySelection
+          key={board.page}
+          items={rows}
+          shelves={shelves}
+          onClose={() => {
+            setSelection(false)
+          }}
+        />
+      )}
     </>
   )
 }

@@ -5,6 +5,8 @@ import com.novelrealm.client.model.LibraryEntryResponse
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.ReadingStatus
+import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 const val FIXTURE_INSTANT = "2026-01-01T00:00:00Z"
 
@@ -24,3 +26,6 @@ fun libraryEntry(novel: NovelResponse, status: ReadingStatus = ReadingStatus.PLA
 
 fun shelf(id: Long, name: String, novels: List<NovelResponse> = emptyList()): CategoryDetailResponse =
     CategoryDetailResponse(id = id, name = name, novels = novels)
+
+/** A store of the library that keeps nothing, for a library whose snapshots the test leaves out. */
+val NoLibrarySnapshots = LibrarySnapshotStore({ null }, { null }, UnconfinedTestDispatcher())

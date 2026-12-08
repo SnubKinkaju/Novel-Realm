@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -33,12 +34,16 @@ class ChapterControllerTest {
     @Test
     @WithMockUser
     void listsTheChaptersOfANovelWithoutTheirText() {
-        when(chapterCatalogService.chaptersOfNovel(3L)).thenReturn(List.of(new ChapterResponse(10L, 3L, 1, "Opening")));
+        when(chapterCatalogService.indexOf(3L)).thenReturn(new ChapterIndexService.ChapterIndex(
+                List.of(new ChapterResponse(10L, 3L, 1, "Opening", Instant.EPOCH)), "W/\"abc\""));
 
         assertThat(mvc.get().uri("/api/chapters/novel/3"))
                 .hasStatusOk()
                 .bodyJson().isStrictlyEqualTo("""
-                        [{"id": 10, "novelId": 3, "chapterNumber": 1, "title": "Opening"}]""");
+                        [{"id": 10, "novelId": 3, "chapterNumber": 1, "title": "Opening",
+                          "createdAt": "1970-01-01T00:00:00Z"}]""");
+        assertThat(mvc.get().uri("/api/chapters/novel/3").header(HttpHeaders.IF_NONE_MATCH, "W/\"abc\""))
+                .hasStatus(HttpStatus.NOT_MODIFIED);
     }
 
     @Test

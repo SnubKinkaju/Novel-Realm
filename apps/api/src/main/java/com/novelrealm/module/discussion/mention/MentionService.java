@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,14 +41,14 @@ public class MentionService {
      * @throws InvalidMentionException when the message mentions more people than allowed
      */
     @Transactional
-    public List<MentionResponse> attach(MessagePostedEvent message, List<Long> mentionedUserIds) {
+    public List<MentionResponse> attach(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
         List<Long> candidates = candidatesOf(mentionedUserIds, message.authorId());
 
         if (candidates.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, UserCardProjection> cards = userDirectory.cardsByIds(candidates);
+        Map<Long, UserCardProjection> cards = userDirectory.mentionCards(candidates, message.authorId(), true);
         List<UserCardProjection> written = candidates.stream()
                 .map(cards::get)
                 .filter(Objects::nonNull)
@@ -64,7 +65,8 @@ public class MentionService {
 
     /** The mentions of these messages, by message id: a message without mention has no entry. */
     @Transactional(readOnly = true)
-    public Map<Long, List<MentionResponse>> mentionsOf(SourceKind kind, Collection<Long> messageIds) {
+    public Map<Long, List<MentionResponse>> mentionsOf(
+            SourceKind kind, Collection<Long> messageIds, @Nullable Long viewer) {
         if (messageIds.isEmpty()) {
             return Map.of();
         }
@@ -73,7 +75,7 @@ public class MentionService {
         Set<Long> userIds = mentions.stream()
                 .map(CommentMentionEntity::getMentionedUserId)
                 .collect(Collectors.toSet());
-        Map<Long, UserCardProjection> cards = userIds.isEmpty() ? Map.of() : userDirectory.cardsByIds(userIds);
+        Map<Long, UserCardProjection> cards = userDirectory.mentionCards(userIds, viewer, false);
 
         return mentions.stream()
                 .filter(mention -> cards.containsKey(mention.getMentionedUserId()))
@@ -83,7 +85,7 @@ public class MentionService {
                                 mention -> new MentionResponse(
                                         mention.getMentionedUserId(),
                                         mention.getHandle(),
-                                        cards.get(mention.getMentionedUserId()).pseudo()),
+                                        Objects.requireNonNull(cards.get(mention.getMentionedUserId())).pseudo()),
                                 Collectors.toList())));
     }
 
@@ -95,7 +97,7 @@ public class MentionService {
         }
     }
 
-    private static List<Long> candidatesOf(List<Long> mentionedUserIds, Long authorId) {
+    private static List<Long> candidatesOf(@Nullable List<Long> mentionedUserIds, Long authorId) {
         if (mentionedUserIds == null) {
             return List.of();
         }

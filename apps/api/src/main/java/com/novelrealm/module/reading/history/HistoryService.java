@@ -1,6 +1,7 @@
 package com.novelrealm.module.reading.history;
 
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,8 +17,8 @@ import com.novelrealm.module.reading.progress.ChapterProgressResponse;
 import com.novelrealm.module.reading.progress.ChapterProgressService;
 
 /**
- * The reading history: every chapter the reader opened, read or only started, which is every row of their progress.
- * The history has no table of its own; clearing it clears that progress.
+ * The reading history: every chapter the reader opened, read or only started, which is every row of their progress, or
+ * only the latest of each novel. The history has no table of its own; clearing it clears that progress.
  */
 @Service
 class HistoryService {
@@ -44,9 +45,14 @@ class HistoryService {
     Page<HistoryEntryResponse> getHistory(String email, HistoryPageRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
         PageRequest page = PageRequest.of(Math.max(0, request.page()), Math.clamp(request.size(), 1, MAX_PAGE_SIZE));
+        Long novelId = request.novelId();
         Page<ChapterProgressResponse> progress = switch (request.order()) {
-            case DATE -> progressService.historyByDate(userId, request.novelId(), page);
-            case NOVEL -> progressService.historyByNovel(userId, request.novelId(), page);
+            case DATE -> request.latestOnly()
+                    ? progressService.latestHistoryByDate(userId, novelId, page)
+                    : progressService.historyByDate(userId, novelId, page);
+            case NOVEL -> request.latestOnly()
+                    ? progressService.latestHistoryByNovel(userId, novelId, page)
+                    : progressService.historyByNovel(userId, novelId, page);
         };
 
         return toResponses(progress);
@@ -70,9 +76,9 @@ class HistoryService {
                 chapters.values().stream().map(ChapterResponse::novelId).distinct().toList());
 
         return progress.map(entry -> {
-            ChapterResponse chapter = chapters.get(entry.chapterId());
+            ChapterResponse chapter = Objects.requireNonNull(chapters.get(entry.chapterId()));
 
-            return HistoryEntryResponse.from(entry, chapter, novels.get(chapter.novelId()));
+            return HistoryEntryResponse.from(entry, chapter, Objects.requireNonNull(novels.get(chapter.novelId())));
         });
     }
 }

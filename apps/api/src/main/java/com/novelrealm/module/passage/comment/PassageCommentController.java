@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 
@@ -65,6 +66,13 @@ class PassageCommentController {
             @Valid @RequestBody ReactToCommentRequest request,
             Authentication authentication) {
         return ResponseEntity.ok(feedbackService.react(authentication.getName(), annotationId, request.emoji()));
+    }
+
+    /** Who put which emoji on a comment of a passage, newest first. */
+    @GetMapping("/passages/comments/{annotationId}/reactions")
+    ResponseEntity<List<ReactorResponse>> commentReactors(
+            @PathVariable Long annotationId, Authentication authentication) {
+        return ResponseEntity.ok(feedbackService.reactors(authentication.getName(), annotationId));
     }
 
     @PutMapping("/passages/comments/{annotationId}/vote")

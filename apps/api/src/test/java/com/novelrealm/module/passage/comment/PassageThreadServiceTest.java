@@ -7,11 +7,13 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.passage.annotation.InvalidPassageException;
@@ -26,6 +28,8 @@ class PassageThreadServiceTest {
     private static final long READER_ID = 3L;
     private static final long CHAPTER_ID = 4L;
     private static final String SEPARATOR = ChapterCatalogService.hashBlock("***");
+    /** A member the reader blocked: the query leaves their comments out, and the tallies their feedback. */
+    private static final HiddenMembersProjection HIDDEN = new HiddenMembersProjection(Set.of(77L));
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
@@ -37,6 +41,7 @@ class PassageThreadServiceTest {
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        when(userDirectory.hiddenFrom(READER_ID)).thenReturn(HIDDEN);
         when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn("***\nText\n***");
     }
 
@@ -44,11 +49,12 @@ class PassageThreadServiceTest {
     void leavesOutTheThreadOfAnIdenticalBlockElsewhereInTheChapter() {
         PassageAnnotationEntity root = comment(10L, 0);
         PassageAnnotationEntity otherSeparator = comment(12L, 2);
-        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR)).thenReturn(List.of(root, otherSeparator));
+        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR, HIDDEN.asParameter()))
+                .thenReturn(List.of(root, otherSeparator));
         List<PassageCommentResponse> thread = List.of(new PassageCommentResponse(
                 10L, 8L, "writer", null, "Text", false, false, Instant.EPOCH, List.of(), null, null,
-                List.of(), List.of(), 0L, 0L, 0, List.of()));
-        when(responses.threads(List.of(root), READER_ID)).thenReturn(thread);
+                null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of()));
+        when(responses.threads(List.of(root), READER_ID, HIDDEN)).thenReturn(thread);
 
         assertThat(service.thread(EMAIL, CHAPTER_ID, 0)).isSameAs(thread);
     }

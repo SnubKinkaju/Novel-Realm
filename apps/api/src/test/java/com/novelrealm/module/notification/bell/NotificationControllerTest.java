@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.notification.read.NotificationReadResponse;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
@@ -123,6 +125,37 @@ class NotificationControllerTest {
         assertThat(mvc.get().uri("/api/notifications/unread-count").with(user(EMAIL)))
                 .hasStatusOk()
                 .bodyJson().isStrictlyEqualTo("{\"count\": 3}");
+    }
+
+    @Test
+    void onlyThePrincipalCanAcknowledgeTheirDisplayedTargets() {
+        String path = "/api/notifications/comments/PASSAGE_COMMENT/9/read";
+        assertThat(mvc.post().uri(path)).hasStatus(HttpStatus.UNAUTHORIZED);
+        when(notificationService.markCommentRead(EMAIL, SourceKind.PASSAGE_COMMENT, 9L))
+                .thenReturn(new NotificationReadResponse(2, 3));
+        when(notificationService.markChapterRead(EMAIL, 4L)).thenReturn(new NotificationReadResponse(0, 3));
+
+        assertThat(mvc.post().uri(path).with(user(EMAIL))).hasStatusOk()
+                .bodyJson().isStrictlyEqualTo("{\"marked\":2,\"unreadCount\":3}");
+        assertThat(mvc.post().uri("/api/notifications/chapters/4/read").with(user(EMAIL))).hasStatusOk()
+                .bodyJson().isStrictlyEqualTo("{\"marked\":0,\"unreadCount\":3}");
+    }
+
+    @Test
+    void checksThePostedIdsForTheSignedInAccount() {
+        when(notificationService.unreadIds(EMAIL, List.of(3L, 4L))).thenReturn(List.of(4L));
+
+        assertThat(mvc.get().uri("/api/notifications/unread-ids").param("ids", "3", "4").with(user(EMAIL)))
+                .hasStatusOk().bodyJson().isStrictlyEqualTo("[4]");
+    }
+
+    @Test
+    void aShadeCheckRejectsAnOversizedBatch() {
+        String ids = String.join(",", Collections.nCopies(101, "1"));
+
+        assertThat(mvc.get().uri("/api/notifications/unread-ids").param("ids", ids).with(user(EMAIL)))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(notificationService);
     }
 
     @Test

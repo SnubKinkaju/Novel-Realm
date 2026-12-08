@@ -1,17 +1,22 @@
 package com.novelrealm.module.account.profile;
 
-import java.util.Objects;
-import java.util.stream.Stream;
+import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
@@ -36,18 +41,21 @@ class ProfileService {
     private final FileStorageService fileStorageService;
     private final AdminAccessService adminAccessService;
     private final ApplicationEventPublisher events;
+    private final AttemptThrottleService throttle;
 
     ProfileService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             FileStorageService fileStorageService,
             AdminAccessService adminAccessService,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AttemptThrottleService throttle) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.adminAccessService = adminAccessService;
         this.events = events;
+        this.throttle = throttle;
     }
 
     @Transactional(readOnly = true)
@@ -55,11 +63,14 @@ class ProfileService {
         return ownResponse(ownUser(email));
     }
 
-    /** Applies the fields the request carries and leaves the others; an empty bio clears the bio. */
+    /**
+     * Applies the fields the request carries and leaves the others; an empty bio clears the bio. The row is locked when
+     * the preferences change, so that two devices saving at once both see their keys merged.
+     */
     @Transactional
     UserResponse updateProfile(String email, UpdateProfileRequest request) {
         requireObjectOrNull(request.preferences());
-        UserEntity user = ownUser(email);
+        UserEntity user = request.preferences() == null ? ownUser(email) : lockedOwnUser(email);
 
         if (request.pseudo() != null) {
             user.setPseudo(validPseudo(request.pseudo()));
@@ -71,15 +82,20 @@ class ProfileService {
         }
 
         if (request.preferences() != null) {
-            user.setPreferences(storedPreferences(request.preferences()));
+            user.setPreferences(storedPreferences(user.getPreferences(), request.preferences()));
         }
 
         return ownResponse(user);
     }
 
     /**
+     * Replaces the password and signs every device out, the caller's included: {@link ProfileController} hands the
+     * caller a new token.
+     *
      * @throws PasswordChangeNotAllowedException when the account is a Google one, without a local password
      * @throws WrongCurrentPasswordException when the current password is wrong
+     * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when the current password was mistyped
+     *     too often
      */
     @Transactional
     void changePassword(String email, ChangePasswordRequest request) {
@@ -89,45 +105,65 @@ class ProfileService {
             throw new PasswordChangeNotAllowedException();
         }
 
+        throttle.requirePasswordCheckAllowed(user.getId());
+
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new WrongCurrentPasswordException();
         }
 
-        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        throttle.passwordCheckSucceeded(user.getId());
+        user.replacePassword(passwordEncoder.encode(request.newPassword()));
     }
 
     @Transactional
     UserResponse replaceImage(String email, ProfileImageKind kind, MultipartFile file) {
-        UserEntity user = ownUser(email);
+        UserEntity user = lockedOwnUser(email);
         String previous = kind.urlOf(user);
         kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
-        fileStorageService.deleteIfLocal(previous);
+
+        if (previous != null) {
+            fileStorageService.deleteAfterCommit(previous);
+        }
 
         return ownResponse(user);
     }
 
     @Transactional
     UserResponse removeImage(String email, ProfileImageKind kind) {
-        UserEntity user = ownUser(email);
-        fileStorageService.deleteIfLocal(kind.urlOf(user));
+        UserEntity user = lockedOwnUser(email);
+        String previous = kind.urlOf(user);
+
+        if (previous != null) {
+            fileStorageService.deleteAfterCommit(previous);
+        }
+
         kind.setUrl(user, null);
 
         return ownResponse(user);
     }
 
     /**
-     * Deletes the account for good, with its uploaded pictures. Everything else that belongs to the user (library,
-     * shelves, progress, favorites, reviews) goes with it through the {@code ON DELETE CASCADE} foreign keys.
+     * Deletes the account for good, with every file it uploaded: pictures, post images, quote-card photos. Everything
+     * else that belongs to the user (library, shelves, progress, favorites, reviews, posts, quotes) goes with it through
+     * the {@code ON DELETE CASCADE} foreign keys, which leave no row to find the files by: they go by their owner.
      */
     @Transactional
     void deleteAccount(String email) {
         UserEntity user = ownUser(email);
         userRepository.delete(user);
-        Stream.of(user.getAvatarUrl(), user.getBannerUrl())
-                .filter(Objects::nonNull)
-                .forEach(fileStorageService::deleteIfLocal);
+        fileStorageService.deleteAllOfOwnerAfterCommit(user.getId());
 
         events.publishEvent(new AccountDeletedEvent(user.getId()));
+    }
+
+    /**
+     * Locks the row before loading it, so that a concurrent change of the same picture waits and then reads the path
+     * the other committed, whose file it deletes in turn.
+     */
+    private UserEntity lockedOwnUser(String email) {
+        userRepository.lockWriterByEmail(email);
+
+        return ownUser(email);
     }
 
     private UserEntity ownUser(String email) {
@@ -138,7 +174,7 @@ class ProfileService {
         return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
     }
 
-    private static void requireObjectOrNull(JsonNode preferences) {
+    private static void requireObjectOrNull(@Nullable JsonNode preferences) {
         if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
             throw new InvalidProfileFieldException(PREFERENCES_NOT_AN_OBJECT);
         }
@@ -154,18 +190,53 @@ class ProfileService {
         return cleaned;
     }
 
-    /** An explicit JSON {@code null} clears the preferences. */
-    private static String storedPreferences(JsonNode preferences) {
+    /**
+     * The stored preferences with the request merged in, as a JSON merge patch (RFC 7396) does: each client sends the
+     * keys it knows, and the keys another client wrote stay. An explicit JSON {@code null} clears the preferences.
+     */
+    private static @Nullable String storedPreferences(@Nullable String stored, JsonNode preferences) {
         if (preferences.isNull()) {
             return null;
         }
 
-        String serialized = preferences.toString();
+        String serialized = mergePatch(parsed(stored), preferences).toString();
 
         if (serialized.length() > PREFERENCES_MAX_LENGTH) {
             throw new InvalidProfileFieldException(PREFERENCES_TOO_LARGE);
         }
 
         return serialized;
+    }
+
+    /** An object merges key by key, recursively; a {@code null} removes its key; any other value replaces the target. */
+    private static JsonNode mergePatch(@Nullable JsonNode target, JsonNode patch) {
+        if (!patch.isObject()) {
+            return patch;
+        }
+
+        ObjectNode merged = target instanceof ObjectNode object ? object.deepCopy() : JsonNodeFactory.instance.objectNode();
+
+        for (Map.Entry<String, JsonNode> entry : patch.properties()) {
+            if (entry.getValue().isNull()) {
+                merged.remove(entry.getKey());
+            } else {
+                merged.set(entry.getKey(), mergePatch(merged.get(entry.getKey()), entry.getValue()));
+            }
+        }
+
+        return merged;
+    }
+
+    /** Stored preferences that are not readable are replaced, as if there were none. */
+    private static @Nullable JsonNode parsed(@Nullable String stored) {
+        if (stored == null || stored.isBlank()) {
+            return null;
+        }
+
+        try {
+            return JsonMapper.shared().readTree(stored);
+        } catch (JacksonException exception) {
+            return null;
+        }
     }
 }

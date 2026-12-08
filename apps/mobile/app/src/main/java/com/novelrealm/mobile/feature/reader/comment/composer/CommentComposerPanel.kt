@@ -1,43 +1,51 @@
 package com.novelrealm.mobile.feature.reader.comment.composer
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.composer.ConfirmSent
+import com.novelrealm.mobile.core.ui.discussion.CommentArrivals
+import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
-import com.novelrealm.mobile.feature.reader.overlay.ScrimmedSheet
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
+import com.novelrealm.mobile.feature.reader.page.discussionShown
 
-/**
- * The composer of the chapter discussion, laid over the page, and the GIF picker it opens above itself. It shares the
- * ViewModel of the discussion shown at the end of the chapter, whose buttons open it.
- */
 @Composable
-internal fun BoxScope.CommentComposerPanel(
-    screen: ReaderScreenState,
-    viewModel: ChapterCommentsViewModel = viewModel(
-        key = commentsKey(screen.chapterId),
-        factory = ChapterCommentsViewModel.factory(screen.chapterId),
-    ),
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel: ChapterCommentsViewModel = viewModel(
+    key = commentsKey(screen.chapterId),
+    factory = ChapterCommentsViewModel.factory(screen.chapterId),
+)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    ConfirmSent(state.isSending, state.highlightedCommentId)
+    CoverPageEffect(covering = state.composerOpen, chrome = screen.chrome)
 
-    CoverPageEffect(covering = uiState.composerOpen, chrome = screen.chrome)
-    ScrimmedSheet(
-        visible = uiState.composerOpen,
-        onDismiss = { viewModel.onAction(ChapterCommentsAction.CloseComposer) },
-    ) {
-        CommentComposerSheet(uiState = uiState, onAction = viewModel::onAction)
+    val inset = if (screen.chrome.barsVisible && !screen.chrome.pageCovered) NrSize.bar else NrSpace.sm
+    val notice = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = inset)
+
+    // Read in a derived state, the scroll recomposes this panel only when the discussion enters or leaves the screen.
+    val visible by remember(screen) { derivedStateOf { screen.page.discussionShown(screen.discussionTop) } }
+
+    if (state.removals.isNotEmpty()) {
+        NrSnackbarHost(removalNotices(state.removals, null, {}) { id, undo ->
+            viewModel.onAction(ChapterCommentsAction.FinishRemoval(id, undo))
+        }, notice)
+    } else if (state.arrivals.isNotEmpty() && !screen.chrome.pageCovered && visible) {
+        CommentArrivals(state.arrivals.size, { viewModel.onAction(ChapterCommentsAction.ShowArrivals) }, notice)
     }
 
-    GifPickerPanel(
-        visible = uiState.gifPickerOpen,
-        onPick = { gif -> viewModel.onAction(ChapterCommentsAction.AttachGif(gif)) },
-        onClose = { viewModel.onAction(ChapterCommentsAction.CloseGifPicker) },
-    )
+    if (state.composerOpen) ChapterComposerSheet(state, viewModel::onAction)
 }

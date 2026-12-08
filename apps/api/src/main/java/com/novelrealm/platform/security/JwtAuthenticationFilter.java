@@ -65,12 +65,15 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /** An invalid or expired token leaves the request anonymous, which the security chain answers with a 401. */
+    /**
+     * An invalid or expired token, or one whose session ended, leaves the request anonymous, which the security chain
+     * answers with a 401, and is not renewed.
+     */
     private void authenticate(String token, HttpServletRequest request, HttpServletResponse response) {
         try {
             Jwt jwt = jwtService.decode(token);
-            UsernamePasswordAuthenticationToken authentication =
-                    UsernamePasswordAuthenticationToken.authenticated(jwt.getSubject(), null, List.of());
+            UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken
+                    .authenticated(SessionJwtValidator.subjectOf(jwt), null, List.of());
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
@@ -93,7 +96,7 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
         Instant halfLife = issuedAt.plus(Duration.between(issuedAt, expiresAt).dividedBy(HALVES));
 
         if (Instant.now().isAfter(halfLife)) {
-            tokenService.refresh(jwt.getSubject(), response);
+            tokenService.renew(jwt, response);
         }
     }
 

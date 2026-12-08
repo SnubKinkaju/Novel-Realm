@@ -3,10 +3,17 @@ package com.novelrealm.mobile.feature.reader.chapter
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterProgressResponse
+import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
+import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
+import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
+import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
@@ -17,6 +24,8 @@ import com.novelrealm.mobile.core.data.reading.chapterProgress
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,14 +34,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val NOVEL_ID = 3L
 private const val UNKNOWN_CHAPTER_ID = 99L
 private const val SAVED_PERCENT = 40
-private const val END_PERCENT = 98
+private const val END_PERCENT = 100
 private const val LARGE_FONT_SIZE = 24
-private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val OFFLINE_MESSAGE = "Impossible de charger les données. Vérifiez votre connexion et réessayez."
 
 private val First = chapterResponse(id = 11L, novelId = NOVEL_ID, chapterNumber = 1)
 private val Second = chapterResponse(id = 12L, novelId = NOVEL_ID, chapterNumber = 2)
@@ -42,6 +50,26 @@ class ReaderViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val notificationApi = FakeNotificationApi()
+
+    @Test
+    fun displayingANewChapterAcknowledgesItsAnnouncementOnceIndependentlyOfProgress() = runTest {
+        val seen = mutableListOf<Long>()
+        notificationApi.onMarkChapterRead = { id ->
+            seen += id
+            NotificationReadResponse(1, 0)
+        }
+
+        val viewModel = readerViewModel(First.id)
+        assertEquals(0, seen.size)
+        viewModel.onAction(ReaderAction.ChapterShown(First.id))
+        viewModel.onAction(ReaderAction.ChapterShown(First.id))
+
+        assertEquals(listOf(First.id), seen)
+        assertEquals(listOf(First.id), openings)
+        assertTrue(markedRead.isEmpty())
+    }
 
     private val chapters = listOf(Third, First, Second)
     private var listFails = false
@@ -59,15 +87,14 @@ class ReaderViewModelTest {
     }
 
     private var progress = emptyList<ChapterProgressResponse>()
+    private val openings = mutableListOf<Long>()
     private val markedRead = mutableListOf<Long>()
     private val savedPositions = mutableListOf<Pair<Long, Int>>()
 
     private val progressApi = FakeChapterProgressApi().apply {
         onNovelProgress = { progress }
-        onSetRead = { chapterId, body ->
-            markedRead += chapterId
-            chapterProgress(chapterId = chapterId, read = body.read)
-        }
+        onFinish = { markedRead += it }
+        onOpen = { openings += it }
 
         onSavePosition = { chapterId, body ->
             savedPositions += chapterId to body.percent
@@ -147,20 +174,38 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun openNextLoadsTheFollowingChapterThroughALoadingState() = runTest {
+    fun openNextLoadsTheFollowingChapterBehindTheCurrentOne() = runTest {
         val viewModel = readerViewModel(First.id)
 
         viewModel.uiState.test {
             assertEquals(First.id, awaitItem().chapter?.id)
 
             viewModel.onAction(ReaderAction.OpenNext)
-            assertTrue(awaitItem().isLoading)
+
+            val loading = awaitItem()
+            assertTrue(loading.loadingAdjacent)
+            assertFalse(loading.isLoading)
+            assertEquals(First.id, loading.chapter?.id)
 
             val loaded = awaitItem()
             assertEquals(Second.id, loaded.chapter?.id)
             assertEquals(First, loaded.previousChapter)
             assertEquals(Third, loaded.nextChapter)
         }
+    }
+
+    @Test
+    fun retryLoadsTheFailedNeighbourAndKeepsTheOriginalChapterUnread() = runTest {
+        val viewModel = readerViewModel(First.id)
+        chapterApi.onFindById = { throw IOException() }
+        viewModel.onAction(ReaderAction.OpenNext)
+
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+        chapterApi.onFindById = { chapterDetailResponse(chapters.first { chapter -> chapter.id == it }) }
+        viewModel.onAction(ReaderAction.Retry)
+
+        assertEquals(Second.id, viewModel.uiState.value.chapter?.id)
+        assertTrue(markedRead.isEmpty())
     }
 
     @Test
@@ -184,7 +229,24 @@ class ReaderViewModelTest {
 
         assertTrue(viewModel.uiState.value.isRead)
         assertEquals(listOf(First.id), markedRead)
-        assertEquals(listOf(First.id to END_PERCENT), savedPositions)
+        assertTrue(savedPositions.isEmpty())
+    }
+
+    @Test
+    fun leavingARereadSavesItsPartialPositionUntilThisVisitFinishes() = runTest {
+        progress = listOf(chapterProgress(chapterId = First.id, read = false, scrollPosition = END_PERCENT))
+
+        val viewModel = readerViewModel(First.id)
+
+        viewModel.onAction(ReaderAction.ChapterShown(First.id))
+        viewModel.onAction(ReaderAction.ScrollPercent(SAVED_PERCENT, First.id, leaving = true))
+        viewModel.onAction(ReaderAction.Finish)
+        viewModel.onAction(ReaderAction.OpenNext)
+        viewModel.onAction(ReaderAction.ScrollPercent(SAVED_PERCENT, First.id, leaving = true))
+
+        assertEquals(listOf(First.id to SAVED_PERCENT), savedPositions)
+        assertEquals(listOf(First.id), markedRead)
+        assertEquals(listOf(First.id), openings)
     }
 
     @Test
@@ -211,6 +273,93 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun bookmarksRemainIndependentAndToggleSilentlyAfterChangingChapters() = runTest {
+        val reader = readerViewModel(First.id)
+        reader.onAction(ReaderAction.ToggleFavorite)
+        reader.onAction(ReaderAction.OpenNext)
+        reader.onAction(ReaderAction.ToggleFavorite)
+        assertTrue(reader.uiState.value.notices.isEmpty())
+        assertEquals(listOf(First.id, Second.id), added)
+
+        reader.onAction(ReaderAction.OpenPrevious)
+        assertTrue(reader.uiState.value.isFavorite)
+        reader.onAction(ReaderAction.ToggleFavorite)
+        assertEquals(listOf(First.id), removed)
+        reader.onAction(ReaderAction.OpenNext)
+        assertTrue(reader.uiState.value.isFavorite)
+    }
+
+    @Test
+    fun aFailedBookmarkRestoresItsIconAndExplainsTheFailure() = runTest {
+        favoriteApi.onAdd = { throw IOException() }
+
+        val reader = readerViewModel(First.id)
+        reader.onAction(ReaderAction.ToggleFavorite)
+
+        assertFalse(reader.uiState.value.isFavorite)
+        assertEquals(OFFLINE_MESSAGE, reader.uiState.value.notices.single().message)
+        reader.onAction(ReaderAction.DismissNotice(reader.uiState.value.notices.single().id))
+        assertTrue(reader.uiState.value.notices.isEmpty())
+    }
+
+    @Test
+    fun aSecondBookmarkTapTakesEffectWhileTheFirstWriteIsPending() = runTest {
+        val response = CompletableDeferred<Unit>()
+        favoriteApi.onAdd = { chapter ->
+            added += chapter
+            response.await()
+            chapterFavorite(chapterId = chapter, novelId = NOVEL_ID)
+        }
+
+        val reader = readerViewModel(First.id)
+        reader.onAction(ReaderAction.ToggleFavorite)
+        assertTrue(reader.uiState.value.isFavorite)
+        reader.onAction(ReaderAction.ToggleFavorite)
+
+        assertFalse(reader.uiState.value.isFavorite)
+        response.complete(Unit)
+        assertEquals(listOf(First.id), added)
+        assertEquals(listOf(First.id), removed)
+        assertTrue(reader.uiState.value.notices.isEmpty())
+    }
+
+    @Test
+    fun aFailedFinishRestoresThePositionAndCanBeRetried() = runTest {
+        progress = listOf(chapterProgress(chapterId = First.id, scrollPosition = SAVED_PERCENT))
+        progressApi.onFinish = { throw IOException() }
+
+        val reader = readerViewModel(First.id)
+        reader.onAction(ReaderAction.Finish)
+
+        assertFalse(reader.uiState.value.isRead)
+        assertEquals(OFFLINE_MESSAGE, reader.uiState.value.notices.single().message)
+        reader.onAction(ReaderAction.OpenNext)
+        reader.onAction(ReaderAction.OpenPrevious)
+        assertEquals(SAVED_PERCENT, reader.uiState.value.initialPercent)
+
+        progressApi.onFinish = { markedRead += it }
+        reader.onAction(ReaderAction.Finish)
+        assertTrue(reader.uiState.value.isRead)
+        assertEquals(listOf(First.id), markedRead)
+    }
+
+    @Test
+    fun finishingExplicitlyUpdatesTheChapterWithoutInterruptingReading() = runTest {
+        progress = listOf(chapterProgress(chapterId = First.id, scrollPosition = SAVED_PERCENT))
+
+        val reader = readerViewModel(First.id)
+        reader.onAction(ReaderAction.Finish)
+        assertTrue(reader.uiState.value.isRead)
+        assertTrue(reader.uiState.value.notices.isEmpty())
+
+        reader.onAction(ReaderAction.OpenNext)
+        assertFalse(reader.uiState.value.isRead)
+        reader.onAction(ReaderAction.OpenPrevious)
+        assertTrue(reader.uiState.value.isRead)
+        assertEquals(listOf(First.id), markedRead)
+    }
+
+    @Test
     fun aChangeOfTheReadingPreferencesReachesTheSharedStore() = runTest {
         val viewModel = readerViewModel(First.id)
 
@@ -226,5 +375,9 @@ class ReaderViewModelTest {
         progressRepository = ProgressRepository(progressApi),
         favoriteRepository = FavoriteRepository(favoriteApi),
         preferencesStore = preferencesStore,
+        chapterActivity = ChapterActivityRepository(
+            notificationRepository(notificationApi),
+            PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+        ),
     )
 }

@@ -1,0 +1,88 @@
+package com.novelrealm.mobile.feature.socialfeed.states
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.outbox.OutboxPhase
+import com.novelrealm.mobile.core.data.outbox.OutboxPost
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import java.io.File
+
+/**
+ * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
+ * while it waits for the posts before it; then « Réessayer » and « Abandonner » when it failed, and a tap that opens it
+ * again in the composer.
+ */
+@Composable
+fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
+    when (val phase = post.phase) {
+        OutboxPhase.Queued -> OutboxLine(post.draft, "Publication en attente…", modifier)
+        is OutboxPhase.Sending -> Column(modifier.fillMaxWidth()) {
+            val progress = phase.progress
+
+            if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+
+            val label = progress?.let { "Envoi de votre publication · ${(it * PERCENT).toInt()} %" }
+            OutboxLine(post.draft, label ?: "Envoi de votre publication…")
+        }
+        is OutboxPhase.Failed -> Row(modifier.clickable(onClickLabel = "Modifier la publication",
+            onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { OutboxLine(post.draft, "Échec de l’envoi · ${phase.message}") }
+            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh), { commands.retry(post.key) })
+            NrIconButton(NrIconButtonSpec("Abandonner la publication", Icons.Outlined.Close),
+                { commands.abandon(post.key) })
+        }
+    }
+}
+
+/**
+ * What the row of a post on its way leads to, each given the key of that post: sending it again, giving it up, or
+ * opening it in the composer.
+ */
+data class OutboxCommands(val retry: (String) -> Unit, val abandon: (String) -> Unit, val edit: (String) -> Unit)
+
+@Composable
+private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Modifier) {
+    val image = draft.images.firstOrNull()
+
+    Row(modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        if (image != null) {
+            AsyncImage(File(image.path), null, Modifier.size(NrSize.iconState).clip(NrShape.small),
+                contentScale = ContentScale.Crop)
+        } else {
+            Icon(Icons.AutoMirrored.Outlined.Send, null, Modifier.size(NrSize.iconMeta),
+                tint = materialAppearance().colors.inkMuted)
+        }
+
+        NrText(NrTextRole.Secondary, label)
+    }
+}
+
+private const val PERCENT = 100

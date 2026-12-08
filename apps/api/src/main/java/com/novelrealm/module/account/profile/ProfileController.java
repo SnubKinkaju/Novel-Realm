@@ -49,12 +49,15 @@ class ProfileController {
         return ResponseEntity.ok(profileService.updateProfile(authentication.getName(), request));
     }
 
+    /** The other devices are signed out; this one gets a new token, as a sliding renewal would give it. */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
-            Authentication authentication) {
+            Authentication authentication,
+            HttpServletResponse response) {
         profileService.changePassword(authentication.getName(), request);
+        tokenService.refresh(authentication.getName(), response);
     }
 
     /** Deletes the account, then signs the client out so that it needs no further call. */

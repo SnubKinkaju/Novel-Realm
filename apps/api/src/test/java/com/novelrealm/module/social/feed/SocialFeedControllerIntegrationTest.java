@@ -1,0 +1,582 @@
+package com.novelrealm.module.social.feed;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.novelrealm.PostgresContainerConfiguration;
+
+@SpringBootTest(properties = "app.admin-emails=safety@example.test")
+@AutoConfigureMockMvc
+@Import(PostgresContainerConfiguration.class)
+class SocialFeedControllerIntegrationTest {
+
+    private static final String PREFERENCES = "/api/me/social-preferences";
+    private static final String INBOX = "/api/social/notifications";
+    private static final String POSTS = "/api/social/posts";
+    private static final String COMMUNITY = "/api/social/feed?scope=community";
+    private static final JsonMapper JSON = JsonMapper.shared();
+
+    @Autowired private JdbcClient jdbc;
+    @Autowired private MockMvc mvc;
+
+    private final List<Long> users = new ArrayList<>();
+    private Member author;
+    private Member viewer;
+    private Member neighbor;
+    private long novel;
+    private long chapter;
+
+    @BeforeEach
+    void prepare() {
+        author = member("Author");
+        viewer = member("Viewer");
+        neighbor = member("Neighbor");
+        novel = jdbc.sql("""
+                INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
+                VALUES ('Book', 'Writer', '', 'ONGOING', '/cover-spoiler.jpg', now(), now()) RETURNING id
+                """).query(Long.class).single();
+        chapter = chapter(1);
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) SELECT unnest(?::bigint[]), now()")
+                .param(new Long[] {author.id(), viewer.id(), neighbor.id()}).update();
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
+    }
+
+    @Test
+    void privateProfilesAndSharedShelvesAreProjectedForTheActualVisitor() throws Exception {
+        long shared = shelf(author, "Shared");
+        long secret = shelf(author, "Secret");
+        long foreign = shelf(viewer, "Other");
+        jdbc.sql("INSERT INTO library_entry(user_id, novel_id, status, added_at) VALUES (?, ?, 'READING', now())")
+                .params(author.id(), novel).update();
+        jdbc.sql("INSERT INTO category_novel(user_id, category_id, novel_id) VALUES (?, ?, ?)").params(author.id(), shared, novel).update();
+
+        assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
+        assertThat(get(viewer, author.profile()).get("sharedShelves").size()).isZero();
+        call(author, "PATCH", PREFERENCES, Map.of("shareLibrary", true, "sharedShelfIds", List.of(shared)), 200);
+        assertThat(get(viewer, author.profile()).get("sharedShelves").toString()).contains("Shared").doesNotContain("Secret");
+        String shelves = "/api/members/" + author.id() + "/shelves/";
+        assertThat(get(viewer, shelves + shared + "/novels").at("/items/0/id").asLong()).isEqualTo(novel);
+        call(viewer, "GET", shelves + secret + "/novels", null, 404);
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true, "sharedShelfIds", List.of(foreign)), 400);
+        assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
+
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        JsonNode minimal = get(viewer, author.profile());
+        assertThat(minimal.get("followerCount").isNull()).isTrue();
+        assertThat(minimal.get("sections").size()).isZero();
+        assertThat(minimal.at("/member/bio").isNull()).isTrue();
+        assertThat(get(author, author.profile() + "?preview=true")).isEqualTo(minimal);
+        call(viewer, "GET", shelves + shared + "/novels", null, 404);
+        call(viewer, "GET", "/api/users/" + author.id(), null, 404);
+        assertThat(get(author, author.profile()).get("sections").toString()).contains("NOTEBOOK");
+
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(author, "PUT", viewer.accept(), null, 204);
+        assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("FOLLOWERS");
+        assertThat(get(viewer, author.profile()).get("sections").toString()).contains("LIBRARY").doesNotContain("NOTEBOOK");
+    }
+
+    @Test
+    void concurrentFollowRetriesCreateOneRelationshipAndOneNotice() throws Exception {
+        Callable<JsonNode> follow = () -> call(viewer, "PUT", author.follow(), null, 200);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var results = pool.invokeAll(List.of(follow, follow));
+            assertThat(results.getFirst().get()).isEqualTo(results.getLast().get());
+        }
+
+        assertThat(get(viewer, author.profile()).get("followerCount").asLong()).isEqualTo(1);
+        assertThat(get(viewer, viewer.profile()).get("followingCount").asLong()).isEqualTo(1);
+        JsonNode inbox = get(author, INBOX);
+        assertThat(inbox.get("unreadCount").asLong()).isEqualTo(1);
+        assertThat(inbox.at("/items/0/kind").asString()).isEqualTo("NEW_FOLLOWER");
+        assertThat(get(author, "/api/notifications").get("content").size()).isZero();
+        call(viewer, "DELETE", author.follow(), null, 204);
+        call(viewer, "DELETE", author.follow(), null, 204);
+
+        assertThat(get(author, author.profile()).get("followerCount").asLong()).isZero();
+        assertThat(get(author, INBOX).get("unreadCount").asLong()).isZero();
+    }
+
+    @Test
+    void aCanceledOrRefusedRequestCannotBeAcceptedAndAnAcceptedRequestCountsOnce() throws Exception {
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        call(viewer, "PUT", author.follow(), null, 200);
+        assertThat(get(author, INBOX).at("/items/0/kind").asString()).isEqualTo("FOLLOW_REQUEST");
+        assertThat(get(author, author.profile()).get("followerCount").asLong()).isZero();
+        call(viewer, "DELETE", author.follow(), null, 204);
+        call(author, "PUT", viewer.accept(), null, 404);
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(author, "DELETE", "/api/me/follow-requests/" + viewer.id(), null, 204);
+        call(author, "PUT", viewer.accept(), null, 404);
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(author, "PUT", viewer.accept(), null, 204);
+        call(author, "PUT", viewer.accept(), null, 204);
+
+        assertThat(get(author, author.profile()).get("followerCount").asLong()).isEqualTo(1);
+        assertThat(get(author, "/api/me/follow-requests").get("items").size()).isZero();
+        assertThat(get(viewer, INBOX).at("/items/0/kind").asString()).isEqualTo("FOLLOW_REQUEST_ACCEPTED");
+        assertThat(get(viewer, INBOX).get("unreadCount").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void inboxCombinesLegacyAndSocialEventsBeforeCountingFilteringAndPaging() throws Exception {
+        jdbc.sql("""
+                INSERT INTO notification(user_id, actor_id, type, novel_id, chapter_id, excerpt, created_at, updated_at)
+                VALUES (?, ?, 'MENTION', ?, ?, 'Hidden excerpt', now(), now())
+                """).params(author.id(), neighbor.id(), novel, chapter).update();
+        call(author, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
+        call(viewer, "PUT", author.follow(), null, 200);
+
+        JsonNode first = get(author, INBOX + "?limit=1");
+        assertThat(first.get("unreadCount").asLong()).isEqualTo(2);
+        assertThat(first.at("/items/0/kind").asString()).isEqualTo("NEW_FOLLOWER");
+        JsonNode second = get(author, INBOX + "?limit=1&cursor=" + first.get("nextCursor").asString());
+        assertThat(second.at("/items/0/kind").asString()).isEqualTo("MENTION");
+        assertThat(second.at("/items/0/excerpt").isNull()).isTrue();
+        assertThat(second.get("nextCursor").isNull()).isTrue();
+
+        String oldId = second.at("/items/0/id").asString();
+        call(author, "PUT", INBOX + "/" + oldId + "/read", null, 204);
+        assertThat(get(author, INBOX + "?unreadOnly=true").get("items").size()).isEqualTo(1);
+        assertThat(get(author, "/api/notifications").at("/content/0/read").asBoolean()).isTrue();
+        call(author, "PUT", "/api/me/blocks/" + neighbor.id(), null, 204);
+        assertThat(get(author, "/api/notifications").get("content").size()).isZero();
+        call(author, "PUT", INBOX + "/read-all", null, 204);
+        assertThat(get(author, INBOX).get("unreadCount").asLong()).isZero();
+    }
+
+    @Test
+    void restrictionsFilterBeforeListsCountersSearchAndMentionDelivery() throws Exception {
+        call(viewer, "PUT", author.follow(), null, 200);
+        call(neighbor, "PUT", author.follow(), null, 200);
+        call(viewer, "PUT", "/api/me/blocks/" + neighbor.id(), null, 204);
+        JsonNode page = get(viewer, "/api/members/" + author.id() + "/followers?limit=1");
+        assertThat(page.at("/items/0/id").asLong()).isEqualTo(viewer.id());
+        assertThat(page.get("nextCursor").isNull()).isTrue();
+        assertThat(get(viewer, author.profile()).get("followerCount").asLong()).isEqualTo(1);
+        assertThat(get(author, author.profile()).get("followerCount").asLong()).isEqualTo(2);
+
+        call(viewer, "PUT", neighbor.follow(), null, 404);
+        call(neighbor, "GET", viewer.profile(), null, 404);
+        call(neighbor, "GET", "/api/users/" + viewer.id(), null, 404);
+        assertThat(get(viewer, "/api/users/search?q=" + neighbor.pseudo()).size()).isZero();
+        assertThat(get(viewer, "/api/members/search?q=" + neighbor.pseudo()).get("items").size()).isZero();
+        call(author, "PUT", "/api/me/mutes/" + viewer.id(), null, 204);
+        JsonNode comment = call(viewer, "POST", "/api/chapters/" + chapter + "/comments",
+                Map.of("body", "@" + author.pseudo(), "mentionedUserIds", List.of(author.id())), 201);
+        assertThat(comment.get("mentions").size()).isZero();
+        assertThat(get(author, INBOX).get("items").toString()).doesNotContain(viewer.pseudo());
+
+        call(viewer, "POST", "/api/members/" + author.id() + "/reports", Map.of("reason", "Unwanted contact"), 204);
+        assertThat(get(viewer, author.profile()).get("sections").size()).isZero();
+        assertThat(get(viewer, "/api/users/search?q=" + author.pseudo()).size()).isZero();
+    }
+
+    @Test
+    void onlyModeratorsCanReadAndAcknowledgeAReport() throws Exception {
+        var moderator = new Member(0, "safety@example.test", "Moderator");
+        long post = publish(author, "reviewed", recap("Published text"), 201).get("id").asLong();
+        call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reason", "Unwanted contact"), 204);
+        call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reason", "Repeated submission"), 204);
+        call(viewer, "GET", "/api/admin/social/reports", null, 403);
+        JsonNode queue = get(moderator, "/api/admin/social/reports").get("items");
+        assertThat(queue.size()).isEqualTo(1);
+        assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
+        assertThat(queue.at("/0/reason").asString()).isEqualTo("Unwanted contact");
+        call(moderator, "PUT", "/api/admin/social/reports/" + queue.at("/0/id").asLong() + "/reviewed", null, 204);
+
+        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+        call(viewer, "GET", POSTS + "/" + post, null, 404);
+        assertThat(get(neighbor, POSTS + "/" + post).at("/content/text").asString()).isEqualTo("Published text");
+    }
+
+    @Test
+    void aReplyIsRemovedByItsAuthorThePostAuthorOrAModeratorAndReportedOnceByAReader() throws Exception {
+        Member moderator = member("Moderator" + UUID.randomUUID().toString().substring(0, 8), "safety@example.test");
+        long post = publish(author, "replied", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long own = call(viewer, "POST", replies, Map.of("body", "Mine"), 201).get("id").asLong();
+        long rude = call(neighbor, "POST", replies, Map.of("body", "Rude"), 201).get("id").asLong();
+        long spam = call(neighbor, "POST", replies, Map.of("body", "Spam"), 201).get("id").asLong();
+
+        assertThat(get(viewer, replies).findValues("removable").toString()).isEqualTo("[false, false, true]");
+        assertThat(get(author, replies).findValues("removable").toString()).isEqualTo("[true, true, true]");
+        call(neighbor, "DELETE", replies + "/" + own, null, 404);
+        call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
+        call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        call(viewer, "POST", replies + "/" + own + "/reports", Map.of("reasonCode", "SPAM"), 400);
+        JsonNode queue = get(moderator, "/api/admin/social/reports").get("items");
+        assertThat(queue.size()).isEqualTo(1);
+        assertThat(queue.at("/0/kind").asString()).isEqualTo("REPLY");
+        assertThat(queue.at("/0/replyId").asLong()).isEqualTo(rude);
+        assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
+
+        call(author, "DELETE", replies + "/" + rude, null, 204);
+        call(viewer, "DELETE", replies + "/" + own, null, 204);
+        call(moderator, "DELETE", replies + "/" + spam, null, 204);
+        call(viewer, "DELETE", replies + "/" + own, null, 404);
+        assertThat(get(author, replies).get("items").size()).isZero();
+        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+    }
+
+    @Test
+    void aReaderThePostAuthorBlockedCannotReportTheRepliesUnderThePost() throws Exception {
+        long post = publish(author, "shut", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long reply = call(neighbor, "POST", replies, Map.of("body", "Open reply"), 201).get("id").asLong();
+
+        call(author, "PUT", "/api/me/blocks/" + viewer.id(), null, 204);
+
+        call(viewer, "GET", replies, null, 404);
+        call(viewer, "POST", replies + "/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 404);
+        assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE reply_id = ?").param(reply)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void aReplyTheReaderReportedLeavesTheirRepliesAndTheirCountOnly() throws Exception {
+        long post = publish(author, "reported-reply", recap("Published text"), 201).get("id").asLong();
+        String replies = POSTS + "/" + post + "/replies";
+        long reply = call(neighbor, "POST", replies, Map.of("body", "Reported"), 201).get("id").asLong();
+
+        call(viewer, "POST", replies + "/" + reply + "/reports", Map.of("reasonCode", "SPAM"), 204);
+
+        assertThat(get(viewer, replies).get("items").size()).isZero();
+        assertThat(get(viewer, POSTS + "/" + post).get("replyCount").asLong()).isZero();
+        assertThat(get(author, replies).at("/items/0/id").asLong()).isEqualTo(reply);
+        assertThat(get(author, POSTS + "/" + post).get("replyCount").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void theBlockerListsTheMembersTheyBlockedSeesTheirIdentityAloneAndUnblocksThem() throws Exception {
+        call(viewer, "PUT", "/api/me/blocks/" + neighbor.id(), null, 204);
+        call(viewer, "PUT", "/api/me/blocks/" + author.id(), null, 204);
+
+        JsonNode blocked = get(viewer, "/api/me/blocks");
+        assertThat(blocked.findValues("id").toString()).isEqualTo("[%d, %d]".formatted(author.id(), neighbor.id()));
+        assertThat(get(viewer, "/api/me/blocks?limit=1").get("nextCursor").asString()).isEqualTo("1");
+        assertThat(get(neighbor, "/api/me/blocks").get("items").size()).isZero();
+        JsonNode profile = get(viewer, neighbor.profile());
+        assertThat(profile.get("blocked").asBoolean()).isTrue();
+        assertThat(profile.get("actions").size()).isZero();
+        assertThat(profile.at("/member/pseudo").asString()).isEqualTo(neighbor.pseudo());
+        assertThat(profile.at("/member/bio").isNull()).isTrue();
+        assertThat(profile.get("followerCount").isNull()).isTrue();
+        call(neighbor, "GET", viewer.profile(), null, 404);
+
+        call(viewer, "DELETE", "/api/me/blocks/" + neighbor.id(), null, 204);
+        assertThat(get(viewer, neighbor.profile()).get("blocked").asBoolean()).isFalse();
+        assertThat(get(neighbor, viewer.profile()).get("blocked").asBoolean()).isFalse();
+        assertThat(get(viewer, "/api/me/blocks").findValues("id").toString()).isEqualTo("[%d]".formatted(author.id()));
+    }
+
+    @Test
+    void feedUsesTheFullKeyAndFiltersAudienceBeforeTakingTheNextPage() throws Exception {
+        call(viewer, "PUT", author.follow(), null, 200);
+        long first = publish(author, "first", recap("first"), 201).get("id").asLong();
+        long second = publish(author, "second", recap("second"), 201).get("id").asLong();
+        long hidden = publish(neighbor, "private", recap("secret"), 201).get("id").asLong();
+        jdbc.sql("UPDATE social_post SET published_at = '2026-01-01T10:00:00Z' WHERE id IN (?, ?, ?)").params(first, second, hidden).update();
+        call(neighbor, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+
+        JsonNode page = get(viewer, COMMUNITY + "&limit=1");
+        assertThat(page.at("/items/0/id").asLong()).isEqualTo(second);
+        assertThat(get(viewer, "/api/social/feed?scope=COMMUNITY&limit=1")).isEqualTo(page);
+        publish(author, "newer", recap("newer"), 201);
+        call(author, "DELETE", POSTS + "/" + second, null, 204);
+        JsonNode next = get(viewer, COMMUNITY + "&limit=1&cursor=" + page.get("nextCursor").asString());
+        assertThat(next.at("/items/0/id").asLong()).isEqualTo(first);
+        assertThat(next.get("nextCursor").isNull()).isTrue();
+        call(viewer, "GET", COMMUNITY + "&cursor=broken", null, 400);
+        call(viewer, "DELETE", author.follow(), null, 204);
+        assertThat(get(viewer, "/api/social/feed?scope=following").get("items").size()).isZero();
+        call(viewer, "POST", POSTS + "/" + hidden + "/reveal", null, 404);
+        call(viewer, "POST", POSTS + "/" + first + "/reports", Map.of("reason", "Unwanted post"), 204);
+        call(viewer, "GET", POSTS + "/" + first, null, 404);
+        assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
+    }
+
+    @Test
+    void quotesHideTheirTextAnchorAndRepliesUntilTheChapterOrALaterOneIsReadOrRevealed() throws Exception {
+        long secret = chapter(12);
+        long quote = privateQuote(secret);
+        assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
+        var draft = Map.of("quoteId", quote, "text", "Caption");
+        publish(viewer, "stolen", draft, 404);
+        JsonNode post = publish(author, "quote", draft, 201);
+        assertThat(publish(author, "quote", draft, 201).get("id")).isEqualTo(post.get("id"));
+        publish(author, "quote", recap("changed"), 409);
+        String path = POSTS + "/" + post.get("id").asLong();
+        call(viewer, "DELETE", path, null, 204);
+        call(author, "POST", path + "/replies", Map.of("body", "Revealing reply"), 201);
+        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+
+        JsonNode masked = get(viewer, path);
+        assertThat(masked.get("content").isNull()).isTrue();
+        assertThat(masked.at("/book/chapterNumber").asInt()).isEqualTo(12);
+        assertThat(masked.at("/veil/shape").asString()).isEqualTo("QUOTE");
+        assertThat(masked.toString()).doesNotContain("Secret passage", "Caption", "Revealing reply");
+        call(viewer, "GET", path + "/anchor", null, 403);
+        call(viewer, "GET", path + "/replies", null, 403);
+        assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        call(viewer, "PUT", "/api/progress/chapters/" + chapter(20) + "/finish", null, 204);
+        assertThat(get(viewer, path).at("/content/text").asString()).isEqualTo("Caption");
+        assertThat(get(viewer, path + "/replies").at("/items/0/body").asString()).isEqualTo("Revealing reply");
+        call(viewer, "PUT", path + "/reaction", null, 200);
+        assertThat(call(viewer, "PUT", path + "/reaction", null, 200).get("reactionCount").asLong()).isEqualTo(1);
+        publish(author, "again", draft, 409);
+        call(author, "DELETE", path, null, 204);
+        publish(author, "quote", draft, 410);
+        assertThat(jdbc.sql("SELECT is_private FROM passage_annotation WHERE id = ?").param(quote).query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void aQuotePostCarriesTheCardOfItsAuthorOnlyOnceItIsOpen() throws Exception {
+        long quote = privateQuote(chapter(12));
+        var design = Map.of("schema", 2, "look", Map.of("template", "LUEUR", "tint", "NIGHT"), "ratio", "SQUARE",
+                "picture", Map.of("source", "COVER", "zoom", 1),
+                "signature", Map.of("chapterTitle", true, "author", true, "reader", false));
+        call(author, "PUT", "/api/quotes/" + quote + "/card", design, 200);
+        String path = POSTS + "/" + publish(author, "card", Map.of("quoteId", quote), 201).get("id").asLong();
+
+        JsonNode own = get(author, path);
+        assertThat(own.at("/content/card/design/look/template").asString()).isEqualTo("LUEUR");
+        assertThat(own.at("/book/author").asString()).isEqualTo("Writer");
+        assertThat(own.at("/book/chapterTitle").asString()).isEqualTo("Title");
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
+        JsonNode veiled = get(viewer, path);
+        assertThat(veiled.get("content").isNull()).isTrue();
+        assertThat(veiled.at("/book/chapterTitle").isNull()).isTrue();
+        assertThat(veiled.toString()).doesNotContain("LUEUR");
+        assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/card/design/ratio").asString())
+                .isEqualTo("SQUARE");
+    }
+
+    @Test
+    void aNovelNotStartedShowsItsQuotesExceptTheOnesTheirAuthorMarkedAsSpoilers() throws Exception {
+        long quote = privateQuote(chapter(12));
+        String path = POSTS + "/" + publish(author, "quote", Map.of("quoteId", quote), 201).get("id").asLong();
+        String mark = "/api/quotes/" + quote + "/spoiler";
+
+        assertThat(get(viewer, path).at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        assertThat(get(viewer, path).get("spoiler").asBoolean()).isFalse();
+        call(viewer, "PUT", mark, null, 404);
+        call(author, "PUT", mark, null, 204);
+
+        JsonNode marked = get(viewer, path);
+        assertThat(marked.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(marked.get("spoiler").asBoolean()).isTrue();
+        assertThat(marked.toString()).doesNotContain("Secret passage");
+        assertThat(get(author, path).get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(get(author, "/api/me/quotes").at("/content/0/spoiler").asBoolean()).isTrue();
+        assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        call(viewer, "PUT", "/api/progress/chapters/" + chapter(13) + "/finish", null, 204);
+        JsonNode read = get(viewer, path);
+        assertThat(read.get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(read.get("spoiler").asBoolean()).isTrue();
+        call(author, "DELETE", mark, null, 204);
+        assertThat(get(viewer, path).get("spoiler").asBoolean()).isFalse();
+    }
+
+    @Test
+    void theSettingOfTheViewerDecidesHowFarTheGateGoes() throws Exception {
+        long quote = privateQuote(chapter(12));
+        String path = POSTS + "/" + publish(author, "quote", Map.of("quoteId", quote), 201).get("id").asLong();
+        assertThat(get(viewer, PREFERENCES).get("spoilers").asString()).isEqualTo("READING");
+
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, PREFERENCES).get("spoilers").asString()).isEqualTo("ALWAYS");
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "NEVER"), 200);
+        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isFalse();
+        call(author, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        call(author, "DELETE", "/api/quotes/" + quote + "/spoiler", null, 204);
+        call(viewer, "PATCH", PREFERENCES, Map.of("showStats", true), 200);
+        assertThat(get(viewer, PREFERENCES).get("spoilers").asString()).isEqualTo("NEVER");
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "READING"), 200);
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "SOMETIMES"), 400);
+    }
+
+    @Test
+    void aProfileThatTurnsPublicAcceptsItsPendingFollowRequests() throws Exception {
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        assertThat(call(viewer, "PUT", author.follow(), null, 200).get("relation").asString()).isEqualTo("REQUESTED");
+        call(neighbor, "PUT", author.follow(), null, 200);
+        assertThat(get(author, "/api/me/follow-requests").get("items").size()).isEqualTo(2);
+
+        call(author, "PATCH", PREFERENCES, Map.of("privateProfile", false), 200);
+
+        assertThat(get(author, author.profile()).get("followerCount").asLong()).isEqualTo(2);
+        assertThat(get(author, "/api/me/follow-requests").get("items").size()).isZero();
+        assertThat(get(author, INBOX).get("unreadCount").asLong()).isZero();
+        assertThat(get(viewer, INBOX).at("/items/0/kind").asString()).isEqualTo("FOLLOW_REQUEST_ACCEPTED");
+        assertThat(get(neighbor, INBOX).at("/items/0/kind").asString()).isEqualTo("FOLLOW_REQUEST_ACCEPTED");
+        assertThat(get(viewer, author.profile()).at("/member/relation").asString()).isEqualTo("FOLLOWING");
+    }
+
+    @Test
+    void aDeclaredSpoilerIsHeldBackUntilItsChapterIsReadThenComesOpenButMarked() throws Exception {
+        String words = "The lighthouse was the key";
+        JsonNode own = publish(author, "declared", Map.of("novelId", novel, "chapterId", chapter, "text", words,
+                "spoiler", true), 201);
+        String path = POSTS + "/" + own.get("id").asLong();
+        String plain = POSTS + "/" + publish(author, "plain", Map.of("novelId", novel, "chapterId", chapter, "text",
+                "Fine"), 201).get("id").asLong();
+
+        JsonNode veiled = get(viewer, path);
+        assertThat(own.get("spoiler").asBoolean()).isTrue();
+        assertThat(get(author, path).at("/content/text").asString()).isEqualTo(words);
+        assertThat(veiled.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(veiled.toString()).doesNotContain("lighthouse");
+        assertThat(get(viewer, plain).get("spoiler").asBoolean()).isFalse();
+        assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/text").asString()).isEqualTo(words);
+        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+        JsonNode read = get(viewer, path);
+        assertThat(read.get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(read.get("spoiler").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aDeclaredSpoilerWithoutABookComesMarkedAndAQuotePostTakesTheMarkOfItsQuote() throws Exception {
+        long quote = privateQuote(chapter(12));
+        jdbc.sql("UPDATE passage_annotation SET is_spoiler = true WHERE id = ?").param(quote).update();
+        String bare = POSTS + "/" + publish(author, "bare", Map.of("text", "Nobody survives", "spoiler", true), 201)
+                .get("id").asLong();
+        String quoted = POSTS + "/" + publish(author, "quoted", Map.of("quoteId", quote), 201).get("id").asLong();
+
+        assertThat(get(viewer, bare).get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(get(viewer, bare).get("spoiler").asBoolean()).isTrue();
+        assertThat(get(viewer, quoted).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, quoted).get("spoiler").asBoolean()).isTrue();
+        assertThat(get(author, quoted).at("/content/quotedText").asString()).isEqualTo("Secret passage");
+    }
+
+    @Test
+    void theProfileListsTheMemberPublicationsOfTheKindsAsked() throws Exception {
+        long quote = privateQuote(chapter);
+        long recap = publish(author, "recap", recap("Finished it"), 201).get("id").asLong();
+        long published = publish(author, "quote", Map.of("quoteId", quote), 201).get("id").asLong();
+        String posts = "/api/members/" + author.id() + "/posts";
+
+        assertThat(get(viewer, posts + "?kind=QUOTE").at("/items/0/id").asLong()).isEqualTo(published);
+        assertThat(get(viewer, posts + "?kind=QUOTE").get("items").size()).isEqualTo(1);
+        assertThat(get(viewer, posts + "?kind=REVIEW&kind=NOTE").at("/items/0/id").asLong()).isEqualTo(recap);
+        assertThat(get(viewer, posts).get("items").size()).isEqualTo(2);
+        assertThat(get(author, "/api/me/quotes").at("/content/0/publishedPostId").asLong()).isEqualTo(published);
+        call(viewer, "GET", posts + "?kind=POEM", null, 400);
+    }
+
+    private Member member(String name) {
+        String pseudo = name + UUID.randomUUID().toString().substring(0, 8);
+
+        return member(pseudo, pseudo + "@example.test");
+    }
+
+    private Member member(String pseudo, String email) {
+        long id = jdbc.sql("INSERT INTO users(pseudo, email, bio, created_at, updated_at) VALUES (?, ?, 'Biography', now(), now()) RETURNING id")
+                .params(pseudo, email).query(Long.class).single();
+        users.add(id);
+
+        return new Member(id, email, pseudo);
+    }
+
+    private long chapter(int number) {
+        return jdbc.sql("INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at) VALUES (?, ?, 'Title', 'Secret passage', now(), now()) RETURNING id")
+                .params(novel, number).query(Long.class).single();
+    }
+
+    private long shelf(Member member, String name) {
+        return jdbc.sql("INSERT INTO categories(user_id, name) VALUES (?, ?) RETURNING id").params(member.id(), name).query(Long.class).single();
+    }
+
+    private long privateQuote(long place) {
+        return jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, quoted_text, created_at)
+                VALUES (?, ?, 0, 'hash', 0, 14, 'QUOTE', 'Secret passage', now()) RETURNING id
+                """).params(place, author.id()).query(Long.class).single();
+    }
+
+    private Map<String, Object> recap(String body) {
+        return Map.of("novelId", novel, "text", body);
+    }
+
+    private JsonNode get(Member member, String path) throws Exception {
+        return call(member, "GET", path, null, 200);
+    }
+
+    private JsonNode publish(Member member, String key, Object body, int expected) throws Exception {
+        return exchange(member, "POST", POSTS, body, expected, key);
+    }
+
+    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
+        return exchange(member, method, path, body, expected, null);
+    }
+
+    private JsonNode exchange(Member member, String method, String path, @Nullable Object body, int expected,
+            @Nullable String key) throws Exception {
+        var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
+
+        if (body != null) {
+            builder.contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(body));
+        }
+
+        if (key != null) {
+            builder.header("Idempotency-Key", key);
+        }
+
+        String response = mvc.perform(builder).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        return response.isEmpty() ? JSON.nullNode() : JSON.readTree(response);
+    }
+
+    private record Member(long id, String email, String pseudo) {
+
+        String profile() {
+            return "/api/members/" + id + "/profile";
+        }
+
+        String follow() {
+            return "/api/me/following/" + id;
+        }
+
+        String accept() {
+            return "/api/me/follow-requests/" + id + "/accept";
+        }
+    }
+}

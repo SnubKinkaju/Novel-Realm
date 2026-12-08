@@ -5,9 +5,12 @@ import com.novelrealm.client.model.ChangePasswordRequest
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import okhttp3.Protocol
@@ -30,6 +33,8 @@ private const val NEW_PASSWORD = "nouveau-secret"
 private val ACCOUNT = user(id = 1, pseudo = "Lia", email = "lia@example.org")
 private val FILLED_FORM = PasswordForm(CURRENT_PASSWORD, NEW_PASSWORD, NEW_PASSWORD)
 
+private const val HTTP_TOO_MANY_REQUESTS = 429
+
 class AccountViewModelTest {
 
     @get:Rule
@@ -38,6 +43,7 @@ class AccountViewModelTest {
     private var account = ACCOUNT
     private var passwordFailure: Exception? = null
     private var deletionFailure: Exception? = null
+    private var whileDeleting: () -> Unit = {}
     private var lastPasswordChange: ChangePasswordRequest? = null
 
     private val profileApi = FakeProfileApi().apply {
@@ -47,10 +53,13 @@ class AccountViewModelTest {
             passwordFailure?.let { throw it }
         }
 
-        onDeleteMe = { deletionFailure?.let { throw it } }
+        onDeleteMe = {
+            whileDeleting()
+            deletionFailure?.let { throw it }
+        }
     }
 
-    private val sessionStore = SessionStore(TokenStore { InMemorySharedPreferences() }).apply {
+    private val sessionStore = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }).apply {
         onAuthenticated(token = "jeton", pseudo = ACCOUNT.pseudo)
     }
 
@@ -64,6 +73,7 @@ class AccountViewModelTest {
 
         assertEquals("Lia", state.pseudo)
         assertTrue(state.isGoogleAccount)
+        assertEquals(ACCOUNT.email, state.email)
     }
 
     @Test
@@ -97,6 +107,19 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun tooManyWrongCurrentPasswordsAskToWait() = runTest {
+        passwordFailure = httpError(HTTP_TOO_MANY_REQUESTS)
+
+        val viewModel = createViewModel()
+        viewModel.onAction(AccountAction.EditPasswordForm(FILLED_FORM))
+
+        viewModel.onAction(AccountAction.ChangePassword)
+
+        assertEquals("Trop de tentatives. Réessayez dans quelques minutes.", viewModel.uiState.value.passwordError)
+        assertEquals(FILLED_FORM, viewModel.uiState.value.passwordForm)
+    }
+
+    @Test
     fun aConflictWithoutMessageExplainsThatGoogleHoldsThePassword() = runTest {
         passwordFailure = httpError(HTTP_CONFLICT)
 
@@ -122,6 +145,25 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun aCallAnswered401DuringTheDeletionStillLetsTheDeviceForgetTheAccount() = runTest {
+        val forgotten = mutableListOf<String>()
+
+        sessionStore.register(object : SessionScoped {
+            override fun onSessionEnded() = Unit
+
+            override fun onAccountDeleted(account: AccountKey) {
+                forgotten += account.name
+            }
+        })
+
+        whileDeleting = { sessionStore.onUnauthorized() }
+
+        createViewModel().onAction(AccountAction.DeleteAccount)
+
+        assertEquals(listOf("pseudo-Lia"), forgotten)
+    }
+
+    @Test
     fun aFailedDeletionSaysWhyAndKeepsTheSession() = runTest {
         deletionFailure = IOException("timeout")
 
@@ -129,7 +171,7 @@ class AccountViewModelTest {
 
         viewModel.onAction(AccountAction.DeleteAccount)
 
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.deleteError)
+        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.deleteError)
         assertFalse(viewModel.uiState.value.accountDeleted)
         assertTrue(sessionStore.isAuthenticated.value)
         assertNull(viewModel.uiState.value.passwordError)

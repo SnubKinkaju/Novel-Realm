@@ -1,18 +1,22 @@
 package com.novelrealm.mobile.feature.reader.page
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.mutableStateOf
+import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
+import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
+import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeoutOrNull
+import com.novelrealm.mobile.testing.unusedApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val BLOCK = 4
 private const val CHAPTER_ID = 7L
-private const val WAIT_MILLIS = 1_000L
 
 class ReaderScreenStateTest {
 
@@ -50,52 +54,69 @@ class ReaderScreenStateTest {
     }
 
     @Test
-    fun theReadingPercentIsUnknownUntilThePageIsMeasured() {
-        assertEquals(UNMEASURED_PERCENT, readingPercent(scrollValue = 0, scrollMax = Int.MAX_VALUE))
-        assertEquals(100, readingPercent(scrollValue = 0, scrollMax = 0))
-        assertEquals(25, readingPercent(scrollValue = 250, scrollMax = 1000))
+    fun theReadingPercentIsUnknownUntilThePageIsLaidOut() {
+        val screen = screenState(listOf("Premier.", "Second."))
+
+        assertEquals(UNMEASURED_PERCENT, screen.percent)
+        assertNull(screen.page.topAnchor())
     }
 
     @Test
-    fun onlyTheFirstOffsetOfABlockIsKept() = runTest {
-        val focus = PassageFocus(requestedBlock = BLOCK)
+    fun thePageKeepsTheQuoteOfItsChapterInItsGeometry() {
+        val screen = screenState(listOf("Premier.", "Second."))
 
-        focus.recordOffset(BLOCK, 300)
-        focus.recordOffset(BLOCK, 120)
-
-        assertEquals(300, focus.awaitOffset(BLOCK))
+        assertSame(screen.page, screen.quote.layout.geometry)
+        assertEquals(emptyList<Int>(), screen.page.shownBlocks)
     }
 
     @Test
-    fun withoutARequestedPassageNoOffsetIsKept() = runTest {
-        val focus = PassageFocus()
-
-        focus.recordOffset(BLOCK, 300)
-
-        assertNull(withTimeoutOrNull(WAIT_MILLIS) { focus.awaitOffset(BLOCK) })
-    }
-
-    @Test
-    fun aQuoteAskedFromAThreadTakesTheTextOfItsBlock() {
+    fun quotingFromAThreadSelectsItsTextUntilTheReaderDismissesIt() {
         val screen = screenState(blocks = listOf("Premier.", "Second."))
 
-        assertEquals(QuotedBlock(index = 0, text = "Premier."), screen.quotedBlock(0))
-        assertEquals(QuotedBlock(index = 1, text = "Second."), screen.quotedBlock(1))
+        screen.quotedBlock(1)?.let(screen.quote::selectParagraph)
+        assertEquals("Second.", screen.quote.range?.textIn(screen.blocks))
+
+        screen.quote.clear()
+        assertFalse(screen.quote.active)
     }
 
     @Test
     fun aQuoteOfABlockOutsideTheChapterIsIgnored() {
         val screen = screenState(blocks = listOf("Premier."))
 
-        assertNull(screen.quotedBlock(BLOCK))
+        screen.quotedBlock(BLOCK)?.let(screen.quote::selectParagraph)
+        assertFalse(screen.quote.active)
     }
 
-    private fun screenState(blocks: List<String>) = ReaderScreenState(
-        chapterId = CHAPTER_ID,
-        blocks = blocks,
-        chrome = ReaderChromeState(),
-        scroll = ScrollState(initial = 0),
-        swipe = ChapterSwipeState(thresholdPx = 100f, maxTravelPx = 200f),
-        focus = PassageFocus(),
-    )
+    @Test
+    fun scrollingInlineCommentsAfterAJumpNeverFinishesTheChapter() {
+        assertNull(progressFromScroll(previous = 100, current = 100, inDiscussion = false))
+        assertNull(progressFromScroll(previous = 100, current = 90, inDiscussion = false))
+        assertNull(progressFromScroll(previous = 60, current = 100, inDiscussion = true))
+        assertNull(progressFromScroll(previous = UNMEASURED_PERCENT, current = 40, inDiscussion = false))
+    }
+
+    @Test
+    fun readingTheLastLinesBeforeTheThreadStillFinishesTheChapter() {
+        assertEquals(75, progressFromScroll(previous = 50, current = 75, inDiscussion = false))
+        assertEquals(100, progressFromScroll(previous = 88, current = 100, inDiscussion = false))
+    }
+
+    private fun screenState(blocks: List<String>): ReaderScreenState {
+        val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(FakeQuoteApi(), unusedApi()))
+        val state = mutableStateOf(viewModel.uiState.value)
+        val quote = QuoteSelectionState(blocks, state) { action ->
+            viewModel.onAction(action)
+            state.value = viewModel.uiState.value
+        }
+
+        return ReaderScreenState(
+            chapterId = CHAPTER_ID,
+            quote = quote,
+            chrome = ReaderChromeState(),
+            page = ChapterList(LazyListState(), blocks),
+            swipe = ChapterSwipeState(thresholdPx = 100f, maxTravelPx = 200f),
+            focus = PassageFocus(),
+        )
+    }
 }

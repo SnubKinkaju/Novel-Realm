@@ -1,30 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { exact } from '@/lib/api/api.query'
-import {
-  createCategory,
-  createCategoryWithNovel,
-  deleteCategory,
-  removeNovelFromCategory,
-  renameCategory,
-  shelveNovel,
-} from '../lib/shelving.service'
-
-interface CategoryRename {
-  categoryId: number
-  name: string
-}
-
-interface NovelOnShelf {
-  categoryId: number
-  novelId: number
-}
+import { under } from '@/lib/api/api.query'
+import { createCategory, deleteCategory, renameCategory } from '../lib/shelving.service'
+import { shelfSummaryQuery } from './shelving.queries'
 
 export function useCreateCategory() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: createCategory,
-    onSuccess: () => client.invalidateQueries(exact('/api/categories')),
+    mutationFn: async (name: string) => {
+      const shelves = await client.query(shelfSummaryQuery)
+
+      return createCategory(name, shelves.shelfVersion)
+    },
+    onSettled: () => client.invalidateQueries(under('/api/categories')),
   })
 }
 
@@ -32,8 +20,8 @@ export function useRenameCategory() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ categoryId, name }: CategoryRename) => renameCategory(categoryId, name),
-    onSuccess: () => client.invalidateQueries(exact('/api/categories')),
+    mutationFn: ({ categoryId, name }: { categoryId: number; name: string }) => renameCategory(categoryId, name),
+    onSettled: () => client.invalidateQueries(under('/api/categories', '/api/library')),
   })
 }
 
@@ -42,34 +30,6 @@ export function useDeleteCategory() {
 
   return useMutation({
     mutationFn: deleteCategory,
-    onSuccess: () => client.invalidateQueries(exact('/api/categories')),
-  })
-}
-
-/** Shelving may add the novel to the library first, so both are read again. */
-export function useShelveNovel() {
-  const client = useQueryClient()
-
-  return useMutation({
-    mutationFn: shelveNovel,
-    onSuccess: () => client.invalidateQueries(exact('/api/library', '/api/categories')),
-  })
-}
-
-export function useUnshelveNovel() {
-  const client = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({ categoryId, novelId }: NovelOnShelf) => removeNovelFromCategory(categoryId, novelId),
-    onSuccess: () => client.invalidateQueries(exact('/api/categories')),
-  })
-}
-
-export function useCreateCategoryWithNovel() {
-  const client = useQueryClient()
-
-  return useMutation({
-    mutationFn: createCategoryWithNovel,
-    onSuccess: () => client.invalidateQueries(exact('/api/library', '/api/categories')),
+    onSettled: () => client.invalidateQueries(under('/api/categories', '/api/library')),
   })
 }

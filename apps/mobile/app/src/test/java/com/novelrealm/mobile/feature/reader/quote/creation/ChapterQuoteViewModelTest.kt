@@ -5,7 +5,10 @@ import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.quote
+import com.novelrealm.mobile.feature.reader.quote.selection.QuotePosition
+import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,10 +18,11 @@ import java.io.IOException
 
 private const val CHAPTER_ID = 7L
 private const val BLOCK_INDEX = 3
-private const val BLOCK_TEXT = "Il pleuvait sur la ville."
+private val WORD = QuoteRange.inBlock(BLOCK_INDEX, 3, 11)
+private val SPAN = QuoteRange(WORD.start, QuotePosition(BLOCK_INDEX + 2, 4))
 private const val START_OFFSET = 3
 private const val END_OFFSET = 11
-private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val NETWORK_ERROR = "Impossible de charger les données. Vérifiez votre connexion et réessayez."
 
 class ChapterQuoteViewModelTest {
 
@@ -40,15 +44,15 @@ class ChapterQuoteViewModelTest {
         }
     }
 
-    private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi))
+    private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi, unusedApi()))
 
     @Test
-    fun startOpensThePanelOnTheBlockAndCancelClosesIt() = runTest {
+    fun selectingAWordAndCancellingClearsTheRange() = runTest {
         viewModel.uiState.test {
             assertEquals(ChapterQuoteUiState(), awaitItem())
 
-            viewModel.onAction(ChapterQuoteAction.Start(BLOCK_INDEX, BLOCK_TEXT))
-            assertEquals(ChapterQuoteUiState(blockIndex = BLOCK_INDEX, blockText = BLOCK_TEXT), awaitItem())
+            viewModel.onAction(ChapterQuoteAction.Select(WORD))
+            assertEquals(ChapterQuoteUiState(selection = WORD), awaitItem())
 
             viewModel.onAction(ChapterQuoteAction.Cancel)
             assertEquals(ChapterQuoteUiState(), awaitItem())
@@ -56,11 +60,11 @@ class ChapterQuoteViewModelTest {
     }
 
     @Test
-    fun saveWithoutAnOpenPanelLeavesTheStateUnchanged() = runTest {
+    fun savingWithoutASelectionLeavesTheStateUnchanged() = runTest {
         viewModel.uiState.test {
             assertEquals(ChapterQuoteUiState(), awaitItem())
 
-            viewModel.onAction(ChapterQuoteAction.Save(startOffset = 0, endOffset = BLOCK_TEXT.length))
+            viewModel.onAction(ChapterQuoteAction.Save)
             expectNoEvents()
         }
 
@@ -68,25 +72,31 @@ class ChapterQuoteViewModelTest {
     }
 
     @Test
-    fun saveSendsTheBoundsInTheBlockThenClosesThePanelWithAConfirmation() = runTest {
-        viewModel.onAction(ChapterQuoteAction.Start(BLOCK_INDEX, BLOCK_TEXT))
+    fun savingASingleWordUsesTheOriginalRequestAndShowsConfirmation() = runTest {
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
 
-        viewModel.onAction(ChapterQuoteAction.Save(START_OFFSET, END_OFFSET))
+        viewModel.onAction(ChapterQuoteAction.Save)
 
         val request = CreateQuoteRequest(blockIndex = BLOCK_INDEX, endOffset = END_OFFSET, startOffset = START_OFFSET)
         assertEquals(listOf(request), requests)
         assertEquals(listOf(CHAPTER_ID), chapterIds)
-        assertEquals(ChapterQuoteUiState(confirmation = "Citation ajoutée à ta collection"), viewModel.uiState.value)
+
+        val saved = quote(id = 1L, novelId = 1L, chapterId = CHAPTER_ID)
+        val expected = ChapterQuoteUiState(confirmation = "Citation enregistrée", savedQuote = saved)
+        assertEquals(expected, viewModel.uiState.value)
+
+        viewModel.onAction(ChapterQuoteAction.ConfirmationShown)
+        assertEquals(ChapterQuoteUiState(), viewModel.uiState.value)
     }
 
     @Test
-    fun aFailedSaveKeepsThePanelOpenWithTheError() = runTest {
+    fun aFailedSaveKeepsTheSelectionForRetry() = runTest {
         failure = IOException()
-        viewModel.onAction(ChapterQuoteAction.Start(BLOCK_INDEX, BLOCK_TEXT))
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
 
-        viewModel.onAction(ChapterQuoteAction.Save(START_OFFSET, END_OFFSET))
+        viewModel.onAction(ChapterQuoteAction.Save)
 
-        val expected = ChapterQuoteUiState(blockIndex = BLOCK_INDEX, blockText = BLOCK_TEXT, error = NETWORK_ERROR)
+        val expected = ChapterQuoteUiState(selection = WORD, error = NETWORK_ERROR)
         assertEquals(expected, viewModel.uiState.value)
     }
 
@@ -94,13 +104,65 @@ class ChapterQuoteViewModelTest {
     fun aSaveInProgressIgnoresAnotherSave() = runTest {
         val answer = CompletableDeferred<Unit>()
         gate = answer
-        viewModel.onAction(ChapterQuoteAction.Start(BLOCK_INDEX, BLOCK_TEXT))
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
 
-        viewModel.onAction(ChapterQuoteAction.Save(START_OFFSET, END_OFFSET))
+        viewModel.onAction(ChapterQuoteAction.Save)
         assertEquals(true, viewModel.uiState.value.isSaving)
-        viewModel.onAction(ChapterQuoteAction.Save(0, BLOCK_TEXT.length))
+        viewModel.onAction(ChapterQuoteAction.Save)
         answer.complete(Unit)
 
         assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun aMultiParagraphSelectionSendsTheEndingParagraphAndItsOwnOffset() = runTest {
+        viewModel.onAction(ChapterQuoteAction.Select(SPAN))
+        viewModel.onAction(ChapterQuoteAction.Save)
+
+        val expected = CreateQuoteRequest(
+            blockIndex = BLOCK_INDEX,
+            startOffset = START_OFFSET,
+            endBlockIndex = BLOCK_INDEX + 2,
+            endOffset = 4,
+        )
+
+        assertEquals(listOf(expected), requests)
+    }
+
+    @Test
+    fun aLateAnswerLeavesANewerSelectionInPlace() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        gate = answer
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
+        viewModel.onAction(ChapterQuoteAction.Save)
+        viewModel.onAction(ChapterQuoteAction.Cancel)
+        viewModel.onAction(ChapterQuoteAction.Select(SPAN))
+        answer.complete(Unit)
+
+        assertEquals(SPAN, viewModel.uiState.value.selection)
+        assertEquals(false, viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun theQuoteJustSavedIsMarkedAsASpoilerAndBackOnARefusal() = runTest {
+        val marks = mutableListOf<Pair<Long, Boolean>>()
+        var refuse = false
+        quoteApi.onMarkSpoiler = { id, spoiler ->
+            marks += id to spoiler
+
+            if (refuse) throw IOException("offline")
+        }
+
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
+        viewModel.onAction(ChapterQuoteAction.Save)
+
+        viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
+        assertEquals(true, viewModel.uiState.value.savedQuote?.spoiler)
+
+        refuse = true
+        viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
+
+        assertEquals(true, viewModel.uiState.value.savedQuote?.spoiler)
+        assertEquals(listOf(1L to true, 1L to false), marks)
     }
 }

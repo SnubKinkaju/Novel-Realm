@@ -17,6 +17,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.library.membership.LibraryMembershipService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.catalog.novel.NovelStatus;
@@ -34,7 +35,7 @@ class LibraryEntryServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final LibraryEntryService service =
-            new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog);
+            new LibraryEntryService(entryRepository, categoryService, userDirectory, novelCatalog, mock(LibraryMembershipService.class));
 
     @Test
     void theNewChaptersOfANovelConcernItsReadersAndThoseWhoPlanToReadIt() {
@@ -50,19 +51,24 @@ class LibraryEntryServiceTest {
         signedIn();
         when(entryRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        LibraryEntryResponse response = service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), null));
+        LibraryEntryService.EntryAddition addition = service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), null));
 
-        assertThat(response.status()).isEqualTo(ReadingStatus.PLAN_TO_READ);
-        assertThat(response.novel()).isEqualTo(NOVEL);
+        assertThat(addition.created()).isTrue();
+        assertThat(addition.entry().status()).isEqualTo(ReadingStatus.PLAN_TO_READ);
+        assertThat(addition.entry().novel()).isEqualTo(NOVEL);
     }
 
     @Test
-    void refusesANovelAlreadyInTheLibrary() {
+    void answersTheEntryOfANovelInTheLibraryAlreadyWithItsOwnStatus() {
         signedIn();
-        when(entryRepository.existsByUserIdAndNovelId(USER_ID, NOVEL.id())).thenReturn(true);
+        when(entryRepository.findByUserIdAndNovelId(USER_ID, NOVEL.id()))
+                .thenReturn(Optional.of(new LibraryEntryEntity(USER_ID, NOVEL.id(), ReadingStatus.COMPLETED)));
 
-        assertThatThrownBy(() -> service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), ReadingStatus.READING)))
-                .isInstanceOf(LibraryEntryAlreadyExistsException.class);
+        LibraryEntryService.EntryAddition addition =
+                service.add(EMAIL, new AddLibraryEntryRequest(NOVEL.id(), ReadingStatus.READING));
+
+        assertThat(addition.created()).isFalse();
+        assertThat(addition.entry().status()).isEqualTo(ReadingStatus.COMPLETED);
         verify(entryRepository, never()).save(any());
     }
 

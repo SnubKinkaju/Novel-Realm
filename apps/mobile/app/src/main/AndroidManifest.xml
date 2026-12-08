@@ -3,15 +3,26 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- The update prompt hands the APK of a new release to the installer of Android (app/update). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13 and later ask the user before an app shows notifications (app/notify/permission). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The queue of chapter downloads runs as foreground work, with its progress notification (app/offline). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- The queue checks that the network fits its settings before it downloads, as Mihon's (app/offline). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- The card editor offers the Instagram story only when the app is installed (feature/quote/sharing). -->
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
 
     <application
         android:name=".NovelRealmApp"
         android:allowBackup="true"
-        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -29,13 +40,20 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.NovelRealm">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="novelrealm" />
+                <data android:host="members" />
+                <data android:host="posts" />
             </intent-filter>
         </activity>
 
@@ -70,6 +88,25 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
+        </provider>
+
+        <!-- The foreground work of WorkManager downloads chapters: Android 14 asks the type of its service. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!-- The Pause, Reprendre and Tout annuler buttons of the download notifications (app/offline). -->
+        <receiver
+            android:name=".app.offline.DownloadActionReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name=".core.data.quotecard.CardFileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/quote_card_files" />
         </provider>
 
         <!-- Shares the downloaded APK of an update with the installer, which cannot read the cache of the app. -->

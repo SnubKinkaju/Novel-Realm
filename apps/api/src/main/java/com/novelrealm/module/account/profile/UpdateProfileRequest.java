@@ -7,8 +7,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The body of {@code PATCH /api/users/me}, a partial update: an absent field is left as it is, an empty bio clears the
- * bio. {@code preferences} is an opaque JSON object of the clients (accent, reader settings): absent leaves them, an
- * explicit {@code null} clears them.
+ * bio. {@code preferences} is an opaque JSON object of the clients (accent, theme, reader settings), merged into
+ * the stored one as a JSON merge patch: absent leaves them, a key set to {@code null} removes that key, an explicit
+ * {@code null} clears them all.
  */
 record UpdateProfileRequest(
         @Size(min = 3, max = 30, message = "Le pseudo doit faire entre 3 et 30 caractères")

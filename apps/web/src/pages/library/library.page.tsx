@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { parseAsString, useQueryStates } from 'nuqs'
+import { useEffect, useState } from 'react'
 import {
   CategoryActions,
   CategoryRail,
@@ -8,75 +9,85 @@ import {
   RenameCategoryModal,
   type ActiveShelf,
 } from '@/features/library/categories'
+import { ContinueShelf } from '@/modules/reading-progress'
+import { AddDestination, ShelfManager } from '@/features/library/manage'
 import { LibraryHero } from '@/features/library/overview'
 import { ShelfBoard } from '@/features/library/shelf-board'
-import type { CategoryDetailResponse, NovelResponse } from '@/lib/api/schema'
-import { useProgressSummary } from '@/modules/reading-progress'
-import { categoriesQuery, libraryEntriesQuery } from '@/modules/shelving'
+import type { ShelfRowResponse } from '@/lib/api/schema'
+import { shelfSummaryQuery } from '@/modules/shelving'
 
-type ShelfDialog = 'create' | 'rename' | 'delete' | null
+type Dialog = 'create' | 'rename' | 'delete' | 'manage' | null
+const params = { shelf: parseAsString.withDefault('all'), page: parseAsString }
 
-const NO_CATEGORIES: CategoryDetailResponse[] = []
-const NO_NOVELS: NovelResponse[] = []
-
-/** The chapters left to read across the followed novels; a novel the reader never opened counts none. */
-function sumRemaining(novels: readonly NovelResponse[], remainingByNovel: ReadonlyMap<number, number>): number {
-  return novels.reduce((sum, novel) => sum + (remainingByNovel.get(novel.id) ?? 0), 0)
-}
-
-/** The library: the followed novels, sorted onto the reader's shelves, with the dialogs that manage the shelves. */
 export function Component() {
-  const library = useQuery(libraryEntriesQuery)
-  const categoryList = useQuery(categoriesQuery)
-  const { remainingByNovel } = useProgressSummary()
-  const categories = categoryList.data ?? NO_CATEGORIES
+  const summary = useQuery(shelfSummaryQuery)
+  const [query, update] = useQueryStates(params)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [editing, setEditing] = useState<ShelfRowResponse | null>(null)
 
-  const [active, setActive] = useState<ActiveShelf>('all')
-  const [dialog, setDialog] = useState<ShelfDialog>(null)
-  const activeCategory = active === 'all' ? null : (categories.find((category) => category.id === active) ?? null)
-  const followedNovels = useMemo(() => (library.data ?? []).map((entry) => entry.novel), [library.data])
-  const shownNovels = active === 'all' ? followedNovels : (activeCategory?.novels ?? NO_NOVELS)
+  const categories = summary.data?.categories ?? []
+  const personal = categories.find((item) => String(item.id) === query.shelf)
+  const computed = query.shelf === 'uncategorized' && (summary.data?.uncategorizedCount ?? 0) > 0 ? 'uncategorized' : 'all'
+  const active: ActiveShelf = personal?.id ?? computed
 
-  const closeDialog = () => {
+  useEffect(() => {
+    if (summary.data !== undefined && String(active) !== query.shelf) void update({ shelf: String(active), page: null })
+  }, [active, query.shelf, summary.data, update])
+
+  const close = () => {
     setDialog(null)
+  }
+
+  function edit(shelf: ShelfRowResponse, action: 'rename' | 'delete') {
+    setEditing(shelf)
+    setDialog(action)
   }
 
   return (
     <>
       <LibraryHero
-        followedCount={followedNovels.length}
+        followedCount={summary.data?.allCount ?? 0}
         categoryCount={categories.length}
-        remainingCount={sumRemaining(followedNovels, remainingByNovel)}
+        remainingCount={summary.data?.unreadChapters ?? 0}
       />
-
       <div className='mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-10'>
-        <CategoryRail
-          categories={categories}
-          active={active}
-          totalCount={followedNovels.length}
-          onSelect={setActive}
-          onCreateClick={() => {
-            setDialog('create')
-          }}
-        />
-
+        <div className='grid content-start gap-4'>
+          <CategoryRail
+            categories={categories}
+            active={active}
+            totalCount={summary.data?.allCount ?? 0}
+            uncategorizedCount={summary.data?.uncategorizedCount ?? 0}
+            onSelect={(shelf) => void update({ shelf: String(shelf), page: null })}
+            onCreateClick={() => {
+              setDialog('create')
+            }}
+          />
+          <button
+            className='rounded-md border p-2'
+            onClick={() => {
+              setDialog('manage')
+            }}
+          >
+            Gérer les étagères
+          </button>
+          <AddDestination shelves={categories} />
+        </div>
         <div className='mt-6 min-w-0 lg:mt-0'>
+          {summary.error && <p role='alert'>{summary.error.message}</p>}
+          <ContinueShelf scope='LIBRARY' />
           <ShelfBoard
-            title={activeCategory?.name ?? 'Tous les romans'}
-            isAll={active === 'all'}
-            novels={shownNovels}
-            entries={library.data}
-            remainingByNovel={remainingByNovel}
-            libraryError={library.error}
-            categoriesError={categoryList.error}
+            key={active}
+            active={active}
+            shelves={categories}
+            title={personal?.name ?? (active === 'all' ? 'Tous les romans' : 'Sans étagère')}
             actions={
-              activeCategory !== null && (
+              personal && (
                 <CategoryActions
                   onRename={() => {
-                    setDialog('rename')
+                    edit(personal, 'rename')
                   }}
                   onDelete={() => {
-                    setDialog('delete')
+                    edit(personal, 'delete')
                   }}
                 />
               )
@@ -84,16 +95,31 @@ export function Component() {
           />
         </div>
       </div>
-
-      <CreateCategoryModal open={dialog === 'create'} onClose={closeDialog} />
-      <RenameCategoryModal category={activeCategory} open={dialog === 'rename'} onClose={closeDialog} />
+      {dialog === 'manage' && summary.data && (
+        <ShelfManager
+          summary={summary.data}
+          onClose={close}
+          onCreate={() => {
+            setDialog('create')
+          }}
+          onRename={(shelf) => {
+            edit(shelf, 'rename')
+          }}
+          onDelete={(shelf) => {
+            edit(shelf, 'delete')
+          }}
+        />
+      )}
+      <CreateCategoryModal open={dialog === 'create'} onClose={close} />
+      <RenameCategoryModal category={editing} open={dialog === 'rename'} onClose={close} />
       <DeleteCategoryModal
-        category={activeCategory}
+        category={editing}
         open={dialog === 'delete'}
-        onClose={closeDialog}
+        onClose={close}
         onDeleted={() => {
-          closeDialog()
-          setActive('all')
+          close()
+
+          if (editing?.id === active) void update({ shelf: 'all', page: null })
         }}
       />
     </>

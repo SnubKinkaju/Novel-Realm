@@ -1,4 +1,4 @@
-export type ProfileTabId = 'profil' | 'apparence' | 'compte'
+export type ProfileTabId = 'profil' | 'citations' | 'apparence' | 'compte'
 
 export interface ProfileTab {
   id: ProfileTabId

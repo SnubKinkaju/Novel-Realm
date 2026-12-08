@@ -1,157 +1,204 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
-import android.app.Activity
-import androidx.compose.foundation.ScrollState
+import android.os.Build
+import android.view.View
+import android.view.Window
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.novelrealm.mobile.feature.reader.page.percentFraction
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.theme.materialDark
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.OpeningTrace
+import com.novelrealm.mobile.feature.reader.page.PageOpening
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
+import com.novelrealm.mobile.feature.reader.page.opening
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val POSITION_DEBOUNCE_MILLIS = 600L
-private const val RESTORE_TIMEOUT_MILLIS = 1500L
 private const val LAYOUT_TIMEOUT_MILLIS = 3000L
 
-/** A passage reached by "go to passage" stops this far below the top: glued to the edge it reads badly. */
-private const val PASSAGE_TOP_MARGIN_PX = 160
-
-/** The positions worth restoring: neither the top of the chapter nor its end. */
-private val ResumablePercents = 1..99
-
-/** What the reader does to the window and to its page on its own: the screen, the system bars and the scroll. */
 @Composable
-fun ReaderEffect(
+internal fun ReaderEffect(
     uiState: ReaderUiState,
     screen: ReaderScreenState,
-    onScrollPercent: (Int) -> Unit,
+    onScrollPercent: (ReaderAction.ScrollPercent) -> Unit,
+    dark: Boolean = materialDark(),
 ) {
-    KeepScreenOnEffect(keepScreenOn = uiState.preferences.keepScreenOn)
+    val prefs = uiState.preferences
+    val lightPaper = prefs.theme == ReaderTheme.LIGHT || prefs.theme == ReaderTheme.SEPIA
+    val chromeVisible = screen.chrome.pageCovered || screen.chrome.barsVisible && !screen.quote.presented
+    KeepScreenOnEffect(prefs.keepScreenOn)
     SystemBarsEffect(
-        fullscreen = uiState.preferences.fullscreen,
-        showBars = screen.chrome.barsVisible || screen.chrome.pageCovered,
+        lightBackground = if (chromeVisible) !dark else lightPaper,
+        hide = prefs.fullscreen && !screen.chrome.pageCovered && (!screen.chrome.barsVisible || screen.quote.presented),
     )
 
-    ReadingPositionEffect(uiState = uiState, screen = screen, onScrollPercent = onScrollPercent)
-    OpenCommentsEffect(uiState = uiState, screen = screen)
-    HighlightPassageEffect(uiState = uiState, screen = screen)
+    ReadingPositionEffect(uiState, screen, onScrollPercent)
 }
 
-suspend fun ScrollState.scrollToFraction(fraction: Float) {
-    val max = maxValue
-
-    if (max in 1 until Int.MAX_VALUE) scrollTo((fraction * max).toInt())
-}
-
-/** Prevents sleep while reading, and gives the normal behaviour back on leaving, so that it does not leak. */
 @Composable
 private fun KeepScreenOnEffect(keepScreenOn: Boolean) {
     val view = LocalView.current
-    DisposableEffect(keepScreenOn) {
+    LifecycleResumeEffect(view, keepScreenOn) {
+        val original = view.keepScreenOn
         view.keepScreenOn = keepScreenOn
-        onDispose { view.keepScreenOn = false }
+        onPauseOrDispose { view.keepScreenOn = original }
     }
 }
 
-/** Fullscreen hides the system bars, which come back with the reader's own bars, a panel, or on leaving. */
 @Composable
-private fun SystemBarsEffect(fullscreen: Boolean, showBars: Boolean) {
+private fun SystemBarsEffect(lightBackground: Boolean, hide: Boolean) {
     val view = LocalView.current
-    DisposableEffect(fullscreen, showBars) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, view) }
-        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    val window = LocalActivity.current?.window ?: return
+    // The bars of the screen under the reader are read once: read again after a change of the reader's own, they
+    // would be the reader's, the system applying a change of visibility a frame or more later.
+    val previous = remember(window, view) { ReaderWindowBars(window, view, WindowInsetsControllerCompat(window, view)) }
 
-        if (fullscreen && !showBars) {
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    LifecycleResumeEffect(previous, lightBackground, hide) {
+        previous.showReader(lightBackground, hide)
+        onPauseOrDispose { previous.restore() }
     }
 }
 
+private class ReaderWindowBars(
+    private val window: Window, view: View, private val controller: WindowInsetsControllerCompat,
+) {
+    private val status = controller.isAppearanceLightStatusBars
+    private val navigation = controller.isAppearanceLightNavigationBars
+    private val behavior = controller.systemBarsBehavior
+    private val insets = ViewCompat.getRootWindowInsets(view)
+    private val contrast = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && window.isNavigationBarContrastEnforced
+
+    fun showReader(lightBackground: Boolean, hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.isAppearanceLightStatusBars = lightBackground
+        controller.isAppearanceLightNavigationBars = lightBackground
+
+        val bars = WindowInsetsCompat.Type.systemBars()
+
+        if (hide) controller.hide(bars) else controller.show(bars)
+    }
+
+    fun restore() {
+        controller.isAppearanceLightStatusBars = status
+        controller.isAppearanceLightNavigationBars = navigation
+        controller.systemBarsBehavior = behavior
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = contrast
+
+        for (type in listOf(WindowInsetsCompat.Type.statusBars(), WindowInsetsCompat.Type.navigationBars())) {
+            if (insets?.isVisible(type) == false) controller.hide(type) else controller.show(type)
+        }
+    }
+}
+
+/**
+ * Completes the opening of the page once it shows: the discussion it opens on, which the page measures first; the
+ * passage it opens on, highlighted, its thread opened if a comment was asked for. Then follows the reading position.
+ * The place itself the page takes in its first frame (`ChapterPage`).
+ */
 @Composable
 private fun ReadingPositionEffect(
     uiState: ReaderUiState,
     screen: ReaderScreenState,
-    onScrollPercent: (Int) -> Unit,
+    onScrollPercent: (ReaderAction.ScrollPercent) -> Unit,
 ) {
-    val currentOnScrollPercent by rememberUpdatedState(onScrollPercent)
+    val send by rememberUpdatedState(onScrollPercent)
+    val chapter = uiState.chapter
+    val view = LocalView.current
+    val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
 
-    LaunchedEffect(uiState.chapter?.id, uiState.isLoading) {
-        if (uiState.isLoading || uiState.chapter == null) return@LaunchedEffect
+    LaunchedEffect(screen, uiState.isLoading) {
+        if (uiState.isLoading || chapter == null || chapter.content.isBlank()) return@LaunchedEffect
 
         screen.swipe.reset()
-        screen.scroll.scrollTo(0)
 
-        // Coming from a quote, the resume position must not take the place of the passage the reader came for.
-        val target = if (uiState.route.block >= 0) 0 else uiState.initialPercent
-        screen.scroll.restorePercent(target)
+        if (!screen.visit.initialized) {
+            when (val opening = uiState.opening(screen)) {
+                PageOpening.Discussion -> screen.scrollToDiscussion()
+                is PageOpening.Passage -> {
+                    screen.chrome.hideBars()
+                    screen.focus.reached()
+                    launch { screen.focus.highlight(opening.block) }
+                }
+                else -> Unit
+            }
 
-        snapshotFlow { screen.percent }.collectLatest { percent ->
-            if (percent != UNMEASURED_PERCENT) {
-                delay(POSITION_DEBOUNCE_MILLIS)
-                currentOnScrollPercent(percent)
+            screen.visit.initialized = true
+            OpeningTrace.endAfterDraw(Opening.Reader, view)
+        }
+
+        launch { screen.followReadingPercent() }
+        screen.trackReadingPosition { send(it) }
+    }
+
+    // A quote started where the page does not show, from the thread of a passage, brings its passage on screen.
+    LaunchedEffect(screen) {
+        snapshotFlow { screen.quote.range?.start?.block }.filterNotNull().collect { block ->
+            if (block !in screen.page.shownBlocks) {
+                screen.page.state.scrollToItem(screen.page.item(block), screen.page.gapAbove(block) - topInset)
             }
         }
     }
-}
 
-/**
- * The deep link of a chapter comment notification: the discussion lives at the bottom of the page. It applies to the
- * chapter the notification named only, not after a swipe to another one.
- */
-@Composable
-private fun OpenCommentsEffect(uiState: ReaderUiState, screen: ReaderScreenState) {
-
-    LaunchedEffect(uiState.chapter?.id, uiState.isLoading) {
-        val namedChapterShown = !uiState.isLoading && uiState.chapter?.id == uiState.route.chapterId
-
-        if (!uiState.route.openComments || !namedChapterShown) return@LaunchedEffect
-
-        val max = screen.scroll.awaitMeasuredMax(LAYOUT_TIMEOUT_MILLIS) ?: return@LaunchedEffect
-        screen.scroll.animateScrollTo(max)
-        screen.chrome.hideBars()
+    // A change of the type that leaves the page as it was, a theme, keeps no line to restore.
+    LaunchedEffect(uiState.preferences, screen) {
+        withFrameNanos { }
+        screen.beforeReflow = null
     }
 }
 
-/**
- * Reaches the requested passage once it is measured. The page is not a lazy list: every block is laid out, so its
- * position is known after the first layout.
- */
-@Composable
-private fun HighlightPassageEffect(uiState: ReaderUiState, screen: ReaderScreenState) {
-    val block = uiState.route.block
+private suspend fun ReaderScreenState.scrollToDiscussion() {
+    val top = withTimeoutOrNull(LAYOUT_TIMEOUT_MILLIS) {
+        snapshotFlow { discussionTop.takeIf { it > 0 } }.filterNotNull().first()
+    } ?: return
 
-    LaunchedEffect(uiState.chapter?.id, block, uiState.isLoading) {
-        if (block < 0 || uiState.isLoading || uiState.chapter == null) return@LaunchedEffect
+    chrome.hideBars()
+    page.state.scrollToItem(page.endItem, top)
+}
 
-        val y = withTimeoutOrNull(LAYOUT_TIMEOUT_MILLIS) { screen.focus.awaitOffset(block) } ?: return@LaunchedEffect
-        screen.scroll.animateScrollTo((y - PASSAGE_TOP_MARGIN_PX).coerceAtLeast(0))
-        screen.chrome.hideBars()
-        screen.focus.highlight(block)
+private suspend fun ReaderScreenState.followReadingPercent() {
+    var previous = UNMEASURED_PERCENT
+
+    snapshotFlow { percent }.collect { current ->
+        recordReadingPercent(previous, current)
+        previous = current
     }
 }
 
-private suspend fun ScrollState.restorePercent(percent: Int) {
-    if (percent !in ResumablePercents) return
+private suspend fun ReaderScreenState.trackReadingPosition(send: (ReaderAction.ScrollPercent) -> Unit) {
+    var lastPartial: Int? = null
 
-    val max = awaitMeasuredMax(RESTORE_TIMEOUT_MILLIS) ?: return
-    scrollTo((percentFraction(percent) * max).toInt())
-}
+    try {
+        snapshotFlow { lastReadingPercent }.collectLatest { value ->
+            if (value == UNMEASURED_PERCENT) return@collectLatest
 
-private suspend fun ScrollState.awaitMeasuredMax(timeoutMillis: Long): Int? = withTimeoutOrNull(timeoutMillis) {
-    snapshotFlow { maxValue }.first { it != Int.MAX_VALUE && it > 0 }
+            lastPartial = value.takeIf { it < FINISHED_PERCENT }
+
+            if (lastPartial != null) delay(POSITION_DEBOUNCE_MILLIS)
+            send(ReaderAction.ScrollPercent(value, chapterId))
+        }
+    } finally {
+        lastPartial?.let { send(ReaderAction.ScrollPercent(it, chapterId, leaving = true)) }
+    }
 }

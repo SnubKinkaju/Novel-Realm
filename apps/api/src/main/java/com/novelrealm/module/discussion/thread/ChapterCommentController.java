@@ -54,14 +54,19 @@ class ChapterCommentController {
         return ResponseEntity.ok(PageResponse.from(threadService.listThreads(email, chapterId, request)));
     }
 
+    /** The reader may be anonymous, as for the threads. */
     @GetMapping("/chapters/{chapterId}/comments/count")
-    ResponseEntity<CommentCountResponse> count(@PathVariable Long chapterId) {
-        return ResponseEntity.ok(new CommentCountResponse(countService.count(chapterId)));
+    ResponseEntity<CommentCountResponse> count(@PathVariable Long chapterId, Authentication authentication) {
+        String email = authentication == null ? null : authentication.getName();
+
+        return ResponseEntity.ok(new CommentCountResponse(countService.count(email, chapterId)));
     }
 
     @GetMapping("/novels/{novelId}/comment-counts")
-    ResponseEntity<Map<Long, Long>> countsByNovel(@PathVariable Long novelId) {
-        return ResponseEntity.ok(countService.countsByNovel(novelId));
+    ResponseEntity<Map<Long, Long>> countsByNovel(@PathVariable Long novelId, Authentication authentication) {
+        String email = authentication == null ? null : authentication.getName();
+
+        return ResponseEntity.ok(countService.countsByNovel(email, novelId));
     }
 
     @PostMapping("/chapters/{chapterId}/comments")

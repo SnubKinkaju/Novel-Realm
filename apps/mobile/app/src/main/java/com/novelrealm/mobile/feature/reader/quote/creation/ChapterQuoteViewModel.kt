@@ -7,7 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.feature.reader.chapter.readerMessage
+import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,9 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private const val SAVED_CONFIRMATION = "Citation ajoutée à ta collection"
+private const val SAVED_CONFIRMATION = "Citation enregistrée"
 
-/** The key of the quote of a chapter: changing chapter brings a fresh sheet. */
 internal fun quotesKey(chapterId: Long): String = "quotes-$chapterId"
 
 /**
@@ -35,26 +35,55 @@ class ChapterQuoteViewModel(
 
     fun onAction(action: ChapterQuoteAction) {
         when (action) {
-            is ChapterQuoteAction.Start ->
-                mutableUiState.value = ChapterQuoteUiState(blockIndex = action.blockIndex, blockText = action.blockText)
-            ChapterQuoteAction.Cancel -> mutableUiState.value = ChapterQuoteUiState()
-            ChapterQuoteAction.ConfirmationShown -> mutableUiState.update { it.copy(confirmation = null) }
-            is ChapterQuoteAction.Save -> save(action.startOffset, action.endOffset)
+            is ChapterQuoteAction.Select -> mutableUiState.update { it.copy(selection = action.range, error = null) }
+            ChapterQuoteAction.Cancel -> mutableUiState.update { it.copy(selection = null, error = null) }
+            ChapterQuoteAction.ConfirmationShown -> mutableUiState.update {
+                it.copy(confirmation = null, savedQuote = null)
+            }
+            ChapterQuoteAction.Save -> save()
+            ChapterQuoteAction.ToggleSpoiler -> toggleSpoiler()
         }
     }
 
-    private fun save(startOffset: Int, endOffset: Int) {
+    /** Shows the new mark at once, and the old one back if the server refuses it. */
+    private fun toggleSpoiler() {
+        val quote = mutableUiState.value.savedQuote ?: return
+        val spoiler = !quote.spoiler
+
+        mark(quote.id, spoiler)
+        viewModelScope.launch {
+            if (quoteRepository.markSpoiler(quote.id, spoiler) is ApiResult.Error) mark(quote.id, !spoiler)
+        }
+    }
+
+    private fun mark(id: Long, spoiler: Boolean) = mutableUiState.update { state ->
+        state.copy(savedQuote = state.savedQuote?.takeIf { it.id == id }?.copy(spoiler = spoiler) ?: state.savedQuote)
+    }
+
+    private fun save() {
         val current = mutableUiState.value
-        val blockIndex = current.blockIndex ?: return
+        val range = current.selection ?: return
 
         if (current.isSaving) return
 
-        mutableUiState.update { it.copy(isSaving = true, error = null) }
+        val request = range.toRequest()
 
+        mutableUiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            when (val result = quoteRepository.create(chapterId, blockIndex, startOffset, endOffset)) {
-                is ApiResult.Success -> mutableUiState.value = ChapterQuoteUiState(confirmation = SAVED_CONFIRMATION)
-                is ApiResult.Error -> mutableUiState.update { it.copy(isSaving = false, error = result.userMessage()) }
+            val result = quoteRepository.create(chapterId, request)
+            mutableUiState.update { state ->
+                when (result) {
+                    is ApiResult.Success -> state.copy(
+                        isSaving = false,
+                        selection = state.selection.takeUnless { it === range },
+                        confirmation = SAVED_CONFIRMATION,
+                        savedQuote = result.data,
+                    )
+                    is ApiResult.Error -> state.copy(
+                        isSaving = false,
+                        error = result.readerMessage().takeIf { state.selection === range },
+                    )
+                }
             }
         }
     }

@@ -1,7 +1,10 @@
 package com.novelrealm.module.discussion.comment;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,6 +15,7 @@ import jakarta.validation.Valid;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 
@@ -35,6 +39,12 @@ class ChapterCommentFeedbackController {
             @Valid @RequestBody ReactToCommentRequest request,
             Authentication authentication) {
         return ResponseEntity.ok(feedbackService.react(authentication.getName(), commentId, request.emoji()));
+    }
+
+    /** Who put which emoji on the message, newest first. */
+    @GetMapping("/reactions")
+    ResponseEntity<List<ReactorResponse>> reactors(@PathVariable Long commentId, Authentication authentication) {
+        return ResponseEntity.ok(feedbackService.reactors(authentication.getName(), commentId));
     }
 
     @PutMapping("/vote")

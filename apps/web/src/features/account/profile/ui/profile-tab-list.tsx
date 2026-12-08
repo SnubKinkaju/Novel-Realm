@@ -9,7 +9,7 @@ interface ProfileTabListProps {
 
 export function ProfileTabList({ current, onSelect }: Readonly<ProfileTabListProps>) {
   return (
-    <div role='tablist' aria-label='Sections du profil' className='mt-6 flex gap-1 border-b border-border'>
+    <div role='tablist' aria-label='Sections du profil' className='mt-6 flex gap-1 overflow-x-auto border-b border-border'>
       {PROFILE_TABS.map((tab) => (
         <button
           key={tab.id}

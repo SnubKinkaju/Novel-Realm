@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -69,23 +70,29 @@ class EventStreamGateTest {
     private long novelId;
     private long chapterId;
 
+    /** A token opens a stream only while an account holds its subject. */
     @BeforeEach
-    void publishAChapter() {
-        novelId = jdbc.queryForObject("""
+    void publishAChapterToAReader() {
+        jdbc.update("""
+                INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
+                VALUES ('Stream reader', ?, 'hash', 'LOCAL', now(), now())
+                """, EMAIL);
+        novelId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO novels (title, author, description, status, created_at, updated_at)
                 VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
-                """, Long.class);
-        chapterId = jdbc.queryForObject("""
+                """, Long.class));
+        chapterId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
                 VALUES (?, 1, 'Chapter', 'Text', now(), now()) RETURNING id
-                """, Long.class, novelId);
+                """, Long.class, novelId));
     }
 
     /** The server commits what it is given, outside any transaction of the test: the other tests share its database. */
     @AfterEach
-    void removeTheChapter() {
+    void removeTheChapterAndTheReader() {
         jdbc.update("DELETE FROM chapters WHERE id = ?", chapterId);
         jdbc.update("DELETE FROM novels WHERE id = ?", novelId);
+        jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
     }
 
     @Test
@@ -94,7 +101,7 @@ class EventStreamGateTest {
 
         List<String> received = followToItsEnd(request);
 
-        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
         assertThat(output).doesNotContain(REFUSED);
     }
 
@@ -104,8 +111,31 @@ class EventStreamGateTest {
 
         List<String> received = followToItsEnd(request);
 
-        assertThat(received).containsExactly(":ping", "", "event:discussion", "data:changed", "");
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
         assertThat(output).doesNotContain(REFUSED);
+    }
+
+    @Test
+    void theMessagingStreamOfTheAppCarriesTheDiscussionOfTheChapterItsDeviceFollows() throws Exception {
+        String bearer = "Bearer " + token();
+        HttpRequest stream = HttpRequest.newBuilder(uri("/api/messaging/stream?device=phone"))
+                .header(HttpHeaders.ACCEPT, MediaType.TEXT_EVENT_STREAM_VALUE).header(HttpHeaders.AUTHORIZATION, bearer)
+                .timeout(Duration.ofSeconds(10)).build();
+        HttpResponse<Stream<String>> response =
+                client.sendAsync(stream, HttpResponse.BodyHandlers.ofLines()).get(10, TimeUnit.SECONDS);
+        Iterator<String> lines = response.body().iterator();
+        List<String> received = new ArrayList<>(read(lines, 2));
+
+        assertThat(following("PUT", "other-device", bearer)).isEqualTo(409);
+        assertThat(following("PUT", "phone", bearer)).isEqualTo(204);
+        streams.publish("chapter:" + chapterId, "discussion", () -> "changed");
+        received.addAll(read(lines, 3));
+        assertThat(following("DELETE", "phone", bearer)).isEqualTo(204);
+        streams.publish("chapter:" + chapterId, "discussion", () -> "left");
+        streams.close("messaging:" + jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, EMAIL));
+        received.addAll(read(lines, Integer.MAX_VALUE));
+
+        assertThat(received).containsExactly(":ping", "", "event:discussion", "data: changed", "");
     }
 
     @Test
@@ -142,6 +172,31 @@ class EventStreamGateTest {
         assertThat(ended).isTrue();
 
         return received;
+    }
+
+    private int following(String method, String device, String bearer) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(uri("/api/chapters/" + chapterId + "/live?device=" + device))
+                .method(method, HttpRequest.BodyPublishers.noBody()).header(HttpHeaders.AUTHORIZATION, bearer)
+                .timeout(Duration.ofSeconds(10)).build();
+
+        return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    /** Up to {@code count} lines, fewer when the stream ends first. */
+    private static List<String> read(Iterator<String> lines, int count) throws Exception {
+        return CompletableFuture.supplyAsync(() -> {
+            List<String> read = new ArrayList<>();
+
+            while (read.size() < count && lines.hasNext()) {
+                read.add(lines.next());
+            }
+
+            return read;
+        }).get(10, TimeUnit.SECONDS);
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://localhost:" + port + path);
     }
 
     private HttpRequest.Builder live() {

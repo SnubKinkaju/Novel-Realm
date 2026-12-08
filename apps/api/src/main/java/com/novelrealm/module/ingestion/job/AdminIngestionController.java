@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,7 +17,7 @@ import com.novelrealm.module.ingestion.sync.IngestionStatusResponse;
 /**
  * The admin endpoints of the ingestion, for the administrators of {@code app.admin-emails}. They sit under
  * {@code /api/} so that an unauthenticated call gets the plain 401 of the API. The work runs in the background: the
- * requests answer 202 at once. See docs/INGESTION.md.
+ * requests answer 202 at once. See docs/features/ingestion.md.
  */
 @RestController
 @RequestMapping("/api/admin/ingestion")
@@ -51,12 +50,15 @@ class AdminIngestionController {
         return ingestionService.status();
     }
 
-    /** Starts a full run, discovery then maintenance, now. */
+    /** Starts a full run, discovery then maintenance, now; 503 when the queue is full. */
     @PostMapping("/sync")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    IngestionJobResponse triggerSync(Authentication authentication) {
+    @ApiResponse(responseCode = "202", description = "Queued", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "503", description = "The queue is full", useReturnTypeSchema = true)
+    ResponseEntity<IngestionJobResponse> triggerSync(Authentication authentication) {
         adminAccess.require(authentication);
+        IngestionJobResponse response = ingestionService.startFullSync();
+        HttpStatus status = response.accepted() ? HttpStatus.ACCEPTED : HttpStatus.SERVICE_UNAVAILABLE;
 
-        return ingestionService.startFullSync();
+        return ResponseEntity.status(status).body(response);
     }
 }

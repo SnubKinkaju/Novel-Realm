@@ -2,83 +2,90 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShelvingMenu } from '@/modules/shelving'
-import { category, entry, novel } from '../../../../support/library-fixtures'
+import { filed, novel, shelfRow, shelfSummary } from '../../../../support/library-fixtures'
 import { renderWithClient } from '../../../../support/render-with-client'
 import { stubApi, writesOf } from '../../../../support/stub-api'
 
-const DUNE = novel(7, 'Dune')
+const book = novel(7, 'Dune')
+const item = filed(book, 'PAUSED')
+const summary = shelfSummary([shelfRow(2, 'Classics')])
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
+afterEach(() => vi.unstubAllGlobals())
 describe('ShelvingMenu', () => {
-  it('follows the novel from its panel', async () => {
-    const user = userEvent.setup()
-    let library: unknown[] = []
-    const fetchMock = stubApi({
-      'GET /api/library': () => library,
-      'GET /api/categories': [],
-      'POST /api/library': () => {
-        library = [entry(DUNE, 'PLAN_TO_READ')]
+  it('adds in one tap without sending a status', async () => {
+    const fetchMock = stubApi({ 'GET /api/library': [], 'PUT /api/library/7': filed(book), 'GET /api/categories/summary': summary })
 
-        return library[0]
+    renderWithClient(<ShelvingMenu novelId={7} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
+    expect(await screen.findByText(/Sans étagère · Ranger/)).toBeInTheDocument()
+    expect(writesOf(fetchMock)).toEqual([{ route: 'PUT /api/library/7', body: {} }])
+  })
+  it('reads back a committed follow after a lost response', async () => {
+    const fetchMock = stubApi({
+      'GET /api/library': [],
+      'GET /api/categories/summary': summary,
+      'GET /api/library/7': filed(book),
+      'PUT /api/library/7': () => {
+        throw new TypeError('Connection closed')
       },
     })
 
-    renderWithClient(<ShelvingMenu novelId={DUNE.id} />)
-    await user.click(screen.getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
-    await user.click(within(screen.getByRole('menu')).getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
-
-    expect(await screen.findByText('Dans ma bibliothèque')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'À lire' })).toHaveAttribute('aria-pressed', 'true')
-    expect(writesOf(fetchMock)).toEqual([{ route: 'POST /api/library', body: { novelId: 7 } }])
+    renderWithClient(<ShelvingMenu novelId={7} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
+    expect(await screen.findByText(/Sans étagère · Ranger/)).toBeInTheDocument()
+    expect(writesOf(fetchMock)).toEqual([{ route: 'PUT /api/library/7', body: {} }])
   })
 
-  it('shelves a followed novel and changes its status', async () => {
+  it('discards a new shelf name when the account asks where to file a new novel', async () => {
     const user = userEvent.setup()
-    let shelves = [category(2, 'Classics')]
     const fetchMock = stubApi({
-      'GET /api/library': [entry(DUNE, 'READING')],
-      'GET /api/categories': () => shelves,
-      'POST /api/categories/2/novels': () => {
-        shelves = [category(2, 'Classics', [DUNE])]
-
-        return shelves[0]
-      },
-      'PATCH /api/library/7': entry(DUNE, 'COMPLETED'),
+      'GET /api/library': [],
+      'GET /api/categories/summary': summary,
+      'PUT /api/library/7': Response.json({ code: 'CATEGORY_SELECTION_REQUIRED', message: 'Choisissez les étagères.' }, { status: 409 }),
     })
 
-    renderWithClient(<ShelvingMenu novelId={DUNE.id} />)
-    await user.click(await screen.findByRole('button', { name: 'Dans ma bibliothèque — gérer' }))
-    await user.click(screen.getByRole('button', { name: 'Classics' }))
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Classics' })).toHaveAttribute('aria-pressed', 'true')
-    })
-    // The panel stays locked until the shelves are read again.
-    await waitFor(() => {
-      expect(screen.getByRole('menu')).not.toHaveClass('pointer-events-none')
-    })
-    await user.click(screen.getByRole('button', { name: 'Terminé' }))
+    renderWithClient(<ShelvingMenu novelId={7} />)
+    await user.click(screen.getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
+    const picker = await screen.findByRole('dialog')
 
-    await waitFor(() => {
-      expect(writesOf(fetchMock)).toEqual([
-        { route: 'POST /api/categories/2/novels', body: { novelId: 7 } },
-        { route: 'PATCH /api/library/7', body: { status: 'COMPLETED' } },
-      ])
-    })
+    await user.click(within(picker).getByRole('button', { name: 'Nouvelle étagère' }))
+    await user.type(within(picker).getByRole('textbox'), 'Voyages{Enter}')
+    expect(within(picker).getByRole('checkbox', { name: 'Voyages' })).toBeChecked()
+    await user.click(within(picker).getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(writesOf(fetchMock)).toEqual([{ route: 'PUT /api/library/7', body: {} }])
   })
 
-  it('closes on Escape', async () => {
-    const user = userEvent.setup()
-
-    stubApi({ 'GET /api/library': [], 'GET /api/categories': [] })
-    renderWithClient(<ShelvingMenu novelId={DUNE.id} />)
-    await user.click(screen.getByRole('button', { name: 'Ajouter à ma bibliothèque' }))
-    await user.keyboard('{Escape}')
-
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  it('files the checked shelf after confirmation', async () => {
+    const fetchMock = stubApi({
+      'GET /api/library': [item],
+      'GET /api/library/7': item,
+      'GET /api/categories/summary': summary,
+      'PUT /api/library/7/categories': filed(book, 'PAUSED', [2]),
     })
+
+    renderWithClient(<ShelvingMenu novelId={7} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ranger' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Classics' }))
+    expect(writesOf(fetchMock)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(writesOf(fetchMock)[0]?.route).toBe('PUT /api/library/7/categories')
+  })
+  it('dismisses the form without changing the saved status', async () => {
+    const fetchMock = stubApi({ 'GET /api/library': [item], 'GET /api/library/7': item, 'GET /api/categories/summary': summary })
+
+    renderWithClient(<ShelvingMenu novelId={7} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ranger' }))
+    const dialog = await screen.findByRole('dialog')
+
+    expect(within(dialog).getByRole('button', { name: 'En pause' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(writesOf(fetchMock)).toEqual([])
   })
 })

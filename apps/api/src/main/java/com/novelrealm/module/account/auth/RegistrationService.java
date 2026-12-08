@@ -1,11 +1,16 @@
 package com.novelrealm.module.account.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserRepository;
@@ -21,46 +26,84 @@ class RegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final WelcomeMailService welcomeMailService;
     private final AdminAccessService adminAccessService;
+    private final AttemptThrottleService throttle;
 
     RegistrationService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             WelcomeMailService welcomeMailService,
-            AdminAccessService adminAccessService) {
+            AdminAccessService adminAccessService,
+            AttemptThrottleService throttle) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.welcomeMailService = welcomeMailService;
         this.adminAccessService = adminAccessService;
+        this.throttle = throttle;
     }
 
-    /** @throws EmailAlreadyUsedException when an account already signs in with this email */
-    UserResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new EmailAlreadyUsedException(request.email());
+    /**
+     * @throws EmailAlreadyUsedException when an account already signs in with this email, whatever its case, including
+     *     one created by a concurrent registration that the unique index of the email refused
+     * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when this client registered too often
+     */
+    UserResponse register(RegisterRequest request, HttpServletRequest httpRequest) {
+        throttle.requireRegistrationAllowed(httpRequest);
+        String email = UserEntity.normalizeEmail(request.email());
+
+        if (userRepository.existsByEmail(email)) {
+            throw new EmailAlreadyUsedException(email);
         }
 
         String hashedPassword = passwordEncoder.encode(request.password());
-        UserEntity user = createAccount(
-                new UserEntity(request.pseudo(), request.email(), hashedPassword, AuthProviderType.LOCAL));
-        return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
+
+        try {
+            UserEntity user =
+                    createAccount(new UserEntity(request.pseudo(), email, hashedPassword, AuthProviderType.LOCAL));
+
+            return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
+        } catch (DataIntegrityViolationException exception) {
+            throw takenAddressOr(email, exception);
+        }
     }
 
     /**
      * The account of this Google email, created on its first sign-in without a password, with the Google picture as
-     * its avatar. An existing account of the same email, local or Google, is the one signed in.
+     * its avatar. An existing account of the same email, local or Google and whatever its case, is the one signed in.
      */
-    UserEntity googleAccount(String email, String pseudo, String pictureUrl) {
-        return userRepository.findByEmail(email).orElseGet(() -> {
-            UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
-            user.setAvatarUrl(pictureUrl);
-
-            return createAccount(user);
-        });
+    UserEntity googleAccount(String email, String pseudo, @Nullable String pictureUrl) {
+        return userRepository.findByEmail(email).orElseGet(() -> createGoogleAccount(email, pseudo, pictureUrl));
     }
 
-    /** A welcome mail that fails does not fail the account. */
+    /** Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. */
+    private UserEntity createGoogleAccount(String email, String pseudo, @Nullable String pictureUrl) {
+        UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
+        user.setAvatarUrl(pictureUrl);
+
+        try {
+            return createAccount(user);
+        } catch (DataIntegrityViolationException exception) {
+            return userRepository.findByEmail(email).orElseThrow(() -> exception);
+        }
+    }
+
+    /** A violation that leaves the address free, such as an address longer than its column, is not a taken one. */
+    private RuntimeException takenAddressOr(String email, DataIntegrityViolationException violation) {
+        if (userRepository.existsByEmail(email)) {
+            return new EmailAlreadyUsedException(email);
+        }
+
+        return violation;
+    }
+
+    /** A welcome mail that fails, or that the cap of the welcome mails holds back, does not fail the account. */
     private UserEntity createAccount(UserEntity user) {
         UserEntity saved = userRepository.save(user);
+
+        if (!throttle.welcomeMailAllowed()) {
+            log.warn("The cap of the welcome mails is reached: account {} gets none", saved.getId());
+
+            return saved;
+        }
 
         try {
             welcomeMailService.send(saved.getEmail(), saved.getPseudo());

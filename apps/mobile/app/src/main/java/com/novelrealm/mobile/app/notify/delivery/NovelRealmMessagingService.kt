@@ -13,7 +13,7 @@ class NovelRealmMessagingService : FirebaseMessagingService() {
         get() = (application as? PushComponentsOwner)?.pushComponents
 
     override fun onMessageReceived(message: RemoteMessage) {
-        push?.handler?.onMessage(message.data)
+        push?.onMessage(message.data)
     }
 
     override fun onNewToken(token: String) {

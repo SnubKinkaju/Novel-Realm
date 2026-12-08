@@ -1,0 +1,135 @@
+package com.novelrealm.mobile.core.ui.mentionpicker
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.mobile.core.designsystem.motion.rememberDiscussionHaptics
+import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+
+private val Anchor = TransformOrigin(pivotFractionX = 0.1f, pivotFractionY = 1f)
+
+@Composable
+fun MentionSuggestions(
+    state: MentionSuggestionsUiState,
+    onPick: (MentionSuggestionResponse) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = rememberReducedMotion()
+    // Closing clears the suggestions before their exit animation finishes.
+    var lastOpen by remember { mutableStateOf(state) }
+    val shown = if (state.isOpen) state else lastOpen
+
+    SideEffect { if (state.isOpen) lastOpen = state }
+
+    BackHandler(enabled = state.isOpen, onBack = onDismiss)
+
+    AnimatedVisibility(
+        visible = state.isOpen,
+        enter = if (reducedMotion) {
+            EnterTransition.None
+        } else {
+            fadeIn(tween(MentionPickerStyle.ENTER_MILLIS)) +
+                scaleIn(tween(MentionPickerStyle.ENTER_MILLIS), MentionPickerStyle.ENTER_SCALE, Anchor)
+        },
+        exit = if (reducedMotion) {
+            ExitTransition.None
+        } else {
+            fadeOut(tween(MentionPickerStyle.EXIT_MILLIS)) +
+                scaleOut(tween(MentionPickerStyle.EXIT_MILLIS), MentionPickerStyle.ENTER_SCALE, Anchor)
+        },
+        modifier = modifier,
+    ) {
+        MentionPopover(state = shown, onPick = onPick)
+    }
+}
+
+@Composable
+private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
+    val announcement = suggestionsAnnouncement(state)
+
+    Surface(
+        shape = MentionPickerStyle.Shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = MentionPickerStyle.TonalElevation,
+        shadowElevation = MentionPickerStyle.ShadowElevation,
+        border = BorderStroke(
+            MentionPickerStyle.BorderWidth,
+            MaterialTheme.colorScheme.onSurface.copy(alpha = MentionPickerStyle.BORDER_ALPHA),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (rememberReducedMotion()) Modifier else Modifier.animateContentSize())
+            .semantics {
+                paneTitle = "Lecteurs à mentionner"
+                stateDescription = announcement
+                liveRegion = LiveRegionMode.Polite
+            },
+    ) {
+        when {
+            state.suggestions.isNotEmpty() -> SuggestionList(state = state, onPick = onPick)
+            state.loading -> MentionSkeletonRows()
+            else -> MentionNoMatch()
+        }
+    }
+}
+
+@Composable
+private fun SuggestionList(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
+    val haptics = rememberDiscussionHaptics()
+    val listState = rememberLazyListState()
+    val query = state.query.orEmpty()
+
+    LaunchedEffect(query) { listState.scrollToItem(0) }
+
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(vertical = MentionPickerStyle.ListPadding),
+        modifier = Modifier.heightIn(
+            max = MentionPickerStyle.RowHeight * MentionPickerStyle.VISIBLE_ROWS + MentionPickerStyle.ListPadding * 2,
+        ),
+    ) {
+        items(state.suggestions, key = { it.id }) { suggestion ->
+            MentionSuggestionItem(
+                suggestion = suggestion,
+                query = query,
+                onClick = {
+                    haptics.tick()
+                    onPick(suggestion)
+                },
+                modifier = if (rememberReducedMotion()) Modifier else Modifier.animateItem(),
+            )
+        }
+    }
+}

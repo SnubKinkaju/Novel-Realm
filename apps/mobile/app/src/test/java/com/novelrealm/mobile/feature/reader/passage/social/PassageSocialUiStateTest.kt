@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
-import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.blockActivity
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,35 +31,80 @@ class PassageSocialUiStateTest {
     }
 
     @Test
-    fun closingTheThreadDropsTheDraftButKeepsTheActivityOfTheChapter() {
+    fun closingTheThreadKeepsTheDraftForItsBlockAndTheActivityOfTheChapter() {
         val activity = mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1))
-        val open = openDraft().copy(activity = activity, threadBlock = BLOCK, thread = listOf(comment(1)))
+        val open = openDraft().copy(
+            activity = activity,
+            threadBlock = BLOCK,
+            draftBlock = BLOCK,
+            thread = listOf(comment(1)),
+            highlightedCommentId = 1,
+        )
 
         val closed = open.withThreadClosed()
 
-        assertEquals(PassageSocialUiState(activity = activity, myPseudo = "Zoé"), closed)
+        val expected = openDraft().copy(
+            activity = activity,
+            draftBlock = BLOCK,
+            mentions = MentionSuggestionsUiState.Closed,
+            gifPickerOpen = false,
+        )
+
+        assertEquals(expected, closed)
     }
 
     @Test
-    fun aSentCommentEmptiesTheDraftAndCountsOneMoreCommentOnItsBlock() {
+    fun reopeningTheSameBlockBringsTheDraftBackAndAnotherBlockStartsEmpty() {
+        val closed =
+            openDraft().copy(draftBlock = BLOCK, gifPickerOpen = false, mentions = MentionSuggestionsUiState.Closed)
+
+        val same = closed.withThreadOpened(BLOCK)
+        val other = closed.withThreadOpened(BLOCK + 1)
+
+        assertEquals("@Alice superbe", same.draft)
+        assertEquals(Gif, same.attachedGif)
+        assertTrue(same.threadLoading)
+
+        val empty = PassageSocialUiState(
+            threadBlock = BLOCK + 1,
+            draftBlock = BLOCK + 1,
+            threadLoading = true,
+            myPseudo = "Zoé",
+        )
+
+        assertEquals(empty, other)
+    }
+
+    @Test
+    fun aSentCommentEmptiesTheDraftCountsOneMoreCommentOnItsBlockAndHighlightsIt() {
         val open = openDraft().copy(threadBlock = BLOCK, isSending = true)
 
-        val sent = open.withCommentSent(BLOCK)
+        val sent = open.withCommentSent(BLOCK, createdId = 9)
 
         val expected = PassageSocialUiState(
             threadBlock = BLOCK,
             activity = mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)),
             myPseudo = "Zoé",
+            highlightedCommentId = 9,
         )
 
         assertEquals(expected, sent)
+    }
+
+    @Test
+    fun theOpenThreadCountsTheCommentsItsParagraphMarkShows() {
+        val activity = mapOf(BLOCK to blockActivity(BLOCK, commentCount = 3))
+
+        assertEquals(3L, PassageSocialUiState(activity = activity, threadBlock = BLOCK).threadCommentCount)
+        assertEquals(0L, PassageSocialUiState(activity = activity, threadBlock = BLOCK + 1).threadCommentCount)
+        assertEquals(0L, PassageSocialUiState(activity = activity).threadCommentCount)
     }
 
     private fun openDraft() = PassageSocialUiState(
         draft = "@Alice superbe",
         spoiler = true,
         replyTo = comment(1),
-        mentionSuggestions = listOf(mentionCandidate(id = 10, pseudo = "Alice")),
+        mentions = MentionSuggestionsUiState("Al", listOf(mentionSuggestion(id = 10, pseudo = "Alice"))),
         gifPickerOpen = true,
         attachedGif = Gif,
         myPseudo = "Zoé",

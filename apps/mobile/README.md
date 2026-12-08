@@ -1,33 +1,20 @@
 # Novel Realm for Android
 
-The native Android client of Novel Realm, written in Kotlin with Jetpack Compose and Material 3. It is the client with every feature of the project, beside the web site of `apps/web`: it talks to the Spring Boot API of `apps/api` over `/api/**`, through a client generated from the API's contract, and its interface is in French.
-
-## What it does
-
-- Sign up and sign in with an email and a password; the session token is kept in encrypted preferences and renewed silently while the user is active.
-- Explore the catalogue, open the detail of a novel, read and write reviews with a rating.
-- Keep a library with a reading status per novel (plan to read, reading, paused, completed) and custom categories.
-- Read chapters with a configurable reader: four themes, three font families, size, line height, paragraph spacing, margins, justification, full screen and keep-screen-on. The progress and the scroll position are saved, and the history lists the chapters read.
-- Mark favourite chapters, save quotes from the text, and find them again from the profile.
-- Discuss: comments at the end of a chapter with replies, mentions, emoji reactions, votes and GIFs; comments and reactions on single paragraphs, inside the text. What other readers post or react appears live while the chapter is open.
-- Receive the replies, mentions, reactions and new chapters in the inbox, and as push notifications on the phone, even with the app closed: one Android channel per kind, which the user turns off in the settings of Android.
-- Edit the profile (avatar, banner), change the password, delete the account, see other readers' public profiles, and choose the theme mode and the accent colour.
-
-[docs/DESIGN.md](../../docs/DESIGN.md) describes its visual identity.
+The native Android client of Novel Realm, written in Kotlin with Jetpack Compose and Material 3. It is the client with every feature of the project, beside the web site of `apps/web`: it talks to the Spring Boot API of `apps/api` over `/api/**`, through a client generated from the API's contract, and its interface is in French. The [README](../../README.md) of the repository says what it does, and the guides of [docs/features/](../../docs/features/) follow each feature end to end. [The Android app](../../docs/architecture/mobile.md) describes its layers and its structure, and the [Design system](../../docs/design/design-system.md) its visual identity.
 
 ## Requirements
 
 `mise dev:setup` at the repository root installs what the app needs and asks first: the Android SDK packages (platform 36.1, build tools, platform tools), the emulator with a virtual device named `NovelRealm`, and `local.properties` pointing at the SDK. `mise dev:doctor` says what is still missing. Android Studio is not required; open `apps/mobile` in it if you prefer.
 
-| | |
+The following table gives the toolchain of the app; the exact versions live in `gradle/libs.versions.toml`:
+
+| Part | What it uses |
 |---|---|
 | Language | Kotlin 2.2, Jetpack Compose, Material 3 |
 | Build | Android Gradle Plugin 9.1 with its built-in Kotlin support, Gradle 9.3 through the wrapper |
 | SDK | `compileSdk` 36.1, `targetSdk` 36, `minSdk` 26 (Android 8.0) |
-| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation Compose, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage); Firebase Cloud Messaging (push notifications) and WorkManager (the catch-up of missed notifications, and polling on a phone without Google Play services) |
-| Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device |
-
-The exact versions live in `gradle/libs.versions.toml`.
+| Libraries | Retrofit and OkHttp with kotlinx.serialization, behind the client that openapi-generator writes from `apps/api/openapi.json`; Navigation 3, Coil (covers, animated GIFs), AndroidX Security (encrypted token storage); Firebase Cloud Messaging (push notifications) and WorkManager (downloads, the sync of reading progress, the catch-up of missed notifications) |
+| Tests | JUnit, Konsist for the architecture gates, Compose UI tests on a device; Macrobenchmark and UI Automator in the `baselineprofile` module |
 
 ## Run
 
@@ -41,17 +28,11 @@ mise app:logs       # follow the logs of the app (logcat)
 
 `mise app:run` starts the emulator itself when needed, or uses a phone plugged in over USB with debugging on. It runs `adb reverse tcp:8080 tcp:8080`, so that `localhost:8080` on the device is the API of the stack, and builds the app for `http://localhost:8080/`. `mise app:run --api <url>` builds it for another API.
 
-### Push notifications
-
-Firebase is initialized by hand from four values compiled into the app, without the google-services plugin nor its JSON file: the project id, the application id, the API key and the sender id of the Firebase project of Novel Realm, written as defaults in `app/build.gradle.kts`. They are public by nature, since every APK carries them. The keys `novelrealm.firebase.projectId`, `novelrealm.firebase.applicationId`, `novelrealm.firebase.apiKey` and `novelrealm.firebase.senderId` of `local.properties` override them; a build where one is blank has no push, and works otherwise. The server sends pushes only when it holds the credentials of the same Firebase project.
-
-### The address of the API
-
-The address is compiled into the app. It comes from the first of: the Gradle property `-Pnovelrealm.baseUrl=<url>`, then `novelrealm.baseUrl` in `local.properties`, then the production API, `https://novel-api.iap.software/`, reached through the Cloudflare tunnel. A build from Android Studio without either setting therefore talks to production. [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md#the-android-app-build) lists the addresses for an emulator, a phone over USB and a phone on Wi-Fi, and how a release is signed.
+The address of the API is compiled into the app, and a build without one talks to the production API: [The Android app build](../../docs/operations/configuration.md#the-android-app-build) says where the address comes from and lists the addresses for an emulator, a phone over USB and a phone on Wi-Fi. The same section says how the four Firebase values that give the app its push notifications are set and overridden.
 
 ## Check
 
-From the repository root:
+The following table gives the checks of the app, run from the repository root:
 
 | Command | What it runs |
 |---|---|
@@ -60,26 +41,65 @@ From the repository root:
 
 The limits of size and complexity are configured in `config/detekt/detekt.yml`, which the Weaver check `mobile-detekt` runs (rule `mobile-detekt-passes`); `config/detekt/baseline.xml` holds the debt that came before it. The guard `protected-files` keeps both files to the owner, and the reviewer rule `size-and-complexity` judges what detekt has no rule for.
 
-A release build runs from this folder with `./gradlew :app:assembleRelease`; without a release key in `local.properties` it is signed with the debug key, which serves to measure a release on your own phone; [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md#the-android-app-build) says how a distributed build is signed.
+Unit tests live in `app/src/test/`, with the Konsist gates `ArchitectureGateTest`, `ScreenAnatomyGateTest` and `BackupRulesGateTest` at its root, and instrumented tests in `app/src/androidTest/`.
 
-## Structure
+A release build runs from this folder with `./gradlew :app:assembleRelease`. Without a release key in `local.properties` it is signed with the debug key, which serves to measure a release on your own phone; [The Android app build](../../docs/operations/configuration.md#the-android-app-build) says how a distributed build is signed.
 
-The sources live in `app/src/main/java/com/novelrealm/mobile/`, in these layers. `MainActivity` and `NovelRealmApp` sit at the root of the package.
+The versions that the build resolves, transitive ones included, are locked in `app/gradle.lockfile` and `baselineprofile/gradle.lockfile`. After a change of `gradle/libs.versions.toml` or of the dependencies of a build file, write them again from this folder with `./gradlew :app:dependencies :baselineprofile:dependencies --write-locks`, and commit their diff with the change: a library that moves another, Compose say, shows there.
 
-| Layer | Content |
+## Measure
+
+The `baselineprofile` module measures the app on a device and generates its baseline profile, with Macrobenchmark and UI Automator. It drives the `benchmarkRelease` build of the app: release code, profileable, signed with the debug key and installed as its own app, Novel Realm Bench (`com.novelrealm.mobile.benchmark`), beside the real one, so that a run on a phone never replaces the app nor signs it out. On their first launch the tests sign in with an account that the command passes as instrumentation arguments, so that no password is written in the sources:
+
+```bash
+cd apps/mobile
+./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest \
+  -Pnovelrealm.baseUrl=http://localhost:8080/ \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkEmail=<email> \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkPassword=<password>
+```
+
+The following table gives the tests of the module:
+
+| Test | What it measures |
 |---|---|
-| `app` | The shell: the root, the NavHosts, the tab bar and the bell; `app/notify`, the push notifications: the messaging service, the channels, the catch-up workers and the request of the permission. |
-| `feature/<name>` | One package per product capability: its screens, their ViewModels, states and actions, and the components only they use. |
-| `core/network` | `ApiResult` and `safeApiCall`, the authentication interceptor, the image URLs. |
-| `core/data/<subject>` | The repositories and the local stores, one package per API module (`account`, `activity`, `catalog`, `library`, `reading`, `review`, `discussion`, `passage`, `notification`), plus `session` (the encrypted token) and `preferences`. |
-| `core/designsystem/<subject>` | The theme and the components that know nothing of the product: placeholders, banners, the sheet scrim, the settings rows, the selection style. |
-| `core/ui/<subject>` | The composables of the product that several features share: novel covers and grid items, comment threads, mentions, emoji, GIF images, paging, dates, the profile card. They take values and lambdas. |
-| `di` | `AppContainer`, the object graph built by hand: the HTTP client, the APIs, the repositories and the stores. A ViewModel factory reaches it with `CreationExtras.appContainer()`. |
+| `StartupBenchmark` | The cold, warm and hot starts to the library, without compiled code and with the baseline profile of the APK: the time to initial and to full display. |
+| `NavigationBenchmark` | The frames of opening a novel from the library, of going back from it, of opening Profil and of going back from the reader, each the first of its kind in a new process. |
+| `ScrollBenchmark` | The frames of swiping through the tabs of the library and of scrolling the text of a chapter. |
+| `SocialJourneys` | The frames of the social screens, each journey also failing when its screen shows no content: opening and scrolling the Fil, a post and back, the composer and its quote cards, the gallery of quote cards and La Forge, the favourite novels, the pinned quote and the shared shelves of the profile, the member lists, and opening and browsing the public profile of another member. None writes to the server. |
+| `LibraryScreenJourneys`, `ExploreScreenJourneys`, `NovelScreenJourneys`, `ReaderScreenJourneys` | One journey per screen of the library, Recents, Explorer, the novel page with its reviews, and the reader: the frames of opening the screen, scrolling it and using it without writing to the server, its opening measured apart from its scrolling where it loads a lot. A journey fails when its screen does not show its content. |
+| `ProfileMessagesSettingsJourneys` | One journey per screen of the member's own space, each also failing when its screen shows no content: the profile, its tabs and its form, the notifications and their filter, the mailbox, its folders, a conversation and its composer, a new message, the settings of the messages, and the settings with their search and each of their pages. None writes to the server or changes a setting. |
+| `BaselineProfileGenerator` | The start of the app to its library, which the baseline profile and the startup profile record, on an emulator of API 33 or later. |
 
-A screen reaches the network through the repositories of `core/data`, which return their results wrapped in `ApiResult`. A screen is its `Route`, `Screen`, `ViewModel`, `UiState` and `Action` side by side in its feature package; [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#the-android-app) draws how the layers depend on each other.
+Other arguments adjust a run: `benchmarkNovel` names the novel the reader journeys open through the search of Explorer (Shadow Slave by default), `benchmarkMember` names the follower of the account whose public profile the social journeys open (Anais_M by default), `benchmarkGenre` names the genre the screen journeys filter the catalog on and look up from the novel page (Fantasy by default), `benchmarkCommentsNovel` names the novel whose first chapter holds the comments the reader journeys open (Les Marées d'Ardent by default), `benchmarkIterations` sets the iterations of every measurement, 10 by default, `androidx.benchmark.suppressErrors=EMULATOR` lets the measurements run on an emulator, and `androidx.benchmark.dryRunMode.enable=true` runs each test once, to check its journey. The results, a JSON file and a Perfetto trace per iteration, land in `baselineprofile/build/outputs/connected_android_test_additional_output/`.
 
-The client of the API is generated at every build from the contract the API commits, `apps/api/openapi.json`: the Retrofit interfaces land in `com.novelrealm.client.api` and the kotlinx.serialization models in `com.novelrealm.client.model`, under `app/build/generated`, never committed. `AppContainer` creates the interfaces, the repositories of `core/data` call them, and the features read the generated models. A breaking change of the contract therefore fails the build of the app wherever the app uses what changed.
+The opening journeys also measure what an opening costs the runtime and how long it makes the member wait. `ArtMetric` counts the class loading, verification and JIT of each one, `artClassLoadCount` and the like: much of it is code the baseline profile misses, little of it leaves the cost to composition and text. The app writes an asynchronous trace section, `open:reader`, `open:novel`, `open:newMessage`, `open:settings`, `open:profile` and `open:mailbox`, from the tap that pushes the screen's route to the first frame that draws its content (`app/src/main/java/com/novelrealm/mobile/core/ui/opening/OpeningTrace.kt`), and `TraceSectionMetric` reports it as `tapToReaderFirstMs` and the like: the latency of the opening rather than its worst frame. It reads the section from the app's process, so the Xiaomi, whose trace loses the RenderThread, reports it too. The reader opens two ways: `openReaderAtTop` at the top of a chapter, and `openReaderResumed` where the reading stopped, the common case; each first places the account's reading of the novel there, once.
 
-`ArchitectureGateTest` (the layers and their imports) and `ScreenAnatomyGateTest` (the files of a screen), Konsist tests in `app/src/test/`, hold this structure with the Weaver checks `mobile-folders` and `jvm-naming` and the reviewer rules `mobile-features-and-core`, `mobile-screen-anatomy`, `mobile-data-layer`, `mobile-di` and `folders-name-a-subject`.
+The baseline profile of the app, `app/src/release/generated/baselineProfiles/baseline-prof.txt`, and its startup profile, `startup-prof.txt` beside it, are generated, never written by hand. Generate them again after a change of the screens or of a library, on an emulator of API 33 or later that reaches the development stack, with an account of its database:
 
-Unit tests live in `app/src/test/`, instrumented tests in `app/src/androidTest/`.
+```bash
+cd apps/mobile
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile \
+  -Pnovelrealm.baseUrl=http://10.0.2.2:8080/ \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkEmail=<email> \
+  -Pandroid.testInstrumentationRunnerArguments.benchmarkPassword=<password>
+```
+
+The command runs `BaselineProfileGenerator` and every journey of the module, whose rule collects, three times, the code that the journey runs rather than measuring its frames, then merges it all: the profile covers each screen a journey visits. The release build compiles it into the APK, at `assets/dexopt/baseline.prof`, and into the dex metadata beside it, which `mise app:release` copies to `assets/art-profile/baseline.prof`; the startup profile orders the classes of the dex files for the start.
+
+> [!NOTE]
+> A Xiaomi phone needs three things. It asks to confirm each install over USB, Gradle's included. It drops the broadcasts that Macrobenchmark sends to the stopped app, to install its profile and to clear its shader cache, unless the app may start on its own: `adb shell cmd appops set com.novelrealm.mobile.benchmark 10008 allow`, the Autostart switch of its Security app. And its system trace loses the name of the app's RenderThread in some iterations, which fails the frame measurements: `benchmarkFrames=gfxinfo` reads the frames from `dumpsys gfxinfo` instead.
+
+### The check before a release
+
+`mise app:bench` measures the release on the phone before it ships, from the repository root, with the development stack up and the account of the journeys in two variables:
+
+```bash
+NOVELREALM_BENCH_EMAIL=<email> NOVELREALM_BENCH_PASSWORD=<password> mise app:bench
+```
+
+It refuses a phone whose battery is under 50 %, that charges, whose battery is at 35 °C or more, or that saves power, and says which: charging warms the phone and throttles it, so reach it over wireless debugging (`adb pair`, then `adb connect`) rather than USB. It then installs the release APK over the app as a member installs it, built by `mise app:release` at the version of the last tag, or given with `--apk`, and says whether ART compiled its profile at install (`speed-profile`) or queued it for its background compilation. An app that adb refuses to replace, one signed with another key, is never uninstalled. Novel Realm Bench and the tests are installed beside it, built for the API of `--api` or given with `--bench-apks`.
+
+The journeys it runs are those of `baselineprofile/budgets.json`, 10 iterations each, their frames read from `dumpsys gfxinfo`. It writes `summary.txt` and `medians.json` to `.cache/agents/bench/<tag or commit>/`, and compares them with the latest earlier run of the same phone model, or with the run of `--base`. A journey offends when a median exceeds its budget, when its jank exceeds 5 % over 60 frames or more, or when a budgeted median grows by more than 20 % and 2 ms on the earlier run; an offending journey runs a second time, and the check fails only when it offends again, never on one run. Each budget caps the median of a metric of the JSON, the worst frame being read as `gfxFrameTime99thPercentileMs`: `dumpsys gfxinfo` gives no longest frame, so the frames over 50 ms and the frozen frames are left to a Perfetto trace of the journey.
+
+`--emulator` runs the check on an emulator, for the check itself rather than for its numbers: it skips the battery, lets Macrobenchmark measure an emulator, turns off the task snapshots that crash the system server of the repository's emulator image, and fails only on a regression against the earlier runs of the emulator, the budgets being the phone's.

@@ -6,7 +6,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
-import com.novelrealm.module.notification.bell.NotificationReadEvent;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 /**
  * Moves the streams of the bell once a change of the bell is committed: a notification rolled back is never announced,

@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { call } from '@/lib/api/api.call'
 import type { NotificationResponse } from '@/lib/api/schema'
-import { notificationReads } from './notifications.queries'
+import { sessionQuery } from '@/modules/session'
+import { notificationReads, unreadCountQuery } from './notifications.queries'
 
 function useMarkNotificationRead() {
   const client = useQueryClient()
@@ -30,5 +31,25 @@ export function useMarkAllNotificationsRead() {
   return useMutation({
     mutationFn: () => call('post', '/api/notifications/read-all'),
     onSuccess: () => client.invalidateQueries(notificationReads),
+  })
+}
+
+export function useMarkChapterNotificationsRead() {
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ chapterId }: { chapterId: number; userId: number }) =>
+      call('post', '/api/notifications/chapters/{chapterId}/read', { path: { chapterId } }),
+    onSuccess: (result, { userId }) => {
+      if (client.getQueryData(sessionQuery.queryKey)?.id !== userId) return
+
+      const previous = client.getQueryData(unreadCountQuery.queryKey)
+
+      client.setQueryData(unreadCountQuery.queryKey, { count: result.unreadCount })
+
+      if (result.marked > 0 || previous?.count !== result.unreadCount) {
+        void client.invalidateQueries(notificationReads)
+      }
+    },
   })
 }

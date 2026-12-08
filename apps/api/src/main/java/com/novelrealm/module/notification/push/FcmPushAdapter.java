@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,7 +84,7 @@ class FcmPushAdapter implements PushPort {
         synchronized (credentials) {
             credentials.refreshIfExpired();
 
-            return credentials.getAccessToken().getTokenValue();
+            return Objects.requireNonNull(credentials.getAccessToken()).getTokenValue();
         }
     }
 
@@ -112,7 +113,7 @@ class FcmPushAdapter implements PushPort {
             }
         }
 
-        if (codes.contains(UNREGISTERED) || codes.contains(INVALID_ARGUMENT) && message.contains(NOT_A_TOKEN)) {
+        if (codes.contains(UNREGISTERED) || (codes.contains(INVALID_ARGUMENT) && message.contains(NOT_A_TOKEN))) {
             return PushStatus.TOKEN_GONE;
         }
 

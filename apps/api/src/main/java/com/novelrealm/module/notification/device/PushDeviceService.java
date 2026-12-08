@@ -59,6 +59,17 @@ public class PushDeviceService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<String> enabledTokens(long userId) {
+        return deviceRepository.enabledTokens(userId);
+    }
+
+    /** Read sync must reach devices even after their notification channels are disabled. */
+    @Transactional(readOnly = true)
+    public List<String> tokensOf(Long userId) {
+        return deviceRepository.findByUserId(userId).stream().map(PushDeviceEntity::getToken).toList();
+    }
+
     /** A token that FCM no longer knows: the app was uninstalled, or its data cleared. */
     @Transactional
     public void forget(String token) {

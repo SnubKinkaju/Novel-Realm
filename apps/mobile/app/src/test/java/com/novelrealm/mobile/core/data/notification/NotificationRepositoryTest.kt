@@ -1,9 +1,20 @@
 package com.novelrealm.mobile.core.data.notification
 
+import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.client.model.SourceKind
+import com.novelrealm.client.model.UnreadCountResponse
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -22,7 +33,174 @@ private val JSON = Json {
     isLenient = true
 }
 
+private val SECOND = TimeUnit.SECONDS.toNanos(1)
+
 class NotificationRepositoryTest {
+    private var clock = 0L
+    private var countRequests = 0
+    private var commentReads = 0
+    private val api = FakeNotificationApi().apply {
+        onUnreadCount = {
+            countRequests++
+            UnreadCountResponse(countRequests.toLong())
+        }
+
+        onMarkCommentRead = { _, _ ->
+            commentReads++
+            NotificationReadResponse(marked = 1, unreadCount = 0)
+        }
+    }
+
+    private fun clocked() = NotificationRepository(api,
+        InboxUnreadRepository(api, InboxUnreadStore(InMemorySharedPreferences()) { "reader" })) { clock }
+
+    @Test
+    fun checksOfTheBellWithinFiveSecondsShareOneCount() = runTest {
+        val repository = clocked()
+
+        repository.unreadCount()
+        clock += 4 * SECOND
+        repository.unreadCount()
+
+        assertEquals(1, countRequests)
+        clock += 2 * SECOND
+        assertEquals(ApiResult.Success(2L), repository.unreadCount())
+        assertEquals(2L, repository.unread.value)
+    }
+
+    @Test
+    fun checksThatQueueBehindACountInFlightShareIt() = runTest {
+        val answer = CompletableDeferred<UnreadCountResponse>()
+        api.onUnreadCount = {
+            countRequests++
+            answer.await()
+        }
+
+        val repository = clocked()
+
+        val checks = List(3) { launch(start = CoroutineStart.UNDISPATCHED) { repository.unreadCount() } }
+        answer.complete(UnreadCountResponse(4))
+        checks.joinAll()
+
+        assertEquals(1, countRequests)
+        assertEquals(4L, repository.unread.value)
+    }
+
+    @Test
+    fun aRefreshAsksTheServerEvenRightAfterACheck() = runTest {
+        val repository = clocked()
+
+        repository.unreadCount()
+        clock += 1
+        repository.refresh()
+
+        assertEquals(2, countRequests)
+        assertEquals(2L, repository.unread.value)
+    }
+
+    @Test
+    fun aFailedCountLeavesTheNextCheckFreeToAskAgain() = runTest {
+        api.onUnreadCount = {
+            countRequests++
+
+            if (countRequests == 1) throw IOException("offline") else UnreadCountResponse(3)
+        }
+
+        val repository = clocked()
+
+        repository.unreadCount()
+        clock += 1
+        repository.unreadCount()
+
+        assertEquals(2, countRequests)
+        assertEquals(3L, repository.unread.value)
+    }
+
+    @Test
+    fun aCommentSeenAgainIsNotMarkedReadAgainUntilARefresh() = runTest {
+        val repository = clocked()
+
+        repeat(3) { repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4) }
+        repository.markCommentRead(SourceKind.PASSAGE_COMMENT, 4)
+
+        assertEquals(2, commentReads)
+        repository.refresh()
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+        assertEquals(3, commentReads)
+    }
+
+    @Test
+    fun aCommentWhoseReadFailedIsSentAgain() = runTest {
+        api.onMarkCommentRead = { _, _ ->
+            commentReads++
+
+            if (commentReads == 1) throw IOException("offline") else NotificationReadResponse(1, 0)
+        }
+
+        val repository = clocked()
+
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+
+        val second = repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+
+        assertEquals(2, commentReads)
+        assertEquals(ApiResult.Success(NotificationReadResponse(1, 1)), second)
+    }
+
+    @Test
+    fun aCountThatGrowsLetsTheCommentsSeenBeMarkedAgain() = runTest {
+        val repository = clocked()
+
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+        repository.unreadCount()
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+
+        assertEquals(2, commentReads)
+    }
+
+    @Test
+    fun signingOutForgetsTheCommentsReadAndTheLastCount() = runTest {
+        api.onMarkCommentRead = { _, _ ->
+            commentReads++
+            NotificationReadResponse(marked = 0, unreadCount = 0)
+        }
+
+        val repository = clocked()
+
+        repository.unreadCount()
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+        repository.onSessionEnded()
+        repository.unreadCount()
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+
+        assertEquals(2, countRequests)
+        assertEquals(2, commentReads)
+    }
+
+    @Test
+    fun aRemoteRefreshPreservesTheLocalReadThatMustReconcileTheShade() = runTest {
+        val api = FakeNotificationApi().apply { onMarkChapterRead = { NotificationReadResponse(1, 0) } }
+        val repository = notificationRepository(api)
+
+        repository.markChapterRead(7)
+        repository.refresh()
+
+        assertEquals(1L, repository.localReads.value)
+        assertEquals(2L, repository.changes.value)
+    }
+
+    @Test
+    fun aCountThatArrivesAfterSignOutCannotRestoreThePreviousBadge() = runTest {
+        val answer = CompletableDeferred<UnreadCountResponse>()
+        val repository = notificationRepository(FakeNotificationApi().apply { onUnreadCount = { answer.await() } })
+        val loading = launch(start = CoroutineStart.UNDISPATCHED) { repository.unreadCount() }
+
+        repository.onSessionEnded()
+        answer.complete(UnreadCountResponse(5))
+        loading.join()
+
+        assertEquals(0L, repository.unread.value)
+    }
 
     @Test
     fun theListAsksForTheFilterAndThePageGiven() = runTest {
@@ -34,7 +212,7 @@ class NotificationRepositoryTest {
             }
         }
 
-        val result = NotificationRepository(notificationApi).list(unreadOnly = true, page = 2)
+        val result = notificationRepository(notificationApi).list(unreadOnly = true, page = 2)
 
         assertEquals(listOf(true to 2), requests)
         assertEquals(ApiResult.Success(notificationPage(listOf(notification(id = 1)))), result)
@@ -50,7 +228,7 @@ class NotificationRepositoryTest {
             }
         }
 
-        val result = NotificationRepository(notificationApi).unreadAfter(12)
+        val result = notificationRepository(notificationApi).unreadAfter(12)
 
         val expected = NotificationQuery(unreadOnly = true, after = 12, page = 0, size = CATCH_UP_PAGE_SIZE)
 
@@ -61,7 +239,7 @@ class NotificationRepositoryTest {
     @Test
     fun theLatestSeqIsThatOfTheNewestNotificationOrZero() = runTest {
         val notificationApi = FakeNotificationApi()
-        val repository = NotificationRepository(notificationApi)
+        val repository = notificationRepository(notificationApi)
 
         assertEquals(ApiResult.Success(0L), repository.latestSeq())
 

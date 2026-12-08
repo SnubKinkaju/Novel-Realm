@@ -10,6 +10,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Where a reader stands in a chapter: read or not, the scroll position, and the time of the latest change, which the
  * history and the reading days use. The pair (user, chapter) is the key.
@@ -36,12 +38,29 @@ class ChapterProgressEntity {
     @Column(name = "read_at", nullable = false)
     private Instant readAt;
 
+    @Column(name = "last_opened_at")
+    private @Nullable Instant lastOpenedAt;
+
+    @Column(name = "last_finished_at")
+    private @Nullable Instant lastFinishedAt;
+
+    void open() {
+        lastOpenedAt = Instant.now();
+    }
+
+    void finish() {
+        lastFinishedAt = Instant.now();
+        read = true;
+        scrollPosition = SaveChapterPositionRequest.END_OF_CHAPTER;
+    }
+
     protected ChapterProgressEntity() {
     }
 
     ChapterProgressEntity(Long userId, Long chapterId) {
         this.userId = userId;
         this.chapterId = chapterId;
+        this.readAt = Instant.now();
     }
 
     @PrePersist
@@ -68,6 +87,14 @@ class ChapterProgressEntity {
 
     void setScrollPosition(int scrollPosition) {
         this.scrollPosition = scrollPosition;
+    }
+
+    @Nullable Instant getLastOpenedAt() {
+        return lastOpenedAt;
+    }
+
+    @Nullable Instant getLastFinishedAt() {
+        return lastFinishedAt;
     }
 
     Instant getReadAt() {

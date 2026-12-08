@@ -27,7 +27,11 @@ public class MailService {
         this.fromAddress = fromAddress;
     }
 
-    /** @throws org.springframework.mail.MailException when the message cannot be built or sent */
+    /**
+     * Sends an HTML mail from the address of the site.
+     *
+     * @throws org.springframework.mail.MailException when the message cannot be built or sent
+     */
     public void sendHtml(String toAddress, String subject, String html) {
         MimeMessage message = mailSender.createMimeMessage();
 

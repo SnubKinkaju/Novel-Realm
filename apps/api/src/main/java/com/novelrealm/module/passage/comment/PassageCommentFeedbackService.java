@@ -1,5 +1,7 @@
 package com.novelrealm.module.passage.comment;
 
+import java.util.List;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,8 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
@@ -24,7 +28,8 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 /**
  * The reactions and votes of the readers on a comment of a passage, not on the block it hangs on. Only a comment takes
  * them: a reaction, a quote or a highlight answers as missing. An emoji put, or a vote for, on the comment of someone
- * else tells its author, in the transaction of the gesture.
+ * else tells its author, in the transaction of the gesture. A comment whose author blocked the reader, or was blocked by
+ * them, answers as missing.
  */
 @Service
 class PassageCommentFeedbackService {
@@ -33,6 +38,7 @@ class PassageCommentFeedbackService {
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
+    private final CommentReactorService reactors;
     private final CommentVoteService votes;
     private final ApplicationEventPublisher events;
 
@@ -41,20 +47,22 @@ class PassageCommentFeedbackService {
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
+            CommentReactorService reactors,
             CommentVoteService votes,
             ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
+        this.reactors = reactors;
         this.votes = votes;
         this.events = events;
     }
 
     @Transactional
     CommentReactionsResponse react(String email, Long annotationId, String emoji) {
-        PassageAnnotationEntity comment = requireComment(annotationId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
         CommentReactionsResponse after = reactions.toggle(SourceKind.PASSAGE_COMMENT, annotationId, readerId, emoji);
 
         if (EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent()) {
@@ -67,10 +75,17 @@ class PassageCommentFeedbackService {
         return after;
     }
 
+    @Transactional(readOnly = true)
+    List<ReactorResponse> reactors(String email, Long annotationId) {
+        requireComment(annotationId);
+
+        return reactors.reactors(SourceKind.PASSAGE_COMMENT, annotationId, userDirectory.requireIdByEmail(email));
+    }
+
     @Transactional
     CommentVotesResponse vote(String email, Long annotationId, int value) {
-        PassageAnnotationEntity comment = requireComment(annotationId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
         CommentVotesResponse after = votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, readerId, value);
 
         if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
@@ -81,6 +96,16 @@ class PassageCommentFeedbackService {
                 comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
 
         return after;
+    }
+
+    private PassageAnnotationEntity requireReachableComment(Long annotationId, Long readerId) {
+        PassageAnnotationEntity comment = requireComment(annotationId);
+
+        if (userDirectory.blocked(readerId, comment.getUserId())) {
+            throw new PassageAnnotationNotFoundException(annotationId);
+        }
+
+        return comment;
     }
 
     private PassageAnnotationEntity requireComment(Long annotationId) {

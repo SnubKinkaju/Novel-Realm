@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -31,7 +31,7 @@ fun NotificationPermissionPanel(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val shouldAsk = canAsk && !uiState.asked && !isGranted(context)
 
-    LaunchedEffect(shouldAsk) {
+    SideEffect(shouldAsk) {
         if (shouldAsk) {
             viewModel.onAction(NotificationPermissionAction.Asked)
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)

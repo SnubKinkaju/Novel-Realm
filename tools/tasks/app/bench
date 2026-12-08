@@ -1,0 +1,295 @@
+#!/usr/bin/env bash
+#MISE description="Measure the release on the phone plugged in: the opening and scroll journeys against apps/mobile/baselineprofile/budgets.json"
+#USAGE flag "--serial <serial>" help="The device, when adb sees several"
+#USAGE flag "--emulator" help="The device is an emulator: no battery checks, and only regressions against its earlier runs fail"
+#USAGE flag "--apk <file>" help="The release APK to install, its profile embedded as mise app:release writes it; built from HEAD when omitted"
+#USAGE flag "--bench-apks <folder>" help="The folder of app-benchmarkRelease.apk and baselineprofile-benchmarkRelease.apk; built when omitted"
+#USAGE flag "--api <url>" default="http://localhost:8080/" help="The API of the journeys, reached through adb reverse when local"
+#USAGE flag "--iterations <count>" default="10" help="The iterations of each journey"
+#USAGE flag "--base <folder>" help="The earlier run to compare with; the latest of the same device model when omitted"
+# The check before a release (docs/runbooks/publish-a-release.md). It refuses a phone whose battery is under 50 %,
+# charging, warm or saving power; installs the release over the app as a member installs it, never uninstalling it, and
+# says whether ART compiled its profile; installs Novel Realm Bench and the tests beside it, which it may replace; runs
+# the journeys of the budgets, 10 iterations each, their frames read from dumpsys gfxinfo; writes summary.txt and
+# medians.json to .cache/agents/bench/<tag or commit>/; and fails when a journey exceeds its budget or regresses by
+# more than 20 % on the earlier run, twice in a row: an offending journey runs a second time before it counts.
+# The account of the journeys: NOVELREALM_BENCH_EMAIL and NOVELREALM_BENCH_PASSWORD, an account of the API's database.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/android.sh
+source "$ROOT/tools/tasks/_lib/android.sh"
+
+readonly BUDGETS=$ROOT/apps/mobile/baselineprofile/budgets.json
+readonly BENCH_LIB=$ROOT/tools/tasks/_lib/bench.mjs
+readonly RUNS_DIR=$ROOT/.cache/agents/bench
+readonly BENCH_APP=$APP_ID.benchmark
+readonly TESTS=com.novelrealm.baselineprofile
+readonly DEVICE_OUTPUT=/sdcard/Android/media/$TESTS/additional_test_output
+readonly BUILT_BENCH=$ROOT/apps/mobile/app/build/outputs/apk/benchmarkRelease/app-benchmarkRelease.apk
+readonly TESTS_OUTPUTS=$ROOT/apps/mobile/baselineprofile/build/outputs/apk/benchmarkRelease
+readonly BUILT_TESTS=$TESTS_OUTPUTS/baselineprofile-benchmarkRelease.apk
+readonly RUNNER=$TESTS/androidx.test.runner.AndroidJUnitRunner
+readonly MIN_LEVEL=50
+# The battery's temperature, in tenths of a degree as dumpsys reports it: 35 °C.
+readonly MAX_TENTHS=350
+# dumpsys battery's status: 2 charging, 5 full, both on the charger.
+readonly CHARGING=2
+readonly FULL=5
+
+# Set once by main: the device, whether it is an emulator, and the folder of the run.
+serial=''
+emulator=false
+out=''
+
+device() {
+  "$ADB" -s "$serial" "$@"
+}
+
+# The device of --serial or ANDROID_SERIAL, else the only one adb sees.
+choose_device() {
+  local listing state
+  local -a found=()
+
+  serial=${usage_serial:-${ANDROID_SERIAL:-}}
+  if [[ -z $serial ]]; then
+    listing=$("$ADB" devices 2> /dev/null) || listing=''
+    listing=$(awk 'NR > 1 && $2 == "device" { print $1 }' <<< "$listing")
+    [[ -z $listing ]] || mapfile -t found <<< "$listing"
+    ((${#found[@]} > 0)) || fail "No device: plug the phone in, or start an emulator."
+    ((${#found[@]} == 1)) || fail "adb sees ${#found[@]} devices (${found[*]}): choose one with --serial."
+    serial=${found[0]}
+  fi
+
+  state=$(device get-state 2> /dev/null) || state=''
+  [[ $state == device ]] || fail "No device $serial: plug it in, or check adb devices."
+}
+
+# Refuses an emulator taken for a phone, and a phone taken for an emulator: their numbers never compare.
+check_kind() {
+  local qemu
+
+  qemu=$(device shell getprop ro.kernel.qemu)
+  qemu=${qemu%$'\r'}
+  if [[ $qemu == 1 && $emulator != true ]]; then
+    fail "$serial is an emulator: pass --emulator, whose runs compare only with other emulator runs."
+  fi
+
+  if [[ $qemu != 1 && $emulator == true ]]; then
+    fail "$serial is not an emulator: leave --emulator out, so that the phone's battery is checked."
+  fi
+}
+
+# The value of a field of dumpsys battery, such as `level: 92`.
+battery_field() {
+  local name=$1 report=$2
+
+  awk -F ': ' -v name="$name" '$1 ~ "^ *" name "$" { sub(/\r$/, "", $2); print $2; exit }' <<< "$report"
+}
+
+# A run on a phone that charges, warms or saves power measures the charger and the throttling, not the app.
+check_battery() {
+  local report level status tenths saver
+
+  report=$(device shell dumpsys battery)
+  level=$(battery_field level "$report")
+  status=$(battery_field status "$report")
+  tenths=$(battery_field temperature "$report")
+  saver=$(device shell settings get global low_power)
+  [[ $level =~ ^[0-9]+$ && $status =~ ^[0-9]+$ && $tenths =~ ^[0-9]+$ ]] \
+    || fail "dumpsys battery reports no level, status or temperature: is $serial a phone?"
+
+  ((level >= MIN_LEVEL)) || fail "The battery is at $level %: charge it above $MIN_LEVEL %, then unplug the charger."
+  if ((status == CHARGING || status == FULL)); then
+    fail "The phone is on its charger (battery status $status), which warms it: unplug it and reach it over" \
+      "wireless debugging (adb pair, adb connect), or turn its charging off."
+  fi
+
+  ((tenths < MAX_TENTHS)) || fail "The battery is at $((tenths / 10)).$((tenths % 10)) °C: let it cool below 35 °C."
+  [[ ${saver%$'\r'} != 1 ]] || fail "Battery saver is on, which slows the processor: turn it off."
+}
+
+# The tag of HEAD, else its commit, marked dirty when apps/mobile differs from it; an emulator's runs apart.
+run_label() {
+  local label changes
+
+  label=$(git -C "$ROOT" describe --tags --exact-match 2> /dev/null) || label=$(git -C "$ROOT" rev-parse --short HEAD)
+  changes=$(git -C "$ROOT" status --porcelain -- apps/mobile)
+  [[ -z $changes ]] || label=$label-dirty
+  [[ $emulator != true ]] || label=emulator-$label
+  echo "$label"
+}
+
+# The release APK with its profile: --apk, else `mise app:release` at the version of the last tag, which installs over
+# the release a member has, of the same version or an earlier one.
+release_apk() {
+  local tag
+
+  if [[ -n ${usage_apk:-} ]]; then
+    [[ -f $usage_apk ]] || fail "No APK $usage_apk."
+    echo "$usage_apk"
+    return
+  fi
+
+  tag=$(git -C "$ROOT" describe --tags --abbrev=0 2> /dev/null) || fail "No release tag to build: pass --apk."
+  bash "$ROOT/tools/tasks/app/release" "${tag#v}" >&2
+  echo "$ROOT/apps/mobile/app/build/release/novel-realm-${tag#v}.apk"
+}
+
+# Copies Novel Realm Bench and the tests to $out/apks: from --bench-apks, else built for the API of the journeys.
+bench_apks() {
+  local api=$1
+  local from=${usage_bench_apks:-}
+
+  if [[ -z $from ]]; then
+    (cd "$ROOT/apps/mobile" && sh gradlew :app:assembleBenchmarkRelease :baselineprofile:assembleBenchmarkRelease \
+      "-Pnovelrealm.baseUrl=$api" --console=plain) >&2
+    cp -- "$BUILT_BENCH" "$BUILT_TESTS" "$out/apks/"
+    return
+  fi
+
+  cp -- "$from/app-benchmarkRelease.apk" "$from/baselineprofile-benchmarkRelease.apk" "$out/apks/" \
+    || fail "--bench-apks $from lacks app-benchmarkRelease.apk or baselineprofile-benchmarkRelease.apk."
+}
+
+# Installs the release as a store does, compiled at install with the profile it carries. An app signed with another
+# key stays: adb's refusal is reported, the app is never uninstalled.
+install_release() {
+  local apk=$1
+  local listing verdict status
+
+  listing=$(unzip -Z1 "$apk") || fail "$apk is not an APK."
+  [[ $listing == *assets/art-profile/baseline.prof* ]] \
+    || fail "$apk carries no baseline profile at assets/art-profile/baseline.prof: build it with mise app:release."
+  verdict=$(device install --no-incremental -r "$apk" 2>&1) || true
+  [[ $verdict == *Success* ]] \
+    || fail "adb refused the release, and the installed app stays as it was: ${verdict##*$'\n'}"
+
+  status=$(device shell dumpsys package "$APP_ID")
+  status=$(grep -m 1 -o 'status=[a-z-]*' <<< "$status") || status='status=unknown'
+  if [[ $status == status=speed-profile ]]; then
+    echo "Profile: compiled at install ($status)." | tee "$out/profile.txt"
+  else
+    echo "Profile: queued ($status): ART compiles it at its next background dexopt, the app runs partly" \
+      "interpreted until then." | tee "$out/profile.txt"
+  fi
+}
+
+# Installs Novel Realm Bench and the tests, replacing them when another machine signed them, and clears the data of
+# Novel Realm Bench so that the journeys sign in with the account of the run, not one an earlier run left there.
+install_bench() {
+  local apk package verdict
+
+  for apk in "$out"/apks/*.apk; do
+    verdict=$(device install --no-incremental -r -t "$apk" 2>&1) || true
+    if [[ $verdict == *INSTALL_FAILED_UPDATE_INCOMPATIBLE* ]]; then
+      package=$BENCH_APP
+      [[ $apk != */baselineprofile-* ]] || package=$TESTS
+      device uninstall "$package" > /dev/null
+      verdict=$(device install --no-incremental -r -t "$apk" 2>&1) || true
+    fi
+
+    [[ $verdict == *Success* ]] || fail "adb refused ${apk##*/}: ${verdict##*$'\n'}"
+  done
+
+  device shell pm clear "$BENCH_APP" > /dev/null
+
+  # A Xiaomi drops the broadcasts Macrobenchmark sends to the stopped app unless it may start on its own.
+  device shell cmd appops set "$BENCH_APP" 10008 allow > /dev/null 2>&1 || true
+}
+
+# Runs the journeys of one test class, `-e class` [entry], and pulls its results to [folder].
+run_class() {
+  local entry=$1 folder=$2
+  local -a arguments
+  local name classes results
+
+  name=${entry%%#*}
+  name=${name##*.}
+  classes=$(tr ',' '\n' <<< "$entry" | sed "s/^/$TESTS./" | paste -sd ,)
+  arguments=(-e targetAppId "$BENCH_APP" -e androidx.benchmark.enabledRules macrobenchmark -e benchmarkFrames gfxinfo
+    -e benchmarkIterations "${usage_iterations:-10}" -e benchmarkEmail "$NOVELREALM_BENCH_EMAIL"
+    -e benchmarkPassword "$NOVELREALM_BENCH_PASSWORD" -e additionalTestOutputDir "$DEVICE_OUTPUT")
+  [[ $emulator != true ]] || arguments+=(-e androidx.benchmark.suppressErrors EMULATOR)
+
+  # The system server of the repository's emulator image aborts on a task snapshot: IWindowManager's
+  # setTaskSnapshotEnabled, transaction 137 of its Android 16, turns them off.
+  [[ $emulator != true ]] || device shell service call window 137 i32 0 > /dev/null
+  device shell rm -rf "$DEVICE_OUTPUT"
+  device shell am instrument -w -r "${arguments[@]}" -e class "$classes" "$RUNNER" < /dev/null \
+    > "$folder/$name.log" 2>&1 || true
+  device pull "$DEVICE_OUTPUT/$TESTS-benchmarkData.json" "$folder/$name.json" > /dev/null 2>&1 \
+    || echo "$name: no results, see $folder/$name.log"
+  results=$(grep -E '^(OK|FAILURES|Tests run)' "$folder/$name.log" | tr '\n' ' ') || results='no verdict'
+  echo "$name: $results"
+}
+
+# Runs the journeys of the budgets, or only [journeys] when some are given, into [folder].
+run_journeys() {
+  local folder=$1
+  local listing entry
+
+  shift
+  mkdir -p "$folder"
+  listing=$(node "$BENCH_LIB" entries "$BUDGETS" "$@")
+  # adb reads the standard input: the listing comes on another descriptor, or the first class would swallow the rest.
+  while read -r -u 3 entry; do
+    run_class "$entry" "$folder"
+  done 3<<< "$listing"
+}
+
+# Measures every journey, then again those that offend, and writes the verdict of both runs; fails with it.
+measure() {
+  local label=$1 model=$2 base=$3
+  local listing
+  local -a compare=() offending=()
+
+  [[ -z $base ]] || compare=(--base "$base")
+  [[ $emulator != true ]] || compare+=(--regressions-only)
+  echo "== Journeys: ${usage_iterations:-10} iterations each, compared with ${base:-no earlier run}"
+  run_journeys "$out"
+
+  listing=$(node "$BENCH_LIB" offenders --budgets "$BUDGETS" --run "$out" "${compare[@]}")
+  [[ -z $listing ]] || mapfile -t offending <<< "$listing"
+  if ((${#offending[@]} > 0)); then
+    echo "== Second run of the ${#offending[@]} journeys that offend"
+    run_journeys "$out/rerun" "${offending[@]}"
+  fi
+
+  node "$BENCH_LIB" report --budgets "$BUDGETS" --run "$out" --rerun "$out/rerun" "${compare[@]}" \
+    --label "$label" --device "$model"
+}
+
+main() {
+  local api=${usage_api:-http://localhost:8080/}
+  local label model base apk port
+
+  emulator=${usage_emulator:-false}
+  [[ -n ${NOVELREALM_BENCH_EMAIL:-} && -n ${NOVELREALM_BENCH_PASSWORD:-} ]] \
+    || fail "Set NOVELREALM_BENCH_EMAIL and NOVELREALM_BENCH_PASSWORD to an account of the API's database."
+  choose_device
+  check_kind
+  [[ $emulator == true ]] || check_battery
+
+  label=$(run_label)
+  model=$(device shell getprop ro.product.model)
+  model=${model%$'\r'}
+  out=$RUNS_DIR/$label
+  base=${usage_base:-$(node "$BENCH_LIB" base --dir "$RUNS_DIR" --device "$model" --exclude "$label")}
+  rm -rf -- "$out"
+  mkdir -p "$out/apks"
+
+  echo "== $label on $model ($serial)"
+  apk=$(release_apk)
+  bench_apks "$api"
+  install_release "$apk"
+  install_bench
+  if [[ $api =~ ^http://(localhost|127\.0\.0\.1):([0-9]+) ]]; then
+    port=${BASH_REMATCH[2]}
+    device reverse "tcp:$port" "tcp:$port" > /dev/null
+  fi
+
+  measure "$label" "$model" "$base"
+}
+
+main "$@"

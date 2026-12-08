@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Run the tests of the API with JaCoCo and write the coverage report (Docker must run)"
+# The report is read by hand: no threshold, and no check runs it. Its HTML opens in a browser, and its XML feeds a tool.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$ROOT/apps/api"
+./gradlew jacocoTestReport --console=plain
+echo "HTML: apps/api/build/reports/jacoco/test/html/index.html"
+echo "XML:  apps/api/build/reports/jacoco/test/jacocoTestReport.xml"

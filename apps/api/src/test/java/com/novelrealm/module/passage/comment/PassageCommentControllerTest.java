@@ -36,7 +36,7 @@ class PassageCommentControllerTest {
     private static final String EMAIL = "reader@example.com";
     private static final PassageCommentResponse COMMENT = new PassageCommentResponse(
             10L, 3L, "reader", null, "Wow", true, true, Instant.parse("2026-12-01T00:00:00Z"), List.of(), null, null,
-            List.of(), List.of(), 0L, 0L, 0, List.of());
+            null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of());
 
     @Autowired
     private MockMvcTester mvc;
@@ -69,7 +69,8 @@ class PassageCommentControllerTest {
                 .bodyJson().isStrictlyEqualTo("""
                         [{"id": 10, "userId": 3, "pseudo": "reader", "avatarUrl": null, "body": "Wow",
                           "spoiler": true, "mine": true, "createdAt": "2026-12-01T00:00:00Z", "mentions": [],
-                          "gifUrl": null, "gifPreviewUrl": null, "reactions": [], "myReactions": [],
+                          "gifUrl": null, "gifPreviewUrl": null, "gifId": null, "gifWidth": null, "gifHeight": null,
+                          "reactions": [], "myReactions": [],
                           "likes": 0, "dislikes": 0, "myVote": 0, "replies": []}]
                         """);
     }
@@ -77,7 +78,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void postsACommentOnABlockWithoutSpoilerWhenTheFieldIsLeftOut() {
-        when(commentService.comment(EMAIL, 4L, new CreatePassageCommentRequest(2, "Wow", null, null, null, null, null)))
+        when(commentService.comment(EMAIL, 4L, new CreatePassageCommentRequest(2, "Wow", null, null, null, null, null, null, null, null)))
                 .thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/passages/comments")

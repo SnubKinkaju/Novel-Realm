@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,10 +15,11 @@ private val DATA = mapOf("recipientId" to "7", "notificationId" to "30", "seq" t
 
 class PushHandlerTest {
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val store = PushStore(InMemorySharedPreferences())
     private val shown = mutableListOf<PushMessage>()
-    private val handler = PushHandler(session, store) { shown += it }
+    private var changes = 0
+    private val handler = PushHandler(session, store, onChange = { changes++ }) { shown += it }
 
     @Test
     fun aPushForTheSignedInUserShowsAndMovesTheSeq() {
@@ -63,5 +65,16 @@ class PushHandlerTest {
         handler.onMessage(DATA - "notificationId")
 
         assertEquals(emptyList<PushMessage>(), shown)
+    }
+
+    @Test
+    fun aReadSignalRefreshesOnlyItsRecipientWithoutPostingOrMovingTheCursor() {
+        session.onAuthenticated(TOKEN, "Lectrice", userId = 7)
+        handler.onMessage(mapOf("recipientId" to "8", "sync" to "notification-read"))
+        handler.onMessage(mapOf("recipientId" to "7", "sync" to "notification-read"))
+
+        assertEquals(1, changes)
+        assertEquals(emptyList<PushMessage>(), shown)
+        assertNull(store.highestSeq.value)
     }
 }

@@ -12,12 +12,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
@@ -36,6 +39,7 @@ class ChapterThreadServiceTest {
     private static final long WRITER_ID = 8L;
     private static final long CHAPTER_ID = 4L;
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
+    private static final HiddenMembersProjection NOBODY = HiddenMembersProjection.none();
 
     private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
@@ -45,22 +49,29 @@ class ChapterThreadServiceTest {
             new ChapterCommentResponseService(
                     userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class)));
 
+    @BeforeEach
+    void hideNobody() {
+        when(userDirectory.hiddenFrom(any())).thenReturn(NOBODY);
+    }
+
     @Test
     void showsADeletedRootAsATombstoneWhoseRepliesStayReadable() {
         ChapterCommentEntity tombstone = comment(10L, WRITER_ID, null);
         tombstone.softDelete();
         ChapterCommentEntity reply = comment(11L, READER_ID, tombstone);
         ReflectionTestUtils.setField(reply, "updatedAt", WRITTEN_AT.plusSeconds(60));
-        when(commentRepository.findRootsDiscussed(CHAPTER_ID, PageRequest.of(0, 10))).thenReturn(page(tombstone));
-        when(commentRepository.findRepliesOf(List.of(10L))).thenReturn(List.of(reply));
+        when(commentRepository.findRootsDiscussed(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 10)))
+                .thenReturn(page(tombstone));
+        when(commentRepository.findVisibleRepliesOf(List.of(10L), NOBODY.asParameter())).thenReturn(List.of(reply));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(userDirectory.cardsByIds(anyCollection()))
-                .thenReturn(Map.of(READER_ID, new UserCardProjection(READER_ID, "reader", null)));
-        when(reactions.summarize(any(), anyCollection(), any()))
+                .thenReturn(Map.of(
+                        READER_ID, new UserCardProjection(READER_ID, "reader", "https://avatars/reader.png")));
+        when(reactions.summarize(any(), anyCollection(), any(), any()))
                 .thenReturn(Map.of(10L, new CommentReactionsResponse(10L, List.of(), List.of("🔥"))));
 
         Page<ChapterCommentResponse> threads =
-                service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", null, null));
+                service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", 0, 10));
 
         ChapterCommentResponse root = threads.getContent().getFirst();
         assertThat(root.deleted()).isTrue();
@@ -76,7 +87,7 @@ class ChapterThreadServiceTest {
 
     @Test
     void marksNoMessageAsMineForAnAnonymousReader() {
-        when(commentRepository.findRootsRecent(CHAPTER_ID, PageRequest.of(0, 50)))
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 50)))
                 .thenReturn(page(comment(10L, READER_ID, null)));
 
         Page<ChapterCommentResponse> threads =
@@ -94,7 +105,7 @@ class ChapterThreadServiceTest {
         return new PageImpl<>(List.of(root));
     }
 
-    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+    private static ChapterCommentEntity comment(long id, long userId, @Nullable ChapterCommentEntity parent) {
         ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", WRITTEN_AT);

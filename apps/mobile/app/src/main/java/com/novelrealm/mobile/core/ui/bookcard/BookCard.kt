@@ -1,0 +1,108 @@
+package com.novelrealm.mobile.core.ui.bookcard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.network.resolveImageUrl
+
+/** The two sizes of a book card: [Message] in a conversation, [Inline] under the words of a post. */
+enum class BookCardSize(val cover: Dp, val glyph: Dp, val inset: Dp, val titleLines: Int) {
+    Message(NrSize.touch, NrSize.iconAction, NrSpace.md, 2),
+    Inline(36.dp, NrSize.iconInline, NrSpace.sm, 1),
+}
+
+/** What a book card shows: the cover, the title, the grey line under it, and the stars of a review. */
+data class BookCardContent(val cover: String?, val title: String, val line: String, val rating: Int? = null)
+
+/** The frame of a book card: a rounded surface with a hairline. [onClick], when given, makes the card one target. */
+@Composable
+fun BookCardFrame(modifier: Modifier = Modifier, inset: Dp = NrSpace.md, onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val target = onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
+
+    Box(modifier.clip(NrShape.large).then(target).background(colors.surface)
+        .border(NrLayout.hairline, colors.outlineVariant, NrShape.large).padding(inset)) { content() }
+}
+
+/** A novel or one of its chapters as a card: the cover, the title, then a grey line such as « Roman ». */
+@Composable
+fun BookCard(content: BookCardContent, modifier: Modifier = Modifier, size: BookCardSize = BookCardSize.Message,
+    onClick: (() -> Unit)? = null) {
+    val colors = MaterialTheme.colorScheme
+
+    BookCardFrame(modifier, size.inset, onClick) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
+            BookThumb(content.cover, size)
+            Column(Modifier.weight(1f)) {
+                Text(content.title, color = colors.onSurface, maxLines = size.titleLines,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(content.line, Modifier.weight(1f, fill = false), colors.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    content.rating?.let { CardStars(it, Modifier.padding(start = NrSpace.xs)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookThumb(cover: String?, size: BookCardSize) {
+    val colors = MaterialTheme.colorScheme
+
+    Box(Modifier.width(size.cover).aspectRatio(NrLayout.coverRatio).clip(NrShape.small)
+        .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+        Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(size.glyph), colors.onSurfaceVariant)
+        cover?.let {
+            AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/** The stars of a review, in the accent of the screen. */
+@Composable
+private fun CardStars(rating: Int, modifier: Modifier = Modifier) {
+    val shown = rating.coerceIn(0, STARS)
+    val colors = MaterialTheme.colorScheme
+
+    Row(modifier.semantics { contentDescription = "$shown étoiles sur $STARS" }) {
+        repeat(STARS) { index ->
+            val filled = index < shown
+            Icon(if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline, null, Modifier.size(NrSize.iconMeta),
+                tint = if (filled) colors.primary else colors.outlineVariant)
+        }
+    }
+}
+
+private const val STARS = 5

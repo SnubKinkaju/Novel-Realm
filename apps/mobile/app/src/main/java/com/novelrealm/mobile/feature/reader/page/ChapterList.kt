@@ -1,0 +1,283 @@
+package com.novelrealm.mobile.feature.reader.page
+
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
+import com.novelrealm.mobile.core.ui.readertext.ChapterHeights
+import com.novelrealm.mobile.core.ui.readertext.ChapterOffsets
+import com.novelrealm.mobile.core.ui.readertext.TextAnchor
+import com.novelrealm.mobile.core.ui.readertext.chapterHeights
+import com.novelrealm.mobile.feature.reader.quote.selection.PageGeometry
+import kotlin.math.roundToInt
+
+/** The items before the first paragraph: the heading of the chapter. */
+internal const val HEADING_ITEMS = 1
+
+private const val FULL_PERCENT = 100
+private const val NO_ANCHOR = -1
+
+/**
+ * The type of the page, which lays its paragraphs out: [measurer] measures them as `BasicText` draws them, with
+ * [style], between margins of [inset] pixels, each paragraph but the first under a gap of [gap] pixels. [estimate] is
+ * the size of the list before it is first laid out, from the window and its insets.
+ */
+internal data class PageType(
+    val measurer: TextMeasurer,
+    val style: TextStyle,
+    val inset: Int,
+    val gap: Int,
+    val lineHeight: Float,
+    val estimate: IntSize,
+    val headingHeight: Float,
+)
+
+/** Where a reading percentage was restored to: it reads back as that percentage until the list moves. */
+internal data class RestoredPercent(val index: Int, val offset: Int, val percent: Int)
+
+/**
+ * The chapter as its list shows it: the heading at item 0, one item per paragraph, then the end of the chapter with
+ * its discussion. The first frame composes the paragraphs on screen only. Where each paragraph is comes from the list,
+ * and its text is laid out on demand with the page's [PageType], as `BasicText` lays it out: a paragraph never
+ * composed still has a layout, so that the page opens on any line of the chapter in its first frame.
+ *
+ * Places of the selection are in the coordinates of the chapter, the window's moved by [shift]: the list keeps no
+ * scroll offset of its own, so the shift adds up how far the items seen in two successive layouts moved.
+ */
+@Stable
+class ChapterList internal constructor(
+    val state: LazyListState,
+    val blocks: List<String>,
+    internal val visit: ReaderPageVisit = ReaderPageVisit(),
+) : PageGeometry {
+
+    val offsets = ChapterOffsets(blocks)
+
+    internal var type by mutableStateOf<PageType?>(null)
+
+    /** The bounds of the list in the window. */
+    internal var viewport by mutableStateOf(Rect.Zero)
+
+    /** The list as last placed, which turns a touch in it into a point of the window. */
+    internal var coordinates: LayoutCoordinates? = null
+
+    internal var restored by mutableStateOf<RestoredPercent?>(null)
+
+    private val listSize: IntSize by derivedStateOf { state.layoutInfo.viewportSize }
+    private val layouts = arrayOfNulls<TextLayoutResult>(blocks.size)
+    private var lastItems: List<LazyListItemInfo> = emptyList()
+    private var scrolled = 0f
+    private var ending: Pair<Any, Long>? = null
+
+    val endItem: Int get() = blocks.size + HEADING_ITEMS
+
+    fun item(block: Int): Int = block + HEADING_ITEMS
+
+    /** The size of the list: as laid out, or as estimated before. */
+    private val size: IntSize
+        get() = listSize.takeIf { it.width > 0 && it.height > 0 } ?: type?.estimate ?: IntSize.Zero
+
+    private val textWidth: Int get() = (size.width - 2 * (type?.inset ?: 0)).coerceAtLeast(1)
+
+    internal fun gapAbove(block: Int): Int = if (block > 0) type?.gap ?: 0 else 0
+
+    override val shift: Float
+        get() {
+            val items = state.layoutInfo.visibleItemsInfo
+
+            if (items !== lastItems) {
+                val common = items.firstNotNullOfOrNull { item ->
+                    lastItems.firstOrNull { it.index == item.index }?.let { it.offset - item.offset }
+                }
+
+                common?.let { scrolled += it }
+                lastItems = items
+            }
+
+            return scrolled
+        }
+
+    override val shownBlocks: List<Int>
+        get() = state.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (info.index - HEADING_ITEMS).takeIf { it in blocks.indices }
+        }
+
+    override fun textLayout(block: Int): TextLayoutResult? {
+        val type = type?.takeIf { block in blocks.indices } ?: return null
+        val width = textWidth
+        val cached = layouts[block]?.takeIf {
+            it.layoutInput.style == type.style && it.layoutInput.constraints.maxWidth == width
+        }
+
+        return cached ?: type.measurer.measure(blocks[block], type.style, constraints = Constraints.fixedWidth(width))
+            .also { layouts[block] = it }
+    }
+
+    override fun textBounds(block: Int): Rect? {
+        val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item(block) }
+        val layout = info?.let { textLayout(block) } ?: return null
+        val origin = Offset(viewport.left + (type?.inset ?: 0), viewport.top + info.offset + gapAbove(block) + shift)
+
+        return Rect(origin, layout.size.toSize())
+    }
+
+    /**
+     * The first line on screen, or null while the heading shows: the page then shows the chapter from its top. Under
+     * the text of a paragraph, its marks lead to the next paragraph.
+     */
+    internal fun topAnchor(): TextAnchor? {
+        val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
+            ?.takeIf { it.index >= HEADING_ITEMS && blocks.isNotEmpty() } ?: return null
+        val block = (first.index - HEADING_ITEMS).coerceAtMost(blocks.lastIndex)
+        val y = -first.offset - gapAbove(block).toFloat()
+        val layout = textLayout(block)
+
+        return when {
+            first.index >= endItem -> TextAnchor(blocks.lastIndex, blocks.last().length)
+            layout == null || y <= 0f -> TextAnchor(block, 0)
+            y < layout.size.height -> TextAnchor(block, layout.getLineStart(layout.getLineForVerticalPosition(y)))
+            block < blocks.lastIndex -> TextAnchor(block + 1, 0)
+            else -> TextAnchor(block, blocks[block].length)
+        }
+    }
+
+    /**
+     * The characters above the first line on screen once the end of the text reaches the bottom of the screen: a
+     * percentage is a share of them, so that it runs to 100 as the end of the text comes into view, as the share of
+     * the page scrolled used to.
+     */
+    private fun charactersAtEnd(): Long {
+        val type = type ?: return offsets.total
+        val key = Triple(type, textWidth, size.height)
+
+        return ending?.takeIf { it.first == key }?.second
+            ?: heights(type).charactersAtEnd(size.height.toFloat()).also { ending = key to it }
+    }
+
+    private fun heights(type: PageType): ChapterHeights =
+        chapterHeights(blocks, type.lineHeight, ::gapAbove, ::textLayout)
+
+    /**
+     * The place a percentage saved before names: the share of the page scrolled when the chapter was one column, its
+     * end at the bottom of the screen at 100. Null names the top of the chapter.
+     */
+    internal fun pixelAnchor(percent: Int): TextAnchor? =
+        type?.let { heights(it).pixelAnchor(percent, it.headingHeight, size.height.toFloat()) }
+
+    /** The share of the text read, from the first line on screen; 100 once the end of the text shows. */
+    val percent: Int by derivedStateOf {
+        val layout = state.layoutInfo
+        val items = layout.visibleItemsInfo
+        val restored = restored
+
+        when {
+            items.isEmpty() -> UNMEASURED_PERCENT
+            restored != null && state.firstVisibleItemIndex == restored.index &&
+                state.firstVisibleItemScrollOffset == restored.offset -> restored.percent
+            items.any { it.index == endItem && it.offset < layout.viewportEndOffset } -> FULL_PERCENT
+            else -> percentOf(topAnchor())
+        }
+    }
+
+    private fun percentOf(anchor: TextAnchor?): Int {
+        val end = charactersAtEnd()
+
+        return when {
+            anchor == null -> 0
+            end <= 0L -> FULL_PERCENT
+            else -> (offsets.before(anchor) * FULL_PERCENT / end).toInt().coerceIn(0, FULL_PERCENT - 1)
+        }
+    }
+
+    /** The place of the text that the reading percentage [percent] names. */
+    internal fun anchorAt(percent: Int): TextAnchor =
+        offsets.anchorAt(charactersAtEnd() * percent.coerceIn(0, FULL_PERCENT) / FULL_PERCENT)
+
+    /**
+     * The item and its scroll offset that bring the line of [anchor] to the top of the list, or the heading for null.
+     */
+    internal fun target(anchor: TextAnchor?): Pair<Int, Int> {
+        if (anchor == null || blocks.isEmpty()) return 0 to 0
+
+        val block = anchor.block.coerceIn(blocks.indices)
+        val layout = textLayout(block)
+        val top = layout?.getLineTop(layout.getLineForOffset(anchor.offset.coerceIn(0, blocks[block].length))) ?: 0f
+
+        return item(block) to (gapAbove(block) + top).roundToInt()
+    }
+
+    companion object {
+        /**
+         * Keeps the visit of the page across a rotation or the death of the process: whether it took its place, and
+         * its first line on screen, which the recreated page shows again whatever the width of its new window.
+         */
+        internal fun saver(blocks: List<String>): Saver<ChapterList, Any> = listSaver(
+            save = { page ->
+                val anchor = page.topAnchor()
+
+                if (!page.visit.initialized) emptyList() else listOf(anchor?.block ?: NO_ANCHOR, anchor?.offset ?: 0)
+            },
+            restore = { values ->
+                val anchor = values.takeIf { it.size == 2 && it[0] != NO_ANCHOR }?.let { TextAnchor(it[0], it[1]) }
+
+                ChapterList(LazyListState(), blocks, ReaderPageVisit(anchor, initialized = values.isNotEmpty()))
+            },
+        )
+    }
+}
+
+/** Shows [anchor] at the top from the next layout, the first one included. */
+internal fun ChapterList.requestScrollTo(anchor: TextAnchor?) {
+    val (index, offset) = target(anchor)
+
+    restored = null
+    state.requestScrollToItem(index, offset)
+}
+
+/** Shows the line of the reading percentage [percent] at the top, so that the page reads it back unchanged. */
+internal fun ChapterList.requestScrollTo(percent: Int) {
+    val (index, offset) = target(anchorAt(percent))
+
+    state.requestScrollToItem(index, offset)
+    restored = RestoredPercent(index, offset, percent)
+}
+
+/** Whether the discussion under the chapter shows, [discussionTop] being its top in the end of the page. */
+fun ChapterList.discussionShown(discussionTop: Int): Boolean {
+    val layout = state.layoutInfo
+    val end = layout.visibleItemsInfo.firstOrNull { it.index == endItem }
+
+    return discussionTop > 0 && end != null && end.offset + discussionTop <= layout.viewportEndOffset
+}
+
+/**
+ * The paragraph whose text lies under [local], a point of the list, and the point in its text. Only the item under the
+ * point has its text laid out, so that a touch measures one paragraph at most.
+ */
+internal fun ChapterList.paragraphAt(local: Offset): Pair<Int, Offset>? {
+    val inset = type?.inset ?: 0
+    val info = state.layoutInfo.visibleItemsInfo.firstOrNull { local.y >= it.offset && local.y < it.offset + it.size }
+    val block = info?.let { it.index - HEADING_ITEMS }?.takeIf { it in blocks.indices }
+    val layout = block?.let(::textLayout)
+
+    return if (info == null || block == null || layout == null) null else {
+        val point = local - Offset(inset.toFloat(), (info.offset + gapAbove(block)).toFloat())
+        val size = layout.size
+
+        (block to point).takeIf { point.x in 0f..size.width.toFloat() && point.y in 0f..size.height.toFloat() }
+    }
+}

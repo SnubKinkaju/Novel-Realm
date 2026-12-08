@@ -1,0 +1,300 @@
+package com.novelrealm.mobile.core.data.outbox
+
+import com.novelrealm.client.api.SocialPublicationApi
+import com.novelrealm.client.model.CreateSocialPostRequest
+import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import retrofit2.HttpException
+import retrofit2.Response
+
+class PostOutboxRepositoryTest {
+    @get:Rule
+    val dispatcher = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private var account: String? = "A"
+    private val signedIn = MutableStateFlow(true)
+    private var offline = true
+    private var gate: CompletableDeferred<Unit>? = null
+    private var expiring = false
+    private var reading: (() -> Unit)? = null
+    private var signingOut: Thread? = null
+
+    /** Each post the server received, with the account signed in when it arrived. */
+    private val received = mutableListOf<Pair<String?, String?>>()
+
+    private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
+        override suspend fun publish(idempotencyKey: String, createSocialPostRequest: CreateSocialPostRequest):
+            SocialPostResponse {
+            gate?.await()
+            received += account to createSocialPostRequest.text
+
+            if (expiring) expire()
+
+            if (offline) throw IOException("offline")
+
+            return socialPost(received.size.toLong(), text = createSocialPostRequest.text)
+        }
+    }
+
+    private val scope = CoroutineScope(dispatcher.dispatcher)
+    private val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
+        unusedApi())
+    private val outbox by lazy { outbox() }
+
+    @Test
+    fun aSecondPostWhileTheFirstIsOnItsWayGoesOutAfterIt() {
+        offline = false
+        gate = CompletableDeferred()
+        outbox.send(PostDraft(text = "Premier"))
+        outbox.send(PostDraft(text = "Second"))
+
+        val waiting = outbox.posts.value.map { it.phase }
+        gate?.complete(Unit)
+
+        assertEquals(listOf(OutboxPhase.Sending(), OutboxPhase.Queued), waiting)
+        assertEquals(listOf("A" to "Premier", "A" to "Second"), received)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aFailedPostHoldsBackNoneAndWaitsForItsOwnRetry() {
+        val first = PostDraft(text = "Premier")
+        outbox.send(first)
+
+        offline = false
+        outbox.send(PostDraft(text = "Second"))
+
+        val left = outbox.posts.value
+        outbox.retry(first.key)
+
+        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(publishMessage(null)))), left)
+        assertEquals(listOf("A" to "Premier", "A" to "Second", "A" to "Premier"), received)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+    }
+
+    @Test
+    fun theQueueComesBackInOrderAfterARestartAndEachPostIsAbandonedOnItsOwn() {
+        val first = PostDraft(text = "Premier")
+        val second = PostDraft(text = "Second")
+        outbox.send(first)
+        outbox.send(second)
+
+        val restarted = outbox()
+        val restored = restarted.posts.value
+        restarted.abandon(first.key)
+
+        val interrupted = OutboxPhase.Failed("Publication interrompue.")
+        assertEquals(listOf(OutboxPost(first, interrupted), OutboxPost(second, interrupted)), restored)
+        assertEquals(listOf(OutboxPost(second, interrupted)), restarted.posts.value)
+        assertEquals(listOf(second), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aFailedPostChangedInTheComposerKeepsItsPlaceAndKey() {
+        val first = PostDraft(text = "Premier")
+        val second = PostDraft(text = "Second")
+        outbox.send(first)
+        outbox.send(second)
+
+        val held = outbox.held(first.key)
+        outbox.update(first.copy(text = "Premier, corrigé"))
+
+        val changed = outbox.posts.value.map { it.draft.text }
+        offline = false
+        outbox.send(first.copy(text = "Premier, enfin"))
+
+        assertEquals(first, held)
+        assertEquals(listOf("Premier, corrigé", "Second"), changed)
+        assertEquals("A" to "Premier, enfin", received.last())
+        assertEquals(listOf(second.key), outbox.posts.value.map { it.key })
+    }
+
+    @Test
+    fun aFailedPostIsNeitherShownNorSentNorReclaimedUnderTheNextAccount() {
+        val draft = PostDraft(text = "Le texte de A")
+        outbox.send(draft)
+
+        switchAccount("B")
+
+        val shown = outbox.posts.value
+        outbox.retry(draft.key)
+
+        val reclaimed = outbox.held(draft.key)
+        outbox.abandon(draft.key)
+
+        assertEquals(emptyList<OutboxPost>(), shown)
+        assertNull(reclaimed)
+        assertEquals(listOf("A" to "Le texte de A"), received)
+        assertEquals(listOf("Le texte de A"), slotOf("A").loadQueue("A").map { it.text })
+    }
+
+    @Test
+    fun aFailedPostComesBackToItsAuthorAfterAnotherAccount() {
+        val draft = PostDraft(text = "Le texte de A")
+        outbox.send(draft)
+
+        switchAccount("B")
+        switchAccount("A")
+
+        val restored = outbox.posts.value
+        offline = false
+        outbox.retry(draft.key)
+
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
+        assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aPostCutBySignOutStaysWithItsAuthorAndNeverGoesUnderTheNext() {
+        offline = false
+        gate = CompletableDeferred()
+        outbox.send(PostDraft(text = "Le texte de A"))
+        outbox.send(PostDraft(text = "Le suivant de A"))
+
+        switchAccount("B")
+        gate?.complete(Unit)
+        dispatcher.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+        assertEquals(emptyList<Pair<String?, String?>>(), received)
+        assertEquals(listOf("Le texte de A", "Le suivant de A"), slotOf("A").loadQueue("A").map { it.text })
+    }
+
+    @Test
+    fun aSentPostIsNotShownToTheNextAccount() {
+        val seenByA = mutableListOf<SocialPostResponse>()
+        val seenByB = mutableListOf<SocialPostResponse>()
+        offline = false
+        scope.launch { outbox.sent.collect { seenByA += it } }
+        outbox.send(PostDraft(text = "Le texte de A"))
+
+        switchAccount("B")
+        scope.launch { outbox.sent.collect { seenByB += it } }
+
+        assertEquals(listOf(socialPost(1, text = "Le texte de A")), seenByA)
+        assertEquals(emptyList<SocialPostResponse>(), seenByB)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+    }
+
+    @Test
+    fun anOutboxBuiltSignedOutOffersTheFailedPostWhenItsAuthorSignsIn() {
+        val draft = PostDraft(text = "Le texte de A")
+        slotOf("A").save(draft)
+        account = null
+        signedIn.value = false
+
+        val signedOut = outbox.posts.value
+        signIn("A")
+
+        assertEquals(emptyList<OutboxPost>(), signedOut)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), outbox.posts.value)
+    }
+
+    @Test
+    fun aSessionExpiredByThePublishItselfKeepsThePostForItsAuthor() {
+        val draft = PostDraft(text = "Le texte de A")
+        offline = false
+        expiring = true
+        outbox.send(draft)
+
+        val expired = outbox.posts.value
+        signIn("A")
+
+        val restored = outbox.posts.value
+        outbox.retry(draft.key)
+
+        assertEquals(emptyList<OutboxPost>(), expired)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
+        assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aSignInSeenLateByTheOutboxNeverShowsThePostOnceItsAuthorSignedOut() {
+        slotOf("A").save(PostDraft(text = "Le texte de A"))
+        account = null
+        signedIn.value = false
+
+        val late = PostOutboxRepository(scope, PostDraftStore(folder.root, { signOutWhileRead() }, "outbox"),
+            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)
+        account = "A"
+        reading = { account = null; late.onSessionEnded() }
+        signedIn.value = true
+        signingOut?.join()
+        account = "B"
+
+        assertEquals(emptyList<OutboxPost>(), late.posts.value)
+    }
+
+    private fun outbox() = PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
+        OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)
+
+    /**
+     * Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its
+     * use.
+     */
+    private fun signOutWhileRead(): String? {
+        val read = account
+        val signOut = reading ?: return read
+
+        reading = null
+        signingOut = Thread(signOut).apply { start(); join(SIGN_OUT_WAIT_MILLIS) }
+
+        return read
+    }
+
+    /** What the session store does on a sign-out, then on the sign-in of [next], in the same process. */
+    private fun switchAccount(next: String) {
+        account = null
+        signedIn.value = false
+        outbox.onSessionEnded()
+        dispatcher.dispatcher.scheduler.advanceUntilIdle()
+
+        signIn(next)
+    }
+
+    private fun signIn(next: String) {
+        account = next
+        signedIn.value = true
+        dispatcher.dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** What the network layer does when the server refuses the token of the call under way: the session ends first. */
+    private fun expire(): Nothing {
+        expiring = false
+        account = null
+        signedIn.value = false
+        outbox.onSessionEnded()
+
+        throw HttpException(Response.error<Unit>(HTTP_UNAUTHORIZED, "".toResponseBody()))
+    }
+
+    private fun slotOf(owner: String) = PostDraftStore(folder.root, { owner }, "outbox")
+
+    private companion object {
+        const val HTTP_UNAUTHORIZED = 401
+        const val SIGN_OUT_WAIT_MILLIS = 300L
+    }
+}

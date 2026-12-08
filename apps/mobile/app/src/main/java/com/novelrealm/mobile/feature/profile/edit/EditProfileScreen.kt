@@ -1,203 +1,200 @@
 package com.novelrealm.mobile.feature.profile.edit
 
-import android.content.ContentResolver
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.account.ImageKind
-import com.novelrealm.mobile.core.designsystem.banner.ErrorBanner
-import com.novelrealm.mobile.core.designsystem.banner.InfoBanner
-import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
-import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
-import com.novelrealm.mobile.feature.profile.overview.AccountPlaceholder
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.dialog.NrDiscardDialog
+import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
+import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
+import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
+import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
+import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
+import com.novelrealm.mobile.core.designsystem.frame.NrScreen
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
+import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.profilecard.PROFILE_COLOURS_NONE
+import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
+import com.novelrealm.mobile.feature.profile.customize.CustomizeAction
+import com.novelrealm.mobile.feature.profile.customize.CustomizeNavigation
+import com.novelrealm.mobile.feature.profile.customize.CustomizeSections
+import com.novelrealm.mobile.feature.profile.customize.CustomizeUiState
+import com.novelrealm.mobile.feature.profile.customize.CustomizeViewModel
+import com.novelrealm.mobile.feature.profile.overview.profileOnline
 
-private const val BIO_MIN_LINES = 4
-
-private val FIELD_SHAPE = RoundedCornerShape(14.dp)
-private val IMAGE_FORMATS_NOTICE = "Formats acceptés : JPG, PNG ou WebP. " +
-    "Photo ${ImageKind.AVATAR.maxMegabytes} Mo max, bannière ${ImageKind.BANNER.maxMegabytes} Mo max."
-
-/** The edition of the profile; the screen closes once the pseudo and the bio are saved. */
 @Composable
-fun EditProfileScreen(
-    navigation: EditProfileNavigation,
-    modifier: Modifier = Modifier,
+fun EditProfileScreen(navigation: EditProfileNavigation, modifier: Modifier = Modifier,
     viewModel: EditProfileViewModel = viewModel(factory = EditProfileViewModel.Factory),
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentOnBack by rememberUpdatedState(navigation.onBack)
+    customizer: CustomizeViewModel = viewModel(factory = CustomizeViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val customization by customizer.uiState.collectAsStateWithLifecycle()
+    ReloadEffect { customizer.onAction(CustomizeAction.Load) }
+    MoveWhenResumed(state.savedSuccessfully && customization.saved) { navigation.onBack() }
 
-    LaunchedEffect(Unit) { viewModel.onAction(EditProfileAction.Refresh) }
-    LaunchedEffect(uiState.savedSuccessfully) {
-        if (uiState.savedSuccessfully) currentOnBack()
-    }
-
-    EditProfileContent(
-        uiState = uiState,
-        onAction = { action ->
-            if (action == EditProfileAction.Back) navigation.onBack() else viewModel.onAction(action)
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-internal fun EditProfileContent(
-    uiState: EditProfileUiState,
-    onAction: (EditProfileAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val resolver = LocalContext.current.contentResolver
-    // The system photo picker needs no permission: the user chooses the image themselves.
-    val imagePickers = ImageKind.entries.associateWith { kind ->
-        rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-            uri?.let { onAction(EditProfileAction.UploadImage(kind, readImage(resolver, it))) }
+    val customize = CustomizePart(customization, customizer::onAction, navigation.customize)
+    val onAction: (EditProfileAction) -> Unit = { action ->
+        when (action) {
+            EditProfileAction.Back -> navigation.onBack()
+            EditProfileAction.Save -> {
+                viewModel.onAction(action)
+                customizer.onAction(CustomizeAction.Save)
+            }
+            else -> viewModel.onAction(action)
         }
     }
 
-    SettingsScaffold(
-        topBar = SettingsTopBar(title = "Modifier le profil", onBack = { onAction(EditProfileAction.Back) }),
-        modifier = modifier,
-    ) {
-        val user = uiState.user
+    val accent = customization.draft.let { if (it == null) PROFILE_COLOURS_NONE else it.accent }
 
-        if (user == null) {
-            AccountPlaceholder(error = uiState.error, onRetry = { onAction(EditProfileAction.Refresh) })
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                ProfileImageHeader(
-                    user = user,
-                    uploading = uiState.uploading,
-                    onPick = { kind ->
-                        imagePickers.getValue(kind).launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                    },
-                    onRemove = { onAction(EditProfileAction.DeleteImage(it)) },
-                )
+    ProfileTheme(accent, state.shownImage(ImageKind.BANNER)) { _ ->
+        EditProfileContent(state, customize, onAction, modifier)
+    }
+}
 
-                ProfileForm(
-                    uiState = uiState,
-                    onDraftChange = { onAction(EditProfileAction.EditDraft(it)) },
-                    onSave = { onAction(EditProfileAction.Save) },
-                )
+/** The part of the screen that customises the public profile, saved with the rest. */
+internal data class CustomizePart(val state: CustomizeUiState, val onAction: (CustomizeAction) -> Unit,
+    val navigation: CustomizeNavigation)
+
+/** What the save sends and how far it went, across the profile and its customisation. */
+private data class EditSave(val dirty: Boolean, val enabled: Boolean, val saving: Boolean)
+
+private fun editSave(state: EditProfileUiState, customize: CustomizeUiState): EditSave {
+    val dirty = state.dirty || customize.dirty
+    val saving = state.isSaving || customize.saving
+
+    return EditSave(dirty, dirty && state.valid && !saving, saving)
+}
+
+@Composable
+internal fun EditProfileContent(state: EditProfileUiState, customize: CustomizePart,
+    onAction: (EditProfileAction) -> Unit, modifier: Modifier = Modifier) {
+    var cropping by rememberSaveable(stateSaver = imageCroppingSaver) { mutableStateOf<ImageCropping?>(null) }
+    val pickers = imagePickers { kind, uri -> cropping = ImageCropping(kind, uri.toString()) }
+    val choices = ImageChoices(
+        pick = { kind -> pickers.getValue(kind).launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+        crop = { kind -> state.cropSource(kind)?.let { cropping = ImageCropping(kind, it) } },
+        remove = { kind -> onAction(EditProfileAction.DeleteImage(kind)) },
+    )
+
+    val save = editSave(state, customize.state)
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (save.dirty && !save.saving) asking = true else onAction(EditProfileAction.Back) }
+
+    BackHandler(save.dirty && !save.saving) { asking = true }
+
+    val frame = NrFrame.Detail(NrTopBarSpec("Modifier le profil", leave), bottomBar = {
+        if (state.user != null) SaveProfileButton(save) { onAction(EditProfileAction.Save) }
+    })
+
+    NrScreen(frame, editFeedback(state, customize.state.error, onAction), modifier) { padding ->
+        state.user?.let { user ->
+            Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+                ProfileImageHeader(user, state, customize.state.draft?.accent, choices)
+
+                PreferenceGroupHeader("Identité")
+                Column(Modifier.padding(horizontal = NrSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+                    ProfileFields(state) { onAction(EditProfileAction.EditDraft(it)) }
+                }
+
+                CustomizeSections(customize.state, customize.onAction, customize.navigation,
+                    state.shownImage(ImageKind.BANNER))
             }
         }
     }
+
+    cropping?.let { current ->
+        ProfileImageCropper(current, { image ->
+            onAction(EditProfileAction.UploadImage(current.kind, image))
+            cropping = null
+        }, { cropping = null })
+    }
+
+    if (asking) {
+        NrDiscardDialog({
+            asking = false
+            onAction(EditProfileAction.Back)
+        }, { asking = false })
+    }
 }
 
+private typealias ImagePicker = ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?>
+
+/** One photo picker per picture; what is picked goes to the cropper before it waits for the save. */
 @Composable
-private fun ProfileForm(uiState: EditProfileUiState, onDraftChange: (ProfileDraft) -> Unit, onSave: () -> Unit) {
-    val draft = uiState.draft
+private fun imagePickers(onPick: (ImageKind, Uri) -> Unit): Map<ImageKind, ImagePicker> =
+    ImageKind.entries.associateWith { kind ->
+        rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) onPick(kind, uri) }
+    }
 
-    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-        uiState.error?.let {
-            ErrorBanner(it)
-            Spacer(Modifier.height(16.dp))
-        }
+@Composable
+private fun editFeedback(state: EditProfileUiState, customizeError: String?,
+    onAction: (EditProfileAction) -> Unit): NrScreenFeedback {
+    val ready = state.user != null
+    val retry = NrMessageActionSpec("Réessayer", { onAction(EditProfileAction.Refresh) })
+    val message = (state.error ?: customizeError)?.let { NrMessage(it, "", retry.takeUnless { ready }) }
 
-        Text(
-            text = "Identité",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = draft.pseudo,
-            onValueChange = { onDraftChange(draft.copy(pseudo = it)) },
-            label = { Text("Pseudo") },
-            supportingText = {
-                Text(
-                    draft.pseudoError
-                        ?: "Visible par les autres lecteurs · ${draft.pseudoLength}/$PSEUDO_MAX_LENGTH",
-                )
-            },
-            isError = draft.pseudoError != null,
-            singleLine = true,
-            shape = FIELD_SHAPE,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = draft.bio,
-            onValueChange = { onDraftChange(draft.copy(bio = it)) },
-            label = { Text("Bio") },
-            supportingText = { Text("${draft.bio.length}/$BIO_MAX_LENGTH · laisse vide pour l'effacer") },
-            minLines = BIO_MIN_LINES,
-            shape = FIELD_SHAPE,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(24.dp))
-        SaveButton(isSaving = uiState.isSaving, enabled = uiState.canSave, onClick = onSave)
-        Spacer(Modifier.height(12.dp))
-        InfoBanner(IMAGE_FORMATS_NOTICE)
-        Spacer(Modifier.height(32.dp))
-        Spacer(Modifier.navigationBarsPadding())
+    return when {
+        !profileOnline() -> NrScreenFeedback(NrPhase.Offline(NrMessage("Hors connexion", "", retry), ready))
+        ready -> NrScreenFeedback(banner = message)
+        message != null -> NrScreenFeedback(NrPhase.Error(message))
+        else -> NrScreenFeedback(NrPhase.Loading(NrSkeletonPattern.Row))
     }
 }
 
 @Composable
-private fun SaveButton(isSaving: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = FIELD_SHAPE,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp),
-    ) {
-        if (isSaving) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        } else {
-            Text("Enregistrer", style = MaterialTheme.typography.titleMedium)
-        }
-    }
+private fun ProfileFields(state: EditProfileUiState, change: (ProfileDraft) -> Unit) {
+    val draft = state.draft
+    val pseudo = rememberDraftFieldState(draft.pseudo)
+    val bio = rememberDraftFieldState(draft.bio)
+    NrTextField(NrFieldModel(pseudo.value, "Pseudo", error = draft.pseudoError ?: state.pseudoError,
+        enabled = !state.isSaving, imeAction = ImeAction.Next), NrFieldEvents({ value ->
+            if (value.text.length <= PSEUDO_INPUT_LIMIT) pseudo.edit(value)?.let { change(draft.copy(pseudo = it)) }
+        }))
+    NrTextField(NrFieldModel(bio.value, "Bio", NrFieldKind.Multiline, enabled = !state.isSaving,
+        help = "${bio.value.text.length} / $BIO_MAX_LENGTH"),
+        NrFieldEvents({ value ->
+            if (value.text.length <= BIO_MAX_LENGTH) bio.edit(value)?.let { change(draft.copy(bio = it)) }
+        }))
 }
 
-/**
- * Profile images stay small, the server capping them at a few megabytes, so they are read whole into memory. An
- * unreadable image is passed on empty.
- */
-private fun readImage(resolver: ContentResolver, uri: Uri): PickedImage {
-    val bytes = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+@Composable
+private fun SaveProfileButton(save: EditSave, onSave: () -> Unit) {
+    val status = when {
+        save.saving -> NrButtonStatus.Loading
+        save.enabled -> NrButtonStatus.Ready
+        else -> NrButtonStatus.Disabled
+    }
 
-    return if (bytes == null) PickedImage(ByteArray(0), null) else PickedImage(bytes, resolver.getType(uri))
+    NrButton(NrButtonSpec("Enregistrer", state = status), onSave,
+        Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
 }

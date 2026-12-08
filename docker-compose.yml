@@ -1,11 +1,22 @@
 # The stack in production mode, from built images: `mise stack:prod`.
 # `mise stack:up` adds docker-compose.dev.yml on top for development. Values in ${...} come from .env (.env.example).
 
+# The log of each container rotates over five files of 50 MB: Docker's default json-file log grows without bound, and
+# a burst of traffic, or a debug log left on, would fill the disk of the server, which PostgreSQL shares.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
 services:
   postgres:
-    # The major version is pinned: a data volume only opens with the major version that created it.
-    image: postgres:16
+    # The version is pinned: a data volume only opens with the major version that created it, and the minor version
+    # moves in a reviewed change rather than whenever the server pulls the image again. A new major takes a new volume,
+    # which `mise db:upgrade` fills from the former one (docs/runbooks/upgrade-postgresql.md).
+    image: postgres:18.7
     container_name: novelrealm-postgres
+    logging: *logging
     environment:
       POSTGRES_DB: novelrealm
       POSTGRES_USER: novelrealm
@@ -16,7 +27,8 @@ services:
       # On a server, DB_PUBLISH=127.0.0.1:5433 keeps it off the network.
       - "${DB_PUBLISH:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # From PostgreSQL 18 on, the image keeps its cluster in 18/docker under this folder.
+      - postgres18_data:/var/lib/postgresql
       # Run once, when the volume is created; an existing database gets db/migrations/ through `mise db:migrate`.
       - ./db/init:/docker-entrypoint-initdb.d
     healthcheck:
@@ -31,6 +43,10 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     container_name: novelrealm-api
+    logging: *logging
+    # The heap is three quarters of this limit (the Dockerfile's MaxRAMPercentage), sized for the event streams that
+    # server.tomcat.max-connections lets in (SERVER_MAX_CONNECTIONS): see .env.example.
+    mem_limit: ${API_MEMORY_LIMIT:-4g}
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,10 +61,19 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
+      # The session cookie of the web client is Secure, sent over HTTPS only: the stack serves production, behind the
+      # HTTPS of Cloudflare. The development override sets false. SameSite stays Lax: nginx serves the web client and
+      # relays its /api/ on one origin.
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-true}
+      JWT_COOKIE_SAMESITE: ${JWT_COOKIE_SAMESITE:-Lax}
+      JWT_COOKIE_NAME: ${JWT_COOKIE_NAME:-access_token}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-604800}
       # Comma-separated emails allowed on the admin endpoints; empty means nobody.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # The connections the API holds at once, event streams included; see .env.example.
+      SERVER_MAX_CONNECTIONS: ${SERVER_MAX_CONNECTIONS:-20000}
       # The scheduled ingestion run is off in the stack: novels are imported by hand through the admin endpoints.
-      # true turns the daily run back on. See docs/INGESTION.md.
+      # true turns the daily run back on. See docs/features/ingestion.md.
       INGESTION_ENABLED: ${INGESTION_ENABLED:-false}
       # Optional: empty turns the GIF picker off.
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
@@ -69,8 +94,9 @@ services:
   # on the router. The public hostname and its target (http://api:8080) are set in the Cloudflare dashboard
   # (Zero Trust > Networks > Tunnels > Public hostname). Started only by `mise stack:tunnel`, through its profile.
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0
     container_name: novelrealm-tunnel
+    logging: *logging
     depends_on:
       - api
     profiles: ["tunnel"]
@@ -79,12 +105,13 @@ services:
     # so a required token would break `mise stack:prod`. `mise stack:tunnel` checks the token instead.
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
-  # The React web client, being retired. nginx serves it and relays /api and /uploads to the API.
+  # The React web client. nginx serves it and relays /api and /uploads to the API.
   web:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
     container_name: novelrealm-web
+    logging: *logging
     depends_on:
       - api
     ports:
@@ -92,5 +119,7 @@ services:
       - "${WEB_PUBLISH:-5173}:80"
 
 volumes:
-  postgres_data:
+  # The PostgreSQL 16 volume, postgres_data, is no longer named here: kept after the upgrade, a former release still
+  # starts on it, until the owner removes it.
+  postgres18_data:
   uploads_data:

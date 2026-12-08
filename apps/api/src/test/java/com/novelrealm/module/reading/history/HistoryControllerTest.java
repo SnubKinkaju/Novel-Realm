@@ -40,7 +40,7 @@ class HistoryControllerTest {
 
     @Test
     void pagesTheHistoryWithTheDefaultsOfTheQuery() {
-        when(historyService.getHistory(EMAIL, new HistoryPageRequest(null, null, 0, 20)))
+        when(historyService.getHistory(EMAIL, new HistoryPageRequest(null, null, 0, 20, null)))
                 .thenReturn(new PageImpl<>(List.of(ENTRY), PageRequest.of(0, 20), 1));
 
         assertThat(mvc.get().uri("/api/history"))
@@ -55,13 +55,23 @@ class HistoryControllerTest {
 
     @Test
     void passesTheNovelTheSortAndThePageOfTheQuery() {
-        when(historyService.getHistory(EMAIL, new HistoryPageRequest(7L, "novel", 2, 5)))
+        when(historyService.getHistory(EMAIL, new HistoryPageRequest(7L, "novel", 2, 5, null)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 10));
 
         assertThat(mvc.get().uri("/api/history").param("novelId", "7").param("sort", "novel")
                         .param("page", "2").param("size", "5"))
                 .hasStatusOk()
                 .bodyJson().isLenientlyEqualTo("{\"page\": 2, \"totalElements\": 10}");
+    }
+
+    @Test
+    void passesTheLatestFlagOfTheQuery() {
+        when(historyService.getHistory(EMAIL, new HistoryPageRequest(null, null, 0, 20, true)))
+                .thenReturn(new PageImpl<>(List.of(ENTRY), PageRequest.of(0, 20), 1));
+
+        assertThat(mvc.get().uri("/api/history").param("latest", "true"))
+                .hasStatusOk()
+                .bodyJson().isLenientlyEqualTo("{\"totalElements\": 1}");
     }
 
     @Test

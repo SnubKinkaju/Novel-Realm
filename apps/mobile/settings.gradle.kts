@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "NovelRealm"
 include(":app")
+include(":baselineprofile")
  

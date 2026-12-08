@@ -10,7 +10,8 @@ import com.novelrealm.module.ingestion.sync.NovelMaintenanceService.MaintenanceR
 /**
  * The runs of the ingestion, one at a time under the ingestion lock: the import of one novel, or a full run, discovery
  * of new novels first, then maintenance of the stored ones. The goal of the full runs is a complete mirror of the
- * source, reached run after run, then kept. No error leaves a run: the next one tries again. See docs/INGESTION.md.
+ * source, reached run after run, then kept. No error leaves a run: the next one tries again. See
+ * docs/features/ingestion.md.
  */
 @Service
 public class NovelSyncService {

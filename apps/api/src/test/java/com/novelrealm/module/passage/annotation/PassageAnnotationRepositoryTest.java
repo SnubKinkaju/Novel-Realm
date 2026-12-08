@@ -1,8 +1,10 @@
 package com.novelrealm.module.passage.annotation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,8 +13,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
@@ -23,6 +27,9 @@ class PassageAnnotationRepositoryTest {
 
     private static final String HEART = "❤️";
     private static final String FIRE = "🔥";
+    /** The heart as stored before the emojis were qualified, without its emoji presentation selector. */
+    private static final String BARE_HEART = "\u2764";
+    private static final Collection<Long> NOBODY = HiddenMembersProjection.none().asParameter();
 
     @Autowired
     private TestEntityManager entities;
@@ -53,7 +60,7 @@ class PassageAnnotationRepositoryTest {
         entities.persist(PassageAnnotationEntity.comment(other, anchor, null, "Not a reaction"));
         entities.flush();
 
-        List<ReactionTallyProjection> tallies = annotations.tallyReactions(anchor.chapterId(), reader);
+        List<ReactionTallyProjection> tallies = annotations.tallyReactions(anchor.chapterId(), reader, NOBODY);
 
         assertThat(tallies)
                 .extracting(ReactionTallyProjection::getTextHash, ReactionTallyProjection::getEmoji,
@@ -72,7 +79,7 @@ class PassageAnnotationRepositoryTest {
         entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
         entities.flush();
 
-        List<CommentTallyProjection> tallies = annotations.tallyComments(anchor.chapterId());
+        List<CommentTallyProjection> tallies = annotations.tallyComments(anchor.chapterId(), NOBODY);
 
         assertThat(tallies)
                 .extracting(CommentTallyProjection::getBlockIndex, CommentTallyProjection::getTextHash,
@@ -87,20 +94,74 @@ class PassageAnnotationRepositoryTest {
         persisted(PassageAnnotationEntity.comment(other, moved, null, "Elsewhere"));
         persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
 
-        List<PassageAnnotationEntity> thread = annotations.findThread(anchor.chapterId(), anchor.textHash());
+        List<PassageAnnotationEntity> thread = annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY);
 
         assertThat(thread).extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
     }
 
     @Test
-    void findsTheReactionOfTheReaderWithThisEmojiOnThePassage() {
-        PassageAnnotationEntity mine = persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
-        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
-        persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+    void leavesOutTheReactionsAndCommentsOfHiddenMembersAndTheRepliesUnderTheirRoots() {
+        entities.persist(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        PassageAnnotationEntity hiddenRoot = persisted(PassageAnnotationEntity.comment(other, anchor, null, "Hidden"));
+        entities.persist(PassageAnnotationEntity.comment(reader, anchor, hiddenRoot, "Reply under it"));
+        entities.persist(PassageAnnotationEntity.comment(reader, moved, null, "Seen"));
+        entities.flush();
+        List<Long> hidden = List.of(other);
 
-        assertThat(annotations.findReaction(anchor, reader, HEART)).map(PassageAnnotationEntity::getId)
-                .contains(mine.getId());
-        assertThat(annotations.findReaction(moved, reader, HEART)).isEmpty();
+        List<ReactionTallyProjection> reactions = annotations.tallyReactions(anchor.chapterId(), reader, hidden);
+        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), hidden);
+
+        assertThat(reactions).extracting(ReactionTallyProjection::getEmoji, ReactionTallyProjection::getTotal)
+                .containsExactly(tuple(HEART, 1L));
+        assertThat(comments).extracting(CommentTallyProjection::getTextHash, CommentTallyProjection::getTotal)
+                .containsExactly(tuple("hash-b", 1L));
+    }
+
+    @Test
+    void leavesOutOfAThreadTheRootOfAHiddenMemberWithItsRepliesAndTheHiddenReplies() {
+        PassageAnnotationEntity hiddenRoot = persisted(PassageAnnotationEntity.comment(other, anchor, null, "Hidden"));
+        persisted(PassageAnnotationEntity.comment(reader, anchor, hiddenRoot, "Reply under it"));
+        PassageAnnotationEntity root = persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Root"));
+        persisted(PassageAnnotationEntity.comment(other, anchor, root, "Hidden reply"));
+        PassageAnnotationEntity reply = persisted(PassageAnnotationEntity.comment(reader, anchor, root, "Reply"));
+
+        List<PassageAnnotationEntity> thread =
+                annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other));
+
+        assertThat(thread).extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
+    }
+
+    @Test
+    void findsTheReactionsOfTheReaderOnEveryBlockHoldingTheText() {
+        PassageAnnotationEntity mine = persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        PassageAnnotationEntity onTheTwin = persisted(PassageAnnotationEntity.reaction(reader, twin(anchor), HEART));
+        PassageAnnotationEntity anotherEmoji = persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        persisted(PassageAnnotationEntity.comment(reader, anchor, null, "Not a reaction"));
+
+        assertThat(annotations.findReactions(anchor, reader)).extracting(PassageAnnotationEntity::getId)
+                .containsExactlyInAnyOrder(mine.getId(), onTheTwin.getId(), anotherEmoji.getId());
+        assertThat(annotations.findReactions(moved, reader)).isEmpty();
+    }
+
+    @Test
+    void refusesTheSameReactionOfTheReaderTwiceOnOneAnchor() {
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+        persisted(PassageAnnotationEntity.reaction(reader, twin(anchor), HEART));
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, FIRE));
+        persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+
+        assertThatThrownBy(() -> annotations.saveAndFlush(PassageAnnotationEntity.reaction(reader, anchor, HEART)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void refusesTheBareFormOfAReactionTheReaderHolds() {
+        persisted(PassageAnnotationEntity.reaction(reader, anchor, HEART));
+
+        assertThatThrownBy(() -> annotations.saveAndFlush(PassageAnnotationEntity.reaction(reader, anchor, BARE_HEART)))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -110,6 +171,11 @@ class PassageAnnotationRepositoryTest {
         persisted(PassageAnnotationEntity.comment(other, anchor, null, "Another root"));
 
         assertThat(annotations.findReplyIds(root.getId())).containsExactly(reply.getId());
+    }
+
+    /** The same text further down the chapter, as a repeated scene separator. */
+    private static Anchor twin(Anchor anchor) {
+        return new Anchor(anchor.chapterId(), anchor.blockIndex() + 10, anchor.textHash());
     }
 
     private PassageAnnotationEntity persisted(PassageAnnotationEntity annotation) {

@@ -12,27 +12,33 @@ import org.springframework.data.repository.query.Param;
 
 public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEntity, Long> {
 
-    /** The roots of the threads of a chapter; a deleted root stays only while it has live replies, as a tombstone. */
+    /**
+     * The roots of the threads of a chapter that the reader sees; a deleted root stays only while it has live replies
+     * the reader sees, as a tombstone. A root whose author is {@code :hidden} goes with its whole thread.
+     */
     String THREAD_ROOTS = """
             from ChapterCommentEntity c
             where c.chapterId = :chapterId
               and c.parent is null
+              and c.userId not in :hidden
               and (c.deletedAt is null
                    or exists (select r from ChapterCommentEntity r
-                              where r.parent = c and r.deletedAt is null))
+                              where r.parent = c and r.deletedAt is null and r.userId not in :hidden))
             """;
 
     @Query(value = "select c " + THREAD_ROOTS + " order by c.createdAt desc",
             countQuery = "select count(c) " + THREAD_ROOTS)
-    Page<ChapterCommentEntity> findRootsRecent(@Param("chapterId") Long chapterId, Pageable pageable);
+    Page<ChapterCommentEntity> findRootsRecent(
+            @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden, Pageable pageable);
 
     @Query(value = "select c " + THREAD_ROOTS + """
              order by (select count(r2) from ChapterCommentEntity r2
-                       where r2.parent = c and r2.deletedAt is null) desc,
+                       where r2.parent = c and r2.deletedAt is null and r2.userId not in :hidden) desc,
                       c.createdAt desc
             """,
             countQuery = "select count(c) " + THREAD_ROOTS)
-    Page<ChapterCommentEntity> findRootsDiscussed(@Param("chapterId") Long chapterId, Pageable pageable);
+    Page<ChapterCommentEntity> findRootsDiscussed(
+            @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden, Pageable pageable);
 
     /** The live replies of the threads of a page, oldest first. */
     @Query("""
@@ -43,22 +49,60 @@ public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEn
             """)
     List<ChapterCommentEntity> findRepliesOf(@Param("parentIds") Collection<Long> parentIds);
 
+    /** The live replies of the threads of a page that the reader sees, oldest first. */
+    @Query("""
+            select c from ChapterCommentEntity c
+            where c.parent.id in :parentIds
+              and c.deletedAt is null
+              and c.userId not in :hidden
+            order by c.createdAt asc
+            """)
+    List<ChapterCommentEntity> findVisibleRepliesOf(
+            @Param("parentIds") Collection<Long> parentIds, @Param("hidden") Collection<Long> hidden);
+
     /** The ids of the live replies of a thread, read without loading them: a reply the session holds would refuse the
      * deletion of its root at flush, before the database cascade could remove it. */
     @Query("select c.id from ChapterCommentEntity c where c.parent.id = :parentId and c.deletedAt is null")
     List<Long> findLiveReplyIdsOf(@Param("parentId") Long parentId);
 
-    long countByChapterIdAndDeletedAtIsNull(Long chapterId);
-
-    /** The live messages of each of these chapters; a chapter without message has no row. */
+    /**
+     * The live messages of each of these chapters that the reader sees, as the threads show them: a reply under a root
+     * of a hidden author goes with it. A chapter without such a message has no row.
+     */
     @Query("""
             select c.chapterId as chapterId, count(c) as count
-            from ChapterCommentEntity c
+            from ChapterCommentEntity c left join c.parent root
             where c.chapterId in :chapterIds
               and c.deletedAt is null
+              and c.userId not in :hidden
+              and (root is null or root.userId not in :hidden)
             group by c.chapterId
             """)
-    List<ChapterCommentCount> countByChapters(@Param("chapterIds") Collection<Long> chapterIds);
+    List<ChapterCommentCount> countByChapters(
+            @Param("chapterIds") Collection<Long> chapterIds, @Param("hidden") Collection<Long> hidden);
+
+    /**
+     * {@link #countByChapters} for every chapter of a novel, found by its novel rather than by an id per chapter: a
+     * long novel would bind thousands of them.
+     */
+    @Query(value = """
+            SELECT c.chapter_id AS "chapterId", count(*) AS "count"
+            FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
+            LEFT JOIN chapter_comment root ON root.id = c.parent_id
+            WHERE ch.novel_id = :novelId AND c.deleted_at IS NULL AND c.user_id NOT IN (:hidden)
+              AND (root.id IS NULL OR root.user_id NOT IN (:hidden))
+            GROUP BY c.chapter_id
+            """, nativeQuery = true)
+    List<ChapterCommentCount> countByNovel(@Param("novelId") long novelId, @Param("hidden") Collection<Long> hidden);
+
+    @Query("""
+            select c.userId from ChapterCommentEntity c
+            where c.chapterId = :chapterId
+              and c.deletedAt is null
+            group by c.userId
+            order by max(c.createdAt) desc
+            """)
+    List<Long> findCommenterIds(@Param("chapterId") Long chapterId, Pageable pageable);
 
     boolean existsByUserIdAndCreatedAtAfter(Long userId, Instant since);
 

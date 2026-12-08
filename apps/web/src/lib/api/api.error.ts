@@ -6,6 +6,7 @@ const FALLBACK_MESSAGE = 'Erreur réseau'
 // ErrorResponse and ValidationErrorResponse of the contract, read leniently: a proxy or a crash may answer anything.
 const errorBodySchema = z.object({
   message: z.string().optional(),
+  code: z.string().optional(),
   errors: z.record(z.string(), z.string()).optional(),
 })
 
@@ -15,11 +16,14 @@ export class ApiError extends Error {
 
   readonly fieldErrors: Readonly<Record<string, string>>
 
-  constructor(status: number, message: string, fieldErrors: Readonly<Record<string, string>> = {}) {
+  readonly code: string | undefined
+
+  constructor(status: number, message: string, fieldErrors: Readonly<Record<string, string>> = {}, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.code = code
   }
 }
 
@@ -28,5 +32,5 @@ export function parseApiError(status: number, body: unknown): ApiError {
 
   if (!parsed.success) return new ApiError(status, FALLBACK_MESSAGE)
 
-  return new ApiError(status, parsed.data.message ?? FALLBACK_MESSAGE, parsed.data.errors ?? {})
+  return new ApiError(status, parsed.data.message ?? FALLBACK_MESSAGE, parsed.data.errors ?? {}, parsed.data.code)
 }

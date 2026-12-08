@@ -1,5 +1,7 @@
 package com.novelrealm.module.ingestion.sync;
 
+import java.util.Objects;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -18,13 +20,14 @@ class IngestionProgressServiceTest {
 
         progress.start("saga");
         assertThat(progress.snapshot().queue()).extracting(QueuedImport::slug).containsExactly("tale");
-        assertThat(progress.snapshot().active().phase()).isEqualTo("fetching-detail");
-        assertThat(progress.snapshot().active().title()).isEqualTo("saga");
+        ActiveImport started = Objects.requireNonNull(progress.snapshot().active());
+        assertThat(started.phase()).isEqualTo("fetching-detail");
+        assertThat(started.title()).isEqualTo("saga");
 
         progress.enter(ImportStatus.DOWNLOADING, "Saga", 10);
         progress.progress(3, 0);
         progress.progress(1, 2);
-        ActiveImport active = progress.snapshot().active();
+        ActiveImport active = Objects.requireNonNull(progress.snapshot().active());
         assertThat(active.title()).isEqualTo("Saga");
         assertThat(active.phase()).isEqualTo("downloading");
         assertThat(active.done()).isEqualTo(4);
@@ -41,6 +44,6 @@ class IngestionProgressServiceTest {
 
         progress.finish("tale");
 
-        assertThat(progress.snapshot().active().slug()).isEqualTo("saga");
+        assertThat(Objects.requireNonNull(progress.snapshot().active()).slug()).isEqualTo("saga");
     }
 }

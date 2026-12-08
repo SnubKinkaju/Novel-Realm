@@ -1,14 +1,17 @@
 package com.novelrealm.platform.security;
 
 import java.time.Duration;
+import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,26 +32,43 @@ public class TokenService {
 
     private final JwtService jwtService;
     private final JwtProperties properties;
+    private final SessionValidityPort sessions;
 
-    TokenService(JwtService jwtService, JwtProperties properties) {
+    /** The port is resolved at the first token, as in {@link JwtConfig#jwtDecoder}: the filter needs this service. */
+    TokenService(JwtService jwtService, JwtProperties properties, @Lazy SessionValidityPort sessions) {
         this.jwtService = jwtService;
         this.properties = properties;
+        this.sessions = sessions;
     }
 
-    /** Issues a token for this email, sets it in the cookie, and returns it for the clients that read the body. */
+    /**
+     * Issues a token for this email, bound to the current sessions of its account, sets it in the cookie, and returns
+     * it for the clients that read the body.
+     */
     public String issue(String email, HttpServletResponse response) {
-        String token = jwtService.generate(email);
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie(token, properties.lifetime()).toString());
+        Instant sessionsValidFrom = sessions.sessionsValidFrom(email).orElse(Instant.EPOCH);
 
-        return token;
+        return set(jwtService.generate(email, sessionsValidFrom), response);
     }
 
     /**
      * Issues a fresh token to a signed-in user, in both transports: the server cannot tell which client calls, and a
      * cookie the mobile client ignores harms nobody.
      */
-    void refresh(String email, HttpServletResponse response) {
+    public void refresh(String email, HttpServletResponse response) {
         response.setHeader(REFRESHED_TOKEN_HEADER, issue(email, response));
+    }
+
+    /**
+     * Renews a token the filter has just accepted, bound to the sessions it carries rather than to the account read
+     * again: a password change saved in between still refuses the renewed token. A token from before the claim
+     * belongs to an account the migration started at the epoch.
+     */
+    void renew(Jwt jwt, HttpServletResponse response) {
+        Instant sessionsValidFrom = SessionJwtValidator.sessionsValidFromOf(jwt).orElse(Instant.EPOCH);
+        String token = set(jwtService.generate(SessionJwtValidator.subjectOf(jwt), sessionsValidFrom), response);
+
+        response.setHeader(REFRESHED_TOKEN_HEADER, token);
     }
 
     /**
@@ -64,6 +84,12 @@ public class TokenService {
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(CLEARED_COOKIE_VALUE, Duration.ZERO).toString());
         SecurityContextHolder.clearContext();
+    }
+
+    private String set(String token, HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie(token, properties.lifetime()).toString());
+
+        return token;
     }
 
     private ResponseCookie cookie(String value, Duration maxAge) {

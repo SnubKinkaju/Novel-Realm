@@ -1,22 +1,25 @@
-import type { Chapter } from '@/lib/novels/novel.types'
+import type { NovelResumeResponse } from '@/lib/api/schema'
+import { paths } from '@/lib/routing/paths.constants'
 
 const PERCENT = 100
+const LABELS = { START: 'Commencer', RESUME: 'Reprendre', REREAD: 'Relire depuis le début', EMPTY: '' } as const
 
-/** Where a reader resumes a novel, and how far they read it. */
-export interface ResumePoint {
-  /** The first unread chapter, or the first chapter when every one is read; none when the novel has no chapter. */
-  chapter: Chapter | undefined
-  allRead: boolean
-  readCount: number
-}
-
-export function resumePointOf(chapters: readonly Chapter[], readIds: ReadonlySet<number>): ResumePoint {
-  const firstUnread = chapters.find((chapter) => !readIds.has(chapter.id))
+/** Render the server's target independently of the visible table of contents. */
+export function resumePointOf(novelId: number, resume: NovelResumeResponse | undefined) {
+  const target = resume?.target
+  const finished = resume?.lastFinished
+  const start = resume?.mode === 'REREAD' ? '?start=top' : ''
+  const position = target != null && target.scrollPosition > 0 ? ` · ${String(target.scrollPosition)} %` : ''
+  const resumeLabel =
+    resume?.mode === 'RESUME' && target != null
+      ? `Reprendre ch. ${String(target.chapterNumber)}${position}`
+      : LABELS[resume?.mode ?? 'EMPTY']
 
   return {
-    chapter: firstUnread ?? chapters[0],
-    allRead: chapters.length > 0 && firstUnread === undefined,
-    readCount: chapters.filter((chapter) => readIds.has(chapter.id)).length,
+    resumeTo: target == null ? null : paths.chapter(novelId, target.chapterId) + start,
+    finishedTo: finished == null ? null : paths.chapter(novelId, finished.chapterId) + '?start=top',
+    resumeLabel,
+    readCount: resume?.readChapters ?? 0,
   }
 }
 

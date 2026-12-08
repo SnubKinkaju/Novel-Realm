@@ -79,14 +79,14 @@ class SecurityConfigTest {
     void theAppReceivesItsStreamToItsEndWithItsBearerToken() throws Exception {
         String received = streamToItsEnd(get(STREAM).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN));
 
-        assertThat(received).isEqualTo("data:" + EMAIL + "\n\n");
+        assertThat(received).isEqualTo("data: " + EMAIL + "\n\n");
     }
 
     @Test
     void theWebSiteReceivesItsStreamToItsEndWithItsCookie() throws Exception {
         String received = streamToItsEnd(get(STREAM).cookie(new Cookie(COOKIE, TOKEN)));
 
-        assertThat(received).isEqualTo("data:" + EMAIL + "\n\n");
+        assertThat(received).isEqualTo("data: " + EMAIL + "\n\n");
     }
 
     @Test

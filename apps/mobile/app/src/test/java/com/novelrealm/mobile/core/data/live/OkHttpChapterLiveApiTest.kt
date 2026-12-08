@@ -53,6 +53,15 @@ class OkHttpChapterLiveApiTest {
     }
 
     @Test
+    fun theQueryOfAStreamIsAddedToItsPath() = runTest {
+        StreamServer(OK_HEAD + EVENT, keepOpen = false).use { server ->
+            api(server.url).connectTo("api/messaging/stream", mapOf("device" to "a1-b2")).toList()
+
+            assertEquals("GET /api/messaging/stream?device=a1-b2 HTTP/1.1", server.requestLine)
+        }
+    }
+
+    @Test
     fun theConnectionClosesOnceTheStreamIsCollectedNoMore() = runTest {
         StreamServer(OK_HEAD + EVENT, keepOpen = true).use { server ->
             val signals = api(server.url).connect(CHAPTER_ID).take(2).toList()

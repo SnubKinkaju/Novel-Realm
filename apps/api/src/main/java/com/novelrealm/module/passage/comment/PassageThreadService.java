@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
@@ -33,17 +34,24 @@ class PassageThreadService {
 
     /**
      * The thread of the block the reader displays. It is looked up by the hash of the text, then the comments of an
-     * identical block elsewhere in the chapter are set aside, so that their threads do not mix.
+     * identical block elsewhere in the chapter are set aside, so that their threads do not mix. The comments, reactions
+     * and votes of the members hidden from the reader are left out.
      */
     @Transactional(readOnly = true)
     List<PassageCommentResponse> thread(String email, Long chapterId, int blockIndex) {
         Long readerId = userDirectory.requireIdByEmail(email);
+        HiddenMembersProjection hidden = userDirectory.hiddenFrom(readerId);
+
+        return responses.threads(commentsOf(chapterId, blockIndex, hidden), readerId, hidden);
+    }
+
+    @Transactional(readOnly = true)
+    List<PassageAnnotationEntity> commentsOf(Long chapterId, int blockIndex, HiddenMembersProjection hidden) {
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
         String textHash = anchors.requireAnchor(blockIndex).textHash();
 
-        List<PassageAnnotationEntity> comments = annotationRepository.findThread(chapterId, textHash).stream()
+        return annotationRepository.findThread(chapterId, textHash, hidden.asParameter()).stream()
                 .filter(comment -> anchors.resolvesTo(comment.getBlockIndex(), comment.getTextHash(), blockIndex))
                 .toList();
-        return responses.threads(comments, readerId);
     }
 }

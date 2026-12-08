@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.novelrealm.module.catalog.novel.CatalogImportService;
 import com.novelrealm.module.catalog.chapter.ChapterImportRequest;
@@ -65,7 +66,7 @@ class ChapterDownloadServiceTest {
     }
 
     @Test
-    void storesAChapterAndNamesItWhenTheSourceDoesNot() {
+    void storesABlankTitleWhenTheSourceGivesNone() {
         when(source.fetchChapter("saga", SEVEN)).thenReturn(new SourceChapterResponse(SEVEN, " ", "Text", false));
         when(catalog.addChapter(any())).thenReturn(true);
 
@@ -73,7 +74,20 @@ class ChapterDownloadServiceTest {
 
         ArgumentCaptor<ChapterImportRequest> stored = ArgumentCaptor.forClass(ChapterImportRequest.class);
         verify(catalog).addChapter(stored.capture());
-        assertThat(stored.getValue()).isEqualTo(new ChapterImportRequest(NOVEL_ID, 7, SEVEN, "Chapitre 7", "Text"));
+        assertThat(stored.getValue()).isEqualTo(new ChapterImportRequest(NOVEL_ID, 7, SEVEN, "", "Text"));
+    }
+
+    @Test
+    void storesTheTitleTheSourceGives() {
+        when(source.fetchChapter("saga", SEVEN)).thenReturn(
+                new SourceChapterResponse(SEVEN, "Chapter 7 - The Tide", "Text", false));
+        when(catalog.addChapter(any())).thenReturn(true);
+
+        downloader.download(NOVEL_ID, "saga", SEVEN, 7);
+
+        ArgumentCaptor<ChapterImportRequest> stored = ArgumentCaptor.forClass(ChapterImportRequest.class);
+        verify(catalog).addChapter(stored.capture());
+        assertThat(stored.getValue().title()).isEqualTo("Chapter 7 - The Tide");
     }
 
     @Test
@@ -87,6 +101,14 @@ class ChapterDownloadServiceTest {
         when(catalog.addChapter(any())).thenReturn(false);
 
         assertThat(downloader.download(NOVEL_ID, "saga", SEVEN, 7)).isEqualTo(Outcome.WITHHELD);
+    }
+
+    @Test
+    void failsAChapterTheCatalogueRefuses() {
+        when(source.fetchChapter("saga", SEVEN)).thenReturn(new SourceChapterResponse(SEVEN, "Seven", "Text", false));
+        when(catalog.addChapter(any())).thenThrow(new DataIntegrityViolationException("numeric field overflow"));
+
+        assertThat(downloader.download(NOVEL_ID, "saga", SEVEN, 7)).isEqualTo(Outcome.FAILED);
     }
 
     @Test

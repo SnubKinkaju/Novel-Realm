@@ -1,23 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { readPercent, resumePointOf } from '@/features/catalog/novel-detail/lib/reading-progress.helpers'
 
-const CHAPTERS = [1, 2, 3].map((id) => ({ id, novelId: 7, chapterNumber: id, title: `Chapter ${String(id)}` }))
+const TARGET = { chapterId: 8, chapterNumber: 8, scrollPosition: 42 }
+const RESUME = { mode: 'RESUME', target: TARGET, lastFinished: null, totalChapters: 10, readChapters: 3 } as const
 
 describe('resumePointOf', () => {
-  it('resumes at the first unread chapter', () => {
-    const resume = resumePointOf(CHAPTERS, new Set([1, 3]))
-
-    expect(resume).toEqual({ chapter: CHAPTERS[1], allRead: false, readCount: 2 })
+  it('links to the chapter chosen by the resolver', () => {
+    expect(resumePointOf(7, RESUME).resumeTo).toBe('/novels/7/chapters/8')
+    expect(resumePointOf(7, RESUME).resumeLabel).toBe('Reprendre ch. 8 · 42 %')
   })
 
-  it('starts over at the first chapter once every chapter is read', () => {
-    const resume = resumePointOf(CHAPTERS, new Set([1, 2, 3]))
+  it('opens the actual finish and a reread at the top', () => {
+    const point = resumePointOf(7, {
+      ...RESUME,
+      mode: 'REREAD',
+      lastFinished: { chapterId: 2, chapterNumber: 2, finishedAt: '2026-01-01T10:00:00Z' },
+    })
 
-    expect(resume).toEqual({ chapter: CHAPTERS[0], allRead: true, readCount: 3 })
+    expect(point.resumeTo).toBe('/novels/7/chapters/8?start=top')
+    expect(point.finishedTo).toBe('/novels/7/chapters/2?start=top')
   })
 
   it('has nowhere to resume in a novel without chapters', () => {
-    expect(resumePointOf([], new Set())).toEqual({ chapter: undefined, allRead: false, readCount: 0 })
+    expect(resumePointOf(7, { ...RESUME, mode: 'EMPTY', target: null }).resumeTo).toBeNull()
   })
 })
 

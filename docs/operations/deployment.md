@@ -1,0 +1,131 @@
+# Releases and deployment
+
+A release of Novel Realm is one version number for the three applications at once. The owner starts it by hand on GitHub, the Release workflow builds the signed APK of the app and the images of the API and the web site and publishes them as a GitHub release, and the self-hosted runner of the server then deploys that release. This page explains how a release travels from the workflow to the server and to the phones, and what happens when a deployment fails. The procedures live in the runbooks: [Set up the deployment](../runbooks/set-up-the-deployment.md) once, then [Publish a release](../runbooks/publish-a-release.md) each time; [Self-host on one server](../decisions/0010-self-host-on-one-server.md) and [Distribute the app outside the Play Store](../decisions/0011-distribute-the-app-outside-the-play-store.md) record why it works this way.
+
+## What a release does
+
+The following diagram shows the path of a release, from the owner's click to the new images running on the server:
+
+```mermaid
+flowchart LR
+  accTitle: The path of a release
+  accDescr: The owner runs the Release workflow, which computes the next version and its notes, builds the signed APK and pushes the API and web images to GHCR, then creates the tag and the GitHub release. The server then deploys it: a backup, the migrations, the new images, and a probe; when the site and the API do not answer, the previous release starts again.
+  owner(["Owner runs the workflow"]) --> version["Next version and notes"]
+  version --> apk["Signed APK"]
+  version --> images["API and web images on GHCR"]
+  apk --> release["Tag and GitHub release"]
+  images --> release
+  release --> deploy["Deploy on the server"]
+  deploy --> backup["Backup"]
+  backup --> migrate["Migrations"]
+  migrate --> start["New images"]
+  start --> probe{"Site and API answer?"}
+  probe -- "no" --> rollback["Previous release started again"]
+```
+
+The workflow is `.github/workflows/release.yml`, and each of its steps is a mise task or a script of the repository, which runs the same way by hand. It starts only on `main`, one release at a time, and a release in progress is never cancelled.
+
+The first job computes the version with `mise release:next`, from the Conventional Commits since the last tag `vX.Y.Z`: a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) bumps the major, a `feat` the minor and anything else the patch, unless the owner forces the bump when starting the workflow. The notes list the breaking changes, features, fixes and performance changes, and the summary of the job shows them. The first release followed 1.2.0, the last APK distributed by hand.
+
+Two jobs then build in parallel. `mise app:release <version>` builds the APK, signed with the release key held in the secrets of the repository, as `novel-realm-<version>.apk` with its SHA-256; the version reaches Gradle as a property, as [The Android app build](configuration.md#the-android-app-build) explains, so each release installs over the previous one. The task then copies the baseline profile Gradle compiled into the APK at `assets/art-profile/baseline.prof` and signs it again with the same key: Android 15 compiles the app from it at install, so an APK installed from the release page or by the update prompt does not run interpreted until the phone's overnight compilation. The images of the API and the web site are pushed to GHCR as `ghcr.io/snubkinkaju/novel-realm-api` and `novel-realm-web`, tagged with the version and `latest`, and built without the layer cache of CI so that a published image holds only what this run built.
+
+Once the APK and both images exist, the tag and the GitHub release are created at the commit they were built from, with the notes, the APK and its checksum. Nothing is committed: the version lives in the tag alone, and the reviewer rule `workflows-no-bot-commits` lets `release.yml` alone publish. The last job calls `.github/workflows/deploy.yml`, which runs on the runner of the server, labelled `novelrealm`, in the GitHub environment `production`, one deployment at a time.
+
+The runner calls `tools/server/deploy.sh` with the tag. The script backs up the database and the uploads when the stack runs, pulls the images of the release, moves the clone of the server to the tag, moves the data to a new PostgreSQL major when the release brings one, starts the database, runs the migrations of `db/migrations`, hands the uploads over to the user of the API image and starts the rest of the stack over `docker-compose.release.yml`, which uses the images of the release and restarts every service after a reboot. It then waits until the site answers and relays the API, which [Rollback and migrations](#rollback-and-migrations) describes.
+
+The API image runs as the user `novelrealm` (uid 10001) rather than root, and the image gives that user its uploads folder, which a new `uploads_data` volume copies with its owner. Earlier images ran as root, so the folders of an existing volume belong to root, and the API of a newer image could not add an image there: uploads would fail with a 500. Before the API starts, `deploy.sh` therefore runs `chown -R novelrealm:novelrealm /app/uploads` as root in a one-shot container of the new API image (`docker compose run --rm --no-deps --user root --entrypoint chown api`). It does so at every deployment, which changes nothing on a volume already handed over, and a failure there starts the previous release again like any failed start. Going back to an image that runs as root needs nothing, since root writes to a folder of any owner. A stack started by hand on such a volume, with `mise stack:prod` for instance, skips that step: `docker compose -p novelrealm run --rm --no-deps --user root --entrypoint chown api -R novelrealm:novelrealm /app/uploads` hands the volume over.
+
+## The deployment
+
+The following diagram shows where each part of a release runs once it is deployed, in the notation of [System overview](../architecture/overview.md):
+
+```mermaid
+flowchart LR
+  accTitle: Deployment of Novel Realm
+  accDescr: The owner runs the Release workflow on GitHub Actions, which pushes the images to GHCR and the APK to GitHub Releases. On the server, the self-hosted runner takes the Deploy job, pulls the images and starts the Compose project, where nginx relays to the API, the API uses PostgreSQL and cloudflared connects the API to Cloudflare. A daily cron job backs the database up. The Android app reaches the API through Cloudflare and downloads its updates from GitHub Releases.
+  owner(["Owner<br>[Person]<br>Starts a release"])
+  subgraph github["GitHub [External system]"]
+    actions["GitHub Actions<br>[Hosted runners]<br>Builds the release"]
+    ghcr["GHCR<br>[Container registry]<br>API and web images"]
+    releases["GitHub Releases<br>[Release pages]<br>APK and notes"]
+  end
+  subgraph host["Server [Docker Engine]"]
+    runner["Self-hosted runner<br>[~/actions-runner-novelrealm]<br>Runs deploy.sh"]
+    subgraph stack["Compose project novelrealm in ~/novelrealm"]
+      web["web<br>[Container: nginx]<br>Serves the site"]
+      api["api<br>[Container: Spring Boot]<br>Serves the contract"]
+      db[("postgres<br>[Container: PostgreSQL 18]<br>The database")]
+      tunnel["cloudflared<br>[Container]<br>Outbound tunnel"]
+    end
+    cron["Daily backup<br>[cron at 03:17]<br>Writes db/backups/"]
+  end
+  cloudflare["Cloudflare<br>[External system]<br>HTTPS and the tunnel"]
+  app["Android app<br>[Container: Kotlin, Compose]<br>Reads and discusses"]
+  owner -- "Runs Release" --> actions
+  actions -- "Pushes images" --> ghcr
+  actions -- "Publishes the APK" --> releases
+  runner -- "Takes the Deploy job [HTTPS]" --> actions
+  runner -- "Pulls images [HTTPS]" --> ghcr
+  web -- "Relays /api/ and /uploads/ [HTTP]" --> api
+  api -- "Reads and writes [JDBC]" --> db
+  tunnel -- "Forwards to api:8080 [HTTP]" --> api
+  tunnel -- "Holds a connection [outbound]" --> cloudflare
+  cron -- "pg_dump and tar" --> db
+  app -- "Calls the API [HTTPS]" --> cloudflare
+  app -- "Downloads updates [HTTPS]" --> releases
+  classDef person stroke-width:3px
+  classDef container stroke-width:2px
+  classDef external stroke-dasharray:6 4
+  class owner person
+  class runner,web,api,db,tunnel,cron,app container
+  class actions,ghcr,releases,cloudflare external
+```
+
+The deployment is the clone `~/novelrealm` that `mise server:install` sets up, and its `.env`, its backups and the record of the deployed release, `~/novelrealm/.deployed`, stay there from one release to the next. The runner lives beside it in `~/actions-runner-novelrealm` and runs as a service of a user of the `docker` group; it holds an outbound connection to GitHub, so the server opens no port for it. The images are public on GHCR, so the server pulls them without a login, although the Deploy job logs in to keep working if the packages turn private. The tunnel starts with the stack when the `.env` holds its token, and [Configuration](configuration.md#the-cloudflare-tunnel) describes it.
+
+## The update prompt of the app
+
+When the app starts, it asks the API which release the server runs, through `GET /api/releases/latest`. The endpoint is open without a session, so an app too old to sign in still learns that it has to update. The server knows its version from its deployment, since `docker-compose.release.yml` passes `NOVELREALM_VERSION` to the API, and the APK of that version is attached to the GitHub release of the same tag, which the Release workflow publishes before it deploys. A development stack has no version and advertises no release, and a development build of the app, `dev`, never asks.
+
+The following diagram shows what happens between the app, the API and GitHub when a newer release exists:
+
+```mermaid
+sequenceDiagram
+  accTitle: The update prompt of the app
+  accDescr: At start, the app asks the API for the latest release. When that release is newer than the app, the app shows a dialog; on Mettre à jour it downloads the APK from GitHub Releases without the session token and hands it to the Android installer, which checks the signature. Otherwise the app shows nothing.
+  actor reader as Reader
+  participant app as Android app
+  participant api as API
+  participant github as GitHub Releases
+  participant installer as Android installer
+  app->>api: GET /api/releases/latest
+  api-->>app: version, apkUrl, notesUrl, minimumVersion
+  alt the release is newer than the app
+    app->>reader: Dialog, required below minimumVersion
+    reader->>app: Mettre à jour
+    app->>github: GET apkUrl, without the session token
+    github-->>app: The APK of the release
+    app->>installer: Hands over the APK
+    installer->>installer: Checks the signature of the installed app
+  else no release, a dev build or up to date
+    app->>app: Shows nothing
+  end
+```
+
+When the release is newer than the app, the dialog offers three choices. **Nouveautés** opens the page of the release on GitHub. **Plus tard** hides this release until the next one, which the app remembers on the device (`core/data/release/ReleaseStore.kt`). **Mettre à jour** downloads the APK into the cache of the app, through a client that carries no session token, then hands it to the installer of Android. The first time, Android asks the user to allow the app to install apps, and the installer then checks that the APK carries the signature of the installed app.
+
+When the server sets `APP_MINIMUM_VERSION` and the app is older, the dialog is titled **Mise à jour requise** and offers no **Plus tard**. A failed check stays silent, so the app works without the server's answer. The code lives in `module/release` on the API side and in `app/update` and `core/data/release` in the app; [Publish a release](../runbooks/publish-a-release.md#raise-the-minimum-app-version) says when to raise the minimum.
+
+## Backups
+
+Cron runs `tools/server/backup.sh` every day at 03:17, a job that `tools/server/setup.sh` writes into the crontab of the user. The script runs the same task as `mise db:backup`: a `pg_dump` of the database in the custom format, compressed and restorable one table at a time, and a `tar` of the uploads, both stamped with the date into `~/novelrealm/db/backups/`. It then removes the backups older than 14 days, or `BACKUP_KEEP_DAYS`, and appends its output to `db/backups/backup.log`.
+
+Every deployment also takes a backup first, when the database runs, so the latest backup before a failed deployment holds the data as the previous release left it. All of these backups sit on the disk of the server, so a disk that dies takes them with it; [Restore a backup](../runbooks/restore-a-backup.md) says how to copy them elsewhere and how to bring one back.
+
+## Rollback and migrations
+
+After starting the new images, `deploy.sh` probes the server for up to three minutes (`PROBE_SECONDS`, 180 by default): the site has to answer on its published port, and `/api/users/me` has to answer `401`, which a running API returns without a session while nginx returns `502` during the start of the API. When the probe passes, the script writes the tag into `.deployed`. When it does not, the script moves the clone back to the tag recorded in `.deployed`, starts that release's images again and fails the job, so the server keeps serving the previous release.
+
+A release that brings a new PostgreSQL major moves the data before anything starts: `mise db:upgrade`, which the script runs, dumps the former cluster while the API is stopped, restores it into a new volume and compares the row count of every table, and leaves the former volume untouched. When a step fails, the script removes the new volume, starts the API again, moves the clone back and fails, so the former stack runs as before; [Upgrade PostgreSQL](../runbooks/upgrade-postgresql.md) gives the procedure and the way back.
+
+Going back does not undo the migrations, which [The data model](../architecture/data.md#schema-and-migrations) describes: the previous release then runs on the schema the new one migrated. When a migration changed data that the previous release needs, the backup the deployment took first is what restores it. The script also refuses to deploy when the clone of the server has local changes, which a release would overwrite, and stops before touching anything when an image is missing from GHCR. [Publish a release](../runbooks/publish-a-release.md#deploy-again-or-go-back) shows how to deploy a release again or go back by hand, and [Restore a backup](../runbooks/restore-a-backup.md) how to restore the data.

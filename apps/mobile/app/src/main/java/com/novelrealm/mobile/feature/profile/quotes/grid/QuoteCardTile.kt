@@ -1,0 +1,193 @@
+package com.novelrealm.mobile.feature.profile.quotes.grid
+
+import android.graphics.Bitmap
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
+import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
+import com.novelrealm.mobile.core.designsystem.lift.NrLiftTarget
+import com.novelrealm.mobile.core.designsystem.lift.nrLift
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerBlock
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
+
+/** The shape of every tile, the pinned one included: the 4:5 of a card. */
+private const val TILE_RATIO = 4f / 5f
+private const val TILE_MAX_WIDTH = 540
+private const val SELECTED_ALPHA = 0.55f
+private const val FALLBACK_LINES = 6
+
+/**
+ * How a tile is shown: its [card], picked in a selection, pinned, first of the grid with its pin, or behind a [veil].
+ */
+internal data class TileLook(
+    val card: QuoteCard,
+    val selected: Boolean = false,
+    val pinned: Boolean = false,
+    val veil: NrVeilReason? = null,
+)
+
+/** The lift of a tile of the owner: the screen's lifted state and what the tile answers. */
+internal data class TileLift(val state: NrLiftState, val target: NrLiftTarget)
+
+/** A tile of the owner lifts on a long press; [lift] is null for a visitor and during a selection, where it taps. */
+internal data class TileEvents(
+    val onPrint: (Int) -> Unit,
+    val onForget: () -> Unit,
+    val onClick: () -> Unit,
+    val lift: TileLift?,
+)
+
+/** One quote of the grid as its printed card; a skeleton of the same shape while it prints. */
+@Composable
+internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, modifier: Modifier = Modifier) {
+    val forget by rememberUpdatedState(events.onForget)
+    val label = "${tile.passage.novel}, chapitre ${tile.passage.chapter}"
+
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(TILE_RATIO)
+        .clip(NrShape.medium).semantics { selected = look.selected }
+        .then(events.lift?.let { Modifier.nrLift(it.state, it.target) }
+            ?: Modifier.nrPress(NrPressActions("Ouvrir la citation", events.onClick, "", null)))) {
+        val width = constraints.maxWidth.coerceAtMost(TILE_MAX_WIDTH)
+
+        SideEffect(tile.key, width) { events.onPrint(width) }
+        DisposableEffect(tile.key) { onDispose { forget() } }
+
+        when (val veil = look.veil) {
+            null -> PrintedQuote(tile, look.card, label)
+            else -> NrSpoilerBlock(veil, events.onClick, Modifier.fillMaxSize())
+        }
+
+        TileMarks(tile, look)
+    }
+}
+
+/** A tile while the first page of the grid loads: a card of the same shape, with nothing on it yet. */
+@Composable
+internal fun QuoteTileSkeleton(modifier: Modifier = Modifier) {
+    NrSkeletonBlock(modifier.fillMaxWidth().aspectRatio(TILE_RATIO).clip(NrShape.medium))
+}
+
+/** What the tile shows of its card: the bitmap, or nothing yet, or its text when it could not be printed. */
+internal data class QuoteCard(val bitmap: Bitmap?, val unprinted: Boolean)
+
+@Composable
+private fun PrintedQuote(tile: QuoteTile, card: QuoteCard, label: String) {
+    val motion = materialAppearance().motion
+
+    if (motion == NrMotion.Full) {
+        Crossfade(card.bitmap, label = "quote card") { bitmap -> QuoteFace(tile, card.copy(bitmap = bitmap), label) }
+    } else {
+        QuoteFace(tile, card, label)
+    }
+}
+
+/** The card of a tile as its lifted copy shows it, the size the lift gives it, with its pin or its globe. */
+@Composable
+internal fun LiftedQuote(tile: QuoteTile, look: TileLook) {
+    Box {
+        QuoteFace(tile, look.card, "${tile.passage.novel}, chapitre ${tile.passage.chapter}")
+        TileMarks(tile, look)
+    }
+}
+
+@Composable
+private fun QuoteFace(tile: QuoteTile, card: QuoteCard, label: String) {
+    val bitmap = card.bitmap
+
+    when {
+        bitmap != null -> Image(bitmap.asImageBitmap(), "${tile.passage.original}. $label", Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop)
+        card.unprinted -> TextQuote(tile, label)
+        else -> NrSkeletonBlock(Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun TextQuote(tile: QuoteTile, label: String) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(NrSpace.md)
+        .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.SpaceBetween) {
+        Text("« ${tile.passage.original} »", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
+            maxLines = FALLBACK_LINES, overflow = TextOverflow.Ellipsis)
+        NrText(NrTextRole.Meta, label)
+    }
+}
+
+/**
+ * The pin of the pinned card, the globe of a published quote in "Toutes", the crossed eye of a quote marked as a
+ * spoiler, the check of a selected one.
+ */
+@Composable
+private fun TileMarks(tile: QuoteTile, look: TileLook) {
+    Box(Modifier.fillMaxSize()) {
+        if (look.selected) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = SELECTED_ALPHA)))
+            Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(NrSpace.sm)
+                .size(NrSize.iconAction), tint = MaterialTheme.colorScheme.primary)
+        }
+
+        val mark = when {
+            look.pinned -> Icons.Filled.PushPin
+            tile.saved && tile.postId != null -> Icons.Outlined.Public
+            else -> null
+        }
+
+        mark?.let { TileBadge(it, if (look.pinned) "Épinglée" else "Publiée", Modifier.align(Alignment.TopStart)) }
+
+        if (tile.spoiler && look.veil == null && !look.selected) {
+            TileBadge(Icons.Outlined.VisibilityOff, "Spoiler", Modifier.align(Alignment.TopEnd))
+        }
+    }
+}
+
+@Composable
+private fun TileBadge(icon: ImageVector, description: String, modifier: Modifier = Modifier) {
+    Box(modifier.padding(NrSpace.sm).size(NrSize.iconAction + NrSpace.xs).clip(NrShape.circle)
+        .background(Color.Black.copy(alpha = NrSharedTokens.Opacity.scrim)), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(NrSize.iconMeta), tint = NrSharedTokens.Dark.onMedia)
+    }
+}

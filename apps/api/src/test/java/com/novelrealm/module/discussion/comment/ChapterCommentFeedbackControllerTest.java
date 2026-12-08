@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 
 @WebMvcTest(controllers = ChapterCommentFeedbackController.class, excludeFilters = @ComponentScan.Filter(
@@ -50,6 +51,19 @@ class ChapterCommentFeedbackControllerTest {
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         {"commentId": 10, "reactions": [{"emoji": "🔥", "count": 2}], "myReactions": ["🔥"]}
+                        """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void listsWhoReactedToAMessage() {
+        when(feedbackService.reactors(EMAIL, 10L)).thenReturn(
+                List.of(new ReactorResponse("🔥", 3L, "Alice", null, true)));
+
+        assertThat(mvc.get().uri("/api/comments/10/reactions"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isStrictlyEqualTo("""
+                        [{"emoji": "🔥", "userId": 3, "pseudo": "Alice", "avatarUrl": null, "mine": true}]
                         """);
     }
 

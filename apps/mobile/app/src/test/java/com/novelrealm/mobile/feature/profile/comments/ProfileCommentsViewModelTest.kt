@@ -1,0 +1,95 @@
+package com.novelrealm.mobile.feature.profile.comments
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import com.novelrealm.client.api.ChapterCommentApi
+import com.novelrealm.client.api.MemberCommentsApi
+import com.novelrealm.client.model.CursorPageResponseMemberCommentResponse
+import com.novelrealm.client.model.MemberCommentKind
+import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.passage.PassageRepository
+import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ProfileCommentsViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val deleted = mutableListOf<Long>()
+    private val comment = MemberCommentResponse(
+        blockIndex = null, body = "Texte", chapterId = 10, chapterNumber = 10, chapterTitle = "",
+        createdAt = "2026-12-05T12:00:00Z", edited = false, gifPreviewUrl = null, gifUrl = null, id = 5,
+        kind = MemberCommentKind.CHAPTER, likes = 0, mentions = emptyList(), novelCoverUrl = null, novelId = 1,
+        novelTitle = "Roman", passageExcerpt = null, reply = false, replyCount = 0, spoiler = false,
+        spoilerHidden = false)
+
+    private val store = ViewModelStore()
+
+    private fun viewModel(): ProfileCommentsViewModel {
+        val scope = CoroutineScope(UnconfinedTestDispatcher())
+        val members = object : MemberCommentsApi by unusedApi<MemberCommentsApi>() {
+            override suspend fun comments(id: Long, cursor: String?, limit: Int?, preview: Boolean?) =
+                CursorPageResponseMemberCommentResponse(listOf(comment), null)
+        }
+
+        val chapters = object : ChapterCommentApi by unusedApi<ChapterCommentApi>() {
+            override suspend fun delete(commentId: Long) {
+                deleted += commentId
+            }
+        }
+
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
+        val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
+            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
+        val content = ProfileContentRepository(unusedApi(), unusedApi(), members, unusedApi(), unusedApi(), outbox)
+        val member = ProfileTabKey(1, owner = true, preview = false, pseudo = "qa")
+        val created = ProfileCommentsViewModel(member.savedIn(SavedStateHandle()),
+            content, CommentRepository(chapters, unusedApi()), PassageRepository(unusedApi(), unusedApi()))
+
+        return ViewModelProvider(store, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = created as T
+        })[ProfileCommentsViewModel::class.java]
+    }
+
+    @Test
+    fun aDeletionStillUndoableIsSentWhenTheProfileLeaves() {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ProfileCommentsAction.Delete(comment))
+        assertEquals(0, viewModel.uiState.value.rows.size)
+        assertEquals(emptyList<Long>(), deleted)
+
+        store.clear()
+
+        assertEquals(listOf(5L), deleted)
+    }
+
+    @Test
+    fun annulerKeepsTheCommentAndSendsNothing() {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ProfileCommentsAction.Delete(comment))
+        viewModel.onAction(ProfileCommentsAction.Resolve(viewModel.uiState.value.removals.single().notice.id, true))
+        store.clear()
+
+        assertEquals(1, viewModel.uiState.value.rows.size)
+        assertEquals(emptyList<Long>(), deleted)
+    }
+}

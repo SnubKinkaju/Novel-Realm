@@ -2,6 +2,8 @@ package com.novelrealm.module.discussion.message;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Objects;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,8 +21,9 @@ class DiscussionExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
-        assertThat(response.getBody().message())
+        ErrorResponse body = Objects.requireNonNull(response.getBody());
+        assertThat(body.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+        assertThat(body.message())
                 .isEqualTo("Doucement — attends 15 secondes avant de publier à nouveau");
     }
 
@@ -31,7 +34,7 @@ class DiscussionExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().message()).isEqualTo("trop de mentions");
+        assertThat(Objects.requireNonNull(response.getBody()).message()).isEqualTo("trop de mentions");
     }
 
     @Test
@@ -41,6 +44,6 @@ class DiscussionExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().message()).isEqualTo("Ce n'est pas un emoji valide");
+        assertThat(Objects.requireNonNull(response.getBody()).message()).isEqualTo("Ce n'est pas un emoji valide");
     }
 }

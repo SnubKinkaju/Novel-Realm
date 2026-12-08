@@ -1,12 +1,14 @@
 package com.novelrealm.module.passage.activity;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +28,12 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.Reac
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
  * when the chapter opens, and the reactions a reader toggles on a block. The anchors resolve on the current text, so
  * that a chapter ingested again shows its marks on the right paragraphs; an anchor whose block is gone points nowhere.
+ * The comments and reactions of the members hidden from the reader are not counted.
  */
 @Service
 class PassageActivityService {
 
-    /** The quick bar of the double tap, shared with the reactions on comments; the full keyboard offers the rest. */
+    /** The defaults of the quick reaction bar, for a reader who has not reacted yet; the full picker offers the rest. */
     static final List<String> QUICK_EMOJIS = List.of("❤️", "😂", "🤯", "😭", "🔥", "😱");
 
     private final PassageAnnotationRepository annotationRepository;
@@ -50,10 +53,12 @@ class PassageActivityService {
     ChapterActivityResponse activity(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
+        Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
-        long orphanedComments = addComments(anchors, annotationRepository.tallyComments(chapterId), activityByBlock);
-        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId), activityByBlock);
+        long orphanedComments =
+                addComments(anchors, annotationRepository.tallyComments(chapterId, hidden), activityByBlock);
+        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId, hidden), activityByBlock);
 
         return new ChapterActivityResponse(
                 activityByBlock.entrySet().stream()
@@ -64,7 +69,8 @@ class PassageActivityService {
 
     /**
      * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
-     * block.
+     * block. The toggles of one reader run one after the other: two taps at once would both find nothing to remove,
+     * and both store the emoji.
      *
      * @throws InvalidPassageException when the block is not in the chapter or the string is not an emoji
      */
@@ -76,13 +82,33 @@ class PassageActivityService {
         String emoji = EmojiValidator.sanitize(request.emoji())
                 .orElseThrow(() -> new InvalidPassageException("Ce n'est pas un emoji valide"));
 
-        annotationRepository.findReaction(anchor, userId, emoji).ifPresentOrElse(
-                annotationRepository::delete,
-                () -> annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji)));
+        userDirectory.lockWriter(userId);
+
+        List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
+                .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
+                .filter(reaction -> anchors.resolvesTo(
+                        reaction.getBlockIndex(), reaction.getTextHash(), anchor.blockIndex()))
+                .toList();
+
+        if (onThisBlock.isEmpty()) {
+            annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
+        } else {
+            annotationRepository.deleteAll(onThisBlock);
+        }
+
         // Counted again from the database, or the chip would jump back under the finger.
         annotationRepository.flush();
 
         return reactionsOf(anchors, anchor, userId);
+    }
+
+    /**
+     * The emoji of a stored reaction as the validator qualifies it today. Rows stored before may hold {@code ❤} for
+     * {@code ❤️}: they count as the same reaction, and the reader's toggle removes them. A stored string the validator
+     * no longer accepts stays as it is.
+     */
+    private static @Nullable String qualified(@Nullable String stored) {
+        return stored == null ? null : EmojiValidator.sanitize(stored).orElse(stored);
     }
 
     /** Adds the comments on live passages, and returns how many hang on passages gone from the chapter. */
@@ -122,7 +148,9 @@ class PassageActivityService {
 
     private PassageReactionResponse reactionsOf(ChapterAnchors anchors, Anchor anchor, Long userId) {
         BlockActivity activity = new BlockActivity();
-        annotationRepository.tallyReactions(anchor.chapterId(), userId).stream()
+        Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
+
+        annotationRepository.tallyReactions(anchor.chapterId(), userId, hidden).stream()
                 .filter(tally -> anchor.textHash().equals(tally.getTextHash()))
                 .filter(tally -> anchors.resolvesTo(tally.getBlockIndex(), tally.getTextHash(), anchor.blockIndex()))
                 .forEach(tally -> activity.addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
@@ -146,14 +174,18 @@ class PassageActivityService {
             comments += count;
         }
 
-        void addReaction(String emoji, long count, boolean mine) {
+        void addReaction(String storedEmoji, long count, boolean mine) {
+            String emoji = qualified(storedEmoji);
+
             if (emoji == null) {
                 return;
             }
 
             countsByEmoji.merge(emoji, count, Long::sum);
 
-            if (mine) {
+            // Two rows of the reader may land here: two anchors resolving to this block after the chapter was ingested
+            // again, or two forms of one emoji stored before the emojis were qualified.
+            if (mine && !myReactions.contains(emoji)) {
                 myReactions.add(emoji);
             }
         }

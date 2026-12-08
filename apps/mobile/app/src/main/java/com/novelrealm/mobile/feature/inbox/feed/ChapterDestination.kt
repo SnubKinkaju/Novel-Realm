@@ -1,43 +1,43 @@
 package com.novelrealm.mobile.feature.inbox.feed
 
-import com.novelrealm.client.model.Kind
-import com.novelrealm.client.model.MyCommentResponse
-import com.novelrealm.client.model.NotificationResponse
-import com.novelrealm.client.model.SourceKind
+import com.novelrealm.client.model.SocialNoticeResponse
 
-private const val NO_BLOCK = -1
+private const val CHAPTER_COMMENT = "CHAPTER_COMMENT"
+private const val PASSAGE_COMMENT = "PASSAGE_COMMENT"
 
-/** Where a notification or a comment of the user leads in the reader; a deleted novel or chapter leads nowhere. */
+/**
+ * The chapter a notification opens in the reader, and the comment to show highlighted there: in the « Commentaires »
+ * of [blockIndex], or in the discussion under the chapter when [blockIndex] is null. Chapter and passage comment IDs
+ * can overlap, so the comment comes with its place.
+ */
 data class ChapterDestination(
     val novelId: Long,
     val chapterId: Long,
-    val blockIndex: Int,
-    val openComments: Boolean,
+    val blockIndex: Int? = null,
+    val commentId: Long? = null,
 )
 
-internal fun notificationDestination(notification: NotificationResponse): ChapterDestination? = chapterDestination(
-    novelId = notification.novelId,
-    chapterId = notification.chapterId,
-    passageBlock = notification.blockIndex,
-    isPassage = notification.commentKind == SourceKind.PASSAGE_COMMENT,
-)
+internal fun notificationDestination(notice: SocialNoticeResponse): ChapterDestination? {
+    val novel = notice.novelId
+    val chapter = notice.chapterId
 
-internal fun commentDestination(comment: MyCommentResponse): ChapterDestination? = chapterDestination(
-    novelId = comment.novelId,
-    chapterId = comment.chapterId,
-    passageBlock = comment.blockIndex,
-    isPassage = comment.kind == Kind.PASSAGE,
-)
+    if (novel == null || chapter == null) return null
 
-private fun chapterDestination(
-    novelId: Long?,
-    chapterId: Long?,
-    passageBlock: Int?,
-    isPassage: Boolean,
-): ChapterDestination? {
-    if (novelId == null || chapterId == null) return null
+    val base = ChapterDestination(novel, chapter)
 
-    val blockIndex = if (isPassage) passageBlock ?: NO_BLOCK else NO_BLOCK
+    return when (notice.kind) {
+        "NEW_CHAPTER" -> base
+        "MENTION", "REACTION", "COMMENT_REPLY" -> base.commentTarget(notice)
+        else -> null
+    }
+}
 
-    return ChapterDestination(novelId, chapterId, blockIndex, openComments = !isPassage)
+private fun ChapterDestination.commentTarget(notice: SocialNoticeResponse): ChapterDestination? {
+    val id = notice.commentId ?: return null
+
+    return when (notice.commentKind) {
+        CHAPTER_COMMENT -> copy(commentId = id)
+        PASSAGE_COMMENT -> notice.blockIndex?.let { copy(blockIndex = it, commentId = id) }
+        else -> null
+    }
 }

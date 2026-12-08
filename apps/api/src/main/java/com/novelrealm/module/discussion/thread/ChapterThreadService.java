@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -12,13 +13,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 
-/** The threads under a chapter: a page of roots, with the live replies of the whole page loaded in one query. */
+/**
+ * The threads under a chapter: a page of roots, with the live replies of the whole page loaded in one query. The
+ * messages, reactions and votes of the members hidden from the reader are left out.
+ */
 @Service
 class ChapterThreadService {
 
@@ -42,21 +47,23 @@ class ChapterThreadService {
 
     /** @param email the signed-in reader, or null for an anonymous one, whose messages are then never marked */
     @Transactional(readOnly = true)
-    Page<ChapterCommentResponse> listThreads(String email, Long chapterId, ThreadPageRequest request) {
+    Page<ChapterCommentResponse> listThreads(@Nullable String email, Long chapterId, ThreadPageRequest request) {
         chapterCatalog.requireChapter(chapterId);
         Pageable pageable = PageRequest.of(Math.max(request.page(), 0), Math.clamp(request.size(), 1, MAX_PAGE_SIZE));
+        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
+        HiddenMembersProjection hidden = userDirectory.hiddenFrom(readerId);
         Page<ChapterCommentEntity> roots = switch (request.order()) {
-            case DISCUSSED -> commentRepository.findRootsDiscussed(chapterId, pageable);
-            case RECENT -> commentRepository.findRootsRecent(chapterId, pageable);
+            case DISCUSSED -> commentRepository.findRootsDiscussed(chapterId, hidden.asParameter(), pageable);
+            case RECENT -> commentRepository.findRootsRecent(chapterId, hidden.asParameter(), pageable);
         };
 
-        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
         List<ChapterCommentResponse> threads =
-                responses.threads(roots.getContent(), repliesOf(roots.getContent()), readerId);
+                responses.threads(roots.getContent(), repliesOf(roots.getContent(), hidden), readerId, hidden);
         return new PageImpl<>(threads, pageable, roots.getTotalElements());
     }
 
-    private Map<Long, List<ChapterCommentEntity>> repliesOf(List<ChapterCommentEntity> roots) {
+    private Map<Long, List<ChapterCommentEntity>> repliesOf(
+            List<ChapterCommentEntity> roots, HiddenMembersProjection hidden) {
         if (roots.isEmpty()) {
             return Map.of();
         }
@@ -64,8 +71,8 @@ class ChapterThreadService {
         Map<Long, List<ChapterCommentEntity>> repliesByRoot = new HashMap<>();
         List<Long> rootIds = roots.stream().map(ChapterCommentEntity::getId).toList();
 
-        for (ChapterCommentEntity reply : commentRepository.findRepliesOf(rootIds)) {
-            repliesByRoot.computeIfAbsent(reply.getParent().getId(), rootId -> new ArrayList<>()).add(reply);
+        for (ChapterCommentEntity reply : commentRepository.findVisibleRepliesOf(rootIds, hidden.asParameter())) {
+            repliesByRoot.computeIfAbsent(reply.getThreadRoot().getId(), rootId -> new ArrayList<>()).add(reply);
         }
 
         return repliesByRoot;

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * The settings of the ingestion, under {@code novelrealm.ingestion}: each one can be overridden by its environment
  * variable, without a rebuild. The schedule, {@code novelrealm.ingestion.cron}, is read by the scheduler itself. See
- * docs/INGESTION.md.
+ * docs/operations/configuration.md.
  *
  * @param enabled         whether the scheduled run does anything; the admin endpoints work either way
  * @param delayMs         the pause after each chapter download, to spare the source
@@ -26,6 +26,8 @@ public record IngestionProperties(
         @DefaultValue Source source) {
 
     /**
+     * Where the novels come from, and how the requests present themselves to it.
+     *
      * @param baseUrl   the address of the JSON API of the source
      * @param userAgent the User-Agent of the requests: the source blocks those of bots
      */

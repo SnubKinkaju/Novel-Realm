@@ -1,0 +1,27 @@
+package com.novelrealm.mobile.core.ui.readertext
+
+/**
+ * The paragraphs of a chapter as the reader shows them. Match the server's Java String.strip whitespace rules,
+ * including nonbreaking spaces, to keep block indices aligned.
+ */
+fun readerBlocks(content: String): List<String> =
+    content.split('\n')
+        .map { it.trim(Character::isWhitespace) }
+        .filter { it.isNotEmpty() }
+        .ifEmpty { listOf(content) }
+
+/**
+ * The order in which the paragraphs of a chapter opened at [percent] of its text are worth preparing: the one the
+ * reader opens on, those below it, then those above it from the nearest. The paragraph is estimated from the
+ * characters before it, as a percentage of the chapter's.
+ */
+fun openingOrder(blocks: List<String>, percent: Int): List<Int> {
+    if (blocks.isEmpty()) return emptyList()
+
+    val offsets = ChapterOffsets(blocks)
+    val opening = offsets.anchorAt(offsets.total * percent.coerceIn(0, FULL_PERCENT) / FULL_PERCENT).block
+
+    return (opening until blocks.size) + (opening - 1 downTo 0)
+}
+
+private const val FULL_PERCENT = 100

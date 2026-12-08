@@ -1,0 +1,69 @@
+package com.novelrealm.mobile.feature.socialfeed.composertools
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.row.NrListRow
+import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.ui.novel.chapterLine
+
+/**
+ * The content of the chapter sheet: « Roman entier » first, then every chapter, the list opened on the chapter named
+ * now, which a check marks. A tap names it and closes the sheet.
+ */
+@Composable
+fun ChapterPicker(choices: ChapterChoices, pick: (ChapterResponse?) -> Unit, modifier: Modifier = Modifier) {
+    val chapters = choices.chapters
+
+    if (chapters == null) {
+        NrSkeleton(NrSkeletonPattern.Row, modifier)
+
+        return
+    }
+
+    val list = rememberLazyListState(openingIndex(chapters, choices.current))
+
+    LazyColumn(modifier.fillMaxWidth(), list) {
+        item(key = WHOLE) {
+            NrListRow(NrRowSpec("Roman entier", onClick = { pick(null) }),
+                trailing = { Picked(choices.current == null) })
+        }
+
+        items(chapters, key = { it.id }) { chapter ->
+            NrListRow(NrRowSpec(chapterLine(chapter.title, chapter.chapterNumber, prefix = "Ch. "),
+                onClick = { pick(chapter) }), trailing = { Picked(chapter.id == choices.current) })
+        }
+    }
+}
+
+/** The chapters of the novel named, null while they load, and the chapter named now, null for the whole novel. */
+data class ChapterChoices(val chapters: List<ChapterResponse>?, val current: Long?)
+
+@Composable
+private fun Picked(picked: Boolean) {
+    if (picked) {
+        Icon(Icons.Outlined.Check, "Sélectionné", Modifier.size(NrSize.iconAction), MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** The list opens with the chapter named now a few rows down, « Roman entier » being the first row. */
+internal fun openingIndex(chapters: List<ChapterResponse>, current: Long?): Int {
+    val index = chapters.indexOfFirst { it.id == current }
+
+    return if (index < 0) 0 else (index + 1 - ROWS_ABOVE).coerceAtLeast(0)
+}
+
+private const val WHOLE = "whole"
+private const val ROWS_ABOVE = 2

@@ -1,110 +1,142 @@
 package com.novelrealm.mobile.feature.inbox.overview
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.feature.inbox.alerts.AlertList
-import com.novelrealm.mobile.feature.inbox.feed.ChapterDestination
+import com.novelrealm.mobile.core.designsystem.appbar.AppBar
+import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
+import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
+import com.novelrealm.mobile.core.designsystem.choice.NrChoice
+import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
+import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
+import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.date.LocalDay
+import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED
+import com.novelrealm.mobile.feature.inbox.alerts.KIND_CHAPTER
+import com.novelrealm.mobile.feature.inbox.alerts.KIND_FOLLOWER
+import com.novelrealm.mobile.feature.inbox.alerts.KIND_REQUEST
+import com.novelrealm.mobile.feature.inbox.alerts.NoticeEvents
+import com.novelrealm.mobile.feature.inbox.alerts.NoticeGroup
+import com.novelrealm.mobile.feature.inbox.alerts.NoticeRow
+import com.novelrealm.mobile.feature.inbox.alerts.NoticeRowSpec
+import com.novelrealm.mobile.feature.inbox.alerts.groupNotices
+import com.novelrealm.mobile.feature.inbox.feed.FeedList
+import com.novelrealm.mobile.feature.inbox.feed.FeedPage
+import com.novelrealm.mobile.feature.inbox.feed.FeedSpec
 import com.novelrealm.mobile.feature.inbox.feed.notificationDestination
-import com.novelrealm.mobile.feature.inbox.mycomments.MyCommentsPanel
+
+private val Filters = listOf(NrChoice(false, "Toutes"), NrChoice(true, "Non lues"))
+private const val EMPTY_ALL = "Aucune notification\nLes réponses, mentions et réactions à vos commentaires, " +
+    "et vos nouveaux abonnés, apparaîtront ici."
+private const val EMPTY_UNREAD = "Aucune notification non lue\nVous êtes à jour."
+
+@Composable
+fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
+    viewModel: InboxViewModel = viewModel(factory = InboxViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    InboxContent(state, { action ->
+        when (action) {
+            InboxAction.Back -> navigation.onBack()
+            is InboxAction.OpenNovel -> navigation.onOpenNovel(action.id)
+            is InboxAction.OpenMember -> navigation.onOpenMember(action.id)
+            is InboxAction.Open -> viewModel.onAction(if (navigation.open(action, state.viewerId)) action
+                else InboxAction.Unavailable)
+            else -> viewModel.onAction(action)
+        }
+    }, modifier)
+}
 
 /**
- * The activity of the user in one page with two tabs: what others address to them, and what they wrote. Both answer
- * the same question, what happened around my comments, so passing from one to the other costs no navigation. The
- * comments of the user are asked for only when their tab first opens, since their panel creates its ViewModel then.
+ * A comment opens the reader at its place; a follow opens the member, and several new followers the list of the
+ * [viewer]'s followers; a chapter the reader, or its novel.
  */
-@Composable
-fun InboxScreen(
-    navigation: InboxNavigation,
-    modifier: Modifier = Modifier,
-    viewModel: InboxViewModel = viewModel(factory = InboxViewModel.Factory),
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+private fun InboxNavigation.open(row: InboxAction.Open, viewer: Long?): Boolean {
+    val notice = row.notice
+    val destination = when (notice.kind) {
+        KIND_FOLLOWER -> viewer?.takeIf { row.ids.size > 1 }?.let { onOpenFollowers(it, row.ids.size) }
+            ?: notice.actorId?.let(onOpenMember)
+        KIND_ACCEPTED, KIND_REQUEST -> notice.actorId?.let(onOpenMember)
+        KIND_CHAPTER -> notificationDestination(notice)?.let(onOpenChapter) ?: notice.novelId?.let(onOpenNovel)
+        else -> notificationDestination(notice)?.let(onOpenChapter)
+    }
 
-    InboxContent(
-        uiState = uiState,
-        onAction = { action ->
-            when (action) {
-                InboxAction.Back -> navigation.onBack()
-                is InboxAction.OpenChapter -> navigation.open(action.destination)
-                is InboxAction.OpenNotification -> {
-                    viewModel.onAction(action)
-                    notificationDestination(action.notification)?.let { navigation.open(it) }
-                }
-                else -> viewModel.onAction(action)
+    return destination != null
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit, modifier: Modifier = Modifier) {
+    val queue = NrNoticeQueue(uiState.notices) { id, _ -> onAction(InboxAction.MessageShown(id)) }
+    val day = rememberLocalDay()
+    val rows = uiState.visibleNotifications
+    val groups = remember(rows, day) { groupNotices(rows, day.zone) }
+
+    Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll -> InboxBar(uiState.visibleCount > 0, onAction, scroll) },
+        snackbarHost = { NrSnackbarHost(queue) }), options = ScaffoldOptions(containerColor =
+        MaterialTheme.colorScheme.surface)) { insets ->
+        Column(Modifier.padding(insets)) {
+            NrFilterPills(NrChoiceGroup(Filters, uiState.unreadOnly), { onAction(InboxAction.ShowUnreadOnly(it)) },
+                Modifier.padding(horizontal = NrSpace.lg))
+            val pull = PullRefreshSpec(uiState.isLoading && rows.isNotEmpty(), true, { onAction(InboxAction.Retry) })
+
+            PullRefresh(pull) {
+                InboxRows(uiState, InboxRowsData(groups, day), onAction)
             }
-        },
-        modifier = modifier,
-    )
-}
-
-private fun InboxNavigation.open(destination: ChapterDestination) {
-    onOpenChapter(destination.novelId, destination.chapterId, destination.blockIndex, destination.openComments)
-}
-
-@Composable
-internal fun InboxContent(
-    uiState: InboxUiState,
-    onAction: (InboxAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var tab by rememberSaveable { mutableStateOf(InboxTab.Alerts) }
-    val alertsListState = rememberLazyListState()
-    val commentsListState = rememberLazyListState()
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
-    ) {
-        InboxHeader(onBack = { onAction(InboxAction.Back) })
-        InboxTabs(selected = tab, unreadCount = uiState.unreadCount, onSelect = { tab = it })
-
-        when (tab) {
-            InboxTab.Alerts -> AlertList(uiState = uiState, onAction = onAction, listState = alertsListState)
-            InboxTab.Mine -> MyCommentsPanel(
-                listState = commentsListState,
-                onOpenChapter = { onAction(InboxAction.OpenChapter(it)) },
-            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InboxHeader(onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, end = 16.dp, top = 4.dp),
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
-        }
+private fun InboxBar(unread: Boolean, onAction: (InboxAction) -> Unit, scroll: TopAppBarScrollBehavior) {
+    AppBar("Notifications", options = AppBarOptions(navigateUp = { onAction(InboxAction.Back) },
+        scrollBehavior = scroll, actions = {
+            IconButton({ onAction(InboxAction.MarkAllRead) }, enabled = unread) {
+                Icon(Icons.Outlined.DoneAll, "Tout marquer comme lu")
+            }
+        }))
+}
 
-        Text(text = "Activité", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+private data class InboxRowsData(val groups: List<NoticeGroup>, val day: LocalDay)
+
+@Composable
+private fun InboxRows(state: InboxUiState, data: InboxRowsData, onAction: (InboxAction) -> Unit) {
+    val page = FeedPage(data.groups, state.isLoading, state.error, state.offline && !networkAvailable(),
+        state.isLoadingMore, state.nextCursor != null && !state.readingAll, state.pageError)
+    val spec = FeedSpec<NoticeGroup>({ it.lead.id }, { it.lead.createdAt },
+        if (state.unreadOnly) EMPTY_UNREAD else EMPTY_ALL, { onAction(InboxAction.Retry) },
+        { onAction(InboxAction.LoadMore) }, emptyIcon = Icons.Outlined.NotificationsNone)
+
+    FeedList(page, spec, data.day) { group ->
+        val lead = group.lead
+        NoticeRow(NoticeRowSpec(group, state.covers[lead.novelId], lead.id in state.answering), NoticeEvents(
+            open = { onAction(InboxAction.Open(lead, group.ids)) },
+            changeRead = { onAction(InboxAction.ChangeRead(group.ids, !group.read)) },
+            openNovel = { onAction(InboxAction.OpenNovel(it)) },
+            openMember = { onAction(InboxAction.OpenMember(it)) },
+            answer = { onAction(InboxAction.AnswerRequest(lead, it)) },
+        ))
     }
 }

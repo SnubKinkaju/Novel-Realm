@@ -5,20 +5,21 @@ import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationQuery
-import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.notification.notification
 import com.novelrealm.mobile.core.data.notification.notificationPage
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.IOException
 
 private const val TOKEN = "header.payload.signature"
 
@@ -26,9 +27,9 @@ class NotificationCatchUpTest {
 
     private val api = FakeNotificationApi()
     private val store = PushStore(InMemorySharedPreferences())
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val shown = mutableListOf<PushMessage>()
-    private val catchUp = NotificationCatchUp(NotificationRepository(api), store, session) { shown += it }
+    private val catchUp = NotificationCatchUp(notificationRepository(api), store, session) { shown += it }
 
     // What the server holds, by seq: an ask after a seq gets the unread ones above it, the oldest first.
     private var server: List<NotificationResponse> = emptyList()

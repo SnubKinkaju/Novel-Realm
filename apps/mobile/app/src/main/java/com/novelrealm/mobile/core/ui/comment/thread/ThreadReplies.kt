@@ -1,0 +1,189 @@
+package com.novelrealm.mobile.core.ui.comment.thread
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.comment.actions.ActionHeight
+import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
+
+private const val FIRST_PAGE = 5
+private const val NEXT_PAGE = 10
+private const val CHEVRON_EXPANDED_DEGREES = 180f
+private const val CHEVRON_COLLAPSED_DEGREES = 0f
+
+private val ElbowRadius = 10.dp
+private val ReplyElbowY = RowTopPadding + ReplyAvatarSize / 2
+private val ToggleElbowY = ActionHeight / 2
+
+/**
+ * How many replies of a thread are unfolded, and what the toggle under them says: the first [FIRST_PAGE], then
+ * [NEXT_PAGE] more at a time as TikTok pages them, then the toggle folds them all again.
+ */
+internal data class ReplyPaging(val total: Int, val shown: Int) {
+    val complete: Boolean get() = shown >= total
+
+    val label: String
+        get() {
+            val remaining = total - shown
+
+            return when {
+                complete -> "Masquer les réponses"
+                shown == 0 && total > 1 -> "Afficher $total réponses"
+                shown == 0 -> "Afficher 1 réponse"
+                remaining > 1 -> "Afficher $remaining autres réponses"
+                else -> "Afficher 1 autre réponse"
+            }
+        }
+
+    fun next(): Int = when {
+        complete -> 0
+        shown == 0 -> minOf(FIRST_PAGE, total)
+        else -> minOf(shown + NEXT_PAGE, total)
+    }
+}
+
+/**
+ * The replies of a root, one level as on YouTube and TikTok, folded behind a toggle and hung from the root's avatar by
+ * a rail. A reply being highlighted, sent or edited unfolds the replies down to it; the root highlighted unfolds their
+ * first page, as the reader opened on it reads its answers.
+ */
+@Composable
+internal fun NrAppearance.ThreadReplies(
+    root: ThreadComment,
+    actions: CommentThreadActions,
+    foreground: Color,
+    geometry: ThreadGeometry,
+) {
+    val appearance = this
+
+    var shown by rememberSaveable(root.id) { mutableIntStateOf(0) }
+    val paging = ReplyPaging(root.replies.size, shown.coerceAtMost(root.replies.size))
+    val focused = root.replies.indexOfLast { it.highlighted || it.sending || it.id == geometry.editor?.commentId }
+    val reducedMotion = rememberReducedMotion(owner = appearance)
+
+    SideEffect(focused, root.highlighted) {
+        if (focused >= 0) shown = maxOf(shown, focused + 1)
+        else if (root.highlighted && shown == 0) shown = paging.next()
+    }
+
+    Column {
+        Column(
+            modifier = Modifier
+                .padding(start = geometry.textColumn, end = geometry.contentInset)
+                .then(if (reducedMotion) Modifier else Modifier.animateContentSize()),
+        ) {
+            root.replies.take(paging.shown).forEachIndexed { index, reply ->
+                val last = index == paging.shown - 1 && paging.complete
+
+                Box(modifier = Modifier.railElbow(geometry, ReplyElbowY, last)) {
+                    appearance.ThreadRow(
+                        comment = reply,
+                        replyTo = replyTargetOf(reply, root),
+                        appearance = CommentAppearance(foreground, ReplyAvatarSize, contentInset = NrSpace.none,
+                            editor = geometry.editor),
+                        actions = actions.boundTo(reply, root),
+                    )
+                }
+            }
+        }
+
+        RepliesToggle(
+            paging = paging,
+            onToggle = { shown = paging.next() },
+            modifier = Modifier
+                .padding(start = geometry.textColumn, bottom = NrSpace.xs)
+                .then(if (paging.complete) Modifier else Modifier.railElbow(geometry, ToggleElbowY, last = true)),
+        )
+    }
+}
+
+private fun Modifier.railElbow(geometry: ThreadGeometry, elbowY: Dp, last: Boolean): Modifier = drawBehind {
+    val x = (geometry.railX - geometry.textColumn).toPx()
+    val y = elbowY.toPx()
+    val radius = ElbowRadius.toPx()
+    val stroke = Stroke(width = RailStroke.toPx(), cap = StrokeCap.Round)
+    val elbow = Path().apply {
+        moveTo(x, 0f)
+        lineTo(x, y - radius)
+        quadraticTo(x, y, x + radius, y)
+        lineTo(-RailGap.toPx(), y)
+    }
+
+    drawPath(elbow, color = geometry.railColor, style = stroke)
+
+    if (!last) {
+        drawLine(geometry.railColor, Offset(x, y - radius), Offset(x, size.height), RailStroke.toPx(), StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (paging.complete) CHEVRON_EXPANDED_DEGREES else CHEVRON_COLLAPSED_DEGREES,
+        label = "repliesChevron",
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .compactTouchTarget(ActionHeight)
+            .clip(NrShape.pill)
+            .clickable(onClick = onToggle)
+            .padding(end = NrSpace.md),
+    ) {
+        Text(
+            text = paging.label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+        )
+
+        Spacer(Modifier.width(NrSpace.hair))
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier
+                .size(NrSize.iconCompact)
+                .rotate(chevronRotation),
+        )
+    }
+}

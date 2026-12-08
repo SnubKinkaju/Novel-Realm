@@ -29,12 +29,17 @@ public class JwtService {
         this.lifetime = properties.lifetime();
     }
 
-    String generate(String email) {
+    /**
+     * {@code sessionsValidFrom} is the moment the sessions of the account started, which the token must still match to
+     * stay valid.
+     */
+    String generate(String email, Instant sessionsValidFrom) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(email)
                 .issuedAt(now)
                 .expiresAt(now.plus(lifetime))
+                .claim(SessionJwtValidator.SESSIONS_CLAIM, SessionJwtValidator.claimOf(sessionsValidFrom))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
 
@@ -42,10 +47,11 @@ public class JwtService {
     }
 
     /**
-     * The whole token once its signature and expiry are checked: the sliding renewal needs its issue and expiry times,
-     * not only its subject.
+     * The whole token once its signature, its expiry and its session are checked: the sliding renewal needs its issue
+     * and expiry times, not only its subject.
      *
-     * @throws org.springframework.security.oauth2.jwt.JwtException when the token is invalid or expired
+     * @throws org.springframework.security.oauth2.jwt.JwtException when the token is invalid, expired, or its session
+     *     ended (see {@link SessionJwtValidator})
      */
     Jwt decode(String token) {
         return decoder.decode(token);

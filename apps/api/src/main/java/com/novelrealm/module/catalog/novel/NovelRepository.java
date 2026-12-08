@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchCriteria;
+
 interface NovelRepository extends JpaRepository<NovelEntity, Long> {
 
     Optional<NovelEntity> findBySlug(String slug);
@@ -23,62 +25,52 @@ interface NovelRepository extends JpaRepository<NovelEntity, Long> {
     @EntityGraph(attributePaths = "genres")
     Optional<NovelEntity> findWithGenresById(Long id);
 
-    /**
-     * The catalogue filtered by every criterion that is not null, sorted by the {@link Pageable}. The service lowers
-     * the pattern and wraps it in {@code %}: a {@code CONCAT} here would leave PostgreSQL unable to type a null
-     * parameter.
-     */
-    @Query("""
-            SELECT n FROM NovelEntity n
-            WHERE (:pattern IS NULL OR LOWER(n.title) LIKE :pattern OR LOWER(n.author) LIKE :pattern)
-              AND (:status IS NULL OR n.status = :status)
-              AND (:genreId IS NULL OR EXISTS (SELECT 1 FROM n.genres g WHERE g.id = :genreId))
-            """)
-    Page<NovelEntity> search(@Param("pattern") String pattern,
-            @Param("status") NovelStatus status,
-            @Param("genreId") Long genreId,
-            Pageable pageable);
-
-    /**
-     * The filters of {@link #search} in SQL: the sorts and the rating below read {@code library_entry} and
-     * {@code review}, tables other modules own, without their entities. The {@code CAST}s give a type to the null
-     * parameters, which PostgreSQL cannot infer.
-     */
-    String NATIVE_FILTERS = """
+    String FILTERS = """
             FROM novels n
-            WHERE (CAST(:pattern AS text) IS NULL OR LOWER(n.title) LIKE :pattern OR LOWER(n.author) LIKE :pattern)
-              AND (CAST(:status AS text) IS NULL OR n.status = CAST(:status AS text))
-              AND (CAST(:genreId AS bigint) IS NULL
-                   OR EXISTS (SELECT 1 FROM novel_genre g WHERE g.novel_id = n.id AND g.genre_id = :genreId))
+            CROSS JOIN (SELECT lower(regexp_replace(normalize(CAST(:#{#criteria.pattern()} AS text), NFD),
+                               '[\\u0300-\\u036f]', '', 'g')) AS words) q
+            WHERE (q.words IS NULL
+                   OR lower(regexp_replace(normalize(n.title, NFD), '[\\u0300-\\u036f]', '', 'g')) LIKE q.words
+                   OR lower(regexp_replace(normalize(n.author, NFD), '[\\u0300-\\u036f]', '', 'g')) LIKE q.words)
+              AND (CAST(:#{#criteria.statusName()} AS text) IS NULL
+                   OR n.status = CAST(:#{#criteria.statusName()} AS text))
+              AND (cardinality(CAST(:#{#criteria.genres()} AS bigint[])) = 0 OR EXISTS
+                   (SELECT 1 FROM novel_genre g WHERE g.novel_id = n.id
+                    AND g.genre_id = ANY(CAST(:#{#criteria.genres()} AS bigint[]))))
+              AND cardinality(CAST(:#{#criteria.requiredGenres()} AS bigint[])) =
+                  (SELECT count(*) FROM novel_genre g WHERE g.novel_id = n.id
+                   AND g.genre_id = ANY(CAST(:#{#criteria.requiredGenres()} AS bigint[])))
+              AND NOT EXISTS (SELECT 1 FROM novel_genre g WHERE g.novel_id = n.id
+                              AND g.genre_id = ANY(CAST(:#{#criteria.excludedGenres()} AS bigint[])))
             """;
 
-    /** The filtered catalogue, the novels in the most libraries first, then the newest. */
-    @Query(value = "SELECT n.* " + NATIVE_FILTERS + """
-            ORDER BY (SELECT COUNT(*) FROM library_entry le WHERE le.novel_id = n.id) DESC, n.created_at DESC
-            """,
-            countQuery = "SELECT COUNT(*) " + NATIVE_FILTERS,
-            nativeQuery = true)
-    Page<NovelEntity> searchByPopularity(@Param("pattern") String pattern,
-            @Param("status") String status,
-            @Param("genreId") Long genreId,
-            Pageable pageable);
+    String READERS = "(SELECT count(*) FROM library_entry l WHERE l.novel_id = n.id)";
+    String AVERAGE_RATING = "coalesce((SELECT avg(r.rating) FROM review r WHERE r.novel_id = n.id), 0)";
+    String RATINGS = "(SELECT count(*) FROM review r WHERE r.novel_id = n.id)";
+    String ASCENDING = " AND :direction = 'asc' THEN ";
+    String DESCENDING = " AND :direction = 'desc' THEN ";
+
+    /** The creation date and the ID break ties in the direction asked, which keeps every order stable across pages. */
+    String ORDER = "ORDER BY "
+            + "CASE WHEN :ordering = 'title'" + ASCENDING + "n.title END ASC, "
+            + "CASE WHEN :ordering = 'title'" + DESCENDING + "n.title END DESC, "
+            + "CASE WHEN :ordering = 'popularity'" + ASCENDING + READERS + " END ASC, "
+            + "CASE WHEN :ordering = 'popularity'" + DESCENDING + READERS + " END DESC, "
+            + "CASE WHEN :ordering = 'rating'" + ASCENDING + AVERAGE_RATING + " END ASC, "
+            + "CASE WHEN :ordering = 'rating'" + DESCENDING + AVERAGE_RATING + " END DESC, "
+            + "CASE WHEN :ordering = 'rating'" + ASCENDING + RATINGS + " END ASC, "
+            + "CASE WHEN :ordering = 'rating'" + DESCENDING + RATINGS + " END DESC, "
+            + "CASE WHEN :direction = 'asc' THEN n.created_at END ASC, "
+            + "CASE WHEN :direction = 'asc' THEN n.id END ASC, "
+            + "n.created_at DESC, n.id DESC";
 
     /**
-     * The filtered catalogue, the best average rating first. Without the {@code COALESCE}, PostgreSQL would put the
-     * unrated novels first, a null coming before any value in a descending sort. The number of reviews breaks the
-     * ties: 5.0 over thirty reviews comes before 5.0 over one.
+     * The ordering is {@code recent}, {@code title}, {@code popularity} or {@code rating}, and the direction
+     * {@code asc} or {@code desc}.
      */
-    @Query(value = "SELECT n.* " + NATIVE_FILTERS + """
-            ORDER BY COALESCE((SELECT AVG(r.rating) FROM review r WHERE r.novel_id = n.id), 0) DESC,
-                     (SELECT COUNT(*) FROM review r2 WHERE r2.novel_id = n.id) DESC,
-                     n.created_at DESC
-            """,
-            countQuery = "SELECT COUNT(*) " + NATIVE_FILTERS,
-            nativeQuery = true)
-    Page<NovelEntity> searchByRating(@Param("pattern") String pattern,
-            @Param("status") String status,
-            @Param("genreId") Long genreId,
-            Pageable pageable);
+    @Query(value = "SELECT n.* " + FILTERS + ORDER, countQuery = "SELECT count(*) " + FILTERS, nativeQuery = true)
+    Page<NovelEntity> search(@Param("criteria") SearchCriteria criteria, @Param("ordering") String ordering,
+            @Param("direction") String direction, Pageable pageable);
 
     /** The average rating of a novel, 0 while it has no review, and its number of reviews. */
     @Query(value = """

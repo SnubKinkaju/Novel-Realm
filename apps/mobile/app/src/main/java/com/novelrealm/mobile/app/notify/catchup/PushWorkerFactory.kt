@@ -4,19 +4,25 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 
 /**
  * Builds the workers of the app with what they need, which WorkManager cannot pass through their constructor; any
  * other class name falls back to the default factory of WorkManager.
  */
-class PushWorkerFactory(private val catchUp: NotificationCatchUp) : WorkerFactory() {
+class PushWorkerFactory(
+    private val catchUp: NotificationCatchUp,
+    private val shade: NotificationShade,
+    private val openedPushRepository: OpenedPushRepository,
+) : WorkerFactory() {
 
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
-        CatchUpWorker::class.java.name -> CatchUpWorker(appContext, workerParameters, catchUp)
+        CatchUpWorker::class.java.name -> CatchUpWorker(appContext, workerParameters, catchUp, shade)
+        OpenedPushWorker::class.java.name -> OpenedPushWorker(appContext, workerParameters, openedPushRepository)
         else -> null
     }
 }

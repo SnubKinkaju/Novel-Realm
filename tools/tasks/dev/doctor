@@ -76,6 +76,20 @@ check_environment() {
   fi
 }
 
+# The tools mise.toml pins that are not installed yet, such as a version raised since the last `mise install`.
+check_mise_tools() {
+  local missing
+
+  command -v mise > /dev/null || return 0
+  missing=$(mise --cd "$ROOT" ls --missing --no-header 2> /dev/null | awk '{ print $1 "@" $2 }') || missing=''
+
+  if [[ -z $missing ]]; then
+    ok "mise tools"
+  else
+    advise "mise tools not installed: ${missing//$'\n'/ }" "mise install: the tasks and the checks run these versions."
+  fi
+}
+
 check_tools() {
   local java_version node_version node_major hooks
 
@@ -158,6 +172,7 @@ main() {
 
   echo
   echo "Tools"
+  check_mise_tools
   check_tools
 
   echo

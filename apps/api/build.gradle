@@ -2,21 +2,44 @@ plugins
  {
 	id 'java'
 	id 'java-test-fixtures'
-	id 'org.springframework.boot' version '4.1.3'
+	id 'jacoco'
+	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'net.ltgt.errorprone' version '5.2.0'
 }
 
 group = 'com.novelrealm'
 version = '0.0.1-SNAPSHOT'
 
+// The API compiles, runs its tests and runs in production on Temurin 25, the JDK of its images, while Gradle itself
+// runs on the JDK 21 of mise.toml, which the Gradle build of the app shares. settings.gradle lets Gradle download the
+// JDK 25 once on a machine that has none; Dockerfile and Dockerfile.dev run Gradle on their JDK 25.
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
+		languageVersion = JavaLanguageVersion.of(25)
+		vendor = JvmVendorSpec.ADOPTIUM
 	}
 }
 
 repositories {
 	mavenCentral()
+}
+
+// The security override of the PostgreSQL driver: Spring Boot 4.2.0 still manages 42.7.14, and 42.7.15 closes eight
+// CVEs of it. Remove this line once a Boot patch manages 42.7.15 or later.
+ext['postgresql.version'] = '42.7.15'
+
+// One version for the three Spring Modulith artifacts below, from its BOM.
+dependencyManagement {
+	imports {
+		mavenBom 'org.springframework.modulith:spring-modulith-bom:2.2.0'
+	}
+}
+
+// Mockito's inline mock maker is a Java agent. Loaded at startup, rather than attached to the running test JVM, it
+// leaves no self-attach warning in the test reports, and it keeps working once the JDK refuses dynamic attachment.
+configurations {
+	mockitoAgent
 }
 
 dependencies {
@@ -27,10 +50,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
 	// The module annotations (@Modulithic, @ApplicationModule, @NamedInterface) of the package-info files.
-	implementation 'org.springframework.modulith:spring-modulith-api:2.1.3'
+	implementation 'org.springframework.modulith:spring-modulith-api'
 	// The OpenAPI description of the controllers, served at /v3/api-docs in the dev profile and the tests only, and
 	// committed as openapi.json by OpenApiContractGateTest. No Swagger UI.
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.1'
 	// The OAuth token of the service account that sends the push notifications to FCM, through its HTTP v1 API.
 	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 
@@ -54,13 +77,22 @@ dependencies {
 
 	// The architecture gates (src/test/**/*GateTest): Spring Modulith verifies the modules and their dependencies,
 	// ArchUnit the rules inside and between them.
-	testImplementation 'org.springframework.modulith:spring-modulith-core:2.1.3'
-	testImplementation 'org.springframework.modulith:spring-modulith-docs:2.1.3'
-	testImplementation 'com.tngtech.archunit:archunit:1.4.2'
+	testImplementation 'org.springframework.modulith:spring-modulith-core'
+	testImplementation 'org.springframework.modulith:spring-modulith-docs'
+	testImplementation 'com.tngtech.archunit:archunit:1.5.1'
+
+	// Error Prone runs inside javac on every compilation, and NullAway with it: see the end of this file.
+	errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+	errorprone 'com.uber.nullaway:nullaway:0.14.4'
+
+	mockitoAgent('org.mockito:mockito-core') {
+		transitive = false
+	}
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
 	// `-PgateModule=<module>` narrows the architecture gates to the violations of one module.
 	if (project.hasProperty('gateModule')) {
 		systemProperty 'gate.module', project.property('gateModule')
@@ -71,9 +103,34 @@ tasks.named('test') {
 		systemProperty 'openapi.write', 'true'
 	}
 	inputs.files('openapi.json').withPropertyName('openApiContract')
+	// `-PwriteModuleGraph` makes ModuleGraphGateTest rewrite the module graph of the API guide instead of comparing it
+	// (mise api:module-graph). The guide is an input, so that a hand edit of it runs the test again.
+	if (project.hasProperty('writeModuleGraph')) {
+		systemProperty 'modulegraph.write', 'true'
+	}
+	inputs.files('../../docs/architecture/api.md').withPropertyName('moduleGraphGuide')
 	testLogging {
 		events 'failed'
-		exceptionFormat 'full'
+		exceptionFormat = 'full'
+	}
+}
+
+// The coverage of the tests, a report read by hand (mise api:coverage): HTML in build/reports/jacoco/test/html/ and
+// XML in build/reports/jacoco/test/jacocoTestReport.xml. No threshold, and `check` does not run it. The JaCoCo agent
+// instruments the tests only when the report is asked for, so that `mise api:test` runs as before.
+def coverageAsked = gradle.startParameter.taskNames.any { it.endsWith('jacocoTestReport') }
+
+tasks.named('test') {
+	jacoco {
+		enabled = coverageAsked
+	}
+}
+
+tasks.named('jacocoTestReport') {
+	dependsOn tasks.named('test')
+	reports {
+		xml.required = true
+		html.required = true
 	}
 }
 
@@ -82,5 +139,17 @@ tasks.named('test') {
 tasks.named('bootRun') {
 	if (project.hasProperty('debugPort')) {
 		jvmArgs "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${project.property('debugPort')}"
+	}
+}
+
+// NullAway reads the JSpecify annotations of the code: every package under com.novelrealm is null-marked, so a
+// reference is non-null unless declared @Nullable, and a possible null dereference fails the compilation. The other
+// checks of Error Prone run with their default severities.
+tasks.withType(JavaCompile).configureEach {
+	options.compilerArgs += ['-XDaddTypeAnnotationsToSymbol=true']
+	options.errorprone {
+		error('NullAway')
+		option('NullAway:AnnotatedPackages', 'com.novelrealm')
+		option('NullAway:JSpecifyMode', 'true')
 	}
 }

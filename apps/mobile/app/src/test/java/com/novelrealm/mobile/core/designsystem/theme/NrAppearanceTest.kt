@@ -1,0 +1,91 @@
+package com.novelrealm.mobile.core.designsystem.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.buttonPalette
+import com.novelrealm.mobile.core.designsystem.button.dangerIconPalette
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+@RunWith(Parameterized::class)
+class NrAppearanceTest(private val id: String, dark: Boolean) {
+    private val appearance = NrAppearance(dark, AccentPalette.named(id), NrMotion.Full)
+    private val colors = appearance.colors
+
+    @Test
+    fun labelsOnFillsAndNeutralSurfacesMeetTextContrast() {
+        with(colors) {
+            assertContrast(onAccentFill, accentFill)
+            assertContrast(accentInk, accentSoft)
+            listOf(canvas, surface, surfaceRaised, surfaceSubtle).forEach { background ->
+                assertContrast(accentInk, background)
+                assertContrast(ink, background)
+                assertContrast(outlineStrong, background, minimum = 3f)
+            }
+
+            assertContrast(inkMuted, surface)
+            assertContrast(inkMuted, canvas)
+            assertContrast(inkOnSubtle, surfaceSubtle)
+        }
+    }
+
+    @Test
+    fun statusPairsAndMaterialControlsUseLegibleInk() {
+        with(colors) {
+            assertContrast(successInk, successSurface)
+            assertContrast(warningInk, warningSurface)
+            assertContrast(dangerInk, dangerSurface)
+            assertContrast(onDanger, dangerInk)
+        }
+
+        val scheme = appearance.materialScheme()
+        assertEquals(colors.surfaceRaised, scheme.surfaceContainerHigh)
+        assertEquals(colors.accentInk, scheme.primary)
+        assertContrast(scheme.onPrimary, scheme.primary)
+        assertContrast(scheme.onPrimaryContainer, scheme.primaryContainer)
+    }
+
+    @Test
+    fun hoverAndPressKeepEveryEnabledButtonLabelReadable() {
+        val scheme = appearance.materialScheme()
+        val buttons = NrButtonKind.entries.map { scheme.buttonPalette(it) } + scheme.dangerIconPalette()
+
+        for ((container, ink) in buttons) {
+            for (surface in listOf(colors.canvas, colors.surface, colors.surfaceSubtle)) {
+                val fill = container.compositeOver(surface)
+
+                for (opacity in listOf(0f, NrSharedTokens.Opacity.hover, NrSharedTokens.Opacity.pressed)) {
+                    assertContrast(ink, ink.copy(alpha = opacity).compositeOver(fill))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theDarkRoomTakesItsInkFromTheDarkThemeEvenAfterALightThemeResolvedIt() {
+        val room = appearance.resolved(appearance.materialScheme()).inTheDark()
+        val dark = NrAppearance(true, AccentPalette.named(id), NrMotion.Full).colors
+
+        assertEquals(dark.ink to dark.inkMuted, room.colors.ink to room.colors.inkMuted)
+    }
+
+    private fun assertContrast(ink: Color, fill: Color, minimum: Float = 4.5f) {
+        val light = maxOf(ink.luminance(), fill.luminance())
+        val dark = minOf(ink.luminance(), fill.luminance())
+        val contrast = (light + 0.05f) / (dark + 0.05f)
+
+        assertTrue("Contrast $contrast for $id on $fill", contrast >= minimum)
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}, dark={1}")
+        fun combinations() = AccentPalette.names.flatMap { id -> listOf(false, true).map { arrayOf<Any>(id, it) } }
+    }
+}

@@ -2,6 +2,8 @@ package com.novelrealm.module.activity;
 
 import java.time.Instant;
 
+import org.jspecify.annotations.Nullable;
+
 import com.novelrealm.module.discussion.authored.AuthoredChapterCommentProjection;
 import com.novelrealm.module.passage.authored.AuthoredPassageCommentProjection;
 
@@ -13,13 +15,13 @@ record AuthoredCommentProjection(
         MyCommentResponse.Kind kind,
         Long id,
         String body,
-        String gifUrl,
-        String gifPreviewUrl,
+        @Nullable String gifUrl,
+        @Nullable String gifPreviewUrl,
         boolean spoiler,
         boolean reply,
         Long chapterId,
-        Integer storedBlockIndex,
-        String storedTextHash,
+        @Nullable Integer storedBlockIndex,
+        @Nullable String storedTextHash,
         Instant createdAt
 ) {
     static AuthoredCommentProjection of(AuthoredChapterCommentProjection comment) {

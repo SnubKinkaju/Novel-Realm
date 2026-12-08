@@ -1,0 +1,97 @@
+package com.novelrealm.mobile.core.designsystem.frame
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NrScreenGateTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun aBusyButtonKeepsItsNameAndTheBookmarkExposesItsCheckedState() {
+        lateinit var input: InputModeManager
+        compose.setContent {
+            input = LocalInputModeManager.current
+
+            var busy by remember { mutableStateOf(false) }
+            var marked by remember { mutableStateOf(false) }
+            NovelRealmTheme {
+                Column {
+                    val state = if (busy) NrButtonStatus.Loading else NrButtonStatus.Ready
+                    NrButton(NrButtonSpec("Publier", state = state), { busy = true })
+                    NrIconButton(NrIconButtonSpec("Signet", Icons.Outlined.Bookmark, checked = marked),
+                        { marked = !marked })
+                }
+            }
+        }
+
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.onNodeWithText("Publier").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithText("Publier").assertIsFocused().performClick()
+        compose.onNodeWithText("Publier").assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "En cours"))
+        compose.onNodeWithContentDescription("Signet").performClick().assertIsOn()
+    }
+
+    @Test
+    fun offlineContentRemainsReadableAndUndoTargetsEachOperationOnce() {
+        val performed = mutableListOf<String>()
+        val pending = listOf(NrNotice("first", "Lecture retirée", "Annuler"), NrNotice("second",
+            "Lecture retirée", "Annuler"))
+        compose.setContent {
+            val queue = NrNoticeQueue(pending) { id, result -> if (result == NrNoticeResult.Performed) performed += id }
+            val offline = NrPhase.Offline(NrMessage("Hors connexion", "Données conservées"), hasContent = true)
+            NovelRealmTheme {
+                NrScreen(NrFrame.Detail(), NrScreenFeedback(phase = offline, notices = queue)) { padding ->
+                    NrText(NrTextRole.Item, "Chapitre 12", Modifier.padding(padding))
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hors connexion").assertExists()
+        compose.onNodeWithText("Chapitre 12").assertExists()
+        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText("Annuler").assertDoesNotExist()
+        assertEquals(listOf("first", "second"), performed)
+    }
+}

@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.novel.header
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.Schedule
 import com.novelrealm.client.model.NovelStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,12 +13,13 @@ class NovelHeaderTest {
     @Test
     fun aStatusThisVersionDoesNotKnowGetsTheNeutralIcon() {
         assertEquals(Icons.AutoMirrored.Filled.MenuBook, statusIcon(NovelStatus.UNKNOWN_DEFAULT_OPEN_API))
-        assertEquals(Icons.Filled.Schedule, statusIcon(NovelStatus.ONGOING))
+        assertEquals(Icons.Outlined.Schedule, statusIcon(NovelStatus.ONGOING))
     }
 
     @Test
-    fun anUnknownStatusWithoutChaptersLeavesTheLineEmpty() {
-        assertEquals("", statusLine(NovelStatus.UNKNOWN_DEFAULT_OPEN_API, chapterCount = 0))
-        assertEquals("12 ch.", statusLine(NovelStatus.UNKNOWN_DEFAULT_OPEN_API, chapterCount = 12))
+    fun statusUsesThePublicationStateOnly() {
+        assertEquals("Inconnu", statusLine(NovelStatus.UNKNOWN_DEFAULT_OPEN_API))
+        assertEquals("En cours", statusLine(NovelStatus.ONGOING))
+        assertEquals("Terminé", statusLine(NovelStatus.COMPLETED))
     }
 }

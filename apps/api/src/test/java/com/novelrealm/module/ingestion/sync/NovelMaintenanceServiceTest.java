@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,7 @@ class NovelMaintenanceServiceTest {
 
         assertThat(maintainer.syncExisting()).isEqualTo(new MaintenanceResult(1, 0, 1, 1, 0));
         verify(catalog).addChapter(argThat(chapter -> chapter.chapterNumber() == 3));
-        verify(catalog).refresh(eq(1L), argThat(novel -> novel.freshness().chapterCount() == 3));
+        verify(catalog).refresh(eq(1L), argThat(novel -> Objects.equals(novel.freshness().chapterCount(), 3)));
         verify(catalog).announceChapters(1L, List.of(3));
     }
 

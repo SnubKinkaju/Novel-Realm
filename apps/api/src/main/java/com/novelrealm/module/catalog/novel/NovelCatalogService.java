@@ -7,21 +7,17 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.genre.GenreResponse;
 
-/**
- * The novels as readers and the other modules see them. The searches take their filters as they come, every null one
- * ignored: {@code words} are matched in the title or the author, ignoring case.
- */
 @Service
 public class NovelCatalogService {
-
-    private static final String LIKE_WILDCARD = "%";
 
     private final NovelRepository novelRepository;
 
@@ -29,7 +25,11 @@ public class NovelCatalogService {
         this.novelRepository = novelRepository;
     }
 
-    /** @throws NovelNotFoundException when the novel does not exist */
+    /**
+     * The novel of this id.
+     *
+     * @throws NovelNotFoundException when the novel does not exist
+     */
     @Transactional(readOnly = true)
     public NovelResponse requireNovel(Long novelId) {
         return novelRepository.findById(novelId)
@@ -45,23 +45,12 @@ public class NovelCatalogService {
                 .collect(Collectors.toUnmodifiableMap(NovelResponse::id, Function.identity()));
     }
 
-    /** The filtered catalogue in the order of the page, by the {@code createdAt} or {@code title} of the novels. */
+    /** The page of the filtered catalogue in this order, which the sort of the page does not change. */
     @Transactional(readOnly = true)
-    public Page<NovelResponse> search(String words, NovelStatus status, Long genreId, Pageable page) {
-        return novelRepository.search(likePattern(words), status, genreId, page).map(NovelResponse::from);
-    }
+    public Page<NovelResponse> search(SearchCriteria criteria, SearchOrder order, Pageable page) {
+        Pageable window = PageRequest.of(page.getPageNumber(), page.getPageSize());
 
-    /** The filtered catalogue, the novels in the most libraries first, then the newest. */
-    @Transactional(readOnly = true)
-    public Page<NovelResponse> searchByPopularity(String words, NovelStatus status, Long genreId, Pageable page) {
-        return novelRepository.searchByPopularity(likePattern(words), nameOf(status), genreId, page)
-                .map(NovelResponse::from);
-    }
-
-    /** The filtered catalogue, the best average rating first, then the most reviewed, then the newest. */
-    @Transactional(readOnly = true)
-    public Page<NovelResponse> searchByRating(String words, NovelStatus status, Long genreId, Pageable page) {
-        return novelRepository.searchByRating(likePattern(words), nameOf(status), genreId, page)
+        return novelRepository.search(criteria, order.key(), order.direction(), window)
                 .map(NovelResponse::from);
     }
 
@@ -96,15 +85,43 @@ public class NovelCatalogService {
                 .toList();
     }
 
-    private static String likePattern(String words) {
-        if (words == null || words.isBlank()) {
-            return null;
+    /**
+     * What a search keeps: the novels whose title or author holds the words, of the status, with at least one of
+     * {@code genreIds}, all of {@code requiredGenreIds} and none of {@code excludedGenreIds}; an empty list keeps all.
+     */
+    public record SearchCriteria(@Nullable String words, @Nullable NovelStatus status, List<Long> genreIds,
+                                 List<Long> requiredGenreIds, List<Long> excludedGenreIds) {
+
+        public SearchCriteria(@Nullable String words, @Nullable NovelStatus status, List<Long> genreIds) {
+            this(words, status, genreIds, List.of(), List.of());
         }
 
-        return LIKE_WILDCARD + words.strip().toLowerCase() + LIKE_WILDCARD;
+        public @Nullable String pattern() {
+            return words == null || words.isBlank() ? null : "%" + words.strip() + "%";
+        }
+
+        public @Nullable String statusName() {
+            return status == null ? null : status.name();
+        }
+
+        public Long[] genres() {
+            return genreIds.toArray(Long[]::new);
+        }
+
+        public Long[] requiredGenres() {
+            return requiredGenreIds.stream().distinct().toArray(Long[]::new);
+        }
+
+        public Long[] excludedGenres() {
+            return excludedGenreIds.toArray(Long[]::new);
+        }
     }
 
-    private static String nameOf(NovelStatus status) {
-        return status == null ? null : status.name();
+    /** An order of the catalogue: {@code recent}, {@code title}, {@code popularity} or {@code rating}. */
+    public record SearchOrder(String key, boolean descending) {
+
+        public String direction() {
+            return descending ? "desc" : "asc";
+        }
     }
 }

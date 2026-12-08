@@ -1,6 +1,7 @@
 package com.novelrealm.module.account.auth;
 
 import java.io.IOException;
+import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -45,10 +46,11 @@ class GoogleSignInService implements AuthenticationSuccessHandler {
             HttpServletRequest request,
             HttpServletResponse response,
             Authentication authentication) throws IOException {
-        OAuth2User googleUser = (OAuth2User) authentication.getPrincipal();
+        // Google always names the email and the name of the account it signs in; the picture may be missing.
+        OAuth2User googleUser = (OAuth2User) Objects.requireNonNull(authentication.getPrincipal());
         UserEntity user = registrationService.googleAccount(
-                googleUser.getAttribute(EMAIL),
-                googleUser.getAttribute(NAME),
+                Objects.requireNonNull(googleUser.getAttribute(EMAIL)),
+                Objects.requireNonNull(googleUser.getAttribute(NAME)),
                 googleUser.getAttribute(PICTURE));
         tokenService.issue(user.getEmail(), response);
 

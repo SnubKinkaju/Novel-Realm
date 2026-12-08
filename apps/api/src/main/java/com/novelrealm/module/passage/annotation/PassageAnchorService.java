@@ -23,7 +23,11 @@ public class PassageAnchorService {
         this.chapterCatalog = chapterCatalog;
     }
 
-    /** @throws com.novelrealm.module.catalog.chapter.ChapterNotFoundException when the chapter does not exist */
+    /**
+     * The anchors of the blocks of a chapter.
+     *
+     * @throws com.novelrealm.module.catalog.chapter.ChapterNotFoundException when the chapter does not exist
+     */
     public ChapterAnchors anchorsOf(Long chapterId) {
         String content = chapterCatalog.requireContent(chapterId);
 

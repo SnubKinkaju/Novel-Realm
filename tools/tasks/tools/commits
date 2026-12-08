@@ -9,6 +9,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 readonly REPORT=tools/ci/commits/pr-commits.sh
 
-[[ -f "$ROOT/$REPORT" ]] || fail "$REPORT is missing: the owner installs it (docs/CI.md, What the owner sets)."
+[[ -f "$ROOT/$REPORT" ]] \
+  || fail "$REPORT is missing: the owner installs it (docs/operations/ci.md, What the owner sets on GitHub)."
 
 bash "$ROOT/$REPORT" "${usage_base:-origin/main}" "${usage_head:-HEAD}"

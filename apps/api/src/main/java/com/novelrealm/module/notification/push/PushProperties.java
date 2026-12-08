@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * The push notifications, under {@code app.push}. See docs/CONFIGURATION.md.
+ * The push notifications, under {@code app.push}. See docs/operations/configuration.md.
  *
  * @param credentialsBase64 the JSON key of the Firebase service account, in base64 ({@code FIREBASE_CREDENTIALS_BASE64});
  *                          empty, the server sends no push

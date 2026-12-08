@@ -6,11 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class FileStorageServiceTest {
 
@@ -19,6 +23,7 @@ class FileStorageServiceTest {
     private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
     private static final String AVATARS = "avatars";
     private static final String BANNERS = "banners";
+    private static final String POSTS = "posts";
     private static final int AVATAR_MEGABYTES = 2;
     private static final int BANNER_MEGABYTES = 4;
     private static final int AVATAR_LIMIT = AVATAR_MEGABYTES * 1024 * 1024;
@@ -33,6 +38,13 @@ class FileStorageServiceTest {
     void createStorage() {
         uploads = workspace.resolve("uploads");
         storage = new FileStorageService(uploads.toString());
+    }
+
+    @AfterEach
+    void leaveNoTransaction() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -91,6 +103,85 @@ class FileStorageServiceTest {
         storage.deleteIfLocal(null);
 
         assertThat(secret).exists();
+    }
+
+    @Test
+    void aDeletionInATransactionWaitsForTheCommit() {
+        String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        TransactionSynchronizationManager.initSynchronization();
+
+        storage.deleteAfterCommit(publicUrl);
+
+        assertThat(stored(publicUrl)).as("before the commit").exists();
+        complete(TransactionSynchronization.STATUS_COMMITTED);
+        assertThat(stored(publicUrl)).as("after the commit").doesNotExist();
+    }
+
+    @Test
+    void aRolledBackDeletionKeepsTheFile() {
+        String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        TransactionSynchronizationManager.initSynchronization();
+
+        storage.deleteAfterCommit(publicUrl);
+        complete(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        assertThat(stored(publicUrl)).exists();
+    }
+
+    @Test
+    void outsideATransactionTheDeletionIsImmediate() {
+        String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+
+        storage.deleteAfterCommit(publicUrl);
+
+        assertThat(stored(publicUrl)).doesNotExist();
+    }
+
+    @Test
+    void aFileStoredInARolledBackTransactionIsRemovedAndOneCommittedStays() {
+        TransactionSynchronizationManager.initSynchronization();
+        String rolledBack = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        complete(TransactionSynchronization.STATUS_ROLLED_BACK);
+        TransactionSynchronizationManager.initSynchronization();
+        String committed = storage.storeBytes(JPEG, 7L, POSTS, "jpg");
+        complete(TransactionSynchronization.STATUS_COMMITTED);
+
+        assertThat(stored(rolledBack)).doesNotExist();
+        assertThat(stored(committed)).exists();
+    }
+
+    @Test
+    void deletingTheFilesOfAnOwnerReachesEveryDirectoryAndNoOtherOwner() throws IOException {
+        String avatar = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        String post = storage.storeBytes(JPEG, 7L, POSTS, "jpg");
+        String neighbour = storage.storeBytes(JPEG, 70L, POSTS, "jpg");
+        Path withoutOwner = Files.write(uploads.resolve(POSTS).resolve("7-cover.jpg"), JPEG);
+
+        storage.deleteAllOfOwnerAfterCommit(7L);
+
+        assertThat(stored(avatar)).doesNotExist();
+        assertThat(stored(post)).doesNotExist();
+        assertThat(stored(neighbour)).as("the file of the owner 70").exists();
+        assertThat(withoutOwner).exists();
+    }
+
+    @Test
+    void deletingTheFilesOfAnOwnerWithoutUploadsDoesNothing() {
+        storage.deleteAllOfOwnerAfterCommit(7L);
+
+        assertThat(uploads).doesNotExist();
+    }
+
+    private Path stored(String publicUrl) {
+        return uploads.resolve(publicUrl.substring(FileStorageService.PUBLIC_PREFIX.length()));
+    }
+
+    /** Ends the transaction the test opened, as the transaction manager does once it commits or rolls back. */
+    private static void complete(int status) {
+        List<TransactionSynchronization> registered = TransactionSynchronizationManager.getSynchronizations();
+        TransactionSynchronizationManager.clearSynchronization();
+
+        registered.forEach(synchronization -> synchronization.afterCompletion(status));
     }
 
     private static MockMultipartFile file(byte[] content) {

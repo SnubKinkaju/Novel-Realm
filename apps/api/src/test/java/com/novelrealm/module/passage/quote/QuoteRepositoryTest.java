@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
 import com.novelrealm.module.passage.quote.QuoteRepository.ChapterQuoteCountProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
 
@@ -103,6 +105,23 @@ class QuoteRepositoryTest {
 
     private QuoteSearch search(List<Long> chapterIds, String pattern, Instant since) {
         return new QuoteSearch(reader, chapterIds, pattern, since);
+    }
+
+    @Test
+    void loadsBothKindsOfAnchorAndTheirFrozenTextFromThePrivateCollection() {
+        String text = "One\n\nTwo";
+        long single = quote(reader, chapter, "Before", "2026-12-01T00:00:00Z");
+        QuoteSpan span = new QuoteSpan(2, "span-hash");
+        Long multiple = Objects.requireNonNull(entities.persistAndGetId(
+                PassageAnnotationEntity.quote(reader, new Anchor(chapter, 1, "first"), new Quotation(0, 3, text, span)),
+                Long.class));
+        entities.flush();
+        entities.clear();
+
+        assertThat(quotes.findById(single).orElseThrow().getQuoteSpan()).isNull();
+        PassageAnnotationEntity saved = quotes.findById(multiple).orElseThrow();
+        assertThat(saved.getQuoteSpan()).isEqualTo(span);
+        assertThat(saved.getQuotedText()).isEqualTo(text);
     }
 
     private long quote(long userId, long chapterId, String text, String createdAt) {

@@ -46,12 +46,45 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             """)
     List<ChapterQuoteCountProjection> countQuotesByChapter(@Param("userId") Long userId);
 
+    /**
+     * The publications of these quotes by their reader, read from the table of the social module: that module depends on
+     * this one, so the reverse goes through the database, never through its code.
+     */
+    @Query(nativeQuery = true, value = """
+            select p.quote_id as quoteId, max(p.id) as postId from social_post p
+            where p.author_id = :userId and p.kind = 'QUOTE' and p.quote_id in (:quoteIds)
+            group by p.quote_id
+            """)
+    List<PublishedQuoteProjection> findPublications(@Param("userId") Long userId, @Param("quoteIds") Collection<Long> quoteIds);
+
+    /** The quotes of a reader over exactly this range, the end block compared by the caller: at most one in practice. */
+    @Query("""
+            select a from PassageAnnotationEntity a
+            where a.userId = :#{#range.userId()}
+              and a.chapterId = :#{#range.chapterId()}
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.QUOTE
+              and a.blockIndex = :#{#range.blockIndex()}
+              and a.startOffset = :#{#range.startOffset()}
+              and a.endOffset = :#{#range.endOffset()}
+            """)
+    List<PassageAnnotationEntity> findSameRange(@Param("range") QuotedRange range);
+
     Optional<PassageAnnotationEntity> findByIdAndUserIdAndKind(Long id, Long userId, PassageAnnotationKind kind);
+
+    interface PublishedQuoteProjection {
+        Long getQuoteId();
+
+        Long getPostId();
+    }
 
     interface ChapterQuoteCountProjection {
         Long getChapterId();
 
         long getCount();
+    }
+
+    /** A range of a chapter as a reader quoted it, the offsets local to its first and last blocks. */
+    record QuotedRange(Long userId, Long chapterId, int blockIndex, int startOffset, int endOffset) {
     }
 
     /**

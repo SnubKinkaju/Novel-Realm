@@ -1,0 +1,43 @@
+package com.novelrealm.mobile.feature.member.search
+
+import com.novelrealm.client.model.MemberRelationStatus
+import com.novelrealm.client.model.MemberSuggestionResponse
+import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.data.readersearch.RecentReader
+import com.novelrealm.mobile.feature.member.rows.PeoplePage
+import java.util.UUID
+
+/** The page before typing shows [recents] and [suggestions], and [results] once a query is typed. */
+data class ReaderSearchUiState(
+    val query: String = "",
+    val recents: List<RecentReader> = emptyList(),
+    val suggestions: PeoplePage<MemberSuggestionResponse> = PeoplePage(),
+    val results: PeoplePage<MemberSummaryResponse> = PeoplePage(),
+    val busy: Set<Long> = emptySet(),
+    val refreshing: Boolean = false,
+    val notices: List<ReaderNotice> = emptyList(),
+) {
+    val idle: Boolean get() = query.isBlank()
+}
+
+sealed interface ReaderUndo {
+    data class Suggestion(val row: MemberSuggestionResponse, val index: Int) : ReaderUndo
+    data class Recents(val readers: List<RecentReader>) : ReaderUndo
+}
+
+data class ReaderNotice(val message: String, val undo: ReaderUndo? = null,
+    val id: String = UUID.randomUUID().toString())
+
+/** The member as the page last saw them, in the results or the suggestions. */
+internal fun ReaderSearchUiState.member(id: Long): MemberSummaryResponse? =
+    results.rows.firstOrNull { it.id == id } ?: suggestions.rows.firstOrNull { it.member.id == id }?.member
+
+internal fun ReaderSearchUiState.withRelation(id: Long, relation: MemberRelationStatus): ReaderSearchUiState = copy(
+    results = results.copy(rows = results.rows.map { if (it.id == id) it.copy(relation = relation) else it }),
+    suggestions = suggestions.copy(rows = suggestions.rows.map {
+        if (it.member.id == id) it.copy(member = it.member.copy(relation = relation)) else it
+    }),
+)
+
+internal fun ReaderSearchUiState.withoutSuggestion(id: Long): ReaderSearchUiState =
+    copy(suggestions = suggestions.copy(rows = suggestions.rows.filterNot { it.member.id == id }))

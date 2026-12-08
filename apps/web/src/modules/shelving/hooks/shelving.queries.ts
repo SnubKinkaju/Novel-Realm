@@ -1,7 +1,6 @@
 import { readOptions } from '@/lib/api/api.query'
 
-/** The novels the reader follows, with their reading status, newest first. */
 export const libraryEntriesQuery = readOptions('/api/library')
-
-/** The reader's shelves, each with its novels. */
-export const categoriesQuery = readOptions('/api/categories')
+export const shelfSummaryQuery = readOptions('/api/categories/summary')
+export const shelfPreferenceQuery = readOptions('/api/library/preferences')
+export const filingQuery = (novelId: number) => readOptions('/api/library/{novelId}', { path: { novelId } })

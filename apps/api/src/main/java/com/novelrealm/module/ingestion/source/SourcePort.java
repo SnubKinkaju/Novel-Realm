@@ -13,6 +13,8 @@ public interface SourcePort {
     String sourceKey();
 
     /**
+     * A page of the catalogue of the source.
+     *
      * @param sort the order of the source, such as {@code added}; null for its default order
      */
     SourcePageResponse<SourceNovelResponse> listCatalog(String sort, int offset, int limit);

@@ -7,143 +7,108 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.CreateChapterCommentRequest
 import com.novelrealm.client.model.GifResponse
-import com.novelrealm.client.model.PageResponseChapterCommentResponse
 import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
-import com.novelrealm.mobile.core.data.discussion.GifRepository
-import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.userMessage
+import com.novelrealm.mobile.core.ui.comment.actions.afterVote
+import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
+import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.reader.live.followDiscussion
+import com.novelrealm.mobile.feature.reader.comment.composer.ChapterCommentComposer
+import com.novelrealm.mobile.feature.reader.comment.paging.ChapterCommentPages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** How many threads the chapter shows at first, and at each "see more". */
-internal const val COMMENT_PAGE_SIZE = 6
-
-private const val MAX_PARTICIPANT_SUGGESTIONS = 8
 
 /**
  * The discussion of a chapter, shown in the flow of the chapter itself, and its composer. Mutations update the threads
  * locally, with the rules of the server, rather than reloading them: a reload would send the reader back to the top of
  * the page right after replying. The changes other readers make arrive live while the discussion is shown.
  */
-class ChapterCommentsViewModel(
+class ChapterCommentsViewModel internal constructor(
     private val chapterId: Long,
     private val commentRepository: CommentRepository,
-    userRepository: UserRepository,
-    gifRepository: GifRepository,
-    chapterLiveRepository: ChapterLiveRepository,
+    private val updates: DiscussionUpdatesRepository,
+    private val composerStore: DiscussionComposerStore,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(ChapterCommentsUiState())
     val uiState: StateFlow<ChapterCommentsUiState> = mutableUiState.asStateFlow()
 
-    private val mentions = MentionAutocomplete(userRepository, viewModelScope) { suggestions ->
-        mutableUiState.update { it.copy(mentionSuggestions = suggestions) }
+    private val removals = DeferredCommits<Long>(viewModelScope) { pending ->
+        mutableUiState.update { it.copy(removals = pending) }
     }
 
-    private var nextPage = 0
+    private val mentions = MentionAutocomplete(
+        suggestions = composerStore::mentionSuggestions,
+        scope = viewModelScope,
+        place = {
+            MentionPlace.Chapter(chapterId, replyTo = (uiState.value.target as? ComposerTarget.Reply)?.toCommentId)
+        },
+    ) { mentions -> mutableUiState.update { it.copy(mentions = mentions) } }
+
+    private val pages = ChapterCommentPages(chapterId, commentRepository, viewModelScope, mutableUiState::update)
+    private val composer = ChapterCommentComposer(uiState, mentions, ::refreshGifs, mutableUiState::update)
+    private var revealed = false
 
     init {
-        // The reader asks for this ViewModel before it knows its chapter: the id is then 0, with nothing to ask.
-        if (chapterId > 0) {
-            load()
-            viewModelScope.followDiscussion(
-                changes = chapterLiveRepository.changes(chapterId),
-                kind = SourceKind.CHAPTER_COMMENT,
-                watchers = mutableUiState.subscriptionCount,
-            ) { refreshShown() }
-        } else {
-            mutableUiState.update { it.copy(isLoading = false) }
+        pages.start(updates, mutableUiState.subscriptionCount) { uiState.value }
+        refreshGifs()
+        viewModelScope.launch {
+            composerStore.gifFavorites().collect { favorites ->
+                mutableUiState.update { it.copy(gifFavorites = GifFavoriteSet(favorites)) }
+            }
         }
 
         viewModelScope.launch {
-            val available = gifRepository.isAvailable()
+            composerStore.currentUser().dataOrNull()?.let { me ->
+                mutableUiState.update { it.copy(myUserId = me.id, myAvatarUrl = me.avatarUrl, myPseudo = me.pseudo) }
+            }
+        }
+    }
+
+    private fun refreshGifs() {
+        viewModelScope.launch {
+            val available = composerStore.gifsAvailable()
             mutableUiState.update { it.copy(gifAvailable = available) }
         }
     }
 
     fun onAction(action: ChapterCommentsAction) {
         when (action) {
-            ChapterCommentsAction.Retry -> load()
-            ChapterCommentsAction.LoadMore -> loadMore()
+            is ChapterCommentsAction.Seen -> viewModelScope.launch {
+                updates.markSeen(SourceKind.CHAPTER_COMMENT, action.commentId)
+            }
+            ChapterCommentsAction.Retry -> pages.load()
+            ChapterCommentsAction.LoadMore -> pages.loadMore(uiState.value)
             ChapterCommentsAction.Send -> send()
-            is ChapterCommentsAction.Delete -> act(
-                call = { commentRepository.delete(action.comment.id) },
-                onSuccess = { state, _ -> state.withDeleted(action.comment.id, action.rootId) },
-            )
+            is ChapterCommentsAction.FinishRemoval -> removals.resolve(action.noticeId, action.undo)
+            ChapterCommentsAction.ShowArrivals, ChapterCommentsAction.HighlightShown ->
+                mutableUiState.update { it.withHighlight(shown = action == ChapterCommentsAction.HighlightShown) }
+            is ChapterCommentsAction.Delete -> removals.stage(action.comment.id, COMMENT_REMOVED) {
+                val result = commentRepository.delete(action.comment.id)
+                mutableUiState.update { it.afterDeletion(action, result) }
+            }
             is ChapterCommentsAction.React -> act(
                 call = { commentRepository.react(action.commentId, action.emoji) },
                 onSuccess = { state, reactions -> state.copy(threads = state.threads.withReactions(reactions)) },
             )
-            is ChapterCommentsAction.Vote -> act(
-                call = { commentRepository.vote(action.commentId, action.value) },
-                onSuccess = { state, votes -> state.copy(threads = state.threads.withVotes(votes)) },
-            )
-            is ChapterCommentsAction.Composer -> editComposer(action)
+            is ChapterCommentsAction.Vote -> vote(action)
+            is ChapterCommentsAction.Composer -> composer.edit(action)
+            is ChapterCommentsAction.Reveal -> reveal(action.commentId)
+            is ChapterCommentsAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
+                mutableUiState.update { it.copy(actionError = refusal.discussionMessage()) }
+            }
             is ChapterCommentsAction.OpenUser -> Unit
-        }
-    }
-
-    private fun editComposer(action: ChapterCommentsAction.Composer) {
-        mentions.follow(action)
-        mutableUiState.update { it.afterComposer(action) }
-
-        if (action is ChapterCommentsAction.ChangeDraft) {
-            mentions.suggest(action.draft) { mutableUiState.value.threads.participants(MAX_PARTICIPANT_SUGGESTIONS) }
-        }
-    }
-
-    private fun load() {
-        mutableUiState.update { it.copy(isLoading = true, error = null, endReached = false) }
-        nextPage = 0
-
-        viewModelScope.launch {
-            when (val result = commentRepository.getComments(chapterId, page = 0, size = COMMENT_PAGE_SIZE)) {
-                is ApiResult.Success -> {
-                    nextPage = 1
-                    mutableUiState.update {
-                        it.copy(isLoading = false, threads = result.data.content, endReached = result.data.isLastPage)
-                    }
-
-                    refreshTotal()
-                }
-
-                is ApiResult.Error -> mutableUiState.update { it.copy(isLoading = false, error = result.userMessage()) }
-            }
-        }
-    }
-
-    private fun loadMore() {
-        val current = mutableUiState.value
-
-        if (current.isLoading || current.isLoadingMore || current.endReached) return
-
-        mutableUiState.update { it.copy(isLoadingMore = true, actionError = null) }
-        viewModelScope.launch {
-            when (val result = commentRepository.getComments(chapterId, page = nextPage, size = COMMENT_PAGE_SIZE)) {
-                is ApiResult.Success -> {
-                    nextPage += 1
-                    mutableUiState.update {
-                        it.copy(
-                            isLoadingMore = false,
-                            threads = it.threads.withNextPage(result.data.content),
-                            endReached = result.data.isLastPage,
-                        )
-                    }
-                }
-
-                is ApiResult.Error -> mutableUiState.update {
-                    it.copy(isLoadingMore = false, actionError = result.userMessage())
-                }
-            }
         }
     }
 
@@ -152,49 +117,97 @@ class ChapterCommentsViewModel(
 
         if (!current.canSend) return
 
-        val body = current.draft.trim()
-        mutableUiState.update { it.copy(isSending = true, sendError = null) }
+        pages.beginSend()
+        composer.prepareSend()
 
+        val body = current.draft.trim()
         viewModelScope.launch {
             when (val target = current.target) {
                 is ComposerTarget.Edit -> saveEdit(target, body)
                 is ComposerTarget.Reply -> publish(body, rootId = target.rootId, gif = current.attachedGif)
                 ComposerTarget.NewThread -> publish(body, rootId = null, gif = current.attachedGif)
             }
+
+            pages.finishSend(uiState.value)
         }
+    }
+
+    private fun reveal(commentId: Long) {
+        if (revealed) return
+
+        revealed = true
+        viewModelScope.launch {
+            if (loadUntil(commentId)) mutableUiState.update { it.copy(highlightedCommentId = commentId) }
+        }
+    }
+
+    /**
+     * Sees more until the threads hold [commentId], a comment of a long discussion lying far down; false when the
+     * discussion ends or fails without it.
+     */
+    private suspend fun loadUntil(commentId: Long): Boolean {
+        var state = uiState.first { !it.isLoading && !it.isLoadingMore }
+
+        while (!state.holds(commentId)) {
+            if (state.haltsSearch) return false
+
+            pages.loadMore(state)
+            state = uiState.first { !it.isLoading && !it.isLoadingMore }
+        }
+
+        return true
+    }
+
+    /** The thumbs answer at once with the predicted votes; the server's answer replaces them, a failure undoes them. */
+    private fun vote(action: ChapterCommentsAction.Vote) {
+        val before = uiState.value.threads.votesOf(action.commentId)
+
+        before?.let { votes ->
+            mutableUiState.update { it.copy(threads = it.threads.withVotes(votes.afterVote(action.value))) }
+        }
+
+        act(
+            call = { commentRepository.vote(action.commentId, action.value) },
+            onSuccess = { state, votes -> state.copy(threads = state.threads.withVotes(votes)) },
+            onError = { state -> before?.let { state.copy(threads = state.threads.withVotes(it)) } ?: state },
+        )
     }
 
     /** An action on the list: its failure shows with the list, its success is applied by [onSuccess]. */
     private fun <T> act(
         call: suspend () -> ApiResult<T>,
         onSuccess: (ChapterCommentsUiState, T) -> ChapterCommentsUiState,
+        onError: (ChapterCommentsUiState) -> ChapterCommentsUiState = { it },
     ) {
         mutableUiState.update { it.copy(actionError = null) }
         viewModelScope.launch {
             when (val result = call()) {
                 is ApiResult.Success -> mutableUiState.update { onSuccess(it, result.data) }
-                is ApiResult.Error -> mutableUiState.update { it.copy(actionError = result.userMessage()) }
+                is ApiResult.Error -> mutableUiState.update {
+                    onError(it).copy(actionError = result.discussionMessage())
+                }
             }
         }
     }
 
-    /** Publishes a new thread, or a reply in the thread of [rootId]. On failure the sheet stays open with its text. */
     private suspend fun publish(body: String, rootId: Long?, gif: GifResponse?) {
         val result = commentRepository.create(
             chapterId = chapterId,
             request = CreateChapterCommentRequest(
                 body = body,
                 parentId = rootId,
-                mentionedUserIds = mentions.mentionedUserIds(body),
+                mentionedUserIds = composer.mentionedUserIds(body),
                 gifUrl = gif?.url,
                 gifPreviewUrl = gif?.previewUrl,
+                gifId = gif?.id?.takeIf { it.isNotBlank() },
+                gifWidth = gif?.width,
+                gifHeight = gif?.height,
             ),
         )
 
         when (result) {
             is ApiResult.Success -> {
-                mentions.forget()
-                mentions.cancelSearch()
+                composer.published()
                 mutableUiState.update { it.withPublished(result.data, rootId) }
             }
 
@@ -209,82 +222,28 @@ class ChapterCommentsViewModel(
         }
     }
 
-    /**
-     * Refetches the pages already shown, in place and without a spinner: a comment another reader posts then appears
-     * without sending this one back to the first page.
-     */
-    private fun refreshShown() {
-        val shownPages = nextPage
-        val current = mutableUiState.value
-
-        if (shownPages == 0 || current.isLoading || current.isLoadingMore) return
-
-        viewModelScope.launch {
-            val pages = (0 until shownPages).map { page ->
-                commentRepository.getComments(chapterId, page, COMMENT_PAGE_SIZE).dataOrNull() ?: return@launch
-            }
-
-            // A "see more" that ended meanwhile added a page these do not hold: the next change refetches it too.
-            if (nextPage != shownPages) return@launch
-
-            mutableUiState.update {
-                it.copy(
-                    threads = pages.flatMap { page -> page.content }.distinctBy { thread -> thread.id },
-                    endReached = pages.last().isLastPage,
-                )
-            }
-
-            refreshTotal()
-        }
-    }
-
-    /** The total counts the replies too, which the loaded threads do not tell. */
-    private fun refreshTotal() {
-        viewModelScope.launch {
-            val result = commentRepository.getCount(chapterId)
-
-            if (result is ApiResult.Success) mutableUiState.update { it.copy(total = result.data) }
-        }
-    }
-
     private fun showSendError(error: ApiResult.Error) {
-        mutableUiState.update { it.copy(isSending = false, sendError = error.userMessage()) }
+        mutableUiState.update { it.copy(isSending = false, sendError = error.discussionMessage()) }
     }
 
     companion object {
         fun factory(chapterId: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ChapterCommentsViewModel(
-                    chapterId = chapterId,
-                    commentRepository = container.commentRepository,
-                    userRepository = container.userRepository,
-                    gifRepository = container.gifRepository,
-                    chapterLiveRepository = container.chapterLiveRepository,
-                )
+                container.readerDiscussions.create(this) { composer ->
+                    ChapterCommentsViewModel(chapterId, container.commentRepository,
+                        container.discussionUpdates, composer)
+                }
             }
         }
     }
 }
 
-private val PageResponseChapterCommentResponse.isLastPage: Boolean get() = page >= totalPages - 1
-
-/** Keeps the mentions in step with what the composer does: a new draft starts with none but its own. */
-private fun MentionAutocomplete.follow(action: ChapterCommentsAction.Composer) {
-    when (action) {
-        ChapterCommentsAction.StartNewThread, is ChapterCommentsAction.StartEdit -> forget()
-        is ChapterCommentsAction.StartReply -> {
-            forget()
-
-            val pseudo = action.mentionedPseudo
-
-            if (pseudo != null && action.toUserId != null) remember(action.toUserId, pseudo)
-        }
-        ChapterCommentsAction.CloseComposer -> {
-            forget()
-            cancelSearch()
-        }
-        is ChapterCommentsAction.PickMention -> remember(action.user.id, action.user.pseudo)
-        else -> Unit
+private fun ChapterCommentsUiState.afterDeletion(action: ChapterCommentsAction.Delete, result: ApiResult<Unit>) =
+    when (result) {
+        is ApiResult.Success -> withDeleted(action.comment.id, action.rootId)
+        is ApiResult.Error -> copy(actionError = result.discussionMessage())
     }
-}
+
+private val ChapterCommentsUiState.haltsSearch: Boolean
+    get() = endReached || isSending || error != null || actionError != null

@@ -1,0 +1,218 @@
+package com.novelrealm.mobile.feature.messages.bubble
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenu
+import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenuSpec
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.date.LocalDay
+import com.novelrealm.mobile.core.ui.date.chatClock
+import com.novelrealm.mobile.core.ui.date.chatSentLabel
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
+import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionStrip
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
+import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
+import com.novelrealm.mobile.feature.messages.preview.preview
+import com.novelrealm.mobile.feature.messages.reaction.MessageReactionPill
+import com.novelrealm.mobile.feature.messages.reaction.reactionCounts
+import com.novelrealm.mobile.feature.messages.thread.SendStatus
+
+private const val BUBBLE_WIDTH = 0.8f
+private const val HEART = "❤️"
+
+/** A message of the timeline and what it needs to draw itself: its side, its cluster, the time when asked. */
+internal data class BubbleItem(val message: DirectMessageResponse, val mine: Boolean, val position: NrClusterPosition,
+    val peer: DirectMemberResponse, val canReply: Boolean, val day: LocalDay, val send: SendStatus = SendStatus.Sent,
+    val timeShown: Boolean = false, val flashing: Boolean = false) {
+    val canInteract get() = canReply && !message.removed && message.id > 0
+}
+
+internal data class BubbleEvents(val send: (ConversationAction) -> Unit, val nav: ConversationNavigation,
+    val palette: ReactionPalette, val moreEmoji: (DirectMessageResponse) -> Unit,
+    val reactors: (DirectMessageResponse) -> Unit, val copy: (String) -> Unit,
+    val gifFavorites: GifFavoriteHearts? = null)
+
+/** A message: a long press lifts it with the quick reactions and its actions, a double tap puts a heart on it. */
+@Composable
+internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Modifier = Modifier) {
+    val msg = item.message
+    var menu by remember(msg.id) { mutableStateOf(false) }
+    val side = if (item.mine) Alignment.End else Alignment.Start
+
+    SwipeToReply(item, events, modifier) {
+        Column(Modifier.fillMaxWidth().flash(item.flashing).padding(horizontal = NrSpace.lg),
+            horizontalAlignment = side) {
+            msg.reply?.takeUnless { msg.removed }?.let { reply ->
+                ReplyContext(reply, item) { events.send(ConversationAction.JumpToReply(reply.id)) }
+            }
+
+            Box(Modifier.fillMaxWidth(), contentAlignment = if (item.mine) Alignment.TopEnd else Alignment.TopStart) {
+                Row(Modifier.widthAtMost(BUBBLE_WIDTH), verticalAlignment = Alignment.CenterVertically) {
+                    if (item.send == SendStatus.Failed) FailedMark()
+
+                    NrFocusMenu(NrFocusMenuSpec(menu, bubbleActions(item, events), chatSentLabel(msg.createdAt,
+                        item.day), accessory = { QuickReactions(item, events) { menu = false } }), { menu = false }) {
+                        ReactedBubble(item, events) { menu = true }
+                    }
+                }
+            }
+
+            TimeLine(item)
+        }
+    }
+}
+
+private fun Modifier.widthAtMost(fraction: Float): Modifier = layout { measurable, constraints ->
+    val bounded = if (!constraints.hasBoundedWidth) constraints else {
+        constraints.copy(maxWidth = (constraints.maxWidth * fraction).toInt().coerceAtLeast(constraints.minWidth))
+    }
+
+    val placeable = measurable.measure(bounded)
+
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+@Composable
+private fun FailedMark() {
+    Icon(Icons.Outlined.ErrorOutline, null, Modifier.padding(end = NrSpace.xs).size(NrSize.iconMeta),
+        MaterialTheme.colorScheme.error)
+}
+
+@Composable
+private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) {
+    val msg = item.message
+    val haptics = rememberNrHaptics()
+    val counts = msg.reactionCounts(item.peer.id)
+    val heart = {
+        val mine = counts.any { it.mine && it.emoji == HEART }
+
+        if (mine) haptics.tick() else haptics.confirm()
+        events.send(ConversationAction.React(msg, HEART))
+    }
+
+    Box {
+        Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else NrSpace.lg + NrSpace.hair)
+            .bubbleGestures(item, events, hold, heart)) {
+            BubbleBody(item, events)
+        }
+
+        MessageReactionPill(counts, { events.reactors(msg) }, Modifier.align(
+            if (item.mine) Alignment.BottomEnd else Alignment.BottomStart).padding(horizontal = NrSpace.sm))
+    }
+}
+
+/** A long press holds the message, a double tap hearts it, a tap opens what it carries; the actions, read aloud. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.bubbleGestures(item: BubbleItem, events: BubbleEvents, hold: () -> Unit, heart: () -> Unit) =
+    combinedClickable(onLongClickLabel = "Actions du message", onLongClick = { if (item.message.id > 0) hold() },
+        onDoubleClick = { if (item.canInteract) heart() },
+        onClick = { if (item.message.id > 0) tapMessage(item.message, events) }).semantics {
+        contentDescription = bubbleDescription(item)
+        customActions = accessibilityActions(item, events)
+    }
+
+private fun accessibilityActions(item: BubbleItem, events: BubbleEvents): List<CustomAccessibilityAction> =
+    bubbleActions(item, events).map { CustomAccessibilityAction(it.label) { it.onClick(); true } } +
+        listOfNotNull(CustomAccessibilityAction("Réagir") { events.moreEmoji(item.message); true }
+            .takeIf { item.canInteract })
+
+@Composable
+private fun QuickReactions(item: BubbleItem, events: BubbleEvents, close: () -> Unit) {
+    if (!item.canInteract) return
+
+    val msg = item.message
+    val target = ReactionTarget(msg.reactionCounts(item.peer.id), onPick = {
+        close()
+        events.send(ConversationAction.React(msg, it))
+    })
+
+    QuickReactionStrip(events.palette, target, onMore = {
+        close()
+        events.moreEmoji(msg)
+    })
+}
+
+@Composable
+private fun TimeLine(item: BubbleItem) {
+    val motion = materialAppearance().motion
+    val time = chatClock(item.message.createdAt, item.day)
+    val text = if (item.message.editedAt != null && !item.message.removed) "$time · Modifié" else time
+    val spec = tween<IntSize>(if (motion == NrMotion.Full) Duration.normal else 0)
+
+    AnimatedVisibility(item.timeShown, enter = expandVertically(spec), exit = shrinkVertically(spec)) {
+        Text(text, Modifier.padding(top = NrSpace.xs), MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** The quick flash of the message a reply quote led to. */
+@Composable
+private fun Modifier.flash(active: Boolean): Modifier {
+    val glow = remember { Animatable(0f) }
+    val motion = materialAppearance().motion
+    val color = MaterialTheme.colorScheme.primary
+
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+
+        glow.animateTo(Opacity.pressed, if (motion == NrMotion.Full) tween(Duration.normal) else snap())
+        glow.animateTo(0f, tween(Duration.pulse - Duration.normal, delayMillis = Duration.normal))
+    }
+
+    return drawBehind { if (glow.value > 0f) drawRect(color.copy(alpha = glow.value)) }
+}
+
+private fun bubbleDescription(item: BubbleItem): String {
+    val who = if (item.mine) "Vous" else item.peer.pseudo
+    val time = chatClock(item.message.createdAt, item.day)
+    val body = when {
+        item.message.removed -> "Message retiré"
+        item.message.post != null -> item.message.preview()
+        else -> item.message.text ?: item.message.share?.novelTitle ?: "GIF"
+    }
+
+    return "$who, $time : $body"
+}

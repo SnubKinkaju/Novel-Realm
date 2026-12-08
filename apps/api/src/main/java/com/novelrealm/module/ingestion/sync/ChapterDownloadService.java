@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.catalog.novel.CatalogImportService;
@@ -32,14 +33,12 @@ class ChapterDownloadService {
     /** A bound on the pages of one novel, so that a source that always announces more cannot loop forever. */
     private static final int MAX_CHAPTER_PAGES = 1000;
 
-    private static final String UNTITLED_CHAPTER = "Chapitre ";
-
     /** What became of a chapter to download. */
     enum Outcome {
         STORED,
         /** Locked or empty at the source, or stored meanwhile by another run: a later import tries it again. */
         WITHHELD,
-        /** The source could not give it: a later run tries it again. */
+        /** The source could not give it, which a later run tries again, or the catalogue refused its data. */
         FAILED
     }
 
@@ -75,12 +74,17 @@ class ChapterDownloadService {
                 return Outcome.WITHHELD;
             }
 
-            String title = chapter.title().isBlank() ? UNTITLED_CHAPTER + chapterNumber : chapter.title();
+            // A blank title is stored blank: each client names the chapter by its number, in its own language.
+            String title = chapter.title().isBlank() ? "" : chapter.title();
             boolean stored = catalog.addChapter(
                     new ChapterImportRequest(novelId, chapterNumber, sourceNumber, title, chapter.body()));
             return stored ? Outcome.STORED : Outcome.WITHHELD;
         } catch (SourceUnavailableException ex) {
             log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());
+
+            return Outcome.FAILED;
+        } catch (DataIntegrityViolationException ex) {
+            log.warn("Chapter {} of '{}' not stored: {}", chapterNumber, slug, ex.getMessage());
 
             return Outcome.FAILED;
         }

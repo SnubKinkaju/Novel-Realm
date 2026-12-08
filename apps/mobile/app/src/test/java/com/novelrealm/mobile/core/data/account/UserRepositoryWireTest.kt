@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.account
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.model.AuthProviderType
 import com.novelrealm.mobile.core.network.ApiResult
@@ -14,6 +13,7 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val BASE_URL = "http://localhost/"
 private const val JSON_MEDIA_TYPE = "application/json"

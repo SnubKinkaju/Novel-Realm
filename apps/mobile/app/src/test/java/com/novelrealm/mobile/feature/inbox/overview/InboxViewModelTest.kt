@@ -1,154 +1,246 @@
 package com.novelrealm.mobile.feature.inbox.overview
 
-import app.cash.turbine.test
-import com.novelrealm.client.model.NotificationType
-import com.novelrealm.client.model.PageResponseNotificationResponse
-import com.novelrealm.client.model.UnreadCountResponse
+import com.novelrealm.client.api.MemberFollowApi
+import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.MemberSuggestionApi
+import com.novelrealm.client.model.SocialInboxResponse
+import com.novelrealm.mobile.core.data.account.RelationshipRepository
+import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
+import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
+import com.novelrealm.mobile.core.data.catalog.NovelRepository
+import com.novelrealm.mobile.core.data.inbox.InboxRepository
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
+import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
-import com.novelrealm.mobile.core.data.notification.notification
-import com.novelrealm.mobile.core.data.notification.notificationPage
+import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
-private val REPLY = notification(id = 1)
-private val MENTION = notification(id = 2).copy(type = NotificationType.MENTION)
-private val CHAPTER = notification(id = 3, read = true).copy(type = NotificationType.NEW_CHAPTER)
-private const val UNREACHABLE = "Impossible de joindre le serveur. Vérifie ta connexion."
+private val REPLY = inboxNotice("bell-1")
+private val FOLLOW = inboxNotice("social-1", "NEW_FOLLOWER")
+private val REQUEST = inboxNotice("social-2", "FOLLOW_REQUEST")
+private val FIRST = SocialInboxResponse(listOf(REPLY, FOLLOW), "next-opaque", 3)
+private val NEXT = SocialInboxResponse(listOf(FOLLOW, REQUEST), null, 3)
 
 class InboxViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+    private val store = InboxUnreadStore(InMemorySharedPreferences()) { "reader" }
+    private val read = mutableSetOf<String>()
+    private val writes = mutableListOf<String?>()
+    private val requests = mutableListOf<Pair<Boolean, String?>>()
+    private var save: suspend () -> Unit = {}
+    private var page: suspend (Boolean, String?) -> SocialInboxResponse = { unread, cursor ->
+        val answer = if (cursor == null) FIRST else NEXT
+        val rows = answer.items.map { it.copy(read = it.id in read) }.filter { !unread || !it.read }
+        answer.copy(items = rows, unreadCount = FIRST.unreadCount - read.size)
+    }
 
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    private val api = FakeNotificationApi().apply {
+        onInbox = { unread, cursor, limit ->
+            if (limit > 1) requests += unread to cursor
+            page(unread, cursor)
+        }
 
-    private val notificationApi = FakeNotificationApi()
-    private val pages = mutableMapOf<Pair<Boolean, Int>, PageResponseNotificationResponse>()
-    private val requests = mutableListOf<Pair<Boolean, Int>>()
+        onSocialRead = { id ->
+            writes += id
+            save()
+            read += id
+        }
 
-    @Before
-    fun answerFromThePages() {
-        notificationApi.onList = { unreadOnly, page ->
-            requests += unreadOnly to page
-            pages[unreadOnly to page] ?: notificationPage(emptyList())
+        onMarkAllRead = {
+            writes += null
+            save()
+            read += listOf(REPLY.id, FOLLOW.id, REQUEST.id)
         }
     }
 
-    private fun viewModel() = InboxViewModel(NotificationRepository(notificationApi))
+    private val answers = mutableListOf<Pair<Long, Boolean>>()
+    private var answer: suspend () -> Unit = {}
+    private val follows = object : MemberFollowApi by unusedApi() {
+        override suspend fun accept(memberId: Long) {
+            answers += memberId to true
+            answer()
+        }
+
+        override suspend fun refuse(memberId: Long) {
+            answers += memberId to false
+            answer()
+        }
+    }
+
+    private val receipts = InboxUnreadRepository(api, store)
+    private val notifications = NotificationRepository(api, receipts)
+    private val inbox = InboxRepository(receipts, notifications)
+    private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(),
+        unusedApi<MemberSuggestionApi>())
+
+    private fun viewModel() = InboxViewModel(inbox, NovelRepository(FakeNovelApi(), FakeGenreApi()), relationships)
 
     @Test
-    fun theFirstPageLoadsWithTheUnreadCount() = runTest {
-        pages[false to 0] = notificationPage(listOf(REPLY, MENTION), page = 0, totalPages = 2)
-        notificationApi.onUnreadCount = { UnreadCountResponse(2) }
-
+    fun theFirstPageCountsBothSourcesAndKeepsTheirOpaqueIds() = runTest {
         val state = viewModel().uiState.value
 
-        assertFalse(state.isLoading)
-        assertEquals(listOf(REPLY, MENTION), state.notifications)
-        assertFalse(state.endReached)
-        assertEquals(2L, state.unreadCount)
+        assertEquals(listOf(REPLY, FOLLOW), state.notifications)
+        assertEquals(3L, state.visibleCount)
+        assertEquals(FIRST.nextCursor, state.nextCursor)
     }
 
     @Test
-    fun loadMoreAppendsTheNextPageWithoutRepeatsUntilTheEnd() = runTest {
-        pages[false to 0] = notificationPage(listOf(REPLY, MENTION), page = 0, totalPages = 2)
-        pages[false to 1] = notificationPage(listOf(MENTION, CHAPTER), page = 1, totalPages = 2)
+    fun pagingFollowsTheCursorAndDropsDuplicateRows() = runTest {
+        val model = viewModel()
+        model.onAction(InboxAction.LoadMore)
+        model.onAction(InboxAction.LoadMore)
 
-        val viewModel = viewModel()
-
-        viewModel.onAction(InboxAction.LoadMore)
-        viewModel.onAction(InboxAction.LoadMore)
-
-        assertEquals(listOf(REPLY, MENTION, CHAPTER), viewModel.uiState.value.notifications)
-        assertTrue(viewModel.uiState.value.endReached)
-        assertEquals(listOf(false to 0, false to 1), requests)
+        assertEquals(listOf(REPLY, FOLLOW, REQUEST), model.uiState.value.notifications)
+        assertEquals(listOf(false to null, false to "next-opaque"), requests)
+        assertNull(model.uiState.value.nextCursor)
     }
 
     @Test
-    fun theUnreadFilterReloadsFromTheFirstPage() = runTest {
-        pages[true to 0] = notificationPage(listOf(MENTION))
+    fun aReadOnAnotherSurfaceRefreshesThePreviouslyLoadedRange() = runTest {
+        val model = viewModel()
+        model.onAction(InboxAction.LoadMore)
+        page = { _, cursor -> if (cursor == null) FIRST.copy(items = listOf(REPLY.copy(read = true)))
+            else NEXT.copy(unreadCount = 2) }
+        notifications.refresh()
 
-        val viewModel = viewModel()
-
-        viewModel.uiState.test {
-            assertFalse(awaitItem().unreadOnly)
-            viewModel.onAction(InboxAction.ShowUnreadOnly(true))
-
-            assertTrue(awaitItem().unreadOnly)
-            assertTrue(awaitItem().isLoading)
-            assertEquals(listOf(MENTION), awaitItem().notifications)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        assertEquals(listOf(false to 0, true to 0), requests)
+        assertTrue(model.uiState.value.notifications.first().read)
+        assertEquals(2L, model.uiState.value.unreadCount)
+        assertEquals(4, requests.size)
     }
 
     @Test
-    fun aSlowAnswerToAnEarlierFilterNeverReplacesTheCurrentOne() = runTest {
-        val unreadAnswer = CompletableDeferred<PageResponseNotificationResponse>()
-        notificationApi.onList = { unreadOnly, _ ->
-            if (unreadOnly) unreadAnswer.await() else notificationPage(listOf(REPLY, CHAPTER))
-        }
+    fun switchingFiltersDiscardsAnOlderAnswerAndStartsAtTheFirstCursor() = runTest {
+        val late = CompletableDeferred<SocialInboxResponse>()
+        page = { unread, _ -> if (unread) late.await() else FIRST }
 
-        val viewModel = viewModel()
+        val model = viewModel()
+        model.onAction(InboxAction.ShowUnreadOnly(true))
+        assertTrue(model.uiState.value.isLoading)
+        model.onAction(InboxAction.ShowUnreadOnly(false))
+        late.complete(NEXT)
 
-        viewModel.onAction(InboxAction.ShowUnreadOnly(true))
-        viewModel.onAction(InboxAction.ShowUnreadOnly(false))
-        unreadAnswer.complete(notificationPage(listOf(MENTION)))
-
-        assertFalse(viewModel.uiState.value.unreadOnly)
-        assertEquals(listOf(REPLY, CHAPTER), viewModel.uiState.value.notifications)
+        assertFalse(model.uiState.value.unreadOnly)
+        assertEquals(FIRST.items, model.uiState.value.notifications)
+        assertEquals(listOf(false to null, true to null, false to null), requests)
     }
 
     @Test
-    fun openingANotificationPutsItsDotOutBeforeTheServerAnswers() = runTest {
-        pages[false to 0] = notificationPage(listOf(REPLY, CHAPTER))
-        notificationApi.onUnreadCount = { UnreadCountResponse(1) }
+    fun openingASocialRowMarksOnlyItsOpaqueIdBeforeTheWriteReturns() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        save = { answer.await() }
 
-        val readIds = mutableListOf<Long>()
-        notificationApi.onMarkRead = { readIds += it }
+        val model = viewModel()
+        model.onAction(InboxAction.Open(FOLLOW, setOf(FOLLOW.id)))
+        model.onAction(InboxAction.Open(FOLLOW, setOf(FOLLOW.id)))
 
-        val viewModel = viewModel()
-
-        viewModel.onAction(InboxAction.OpenNotification(REPLY))
-        viewModel.onAction(InboxAction.OpenNotification(CHAPTER))
-
-        assertTrue(viewModel.uiState.value.notifications.all { it.read })
-        assertEquals(0L, viewModel.uiState.value.unreadCount)
-        assertEquals(listOf(REPLY.id), readIds)
+        assertTrue(model.uiState.value.visibleNotifications.last().read)
+        assertFalse(model.uiState.value.visibleNotifications.first().read)
+        assertEquals(listOf(FOLLOW.id), writes)
+        answer.complete(Unit)
+        assertEquals(2L, model.uiState.value.unreadCount)
     }
 
     @Test
-    fun markAllReadPutsTheWholeBellOut() = runTest {
-        pages[false to 0] = notificationPage(listOf(REPLY, MENTION))
-        notificationApi.onUnreadCount = { UnreadCountResponse(2) }
+    fun swipingReadHidesTheRowImmediatelyInUnreadAndTheInverseRestoresItInAll() = runTest {
+        val model = viewModel()
+        model.onAction(InboxAction.ChangeRead(setOf(REPLY.id), true))
+        assertEquals(listOf(REPLY.id), writes)
+        model.onAction(InboxAction.ChangeRead(setOf(REPLY.id), false))
 
-        var allReadCalls = 0
-        notificationApi.onMarkAllRead = { allReadCalls += 1 }
-
-        val viewModel = viewModel()
-
-        viewModel.onAction(InboxAction.MarkAllRead)
-
-        assertTrue(viewModel.uiState.value.notifications.all { it.read })
-        assertEquals(0L, viewModel.uiState.value.unreadCount)
-        assertEquals(1, allReadCalls)
+        assertEquals(setOf(REPLY.id), store.snapshot().ids)
+        assertEquals(FIRST.items, model.uiState.value.visibleNotifications)
+        assertEquals(3L, model.uiState.value.visibleCount)
+        model.onAction(InboxAction.ShowUnreadOnly(true))
+        model.onAction(InboxAction.ChangeRead(setOf(REPLY.id), true))
+        assertEquals(listOf(FOLLOW), model.uiState.value.visibleNotifications)
     }
 
     @Test
-    fun anUnreachableServerShowsWhyInPlaceOfTheList() = runTest {
-        notificationApi.onList = { _, _ -> throw IOException("offline") }
+    fun theGlobalActionAcknowledgesAllAndSelectionCanRestoreOnlyItsRows() = runTest {
+        val model = viewModel()
+        model.onAction(InboxAction.MarkAllRead)
+        model.onAction(InboxAction.MarkAllRead)
 
-        val state = viewModel().uiState.value
+        assertEquals(listOf<String?>(null), writes)
+        assertEquals(0L, model.uiState.value.visibleCount)
+        model.onAction(InboxAction.ChangeRead(setOf(FOLLOW.id), false))
+        assertEquals(1L, model.uiState.value.visibleCount)
+        assertTrue(model.uiState.value.visibleNotifications.first().read)
+        assertFalse(model.uiState.value.visibleNotifications.last().read)
+    }
 
-        assertFalse(state.isLoading)
-        assertEquals(UNREACHABLE, state.error)
+    @Test
+    fun aFailedWriteRestoresTheRowAndTheCounter() = runTest {
+        save = { throw IOException("offline") }
+
+        val model = viewModel()
+        model.onAction(InboxAction.ShowUnreadOnly(true))
+        model.onAction(InboxAction.Open(REPLY, setOf(REPLY.id)))
+
+        assertEquals(FIRST.items, model.uiState.value.visibleNotifications)
+        assertEquals(3L, model.uiState.value.visibleCount)
+        assertTrue(model.uiState.value.notices.single().message.contains("connexion"))
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheContentAndExposesOfflineRetry() = runTest {
+        val model = viewModel()
+        page = { _, _ -> throw IOException("offline") }
+        model.onAction(InboxAction.Retry)
+
+        assertEquals(FIRST.items, model.uiState.value.visibleNotifications)
+        assertTrue(model.uiState.value.offline)
+        assertFalse(model.uiState.value.isLoading)
+    }
+
+    @Test
+    fun openingAGroupMarksEveryNoticeItHolds() = runTest {
+        val model = viewModel()
+        model.onAction(InboxAction.Open(REPLY, setOf(REPLY.id, FOLLOW.id)))
+
+        assertEquals(listOf(REPLY.id, FOLLOW.id), writes)
+        assertTrue(model.uiState.value.visibleNotifications.all { it.read })
+    }
+
+    @Test
+    fun answeringARequestOnceDropsItsRowAndReloadsTheInbox() = runTest {
+        val late = CompletableDeferred<Unit>()
+        answer = { late.await() }
+        page = { _, _ -> SocialInboxResponse(listOf(REPLY, REQUEST), null, 2) }
+
+        val model = viewModel()
+        model.onAction(InboxAction.AnswerRequest(REQUEST, accept = true))
+        model.onAction(InboxAction.AnswerRequest(REQUEST, accept = true))
+        assertEquals(setOf(REQUEST.id), model.uiState.value.answering)
+        page = { _, _ -> SocialInboxResponse(listOf(REPLY), null, 1) }
+        late.complete(Unit)
+
+        assertEquals(listOf(14L to true), answers)
+        assertEquals(listOf(REPLY), model.uiState.value.notifications)
+        assertTrue(model.uiState.value.answering.isEmpty())
+    }
+
+    @Test
+    fun aFailedRefusalKeepsTheRequestAndSaysWhy() = runTest {
+        answer = { throw IOException("offline") }
+        page = { _, _ -> SocialInboxResponse(listOf(REQUEST), null, 1) }
+
+        val model = viewModel()
+        model.onAction(InboxAction.AnswerRequest(REQUEST, accept = false))
+
+        assertEquals(listOf(REQUEST), model.uiState.value.notifications)
+        assertTrue(model.uiState.value.notices.single().message.contains("connexion"))
     }
 }

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.novel
 
+import com.novelrealm.mobile.core.designsystem.badge.display
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -8,9 +9,9 @@ class NovelGridOverlayTest {
 
     @Test
     fun unreadCountLabelCapsPastNineHundredNinetyNine() {
-        assertEquals("12", unreadCountLabel(12))
-        assertEquals("999", unreadCountLabel(999))
-        assertEquals("999+", unreadCountLabel(1_000))
+        assertEquals("12", unreadBadge(12).display())
+        assertEquals("999", unreadBadge(999).display())
+        assertEquals("999+", unreadBadge(1_000).display())
     }
 
     @Test
@@ -23,8 +24,8 @@ class NovelGridOverlayTest {
 
     @Test
     fun libraryHeartDescriptionSaysWhatATapDoes() {
-        assertEquals("Déjà dans ta bibliothèque", libraryHeartDescription(inLibrary = true, actionable = false))
-        assertEquals("Retirer de ta bibliothèque", libraryHeartDescription(inLibrary = true, actionable = true))
-        assertEquals("Ajouter à ta bibliothèque", libraryHeartDescription(inLibrary = false, actionable = true))
+        assertEquals("Dans votre bibliothèque", libraryHeartDescription(inLibrary = true, actionable = false))
+        assertEquals("Retirer de votre bibliothèque", libraryHeartDescription(inLibrary = true, actionable = true))
+        assertEquals("Ajouter à votre bibliothèque", libraryHeartDescription(inLibrary = false, actionable = true))
     }
 }

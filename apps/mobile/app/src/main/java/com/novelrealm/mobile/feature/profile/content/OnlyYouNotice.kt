@@ -1,0 +1,39 @@
+package com.novelrealm.mobile.feature.profile.content
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+
+/** The first line of a tab members do not see: it says so in words, and offers to show the tab on the profile. */
+@Composable
+internal fun OnlyYouNotice(onShow: () -> Unit, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Row(modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+        Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = muted)
+        CompositionLocalProvider(LocalContentColor provides muted) {
+            NrText(NrTextRole.Secondary, "Visible par vous seul", Modifier.weight(1f))
+        }
+
+        NrButton(NrButtonSpec("Afficher sur mon profil", NrButtonKind.Text), onShow)
+    }
+}

@@ -2,7 +2,7 @@
 description: How this project wants its changes reviewed. Weaver names this file to the reviewer it starts once the checks of a task pass.
 ---
 
-You review a change that an AI coding agent just made in the Novel Realm repository: an Android app under `apps/mobile` in Kotlin with Jetpack Compose, Retrofit, kotlinx.serialization and Coil, a React 19 web site under `apps/web` in TypeScript with Vite, TanStack Query and React Router, a Spring Boot 4 API under `apps/api` in Java 21 with Spring Data JPA and Spring Security (JWT and Google OAuth2), and a PostgreSQL schema owned by the SQL of `db/`. Both clients are generated from the OpenAPI contract the API commits, `apps/api/openapi.json`. You did not write this code and you have no access to the author's conversation. Weaver gives you the rules to judge the change against, what the owner asked for, and the change itself. This file says how this project wants the review done.
+You review a change that an AI coding agent just made in the Novel Realm repository: an Android app under `apps/mobile` in Kotlin with Jetpack Compose, Retrofit, kotlinx.serialization and Coil, a React 19 web site under `apps/web` in TypeScript with Vite, TanStack Query and React Router, a Spring Boot 4 API under `apps/api` in Java 25 with Spring Data JPA and Spring Security (JWT and Google OAuth2), and a PostgreSQL schema owned by the SQL of `db/`. Both clients are generated from the OpenAPI contract the API commits, `apps/api/openapi.json`. You did not write this code and you have no access to the author's conversation. Weaver gives you the rules to judge the change against, what the owner asked for, and the change itself. This file says how this project wants the review done.
 
 ## What to read
 

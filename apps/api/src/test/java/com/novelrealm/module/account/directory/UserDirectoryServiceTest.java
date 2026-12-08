@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -56,8 +57,17 @@ class UserDirectoryServiceTest {
                 .containsEntry(1L, new UserCardProjection(1L, "Alice", AVATAR));
     }
 
+    @Test
+    void theMentionCandidatesAreTheCardsOfTheUsersInTheOrderOfTheSearch() {
+        when(userRepository.findMentionCandidates("al", List.of(2L), 1L, 8))
+                .thenReturn(List.of(user(2L, "Alba"), user(3L, "Alpha")));
+
+        assertThat(directory.mentionCandidates("al", List.of(2L), 1L, 8))
+                .containsExactly(new UserCardProjection(2L, "Alba", AVATAR), new UserCardProjection(3L, "Alpha", AVATAR));
+    }
+
     private static UserEntity user(Long id, String pseudo) {
-        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase() + "@example.com", "hash", AuthProviderType.LOCAL);
+        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase(Locale.ROOT) + "@example.com", "hash", AuthProviderType.LOCAL);
         ReflectionTestUtils.setField(user, "id", id);
         user.setAvatarUrl(AVATAR);
 

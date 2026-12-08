@@ -1,20 +1,26 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import com.novelrealm.mobile.feature.auth.form.AuthError
+import com.novelrealm.mobile.feature.auth.form.AuthField
+import com.novelrealm.mobile.feature.auth.form.AuthFormState
+import com.novelrealm.mobile.feature.auth.form.credentialError
+
 /** [sessionExpired] is true when the last session ended on a 401, so that the screen can say why. */
 data class LoginUiState(
-    val isSubmitting: Boolean = false,
-    val error: String? = null,
+    override val isSubmitting: Boolean = false,
+    override val error: String? = null,
     val sessionExpired: Boolean = false,
-) {
+    override val errorField: AuthField? = null,
+) : AuthFormState {
 
-    val showsExpiryNotice: Boolean get() = sessionExpired && error == null
+    override val showsExpiryNotice: Boolean get() = sessionExpired && error == null
 
     fun canSubmit(email: String, password: String): Boolean =
-        email.isNotBlank() && password.isNotBlank() && !isSubmitting
+        !isSubmitting && credentialError(email, password) == null
 }
 
-internal fun LoginUiState.submitting(): LoginUiState = copy(isSubmitting = true, error = null)
+internal fun LoginUiState.failed(issue: AuthError): LoginUiState =
+    copy(isSubmitting = false, error = issue.message, errorField = issue.field)
 
-internal fun LoginUiState.failed(message: String): LoginUiState = copy(isSubmitting = false, error = message)
-
-internal fun LoginUiState.succeeded(): LoginUiState = copy(isSubmitting = false, error = null)
+internal fun LoginUiState.clearError(submitting: Boolean = false): LoginUiState =
+    copy(isSubmitting = submitting, error = null, errorField = null)

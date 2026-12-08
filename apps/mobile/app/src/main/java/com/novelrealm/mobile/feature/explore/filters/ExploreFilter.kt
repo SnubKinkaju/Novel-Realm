@@ -2,39 +2,72 @@ package com.novelrealm.mobile.feature.explore.filters
 
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.core.data.catalog.NovelFilter
+import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
+import kotlinx.serialization.Serializable
 
-/** The order of the catalogue; [id] is the `sort` parameter of `GET /api/novels`. */
 enum class ExploreSort(val id: String, val label: String) {
-    RECENT("recent", "Récents"),
-    POPULARITY("popularity", "Les plus suivis"),
-    RATING("rating", "Mieux notés"),
-    TITLE("title", "Titre A-Z");
-
-    companion object {
-        val DEFAULT = RECENT
-    }
+    POPULARITY("popularity", "Popularité"),
+    RECENT("recent", "Date d’ajout"),
+    TITLE("title", "Titre"),
+    RATING("rating", "Note"),
 }
 
-/** [status] is the `status` parameter of `GET /api/novels`, left out to list every novel. */
+/** The order of the « Filtrer » listing: picking the current sort again turns it around, as Mihon's sort filter. */
+@Serializable
+data class ExploreSorting(val sort: ExploreSort = ExploreSort.POPULARITY, val ascending: Boolean = false) {
+    fun pick(choice: ExploreSort): ExploreSorting =
+        if (choice == sort) copy(ascending = !ascending) else copy(sort = choice)
+}
+
 enum class ExploreStatus(val status: NovelStatus?, val label: String) {
-    ALL(null, "Tous"),
+    ANY(null, "Tous"),
     ONGOING(NovelStatus.ONGOING, "En cours"),
-    COMPLETED(NovelStatus.COMPLETED, "Terminés"),
+    COMPLETED(NovelStatus.COMPLETED, "Terminé"),
 }
 
-/** What the reader narrowed the catalogue to: a search, a genre, an order and a status. */
+/** The filters of Mihon's source filter sheet, where a genre is ignored, included or excluded. */
+@Serializable
+data class ExploreFilters(
+    val included: Set<Long> = emptySet(),
+    val excluded: Set<Long> = emptySet(),
+    val status: ExploreStatus = ExploreStatus.ANY,
+    val sorting: ExploreSorting = ExploreSorting(),
+) {
+    val active: Int get() = included.size + excluded.size + if (status == ExploreStatus.ANY) 0 else 1
+
+    fun choice(genre: Long): FilterChoice = when (genre) {
+        in included -> FilterChoice.Include
+        in excluded -> FilterChoice.Exclude
+        else -> FilterChoice.Any
+    }
+
+    fun choose(genre: Long, choice: FilterChoice): ExploreFilters = copy(
+        included = if (choice == FilterChoice.Include) included + genre else included - genre,
+        excluded = if (choice == FilterChoice.Exclude) excluded + genre else excluded - genre,
+    )
+}
+
+/** The chips under the bar, as Mihon's « Populaire », « Récents » and « Filtrer ». */
+enum class ExploreListing(val sorting: ExploreSorting?) {
+    POPULAR(ExploreSorting(ExploreSort.POPULARITY)),
+    LATEST(ExploreSorting(ExploreSort.RECENT)),
+    FILTERED(null),
+}
+
+@Serializable
 data class ExploreFilter(
     val query: String = "",
-    val genreId: Long? = null,
-    val sort: ExploreSort = ExploreSort.DEFAULT,
-    val status: ExploreStatus = ExploreStatus.ALL,
+    val listing: ExploreListing = ExploreListing.POPULAR,
+    val filters: ExploreFilters = ExploreFilters(),
 ) {
+    val activeFilters: Int get() = if (listing == ExploreListing.FILTERED) filters.active else 0
 
-    val isActive: Boolean
-        get() = query.isNotBlank() || genreId != null || status != ExploreStatus.ALL || sort != ExploreSort.DEFAULT
+    fun toRequest(): NovelFilter {
+        val applied = filters.takeIf { listing == ExploreListing.FILTERED } ?: ExploreFilters()
+        val sorting = listing.sorting ?: applied.sorting
 
-    fun withGenreToggled(genreId: Long?): ExploreFilter =
-        copy(genreId = if (this.genreId == genreId) null else genreId)
-
-    fun toRequest(): NovelFilter = NovelFilter(query = query, genreId = genreId, status = status.status, sort = sort.id)
+        return NovelFilter(query = query.trim(), genres = applied.included, excludedGenres = applied.excluded,
+            status = applied.status.status, sort = sorting.sort.id,
+            ascending = sorting.ascending.takeIf { listing == ExploreListing.FILTERED })
+    }
 }

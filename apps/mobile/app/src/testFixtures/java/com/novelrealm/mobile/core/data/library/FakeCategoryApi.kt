@@ -16,7 +16,7 @@ class FakeCategoryApi : CategoryApi {
     var onCreate: suspend (CategoryNameRequest) -> CategoryDetailResponse = { throw UnsupportedOperationException() }
     var onRename: suspend (Long, CategoryNameRequest) -> CategoryDetailResponse =
         { _, _ -> throw UnsupportedOperationException() }
-    var onDelete: suspend (Long) -> Unit = {}
+    var onDelete: suspend (Long, Boolean?) -> Unit = { _, _ -> }
     var onAddNovel: suspend (Long, AddNovelToCategoryRequest) -> CategoryDetailResponse =
         { _, _ -> throw UnsupportedOperationException() }
     var onRemoveNovel: suspend (Long, Long) -> Unit = { _, _ -> }
@@ -31,7 +31,7 @@ class FakeCategoryApi : CategoryApi {
     override suspend fun rename(id: Long, categoryNameRequest: CategoryNameRequest): CategoryDetailResponse =
         onRename(id, categoryNameRequest)
 
-    override suspend fun delete(id: Long) = onDelete(id)
+    override suspend fun delete(id: Long, onlyIfEmpty: Boolean?) = onDelete(id, onlyIfEmpty)
 
     override suspend fun addNovel(
         id: Long,

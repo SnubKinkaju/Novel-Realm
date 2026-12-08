@@ -1,9 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChapterReader } from '@/features/reading/reader/screen/ui/chapter-reader'
+import { readOptions } from '@/lib/api/api.query'
+import { sessionQuery } from '@/modules/session'
+import { account } from '../../../../../../support/account-fixtures'
+import { writesOf } from '../../../../../../support/stub-api'
 
 const CHAPTER = {
   id: 2,
@@ -44,21 +49,44 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   return Promise.resolve(Response.json({ message: 'Chapitre introuvable' }, { status: 404 }))
 }
 
-function renderReader(chapterId: number) {
+const counts = readOptions('/api/notifications/unread-count')
+
+function renderReader(
+  chapterId: number,
+  signedIn = false,
+  readReceipt: (client: QueryClient) => Response = () => Response.json({ marked: 1, unreadCount: 3 }),
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 
-  vi.stubGlobal('fetch', vi.fn<typeof fetch>(answer))
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
+    if (signedIn && urlOf(input).endsWith('/api/users/me')) return Promise.resolve(Response.json(account()))
+
+    if (urlOf(input).endsWith('/api/notifications/chapters/2/read')) {
+      return Promise.resolve(readReceipt(client))
+    }
+
+    return answer(input, init)
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <ChapterReader novelId={7} chapterId={chapterId} />
+        <NuqsTestingAdapter>
+          <ChapterReader novelId={7} chapterId={chapterId} />
+        </NuqsTestingAdapter>
       </MemoryRouter>
     </QueryClientProvider>,
   )
+
+  const notificationWrites = () => writesOf(fetchMock).filter((write) => write.route.includes('/api/notifications/'))
+
+  return { notificationWrites, client }
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   localStorage.clear()
 })
 
@@ -83,9 +111,49 @@ describe('ChapterReader', () => {
   })
 
   it('says when the chapter does not exist', async () => {
-    renderReader(99)
+    const { notificationWrites } = renderReader(99, true)
 
     expect(await screen.findByText("Ce chapitre n'existe pas.")).toBeInTheDocument()
+    expect(notificationWrites()).toEqual([])
+  })
+
+  it('acknowledges only the chapter announcement once the signed-in reader sees the text', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const { notificationWrites, client } = renderReader(2, true)
+
+    await screen.findByText('Le vent se leva.')
+    expect(notificationWrites()).toEqual([])
+    visibility.mockReturnValue('visible')
+    fireEvent(document, new Event('visibilitychange'))
+
+    await waitFor(() => {
+      expect(notificationWrites()).toEqual([{ route: 'POST /api/notifications/chapters/2/read', body: undefined }])
+      expect(client.getQueryData(counts.queryKey)).toEqual({ count: 3 })
+    })
+  })
+
+  it('updates the count even when another device already acknowledged the chapter', async () => {
+    const { client } = renderReader(2, true, () => Response.json({ marked: 0, unreadCount: 2 }))
+
+    await screen.findByText('Le vent se leva.')
+    await waitFor(() => {
+      expect(client.getQueryData(counts.queryKey)).toEqual({ count: 2 })
+    })
+  })
+
+  it('discards the count of an account that signed out during the read', async () => {
+    const signOut = vi.fn((client: QueryClient) => {
+      client.setQueryData(sessionQuery.queryKey, null)
+
+      return Response.json({ marked: 1, unreadCount: 4 })
+    })
+    const { client } = renderReader(2, true, signOut)
+
+    await waitFor(() => {
+      expect(signOut).toHaveBeenCalledOnce()
+      expect(client.isMutating()).toBe(0)
+    })
+    expect(client.getQueryData(counts.queryKey)).toBeUndefined()
   })
 
   it('applies a theme chosen in the settings panel to the page', async () => {

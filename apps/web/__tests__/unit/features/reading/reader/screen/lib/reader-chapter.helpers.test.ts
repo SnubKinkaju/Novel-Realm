@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { adjacentChapterIds, chapterFailure, isEntityId } from '@/features/reading/reader/screen/lib/reader-chapter.helpers'
 import { ApiError } from '@/lib/api/api.error'
 
-const chapter = (id: number) => ({ id, chapterNumber: id, novelId: 7, title: `Chapitre ${String(id)}` })
+const chapter = (id: number) => ({ id, chapterNumber: id, novelId: 7, createdAt: '2026-01-01T00:00:00Z', title: `Chapitre ${String(id)}` })
 
 describe('reader chapter helpers', () => {
   it('accepts only positive whole ids from the address', () => {

@@ -30,7 +30,7 @@ class HistoryServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth");
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth", java.time.Instant.EPOCH);
     private static final NovelResponse NOVEL = new NovelResponse(
             7L, "Title", "Author", "Description", "cover.png", NovelStatus.ONGOING, Instant.EPOCH);
 
@@ -54,7 +54,7 @@ class HistoryServiceTest {
         when(chapterCatalog.chaptersByIds(List.of(CHAPTER.id()))).thenReturn(Map.of(CHAPTER.id(), CHAPTER));
         when(novelCatalog.novelsByIds(List.of(NOVEL.id()))).thenReturn(Map.of(NOVEL.id(), NOVEL));
 
-        Page<HistoryEntryResponse> page = service.getHistory(EMAIL, new HistoryPageRequest(null, "Novel", null, null));
+        Page<HistoryEntryResponse> page = service.getHistory(EMAIL, new HistoryPageRequest(null, "Novel", null, null, null));
 
         assertThat(page.getContent()).singleElement().satisfies(entry -> {
             assertThat(entry.chapterNumber()).isEqualTo(4);
@@ -70,9 +70,18 @@ class HistoryServiceTest {
     void boundsThePageSize() {
         when(progressService.historyByDate(USER_ID, 7L, PageRequest.of(0, 100))).thenReturn(Page.empty());
 
-        Page<HistoryEntryResponse> page = service.getHistory(EMAIL, new HistoryPageRequest(7L, null, -2, 500));
+        Page<HistoryEntryResponse> page = service.getHistory(EMAIL, new HistoryPageRequest(7L, null, -2, 500, null));
 
         assertThat(page.getContent()).isEmpty();
+    }
+
+    @Test
+    void keepsTheLatestReadingOfEachNovelWhenAsked() {
+        when(progressService.latestHistoryByDate(USER_ID, null, PageRequest.of(0, 20))).thenReturn(Page.empty());
+
+        service.getHistory(EMAIL, new HistoryPageRequest(null, null, null, null, true));
+
+        verify(progressService).latestHistoryByDate(USER_ID, null, PageRequest.of(0, 20));
     }
 
     @Test

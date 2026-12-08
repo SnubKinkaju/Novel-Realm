@@ -3,69 +3,114 @@ package com.novelrealm.mobile.core.data.session
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.novelrealm.mobile.core.data.vault.LegacySecureFile
+import com.novelrealm.mobile.core.data.vault.LegacySession
+import com.novelrealm.mobile.core.data.vault.SealedTokenVault
+import com.novelrealm.mobile.core.data.vault.TokenVault
+import com.novelrealm.mobile.core.data.vault.moveTo
 
-private const val FILE_NAME = "novelrealm_secure_prefs"
+private const val IDENTITY_FILE_NAME = "novelrealm_session"
 private const val KEY_TOKEN = "jwt_token"
+private const val KEY_SIGNED_IN = "signed_in"
 private const val KEY_PSEUDO = "user_pseudo"
 private const val KEY_USER_ID = "user_id"
 private const val NO_USER_ID = -1L
 
 /**
- * The session token, the pseudo and the id of the signed-in user, in preferences encrypted by a key of the Android
- * Keystore, so that the token is never readable on the disk.
+ * The session token, in a [TokenVault] sealed by a key of the Android Keystore so that it is never readable on the
+ * disk, and who is signed in, in plain preferences.
+ *
+ * Opening the token waits for the Keystore, which the main thread waited for at every launch: the root of the app only
+ * needs to know whether someone is signed in, so that part never touches the Keystore, and the token opens on the
+ * first network thread that asks for it, or wherever [SessionStore.restore] runs.
  */
-class TokenStore internal constructor(openStorage: () -> SharedPreferences) {
+class TokenStore internal constructor(
+    private val vault: TokenVault,
+    private val legacy: LegacySession? = null,
+    openIdentity: () -> SharedPreferences,
+) {
 
-    constructor(context: Context) : this({ openEncryptedStorage(context) })
+    constructor(context: Context) : this(
+        vault = SealedTokenVault(context),
+        legacy = LegacySecureFile(context),
+        openIdentity = { context.getSharedPreferences(IDENTITY_FILE_NAME, Context.MODE_PRIVATE) },
+    )
 
-    private val storage: SharedPreferences by lazy(openStorage)
+    private val identity: SharedPreferences by lazy { openIdentity().also(::adoptLegacyIdentity) }
+    private val legacySession: Map<String, Any> by lazy { legacy?.moveTo(vault, KEY_TOKEN).orEmpty() }
+    private val tokenLock = Any()
+    private var token: String? = null
+    private var tokenRead = false
 
     fun saveSession(token: String, pseudo: String?) {
-        storage.edit {
-            putString(KEY_TOKEN, token)
+        writeToken(token)
+        identity.edit {
+            putBoolean(KEY_SIGNED_IN, true)
             putString(KEY_PSEUDO, pseudo)
         }
     }
 
-    fun getToken(): String? = storage.getString(KEY_TOKEN, null)
+    fun adoptToken(token: String) = writeToken(token)
 
-    fun getPseudo(): String? = storage.getString(KEY_PSEUDO, null)
+    /** Waits for the Keystore the first time: call it off the main thread. */
+    fun getToken(): String? = synchronized(tokenLock) {
+        if (!tokenRead) {
+            token = vault.read() ?: (legacySession[KEY_TOKEN] as? String)?.takeIf { it.isNotBlank() }
+            tokenRead = true
+        }
+
+        token
+    }
+
+    /** Opens the token the first time, as [getToken] does. */
+    fun hasToken(): Boolean = !getToken().isNullOrBlank()
+
+    fun isSignedIn(): Boolean = identity.getBoolean(KEY_SIGNED_IN, false)
+
+    fun getPseudo(): String? = identity.getString(KEY_PSEUDO, null)
 
     fun saveUserId(userId: Long) {
-        storage.edit { putLong(KEY_USER_ID, userId) }
+        identity.edit { putLong(KEY_USER_ID, userId) }
     }
 
     /** Null for a session opened by a version of the app that did not keep the id yet. */
-    fun getUserId(): Long? = storage.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
-
-    fun hasToken(): Boolean = !getToken().isNullOrBlank()
+    fun getUserId(): Long? = identity.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
 
     fun clear() {
-        storage.edit { clear() }
+        // A legacy session not moved yet would otherwise come back at the next read of the token.
+        legacySession
+
+        synchronized(tokenLock) {
+            vault.clear()
+            token = null
+            tokenRead = true
+        }
+
+        // Kept false rather than removed, which would read the token again at the next launch.
+        identity.edit {
+            clear()
+            putBoolean(KEY_SIGNED_IN, false)
+        }
     }
-}
 
-// The encrypted file becomes unreadable when the Keystore lost its key, after a backup is restored on another device
-// for instance, and the crypto library then throws exceptions of many kinds. Starting from an empty file only costs
-// the user a new sign-in, where letting it through would crash the app at every launch.
-private fun openEncryptedStorage(context: Context): SharedPreferences =
-    runCatching { createEncryptedStorage(context) }.getOrElse {
-        context.deleteSharedPreferences(FILE_NAME)
-        createEncryptedStorage(context)
+    private fun writeToken(value: String) = synchronized(tokenLock) {
+        vault.write(value)
+        token = value
+        tokenRead = true
     }
 
-private fun createEncryptedStorage(context: Context): SharedPreferences {
-    val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
+    // Older versions still kept who is signed in with the token: the first launch after the update reads it there
+    // once, on the main thread, and never again.
+    private fun adoptLegacyIdentity(plain: SharedPreferences) {
+        if (plain.contains(KEY_SIGNED_IN)) return
 
-    return EncryptedSharedPreferences.create(
-        context,
-        FILE_NAME,
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+        val userId = legacySession[KEY_USER_ID] as? Long
+
+        plain.edit {
+            putBoolean(KEY_SIGNED_IN, hasToken())
+            putString(KEY_PSEUDO, legacySession[KEY_PSEUDO] as? String)
+
+            if (userId != null) putLong(KEY_USER_ID, userId)
+        }
+    }
 }

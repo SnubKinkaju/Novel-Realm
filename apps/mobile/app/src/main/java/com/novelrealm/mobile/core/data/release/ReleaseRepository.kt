@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.release
 
+import android.content.Context
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.model.LatestReleaseResponse
 import com.novelrealm.mobile.core.network.ApiResult
@@ -32,6 +33,11 @@ class ReleaseRepository(
     val installedVersion: String,
 ) {
 
+    companion object {
+        /** FileProvider exposes this cache subdirectory to the package installer through update_files.xml. */
+        fun downloadDirectory(context: Context): File = File(context.cacheDir, "updates")
+    }
+
     suspend fun latest(): ApiResult<LatestReleaseResponse> = safeApiCall { releaseApi.latest() }
 
     /**
@@ -60,9 +66,9 @@ class ReleaseRepository(
     /** Writes the body of [url] to [file]; answers the HTTP status of a failed answer, null on success. */
     private suspend fun download(url: String, file: File, onProgress: (Float) -> Unit): Int? {
         downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            val body = response.body
+            if (!response.isSuccessful) return response.code
 
-            if (!response.isSuccessful || body == null) return response.code
+            val body = response.body
 
             body.byteStream().use { input ->
                 file.outputStream().use { output -> copy(input, output, body.contentLength(), onProgress) }

@@ -3,10 +3,17 @@ package com.novelrealm.mobile.feature.reader.passage.social
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.client.model.PassageReactionResponse
 import com.novelrealm.client.model.UserSearchResponse
 import com.novelrealm.mobile.core.data.passage.PassageRepository
-import com.novelrealm.mobile.core.ui.mention.applyMention
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
+import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.ui.discussion.heldArrivals
+import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.mention.insertMentionTrigger
+import com.novelrealm.mobile.core.ui.mention.replaceMention
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 
 private const val MENTION_TRIGGER = "@"
 
@@ -18,8 +25,13 @@ data class PassageSocialUiState(
     val threadBlock: Int? = null,
     val thread: List<PassageCommentResponse> = emptyList(),
     val threadLoading: Boolean = false,
+    val threadLoadFailed: Boolean = false,
     val draft: String = "",
+    val caret: Int = draft.length,
+    val arrivals: Set<Long> = emptySet(),
+    val removals: List<PendingCommit<Long>> = emptyList(),
     val spoiler: Boolean = false,
+    val editing: Boolean = false,
     val isSending: Boolean = false,
     val replyTo: PassageCommentResponse? = null,
     /** The emoji whose rain plays once: the screen resets it, or every recomposition would replay the rain. */
@@ -28,16 +40,25 @@ data class PassageSocialUiState(
     val error: String? = null,
     /** The error of a reaction to a block, made on the page and shown there, the thread sheet being closed. */
     val reactionError: String? = null,
-    val mentionSuggestions: List<UserSearchResponse> = emptyList(),
+    val mentions: MentionSuggestionsUiState = MentionSuggestionsUiState.Closed,
     val gifAvailable: Boolean = false,
     val gifPickerOpen: Boolean = false,
     val attachedGif: GifResponse? = null,
+    /** The reader's favourite GIFs, for the heart on each GIF of the thread. */
+    val gifFavorites: GifFavoriteSet = GifFavoriteSet(),
     /** The signed-in reader shown at the head of the composer; `null` until `getMe()` answers. */
+    val myUserId: Long? = null,
     val myAvatarUrl: String? = null,
     val myPseudo: String? = null,
+    val draftBlock: Int? = null,
+    val highlightedCommentId: Long? = null,
 ) {
     val canSend: Boolean
         get() = !isSending && hasContent && draft.length <= PassageRepository.MAX_BODY_LENGTH
+
+    /** The messages of the open thread, replies included, as the mark of its paragraph counts them. */
+    val threadCommentCount: Long
+        get() = threadBlock?.let { activity[it]?.commentCount } ?: 0L
 
     private val hasContent: Boolean
         get() = draft.isNotBlank() || attachedGif != null
@@ -45,98 +66,93 @@ data class PassageSocialUiState(
 
 /** The state once the composer did [action] to its draft. */
 internal fun PassageSocialUiState.afterDraft(action: PassageSocialAction.Draft): PassageSocialUiState = when (action) {
-    is PassageSocialAction.ChangeDraft -> copy(draft = action.draft)
-    PassageSocialAction.InsertMentionTrigger -> copy(draft = draft.withMentionTrigger())
+    is PassageSocialAction.ChangeDraft -> copy(draft = action.draft, caret = action.caret)
+    PassageSocialAction.InsertMentionTrigger -> insertMentionTrigger(draft, caret).let {
+        copy(draft = it.text, caret = it.caret)
+    }
+    is PassageSocialAction.SetEditing -> copy(editing = action.active)
     PassageSocialAction.ToggleSpoiler -> copy(spoiler = !spoiler)
     is PassageSocialAction.PickMention ->
-        copy(draft = applyMention(draft, action.user.pseudo), mentionSuggestions = emptyList())
-    is PassageSocialAction.StartReply -> copy(
-        replyTo = action.comment,
-        draft = replyMention(action.comment)?.let { "$MENTION_TRIGGER${it.pseudo} " } ?: draft,
-        error = null,
-    )
+        replaceMention(draft, caret, action.user.pseudo).let {
+            copy(draft = it.text, caret = it.caret, mentions = MentionSuggestionsUiState.Closed)
+        }
+    PassageSocialAction.DismissMentions -> copy(mentions = MentionSuggestionsUiState.Closed)
+    is PassageSocialAction.StartReply -> {
+        val text = replyMention(action.comment)?.let { "$MENTION_TRIGGER${it.pseudo} " } ?: draft
+        copy(editing = true, replyTo = action.comment, draft = text, caret = text.length, error = null)
+    }
     PassageSocialAction.CancelReply -> copy(replyTo = null)
-    PassageSocialAction.OpenGifPicker -> copy(gifPickerOpen = true)
-    PassageSocialAction.CloseGifPicker -> copy(gifPickerOpen = false)
-    is PassageSocialAction.AttachGif -> copy(attachedGif = action.gif, gifPickerOpen = false)
-    PassageSocialAction.RemoveGif -> copy(attachedGif = null)
+    is PassageSocialAction.Attachment -> afterAttachment(action)
 }
 
 /** The author a reply to [comment] mentions: only on an empty draft, which the mention then opens. */
 internal fun PassageSocialUiState.replyMention(comment: PassageCommentResponse): UserSearchResponse? =
     comment.asMentionCandidate()?.takeIf { draft.isEmpty() }
 
-private fun String.withMentionTrigger(): String {
-    val needsSpace = isNotEmpty() && !endsWith(" ") && !endsWith("\n")
+internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int): PassageSocialUiState =
+    (if (draftBlock == blockIndex) this else withDraftCleared()).copy(
+        threadBlock = blockIndex,
+        draftBlock = blockIndex,
+        thread = emptyList(),
+        threadLoading = true,
+        threadLoadFailed = false,
+        arrivals = emptySet(),
+        error = null,
+    )
 
-    return this + if (needsSpace) " $MENTION_TRIGGER" else MENTION_TRIGGER
-}
-
-/** The state once the thread is closed: the draft, its reply target, its mentions and its GIF go with it. */
-internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = withDraftCleared().copy(
+internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = copy(
     threadBlock = null,
+    editing = false,
+    threadLoading = false,
+    threadLoadFailed = false,
+    arrivals = emptySet(),
     thread = emptyList(),
+    mentions = MentionSuggestionsUiState.Closed,
+    gifPickerOpen = false,
+    highlightedCommentId = null,
 )
 
-/** The state once a comment is posted on [blockIndex]: the draft is emptied and the block counts one more comment. */
-internal fun PassageSocialUiState.withCommentSent(blockIndex: Int): PassageSocialUiState = withDraftCleared().copy(
-    isSending = false,
-    activity = activity.withCommentCountChange(blockIndex, change = 1),
-)
+internal fun PassageSocialUiState.withCommentSent(blockIndex: Int, createdId: Long): PassageSocialUiState =
+    withDraftCleared().copy(
+        isSending = false,
+        activity = activity.withCommentCountChange(blockIndex, change = 1),
+        highlightedCommentId = createdId,
+    )
 
 private fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
     draft = "",
+    caret = 0,
     spoiler = false,
+    editing = false,
     replyTo = null,
-    mentionSuggestions = emptyList(),
+    mentions = MentionSuggestionsUiState.Closed,
     gifPickerOpen = false,
     attachedGif = null,
 )
 
-/** Whether [reaction], the server's answer to a tap on [emoji] over [blockIndex], adds the emoji to the block. */
-internal fun Map<Int, BlockActivityResponse>.isReactionAdded(
-    blockIndex: Int,
-    emoji: String,
-    reaction: PassageReactionResponse,
-): Boolean {
-    val hadBefore = this[blockIndex]?.myReactions?.contains(emoji) == true
-
-    return !hadBefore && emoji in reaction.myReactions
+private fun PassageSocialUiState.afterAttachment(action: PassageSocialAction.Attachment) = when (action) {
+    PassageSocialAction.OpenGifPicker -> copy(gifPickerOpen = true)
+    PassageSocialAction.CloseGifPicker -> copy(gifPickerOpen = false)
+    is PassageSocialAction.AttachGif -> copy(attachedGif = action.gif, gifPickerOpen = false)
+    PassageSocialAction.RemoveGif -> copy(attachedGif = null)
 }
 
-internal fun Map<Int, BlockActivityResponse>.withReaction(
-    blockIndex: Int,
-    reaction: PassageReactionResponse,
-): Map<Int, BlockActivityResponse> {
-    val block = blockOrEmpty(blockIndex).copy(reactions = reaction.reactions, myReactions = reaction.myReactions)
-
-    return withBlock(block)
+internal fun PassageSocialUiState.afterNotice(action: PassageSocialAction.Notice) = when (action) {
+    PassageSocialAction.ShowArrivals -> copy(arrivals = emptySet(), highlightedCommentId = arrivals.firstOrNull())
+    PassageSocialAction.CelebrationShown -> copy(celebration = null)
+    PassageSocialAction.ReactionErrorShown -> copy(reactionError = null)
+    PassageSocialAction.HighlightShown -> copy(highlightedCommentId = null)
 }
 
-/**
- * The activity once [change] comments were added to or removed from [blockIndex], rather than asking the server for
- * the counts of the whole chapter again for one comment.
- */
-internal fun Map<Int, BlockActivityResponse>.withCommentCountChange(
-    blockIndex: Int,
-    change: Int,
-): Map<Int, BlockActivityResponse> {
-    val previous = blockOrEmpty(blockIndex)
-    val count = (previous.commentCount + change).coerceAtLeast(0)
-
-    return withBlock(previous.copy(commentCount = count))
-}
-
-private fun Map<Int, BlockActivityResponse>.blockOrEmpty(blockIndex: Int): BlockActivityResponse =
-    this[blockIndex]?.copy(blockIndex = blockIndex)
-        ?: BlockActivityResponse(blockIndex, commentCount = 0, myReactions = emptyList(), reactions = emptyList())
-
-/** A block with neither reaction nor comment leaves the map, so that no empty mark is drawn under it. */
-private fun Map<Int, BlockActivityResponse>.withBlock(
-    block: BlockActivityResponse,
-): Map<Int, BlockActivityResponse> =
-    if (block.reactions.isEmpty() && block.commentCount == 0L) {
-        this - block.blockIndex
-    } else {
-        this + (block.blockIndex to block)
+/** The state once the thread of the open block came back, or failed: a first load shows its failure. */
+internal fun PassageSocialUiState.afterLoad(result: ApiResult<List<PassageCommentResponse>>, initial: Boolean) =
+    when (result) {
+        is ApiResult.Success -> {
+            val fresh = result.data
+            val held = if (initial || threadLoading) emptySet() else heldArrivals(
+                thread.map { it.toThreadComment() }, fresh.map { it.toThreadComment() }, arrivals)
+            copy(thread = fresh, threadLoading = false, threadLoadFailed = false, arrivals = held)
+        }
+        is ApiResult.Error -> if (initial) copy(threadLoading = false, threadLoadFailed = true,
+            error = result.discussionMessage()) else this
     }

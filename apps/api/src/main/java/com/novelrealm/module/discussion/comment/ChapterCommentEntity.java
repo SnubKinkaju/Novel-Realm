@@ -1,6 +1,7 @@
 package com.novelrealm.module.discussion.comment;
 
 import java.time.Instant;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,6 +14,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+
+import org.jspecify.annotations.Nullable;
+
+import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 
 /**
  * A message under a chapter. Threads are one level deep: {@code parent} is null for a message that opens a thread, and
@@ -27,7 +32,7 @@ public class ChapterCommentEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @Column(name = "chapter_id", nullable = false)
     private Long chapterId;
@@ -37,16 +42,25 @@ public class ChapterCommentEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
-    private ChapterCommentEntity parent;
+    private @Nullable ChapterCommentEntity parent;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String body;
 
     @Column(name = "gif_url", length = 500)
-    private String gifUrl;
+    private @Nullable String gifUrl;
 
     @Column(name = "gif_preview_url", length = 500)
-    private String gifPreviewUrl;
+    private @Nullable String gifPreviewUrl;
+
+    @Column(name = "gif_id", length = 100)
+    private @Nullable String gifId;
+
+    @Column(name = "gif_width")
+    private @Nullable Integer gifWidth;
+
+    @Column(name = "gif_height")
+    private @Nullable Integer gifHeight;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -55,16 +69,19 @@ public class ChapterCommentEntity {
     private Instant updatedAt;
 
     @Column(name = "deleted_at")
-    private Instant deletedAt;
+    private @Nullable Instant deletedAt;
 
     protected ChapterCommentEntity() {
     }
 
-    public ChapterCommentEntity(Long chapterId, Long userId, ChapterCommentEntity parent, String body) {
+    public ChapterCommentEntity(Long chapterId, Long userId, @Nullable ChapterCommentEntity parent, String body) {
+        Instant now = Instant.now();
         this.chapterId = chapterId;
         this.userId = userId;
         this.parent = parent;
         this.body = body;
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PrePersist
@@ -79,9 +96,12 @@ public class ChapterCommentEntity {
         this.updatedAt = Instant.now();
     }
 
-    public void attachGif(String gifUrl, String gifPreviewUrl) {
-        this.gifUrl = gifUrl;
-        this.gifPreviewUrl = gifPreviewUrl;
+    public void attachGif(GifAttachment gif) {
+        this.gifUrl = gif.url();
+        this.gifPreviewUrl = gif.previewUrl();
+        this.gifId = gif.providerId();
+        this.gifWidth = gif.width();
+        this.gifHeight = gif.height();
     }
 
     public void softDelete() {
@@ -96,8 +116,9 @@ public class ChapterCommentEntity {
         return parent == null;
     }
 
+    /** The id the database assigns on the first save: asking for it before then fails. */
     public Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The comment has no id before it is saved");
     }
 
     public Long getChapterId() {
@@ -108,8 +129,13 @@ public class ChapterCommentEntity {
         return userId;
     }
 
-    public ChapterCommentEntity getParent() {
+    public @Nullable ChapterCommentEntity getParent() {
         return parent;
+    }
+
+    /** The message that opens the thread: this one when it is a root, its parent otherwise. */
+    public ChapterCommentEntity getThreadRoot() {
+        return parent == null ? this : parent;
     }
 
     public String getBody() {
@@ -120,12 +146,25 @@ public class ChapterCommentEntity {
         this.body = body;
     }
 
-    public String getGifUrl() {
+    public @Nullable String getGifUrl() {
         return gifUrl;
     }
 
-    public String getGifPreviewUrl() {
+    public @Nullable String getGifPreviewUrl() {
         return gifPreviewUrl;
+    }
+
+    /** The key under which a reader keeps this GIF among their favourites, null when it cannot be one. */
+    public @Nullable String getGifFavoriteKey() {
+        return GifAttachment.favoriteKey(gifUrl, gifId);
+    }
+
+    public @Nullable Integer getGifWidth() {
+        return gifWidth;
+    }
+
+    public @Nullable Integer getGifHeight() {
+        return gifHeight;
     }
 
     public Instant getCreatedAt() {

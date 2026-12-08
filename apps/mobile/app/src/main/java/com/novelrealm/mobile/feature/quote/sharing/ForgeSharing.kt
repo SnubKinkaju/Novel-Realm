@@ -1,0 +1,111 @@
+package com.novelrealm.mobile.feature.quote.sharing
+
+import android.net.Uri
+import com.novelrealm.mobile.core.data.cardprint.drafting.SceneText
+import com.novelrealm.mobile.core.data.cardprint.export.CardExporter
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.feature.quote.forge.ForgeAction
+import com.novelrealm.mobile.feature.quote.forge.ForgeLaunch
+import com.novelrealm.mobile.feature.quote.forge.ForgeUiState
+import com.novelrealm.mobile.feature.quote.forge.SendTarget
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** Notices whose id starts so make the screen buzz: a success, or a failure. */
+internal const val CONFIRMED = "ok-"
+internal const val REJECTED = "fail-"
+private const val WRITE_FAILED = "Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez."
+
+/** What the sharing needs of the forge: its state, a way to change it, the words of the card, and the snackbar. */
+internal class ForgeHost(
+    val read: () -> ForgeUiState,
+    val update: ((ForgeUiState) -> ForgeUiState) -> Unit,
+    val post: (NrNotice, (() -> Unit)?) -> Unit,
+    val text: () -> SceneText,
+)
+
+/**
+ * What the share row asks of the screen: saving to the gallery, which may ask a permission, opening a post, and
+ * writing one with the card, absent when the forge was opened from the composer.
+ */
+internal data class ShareHooks(val onSave: () -> Unit, val onOpenPost: (Long) -> Unit, val onPublish: (() -> Unit)?)
+
+/**
+ * The destinations of the share lane that leave the app or the forge's hands. Each runs once at a time; « Publier »
+ * goes to the composer instead, with the card attached.
+ */
+internal class ForgeSharing(
+    private val scope: CoroutineScope,
+    private val exporter: CardExporter,
+    private val host: ForgeHost,
+) {
+    private var notices = 0
+
+    fun onAction(action: ForgeAction) {
+        when (action) {
+            is ForgeAction.Send -> send(action.target)
+            is ForgeAction.Document -> document(action.uri)
+            else -> Unit
+        }
+    }
+
+    private fun send(target: SendTarget) {
+        val state = host.read()
+        val card = state.card ?: return
+
+        if (state.sending != null || !state.canShare) return
+
+        if (target != SendTarget.PUBLISH) run(target) { export(target, card, state.page) }
+    }
+
+    /** Writes the card into the file the reader chose, on Android 8 and 9 without the storage permission. */
+    private fun document(uri: Uri?) {
+        val card = host.read().card ?: return
+
+        if (uri == null) return
+
+        run(SendTarget.GALLERY) {
+            exporter.gallery(card, host.text(), uri)
+            notify(CONFIRMED, "Image enregistrée")
+        }
+    }
+
+    private suspend fun export(target: SendTarget, card: QuoteCard, page: Int) {
+        val text = host.text()
+
+        when (target) {
+            SendTarget.STORY -> exporter.story(card, text).let { intent ->
+                host.update { it.copy(launch = ForgeLaunch(intent)) }
+            }
+            SendTarget.GALLERY -> exporter.gallery(card, text, null).also {
+                notify(CONFIRMED, "Image enregistrée dans la galerie")
+            }
+            SendTarget.COPY -> exporter.copy(card, text, page).also { notify(CONFIRMED, "Image copiée") }
+            SendTarget.MORE, SendTarget.PUBLISH -> exporter.more(card, text).let { intent ->
+                host.update { it.copy(launch = ForgeLaunch(intent)) }
+            }
+        }
+    }
+
+    private fun run(target: SendTarget, block: suspend () -> Unit) {
+        host.update { it.copy(sending = target) }
+        scope.launch {
+            try {
+                block()
+            } catch (_: IOException) {
+                notify(REJECTED, WRITE_FAILED)
+            } catch (_: SecurityException) {
+                notify(REJECTED, WRITE_FAILED)
+            } finally {
+                host.update { it.copy(sending = null) }
+            }
+        }
+    }
+
+    private fun notify(kind: String, message: String, action: String? = null, undo: (() -> Unit)? = null) {
+        notices++
+        host.post(NrNotice("${kind}share-$notices", message, action), undo)
+    }
+}

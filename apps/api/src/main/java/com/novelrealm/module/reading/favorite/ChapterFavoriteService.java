@@ -2,6 +2,8 @@ package com.novelrealm.module.reading.favorite;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,23 +29,33 @@ public class ChapterFavoriteService {
         this.chapterCatalog = chapterCatalog;
     }
 
+    /**
+     * Idempotent: a chapter bookmarked already answers its bookmark. The reader is locked before the read, so that two
+     * adds at once, or an add and a bulk bookmark, run one after the other instead of racing to the insert.
+     */
     @Transactional
-    ChapterFavoriteResponse add(String email, Long chapterId) {
+    FavoriteAddition add(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
+        ChapterResponse chapter = chapterCatalog.requireChapter(chapterId);
+        userDirectory.lockWriter(userId);
 
-        if (favoriteRepository.existsByUserIdAndChapterId(userId, chapterId)) {
-            throw new ChapterAlreadyFavoritedException(chapterId);
+        Optional<ChapterFavoriteEntity> existing = favoriteRepository.findByUserIdAndChapterId(userId, chapterId);
+
+        if (existing.isPresent()) {
+            return new FavoriteAddition(ChapterFavoriteResponse.from(existing.get(), chapter), false);
         }
 
-        ChapterResponse chapter = chapterCatalog.requireChapter(chapterId);
         ChapterFavoriteEntity favorite = favoriteRepository.save(new ChapterFavoriteEntity(userId, chapterId));
 
-        return ChapterFavoriteResponse.from(favorite, chapter);
+        return new FavoriteAddition(ChapterFavoriteResponse.from(favorite, chapter), true);
     }
 
+    /** Locked as {@link #add} is, so that the loser of two removes at once finds no bookmark instead of a stale one. */
     @Transactional
     void remove(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
+        userDirectory.lockWriter(userId);
+
         ChapterFavoriteEntity favorite = favoriteRepository.findByUserIdAndChapterId(userId, chapterId)
                 .orElseThrow(() -> new ChapterFavoriteNotFoundException(chapterId));
         favoriteRepository.delete(favorite);
@@ -70,11 +82,16 @@ public class ChapterFavoriteService {
         return favoriteRepository.countByUserId(userId);
     }
 
+    /** The bookmark of a chapter, and whether it was {@code created} now or there already. */
+    record FavoriteAddition(ChapterFavoriteResponse favorite, boolean created) {
+    }
+
     private List<ChapterFavoriteResponse> toResponses(List<ChapterFavoriteEntity> favorites) {
         Map<Long, ChapterResponse> chapters = chapterCatalog.chaptersByIds(
                 favorites.stream().map(ChapterFavoriteEntity::getChapterId).toList());
         return favorites.stream()
-                .map(favorite -> ChapterFavoriteResponse.from(favorite, chapters.get(favorite.getChapterId())))
+                .map(favorite -> ChapterFavoriteResponse.from(favorite,
+                        Objects.requireNonNull(chapters.get(favorite.getChapterId()))))
                 .toList();
     }
 }

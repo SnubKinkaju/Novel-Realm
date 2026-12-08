@@ -4,32 +4,41 @@ import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.CreateChapterCommentRequest
-import com.novelrealm.client.model.UserSearchResponse
-import com.novelrealm.mobile.core.data.account.FakeUserApi
-import com.novelrealm.mobile.core.data.account.mentionCandidate
+import com.novelrealm.mobile.core.data.account.FakeMentionApis
+import com.novelrealm.mobile.core.data.account.MentionQuery
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentApi
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentFeedbackApi
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val CHAPTER_ID = 7L
 private const val CREATED_ID = 100L
-private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifiez votre connexion."
 
 private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
 private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, pseudo = "Moi", mine = true)
@@ -71,12 +80,33 @@ class ChapterCommentsViewModelSendingTest {
         }
     }
 
-    private val searches = mutableListOf<String>()
-    private val userApi = FakeUserApi().apply {
-        onSearch = { query ->
-            searches += query
-            listOf(mentionCandidate(id = 30, pseudo = "Carole"))
-        }
+    private val mentionApis = FakeMentionApis().apply { onSuggest = { listOf(mentionSuggestion(30, "Carole")) } }
+
+    @Test
+    fun aSlowFailedReplyKeepsItsTargetDraftGifAndCaretForRetry() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        commentApi.onCreate = { finish.await(); throw IOException() }
+
+        val model = viewModel()
+        model.onAction(ReplyToCarole)
+        model.onAction(ChapterCommentsAction.ChangeDraft("Merci @Carole", 6))
+
+        val attachment = gif(id = "wave", url = "https://example.test/wave.gif")
+        model.onAction(ChapterCommentsAction.AttachGif(attachment))
+        model.onAction(ChapterCommentsAction.Send)
+        assertEquals(true, model.uiState.value.isSending)
+        model.onAction(ChapterCommentsAction.Send)
+        finish.complete(Unit)
+        runCurrent()
+
+        val state = model.uiState.value
+        assertFalse(state.isSending)
+        assertTrue(state.composerOpen)
+        assertEquals(ReplyToCarole.rootId, (state.target as ComposerTarget.Reply).rootId)
+        assertEquals("Merci @Carole", state.draft)
+        assertEquals(6, state.caret)
+        assertEquals(attachment, state.attachedGif)
+        assertEquals(OFFLINE_MESSAGE, state.sendError)
     }
 
     @Test
@@ -168,15 +198,50 @@ class ChapterCommentsViewModelSendingTest {
         viewModel.onAction(ChapterCommentsAction.Send)
         advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS * 2)
 
-        assertEquals(emptyList<String>(), searches)
-        assertEquals(emptyList<UserSearchResponse>(), viewModel.uiState.value.mentionSuggestions)
+        assertEquals(emptyList<MentionQuery>(), mentionApis.queries)
+        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.mentions)
     }
 
-    private fun viewModel() = ChapterCommentsViewModel(
-        chapterId = CHAPTER_ID,
-        commentRepository = CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
-        userRepository = userRepository(userApi = userApi),
-        gifRepository = GifRepository(FakeGifApi()),
-        chapterLiveRepository = chapterLiveRepository(),
-    )
+    @Test
+    fun aPublishedMessageIsHighlightedUntilTheThreadHasShownIt() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo"))
+
+        viewModel.onAction(ChapterCommentsAction.Send)
+        assertEquals(CREATED_ID, viewModel.uiState.value.highlightedCommentId)
+
+        viewModel.onAction(ChapterCommentsAction.HighlightShown)
+        assertEquals(null, viewModel.uiState.value.highlightedCommentId)
+    }
+
+    @Test
+    fun aReplyClosedBeforeSendingKeepsItsMentionWhenResumed() = runTest {
+        pages = listOf(listOf(AnsweredRoot))
+
+        val viewModel = viewModel()
+        viewModel.onAction(ReplyToCarole)
+        viewModel.onAction(ChapterCommentsAction.ChangeDraft("@Carole merci"))
+        viewModel.onAction(ChapterCommentsAction.CloseComposer)
+
+        viewModel.onAction(ReplyToCarole)
+        assertEquals("@Carole merci", viewModel.uiState.value.draft)
+        viewModel.onAction(ChapterCommentsAction.Send)
+
+        assertEquals(listOf(30L), createRequests.single().mentionedUserIds)
+    }
+
+    private fun viewModel(): ChapterCommentsViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(mentionApis = mentionApis),
+            GifRepository(FakeGifApi()),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
+
+        return ChapterCommentsViewModel(CHAPTER_ID, CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
+            updates, composer)
+    }
 }

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,7 +39,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 class PassageCommentServiceTest {
 
     private static final String EMAIL = "reader@example.com";
-    private static final UserCardProjection AUTHOR = new UserCardProjection(3L, "reader", null);
+    private static final UserCardProjection AUTHOR = new UserCardProjection(3L, "reader", "https://avatars/reader.png");
     private static final long THREAD_AUTHOR_ID = 8L;
     private static final long MENTIONED_ID = 9L;
     private static final long CHAPTER_ID = 4L;
@@ -154,12 +155,12 @@ class PassageCommentServiceTest {
         verify(annotationRepository, never()).delete(any());
     }
 
-    private static CreatePassageCommentRequest request(String body, Long parentId) {
+    private static CreatePassageCommentRequest request(String body, @Nullable Long parentId) {
         return new CreatePassageCommentRequest(
-                1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null);
+                1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null, null, null, null);
     }
 
-    private static PassageAnnotationEntity comment(long userId, PassageAnnotationEntity parent, String body) {
+    private static PassageAnnotationEntity comment(long userId, @Nullable PassageAnnotationEntity parent, String body) {
         return PassageAnnotationEntity.comment(userId, ROOT_ANCHOR, parent, body);
     }
 

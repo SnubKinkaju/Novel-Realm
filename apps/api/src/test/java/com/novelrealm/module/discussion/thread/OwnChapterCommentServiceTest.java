@@ -12,11 +12,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
@@ -51,6 +53,7 @@ class OwnChapterCommentServiceTest {
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR_ID);
+        when(userDirectory.hiddenFrom(AUTHOR_ID)).thenReturn(HiddenMembersProjection.none());
     }
 
     @Test
@@ -58,7 +61,8 @@ class OwnChapterCommentServiceTest {
         ChapterCommentEntity root = comment(10L, AUTHOR_ID, null);
         ChapterCommentEntity reply = comment(11L, 8L, root);
         when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
-        when(commentRepository.findRepliesOf(List.of(10L))).thenReturn(List.of(reply));
+        when(commentRepository.findVisibleRepliesOf(List.of(10L), HiddenMembersProjection.none().asParameter()))
+                .thenReturn(List.of(reply));
 
         ChapterCommentResponse response = service.update(EMAIL, 10L, "  New text  ");
 
@@ -102,11 +106,11 @@ class OwnChapterCommentServiceTest {
         verify(reactions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(votes).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(commentRepository).delete(root);
-        verify(commentRepository, never()).findRepliesOf(any());
+        verify(commentRepository, never()).findVisibleRepliesOf(any(), any());
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
     }
 
-    private static ChapterCommentEntity comment(long id, long userId, ChapterCommentEntity parent) {
+    private static ChapterCommentEntity comment(long id, long userId, @Nullable ChapterCommentEntity parent) {
         ChapterCommentEntity comment = new ChapterCommentEntity(CHAPTER_ID, userId, parent, "Text");
         ReflectionTestUtils.setField(comment, "id", id);
         ReflectionTestUtils.setField(comment, "createdAt", Instant.EPOCH);

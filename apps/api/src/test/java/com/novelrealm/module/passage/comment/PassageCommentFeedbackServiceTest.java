@@ -26,6 +26,8 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
@@ -48,10 +50,11 @@ class PassageCommentFeedbackServiceTest {
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
+    private final CommentReactorService reactors = mock(CommentReactorService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentFeedbackService service = new PassageCommentFeedbackService(
-            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, reactions, votes, events);
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, reactions, reactors, votes, events);
 
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
@@ -63,6 +66,18 @@ class PassageCommentFeedbackServiceTest {
         when(reactions.toggle(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, "🔥")).thenReturn(toggled);
 
         assertThat(service.react(EMAIL, COMMENT_ID, "🔥")).isSameAs(toggled);
+    }
+
+    @Test
+    void listsWhoReactedToAPassageComment() {
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash"), null, "Text");
+        when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
+                .thenReturn(Optional.of(comment));
+        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+        List<ReactorResponse> listed = List.of(new ReactorResponse("🔥", AUTHOR_ID, "Bob", null, false));
+        when(reactors.reactors(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID)).thenReturn(listed);
+
+        assertThat(service.reactors(EMAIL, COMMENT_ID)).isSameAs(listed);
     }
 
     @Test

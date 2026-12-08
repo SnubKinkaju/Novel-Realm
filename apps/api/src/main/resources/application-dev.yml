@@ -1,4 +1,26 @@
+# Every SQL statement in the log, formatted, for the development stack only: in production it cost 5 % of the CPU and
+# about 1 KB of log per request in the load test of 2026-12-06.
+spring:
+  jpa:
+    properties:
+      hibernate:
+        "[format_sql]": true
+
+logging:
+  level:
+    "[org.hibernate.SQL]": debug
+
 # The development stack (docker-compose.dev.yml) serves the OpenAPI description at /v3/api-docs.
 springdoc:
   api-docs:
     enabled: true
+
+# The web e2e specs (mise web:e2e) register and sign in a fresh account each, all from one address: the limits per
+# address of app.auth.throttle (application.yml) are raised here; those per email and per account stay as they are.
+app:
+  auth:
+    throttle:
+      login-attempts-per-address:
+        attempts: 1000
+      registrations-per-address:
+        attempts: 1000

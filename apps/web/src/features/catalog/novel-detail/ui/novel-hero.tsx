@@ -4,6 +4,7 @@ import { Icon } from '@/components/icon/ui/icon'
 import { NovelCover } from '@/components/novel-cover/ui/novel-cover'
 import type { NovelDetail } from '@/lib/novels/novel.types'
 import { paths } from '@/lib/routing/paths.constants'
+import { ShelvingMenu } from '@/modules/shelving'
 import { GenreLinks, NovelHeroMeta } from './novel-hero-meta'
 import { NovelHeroProgress } from './novel-hero-progress'
 import { NovelSynopsis } from './novel-synopsis'
@@ -15,6 +16,7 @@ interface NovelHeroProps {
   readCount: number
   /** Where the resume link leads, or null for a novel without chapters. */
   resumeTo: string | null
+  finishedTo: string | null
   resumeLabel: string
 }
 
@@ -71,7 +73,7 @@ function CoverStage({ title, cover }: Readonly<{ title: string; cover: string | 
  * The head of a novel's page, full width: the cover over its own reflection, and beside it the novel's identity, the way
  * back into the reading with its progress, and the synopsis.
  */
-export function NovelHero({ novel, chapterCount, readCount, resumeTo, resumeLabel }: Readonly<NovelHeroProps>) {
+export function NovelHero({ novel, chapterCount, readCount, resumeTo, resumeLabel, finishedTo }: Readonly<NovelHeroProps>) {
   return (
     <header className='relative isolate overflow-hidden'>
       <AmbientBackdrop cover={novel.coverImageUrl} />
@@ -102,8 +104,15 @@ export function NovelHero({ novel, chapterCount, readCount, resumeTo, resumeLabe
 
             <GenreLinks genres={novel.genres} />
 
+            <ShelvingMenu novelId={novel.id} labelled />
             {resumeTo !== null && (
               <NovelHeroProgress resumeTo={resumeTo} resumeLabel={resumeLabel} readCount={readCount} total={chapterCount ?? 0} />
+            )}
+
+            {finishedTo !== null && (
+              <Link className='mt-3 inline-block text-sm text-primary hover:underline' to={finishedTo}>
+                Dernier chapitre terminé
+              </Link>
             )}
 
             <NovelSynopsis text={novel.description} />

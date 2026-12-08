@@ -4,6 +4,8 @@ import com.novelrealm.client.api.GifApi
 import com.novelrealm.client.model.GifPageResponse
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The GIF search, through the server's proxy of the provider: the app never talks to the provider and holds no key.
@@ -11,6 +13,7 @@ import com.novelrealm.mobile.core.network.safeApiCall
  */
 class GifRepository(private val gifApi: GifApi) {
 
+    private val availability = Mutex()
     private var cachedAvailability: Boolean? = null
 
     /**
@@ -18,10 +21,10 @@ class GifRepository(private val gifApi: GifApi) {
      * changing meanwhile. A failed call answers false without being kept: the button hides rather than leading to an
      * error, and the next composer asks again.
      */
-    suspend fun isAvailable(): Boolean {
-        cachedAvailability?.let { return it }
+    suspend fun isAvailable(): Boolean = availability.withLock {
+        cachedAvailability?.let { return@withLock it }
 
-        return when (val result = safeApiCall { gifApi.availability() }) {
+        when (val result = safeApiCall { gifApi.availability() }) {
             is ApiResult.Success -> result.data.available.also { cachedAvailability = it }
             is ApiResult.Error -> false
         }

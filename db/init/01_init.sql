@@ -27,8 +27,13 @@ CREATE TABLE IF NOT EXISTS users (
     banner_url  VARCHAR(500),                          -- bannière de profil (optionnelle)
     preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
     created_at  TIMESTAMP NOT NULL,
-    updated_at  TIMESTAMP NOT NULL
+    updated_at  TIMESTAMP NOT NULL,
+    -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)
+    sessions_valid_from TIMESTAMPTZ NOT NULL DEFAULT 'epoch'
 );
+
+-- One account per address whatever its case (#115): the API looks every address up with lower(email).
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
 
 -- ──────────────────────────── Catalogue ─────────────────────────────
 CREATE TABLE IF NOT EXISTS novels (
@@ -43,7 +48,7 @@ CREATE TABLE IF NOT EXISTS novels (
     is_featured     BOOLEAN NOT NULL DEFAULT FALSE,    -- "à la une" sur l'Accueil
     is_nsfw         BOOLEAN NOT NULL DEFAULT FALSE,    -- contenu adulte (filtrage de découverte)
     -- Identité SOURCE + signaux de fraîcheur (ingestion V2 chikari, cf.
-    -- db/migrations/2026-08-25_chikari_ingestion.sql et docs/INGESTION_V2.md).
+    -- db/migrations/2026-08-25_chikari_ingestion.sql et docs/features/ingestion.md).
     source                 VARCHAR(32),                -- ex. "chikari" ; NULL = roman hérité
     source_id              BIGINT,                     -- id stable chez la source
     source_slug            VARCHAR(255),               -- slug chez la source
@@ -108,18 +113,48 @@ CREATE INDEX IF NOT EXISTS idx_library_entry_novel
     ON library_entry (novel_id);
 
 -- Étagères créées par l'utilisateur pour ranger sa bibliothèque.
+CREATE SEQUENCE IF NOT EXISTS category_position_seq;
 CREATE TABLE IF NOT EXISTS categories (
     id       BIGSERIAL PRIMARY KEY,
     user_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name     VARCHAR(100) NOT NULL,
-    UNIQUE (user_id, name)                             -- pas deux étagères de même nom
+    position BIGINT NOT NULL DEFAULT nextval('category_position_seq'),
+    UNIQUE (user_id, name),
+    CONSTRAINT categories_user_id_id_uq UNIQUE (user_id, id),
+    CONSTRAINT categories_position_nonnegative CHECK (position >= 0),
+    CONSTRAINT categories_user_position_uq UNIQUE (user_id, position) DEFERRABLE INITIALLY IMMEDIATE
 );
+ALTER SEQUENCE category_position_seq OWNED BY categories.position;
 
--- Jointure M:N  categories ⇄ novels.
 CREATE TABLE IF NOT EXISTS category_novel (
-    category_id  BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-    novel_id     BIGINT NOT NULL REFERENCES novels(id)     ON DELETE CASCADE,
-    PRIMARY KEY (category_id, novel_id)
+    category_id BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    novel_id    BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    user_id     BIGINT NOT NULL,
+    PRIMARY KEY (category_id, novel_id),
+    CONSTRAINT category_novel_owner_fk FOREIGN KEY (user_id, category_id)
+        REFERENCES categories (user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_category_novel_entry ON category_novel (user_id, novel_id);
+
+CREATE FUNCTION fill_shelf_member_owner() RETURNS trigger
+        LANGUAGE plpgsql AS $owner$
+        BEGIN
+            SELECT c.user_id INTO NEW.user_id FROM categories c WHERE c.id = NEW.category_id;
+            RETURN NEW;
+        END
+        $owner$;
+CREATE TRIGGER category_novel_fill_owner BEFORE INSERT ON category_novel
+    FOR EACH ROW WHEN (NEW.user_id IS NULL) EXECUTE FUNCTION fill_shelf_member_owner();
+
+-- No override means UNCATEGORIZED, also after the configured shelf is deleted.
+CREATE TABLE IF NOT EXISTS library_shelf_preference (
+    user_id bigint PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    mode varchar(8) NOT NULL,
+    category_id bigint,
+    CONSTRAINT library_shelf_preference_mode_ck CHECK (
+        (mode = 'ASK' AND category_id IS NULL) OR (mode = 'CATEGORY' AND category_id IS NOT NULL)),
+    CONSTRAINT library_shelf_preference_owner_fk FOREIGN KEY (user_id, category_id)
+        REFERENCES categories (user_id, id) ON DELETE CASCADE
 );
 
 -- ───────────────────────── Progression de lecture ───────────────────
@@ -130,7 +165,27 @@ CREATE TABLE IF NOT EXISTS chapter_progress (
     is_read          BOOLEAN NOT NULL DEFAULT FALSE,
     scroll_position  INT NOT NULL DEFAULT 0,            -- reprise dans le chapitre
     read_at          TIMESTAMP NOT NULL,                -- historique / reprendre / tri
+    last_opened_at    timestamptz,
+    last_finished_at  timestamptz,
     PRIMARY KEY (user_id, chapter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chapter_progress_opened
+    ON chapter_progress (user_id, last_opened_at DESC, chapter_id DESC)
+    WHERE last_opened_at IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS chapter_list_view (
+    user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    novel_id bigint REFERENCES novels(id) ON DELETE CASCADE,
+    read_filter varchar(16) CHECK (read_filter IN ('ALL', 'UNREAD', 'IN_PROGRESS', 'READ')),
+    bookmarked_only boolean,
+    sort_by varchar(12) CHECK (sort_by IN ('NUMBER', 'TITLE', 'ADDED_AT')),
+    sort_direction varchar(4) CHECK (sort_direction IN ('ASC', 'DESC')),
+    display_mode varchar(20) CHECK (display_mode IN ('TITLE_AND_NUMBER', 'NUMBER_ONLY')),
+    CONSTRAINT chapter_list_view_scope_uq UNIQUE NULLS NOT DISTINCT (user_id, novel_id),
+    CONSTRAINT chapter_list_view_nonempty_ck CHECK (
+        num_nonnulls(read_filter, bookmarked_only, sort_by, sort_direction, display_mode) > 0
+    )
 );
 
 -- ───────────────────────── Favoris de chapitre ──────────────────────
@@ -185,6 +240,9 @@ CREATE TABLE IF NOT EXISTS chapter_comment (
     -- gif_url est posée, body PEUT être vide (règle tenue par le service).
     gif_url         VARCHAR(500),
     gif_preview_url VARCHAR(500),
+    gif_id          VARCHAR(100),                     -- the provider's id, NULL before 2026-12-16
+    gif_width       INT CHECK (gif_width >= 0),
+    gif_height      INT CHECK (gif_height >= 0),
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     deleted_at  TIMESTAMP                                   -- NULL = message vivant
@@ -235,12 +293,27 @@ CREATE TABLE IF NOT EXISTS passage_annotation (
     -- qu'en fin de chapitre.
     gif_url         VARCHAR(500),
     gif_preview_url VARCHAR(500),
+    gif_id          VARCHAR(100),                     -- the provider's id, NULL before 2026-12-16
+    gif_width       INT CHECK (gif_width >= 0),
+    gif_height      INT CHECK (gif_height >= 0),
     -- Réponse à un autre commentaire de passage (#41, §4). Un seul niveau :
     -- au-delà, l'indentation devient illisible sur un téléphone. Supprimer
     -- un message emporte ses réponses — un fil de trois messages accroché à
     -- une ligne n'a pas de conversation à préserver.
     parent_id     BIGINT REFERENCES passage_annotation(id) ON DELETE CASCADE,
-    created_at    TIMESTAMP NOT NULL
+    created_at    TIMESTAMP NOT NULL,
+    -- Une citation peut couvrir plusieurs paragraphes : elle va de
+    -- (block_index, start_offset) à (end_block_index, end_offset), et
+    -- quote_range_hash est l'empreinte du texte cité, qui retrouve l'ancre
+    -- après une ré-ingestion. Les deux restent NULL pour une citation d'un
+    -- seul paragraphe et pour tout ce qui n'est pas une citation.
+    end_block_index  INT,
+    quote_range_hash VARCHAR(32),
+    CONSTRAINT passage_annotation_quote_range_check CHECK (
+        (end_block_index IS NULL AND quote_range_hash IS NULL)
+        OR (kind = 'QUOTE' AND end_block_index IS NOT NULL AND end_block_index > block_index
+            AND quote_range_hash IS NOT NULL)
+    )
 );
 
 -- Page « Mes citations » : les miennes, les plus récentes d'abord.
@@ -257,13 +330,19 @@ CREATE INDEX IF NOT EXISTS idx_passage_annotation_chapter_block
 CREATE INDEX IF NOT EXISTS idx_passage_annotation_chapter_kind_block
     ON passage_annotation (chapter_id, kind, block_index);
 
--- Les réactions de bloc sont MULTI-EMOJI (comme sur Discord) : un lecteur peut
--- cumuler 👍 et 🔥 sur le même paragraphe, une ligne REACTION par emoji. Il n'y
--- a donc PAS d'index d'unicité « une réaction par passage » — il a existé puis
--- a été retiré (db/migrations/2026-08-22_block_reactions_multi.sql). Poser deux
--- fois le même emoji est empêché côté service (le geste est un bascule), pas par
--- une contrainte. L'agrégat s'appuie sur idx_passage_annotation_chapter_kind_block
--- ci-dessus.
+-- Block reactions are multi-emoji, as on Discord: a reader may put 👍 and 🔥 on
+-- the same paragraph, one REACTION row per emoji, so there is no "one reaction
+-- per passage" index any more (db/migrations/2026-08-22_block_reactions_multi.sql).
+-- The same emoji twice on one anchor is refused here, as the last guard behind
+-- the service, which locks the reader and toggles: two taps at once would
+-- otherwise both insert (db/migrations/2026-12-08_15_block_reaction_once.sql). The
+-- block index is part of the key, so two paragraphs with the same text each hold
+-- their own reaction. The emoji is compared without its presentation selectors:
+-- ❤ and ❤️ are one reaction. The tallies use idx_passage_annotation_chapter_kind_block.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_passage_annotation_reaction_once
+    ON passage_annotation (chapter_id, user_id, block_index, text_hash,
+                           (regexp_replace(emoji, U&'[\FE0E\FE0F]', '', 'g')))
+    WHERE kind = 'REACTION';
 
 -- Fil d'un passage, du plus ancien au plus récent : une discussion se lit
 -- dans l'ordre où elle s'est tenue. Interrogé par EMPREINTE — cherché à
@@ -282,6 +361,15 @@ CREATE INDEX IF NOT EXISTS idx_passage_annotation_thread
 -- désormais les deux chemins pour que ça ne repasse plus inaperçu.
 CREATE INDEX IF NOT EXISTS idx_passage_annotation_parent
     ON passage_annotation (parent_id);
+
+-- The design of a quote card, so that every member prints the card its author made: the JSON La Forge saves, and the
+-- photo a card drawn on a photo shows. Deleting the quote deletes its card.
+CREATE TABLE IF NOT EXISTS quote_card (
+    quote_id   bigint PRIMARY KEY REFERENCES passage_annotation (id) ON DELETE CASCADE,
+    design     text NOT NULL CHECK (length(design) <= 8192),
+    photo_url  varchar(512),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 -- ──────────────── Mentions @pseudo (issue #45, §2) ──────────────────
 -- Résolues à la PUBLICATION : le texte garde « @pseudo » tel que tapé,
@@ -305,9 +393,10 @@ CREATE TABLE IF NOT EXISTS comment_mention (
     CONSTRAINT comment_mention_once_uq UNIQUE (source_kind, source_id, mentioned_user_id)
 );
 
--- Les mentions d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_mention_source
-    ON comment_mention (source_kind, source_id);
+-- Les mentions d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert la cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_mention_user
+    ON comment_mention (mentioned_user_id);
 
 -- ──────────────── Réactions emoji sur les commentaires ───────────────
 -- Le pendant, sur les COMMENTAIRES, des réactions déjà présentes sur les
@@ -332,9 +421,11 @@ CREATE TABLE IF NOT EXISTS comment_reaction (
         UNIQUE (source_kind, source_id, user_id, emoji)
 );
 
--- Les réactions d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_reaction_source
-    ON comment_reaction (source_kind, source_id);
+-- Les réactions d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert les réactions fréquentes d'un lecteur et la
+-- cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_reaction_user
+    ON comment_reaction (user_id, created_at DESC);
 
 -- Votes (pouce vert / pouce rouge) sur les commentaires.
 -- Polymorphe comme comment_reaction : source_kind + source_id désignent la
@@ -355,9 +446,32 @@ CREATE TABLE IF NOT EXISTS comment_vote (
         UNIQUE (source_kind, source_id, user_id)
 );
 
--- Les votes d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_vote_source
-    ON comment_vote (source_kind, source_id);
+-- Les votes d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert la cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_vote_user
+    ON comment_vote (user_id);
+
+-- ──────────────────────────── GIF favoris ───────────────────────────
+-- The favourite GIFs of a member, kept by the server so that they follow
+-- the member to a new phone. The whole GIF is kept, not its id alone: the
+-- search may never return a favourite again. Provider URLs only, and at
+-- most 200 per member, both held by the service.
+-- Detail: db/migrations/2026-12-08_10_gif_favorites.sql
+CREATE TABLE IF NOT EXISTS gif_favorite (
+    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    gif_id       VARCHAR(100) NOT NULL,                 -- the provider's id of the GIF
+    url          VARCHAR(500) NOT NULL,                 -- the animated GIF
+    preview_url  VARCHAR(500) NOT NULL,                 -- its still image
+    width        INT NOT NULL CHECK (width >= 0),
+    height       INT NOT NULL CHECK (height >= 0),
+    title        VARCHAR(200),
+    added_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (user_id, gif_id)
+);
+
+-- The picker lists a member's favourites, the most recent first.
+CREATE INDEX IF NOT EXISTS idx_gif_favorite_user_added
+    ON gif_favorite (user_id, added_at DESC);
 
 -- ──────────────── Notifications (issue #45, §3) ──────────────────────
 -- La cloche : réponses à mes commentaires, mentions. Le CHECK réserve
@@ -426,3 +540,328 @@ CREATE TABLE IF NOT EXISTS push_device (
 
 CREATE INDEX IF NOT EXISTS idx_push_device_user
     ON push_device (user_id);
+
+-- Social preferences are opt-in. An absent row means a public identity and a private library.
+CREATE TABLE IF NOT EXISTS social_preference (
+    user_id bigint PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    private_profile boolean NOT NULL DEFAULT false,
+    share_library boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS social_shared_shelf (
+    user_id bigint NOT NULL,
+    shelf_id bigint NOT NULL,
+    PRIMARY KEY (user_id, shelf_id),
+    FOREIGN KEY (user_id, shelf_id) REFERENCES categories (user_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS social_showcase (
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    position smallint NOT NULL CHECK (position BETWEEN 1 AND 3),
+    novel_id bigint NOT NULL REFERENCES novels ON DELETE CASCADE,
+    PRIMARY KEY (user_id, position),
+    UNIQUE (user_id, novel_id)
+);
+
+CREATE TABLE IF NOT EXISTS social_follow (
+    id bigserial PRIMARY KEY,
+    follower_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    followed_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    status varchar(12) NOT NULL CHECK (status IN ('REQUESTED', 'FOLLOWING')),
+    CHECK (follower_id <> followed_id),
+    UNIQUE (follower_id, followed_id)
+);
+CREATE INDEX IF NOT EXISTS social_follow_incoming ON social_follow (followed_id, status, id DESC);
+CREATE INDEX IF NOT EXISTS social_follow_outgoing ON social_follow (follower_id, status, id DESC);
+
+-- created_at orders the list of the members a reader blocked, where the block is undone.
+-- Detail: db/migrations/2026-12-08_18_social_privacy.sql
+CREATE TABLE IF NOT EXISTS social_restriction (
+    owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    kind varchar(5) NOT NULL CHECK (kind IN ('BLOCK', 'MUTE')),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (owner_id <> member_id),
+    PRIMARY KEY (owner_id, member_id, kind)
+);
+
+-- A post is the author's words, a free note or about a quote or a review, which it reads live; the book is optional
+-- for a note, and the chapter veils it for the readers behind; is_spoiler, its author's declaration, veils it for every
+-- other member until they reveal it. hidden_at is the admin's takedown.
+CREATE TABLE IF NOT EXISTS social_post (
+    id bigserial PRIMARY KEY,
+    author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    kind varchar(16) NOT NULL CONSTRAINT social_post_kind_check CHECK (kind IN ('NOTE', 'QUOTE', 'REVIEW')),
+    novel_id bigint REFERENCES novels ON DELETE CASCADE,
+    chapter_id bigint REFERENCES chapters ON DELETE CASCADE,
+    quote_id bigint REFERENCES passage_annotation ON DELETE CASCADE,
+    review_id bigint REFERENCES review ON DELETE CASCADE,
+    body text,
+    rating smallint CHECK (rating BETWEEN 1 AND 5),
+    is_spoiler BOOLEAN NOT NULL DEFAULT FALSE,
+    published_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    hidden_at timestamptz,
+    CONSTRAINT social_post_shape_check CHECK ((kind = 'NOTE' AND quote_id IS NULL AND review_id IS NULL)
+        OR (kind = 'QUOTE' AND quote_id IS NOT NULL AND chapter_id IS NOT NULL AND review_id IS NULL)
+        OR (kind = 'REVIEW' AND review_id IS NOT NULL AND quote_id IS NULL)),
+    CONSTRAINT social_post_book_check CHECK ((kind = 'NOTE' OR novel_id IS NOT NULL)
+        AND (chapter_id IS NULL OR novel_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS social_post_feed ON social_post (published_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS social_post_author ON social_post (author_id, published_at DESC, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS social_post_quote_once ON social_post (quote_id) WHERE quote_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS social_post_review_once ON social_post (review_id) WHERE review_id IS NOT NULL;
+
+-- An uploaded image waits without a post until one binds it; a post that goes leaves its images to the orphan job.
+CREATE TABLE IF NOT EXISTS social_media (
+    id bigserial PRIMARY KEY,
+    owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    post_id bigint REFERENCES social_post ON DELETE SET NULL,
+    position smallint CHECK (position BETWEEN 0 AND 3),
+    url varchar(512) NOT NULL,
+    width int NOT NULL CHECK (width > 0),
+    height int NOT NULL CHECK (height > 0),
+    colour int NOT NULL,
+    alt varchar(500),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (post_id, position)
+);
+CREATE INDEX IF NOT EXISTS social_media_owner ON social_media (owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS social_media_orphan ON social_media (created_at) WHERE post_id IS NULL;
+
+-- « Masquer »: the posts a member no longer wants to see.
+CREATE TABLE IF NOT EXISTS social_hidden_post (
+    owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    post_id bigint NOT NULL REFERENCES social_post ON DELETE CASCADE,
+    PRIMARY KEY (owner_id, post_id)
+);
+
+-- The profile's customisation, here because the pinned quote refers to social_post.
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS show_comments boolean NOT NULL DEFAULT false;
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS show_stats boolean NOT NULL DEFAULT false;
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS accent varchar(16)
+    CHECK (accent IN ('none', 'crimson', 'ember', 'amber', 'emerald', 'azure', 'violet'));
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS pinned_post_id bigint REFERENCES social_post ON DELETE SET NULL;
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
+-- How far a member lets the spoiler gate go: by their reading, on every novel, or only on what is marked.
+ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS spoiler_mode varchar(8) NOT NULL DEFAULT 'READING'
+    CHECK (spoiler_mode IN ('READING', 'ALWAYS', 'NEVER'));
+
+-- Retain the key after withdrawal so an offline retry cannot publish the text again.
+CREATE TABLE IF NOT EXISTS social_post_receipt (
+    author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    request_key varchar(128) NOT NULL,
+    fingerprint varchar(64) NOT NULL,
+    post_id bigint REFERENCES social_post ON DELETE SET NULL,
+    PRIMARY KEY (author_id, request_key)
+);
+CREATE INDEX IF NOT EXISTS social_post_receipt_post ON social_post_receipt (post_id);
+
+CREATE TABLE IF NOT EXISTS social_reaction (
+    post_id bigint NOT NULL REFERENCES social_post ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS social_reply (
+    id bigserial PRIMARY KEY,
+    post_id bigint NOT NULL REFERENCES social_post ON DELETE CASCADE,
+    author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    body varchar(2000) NOT NULL,
+    published_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS social_reply_thread ON social_reply (post_id, id);
+
+-- A report is about a member, a post, or a reply under a post, which keeps its post too; removed content leaves its
+-- report with a NULL id. Detail of REPLY: db/migrations/2026-12-08_18_social_privacy.sql
+CREATE TABLE IF NOT EXISTS social_report (
+    id bigserial PRIMARY KEY,
+    reporter_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    kind varchar(6) NOT NULL CONSTRAINT social_report_kind_check CHECK (kind IN ('MEMBER', 'POST', 'REPLY')),
+    post_id bigint REFERENCES social_post ON DELETE SET NULL,
+    reply_id bigint REFERENCES social_reply ON DELETE SET NULL,
+    reason varchar(1000),
+    reason_code varchar(16) CHECK (reason_code IN ('SPOILER', 'HARASSMENT', 'INAPPROPRIATE', 'SPAM', 'OTHER')),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    reviewed_at timestamptz,
+    CONSTRAINT social_report_shape_check CHECK (reporter_id <> member_id
+        AND (kind IN ('POST', 'REPLY') OR post_id IS NULL)
+        AND (kind = 'REPLY' OR reply_id IS NULL)),
+    CONSTRAINT social_report_reason_check CHECK (reason_code IS NOT NULL OR reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS social_report_member ON social_report (reporter_id, member_id) WHERE kind = 'MEMBER';
+CREATE UNIQUE INDEX IF NOT EXISTS social_report_post ON social_report (reporter_id, post_id) WHERE kind = 'POST';
+CREATE UNIQUE INDEX IF NOT EXISTS social_report_reply ON social_report (reporter_id, reply_id) WHERE kind = 'REPLY';
+
+CREATE TABLE IF NOT EXISTS social_notice (
+    id bigserial PRIMARY KEY,
+    seq bigint NOT NULL DEFAULT nextval('notification_seq'),
+    follow_id bigint NOT NULL REFERENCES social_follow ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    actor_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    kind varchar(24) NOT NULL CHECK (kind IN ('NEW_FOLLOWER', 'FOLLOW_REQUEST', 'FOLLOW_REQUEST_ACCEPTED')),
+    is_read boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (follow_id, kind)
+);
+CREATE INDEX IF NOT EXISTS social_notice_bell ON social_notice (user_id, seq DESC);
+
+-- The readers a member asked not to be suggested again; removing the row undoes it.
+CREATE TABLE IF NOT EXISTS social_suggestion_dismissal (
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    dismissed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (user_id <> member_id),
+    PRIMARY KEY (user_id, member_id)
+);
+
+-- The old directory and the social projections consult the same live policy before paging.
+CREATE OR REPLACE FUNCTION social_blocked(viewer bigint, member bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT 1 FROM social_restriction WHERE kind = 'BLOCK'
+        AND ((owner_id = viewer AND member_id = member) OR (owner_id = member AND member_id = viewer)))
+$$;
+
+CREATE OR REPLACE FUNCTION social_hidden(viewer bigint, member bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT social_blocked(viewer, member)
+        OR EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = viewer AND member_id = member AND kind = 'MUTE')
+        OR EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND member_id = member AND kind = 'MEMBER')
+$$;
+
+CREATE OR REPLACE FUNCTION social_can_read(viewer bigint, member bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT viewer = member OR (NOT social_hidden(viewer, member) AND (
+        NOT EXISTS (SELECT 1 FROM social_preference WHERE user_id = member AND private_profile)
+        OR EXISTS (SELECT 1 FROM social_follow WHERE follower_id = viewer AND followed_id = member AND status = 'FOLLOWING')
+    ))
+$$;
+
+-- The one gate of what a member wrote about a chapter: posts, quotes, profile comments, shares and excerpts. It opens to
+-- the author and to whoever read that chapter or a later one of its novel. Otherwise an item its author marked as a
+-- spoiler stays closed, and an unmarked one follows the viewer's mode: open on a novel they have not started
+-- (READING), never open (ALWAYS), always open (NEVER). An item about no chapter is always open.
+CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint, marked boolean) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT chapter IS NULL OR viewer = author
+        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.novel_id = place.novel_id
+            AND later.chapter_number >= place.chapter_number
+            JOIN chapter_progress progress ON progress.chapter_id = later.id AND progress.user_id = viewer
+            WHERE place.id = chapter AND progress.is_read)
+        OR (NOT marked AND CASE coalesce((SELECT spoiler_mode FROM social_preference WHERE user_id = viewer), 'READING')
+            WHEN 'NEVER' THEN true
+            WHEN 'READING' THEN NOT EXISTS (SELECT 1 FROM chapters place JOIN chapters started ON started.novel_id = place.novel_id
+                JOIN chapter_progress progress ON progress.chapter_id = started.id AND progress.user_id = viewer
+                WHERE place.id = chapter AND progress.is_read)
+            ELSE false END)
+$$;
+
+CREATE TABLE IF NOT EXISTS dm_settings (
+    user_id bigint PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    audience varchar(12) CHECK (audience IN ('EVERYONE', 'FOLLOWING', 'NOBODY')),
+    read_receipts boolean NOT NULL DEFAULT true,
+    push_previews boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS dm_conversation (
+    id bigserial PRIMARY KEY,
+    kind varchar(8) NOT NULL DEFAULT 'DIRECT' CHECK (kind IN ('DIRECT', 'GROUP')),
+    direct_low bigint REFERENCES users ON DELETE CASCADE,
+    direct_high bigint REFERENCES users ON DELETE CASCADE,
+    first_sender bigint REFERENCES users ON DELETE CASCADE,
+    started_at timestamptz,
+    stranger boolean NOT NULL DEFAULT false,
+    CHECK ((kind = 'DIRECT' AND direct_low IS NOT NULL AND direct_high IS NOT NULL AND direct_low < direct_high)
+        OR (kind = 'GROUP' AND direct_low IS NULL AND direct_high IS NULL)),
+    CHECK ((first_sender IS NULL) = (started_at IS NULL)),
+    UNIQUE (direct_low, direct_high)
+);
+CREATE INDEX IF NOT EXISTS dm_stranger_starts ON dm_conversation (first_sender, started_at) WHERE stranger;
+
+CREATE TABLE IF NOT EXISTS dm_member (
+    conversation_id bigint NOT NULL REFERENCES dm_conversation ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    role varchar(8) NOT NULL DEFAULT 'MEMBER' CHECK (role IN ('OWNER', 'MEMBER')),
+    state varchar(8) NOT NULL DEFAULT 'ACTIVE' CHECK (state IN ('ACTIVE', 'REQUEST', 'DECLINED')),
+    muted boolean NOT NULL DEFAULT false,
+    pinned boolean NOT NULL DEFAULT false,
+    archived boolean NOT NULL DEFAULT false,
+    read_id bigint NOT NULL DEFAULT 0,
+    delivered_id bigint NOT NULL DEFAULT 0,
+    seen_id bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY (conversation_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS dm_member_inbox ON dm_member (user_id, state, archived, pinned, conversation_id);
+
+CREATE TABLE IF NOT EXISTS dm_message (
+    id bigserial PRIMARY KEY,
+    conversation_id bigint NOT NULL,
+    sender_id bigint NOT NULL,
+    client_id uuid NOT NULL,
+    fingerprint char(64) NOT NULL,
+    kind varchar(8) NOT NULL CONSTRAINT dm_message_kind_check
+        CHECK (kind IN ('TEXT', 'GIF', 'NOVEL', 'CHAPTER', 'QUOTE', 'POST')),
+    body varchar(2000),
+    gif_url varchar(2048),
+    gif_preview_url varchar(2048),
+    gif_id varchar(100),
+    gif_width integer CHECK (gif_width >= 0),
+    gif_height integer CHECK (gif_height >= 0),
+    novel_id bigint,
+    chapter_id bigint,
+    quote_id bigint,
+    block_index integer,
+    novel_title text,
+    chapter_number integer,
+    cover_url text,
+    quote_text text,
+    -- A shared post keeps only its id: each reader of the message reads it live, with their own rights to it.
+    post_id bigint,
+    reply_to_id bigint,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    edited_at timestamptz,
+    removed_at timestamptz,
+    UNIQUE (sender_id, client_id),
+    UNIQUE (conversation_id, id),
+    FOREIGN KEY (conversation_id, sender_id) REFERENCES dm_member ON DELETE CASCADE,
+    FOREIGN KEY (conversation_id, reply_to_id) REFERENCES dm_message (conversation_id, id) ON DELETE CASCADE,
+    CONSTRAINT dm_message_content_check CHECK (removed_at IS NOT NULL OR CASE kind
+        WHEN 'TEXT' THEN body IS NOT NULL AND length(body) BETWEEN 1 AND 2000
+        WHEN 'GIF' THEN gif_url IS NOT NULL
+        WHEN 'NOVEL' THEN novel_id IS NOT NULL
+        WHEN 'CHAPTER' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL
+        WHEN 'QUOTE' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
+        WHEN 'POST' THEN post_id IS NOT NULL END)
+);
+
+CREATE TABLE IF NOT EXISTS dm_hidden (
+    message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (message_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS dm_reaction (
+    message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    emoji text NOT NULL,
+    PRIMARY KEY (message_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS dm_mention (
+    message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (message_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS dm_report (
+    id bigserial PRIMARY KEY,
+    reporter_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    conversation_id bigint NOT NULL REFERENCES dm_conversation ON DELETE CASCADE,
+    message_id bigint,
+    reason varchar(1000) NOT NULL CHECK (length(trim(reason)) > 0),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    reviewed_at timestamptz,
+    FOREIGN KEY (conversation_id, message_id) REFERENCES dm_message (conversation_id, id) ON DELETE CASCADE,
+    UNIQUE NULLS NOT DISTINCT (reporter_id, conversation_id, message_id)
+);

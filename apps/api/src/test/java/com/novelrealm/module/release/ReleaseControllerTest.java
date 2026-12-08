@@ -1,5 +1,7 @@
 package com.novelrealm.module.release;
 
+import java.util.Objects;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -67,7 +69,7 @@ class ReleaseControllerTest {
                 .getBody();
 
         assertThat(latest).isNotNull();
-        assertThat(latest.version()).isEqualTo("1.4.0");
+        assertThat(Objects.requireNonNull(latest).version()).isEqualTo("1.4.0");
         assertThat(latest.minimumVersion()).isEqualTo("1.3.0");
     }
 }

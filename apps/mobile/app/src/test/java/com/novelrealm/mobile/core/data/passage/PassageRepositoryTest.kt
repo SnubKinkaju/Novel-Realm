@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.passage
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.novelrealm.client.api.PassageActivityApi
 import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.model.CreatePassageCommentRequest
@@ -16,14 +15,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 private const val BASE_URL = "http://localhost/"
 private const val CHAPTER_ID = 7L
 private const val BLOCK_INDEX = 4
 private const val FIRE = "🔥"
 private const val COMMENT_JSON = """{"id":1,"userId":2,"pseudo":"Lia","avatarUrl":null,"body":"Quelle scène",
-"spoiler":false,"mine":true,"createdAt":"2026-01-01T00:00:00Z","mentions":[],"gifUrl":null,"gifPreviewUrl":null,
-"reactions":[],"myReactions":[],"likes":0,"dislikes":0,"myVote":0,"replies":[]}"""
+"spoiler":false,"mine":true,"createdAt":"2026-01-01T00:00:00Z","mentions":[],"gifUrl":null,
+"gifPreviewUrl":null,"gifId":null,"gifWidth":null,"gifHeight":null,"reactions":[],"myReactions":[],"likes":0,"dislikes":0,"myVote":0,"replies":[]}"""
 private const val ACTIVITY_JSON = """{"blocks":[{"blockIndex":4,"commentCount":2,"reactions":[{"emoji":"🔥","count":3}],
 "myReactions":["🔥"]}],"orphanedComments":1}"""
 

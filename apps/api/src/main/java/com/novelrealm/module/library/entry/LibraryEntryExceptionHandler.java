@@ -14,9 +14,4 @@ class LibraryEntryExceptionHandler {
     ResponseEntity<ErrorResponse> handleLibraryEntryNotFound(LibraryEntryNotFoundException exception) {
         return ErrorResponse.respond(HttpStatus.NOT_FOUND, exception.getMessage());
     }
-
-    @ExceptionHandler(LibraryEntryAlreadyExistsException.class)
-    ResponseEntity<ErrorResponse> handleLibraryEntryAlreadyExists(LibraryEntryAlreadyExistsException exception) {
-        return ErrorResponse.respond(HttpStatus.CONFLICT, exception.getMessage());
-    }
 }

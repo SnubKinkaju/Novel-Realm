@@ -15,11 +15,13 @@ import org.springframework.context.annotation.Import;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterIndexService;
 import com.novelrealm.module.catalog.chapter.ChapterImportRequest;
 import com.novelrealm.module.catalog.genre.GenreEntity;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CatalogImportService.class, ChapterCatalogService.class})
+@Import({PostgresContainerConfiguration.class, CatalogImportService.class, ChapterCatalogService.class,
+        ChapterIndexService.class})
 class CatalogImportServiceTest {
 
     private static final String SOURCE = "chikari";
@@ -141,7 +143,7 @@ class CatalogImportServiceTest {
 
     @Test
     void refusesAChapterOfAnUnknownNovel() {
-        ChapterImportRequest orphan = new ChapterImportRequest(-1L, 1, null, "Opening", "Text");
+        ChapterImportRequest orphan = new ChapterImportRequest(-1L, 1, BigDecimal.ONE, "Opening", "Text");
 
         assertThatThrownBy(() -> imports.addChapter(orphan)).isInstanceOf(NovelNotFoundException.class);
     }

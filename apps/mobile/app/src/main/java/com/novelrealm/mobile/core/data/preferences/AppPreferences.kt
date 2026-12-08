@@ -1,5 +1,9 @@
 package com.novelrealm.mobile.core.data.preferences
 
+import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
+import com.novelrealm.mobile.core.ui.readertext.ReaderType
+import com.novelrealm.mobile.core.ui.readertext.ReaderTypeface
+
 // The ids are those of the web client (apps/web/src/features/profile/preferences.ts): both clients store their settings
 // in the same `preferences` field of the account, so a setting changed on one side must be read by the other.
 
@@ -73,6 +77,14 @@ data class ReaderPreferences(
     val inTextComments: Boolean = true,
     val inTextReactions: Boolean = true,
 ) {
+    /** What of these preferences shapes the paragraphs, for the reader to draw them and for the warm-up to measure. */
+    val type: ReaderType
+        get() = ReaderType(fontSize, lineHeight, when (font) {
+            ReaderFont.SANS -> ReaderTypeface.SANS
+            ReaderFont.SERIF -> ReaderTypeface.SERIF
+            ReaderFont.MONO -> ReaderTypeface.MONO
+        }, justify, margin)
+
     companion object {
         val DEFAULT = ReaderPreferences()
         val FONT_SIZE_RANGE = 14f..30f
@@ -86,7 +98,12 @@ data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: AccentId = AccentId.DEFAULT,
     val reader: ReaderPreferences = ReaderPreferences.DEFAULT,
+    val appThemeId: String = AppTheme.DEFAULT.id,
+    val pureBlack: Boolean = false,
+    val calendarFormat: CalendarDateFormat = CalendarDateFormat.SYSTEM,
 ) {
+    val themeChoice get() = AppThemeChoice(AppTheme.named(appThemeId) ?: AppTheme.DEFAULT, pureBlack)
+
     companion object {
         val DEFAULT = AppPreferences()
     }

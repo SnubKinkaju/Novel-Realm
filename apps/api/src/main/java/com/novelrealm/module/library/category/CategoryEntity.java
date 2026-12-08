@@ -2,6 +2,7 @@ package com.novelrealm.module.library.category;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import jakarta.persistence.CollectionTable;
@@ -14,6 +15,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
+import org.jspecify.annotations.Nullable;
+
 /** A named shelf of a reader's novels; a reader never has two categories of the same name. */
 @Entity
 @Table(name = "categories")
@@ -21,7 +24,7 @@ class CategoryEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
@@ -51,7 +54,7 @@ class CategoryEntity {
     }
 
     Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The category is not saved yet");
     }
 
     Long getUserId() {

@@ -1,16 +1,16 @@
 import { Modal } from '@/components/modal/ui/modal'
 import { Button } from '@/components/primitives/button'
-import type { CategoryDetailResponse } from '@/lib/api/schema'
+import type { ShelfRowResponse } from '@/lib/api/schema'
 import { useDeleteCategory } from '@/modules/shelving'
 
 interface DeleteCategoryConfirmProps {
-  category: CategoryDetailResponse
+  category: ShelfRowResponse
   onCancel: () => void
   onDeleted: () => void
 }
 
 interface DeleteCategoryModalProps {
-  category: CategoryDetailResponse | null
+  category: ShelfRowResponse | null
   open: boolean
   onClose: () => void
   onDeleted: () => void
@@ -22,7 +22,7 @@ function DeleteCategoryConfirm({ category, onCancel, onDeleted }: Readonly<Delet
   return (
     <>
       <p className='text-sm leading-relaxed text-muted-foreground'>
-        L'étagère sera supprimée définitivement. Les romans qu'elle contient resteront dans votre bibliothèque.
+        Cette étagère contient {category.count} romans. Ceux qui perdent leur dernière étagère seront dans « Sans étagère ».
       </p>
       {remove.error !== null && <p className='mt-3 text-sm text-destructive'>{remove.error.message}</p>}
       <div className='mt-5 flex justify-end gap-2'>

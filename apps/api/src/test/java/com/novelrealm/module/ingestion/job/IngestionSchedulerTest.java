@@ -1,5 +1,7 @@
 package com.novelrealm.module.ingestion.job;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -7,9 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.task.TaskRejectedException;
 
 import com.novelrealm.module.ingestion.source.IngestionProperties;
-import com.novelrealm.module.ingestion.sync.NovelSyncService;
 
 @ExtendWith(MockitoExtension.class)
 class IngestionSchedulerTest {
@@ -18,20 +20,27 @@ class IngestionSchedulerTest {
             new IngestionProperties.Source("https://source.invalid", "agent");
 
     @Mock
-    private NovelSyncService syncService;
+    private IngestionJob job;
 
     @Test
-    void runsTheFullSyncWhenTheIngestionIsEnabled() {
-        new IngestionScheduler(syncService, properties(true)).scheduledSync();
+    void handsTheFullSyncToTheIngestionThreadWhenTheIngestionIsEnabled() {
+        new IngestionScheduler(job, properties(true)).scheduledSync();
 
-        verify(syncService).runExclusively();
+        verify(job).launchFullSync();
     }
 
     @Test
     void skipsTheRunWhenTheIngestionIsDisabled() {
-        new IngestionScheduler(syncService, properties(false)).scheduledSync();
+        new IngestionScheduler(job, properties(false)).scheduledSync();
 
-        verifyNoInteractions(syncService);
+        verifyNoInteractions(job);
+    }
+
+    @Test
+    void skipsTheRunWhenTheQueueOfTheIngestionThreadIsFull() {
+        doThrow(new TaskRejectedException("full")).when(job).launchFullSync();
+
+        assertThatCode(() -> new IngestionScheduler(job, properties(true)).scheduledSync()).doesNotThrowAnyException();
     }
 
     private static IngestionProperties properties(boolean enabled) {

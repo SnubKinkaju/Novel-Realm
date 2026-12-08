@@ -1,5 +1,7 @@
 package com.novelrealm.module.discussion.comment;
 
+import java.util.List;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,12 +14,15 @@ import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.CommentReactorService;
+import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 
 /**
  * The reactions and votes of the readers on a live message under a chapter, the author's own included. An emoji put,
- * or a vote for, on the message of someone else tells its author, in the transaction of the gesture.
+ * or a vote for, on the message of someone else tells its author, in the transaction of the gesture. A message whose
+ * author blocked the reader, or was blocked by them, answers as missing.
  */
 @Service
 class ChapterCommentFeedbackService {
@@ -25,6 +30,7 @@ class ChapterCommentFeedbackService {
     private final ChapterCommentRepository commentRepository;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
+    private final CommentReactorService reactors;
     private final CommentVoteService votes;
     private final ApplicationEventPublisher events;
 
@@ -32,11 +38,13 @@ class ChapterCommentFeedbackService {
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
+            CommentReactorService reactors,
             CommentVoteService votes,
             ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
+        this.reactors = reactors;
         this.votes = votes;
         this.events = events;
     }
@@ -44,8 +52,8 @@ class ChapterCommentFeedbackService {
     /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
     @Transactional
     CommentReactionsResponse react(String email, Long commentId, String emoji) {
-        ChapterCommentEntity comment = requireLiveComment(commentId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        ChapterCommentEntity comment = requireReachableComment(commentId, readerId);
         CommentReactionsResponse after = reactions.toggle(SourceKind.CHAPTER_COMMENT, commentId, readerId, emoji);
 
         if (EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent()) {
@@ -58,10 +66,18 @@ class ChapterCommentFeedbackService {
     }
 
     /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
+    @Transactional(readOnly = true)
+    List<ReactorResponse> reactors(String email, Long commentId) {
+        requireLiveComment(commentId);
+
+        return reactors.reactors(SourceKind.CHAPTER_COMMENT, commentId, userDirectory.requireIdByEmail(email));
+    }
+
+    /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
     @Transactional
     CommentVotesResponse vote(String email, Long commentId, int value) {
-        ChapterCommentEntity comment = requireLiveComment(commentId);
         Long readerId = userDirectory.requireIdByEmail(email);
+        ChapterCommentEntity comment = requireReachableComment(commentId, readerId);
         CommentVotesResponse after = votes.vote(SourceKind.CHAPTER_COMMENT, commentId, readerId, value);
 
         if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
@@ -71,6 +87,16 @@ class ChapterCommentFeedbackService {
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
 
         return after;
+    }
+
+    private ChapterCommentEntity requireReachableComment(Long commentId, Long readerId) {
+        ChapterCommentEntity comment = requireLiveComment(commentId);
+
+        if (userDirectory.blocked(readerId, comment.getUserId())) {
+            throw new ChapterCommentNotFoundException(commentId);
+        }
+
+        return comment;
     }
 
     private ChapterCommentEntity requireLiveComment(Long commentId) {

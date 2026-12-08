@@ -7,16 +7,25 @@ import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.client.model.NotificationReadResponse
+import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentApi
 import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentFeedbackApi
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
+import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,10 +33,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val CHAPTER_ID = 7L
-private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifie ta connexion."
+private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifiez votre connexion."
 
 private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
 private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, pseudo = "Moi", mine = true)
@@ -39,6 +47,23 @@ class ChapterCommentsViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val notificationApi = FakeNotificationApi()
+
+    @Test
+    fun onlyAReportedVisibleMessageAcknowledgesItsNotifications() = runTest {
+        val seen = mutableListOf<Pair<SourceKind, Long>>()
+        notificationApi.onMarkCommentRead = { kind, id ->
+            seen += kind to id
+            NotificationReadResponse(1, 0)
+        }
+
+        val viewModel = viewModel()
+        assertEquals(0, seen.size)
+        viewModel.onAction(ChapterCommentsAction.Seen(Reply.id))
+
+        assertEquals(listOf(SourceKind.CHAPTER_COMMENT to Reply.id), seen)
+    }
 
     private var pages: List<List<ChapterCommentResponse>> = emptyList()
     private var count = 0L
@@ -133,6 +158,18 @@ class ChapterCommentsViewModelTest {
     }
 
     @Test
+    fun revealingAReplySeesMoreUntilItsThreadIsLoadedThenHighlightsIt() = runTest {
+        pages = listOf(listOf(MyRoot), listOf(AnsweredRoot), listOf(LaterRoot))
+
+        val viewModel = viewModel()
+        viewModel.onAction(ChapterCommentsAction.Reveal(Reply.id))
+        viewModel.onAction(ChapterCommentsAction.Reveal(Reply.id))
+
+        assertEquals(Reply.id, viewModel.uiState.value.highlightedCommentId)
+        assertEquals(listOf(0, 1), requestedPages)
+    }
+
+    @Test
     fun deletingAnAnsweredRootRemovesItsThreadAndCountsItsReplies() = runTest {
         pages = listOf(listOf(AnsweredRoot))
         count = 2
@@ -141,11 +178,42 @@ class ChapterCommentsViewModelTest {
 
         viewModel.uiState.test {
             viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
+            assertEquals(listOf(AnsweredRoot.id), viewModel.uiState.value.removals.map { it.key })
+            viewModel.finishRemoval(undo = true)
+            assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
+            viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
+            viewModel.finishRemoval(undo = false)
 
             val state = expectMostRecentItem()
             assertEquals(emptyList<ChapterCommentResponse>(), state.threads)
             assertEquals(0L, state.total)
         }
+    }
+
+    @Test
+    fun aFailedReplyRemovalRestoresTheReplyAndCanBeRetried() = runTest {
+        pages = listOf(listOf(AnsweredRoot))
+        count = 2
+
+        val viewModel = viewModel()
+        val delete = ChapterCommentsAction.Delete(Reply, rootId = AnsweredRoot.id)
+        failure = IOException("offline")
+        viewModel.onAction(delete)
+        viewModel.finishRemoval(undo = false)
+
+        val failed = viewModel.uiState.value
+        assertTrue(failed.removals.isEmpty())
+        assertEquals(listOf(AnsweredRoot), failed.threads)
+        assertEquals(OFFLINE_MESSAGE, failed.actionError)
+        assertEquals(2L, failed.total)
+
+        failure = null
+        viewModel.onAction(delete)
+        viewModel.finishRemoval(undo = false)
+
+        val removed = viewModel.uiState.value
+        assertEquals(listOf(AnsweredRoot.copy(replies = emptyList())), removed.threads)
+        assertEquals(1L, removed.total)
     }
 
     @Test
@@ -199,15 +267,20 @@ class ChapterCommentsViewModelTest {
         assertNull(viewModel.uiState.value.actionError)
     }
 
-    private fun viewModel(chapterId: Long = CHAPTER_ID, gifAvailable: Boolean = false) = ChapterCommentsViewModel(
-        chapterId = chapterId,
-        commentRepository = CommentRepository(commentApi, feedbackApi),
-        userRepository = userRepository(),
-        gifRepository = GifRepository(
-            FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(gifAvailable) } },
-        ),
-        chapterLiveRepository = chapterLiveRepository(),
-    )
+    private fun viewModel(chapterId: Long = CHAPTER_ID, gifAvailable: Boolean = false): ChapterCommentsViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(),
+            GifRepository(
+                FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(gifAvailable) } },
+            ),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository(notificationApi))
+
+        return ChapterCommentsViewModel(chapterId, CommentRepository(commentApi, feedbackApi), updates, composer)
+    }
 
     private fun <T> answer(result: () -> T): T {
         failure?.let { throw it }
@@ -215,3 +288,7 @@ class ChapterCommentsViewModelTest {
         return result()
     }
 }
+
+/** Ends the notice of the only removal waiting, with « Annuler » when [undo]. */
+private fun ChapterCommentsViewModel.finishRemoval(undo: Boolean) =
+    onAction(ChapterCommentsAction.FinishRemoval(uiState.value.removals.single().notice.id, undo))

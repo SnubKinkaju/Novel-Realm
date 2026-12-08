@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { Modal } from '@/components/modal/ui/modal'
 import { Button } from '@/components/primitives/button'
-import type { CategoryDetailResponse } from '@/lib/api/schema'
+import type { ShelfRowResponse } from '@/lib/api/schema'
 import { focusOnMount } from '@/lib/dom/focus-on-mount'
 import { useCreateCategory, useRenameCategory } from '@/modules/shelving'
 
@@ -97,7 +97,7 @@ function CreateCategoryForm({ onDone }: Readonly<{ onDone: () => void }>) {
 }
 
 /** Keeping the same name closes the modal without asking the API. */
-function RenameCategoryForm({ category, onDone }: Readonly<{ category: CategoryDetailResponse; onDone: () => void }>) {
+function RenameCategoryForm({ category, onDone }: Readonly<{ category: ShelfRowResponse; onDone: () => void }>) {
   const rename = useRenameCategory()
 
   return (
@@ -125,11 +125,7 @@ export function CreateCategoryModal({ open, onClose }: Readonly<CategoryModalPro
   )
 }
 
-export function RenameCategoryModal({
-  category,
-  open,
-  onClose,
-}: Readonly<CategoryModalProps & { category: CategoryDetailResponse | null }>) {
+export function RenameCategoryModal({ category, open, onClose }: Readonly<CategoryModalProps & { category: ShelfRowResponse | null }>) {
   return (
     <Modal open={open} onClose={onClose} title="Renommer l'étagère" description={category === null ? undefined : `« ${category.name} »`}>
       {category !== null && <RenameCategoryForm category={category} onDone={onClose} />}

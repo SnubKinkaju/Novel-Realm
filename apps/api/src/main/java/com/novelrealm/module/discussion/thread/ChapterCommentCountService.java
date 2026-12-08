@@ -1,53 +1,70 @@
 package com.novelrealm.module.discussion.thread;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 
-/** How many live messages the chapters carry, replies included, without loading any of them. */
+/**
+ * How many live messages the chapters carry, replies included, without loading any of them. The messages of the
+ * members hidden from the reader are not counted, so that the count matches the threads.
+ */
 @Service
 class ChapterCommentCountService {
 
     private final ChapterCommentRepository commentRepository;
     private final ChapterCatalogService chapterCatalog;
     private final NovelCatalogService novelCatalog;
+    private final UserDirectoryService userDirectory;
 
     ChapterCommentCountService(
             ChapterCommentRepository commentRepository,
             ChapterCatalogService chapterCatalog,
-            NovelCatalogService novelCatalog) {
+            NovelCatalogService novelCatalog,
+            UserDirectoryService userDirectory) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.novelCatalog = novelCatalog;
+        this.userDirectory = userDirectory;
     }
 
+    /** @param email the signed-in reader, or null for an anonymous one, who sees every message */
     @Transactional(readOnly = true)
-    long count(Long chapterId) {
+    long count(@Nullable String email, Long chapterId) {
         chapterCatalog.requireChapter(chapterId);
 
-        return commentRepository.countByChapterIdAndDeletedAtIsNull(chapterId);
+        return countsOf(email, List.of(chapterId)).getOrDefault(chapterId, 0L);
     }
 
     /** The count of each chapter of a novel, for its list of chapters; a chapter without message is absent. */
     @Transactional(readOnly = true)
-    Map<Long, Long> countsByNovel(Long novelId) {
+    Map<Long, Long> countsByNovel(@Nullable String email, Long novelId) {
         novelCatalog.requireNovel(novelId);
-        List<Long> chapterIds = chapterCatalog.chaptersOfNovel(novelId).stream().map(ChapterResponse::id).toList();
 
-        if (chapterIds.isEmpty()) {
-            return Map.of();
-        }
+        return byChapter(commentRepository.countByNovel(novelId, hiddenFrom(email)));
+    }
 
-        return commentRepository.countByChapters(chapterIds).stream()
-                .collect(Collectors.toMap(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount));
+    private Map<Long, Long> countsOf(@Nullable String email, Collection<Long> chapterIds) {
+        return byChapter(commentRepository.countByChapters(chapterIds, hiddenFrom(email)));
+    }
+
+    private Collection<Long> hiddenFrom(@Nullable String email) {
+        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
+
+        return userDirectory.hiddenFrom(readerId).asParameter();
+    }
+
+    private static Map<Long, Long> byChapter(List<ChapterCommentCount> counts) {
+        return counts.stream().collect(Collectors.toMap(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount));
     }
 }

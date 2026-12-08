@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * What a source announces of the chapters of a novel. When it has not moved since the last sync, nothing changed at
  * the source, and no chapter needs to be requested.
@@ -12,7 +14,8 @@ import java.util.Objects;
  * @param latestNumber  the number of the latest chapter
  * @param lastChapterAt when the latest chapter came out
  */
-public record SourceFreshnessProjection(Integer chapterCount, BigDecimal latestNumber, Instant lastChapterAt) {
+public record SourceFreshnessProjection(
+        @Nullable Integer chapterCount, @Nullable BigDecimal latestNumber, @Nullable Instant lastChapterAt) {
 
     /** Whether both announce the same chapters: 23 and 23.0 are the same number. */
     public boolean sameAs(SourceFreshnessProjection other) {
@@ -21,9 +24,9 @@ public record SourceFreshnessProjection(Integer chapterCount, BigDecimal latestN
                 && Objects.equals(lastChapterAt, other.lastChapterAt);
     }
 
-    private static boolean sameNumber(BigDecimal first, BigDecimal second) {
+    private static boolean sameNumber(@Nullable BigDecimal first, @Nullable BigDecimal second) {
         if (first == null || second == null) {
-            return first == second;
+            return first == null && second == null;
         }
 
         return first.compareTo(second) == 0;

@@ -1,107 +1,165 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.ui.novel
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.core.designsystem.badge.Badge
+import com.novelrealm.mobile.core.designsystem.badge.NrBadge
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
+import com.novelrealm.mobile.core.designsystem.badge.display
+import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
+import com.novelrealm.mobile.core.designsystem.gesture.nrPress
+import com.novelrealm.mobile.core.designsystem.grid.ComfortableGridItem
+import com.novelrealm.mobile.core.designsystem.grid.CompactGridItem
+import com.novelrealm.mobile.core.designsystem.grid.CoverBadges
+import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
+import com.novelrealm.mobile.core.designsystem.grid.GridSelection
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
-private const val PRESSED_SCALE = 0.95f
-private const val RESTING_SCALE = 1f
-private val CARD_CORNER = 10.dp
-
-/**
- * What a grid card shows. [statusLabel] is already translated and shows no pill when null; [readFraction] (0 to 1)
- * shows no progress bar when null; [inLibrary] marks a novel the reader already follows.
- */
 @Immutable
-data class NovelGridCard(
-    val title: String,
-    val coverUrl: String?,
-    val author: String? = null,
-    val statusLabel: String? = null,
-    val unreadCount: Long = 0,
-    val readFraction: Float? = null,
-    val inLibrary: Boolean = false,
-)
+data class NovelGridCard(val title: String, val coverUrl: String?, val author: String? = null,
+    val statusLabel: String? = null, val unreadCount: Long = 0, val readFraction: Float? = null,
+    val inLibrary: Boolean = false)
 
-/**
- * What a grid card does. Given [onToggleLibrary], the heart shows on every card, filled or outlined, and toggles the
- * follow without opening the novel; without it, the heart only marks a novel already in the library.
- */
-data class NovelGridActions(
-    val onClick: () -> Unit,
-    val onLongClick: (() -> Unit)? = null,
-    val onToggleLibrary: (() -> Unit)? = null,
-)
+data class NovelGridActions(val onClick: () -> Unit, val onLongClick: (() -> Unit)? = null,
+    val onToggleLibrary: (() -> Unit)? = null, val clickLabel: String = "Ouvrir",
+    val longClickLabel: String = "Sélectionner")
+
+enum class NrNovelLayout { Grid, Dense, List }
+
+data class NrNovelCardSpec(val book: NovelGridCard, val layout: NrNovelLayout = NrNovelLayout.Grid,
+    val selected: Boolean? = null, val artworkKey: String = book.title)
 
 @Composable
-fun NovelGridItem(
-    card: NovelGridCard,
-    actions: NovelGridActions,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(CARD_CORNER)
-    var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) PRESSED_SCALE else RESTING_SCALE,
-        label = "coverPressScale",
-    )
+fun NrNovelCard(card: NrNovelCardSpec, actions: NovelGridActions, modifier: Modifier = Modifier, owner: NrAppearance =
+    materialAppearance()) {
+    if (card.layout == NrNovelLayout.List) {
+        owner.NovelListCard(card, actions, modifier)
 
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .cardGestures(actions) { pressed = it },
-    ) {
-        NovelCover(
-            coverUrl = card.coverUrl,
-            contentDescription = card.title,
-            modifier = Modifier.fillMaxWidth(),
-            frame = CoverFrame(shape = shape),
-        )
+        return
+    }
 
-        CaptionShade(Modifier.matchParentSize())
-        CardCaption(card, Modifier.align(Alignment.BottomStart))
-        UnreadBadge(card.unreadCount, Modifier.align(Alignment.TopEnd))
-        LibraryHeart(card.inLibrary, actions.onToggleLibrary, Modifier.align(Alignment.TopStart))
-        ReadingProgressBar(card.readFraction, Modifier.align(Alignment.BottomStart))
+    val book = card.book
+    val target = modifier.semantics {
+        onClick(label = actions.clickLabel, action = null)
+
+        if (actions.onLongClick != null) onLongClick(label = actions.longClickLabel, action = null)
+    }
+    val cover: @Composable BoxScope.() -> Unit = {
+        owner.NovelArtwork(book.coverUrl, null, Modifier.fillMaxSize(), CoverFrame(shape =
+            MaterialTheme.shapes.extraSmall,
+            artworkKey = card.artworkKey))
+
+        if (card.selected == null) {
+            LibraryHeart(book.inLibrary, actions.onToggleLibrary, Modifier.align(Alignment.TopEnd), owner = owner)
+        }
+    }
+    val unread: @Composable RowScope.() -> Unit = { NovelUnreadBadge(book.unreadCount) }
+    if (card.layout == NrNovelLayout.Dense) {
+        CompactGridItem(GridArtwork(cover = cover, title = book.title, badges = CoverBadges(unread)),
+            GridSelection(card.selected == true, actions.onClick, actions.onLongClick),
+            target)
+    } else {
+        ComfortableGridItem(GridArtwork(cover = cover, title = book.title, badges = CoverBadges(unread)),
+            GridSelection(card.selected == true, actions.onClick, actions.onLongClick),
+            target)
     }
 }
 
-/**
- * The long press goes through `detectTapGestures` rather than `combinedClickable`, still experimental: this project
- * already crashed with a `NoSuchMethodError` from mismatched Compose versions. `pointerInput` shows no ripple, so
- * [onPressChange] drives the press animation instead.
- */
-private fun Modifier.cardGestures(actions: NovelGridActions, onPressChange: (Boolean) -> Unit): Modifier {
-    val onLongClick = actions.onLongClick ?: return clickable(onClick = actions.onClick)
+@Composable
+private fun NrAppearance.NovelListCard(card: NrNovelCardSpec, actions: NovelGridActions, modifier: Modifier =
+    Modifier) {
+    val appearance = this
 
-    return pointerInput(actions.onClick, onLongClick) {
-        detectTapGestures(
-            onPress = {
-                onPressChange(true)
-                tryAwaitRelease()
-                onPressChange(false)
-            },
-            onTap = { actions.onClick() },
-            onLongPress = { onLongClick() },
-        )
+    val book = card.book
+    val target = modifier.semantics { card.selected?.let { selected = it } }
+        .nrPress(NrPressActions(actions.clickLabel, actions.onClick, actions.longClickLabel, actions.onLongClick))
+    Row(target.fillMaxWidth().padding(vertical = NrSpace.sm), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        appearance.CardJacket(card, Modifier.width(NrSize.row))
+        appearance.CardCaption(card, Modifier.weight(1f))
+
+        if (card.selected == null) {
+            CoverCount(book.unreadCount, owner = appearance)
+            LibraryHeart(book.inLibrary, actions.onToggleLibrary, owner = appearance)
+        }
+    }
+
+}
+
+@Composable
+private fun NovelUnreadBadge(count: Long) {
+    val badge = unreadBadge(count)
+    val text = badge.display() ?: return
+
+    Badge(text, Modifier.semantics { contentDescription = badge.description })
+}
+
+@Composable
+private fun NrAppearance.CardJacket(card: NrNovelCardSpec, modifier: Modifier = Modifier) {
+    val appearance = this
+
+    val colors = appearance.colors
+    val scheme = MaterialTheme.colorScheme
+    Box(modifier.clip(NrShape.medium)) {
+        appearance.NovelCover(card.book.coverUrl, null, Modifier.fillMaxWidth(),
+            CoverFrame(artworkKey = card.artworkKey))
+        if (card.selected == true) {
+            Box(Modifier.matchParentSize().background(colors.overlay).border(NrLayout.focusStroke,
+                scheme.primary, NrShape.medium))
+        }
+
+        if (card.selected == true) CoverSelection(Modifier.align(Alignment.TopStart).padding(NrSpace.xs), owner =
+            appearance)
+
+        if (card.selected == null) {
+            ReadingProgressBar(card.book.readFraction, Modifier.align(Alignment.BottomStart), owner = appearance)
+        }
+    }
+}
+
+@Composable
+private fun NrAppearance.CardCaption(card: NrNovelCardSpec, modifier: Modifier = Modifier) {
+    val appearance = this
+
+    val book = card.book
+    val colors = appearance.colors
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
+        val lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.8f) Int.MAX_VALUE else 2
+        Text(book.title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
+            maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+        book.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted,
+            maxLines = lines, overflow = TextOverflow.Ellipsis) }
+        book.statusLabel?.let { NrBadge(NrBadgeSpec.Status(it), owner = appearance) }
     }
 }

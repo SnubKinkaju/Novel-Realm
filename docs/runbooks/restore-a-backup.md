@@ -1,0 +1,47 @@
+# Restore a backup
+
+This guide shows you how to restore the database and the uploaded images from a backup, on the server or in the development stack, and how to keep copies of the backups off the server. A backup is two files of `db/backups/` with the same stamp: `novelrealm_<stamp>.dump`, a `pg_dump` of the database in the custom format, and `uploads_<stamp>.tar.gz`, the uploads folder of the API. [Releases and deployment](../operations/deployment.md#backups) explains when the backups are taken.
+
+## Before you start
+
+Restoring overwrites the current database: everything written since the backup is lost. The stack has to run, since the restore goes through the `postgres` container and the uploads through the `api` container. On the server, work in an SSH session with a terminal, since the restore asks you to type a word, and from the folder of the deployment, `~/novelrealm`.
+
+## Choose a backup
+
+On the server, `ls -lt ~/novelrealm/db/backups/` lists the backups, the most recent first; in the development stack, `mise db:backups` does the same. The stamp reads `YYYY-MM-DD_HHMMSS`. The daily backup runs at 03:17, and every deployment takes one first, so the backup taken before a failed deployment holds the data as the previous release left it.
+
+To keep the current state as well, take a backup of it before you restore: `bash ~/novelrealm/tools/server/backup.sh` on the server, or `mise db:backup` in the development stack.
+
+## Restore the database
+
+To restore the database on the server, follow these steps:
+
+1. From `~/novelrealm`, run `bash tools/tasks/db/restore db/backups/novelrealm_<stamp>.dump`.
+2. Type `restore` when it asks. It runs `pg_restore --clean --if-exists`, which drops and recreates every object of the dump.
+3. Read the last line. You should see `Restored from db/backups/novelrealm_<stamp>.dump`.
+
+In the development stack, `mise db:restore db/backups/novelrealm_<stamp>.dump` runs the same task.
+
+## Restore the uploads
+
+From `~/novelrealm` on the server, or from the root of the clone in the development stack, run the following command with the same stamp:
+
+```bash
+docker compose -p novelrealm exec -T api tar -xzf - -C /app < db/backups/uploads_<stamp>.tar.gz
+```
+
+The archive puts back every file it holds in `/app/uploads`, overwriting the files of the same name. On the server, `tar` runs as the user of the API image, so the files it writes belong to that user, whoever owned them in the archive. It does not delete the files uploaded after the backup: no row of the restored database names them any more, so no screen shows them, and they stay on the volume until someone removes them by hand.
+
+## Copy the backups off the server
+
+The backups sit on the disk of the server, so a disk that dies takes them with it. From your machine, copy the latest pair from time to time, for instance with `scp`:
+
+```bash
+scp "<host>:novelrealm/db/backups/novelrealm_<stamp>.dump" "<host>:novelrealm/db/backups/uploads_<stamp>.tar.gz" .
+```
+
+The dump holds every account, so keep the copies somewhere as private as the server. To restore one of them on another server, copy it into that server's `~/novelrealm/db/backups/` and follow the steps above.
+
+## Check the restore
+
+Sign in to the app or the web site with an account of the backup: its library, its progress and its images should be as they were at the stamp.

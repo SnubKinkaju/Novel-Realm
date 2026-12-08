@@ -3,7 +3,11 @@ package com.novelrealm.mobile.core.data.preferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -13,11 +17,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
-private const val FILE_NAME = "novelrealm_prefs"
+private const val FILE_NAME = CalendarDateFormat.STORAGE
 private const val SYNC_DEBOUNCE_MILLISECONDS = 1200L
 
 private const val KEY_THEME_MODE = "theme_mode"
 private const val KEY_ACCENT = "accent"
+private const val KEY_APP_THEME = "app_theme"
+private const val KEY_PURE_BLACK = "pure_black"
+private const val KEY_THEME_ACCOUNT = "theme_account"
 private const val KEY_FONT_SIZE = "reader_font_size"
 private const val KEY_LINE_HEIGHT = "reader_line_height"
 private const val KEY_PARAGRAPH_GAP = "reader_paragraph_gap"
@@ -39,13 +46,18 @@ class PreferencesStore internal constructor(
     private val storage: SharedPreferences,
     private val scope: CoroutineScope,
     private val pushToServer: suspend (JsonObject) -> ApiResult<*>,
-) {
+) : SessionScoped {
 
     constructor(context: Context, scope: CoroutineScope, pushToServer: suspend (JsonObject) -> ApiResult<*>) : this(
         storage = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE),
         scope = scope,
         pushToServer = pushToServer,
     )
+
+    constructor(context: Context, scope: CoroutineScope, users: UserRepository, session: SessionStore) :
+        this(context, scope, users::updatePreferences) {
+        session.userId()?.let { hydrateAccount(it, null) }
+    }
 
     private val mutableState = MutableStateFlow(storage.readPreferences())
     val state: StateFlow<AppPreferences> = mutableState.asStateFlow()
@@ -59,9 +71,29 @@ class PreferencesStore internal constructor(
 
     private var unsupportedRemoteFontId: String? = null
 
+    var dateFormat: CalendarDateFormat
+        get() = state.value.calendarFormat
+        set(value) = store(state.value.copy(calendarFormat = value))
+
     fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
 
     fun setAccent(accent: AccentId) = update { it.copy(accent = accent) }
+
+    fun setTheme(theme: AppTheme? = null, pureBlack: Boolean? = null) = update {
+        it.copy(appThemeId = theme?.id ?: it.appThemeId, pureBlack = pureBlack ?: it.pureBlack)
+    }
+
+    fun hydrateAccount(accountId: Long, remote: JsonObject?) {
+        val previous = storage.getLong(KEY_THEME_ACCOUNT, accountId)
+
+        if (previous != accountId) {
+            onSessionEnded()
+            store(state.value.copy(appThemeId = AppTheme.DEFAULT.id, pureBlack = false))
+        }
+
+        storage.edit { putLong(KEY_THEME_ACCOUNT, accountId) }
+        hydrateFromRemote(remote)
+    }
 
     fun updateReader(transform: (ReaderPreferences) -> ReaderPreferences) =
         update { it.copy(reader = transform(it.reader)) }
@@ -80,14 +112,20 @@ class PreferencesStore internal constructor(
 
         lastRemote = remote
 
-        if (!hasUnsyncedLocalChange) applyRemote(remote)
+        if (hasUnsyncedLocalChange) return
+
+        unsupportedRemoteFontId = RemotePreferencesCodec.unsupportedFontId(remote)
+
+        val merged = RemotePreferencesCodec.decode(remote, mutableState.value)
+
+        if (merged != mutableState.value) store(merged)
     }
 
     /**
      * Forgets the sync state when the session closes; the device preferences stay. What has not been sent never will
      * be, and a raised flag would keep the next account from ever applying its preferences.
      */
-    fun onSessionEnded() {
+    override fun onSessionEnded() {
         syncJob?.cancel()
         lastRemote = JsonObject(emptyMap())
         unsupportedRemoteFontId = null
@@ -104,16 +142,6 @@ class PreferencesStore internal constructor(
         store(next)
         hasUnsyncedLocalChange = true
         scheduleSync()
-    }
-
-    // A font of the web client the app cannot render is shown with the default font, but sent back untouched, so that
-    // opening the app does not erase that choice on the web.
-    private fun applyRemote(remote: JsonObject) {
-        unsupportedRemoteFontId = RemotePreferencesCodec.unsupportedFontId(remote)
-
-        val merged = RemotePreferencesCodec.decode(remote, mutableState.value)
-
-        if (merged != mutableState.value) store(merged)
     }
 
     private fun store(preferences: AppPreferences) {
@@ -141,8 +169,11 @@ private fun SharedPreferences.readPreferences(): AppPreferences {
     val defaults = ReaderPreferences.DEFAULT
 
     return AppPreferences(
+        calendarFormat = CalendarDateFormat.stored(getString(CalendarDateFormat.KEY, null)),
         themeMode = ThemeMode.fromId(getString(KEY_THEME_MODE, null)),
         accent = AccentId.fromId(getString(KEY_ACCENT, null)),
+        appThemeId = getString(KEY_APP_THEME, null) ?: AppTheme.DEFAULT.id,
+        pureBlack = getBoolean(KEY_PURE_BLACK, false),
         reader = ReaderPreferences(
             fontSize = getInt(KEY_FONT_SIZE, defaults.fontSize),
             lineHeight = getFloat(KEY_LINE_HEIGHT, defaults.lineHeight),
@@ -160,8 +191,11 @@ private fun SharedPreferences.readPreferences(): AppPreferences {
 }
 
 private fun SharedPreferences.writePreferences(value: AppPreferences) = edit {
+    putString(CalendarDateFormat.KEY, value.calendarFormat.name)
     putString(KEY_THEME_MODE, value.themeMode.id)
     putString(KEY_ACCENT, value.accent.id)
+    putString(KEY_APP_THEME, value.appThemeId)
+    putBoolean(KEY_PURE_BLACK, value.pureBlack)
     putInt(KEY_FONT_SIZE, value.reader.fontSize)
     putFloat(KEY_LINE_HEIGHT, value.reader.lineHeight)
     putFloat(KEY_PARAGRAPH_GAP, value.reader.paragraphGap)

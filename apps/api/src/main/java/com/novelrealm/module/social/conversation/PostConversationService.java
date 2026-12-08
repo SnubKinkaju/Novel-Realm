@@ -1,0 +1,137 @@
+package com.novelrealm.module.social.conversation;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.function.Function;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.feed.SocialFeedService;
+import com.novelrealm.module.social.feed.SocialPostResponse;
+import com.novelrealm.module.social.feed.SocialPostResponse.SocialActorResponse;
+import com.novelrealm.platform.web.CursorPageResponse;
+
+@Service
+@Transactional
+class PostConversationService {
+
+    private static final String REPLY = """
+            SELECT r.id, r.author_id, u.pseudo, u.avatar_url, r.body, r.published_at, u.id = :viewer AS mine,
+                (:admin OR u.id = :viewer OR p.author_id = :viewer) AS removable
+            FROM social_reply r JOIN users u ON u.id = r.author_id JOIN social_post p ON p.id = r.post_id
+            """;
+
+    /** The signed-in member, and whether the allow-list of the administrators names them. */
+    record Reader(String email, boolean admin) {}
+
+    private final JdbcClient jdbc;
+    private final SocialAccessService access;
+    private final SocialFeedService feed;
+
+    PostConversationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed) {
+        this.jdbc = jdbc;
+        this.access = access;
+        this.feed = feed;
+    }
+
+    /** The replies the viewer can read, newest first, less those they reported, as a reported post leaves their Fil. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    CursorPageResponse<SocialReplyResponse> replies(Reader reader, long post, boolean reveal, @Nullable String cursor, int limit) {
+        long viewer = access.viewer(reader.email());
+        requireOpen(feed.post(viewer, post, reveal));
+
+        var rows = jdbc.sql(REPLY + """
+                WHERE r.post_id = :post AND social_can_read(:viewer, u.id) AND r.id < :before
+                  AND NOT EXISTS (SELECT 1 FROM social_report s WHERE s.reporter_id = :viewer AND s.reply_id = r.id
+                      AND s.kind = 'REPLY')
+                ORDER BY r.id DESC LIMIT :limit
+                """).param("viewer", viewer).param("admin", reader.admin()).param("post", post)
+                .param("before", CursorPageResponse.before(cursor))
+                .param("limit", CursorPageResponse.limit(limit) + 1).query(PostConversationService::read).list();
+
+        return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
+    }
+
+    SocialReplyResponse reply(Reader reader, long post, boolean reveal, SocialReplyRequest request) {
+        long viewer = access.viewer(reader.email());
+        lockPost(viewer, post);
+        requireOpen(feed.post(viewer, post, reveal));
+        long reply = jdbc.sql("INSERT INTO social_reply(post_id, author_id, body) VALUES (?, ?, ?) RETURNING id")
+                .params(post, viewer, request.body().strip()).query(Long.class).single();
+
+        return jdbc.sql(REPLY + " WHERE r.id = :id").param("viewer", viewer).param("admin", reader.admin())
+                .param("id", reply).query(PostConversationService::read).single();
+    }
+
+    /**
+     * Removes the reply for its author, for the author of the post when they can read the reply, and for an
+     * administrator; its reports are settled with it, the content they were about being gone.
+     */
+    void removeReply(Reader reader, long post, long reply) {
+        long viewer = access.viewer(reader.email());
+        boolean removable = jdbc.sql("""
+                SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
+                WHERE r.id = :reply AND r.post_id = :post
+                  AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_can_read(:viewer, r.author_id)))
+                FOR UPDATE OF r
+                """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
+                .query(Long.class).optional().isPresent();
+
+        if (!removable) {
+            throw SocialAccessService.unavailable();
+        }
+
+        jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE reply_id = ? AND kind = 'REPLY'")
+                .param(reply).update();
+        jdbc.sql("DELETE FROM social_reply WHERE id = ?").param(reply).update();
+    }
+
+    SocialPostResponse react(String email, long post, boolean add, boolean reveal) {
+        long viewer = access.viewer(email);
+        lockPost(viewer, post);
+        var current = feed.post(viewer, post, reveal);
+
+        if (add) {
+            requireOpen(current);
+            jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
+                    .params(post, viewer).update();
+        } else {
+            jdbc.sql("DELETE FROM social_reaction WHERE post_id = ? AND user_id = ?").params(post, viewer).update();
+        }
+
+        return feed.post(viewer, post, reveal);
+    }
+
+    private void lockPost(long viewer, long post) {
+        long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
+                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+        access.lockMembers(viewer, author);
+
+        boolean exists = jdbc.sql("SELECT id FROM social_post WHERE id = ? FOR KEY SHARE").param(post)
+                .query(Long.class).optional().isPresent();
+
+        if (!exists) {
+            throw SocialAccessService.unavailable();
+        }
+    }
+
+    private static void requireOpen(SocialPostResponse post) {
+        if (post.spoilerHidden()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Révélez cette publication pour ouvrir les échanges.");
+        }
+    }
+
+    private static SocialReplyResponse read(ResultSet row, int index) throws SQLException {
+        var author = new SocialActorResponse(row.getLong("author_id"), row.getString("pseudo"), row.getString("avatar_url"));
+
+        return new SocialReplyResponse(row.getLong("id"), author, row.getString("body"), row.getTimestamp("published_at").toInstant(),
+                row.getBoolean("mine"), row.getBoolean("removable"));
+    }
+}

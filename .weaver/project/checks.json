@@ -151,6 +151,32 @@
       }
     }
   },
+  "mobile-feature-design": {
+    "judge": [
+      "node",
+      "tools/weaver/checks/diff-check.mjs",
+      "KD1=feature-design-drift",
+      "review:KD1=feature-design-inventory",
+      "--",
+      "node",
+      "tools/ci/linters/jvm/check-feature-design.mjs",
+      "--mode",
+      "report"
+    ],
+    "cwd": ".",
+    "when": [
+      "apps/mobile/app/src/main/java/com/novelrealm/mobile/feature/**/*.kt"
+    ],
+    "reads": "findings",
+    "timeoutSeconds": 120,
+    "rules": {
+      "feature-design-drift": "In a migrated feature, use the public kit family and the dimensions and colours of the resolved appearance.",
+      "feature-design-inventory": {
+        "statement": "Inventory feature UI calls with their location and the corresponding kit family. The owner chooses when to enable diff or strict mode for a feature.",
+        "level": "human"
+      }
+    }
+  },
   "mobile-folders": {
     "warn": [
       "node",
@@ -1173,6 +1199,11 @@
       },
       "protected-files-flagged": {
         "statement": "A change to a file that a guard forbids agents to write is listed for the owner: a script can write what no tool call names.",
+        "level": "human"
+      },
+      "applied-migrations-frozen": "A migration of `db/migrations/` that existed before the unit is never edited, moved or removed: a database in service has played it, and `mise db:migrate` replays it as it stands. A change of the schema is a new dated migration.",
+      "schema-changes-flagged": {
+        "statement": "A change to the database schema is listed for the owner: a migration, `db/init/`, `db/schema_snapshot.sql`. The owner plays it on the database in service with `mise db:migrate`.",
         "level": "human"
       }
     }

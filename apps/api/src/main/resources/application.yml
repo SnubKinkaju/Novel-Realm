@@ -10,22 +10,37 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/novelrealm
     username: ${DB_USER:novelrealm}
     password: ${DB_PASSWORD:novelrealm}
+    # Ten connections, Hikari's default, held on purpose: in the load test of 2026-12-06 a pool of 30 or 40 only moved
+    # the wait into PostgreSQL and made the p95 worse on 4 cores.
+    hikari:
+      maximum-pool-size: 10
+
+  # Platform threads, 200 at most, held on purpose: with virtual threads every request waited for the pool at once,
+  # and the API died of OutOfMemoryError at 12,800 test users in the load test.
+  threads:
+    virtual:
+      enabled: false
 
   # The schema belongs to db/init and db/migrations, never to Hibernate.
   jpa:
     hibernate:
       ddl-auto: none
     open-in-view: false
-    properties:
-      hibernate:
-        "[format_sql]": true
 
-  # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner) are
-  # checked by FileStorageService.
+  # The scheduled jobs of every module (the heartbeat of the streams, the purges, the nightly ingestion) share this
+  # scheduler. The ingestion hands its run to a thread of its own; the second thread keeps one slow job from holding
+  # back the heartbeat.
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+  # The transport limit of a multipart request. The limits of each upload (2 MB for an avatar, 4 MB for a banner, 8 MB
+  # for an image of the Fil) are checked by FileStorageService.
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 8MB
+      max-request-size: 9MB
 
   mail:
     host: smtp.gmail.com
@@ -56,7 +71,7 @@ app:
   upload-dir: ${UPLOAD_DIR:uploads}
 
   # The emails allowed to call the admin endpoints, comma-separated. Empty means nobody: the application has no roles
-  # yet. See docs/INGESTION.md.
+  # yet. See docs/architecture/security.md.
   admin-emails: ${ADMIN_EMAILS:}
 
   # One signed token (HS256): the `Authorization: Bearer` header for the mobile app, an httpOnly cookie for the web.
@@ -68,19 +83,41 @@ app:
     secret: ${JWT_SECRET:dev-only-secret-change-me-in-prod-min-32-bytes-long!!}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:604800}  # 7 days of inactivity
     cookie-name: ${JWT_COOKIE_NAME:access_token}
-    cookie-secure: ${JWT_COOKIE_SECURE:false}             # true in production (HTTPS)
-    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # None in production (distinct domains)
+    cookie-secure: ${JWT_COOKIE_SECURE:false}             # docker-compose.yml passes true, its dev overlay false
+    cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # the web client reaches the API on its own origin
+
+  # The limits of the sign-in, the registration and the check of the current password (module account.throttle): so
+  # many attempts per key within a window opened by the first one, over which the API answers 429 with Retry-After.
+  # A successful sign-in or password check clears the failures of its email or account. Past the welcome-mail cap,
+  # accounts are still created, without the mail.
+  auth:
+    throttle:
+      login-failures-per-email:
+        attempts: 10
+        window: 15m
+      login-attempts-per-address:
+        attempts: 30
+        window: 1m
+      registrations-per-address:
+        attempts: 10
+        window: 1h
+      password-failures-per-account:
+        attempts: 10
+        window: 15m
+      welcome-mails:
+        attempts: 100
+        window: 1h
 
   # The release this server runs, which the update prompt of the app reads (module.release). tools/server/deploy.sh
   # passes the version through docker-compose.release.yml; a development stack has none and advertises no release.
-  # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/DEPLOYMENT.md.
+  # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/operations/deployment.md.
   release:
     version: ${NOVELREALM_VERSION:}
     minimum-version: ${APP_MINIMUM_VERSION:}
 
   # Push notifications through Firebase Cloud Messaging. FIREBASE_CREDENTIALS_BASE64 is the JSON key of the service
   # account of the Firebase project, in base64; without it the server sends no push and the bell works as before.
-  # See docs/CONFIGURATION.md.
+  # See docs/operations/configuration.md.
   push:
     credentials-base64: ${FIREBASE_CREDENTIALS_BASE64:}
 
@@ -91,7 +128,7 @@ app:
     api-key: ${KLIPY_API_KEY:}
     base-url: https://api.klipy.com/api/v1
 
-# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/INGESTION.md.
+# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/features/ingestion.md.
 novelrealm:
   ingestion:
     enabled: ${INGESTION_ENABLED:true}            # turns the scheduled run off
@@ -127,8 +164,20 @@ server:
   # http://api:8080/. Without this setting, every address the API builds itself starts from there, and the Google
   # sign-in fails with redirect_uri_mismatch. `framework` trusts the X-Forwarded-* headers of the proxy to rebuild the
   # public address.
-  forward-headers-strategy: framework
-
-logging:
-  level:
-    "[org.hibernate.SQL]": debug
+  request:
+    header:
+      forwarded:
+        strategy: framework
+  # JSON only, which shrinks to about a fifth: the chapter list of a long novel goes from 420 KB to 88 KB. The streams
+  # of server-sent events stay out, since a compressed event would wait for the next ones. The nginx of the web
+  # container passes these bodies through without compressing them again.
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 1KB
+  # Every open app holds a server-sent event stream, which keeps its connection: Tomcat's default of 8,192 connections
+  # refused every new one, a sign-in included, once 8,192 streams were open. Each stream also keeps about 107 KB of
+  # heap, so the heap must follow this number: 20,000 streams held in a 3 GB heap in the load test, which the 4 GB
+  # memory limit of docker-compose.yml and the MaxRAMPercentage of the Dockerfile give. See docs/operations/configuration.md.
+  tomcat:
+    max-connections: ${SERVER_MAX_CONNECTIONS:20000}

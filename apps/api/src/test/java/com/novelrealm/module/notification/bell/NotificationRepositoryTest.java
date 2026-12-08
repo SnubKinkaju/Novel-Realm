@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.sql.DataSource;
 
@@ -72,7 +73,7 @@ class NotificationRepositoryTest {
         long seen = notify(recipient);
         long fresh = notify(recipient);
         long fresher = notify(recipient);
-        long seenSeq = entities.find(NotificationEntity.class, seen).getSeq();
+        long seenSeq = found(seen).getSeq();
 
         List<NotificationEntity> bell = notifications.findForUserAfter(recipient, seenSeq, false, FIRST_PAGE)
                 .getContent();
@@ -87,28 +88,40 @@ class NotificationRepositoryTest {
         notify(other);
 
         assertThat(notifications.findLatestSeq(recipient))
-                .isEqualTo(entities.find(NotificationEntity.class, newest).getSeq());
+                .isEqualTo(found(newest).getSeq());
         assertThat(notifications.findLatestSeq(actor)).isZero();
     }
 
     @Test
     void growsTheUnreadReactionGroupOfAMessageWithANewSeq() {
         long group = react(recipient);
-        long seqBefore = entities.find(NotificationEntity.class, group).getSeq();
+        long seqBefore = found(group).getSeq();
 
         assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).contains(group);
         assertThat(notifications.growReactionGroup(group, other)).isEqualTo(1);
 
-        NotificationEntity grown = entities.find(NotificationEntity.class, group);
+        NotificationEntity grown = found(group);
         assertThat(grown.getEventCount()).isEqualTo(2);
         assertThat(grown.getActorId()).isEqualTo(other);
         assertThat(grown.getSeq()).isGreaterThan(seqBefore);
     }
 
     @Test
+    void theLatestReactorActingAgainBringsTheGroupBackWithoutCountingTwice() {
+        long group = react(recipient);
+        long seqBefore = found(group).getSeq();
+
+        assertThat(notifications.growReactionGroup(group, actor)).isEqualTo(1);
+
+        NotificationEntity grown = found(group);
+        assertThat(grown.getEventCount()).isEqualTo(1);
+        assertThat(grown.getSeq()).isGreaterThan(seqBefore);
+    }
+
+    @Test
     void neverGrowsAReactionGroupOnceRead() {
         long group = react(recipient);
-        entities.find(NotificationEntity.class, group).markRead();
+        found(group).markRead();
         entities.flush();
 
         assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).isEmpty();
@@ -128,7 +141,7 @@ class NotificationRepositoryTest {
     void listsTheUnreadOnlyWhenAsked() {
         long read = notify(recipient);
         long unread = notify(recipient);
-        entities.find(NotificationEntity.class, read).markRead();
+        found(read).markRead();
         entities.flush();
 
         assertThat(notifications.findForUser(recipient, true, FIRST_PAGE).getContent())
@@ -148,6 +161,27 @@ class NotificationRepositoryTest {
         assertThat(marked).isEqualTo(2);
         assertThat(notifications.countByUserIdAndReadFalse(recipient)).isZero();
         assertThat(notifications.countByUserIdAndReadFalse(other)).isEqualTo(1);
+    }
+
+    @Test
+    void aVisibleMessageConsumesEveryMatchingRowOnlyForItsRecipientAndSourceKind() {
+        long reply = notify(recipient);
+        long group = react(recipient);
+        long foreign = notify(other);
+        MessagePostedEvent passage = new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, 1L, actor, chapter, 0, "Hi");
+        long mention = entities.persistAndFlush(new NotificationEntity(NotificationType.MENTION, recipient, novel, passage)).getId();
+        long publication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, chapter, 2)).getId();
+        long adjacent = insertChapter(4, "Next");
+        long nextPublication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, adjacent, 1)).getId();
+        List<Long> posted = List.of(reply, group, foreign, mention, publication, nextPublication, -1L);
+
+        assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isEqualTo(2);
+        assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isZero();
+        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, publication, nextPublication);
+        assertThat(notifications.markChapterRead(recipient, chapter)).isEqualTo(1);
+        assertThat(notifications.markChapterRead(recipient, chapter)).isZero();
+        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, nextPublication);
+        assertThat(notifications.findUnreadIds(other, posted)).containsExactly(foreign);
     }
 
     @Test
@@ -183,6 +217,10 @@ class NotificationRepositoryTest {
         MessagePostedEvent reactedTo =
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 1L, authorId, chapter, null, "hello");
         return entities.persistAndFlush(NotificationEntity.reaction(actor, novel, reactedTo)).getId();
+    }
+
+    private NotificationEntity found(long id) {
+        return Objects.requireNonNull(entities.find(NotificationEntity.class, id));
     }
 
     /** Another connection runs outside the transaction of the test, as a concurrent writer would. */

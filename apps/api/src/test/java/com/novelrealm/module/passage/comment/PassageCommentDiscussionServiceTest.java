@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
@@ -100,7 +101,7 @@ class PassageCommentDiscussionServiceTest {
         verify(votes).deleteFor(SourceKind.PASSAGE_COMMENT, ids);
     }
 
-    private static PassageAnnotationEntity comment(long id, long userId, PassageAnnotationEntity parent) {
+    private static PassageAnnotationEntity comment(long id, long userId, @Nullable PassageAnnotationEntity parent) {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(userId, ANCHOR, parent, "Hi");
         ReflectionTestUtils.setField(comment, "id", id);
 

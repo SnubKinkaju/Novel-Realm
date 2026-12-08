@@ -1,163 +1,197 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import com.novelrealm.mobile.core.data.reading.ChapterGestureStore
+import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.feature.novel.filter.ChapterSwipeMode
+import com.novelrealm.mobile.feature.novel.filter.ChapterViewEditor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
-import com.novelrealm.mobile.core.data.discussion.CommentRepository
-import com.novelrealm.mobile.core.data.reading.FavoriteRepository
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
+import com.novelrealm.mobile.core.network.presentationMessage
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.userMessage
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.novel.selection.ChapterMark
+import com.novelrealm.mobile.feature.novel.resume.opening
+import com.novelrealm.mobile.feature.novel.selection.markFor
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/**
- * The page of a novel gathers several sources. Only the novel itself is required: when another source fails, its
- * part of the page stays empty. A change of the reading progress or of a bookmark shows at once and the server
- * follows; when the server refuses it, the page reloads what the server holds.
- */
 class NovelDetailViewModel(
     private val novelId: Long,
+    private val readingRepository: NovelReadingRepository,
     private val novelRepository: NovelRepository,
     private val chapterRepository: ChapterRepository,
-    private val progressRepository: ProgressRepository,
-    private val favoriteRepository: FavoriteRepository,
-    private val commentRepository: CommentRepository,
+    private val gestureStore: ChapterGestureStore,
+    private val activityRepository: ChapterActivityRepository,
 ) : ViewModel() {
 
-    private val mutableUiState = MutableStateFlow(NovelDetailUiState(novelId = novelId))
+    private val mutableUiState = MutableStateFlow(NovelDetailUiState(novelId = novelId,
+        swipes = ChapterSwipeMode.stored(gestureStore.read())))
     val uiState: StateFlow<NovelDetailUiState> = mutableUiState.asStateFlow()
 
+    private val changes = Mutex()
+
+    private val views = ChapterViewEditor(novelId, readingRepository, viewModelScope, uiState, ::edit, changes)
+
+    /** Whether the marks of the member arrived, which makes the page worth drawing again at its next opening. */
+    private var marksKnown = false
+
+    private val session = activityRepository.session()
+
     init {
-        load()
-    }
+        val seeded = seeded()
 
-    fun onAction(action: NovelDetailAction) {
-        val current = mutableUiState.value
+        if (seeded == null) {
+            load()
+        } else {
+            marksKnown = true
+            edit { seeded }
+            fetch(refresh = true)
+        }
 
-        when (action) {
-            NovelDetailAction.Retry -> load()
-            NovelDetailAction.RefreshProgress -> refreshOnReturn()
-            NovelDetailAction.ToggleSortOrder -> mutableUiState.update { it.copy(ascending = !it.ascending) }
-            is NovelDetailAction.ChangeSelection -> mutableUiState.update { it.afterSelection(action.change) }
-            is NovelDetailAction.MarkChapterRead -> markChapterRead(action.chapterId, action.read)
-            is NovelDetailAction.MarkAllRead -> markChapters(current.chapters.map { it.id }, action.read)
-            is NovelDetailAction.MarkSelectedRead -> markChapters(current.selection.selectedIds.toList(), action.read)
-            is NovelDetailAction.MarkReadUpTo -> markChapters(current.chapterIdsUpTo(action.chapterId), read = true)
-            NovelDetailAction.MarkReadUpToSelection -> markChapters(current.chapterIdsUpToSelection(), read = true)
-            is NovelDetailAction.ToggleBookmark -> toggleBookmark(action.chapterId)
-            is NovelDetailAction.BookmarkSelected -> bookmarkSelected(action.bookmarked)
-            // The screen handles the rest: navigation, and the library through its own ViewModel.
-            is NovelDetailAction.OpenChapter, NovelDetailAction.OpenReviews, NovelDetailAction.Back,
-            is NovelDetailAction.Library,
-            -> Unit
+        // The chapter the resume bar shows is made ready for the reader before the tap, the last one shown alone.
+        viewModelScope.launch {
+            uiState.map { state -> state.resumeTarget?.opening(state.resume) }.distinctUntilChanged()
+                .collectLatest { opening -> opening?.let { chapterRepository.prepare(it.chapterId, it.percent) } }
         }
     }
 
-    private fun load() {
-        mutableUiState.update { it.copy(isLoading = true, error = null) }
+    /** A page opened again in the session draws what it last showed, then refreshes it under the indicator. */
+    private fun seeded(): NovelDetailUiState? {
+        val novel = novelRepository.cachedDetail(novelId)
+        val chapters = chapterRepository.cachedChapters(novelId)
+        val reading = activityRepository.lastShown(novelId)
 
-        viewModelScope.launch {
-            val chapters = async { fetchChapters() }
-            val progress = launch { refreshProgress() }
+        return if (novel == null || chapters == null || reading == null) null
+        else mutableUiState.value.shownAgain(novel, chapters, reading)
+    }
 
-            when (val detail = novelRepository.getNovelDetail(novelId)) {
-                is ApiResult.Error -> mutableUiState.update { it.copy(isLoading = false, error = detail.userMessage()) }
-                is ApiResult.Success -> {
-                    val sortedChapters = chapters.await()
-                    progress.join()
-                    mutableUiState.update { it.copy(isLoading = false, novel = detail.data, chapters = sortedChapters) }
+    override fun onCleared() {
+        if (marksKnown) activityRepository.remember(novelId, session, mutableUiState.value.readingShown())
+    }
+
+    fun onAction(action: NovelDetailAction) {
+        when (action) {
+            NovelDetailAction.Retry -> load()
+            is NovelDetailAction.SetSwipes -> {
+                gestureStore.write(action.mode.name)
+                edit { it.copy(swipes = action.mode) }
+            }
+            is ChapterViewAction -> views.onAction(action)
+            NovelDetailAction.Refresh -> load(refresh = true)
+            NovelDetailAction.RefreshProgress -> refreshOnReturn()
+            else -> {
+                val change = mutableUiState.value.markFor(action)
+
+                if (change == null) edit { it.after(action) } else viewModelScope.launch {
+                    mark(change)
                 }
             }
         }
     }
 
-    /** The first showing of the page comes while it loads, which fetches the progress already. */
-    private fun refreshOnReturn() {
-        if (!mutableUiState.value.isLoading) viewModelScope.launch { refreshProgress() }
+    private fun edit(transform: (NovelDetailUiState) -> NovelDetailUiState) {
+        mutableUiState.update { transform(it).reordered() }
     }
 
-    private suspend fun refreshProgress() = coroutineScope {
-        val progress = async { progressRepository.getNovelProgress(novelId) }
-        val favorites = async { favoriteRepository.getForNovel(novelId) }
-        val commentCounts = async { commentRepository.getCountsByNovel(novelId) }
+    private fun load(refresh: Boolean = false) {
+        if (refresh && mutableUiState.value.isRefreshing) return
 
-        progress.await().dataOrNull()?.let { entries ->
-            mutableUiState.update { it.copy(progress = entries.associateBy { entry -> entry.chapterId }) }
-        }
-
-        favorites.await().dataOrNull()?.let { entries ->
-            val chapterIds = entries.map { favorite -> favorite.chapterId }.toSet()
-            mutableUiState.update { it.copy(favoriteChapterIds = chapterIds) }
-        }
-
-        commentCounts.await().dataOrNull()?.let { counts ->
-            mutableUiState.update { it.copy(commentCounts = counts) }
-        }
+        edit { if (refresh) it.copy(isRefreshing = true) else it.copy(isLoading = true, error = null) }
+        fetch(refresh)
     }
 
-    private suspend fun fetchChapters(): List<ChapterResponse> =
-        chapterRepository.getChapters(novelId).dataOrNull().orEmpty().sortedBy { it.chapterNumber }
-
-    private fun markChapterRead(chapterId: Long, read: Boolean) {
-        mutableUiState.update { it.withReadState(listOf(chapterId), read) }
+    private fun fetch(refresh: Boolean) {
         viewModelScope.launch {
-            if (progressRepository.markRead(chapterId, read) is ApiResult.Error) refreshProgress()
-        }
-    }
+            val chapters = async { chapterRepository.getChapters(novelId).dataOrNull() }
+            val progress = launch { refreshProgress() }
+            val detail = novelRepository.getNovelDetail(novelId)
 
-    private fun markChapters(chapterIds: List<Long>, read: Boolean) {
-        if (chapterIds.isEmpty()) return
+            if (!refresh && detail is ApiResult.Error) {
+                edit {
+                    it.copy(isLoading = false, error = detail.pageMessage(),
+                        connectionFailed = detail.isConnectionFailure)
+                }
 
-        mutableUiState.update { it.withReadState(chapterIds, read) }
-        viewModelScope.launch {
-            if (progressRepository.markBatch(chapterIds, read) is ApiResult.Error) refreshProgress()
-        }
-    }
-
-    private fun toggleBookmark(chapterId: Long) {
-        val wasBookmarked = chapterId in mutableUiState.value.favoriteChapterIds
-
-        mutableUiState.update { it.withBookmarks(listOf(chapterId), bookmarked = !wasBookmarked) }
-        viewModelScope.launch {
-            val result = if (wasBookmarked) {
-                favoriteRepository.remove(chapterId)
-            } else {
-                favoriteRepository.add(chapterId)
+                return@launch
             }
 
-            if (result is ApiResult.Error) refreshProgress()
+            if (!refresh) edit { it.showingNovel(detail) }
+
+            val fetched = chapters.await()
+            progress.join()
+            edit { it.afterNovelLoad(detail, fetched, refresh) }
         }
     }
 
-    /** The server bookmarks one chapter per call, so the calls of a selection run in parallel. */
-    private fun bookmarkSelected(bookmarked: Boolean) {
-        val chapterIds = mutableUiState.value.selection.selectedIds.toList()
+    /** Back from the reader only the reading moved, so [withView] false leaves the saved view of the list. */
+    private suspend fun refreshProgress(withView: Boolean = true) = changes.withLock {
+        coroutineScope {
+            launch { refreshResume() }
 
-        if (chapterIds.isEmpty()) return
+            if (withView) launch { views.refresh() }
 
-        mutableUiState.update { it.withBookmarks(chapterIds, bookmarked) }
-        viewModelScope.launch {
-            chapterIds.map { id ->
-                async { if (bookmarked) favoriteRepository.add(id) else favoriteRepository.remove(id) }
-            }.awaitAll()
+            refreshActivity()
+        }
+    }
 
-            refreshProgress()
+    private fun refreshOnReturn() {
+        val swipes = ChapterSwipeMode.stored(gestureStore.read())
+        edit { it.copy(swipes = swipes) }
+
+        if (!mutableUiState.value.isLoading) viewModelScope.launch { refreshProgress(withView = false) }
+    }
+
+    private suspend fun refreshActivity() {
+        val activity = activityRepository.forNovel(novelId)
+
+        if (activity.progress != null && activity.bookmarks != null) marksKnown = true
+        edit {
+            it.copy(progress = activity.progress ?: it.progress, favoriteChapterIds = activity.bookmarks
+                ?: it.favoriteChapterIds)
+        }
+    }
+
+    private suspend fun refreshResume() {
+        readingRepository.resume(novelId).dataOrNull()?.let { response ->
+            edit { it.copy(resume = response) }
+        }
+    }
+
+    private suspend fun mark(request: ChapterMark) = changes.withLock {
+        val before = mutableUiState.value
+        val change = request.changing(before)
+        edit { change.applyTo(it).copy(listError = null) }
+
+        if (change.ids.isEmpty()) return@withLock
+
+        when (val answer = readingRepository.mark(novelId, change.ids, change.enabled, change.bookmark)) {
+            is ApiResult.Error -> edit { change.restore(it, before) }
+            is ApiResult.Success -> {
+                if (answer.data.size < change.ids.size) refreshActivity()
+
+                if (!change.bookmark) refreshResume()
+            }
         }
     }
 
@@ -167,13 +201,15 @@ class NovelDetailViewModel(
                 val container = appContainer()
                 NovelDetailViewModel(
                     novelId = createSavedStateHandle().toRoute<NovelDetailRoute>().novelId,
+                    readingRepository = container.novelReadingRepository,
                     novelRepository = container.novelRepository,
                     chapterRepository = container.chapterRepository,
-                    progressRepository = container.progressRepository,
-                    favoriteRepository = container.favoriteRepository,
-                    commentRepository = container.commentRepository,
+                    gestureStore = container.chapterGestureStore,
+                    activityRepository = container.chapterActivityRepository,
                 )
             }
         }
     }
 }
+
+internal fun ApiResult.Error.pageMessage(): String = presentationMessage(ServerUnavailable)

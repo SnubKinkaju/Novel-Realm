@@ -13,16 +13,20 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 class PushHandler(
     private val session: SessionStore,
     private val store: PushStore,
+    private val onChange: () -> Unit,
     private val show: (PushMessage) -> Unit,
 ) {
 
     fun onMessage(data: Map<String, String>) {
-        val message = pushMessageOf(data)
+        if (!isForTheSignedInUser(data)) return
 
-        if (message == null || !isForTheSignedInUser(data)) return
+        if (data["sync"] != "notification-read") {
+            val message = pushMessageOf(data) ?: return
+            store.recordSeq(message.seq)
+            show(message)
+        }
 
-        store.recordSeq(message.seq)
-        show(message)
+        onChange()
     }
 
     /**

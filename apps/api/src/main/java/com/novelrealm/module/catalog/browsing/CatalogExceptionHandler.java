@@ -14,7 +14,6 @@ class CatalogExceptionHandler {
 
     @ExceptionHandler({NovelNotFoundException.class, ChapterNotFoundException.class})
     ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage()));
+        return ErrorResponse.respond(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 }

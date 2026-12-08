@@ -1,0 +1,480 @@
+package com.novelrealm.module.messaging.conversation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.messaging.delivery.DirectPushEvent;
+import com.novelrealm.module.messaging.delivery.MessagingPushService;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(PostgresContainerConfiguration.class)
+class DirectConversationControllerIntegrationTest {
+
+    private static final String CHATS = "/api/messaging/conversations";
+    private static final String UNREAD = "/api/messaging/unread";
+    private static final String SETTINGS = "/api/messaging/settings";
+    private static final String PRIVACY = "/api/me/social-preferences";
+    private static final String FOLLOWS = "/api/me/following/";
+    private static final String BLOCKS = "/api/me/blocks/";
+    private static final JsonMapper JSON = JsonMapper.shared();
+
+    private final HttpClient http = HttpClient.newHttpClient();
+    private final List<Long> users = new ArrayList<>();
+    @LocalServerPort private int port;
+    @Autowired private JdbcClient jdbc;
+    @Autowired private JwtEncoder tokens;
+    @Autowired private MessagingPushService push;
+
+    private Member alice;
+    private Member bob;
+
+    @BeforeEach
+    void prepare() {
+        alice = member("Alice");
+        bob = member("Bob");
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.sql("DELETE FROM users WHERE id IN (:users)").param("users", users).update();
+    }
+
+    @Test
+    void strangersCannotObserveRequestReadsDeliveryTypingOrDeclines() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        assertThat(get(bob, CHATS + "?filter=requests").get("items").size()).isZero();
+        long first = send(alice, chat, "Bonjour");
+        assertThat(get(bob, CHATS + "?filter=requests").at("/items/0/unreadCount").asLong()).isEqualTo(1);
+        assertThat(get(bob, CHATS).get("items").size()).isZero();
+        assertThat(get(bob, UNREAD).get("requestUnreadCount").asLong()).isEqualTo(1);
+        put(bob, thread + "/read", Map.of("messageId", first));
+        put(bob, thread + "/delivered", Map.of("messageId", first));
+        assertThat(status(alice, chat, first)).isEqualTo("SENT");
+        call(bob, "PUT", thread + "/typing", Map.of("typing", true), 409);
+        call(alice, "POST", thread + "/messages", text("Encore"), 409);
+        call(bob, "DELETE", thread + "/request", null, 204);
+        assertThat(get(bob, CHATS + "?filter=requests").get("items").size()).isZero();
+        assertThat(get(alice, thread).get("status").asString()).isEqualTo("OUTGOING_REQUEST");
+        call(alice, "POST", thread + "/messages", text("Encore"), 409);
+    }
+
+    @Test
+    void theMemberWhoDeclinedARequestOpensItAgainAndAnAcceptanceLetsBothWrite() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        send(alice, chat, "Bonjour");
+        call(bob, "DELETE", thread + "/request", null, 204);
+        call(bob, "PUT", FOLLOWS + alice.id(), null, 200);
+        call(alice, "PUT", FOLLOWS + bob.id(), null, 200);
+
+        assertThat(get(bob, "/api/messaging/candidates").at("/items/0/conversationId").isNull()).isTrue();
+        assertThat(open(bob, alice)).isEqualTo(chat);
+        assertThat(get(bob, thread).get("status").asString()).isEqualTo("INCOMING_REQUEST");
+        call(alice, "POST", thread + "/messages", text("Encore"), 409);
+        put(bob, thread + "/accept", null);
+        send(alice, chat, "Merci");
+        send(bob, chat, "Avec plaisir");
+        assertThat(get(alice, thread).get("status").asString()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void acceptanceKeepsPrivateReadsAndReceiptsRespectTheCurrentSetting() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        long first = send(alice, chat, "Un");
+        put(bob, thread + "/read", Map.of("messageId", first));
+        put(bob, thread + "/accept", null);
+        assertThat(get(bob, CHATS).at("/items/0/status").asString()).isEqualTo("ACTIVE");
+        assertThat(status(alice, chat, first)).isEqualTo("SENT");
+        long second = send(alice, chat, "Deux");
+        put(bob, thread + "/delivered", Map.of("messageId", second));
+        assertThat(status(alice, chat, second)).isEqualTo("DELIVERED");
+        patch(bob, SETTINGS, Map.of("readReceipts", false));
+        put(bob, thread + "/read", Map.of("messageId", second));
+        assertThat(get(bob, UNREAD).get("unreadCount").asLong()).isZero();
+        patch(bob, SETTINGS, Map.of("readReceipts", true));
+        assertThat(status(alice, chat, second)).isEqualTo("DELIVERED");
+        long third = send(alice, chat, "Trois");
+        put(bob, thread + "/read", Map.of("messageId", third));
+        put(bob, thread + "/read", Map.of("messageId", first));
+        assertThat(status(alice, chat, third)).isEqualTo("SEEN");
+        assertThat(get(bob, UNREAD).get("unreadCount").asLong()).isZero();
+    }
+
+    @Test
+    void privateProfilesDefaultToFollowersWhileTheExplicitSettingUsesTheOppositeEdge() throws Exception {
+        patch(bob, PRIVACY, Map.of("privateProfile", true));
+        assertThat(get(bob, SETTINGS).get("effectiveAudience").asString()).isEqualTo("FOLLOWERS");
+        call(alice, "POST", CHATS, Map.of("memberId", bob.id()), 403);
+        call(alice, "PUT", FOLLOWS + bob.id(), null, 200);
+        call(alice, "POST", CHATS, Map.of("memberId", bob.id()), 403);
+        put(bob, "/api/me/follow-requests/" + alice.id() + "/accept", null);
+        long chat = open(alice, bob);
+        patch(bob, SETTINGS, Map.of("whoCanWrite", "FOLLOWING"));
+        call(alice, "POST", CHATS + "/" + chat + "/messages", text("No"), 403);
+        call(bob, "PUT", FOLLOWS + alice.id(), null, 200);
+        send(alice, chat, "Yes");
+        assertThat(get(bob, CHATS).at("/items/0/status").asString()).isEqualTo("ACTIVE");
+        patch(bob, SETTINGS, Map.of("whoCanWrite", "NOBODY"));
+        call(alice, "POST", CHATS + "/" + chat + "/messages", text("No"), 403);
+        patch(bob, SETTINGS, Map.of("useProfileDefault", true));
+        assertThat(get(bob, SETTINGS).get("effectiveAudience").asString()).isEqualTo("FOLLOWERS");
+    }
+
+    @Test
+    void blockingInEitherDirectionHidesHistoryCountersAndPush() throws Exception {
+        long chat = open(alice, bob);
+        long message = send(alice, chat, "Privé");
+        String thread = CHATS + "/" + chat;
+        var event = new DirectPushEvent(bob.id(), chat, message);
+
+        for (Member blocker : List.of(alice, bob)) {
+            Member blocked = blocker.equals(alice) ? bob : alice;
+            put(blocker, BLOCKS + blocked.id(), null);
+
+            for (var reader : List.of(alice, bob)) {
+                call(reader, "GET", thread + "/messages", null, 404);
+                call(reader, "GET", thread, null, 404);
+                call(reader, "POST", thread + "/messages", text("No"), 404);
+                assertThat(get(reader, CHATS + "?filter=requests").get("items").size()).isZero();
+                assertThat(get(reader, CHATS).get("items").size()).isZero();
+                assertThat(get(reader, UNREAD).get("unreadCount").asLong()).isZero();
+            }
+
+            assertThat(push.payload(event)).isEmpty();
+            call(blocker, "DELETE", BLOCKS + blocked.id(), null, 204);
+        }
+    }
+
+    @Test
+    void concurrentRetriesProduceOneMessageOneRequestAndOneUnread() throws Exception {
+        long chat = open(alice, bob);
+        var body = text("Unique");
+        var url = CHATS + "/" + chat + "/messages";
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<Long> send = () -> call(alice, "POST", url, body, 201).get("id").asLong();
+            var results = pool.invokeAll(List.of(send, send));
+
+            assertThat(results.getFirst().get()).isEqualTo(results.getLast().get());
+        }
+
+        assertThat(get(bob, UNREAD).get("unreadCount").asLong()).isEqualTo(1);
+        assertThat(get(bob, url).get("items").size()).isEqualTo(1);
+        call(alice, "POST", url, Map.of("clientId", body.get("clientId"), "kind", "TEXT", "text", "Changed"), 409);
+    }
+
+    @Test
+    void messageCursorsWorkInBothDirectionsAndExcludeOnlyTheViewersHiddenRows() throws Exception {
+        long chat = active();
+        var url = CHATS + "/" + chat + "/messages";
+        long first = send(alice, chat, "Un");
+        long middle = send(bob, chat, "Deux");
+        long last = send(alice, chat, "Trois");
+        var recent = get(bob, url + "?limit=2");
+        assertThat(recent.at("/items/0/id").asLong()).isEqualTo(middle);
+        assertThat(recent.at("/items/1/id").asLong()).isEqualTo(last);
+        assertThat(get(bob, url + "?before=" + recent.get("beforeCursor").asLong()).at("/items/0/id").asLong()).isEqualTo(first);
+        assertThat(get(bob, url + "?after=" + first + "&limit=1").at("/items/0/id").asLong()).isEqualTo(middle);
+        call(bob, "DELETE", url + "/" + middle, null, 204);
+        assertThat(get(bob, url).get("items").size()).isEqualTo(2);
+        assertThat(get(alice, url).get("items").size()).isEqualTo(3);
+        call(bob, "GET", url + "?before=12&after=1", null, 400);
+    }
+
+    @Test
+    void repliesReactionsAndRetractionsUpdateLivePreviewsAndUnreadCounts() throws Exception {
+        long chat = active();
+        var url = CHATS + "/" + chat + "/messages";
+        long id = send(alice, chat, "Initial");
+        var reply = call(bob, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "Réponse", "replyToId", id), 201);
+        String target = url + "/" + id;
+        patch(alice, target, Map.of("text", "Corrigé"));
+        assertThat(get(bob, target).get("editedAt").isString()).isTrue();
+        assertThat(get(bob, url + "/" + reply.get("id").asLong()).at("/reply/excerpt").asString()).isEqualTo("Corrigé");
+        put(bob, target + "/reaction", Map.of("emoji", "👍"));
+        put(bob, target + "/reaction", Map.of("emoji", "💙"));
+        assertThat(get(alice, target).get("reactions").size()).isEqualTo(1);
+        assertThat(get(alice, target).at("/reactions/0/emoji").asString()).isEqualTo("💙");
+        call(bob, "DELETE", target + "/everyone", null, 404);
+        jdbc.sql("UPDATE dm_message SET created_at = now() - interval '16 minutes' WHERE id = ?").param(id).update();
+        call(alice, "PATCH", target, Map.of("text", "Tard"), 409);
+        call(alice, "DELETE", target + "/everyone", null, 204);
+        var tombstone = get(bob, target);
+        assertThat(tombstone.get("removed").asBoolean()).isTrue();
+        assertThat(tombstone.get("text").isNull()).isTrue();
+        assertThat(tombstone.get("reactions").size()).isZero();
+        assertThat(get(bob, url + "/" + reply.get("id").asLong()).at("/reply/removed").asBoolean()).isTrue();
+        assertThat(get(bob, UNREAD).get("unreadCount").asLong()).isZero();
+        call(alice, "PATCH", target, Map.of("text", "Retour"), 409);
+    }
+
+    @Test
+    void firstMessageQuotaSurvivesDeclinesAndDoesNotChargeAcceptedThreads() throws Exception {
+        long ongoing = active();
+
+        for (int i = 0; i < 10; i++) {
+            Member peer = member("Peer");
+            long chat = open(alice, peer);
+            send(alice, chat, "Bonjour");
+            call(peer, "DELETE", CHATS + "/" + chat + "/request", null, 204);
+        }
+
+        long next = open(alice, member("Next"));
+        call(alice, "POST", CHATS + "/" + next + "/messages", text("Encore"), 429);
+        send(alice, ongoing, "Toujours disponible");
+    }
+
+    @Test
+    void inboxPagingPinLimitSearchAndArchiveArePersonal() throws Exception {
+        var ids = new ArrayList<Long>();
+
+        for (int i = 0; i < 4; i++) {
+            Member reader = member("Neighbor" + i);
+            long id = open(alice, reader);
+            send(alice, id, "Test");
+            ids.add(id);
+        }
+
+        for (long id : ids.subList(0, 3)) {
+            patch(alice, CHATS + "/" + id, Map.of("pinned", true));
+        }
+
+        call(alice, "PATCH", CHATS + "/" + ids.getLast(), Map.of("pinned", true), 409);
+        var page = get(alice, CHATS + "?limit=2");
+        var next = get(alice, CHATS + "?limit=2&cursor=" + page.get("nextCursor").asString());
+        assertThat(page.at("/items/0/id").asLong()).isEqualTo(ids.get(2));
+        assertThat(next.at("/items/1/id").asLong()).isEqualTo(ids.getLast());
+        assertThat(get(alice, CHATS + "?q=Neighbor3").get("items").size()).isEqualTo(1);
+        patch(alice, CHATS + "/" + ids.getLast(), Map.of("archived", true));
+        assertThat(get(alice, CHATS + "?filter=archived").at("/items/0/id").asLong()).isEqualTo(ids.getLast());
+        patch(alice, CHATS + "/" + ids.getLast(), Map.of("archived", false));
+        assertThat(get(alice, CHATS + "?filter=inbox&q=Neighbor3").at("/items/0/id").asLong()).isEqualTo(ids.getLast());
+    }
+
+    @Test
+    void pushUsesTheRecipientPreviewSettingMuteAndReadState() throws Exception {
+        long chat = active();
+        long msg = send(alice, chat, "Bonjour !");
+        var event = new DirectPushEvent(bob.id(), chat, msg);
+        assertThat(push.payload(event).orElseThrow()).containsEntry("preview", "Bonjour !").containsEntry("groupKey", "dm:" + chat)
+                .containsEntry("channel", "direct_messages").doesNotContainKey("notificationId");
+        patch(bob, SETTINGS, Map.of("pushPreviews", false));
+        assertThat(push.payload(event).orElseThrow()).containsEntry("preview", "Nouveau message");
+        patch(bob, CHATS + "/" + chat, Map.of("muted", true));
+        assertThat(push.payload(event)).isEmpty();
+        patch(bob, CHATS + "/" + chat, Map.of("muted", false));
+        assertThat(push.payload(event)).isPresent();
+        put(bob, CHATS + "/" + chat + "/read", Map.of("messageId", msg));
+        assertThat(push.payload(event)).isEmpty();
+    }
+
+    @Test
+    void messagesEnforceMembershipContentAndVisibilityOfMentions() throws Exception {
+        long chat = active();
+        String url = CHATS + "/" + chat + "/messages";
+        Member outsider = member("Outsider");
+        call(outsider, "GET", url, null, 404);
+        call(outsider, "POST", url, text("Autre"), 404);
+        call(alice, "POST", url, text("a".repeat(2001)), 400);
+        call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://example.test/g.gif"), 400);
+        var gif = call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://media.klipy.com/g.gif"), 201);
+        assertThat(gif.get("gifUrl").asString()).endsWith("/g.gif");
+        var mentions = call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "@" + bob.name(),
+                "mentionedUserIds", List.of(bob.id())), 201);
+        assertThat(mentions.at("/mentions/0/id").asLong()).isEqualTo(bob.id());
+        put(outsider, BLOCKS + alice.id(), null);
+        call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "@member",
+                "mentionedUserIds", List.of(outsider.id())), 400);
+        call(bob, "POST", url + "/" + gif.get("id").asLong() + "/reports", Map.of("reason", "Contenu abusif"), 204);
+        call(outsider, "POST", url + "/" + gif.get("id").asLong() + "/reports", Map.of("reason", "Autre"), 404);
+    }
+
+    @Test
+    void aGifKeepsWhatThePickerKnewOfItSoThatThePeerCanSaveIt() throws Exception {
+        long chat = active();
+        String url = CHATS + "/" + chat + "/messages";
+        call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://media.klipy.com/g.gif",
+                "gifPreviewUrl", "https://media.klipy.com/g.jpg", "gifId", "happy-cat", "gifWidth", 220, "gifHeight", 160), 201);
+        call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://media.klipy.com/old.gif"), 201);
+
+        var page = call(bob, "GET", url, null, 200);
+
+        assertThat(page.at("/items/0/gifPreviewUrl").asString()).endsWith("/g.jpg");
+        assertThat(page.at("/items/0/gifId").asString()).isEqualTo("happy-cat");
+        assertThat(page.at("/items/0/gifWidth").asInt()).isEqualTo(220);
+        assertThat(page.at("/items/1/gifId").asString()).startsWith("url-");
+        assertThat(page.at("/items/1/gifPreviewUrl").asString()).endsWith("/old.gif");
+    }
+
+    @Test
+    void shareCardsUseAnOwnedQuoteAndTheSpoilerGateOfTheRecipient() throws Exception {
+        long novel = jdbc.sql("""
+                INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                """).query(Long.class).single();
+
+        try {
+            long chapter = jdbc.sql("""
+                    INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                    VALUES (?, 1, 'Chapter', 'Secret passage', now(), now()) RETURNING id
+                    """).param(novel).query(Long.class).single();
+            long opening = jdbc.sql("""
+                    INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                    VALUES (?, 0, 'Prologue', 'Opening', now(), now()) RETURNING id
+                    """).param(novel).query(Long.class).single();
+            jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
+                    .params(bob.id(), opening).update();
+            long quote = call(alice, "POST", "/api/chapters/" + chapter + "/quotes",
+                    Map.of("blockIndex", 0, "startOffset", 0, "endOffset", 6), 201).get("id").asLong();
+            long chat = active();
+            String messages = CHATS + "/" + chat + "/messages";
+            var book = call(alice, "POST", messages, share("NOVEL", novel), 201);
+            assertThat(book.at("/share/novelTitle").asString()).isEqualTo("Book");
+            var chapterCard = call(alice, "POST", messages, share("CHAPTER", chapter), 201);
+            assertThat(chapterCard.at("/share/chapterId").asLong()).isEqualTo(chapter);
+            long card = call(alice, "POST", messages, share("QUOTE", quote), 201).get("id").asLong();
+            String target = messages + "/" + card;
+            var hidden = get(bob, target);
+            assertThat(hidden.at("/share/spoilerHidden").asBoolean()).isTrue();
+            assertThat(hidden.at("/share/quoteText").isNull()).isTrue();
+            assertThat(hidden.at("/share/spoiler").asBoolean()).isFalse();
+            call(bob, "GET", target + "/anchor", null, 403);
+            assertThat(get(bob, target + "?reveal=true").at("/share/quoteText").asString()).isEqualTo("Secret");
+            assertThat(get(bob, target + "/anchor?reveal=true").get("blockIndex").asInt()).isZero();
+            call(bob, "POST", messages, share("QUOTE", quote), 404);
+            call(bob, "PUT", "/api/progress/chapters/" + chapter, Map.of("read", true), 200);
+            assertThat(get(bob, target).at("/share/quoteText").asString()).isEqualTo("Secret");
+            assertThat(get(bob, target + "/anchor").get("chapterId").asLong()).isEqualTo(chapter);
+            call(alice, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
+            assertThat(get(bob, target).at("/share/spoiler").asBoolean()).isTrue();
+            assertThat(get(bob, target).at("/share/spoilerHidden").asBoolean()).isFalse();
+            call(alice, "DELETE", target + "/everyone", null, 204);
+            call(bob, "GET", target + "/anchor?reveal=true", null, 404);
+        } finally {
+            jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        }
+    }
+
+    @Test
+    void authenticatedStreamsBroadcastCommittedMessagesAndTypingWithoutStoringTyping() throws Exception {
+        long chat = active();
+        var uri = URI.create("http://127.0.0.1:" + port + "/api/messaging/stream");
+        var request = HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + bob.token()).GET().build();
+        var connection = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        assertThat(connection.statusCode()).isEqualTo(200);
+
+        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(connection.body(), java.nio.charset.StandardCharsets.UTF_8))) {
+            long message = send(alice, chat, "Premier");
+            var received = nextEvent(reader);
+            assertThat(received.get("messageId").asLong()).isEqualTo(message);
+            assertThat(received.get("kind").asString()).isEqualTo("MESSAGE");
+            put(alice, CHATS + "/" + chat + "/typing", Map.of("typing", true));
+            var typing = nextEvent(reader);
+            assertThat(typing.get("kind").asString()).isEqualTo("TYPING");
+            assertThat(typing.get("expiresAt").isString()).isTrue();
+            assertThat(get(bob, CHATS + "/" + chat + "/messages").get("items").size()).isEqualTo(1);
+        }
+    }
+
+    private static JsonNode nextEvent(java.io.BufferedReader reader) throws Exception {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> reader.lines().filter(line -> line.startsWith("data:"))
+                .map(line -> JSON.readTree(line.substring(5))).findFirst().orElseThrow()).get(8, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static Map<String, Object> share(String kind, long object) {
+        return Map.of("kind", kind, "objectId", object, "clientId", UUID.randomUUID());
+    }
+
+    private long active() throws Exception {
+        call(bob, "PUT", FOLLOWS + alice.id(), null, 200);
+
+        return open(alice, bob);
+    }
+
+    private long open(Member sender, Member recipient) throws Exception {
+        return call(sender, "POST", CHATS, Map.of("memberId", recipient.id()), 200).get("id").asLong();
+    }
+
+    private long send(Member sender, long chat, String text) throws Exception {
+        return call(sender, "POST", CHATS + "/" + chat + "/messages", text(text), 201).get("id").asLong();
+    }
+
+    private String status(Member member, long chat, long id) throws Exception {
+        return get(member, CHATS + "/" + chat + "/messages/" + id).get("status").asString();
+    }
+
+    private static Map<String, Object> text(String text) {
+        return Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", text);
+    }
+
+    private JsonNode get(Member member, String uri) throws Exception {
+        return call(member, "GET", uri, null, 200);
+    }
+
+    private void put(Member member, String uri, @Nullable Object data) throws Exception {
+        call(member, "PUT", uri, data, 204);
+    }
+
+    private void patch(Member member, String uri, Object data) throws Exception {
+        call(member, "PATCH", uri, data, 200);
+    }
+
+    private JsonNode call(Member member, String method, String path, @Nullable Object data, int expected)
+            throws Exception {
+        var body = data == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(data));
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(15))
+                .header("Authorization", "Bearer " + member.token()).header("Content-Type", "application/json").method(method, body).build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("%s %s: %s", method, path, response.body()).isEqualTo(expected);
+
+        return response.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(response.body());
+    }
+
+    private Member member(String name) {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String pseudo = name + suffix;
+        String email = pseudo + "@example.test";
+        long id = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
+                .params(pseudo, email).query(Long.class).single();
+        users.add(id);
+        var claims = JwtClaimsSet.builder().subject(email).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600)).build();
+        String token = tokens.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+
+        return new Member(id, pseudo, token);
+    }
+
+    private record Member(long id, String name, String token) {}
+}

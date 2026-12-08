@@ -23,9 +23,9 @@
     "ci": "Commit checks, Weaver checks and their tools"
   },
   "level": {
-    "critical": "Happening today in normal use: stored data lost or wrong, an access someone should not have, or the product stopped",
-    "high": "Breaks a function or stops the product in normal use, today or for certain as the catalogue and the readers grow; or what `critical` describes, when it takes an unusual condition",
-    "medium": "Breaks a function only under an unusual condition; or makes the product slower or heavier without ever stopping it",
+    "critical": "Happening today: data lost or wrong, an access someone should not have, or the product stopped",
+    "high": "Breaks a function or stops the product in normal use, now or as catalogue and readers grow",
+    "medium": "Breaks a function only under an unusual condition, or slows the product without stopping it",
     "low": "Changes nothing in what the product does: tests, tooling, docs, structure"
   }
 }

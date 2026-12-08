@@ -1,0 +1,59 @@
+package com.novelrealm.mobile.core.ui.emoji.picker
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.ui.emoji.palette.EmojiCategory
+
+private val TabIconSize = 22.dp
+private val IndicatorWidth = 18.dp
+private val IndicatorHeight = 3.dp
+
+/** The categories as icon tabs of equal width; the label of each is its description, for TalkBack. */
+@Composable
+internal fun EmojiCategoryTabs(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().selectableGroup()) {
+        EmojiCategory.entries.forEachIndexed { index, category ->
+            CategoryTab(category, index == selected, { onSelect(index) }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun CategoryTab(category: EmojiCategory, selected: Boolean, onClick: () -> Unit,
+    modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val tint by animateColorAsState(if (selected) colors.primary else colors.onSurfaceVariant, label = "tabTint")
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.height(NrSize.touch).selectable(selected, role = Role.Tab, onClick = onClick),
+    ) {
+        Icon(category.icon, contentDescription = category.label, tint = tint, modifier = Modifier.size(TabIconSize))
+
+        if (selected) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .size(IndicatorWidth, IndicatorHeight)
+                    .background(colors.primary, CircleShape),
+            )
+        }
+    }
+}

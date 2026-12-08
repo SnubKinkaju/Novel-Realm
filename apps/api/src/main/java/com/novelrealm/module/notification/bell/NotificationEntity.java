@@ -10,9 +10,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.util.Objects;
 
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.generator.EventType;
+import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -23,6 +26,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  */
 @Entity
 @Table(name = "notification")
+@SQLRestriction("not social_hidden(user_id, actor_id)")
 class NotificationEntity {
 
     static final int MAX_EXCERPT_LENGTH = 200;
@@ -34,12 +38,12 @@ class NotificationEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     // The order of the bell and the cursor of the clients, drawn from notification_seq by the database.
     @Generated(event = EventType.INSERT)
     @Column(insertable = false, updatable = false, nullable = false)
-    private Long seq;
+    private @Nullable Long seq;
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -49,27 +53,27 @@ class NotificationEntity {
     private NotificationType type;
 
     @Column(name = "actor_id")
-    private Long actorId;
+    private @Nullable Long actorId;
 
     @Column(name = "novel_id")
-    private Long novelId;
+    private @Nullable Long novelId;
 
     @Column(name = "chapter_id")
-    private Long chapterId;
+    private @Nullable Long chapterId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "comment_kind", length = 20)
-    private SourceKind commentKind;
+    private @Nullable SourceKind commentKind;
 
     // No foreign key: the message lives in the table its kind names.
     @Column(name = "comment_id")
-    private Long commentId;
+    private @Nullable Long commentId;
 
     @Column(name = "block_index")
-    private Integer blockIndex;
+    private @Nullable Integer blockIndex;
 
     @Column(length = MAX_EXCERPT_LENGTH)
-    private String excerpt;
+    private @Nullable String excerpt;
 
     @Column(name = "is_read", nullable = false)
     private boolean read;
@@ -79,10 +83,10 @@ class NotificationEntity {
     private int eventCount = 1;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
+    private Instant updatedAt = createdAt;
 
     protected NotificationEntity() {
     }
@@ -147,11 +151,11 @@ class NotificationEntity {
     }
 
     Long getId() {
-        return id;
+        return Objects.requireNonNull(id, "The notification is not saved yet");
     }
 
     Long getSeq() {
-        return seq;
+        return Objects.requireNonNull(seq, "The notification is not saved yet");
     }
 
     Long getUserId() {
@@ -162,31 +166,31 @@ class NotificationEntity {
         return type;
     }
 
-    Long getActorId() {
+    @Nullable Long getActorId() {
         return actorId;
     }
 
-    Long getNovelId() {
+    @Nullable Long getNovelId() {
         return novelId;
     }
 
-    Long getChapterId() {
+    @Nullable Long getChapterId() {
         return chapterId;
     }
 
-    SourceKind getCommentKind() {
+    @Nullable SourceKind getCommentKind() {
         return commentKind;
     }
 
-    Long getCommentId() {
+    @Nullable Long getCommentId() {
         return commentId;
     }
 
-    Integer getBlockIndex() {
+    @Nullable Integer getBlockIndex() {
         return blockIndex;
     }
 
-    String getExcerpt() {
+    @Nullable String getExcerpt() {
         return excerpt;
     }
 

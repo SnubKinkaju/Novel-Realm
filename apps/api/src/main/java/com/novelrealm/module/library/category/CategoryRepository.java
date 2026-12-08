@@ -15,5 +15,11 @@ interface CategoryRepository extends JpaRepository<CategoryEntity, Long> {
     @EntityGraph(attributePaths = "novelIds")
     Optional<CategoryEntity> findByIdAndUserId(Long id, Long userId);
 
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT e.novel_id FROM library_entry e JOIN novels n ON n.id=e.novel_id
+            WHERE e.user_id=:userId ORDER BY e.added_at DESC, n.title, n.id
+            """, nativeQuery = true)
+    List<Long> followedInOrder(Long userId);
+
     boolean existsByUserIdAndName(Long userId, String name);
 }

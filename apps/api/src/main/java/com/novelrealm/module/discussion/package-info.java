@@ -1,4 +1,4 @@
-/** Chapter comments, reactions, votes, mentions, the rules of a message, and the GIF search proxy. */
+/** Chapter comments, reactions, votes, mentions, the rules of a message, the GIF search proxy and favourite GIFs. */
 @ApplicationModule(
     displayName = "Discussion",
     allowedDependencies = {

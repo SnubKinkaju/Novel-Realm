@@ -71,6 +71,12 @@ internal fun List<ChapterCommentResponse>.withVotes(updated: CommentVotesRespons
         it.copy(likes = updated.likes, dislikes = updated.dislikes, myVote = updated.myVote)
     }
 
+/** The votes of the message [commentId], root or reply, as the server would answer them; null when it is not shown. */
+internal fun List<ChapterCommentResponse>.votesOf(commentId: Long): CommentVotesResponse? =
+    flatMap { thread -> listOf(thread) + thread.replies }
+        .firstOrNull { it.id == commentId }
+        ?.let { CommentVotesResponse(commentId = it.id, dislikes = it.dislikes, likes = it.likes, myVote = it.myVote) }
+
 /**
  * The authors present in the discussion, at most [limit], without the reader, who does not mention themselves, and
  * without tombstones. It is local: the most frequent gesture, a bare `@`, costs no request.
@@ -93,15 +99,15 @@ private fun participantOf(comment: ChapterCommentResponse): UserSearchResponse? 
 
 /**
  * The threads with [transform] applied to the message [commentId], searched at both levels: reactions and thumbs know
- * the id of their message, never its root.
+ * the id of their message, never its root. Every other thread stays the same instance, so its row skips.
  */
 private fun List<ChapterCommentResponse>.updatingComment(
     commentId: Long,
     transform: (ChapterCommentResponse) -> ChapterCommentResponse,
 ): List<ChapterCommentResponse> = map { thread ->
-    if (thread.id == commentId) {
-        transform(thread)
-    } else {
-        thread.copy(replies = thread.replies.map { reply -> if (reply.id == commentId) transform(reply) else reply })
+    when {
+        thread.id == commentId -> transform(thread)
+        thread.replies.none { it.id == commentId } -> thread
+        else -> thread.copy(replies = thread.replies.map { if (it.id == commentId) transform(it) else it })
     }
 }

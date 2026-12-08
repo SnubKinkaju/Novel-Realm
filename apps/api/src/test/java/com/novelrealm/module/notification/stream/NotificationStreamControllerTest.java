@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
-import com.novelrealm.module.notification.bell.NotificationReadEvent;
+import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.platform.security.JwtService;
@@ -110,7 +110,7 @@ class NotificationStreamControllerTest {
 
         assertThat(ended.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
         assertThat(ended.getResponse().getContentAsString())
-                .isEqualTo(PING + "event:notification\ndata:{\"seq\":41,\"unreadCount\":3}\n\n");
+                .isEqualTo(PING + "event:notification\ndata: {\"seq\":41,\"unreadCount\":3}\n\n");
     }
 
     @Test
@@ -124,7 +124,7 @@ class NotificationStreamControllerTest {
 
         assertThat(ended.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
         assertThat(ended.getResponse().getContentAsString())
-                .isEqualTo(PING + "event:notification\ndata:{\"seq\":41,\"unreadCount\":3}\n\n");
+                .isEqualTo(PING + "event:notification\ndata: {\"seq\":41,\"unreadCount\":3}\n\n");
     }
 
     @Test
@@ -150,7 +150,7 @@ class NotificationStreamControllerTest {
 
         assertThat(mvc.perform(asyncDispatch(alice)).andReturn().getResponse().getContentAsString()).isEqualTo(PING);
         assertThat(mvc.perform(asyncDispatch(bob)).andReturn().getResponse().getContentAsString())
-                .isEqualTo(PING + "event:notification\ndata:{\"seq\":7,\"unreadCount\":0}\n\n");
+                .isEqualTo(PING + "event:notification\ndata: {\"seq\":7,\"unreadCount\":0}\n\n");
     }
 
     private MvcResult open(MockHttpServletRequestBuilder request) throws Exception {

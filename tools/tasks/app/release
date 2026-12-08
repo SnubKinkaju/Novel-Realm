@@ -14,6 +14,14 @@ source "$ROOT/tools/tasks/_lib/android.sh"
 readonly BUILT=$ROOT/apps/mobile/app/build/outputs/apk/release/app-release.apk
 readonly OUT_DIR=$ROOT/apps/mobile/app/build/release
 readonly APKSIGNER=$ANDROID_HOME/build-tools/36.0.0/apksigner
+readonly DEXDUMP=$ANDROID_HOME/build-tools/36.0.0/dexdump
+readonly ZIPALIGN=$ANDROID_HOME/build-tools/36.0.0/zipalign
+readonly AAPT=$ANDROID_HOME/build-tools/36.0.0/aapt
+readonly BUILD=$ROOT/apps/mobile/app/build
+# The baseline profile AGP compiles for Android 12 and later, in ART's own format, inside the dex metadata (.dm) it
+# writes next to the APK.
+readonly PROFILE_DM=$BUILD/outputs/apk/release/baselineProfiles/0/app-release.dm
+readonly LOCAL_PROPERTIES=$ROOT/apps/mobile/local.properties
 
 # The temporary folder of the decoded keystore, global so that the EXIT trap still sees it once main has returned.
 work_dir=''
@@ -44,6 +52,72 @@ check_signature() {
   fi
 }
 
+# Fails when R8 stripped the members through which kotlinx.serialization and Navigation find a serializer at runtime:
+# such an APK builds and installs, then crashes at launch, and only in release.
+check_serializers() {
+  env DEXDUMP="$DEXDUMP" node "$ROOT/tools/tasks/_lib/check-serializers.mjs" \
+    "$BUILD/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes" \
+    "$BUILD/outputs/mapping/release/mapping.txt" "$BUILT" \
+    || fail "R8 made a serializer unreachable: the APK would crash at launch." \
+      "Keep it in apps/mobile/app/proguard-rules.pro."
+}
+
+# A signing value from local.properties, else from the environment, as app/build.gradle.kts reads it.
+signing_value() {
+  local key=$1 variable=$2
+  local line
+
+  if [[ -f $LOCAL_PROPERTIES ]] && line=$(grep -m 1 "^$key=" "$LOCAL_PROPERTIES"); then
+    echo "${line#*=}"
+  else
+    echo "${!variable:-}"
+  fi
+}
+
+# Writes to $2 the APK $1 with its baseline profile at assets/art-profile/baseline.prof, aligned and signed again with
+# the release key. Android 15 and later compile an APK at install with the profile it carries there; without it, an
+# APK installed from GitHub or by the update prompt runs interpreted until the phone's overnight compilation, and the
+# first openings of its screens stutter. The .dm next to the APK holds that profile, but an APK installed by hand
+# cannot bring a .dm along.
+embed_profile() {
+  local apk=$1 out=$2
+  local store alias store_secret key_secret
+
+  [[ -f $PROFILE_DM ]] || fail "No baseline profile next to the APK: $PROFILE_DM."
+  store=$(signing_value novelrealm.storeFile NOVELREALM_STORE_FILE)
+  [[ $store == /* ]] || store=$ROOT/apps/mobile/$store
+  alias=$(signing_value novelrealm.keyAlias NOVELREALM_KEY_ALIAS)
+  store_secret=$(signing_value novelrealm.storePassword NOVELREALM_STORE_PASSWORD)
+  key_secret=$(signing_value novelrealm.keyPassword NOVELREALM_KEY_PASSWORD)
+
+  mkdir -p "$work_dir/profile/assets/art-profile"
+  unzip -p "$PROFILE_DM" primary.prof > "$work_dir/profile/assets/art-profile/baseline.prof" \
+    || fail "No primary.prof in $PROFILE_DM."
+  cp -- "$apk" "$work_dir/profiled.apk"
+  # Stored uncompressed (-0 ''), as AGP stores the profile of the androidx profile installer.
+  (cd "$work_dir/profile" && "$AAPT" add -0 '' "$work_dir/profiled.apk" assets/art-profile/baseline.prof > /dev/null)
+  # -P 16: the uncompressed native libraries stay aligned on 16 KB pages, as AGP aligns them, for the phones whose
+  # kernel uses 16 KB pages.
+  "$ZIPALIGN" -f -P 16 4 "$work_dir/profiled.apk" "$work_dir/aligned.apk"
+
+  # The passwords reach apksigner through its environment, not its arguments, which every process of the machine sees.
+  NOVELREALM_STORE_SECRET=$store_secret NOVELREALM_KEY_SECRET=$key_secret \
+    "$APKSIGNER" sign --ks "$store" --ks-key-alias "$alias" --ks-pass env:NOVELREALM_STORE_SECRET \
+    --key-pass env:NOVELREALM_KEY_SECRET --v4-signing-enabled false --out "$out" "$work_dir/aligned.apk" \
+    || fail "apksigner could not sign the APK again with the release key."
+}
+
+# Fails when the APK $1 is not signed with the certificate of the APK Gradle built.
+check_same_signer() {
+  local apk=$1
+  local built signed
+
+  built=$("$APKSIGNER" verify --print-certs "$BUILT" | grep 'certificate SHA-256 digest')
+  signed=$("$APKSIGNER" verify --print-certs "$apk" | grep 'certificate SHA-256 digest') \
+    || fail "apksigner refuses $apk."
+  [[ $signed == "$built" ]] || fail "$apk is not signed with the key of the build."
+}
+
 main() {
   local version=${usage_version:-${1:-}}
   local apk
@@ -56,10 +130,12 @@ main() {
   decode_keystore
   build_apk "$version"
   check_signature
+  check_serializers
 
   mkdir -p "$OUT_DIR"
   apk=$OUT_DIR/novel-realm-$version.apk
-  cp -- "$BUILT" "$apk"
+  embed_profile "$BUILT" "$apk"
+  check_same_signer "$apk"
   (cd "$OUT_DIR" && sha256sum -- "${apk##*/}" > "${apk##*/}.sha256")
   echo "Release APK: $apk"
 }

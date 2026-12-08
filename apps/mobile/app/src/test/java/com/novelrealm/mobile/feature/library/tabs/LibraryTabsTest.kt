@@ -1,62 +1,64 @@
 package com.novelrealm.mobile.feature.library.tabs
 
 import com.novelrealm.client.model.ReadingStatus
-import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.data.library.libraryEntry
-import com.novelrealm.mobile.core.data.library.shelf
+import com.novelrealm.client.model.ShelfRowResponse
+import com.novelrealm.client.model.ShelfScopeType
+import com.novelrealm.client.model.ShelfSummaryResponse
+import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private val DUNE = followedNovel(id = 1, title = "Dune")
-private val SOLARIS = followedNovel(id = 2, title = "Solaris")
-private val UBIK = followedNovel(id = 3, title = "Ubik")
-private val SCIENCE_FICTION = shelf(id = 10, name = "SF", novels = listOf(DUNE, UBIK, DUNE))
-
-private val ENTRIES = listOf(
-    libraryEntry(DUNE, status = ReadingStatus.READING),
-    libraryEntry(SOLARIS, status = ReadingStatus.COMPLETED),
-    libraryEntry(UBIK, status = ReadingStatus.COMPLETED),
-)
-
-private val SHELVES = listOf(SCIENCE_FICTION)
-
 class LibraryTabsTest {
+    private val summary = ShelfSummaryResponse(
+        allCount = 4,
+        categories = listOf(ShelfRowResponse(0, 7, "Sans étagère", 0), ShelfRowResponse(2, 8, "Classiques", 1)),
+        shelfVersion = "order",
+        uncategorizedCount = 3,
+        unreadChapters = 10,
+    )
 
     @Test
-    fun theTabsAreEveryFollowedNovelThenEachShelfOnce() {
-        val tabs = libraryTabs(ENTRIES, SHELVES, statusFilter = null)
-
-        assertEquals(listOf("Tous", "SF"), tabs.map { it.label })
-        assertEquals(listOf(DUNE, SOLARIS, UBIK), tabs[0].novels)
-        assertEquals(listOf(DUNE, UBIK), tabs[1].novels)
-        assertEquals(SCIENCE_FICTION, tabs[1].shelf)
+    fun scopesAndPersonalShelvesKeepSeparateIdentitiesEvenWithTheSameName() {
+        val tabs = libraryTabs(summary)
+        assertEquals(listOf(null, 7L, 8L), tabs.map { it.id })
+        assertEquals(listOf(3L, 0L, 2L), tabs.map { it.count })
+        assertEquals(listOf("Par défaut", "Sans étagère", "Classiques"), tabs.map { it.label })
+        assertEquals(listOf("uncategorized", "7", "8"), tabs.map { it.key.lowercase() })
     }
 
     @Test
-    fun theStatusFilterAppliesToEveryTab() {
-        val tabs = libraryTabs(ENTRIES, SHELVES, statusFilter = ReadingStatus.COMPLETED.value)
-
-        assertEquals(listOf(SOLARIS, UBIK), tabs[0].novels)
-        assertEquals(listOf(UBIK), tabs[1].novels)
+    fun theUnshelvedTabAppearsOnlyWhenItsUnfilteredCountIsPositive() {
+        val scopes = libraryTabs(summary.copy(uncategorizedCount = 0)).map { it.scope }
+        assertEquals(listOf(ShelfScopeType.CATEGORY, ShelfScopeType.CATEGORY), scopes)
     }
 
     @Test
-    fun anEmptyFilteredTabSaysItIsFilteredBeforeAnythingElse() {
-        val shelf = LibraryTab(label = "SF", novels = emptyList(), shelf = SCIENCE_FICTION)
+    fun theTabRowShowsOnlyWhenEnabledAndAShelfExists() {
+        val alone = libraryTabs(null)
 
-        val message = emptyTabMessage(shelf, libraryEmpty = true, statusFilter = ReadingStatus.PAUSED.value)
-
-        assertTrue(message.startsWith("Aucun roman en « En pause » ici."))
+        assertTrue(showsTabRow(libraryTabs(summary), enabled = true))
+        assertFalse(showsTabRow(libraryTabs(summary), enabled = false))
+        assertFalse(showsTabRow(alone, enabled = true))
+        assertTrue(showsTabRow(libraryTabs(summary.copy(uncategorizedCount = 0)).take(1), enabled = true))
     }
 
     @Test
-    fun anEmptyTabTellsAnEmptyShelfFromAnEmptyLibrary() {
-        val all = LibraryTab(label = "Tous", novels = emptyList())
-        val shelf = all.copy(shelf = SCIENCE_FICTION)
+    fun anEmptyLibraryExplainsEachUnfilteredScope() {
+        val unshelved = LibraryCriteria(scope = ShelfScopeType.UNCATEGORIZED)
+        val shelf = LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7)
 
-        assertTrue(emptyTabMessage(shelf, true, statusFilter = null).startsWith("Cette étagère est vide."))
-        assertTrue(emptyTabMessage(all, true, statusFilter = null).startsWith("Ta bibliothèque est vide."))
-        assertEquals("Aucun roman ici pour le moment.", emptyTabMessage(all, libraryEmpty = false, statusFilter = null))
+        assertEquals("Votre bibliothèque est vide", emptyTabMessage(LibraryCriteria()))
+        assertEquals("La catégorie est vide", emptyTabMessage(unshelved))
+        assertEquals("La catégorie est vide", emptyTabMessage(shelf))
+    }
+
+    @Test
+    fun anEmptySearchOrStatusFilterShowsTheReason() {
+        val shelf = LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7)
+        assertEquals("Aucun résultat trouvé", emptyTabMessage(LibraryCriteria(query = "Dune")))
+        assertEquals("Aucune correspondance trouvée",
+            emptyTabMessage(shelf.copy(status = ReadingStatus.PAUSED)))
     }
 }

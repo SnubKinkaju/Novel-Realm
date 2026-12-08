@@ -32,7 +32,7 @@ class PushMessageTest {
             novelTitle = "Roman",
             chapterNumber = 3,
             eventCount = 1,
-            target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true),
+            target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true, commentId = 8),
         )
 
         assertEquals(expected, pushMessageOf(REPLY_DATA))
@@ -67,12 +67,15 @@ class PushMessageTest {
             chapterId = 10,
             commentKind = SourceKind.PASSAGE_COMMENT,
             blockIndex = 4,
+            commentId = 8,
             eventCount = 2,
         )
 
         val message = pushMessageOf(passage)
 
-        assertEquals(PushTarget(notificationId = 30, novelId = 1, chapterId = 10, block = 4), message.target)
+        val expected = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, block = 4, commentId = 8)
+
+        assertEquals(expected, message.target)
         assertEquals(2, message.eventCount)
         assertEquals(51L, message.seq)
     }

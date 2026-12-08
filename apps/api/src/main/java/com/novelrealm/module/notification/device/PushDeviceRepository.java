@@ -59,6 +59,9 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
 
     List<PushDeviceEntity> findByUserId(Long userId);
 
+    @Query("select d.token from PushDeviceEntity d where d.userId = :userId and d.notificationsEnabled = true")
+    List<String> enabledTokens(@Param("userId") Long userId);
+
     @Modifying
     @Query("delete from PushDeviceEntity x where x.token = :token")
     int deleteByToken(@Param("token") String token);

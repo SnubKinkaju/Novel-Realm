@@ -10,6 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
@@ -31,7 +32,8 @@ class ChapterCommentResponseServiceTest {
     void showsTheMessageOfAnAuthorDeletedMeanwhileWithoutPseudo() {
         ChapterCommentEntity root = comment(10L, WRITTEN_AT);
 
-        ChapterCommentResponse response = service.threads(List.of(root), Map.of(), READER_ID).getFirst();
+        ChapterCommentResponse response =
+                service.threads(List.of(root), Map.of(), READER_ID, HiddenMembersProjection.none()).getFirst();
 
         assertThat(response.userId()).isEqualTo(GONE_AUTHOR_ID);
         assertThat(response.pseudo()).isNull();
@@ -44,7 +46,8 @@ class ChapterCommentResponseServiceTest {
         ChapterCommentEntity sameSecond = comment(10L, WRITTEN_AT.plusMillis(500));
         ChapterCommentEntity later = comment(11L, WRITTEN_AT.plusSeconds(2));
 
-        List<ChapterCommentResponse> threads = service.threads(List.of(sameSecond, later), Map.of(), null);
+        List<ChapterCommentResponse> threads =
+                service.threads(List.of(sameSecond, later), Map.of(), null, HiddenMembersProjection.none());
 
         assertThat(threads).extracting(ChapterCommentResponse::edited).containsExactly(false, true);
     }

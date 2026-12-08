@@ -1,0 +1,54 @@
+package com.novelrealm.mobile.core.data.composer
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PostDraftStoreTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private var account: String? = "7"
+    private val store by lazy { PostDraftStore(folder.root, { account }, "draft") }
+
+    @Test
+    fun aDraftComesBackForItsAccountOnly() {
+        val draft = PostDraft(text = "Brouillon", book = DraftBook(3, "Les Marées d'Ardent", chapterNumber = 12))
+
+        store.save(draft)
+
+        val restored = store.load()
+        account = "8"
+
+        assertEquals(draft, restored)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun anEmptiedDraftIsForgottenWithItsImages() {
+        val picture = folder.newFile("picture.jpg")
+        store.save(PostDraft(images = listOf(DraftImage(picture.path, 10, 10))))
+
+        store.save(PostDraft(book = DraftBook(3, "Les Marées d'Ardent")))
+
+        assertNull(store.load())
+        assertFalse(picture.exists())
+    }
+
+    @Test
+    fun theOutboxKeepsTheImagesOfADraftItTookOver() {
+        val picture = folder.newFile("taken.jpg")
+        val draft = PostDraft(images = listOf(DraftImage(picture.path, 10, 10)))
+        store.save(draft)
+
+        store.discard(draft, keepImages = true)
+
+        assertNull(store.load())
+        assertTrue(File(picture.path).exists())
+    }
+}

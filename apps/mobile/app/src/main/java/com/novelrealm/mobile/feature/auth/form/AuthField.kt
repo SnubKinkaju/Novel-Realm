@@ -1,74 +1,35 @@
 package com.novelrealm.mobile.feature.auth.form
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-
-private const val SHOW_PASSWORD_LABEL = "Afficher"
-private const val HIDE_PASSWORD_LABEL = "Masquer"
-
-internal data class AuthField(
-    val value: String,
-    val label: String,
-    val enabled: Boolean = true,
-    val imeAction: ImeAction = ImeAction.Next,
-)
-
-@Composable
-internal fun AuthTextField(
-    field: AuthField,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    keyboardType: KeyboardType = KeyboardType.Text,
-) {
-    OutlinedTextField(
-        value = field.value,
-        onValueChange = onValueChange,
-        label = { Text(field.label) },
-        singleLine = true,
-        enabled = field.enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = field.imeAction),
-        modifier = modifier.fillMaxWidth(),
-    )
+enum class AuthField(val label: String) {
+    Pseudo("Pseudo (3 à 30 caractères)"), Email("Email"), Password("Mot de passe"),
 }
 
-@Composable
-internal fun PasswordField(
-    field: AuthField,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var visible by remember { mutableStateOf(false) }
+internal data class AuthError(val message: String, val field: AuthField? = null)
 
-    OutlinedTextField(
-        value = field.value,
-        onValueChange = onValueChange,
-        label = { Text(field.label) },
-        singleLine = true,
-        enabled = field.enabled,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = field.imeAction),
-        trailingIcon = {
-            TextButton(onClick = { visible = !visible }, enabled = field.enabled) {
-                Text(
-                    text = if (visible) HIDE_PASSWORD_LABEL else SHOW_PASSWORD_LABEL,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        },
-        modifier = modifier.fillMaxWidth(),
-    )
+private val PSEUDO_LENGTH = 3..30
+private const val MINIMUM_PASSWORD_LENGTH = 8
+
+// The API refuses a new password over the 72 bytes bcrypt hashes; the sign-in itself keeps no limit.
+private const val MAXIMUM_PASSWORD_BYTES = 72
+
+internal fun credentialError(email: String, password: String, pseudo: String? = null): AuthError? = when {
+    pseudo != null && pseudo.trim().length !in PSEUDO_LENGTH ->
+        AuthError("Choisissez un pseudo de 3 à 30 caractères.", AuthField.Pseudo)
+    email.isBlank() -> AuthError("Saisissez votre adresse e-mail.", AuthField.Email)
+    !plausibleEmail(email.trim()) -> invalidEmail()
+    password.isBlank() -> AuthError("Saisissez votre mot de passe.", AuthField.Password)
+    pseudo != null && password.length < MINIMUM_PASSWORD_LENGTH ->
+        AuthError("Utilisez au moins 8 caractères.", AuthField.Password)
+    pseudo != null && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES ->
+        AuthError("Mot de passe trop long : 72 caractères au plus, moins avec des accents.", AuthField.Password)
+    else -> null
 }
+
+// The server validates quoted local parts and international domains.
+private fun plausibleEmail(email: String): Boolean {
+    val separator = email.lastIndexOf('@')
+
+    return separator > 0 && separator < email.lastIndex && email.substring(separator + 1).none(Char::isWhitespace)
+}
+
+internal fun invalidEmail() = AuthError("Saisissez une adresse e-mail valide.", AuthField.Email)

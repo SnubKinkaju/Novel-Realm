@@ -119,7 +119,7 @@ class CategoryControllerTest {
     void deletesACategoryWithNoContent() {
         assertThat(mvc.delete().uri("/api/categories/11").with(csrf())).hasStatus(HttpStatus.NO_CONTENT);
 
-        verify(categoryService).delete(EMAIL, 11L);
+        verify(categoryService).delete(EMAIL, 11L, false);
     }
 
     @Test

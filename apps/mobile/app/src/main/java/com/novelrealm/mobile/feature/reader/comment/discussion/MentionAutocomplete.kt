@@ -1,28 +1,38 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.client.model.UserSearchResponse
-import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.mention.activeMentionQuery
+import com.novelrealm.mobile.core.ui.mention.MentionToken
+import com.novelrealm.mobile.core.ui.mention.activeMentionToken
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import com.novelrealm.mobile.core.ui.mentionpicker.narrowSuggestions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal const val MENTION_SEARCH_DEBOUNCE_MILLIS = 250L
+internal const val MENTION_SEARCH_DEBOUNCE_MILLIS = 120L
 
-/**
- * The `@` autocompletion of a composer, of the chapter discussion or of a passage thread. It remembers whom each picked
- * pseudo designates; on sending, only the mentions whose `@pseudo` is still in the text leave, so erasing a mention
- * from the draft is enough to remove it.
- */
+private const val MAX_KEPT_ANSWERS = 24
+
 internal class MentionAutocomplete(
-    private val userRepository: UserRepository,
+    private val suggestions: suspend (MentionPlace, String) -> ApiResult<List<MentionSuggestionResponse>>,
     private val scope: CoroutineScope,
-    private val onSuggestions: (List<UserSearchResponse>) -> Unit,
+    private val place: () -> MentionPlace?,
+    private val onState: (MentionSuggestionsUiState) -> Unit,
 ) {
-    private var pickedMentions: Map<Long, String> = emptyMap()
+    var pickedMentions: Map<Long, String> = emptyMap()
+        private set
     private var searchJob: Job? = null
+    private var shown = MentionSuggestionsUiState.Closed
+    private var dismissedAt: Int? = null
+    private val answers = LinkedHashMap<Pair<MentionPlace, String>, List<MentionSuggestionResponse>>()
+
+    fun restore(picked: Map<Long, String>) {
+        forget()
+        pickedMentions = picked
+    }
 
     fun remember(userId: Long, pseudo: String) {
         pickedMentions = pickedMentions + (userId to pseudo)
@@ -30,39 +40,83 @@ internal class MentionAutocomplete(
 
     fun forget() {
         pickedMentions = emptyMap()
+        answers.clear()
+        dismissedAt = null
+        cancelSearch()
     }
 
     fun cancelSearch() {
         searchJob?.cancel()
+        shown = MentionSuggestionsUiState.Closed
+    }
+
+    fun dismiss(draft: String, caret: Int = draft.length) {
+        dismissedAt = activeMentionToken(draft, caret)?.start
+        close()
     }
 
     /** The users picked whose `@pseudo` is still in [body]; the server checks them again. */
     fun mentionedUserIds(body: String): List<Long> =
         pickedMentions.filterValues { pseudo -> body.contains("@$pseudo") }.keys.toList()
 
-    /**
-     * Suggests for the `@` token at the end of [draft]. A bare `@` offers the [participants] of the discussion, the
-     * people the reader is most likely talking to; a name is searched on the server once typing pauses, each keystroke
-     * cancelling the previous search so that the server does not get one request per letter.
-     */
-    fun suggest(draft: String, participants: () -> List<UserSearchResponse>) {
-        cancelSearch()
+    fun suggest(draft: String, caret: Int = draft.length) {
+        val token = activeMentionToken(draft, caret)
+        val at = place()
 
-        val query = activeMentionQuery(draft)
+        if (token?.start != dismissedAt) dismissedAt = null
 
         when {
-            query == null -> onSuggestions(emptyList())
-            query.isBlank() -> onSuggestions(participants())
-            else -> searchJob = scope.launch {
-                delay(MENTION_SEARCH_DEBOUNCE_MILLIS)
-                onSuggestions(searchUsers(query))
+            token == null || at == null || token.start == dismissedAt -> close()
+            token.query.any { it.isWhitespace() || it in ",;:!?()[]{}" } -> narrowOnly(token)
+            else -> search(at, token)
+        }
+    }
+
+    /** Pseudos can contain spaces. After a space, narrow the current suggestions locally. */
+    private fun narrowOnly(token: MentionToken) {
+        val narrowed = if (token.query.isBlank()) emptyList() else narrowSuggestions(shown.suggestions, token.query)
+
+        searchJob?.cancel()
+
+        if (narrowed.isEmpty()) close() else show(MentionSuggestionsUiState(token.query, narrowed))
+    }
+
+    private fun search(at: MentionPlace, token: MentionToken) {
+        val known = answers[at to token.query]
+
+        searchJob?.cancel()
+
+        if (known != null) {
+            show(MentionSuggestionsUiState(token.query, known))
+
+            return
+        }
+
+        show(MentionSuggestionsUiState(token.query, narrowSuggestions(shown.suggestions, token.query), loading = true))
+        searchJob = scope.launch {
+            if (token.query.isNotEmpty()) delay(MENTION_SEARCH_DEBOUNCE_MILLIS)
+
+            when (val result = suggestions(at, token.query)) {
+                is ApiResult.Success -> {
+                    if (answers.size >= MAX_KEPT_ANSWERS) answers.remove(answers.keys.first())
+
+                    answers[at to token.query] = result.data
+                    show(MentionSuggestionsUiState(token.query, result.data))
+                }
+
+                is ApiResult.Error -> if (shown.suggestions.isEmpty()) close() else show(shown.copy(loading = false))
             }
         }
     }
 
-    private suspend fun searchUsers(query: String): List<UserSearchResponse> =
-        when (val result = userRepository.search(query)) {
-            is ApiResult.Success -> result.data
-            is ApiResult.Error -> emptyList()
-        }
+    private fun close() {
+        searchJob?.cancel()
+
+        if (shown.isOpen) show(MentionSuggestionsUiState.Closed)
+    }
+
+    private fun show(state: MentionSuggestionsUiState) {
+        shown = state
+        onState(state)
+    }
 }

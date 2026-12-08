@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.LoginRequest
 import com.novelrealm.client.model.LoginResponse
@@ -9,7 +10,9 @@ import com.novelrealm.mobile.core.data.account.loginResponse
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -33,6 +36,8 @@ private const val PSEUDO = "Lectrice"
 private const val TOKEN = "header.payload.signature"
 private const val USER_ID = 42L
 
+private const val HTTP_TOO_MANY_REQUESTS = 429
+
 class LoginViewModelTest {
 
     @get:Rule
@@ -49,8 +54,8 @@ class LoginViewModelTest {
         }
     }
 
-    private val session = SessionStore(TokenStore { InMemorySharedPreferences() })
-    private val viewModel by lazy { LoginViewModel(AuthRepository(authApi, session), session) }
+    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+    private val viewModel by lazy { LoginViewModel(AuthRepository(authApi, session), session, SavedStateHandle()) }
 
     @Test
     fun aSuccessfulLoginOpensTheSession() = runTest {
@@ -83,7 +88,8 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(IOException("timeout")))
 
-        assertEquals("Impossible de joindre le serveur. Vérifie ta connexion.", viewModel.uiState.value.error)
+        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.errorField)
         assertFalse(session.isAuthenticated.value)
     }
 
@@ -92,7 +98,30 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(httpError(HTTP_UNAUTHORIZED)))
 
-        assertEquals("Email ou mot de passe incorrect.", viewModel.uiState.value.error)
+        assertEquals("Adresse e-mail ou mot de passe incorrect.", viewModel.uiState.value.error)
+        assertEquals(AuthField.Password, viewModel.uiState.value.errorField)
+        viewModel.onAction(LoginAction.Edit(AuthField.Email))
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun tooManyAttemptsAskToWaitRatherThanBlamingTheServer() = runTest {
+        viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
+        login.complete(Result.failure(httpError(HTTP_TOO_MANY_REQUESTS)))
+
+        assertEquals("Trop de tentatives. Réessayez dans quelques minutes.", viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.errorField)
+    }
+
+    @Test
+    fun theInvalidAddressStaysMarkedUntilThatFieldChanges() {
+        viewModel.onAction(LoginAction.Submit("lectrice", PASSWORD))
+        viewModel.onAction(LoginAction.Edit(AuthField.Password))
+
+        assertEquals(AuthField.Email, viewModel.uiState.value.errorField)
+        assertTrue(loginRequests.isEmpty())
+        viewModel.onAction(LoginAction.Edit(AuthField.Email))
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -109,12 +138,28 @@ class LoginViewModelTest {
     fun anExpiredSessionIsShownUntilTheUserSubmits() = runTest {
         session.onAuthenticated(TOKEN, PSEUDO)
         session.onUnauthorized()
+        viewModel.onAction(LoginAction.OpenRegister)
         assertTrue(viewModel.uiState.value.sessionExpired)
 
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
 
         assertFalse(viewModel.uiState.value.sessionExpired)
         assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun recreatingTheChallengeKeepsItsReasonUntilASessionOpens() {
+        val saved = SavedStateHandle()
+        val repository = AuthRepository(authApi, session)
+        LoginViewModel(repository, session, saved)
+        session.onAuthenticated(TOKEN, PSEUDO)
+        session.onUnauthorized()
+
+        val freshSession = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+        val restored = LoginViewModel(AuthRepository(authApi, freshSession), freshSession, saved)
+        assertTrue(restored.uiState.value.showsExpiryNotice)
+        freshSession.onAuthenticated(TOKEN, PSEUDO)
+        assertFalse(restored.uiState.value.showsExpiryNotice)
     }
 
     private fun successfulLogin() = loginResponse(user(id = USER_ID, pseudo = PSEUDO, email = EMAIL), TOKEN)

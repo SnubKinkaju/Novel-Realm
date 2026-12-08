@@ -6,15 +6,18 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.onStart
+import kotlin.time.TimeSource
 
 /**
  * The repository over a fake stream. Its shared connection runs in [scope]: the main dispatcher by default, which the
- * test rule replaces, and the background scope of `runTest` for a test that follows the stream in virtual time.
+ * test rule replaces, and the background scope of `runTest` for a test that follows the stream in virtual time, with
+ * the [timeSource] of that test when how long a connection held matters.
  */
 fun chapterLiveRepository(
     liveApi: ChapterLiveApi = FakeChapterLiveApi(),
     scope: CoroutineScope = MainScope(),
-): ChapterLiveRepository = ChapterLiveRepository(liveApi, scope)
+    timeSource: TimeSource = TimeSource.Monotonic,
+): ChapterLiveRepository = ChapterLiveRepository(liveApi, scope, timeSource)
 
 /** The [lines] of a `text/event-stream` body, each ended by a line feed: an empty one ends an event. */
 fun eventStream(vararg lines: String): String = lines.joinToString(separator = "\n", postfix = "\n")

@@ -2,6 +2,8 @@ package com.novelrealm.module.catalog.novel;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A novel as a source describes it.
  *
@@ -19,7 +21,7 @@ public record NovelImportRequest(
         String title,
         String author,
         String description,
-        String coverUrl,
+        @Nullable String coverUrl,
         NovelStatus status,
         boolean nsfw,
         List<String> genres,

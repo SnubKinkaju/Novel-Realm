@@ -1,13 +1,24 @@
 package com.novelrealm.mobile.app.root
 
+import android.content.Intent
+import android.os.Bundle
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.app.notify.display.pushTargetOf
+import com.novelrealm.mobile.app.notify.display.writeTo
 import com.novelrealm.mobile.core.data.account.AuthRepository
-import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 import com.novelrealm.mobile.core.data.preferences.AppPreferences
+import com.novelrealm.mobile.core.data.preferences.OwnBanner
+import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.di.appContainer
@@ -20,60 +31,96 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
+private const val PENDING_TARGET = "pending-notification"
 
 /**
  * Whether the user is signed in, which the root of the app switches on, the theme of the preferences, the sign-out,
  * and the notification the user tapped. The session can end away from here too: the network layer ends it on a 401
  * once the token expired. The ViewModel lives as long as the activity, which hands it the taps it receives.
+ *
+ * The member's own account is read once per launch through [users]: its banner, kept by [ownBannerStore], themes the
+ * app, its avatar is the icon of the Profil tab, and either may have changed on another device since the last launch.
  */
 class AppRootViewModel(
     private val authRepository: AuthRepository,
-    sessionStore: SessionStore,
+    private val sessionStore: SessionStore,
     preferencesStore: PreferencesStore,
-    private val notificationRepository: NotificationRepository,
+    openedPushRepository: () -> OpenedPushRepository,
+    private val ownBannerStore: OwnBannerStore? = null,
+    private val users: UserRepository? = null,
 ) : ViewModel() {
 
+    // The push components build about ten services: the first frame does not wait for them.
+    private val openedPush by lazy(openedPushRepository)
     private val pendingTarget = MutableStateFlow<PushTarget?>(null)
+    private val banner = ownBannerStore?.banner ?: MutableStateFlow(OwnBanner())
 
     val uiState: StateFlow<AppRootUiState> =
-        combine(sessionStore.isAuthenticated, preferencesStore.state, pendingTarget, ::rootState)
+        combine(sessionStore.isAuthenticated, preferencesStore.state, pendingTarget, banner, sessionStore::rootState)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                initialValue = rootState(sessionStore.isAuthenticated.value, preferencesStore.state.value, null),
+                initialValue = sessionStore.rootState(sessionStore.isAuthenticated.value, preferencesStore.state.value,
+                    null, banner.value),
             )
+
+    init {
+        viewModelScope.launch {
+            sessionStore.isAuthenticated.collect { signedIn ->
+                val account = users ?: return@collect
+
+                if (signedIn) account.getMe()
+            }
+        }
+    }
 
     fun onAction(action: AppRootAction) {
         when (action) {
             AppRootAction.SignOut -> viewModelScope.launch { authRepository.logout() }
             is AppRootAction.OpenNotification -> pendingTarget.value = action.target
             is AppRootAction.NotificationOpened -> opened(action.target)
+            is AppRootAction.BannerSampled -> ownBannerStore?.sampled(action.url, action.seed)
         }
     }
 
     private fun opened(target: PushTarget) {
         pendingTarget.update { pending -> pending.takeUnless { it == target } }
-        viewModelScope.launch { notificationRepository.markRead(target.notificationId) }
+
+        if (target.conversationId == null) viewModelScope.launch { openedPush.open(target.notificationId) }
+    }
+
+    private fun retainArrival(handle: SavedStateHandle) {
+        handle.remove<Bundle>(PENDING_TARGET)?.let { pendingTarget.value = pushTargetOf(Intent().putExtras(it)) }
+        handle.setSavedStateProvider(PENDING_TARGET) { pendingTarget.value?.writeTo(Intent())?.extras ?: Bundle() }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
+                val application = this[APPLICATION_KEY]
+                check(application is PushComponentsOwner) { "Push components require the application owner" }
                 AppRootViewModel(
                     authRepository = container.authRepository,
                     sessionStore = container.sessionStore,
                     preferencesStore = container.preferencesStore,
-                    notificationRepository = container.notificationRepository,
-                )
+                    openedPushRepository = { application.pushComponents.openedPushRepository },
+                    ownBannerStore = container.ownBannerStore,
+                    users = container.userRepository,
+                ).apply { retainArrival(createSavedStateHandle()) }
             }
         }
     }
 }
 
-private fun rootState(isSignedIn: Boolean, preferences: AppPreferences, pendingTarget: PushTarget?) = AppRootUiState(
+private fun SessionStore.rootState(isSignedIn: Boolean, preferences: AppPreferences,
+    pendingTarget: PushTarget?, banner: OwnBanner) = AppRootUiState(
     isSignedIn = isSignedIn,
     themeMode = preferences.themeMode,
     accent = preferences.accent,
-    pendingTarget = pendingTarget,
+    themeChoice = preferences.themeChoice,
+    pendingTarget = pendingTarget?.takeIf { it.conversationId == null || it.recipientId != null &&
+        it.recipientId == userId() },
+    accountId = if (isSignedIn) userId() else null,
+    ownBanner = banner.takeIf { isSignedIn && it.accountId == userId() },
 )

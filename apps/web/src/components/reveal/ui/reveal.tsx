@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { domAnimation, LazyMotion, m, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 
 const DEFAULT_OFFSET_PX = 16
@@ -20,15 +20,18 @@ export function Reveal({ children, className, delay = 0, y: offset = DEFAULT_OFF
     return <div className={className}>{children}</div>
   }
 
+  // `m` with the animation features only: `motion` would also ship the layout and drag code it fetches on demand.
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: offset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
-    >
-      {children}
-    </motion.div>
+    <LazyMotion features={domAnimation}>
+      <m.div
+        className={className}
+        initial={{ opacity: 0, y: offset }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: '-60px' }}
+        transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      >
+        {children}
+      </m.div>
+    </LazyMotion>
   )
 }

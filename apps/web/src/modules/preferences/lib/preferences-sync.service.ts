@@ -10,24 +10,33 @@ const RESET_SYNC_DELAY_MS = 300
 const FIRST_COPY_DELAY_MS = 500
 
 let syncTimer: ReturnType<typeof setTimeout> | undefined
+let readerReset = false
 
+// The account merges what it receives into what it holds, so that the keys another client wrote stay: a reset sends
+// the reader as null to remove it, where a device without reader settings sends nothing and leaves the account's.
 function buildPreferences(): AppPreferences {
   const reader = getStoredReaderPrefs()
 
-  return reader === null ? { accent: getStoredAccent() } : { accent: getStoredAccent(), reader }
+  if (reader !== null) return { accent: getStoredAccent(), reader }
+
+  return readerReset ? { accent: getStoredAccent(), reader: null } : { accent: getStoredAccent() }
 }
 
 /** Pushes this device's preferences to the account, best effort: offline or signed out, the next change retries. */
 export function schedulePreferencesSync(delayMs = SYNC_DELAY_MS): void {
   clearTimeout(syncTimer)
   syncTimer = setTimeout(() => {
-    call('patch', '/api/users/me', { body: { preferences: { ...buildPreferences() } } }).catch(() => undefined)
+    const preferences = buildPreferences()
+
+    readerReset = false
+    call('patch', '/api/users/me', { body: { preferences: { ...preferences } } }).catch(() => undefined)
   }, delayMs)
 }
 
 /** Resets the reader's settings, on the device and in the account. */
 export function resetReaderPreferences(): void {
   clearReaderPrefs()
+  readerReset = true
   schedulePreferencesSync(RESET_SYNC_DELAY_MS)
 }
 

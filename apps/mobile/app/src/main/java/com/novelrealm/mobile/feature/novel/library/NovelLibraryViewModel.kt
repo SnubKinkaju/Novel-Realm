@@ -1,138 +1,202 @@
 package com.novelrealm.mobile.feature.novel.library
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.toRoute
+import com.novelrealm.client.model.FilingRequest
+import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ReadingStatus
-import com.novelrealm.mobile.core.data.library.CategoryRepository
-import com.novelrealm.mobile.core.data.library.LibraryRepository
+import com.novelrealm.client.model.SelectedEntryRequest
+import com.novelrealm.client.model.ShelfPlacementRequest
+import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
+import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
+import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import com.novelrealm.mobile.feature.novel.detail.pageMessage
+import com.novelrealm.mobile.core.data.membership.ShelfUndoWriter
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.net.HttpURLConnection.HTTP_CONFLICT
 
-/** The place of the novel in the user's library: its reading status, and the shelves (categories) that hold it. */
 class NovelLibraryViewModel(
     private val novelId: Long,
-    private val libraryRepository: LibraryRepository,
-    private val categoryRepository: CategoryRepository,
+    private val library: LibraryRepository,
+    private val shelves: ShelfFilingRepository,
+    private val browse: LibraryBrowseRepository,
 ) : ViewModel() {
+    private val state = MutableStateFlow(NovelLibraryUiState(novelId))
+    val uiState: StateFlow<NovelLibraryUiState> = state.asStateFlow()
 
-    private val mutableUiState = MutableStateFlow(NovelLibraryUiState(novelId = novelId))
-    val uiState: StateFlow<NovelLibraryUiState> = mutableUiState.asStateFlow()
+    private val undoWriter = ShelfUndoWriter(shelves, library)
+    private val initialLoad = viewModelScope.launch { reload() }
 
-    init {
-        load()
+    private suspend fun reload(): LibraryItemResponse? {
+        val summary = shelves.summary()
+        val entry = shelves.entry(novelId)
+        state.update { it.withLibraryResults(summary, entry) }
+
+        return entry.dataOrNull()
     }
 
     fun onAction(action: NovelLibraryAction) {
+        if (state.value.busy) return
+
+        if (action == NovelLibraryAction.Dismiss) {
+            state.update { it.copy(picker = false) }
+
+            return
+        }
+
+        state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                initialLoad.join()
+
+                val before = state.value
+
+                if (action == NovelLibraryAction.Add && before.undo != null && !before.inLibrary) {
+                    finishNotice(NovelLibraryAction.FinishNotice(before.undo.id, true))
+
+                    return@launch
+                }
+
+                handle(action)
+
+                if (action == NovelLibraryAction.Add || action == NovelLibraryAction.RemoveFromLibrary ||
+                    action is NovelLibraryAction.ApplyShelves) {
+                    state.update { it.afterFiling(before) }
+                }
+            } finally {
+                state.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private suspend fun handle(action: NovelLibraryAction) {
         when (action) {
-            is NovelLibraryAction.SelectStatus -> selectStatus(action.status)
-            is NovelLibraryAction.ApplyShelves -> applyShelves(action.selectedIds)
-            is NovelLibraryAction.CreateShelf -> createShelf(action.name)
-            NovelLibraryAction.RemoveFromLibrary -> removeFromLibrary()
-        }
-    }
-
-    private fun load() {
-        viewModelScope.launch {
-            val library = async { libraryRepository.getLibrary() }
-            val categories = async { categoryRepository.getCategories() }
-
-            val status = library.await().dataOrNull()?.firstOrNull { it.novel.id == novelId }?.status?.value
-            val shelves = categories.await().dataOrNull().orEmpty()
-            mutableUiState.update { it.copy(status = status, categories = shelves) }
-        }
-    }
-
-    private fun selectStatus(status: String) {
-        val wasInLibrary = mutableUiState.value.inLibrary
-        val readingStatus = ReadingStatus.valueOf(status)
-
-        mutableUiState.update { it.copy(status = status) }
-        viewModelScope.launch {
-            val result = if (wasInLibrary) {
-                libraryRepository.updateStatus(novelId, readingStatus)
-            } else {
-                libraryRepository.add(novelId, readingStatus)
+            NovelLibraryAction.Add -> saved(shelves.add(novelId))
+            NovelLibraryAction.Manage -> {
+                val entry = reload()
+                state.update { it.openPicker(entry != null) }
             }
+            NovelLibraryAction.ClearError -> state.update { it.copy(error = null) }
+            NovelLibraryAction.Dismiss -> Unit
+            is NovelLibraryAction.FinishNotice -> finishNotice(action)
+            is NovelLibraryAction.ApplyShelves -> apply(action)
+            is NovelLibraryAction.SelectStatus -> {
+                val result = library.updateStatus(novelId, ReadingStatus.valueOf(action.status))
 
-            if (result is ApiResult.Error) recoverStatus(result, readingStatus, wasInLibrary)
-        }
-    }
-
-    /** A conflict means the novel was already followed, from another screen: its status alone has to change. */
-    private suspend fun recoverStatus(error: ApiResult.Error, status: ReadingStatus, wasInLibrary: Boolean) {
-        when {
-            error.code == HTTP_CONFLICT -> libraryRepository.updateStatus(novelId, status)
-            !wasInLibrary -> mutableUiState.update { it.copy(status = null) }
-        }
-    }
-
-    private fun removeFromLibrary() {
-        viewModelScope.launch {
-            if (libraryRepository.remove(novelId) is ApiResult.Success) {
-                mutableUiState.update { it.copy(status = null) }
+                if (result is ApiResult.Error) fail(result) else reload()
             }
+            NovelLibraryAction.RemoveFromLibrary -> remove()
         }
     }
 
-    /**
-     * One call per shelf that changed, then a reload of the shelves, which is safer than patching the state after
-     * parallel calls. Shelving a novel implies following it.
-     */
-    private fun applyShelves(selectedIds: Set<Long>) {
-        if (!mutableUiState.value.inLibrary) selectStatus(ReadingStatus.READING.value)
+    private suspend fun finishNotice(action: NovelLibraryAction.FinishNotice) {
+        val undo = state.value.undo?.takeIf { it.id == action.id } ?: return
 
-        val categories = mutableUiState.value.categories
-        val toAdd = categories.filter { it.id in selectedIds && !it.holds(novelId) }
-        val toRemove = categories.filter { it.id !in selectedIds && it.holds(novelId) }
+        if (!action.undo) {
+            state.update { it.copy(notice = null, undo = null) }
 
-        if (toAdd.isEmpty() && toRemove.isEmpty()) return
+            return
+        }
 
-        viewModelScope.launch {
-            toAdd.map { async { categoryRepository.addNovel(it.id, novelId) } }.awaitAll()
-            toRemove.map { async { categoryRepository.removeNovel(it.id, novelId) } }.awaitAll()
-            categoryRepository.getCategories().dataOrNull()?.let { shelves ->
-                mutableUiState.update { it.copy(categories = shelves) }
+        val result = undoWriter.restore(novelId, undo) { placement ->
+            state.update { it.copy(entry = placement, undo = undo.copy(after = placement)) }
+        }
+
+        when (result) {
+            is ApiResult.Success -> state.update {
+                it.copy(entry = result.data, picker = it.picker && result.data != null,
+                    notice = null, undo = null)
+            }
+            is ApiResult.Error -> {
+                val message = result.pageMessage()
+                val transient = result.code?.let { it >= java.net.HttpURLConnection.HTTP_INTERNAL_ERROR } != false
+
+                if (!transient) reload()
+
+                state.update { page ->
+                    if (transient) page.copy(undo = page.undo?.copy(id = java.util.UUID.randomUUID().toString(),
+                        retrying = true), notice = message)
+                    else page.copy(error = message, notice = null, undo = null)
+                }
             }
         }
     }
 
-    /** When the novel cannot be added to the new shelf, the shelf still appears, empty. */
-    private fun createShelf(name: String) {
-        val trimmed = name.trim()
+    private suspend fun apply(action: NovelLibraryAction.ApplyShelves) {
+        val current = state.value
+        val body = FilingRequest(
+            expectedMembershipVersion = current.entry?.membershipVersion,
+            expectedShelfVersion = current.summary?.shelfVersion,
+            placement = ShelfPlacementRequest(action.selectedIds.sorted(), action.names),
+        )
 
-        if (trimmed.isEmpty()) return
+        if (current.inLibrary) saved(shelves.replace(novelId, body), body.placement)
+        else saved(shelves.add(novelId, body))
 
-        viewModelScope.launch {
-            val created = categoryRepository.create(trimmed).dataOrNull() ?: return@launch
-            val shelf = categoryRepository.addNovel(created.id, novelId).dataOrNull() ?: created
-            mutableUiState.update { it.withShelf(shelf) }
+        state.update { if (it.error == null && it.inLibrary) it.copy(picker = false) else it }
+    }
+
+    private suspend fun saved(result: ApiResult<LibraryItemResponse>, expected: ShelfPlacementRequest? = null) {
+        when (result) {
+            is ApiResult.Success -> {
+                val summary = shelves.summary().dataOrNull()
+                state.update { it.withPlacement(result.data, summary) }
+            }
+            is ApiResult.Error -> recoverPlacement(result, expected)
+        }
+    }
+
+    private suspend fun recoverPlacement(error: ApiResult.Error, expected: ShelfPlacementRequest?) {
+        when (error.code) {
+            HTTP_CONFLICT -> {
+                reload()
+                state.update { it.copy(picker = true, error = if (it.picker) error.pageMessage() else null) }
+            }
+            null -> {
+                val entry = reload()
+                state.update {
+                    if (entry != null && it.matchesPlacement(expected)) it.withPlacement(entry, it.summary)
+                    else it.copy(error = error.pageMessage())
+                }
+            }
+            else -> fail(error)
+        }
+    }
+
+    private fun fail(result: ApiResult.Error) = state.update { it.copy(error = result.pageMessage()) }
+
+    private suspend fun remove() {
+        val item = state.value.entry ?: return
+        val result = browse.remove(listOf(SelectedEntryRequest(item.membershipVersion, novelId)))
+
+        when (result) {
+            is ApiResult.Success -> state.update { it.copy(entry = null, picker = false) }
+            is ApiResult.Error -> {
+                if (result.code == HTTP_CONFLICT) reload()
+                fail(result)
+            }
         }
     }
 
     companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
+        val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                NovelLibraryViewModel(
-                    novelId = createSavedStateHandle().toRoute<NovelDetailRoute>().novelId,
-                    libraryRepository = container.libraryRepository,
-                    categoryRepository = container.categoryRepository,
-                )
+                val novel = createSavedStateHandle().toRoute<NovelDetailRoute>().novelId
+                NovelLibraryViewModel(novel, container.libraryRepository, container.shelfFilingRepository,
+                    container.libraryBrowseRepository)
             }
         }
     }

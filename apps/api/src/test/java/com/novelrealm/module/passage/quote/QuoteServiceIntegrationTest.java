@@ -1,0 +1,195 @@
+package com.novelrealm.module.passage.quote;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.novelrealm.PostgresContainerConfiguration;
+
+/**
+ * The photo of a quote card goes only once the deletion of its quote commits (#198): each deletion runs in a
+ * transaction of its own, against the PostgreSQL container and the test uploads.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresContainerConfiguration.class)
+class QuoteServiceIntegrationTest {
+
+    private static final Path UPLOADS = Path.of("build/test-uploads");
+
+    @Autowired private JdbcClient jdbc;
+    @Autowired private QuoteService quotes;
+    @Autowired private TransactionTemplate transaction;
+
+    private String email;
+    private long member;
+    private long novel;
+    private long chapter;
+    private long quote;
+    private Path photo;
+
+    @BeforeEach
+    void createQuoteWithPhoto() throws IOException {
+        String pseudo = "quote-" + UUID.randomUUID().toString().substring(0, 8);
+        email = pseudo + "@probe.test";
+        member = jdbc.sql("""
+                INSERT INTO users(pseudo, email, provider, created_at, updated_at)
+                VALUES (?, ?, 'LOCAL', now(), now()) RETURNING id
+                """).params(pseudo, email).query(Long.class).single();
+        novel = jdbc.sql("""
+                INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                VALUES ('Tides', 'Iris Vey', '', 'ONGOING', now(), now()) RETURNING id
+                """).query(Long.class).single();
+        chapter = jdbc.sql("""
+                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
+                VALUES (?, 1, 'The dyke', 'The sea rose.', now(), now()) RETURNING id
+                """).param(novel).query(Long.class).single();
+        quote = jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset,
+                    kind, quoted_text, created_at)
+                VALUES (?, ?, 0, 'hash', 0, 7, 'QUOTE', 'The sea', now()) RETURNING id
+                """).params(chapter, member).query(Long.class).single();
+
+        String url = "/uploads/quote-cards/u" + member + "-" + UUID.randomUUID() + ".jpg";
+        photo = UPLOADS.resolve(url.substring("/uploads/".length()));
+        Files.createDirectories(photo.getParent());
+        Files.write(photo, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+        jdbc.sql("INSERT INTO quote_card(quote_id, design, photo_url) VALUES (?, '{}', ?)").params(quote, url).update();
+    }
+
+    @AfterEach
+    void removeQuoteAndPhoto() throws IOException {
+        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        jdbc.sql("DELETE FROM users WHERE id = ?").param(member).update();
+        Files.deleteIfExists(photo);
+    }
+
+    @Test
+    void concurrentSavesOfOneSelectionKeepOneQuote() throws Exception {
+        int calls = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(calls);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Boolean> created = new ArrayList<>();
+
+        try {
+            List<CompletableFuture<Boolean>> saves = IntStream.range(0, calls)
+                    .mapToObj(attempt -> CompletableFuture.supplyAsync(() -> {
+                        await(start);
+
+                        return quotes.create(email, chapter, new CreateQuoteRequest(0, 4, 7, null)).created();
+                    }, pool))
+                    .toList();
+            start.countDown();
+
+            for (CompletableFuture<Boolean> save : saves) {
+                created.add(save.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(created).containsOnlyOnce(true);
+        assertThat(jdbc.sql("SELECT count(*) FROM passage_annotation WHERE chapter_id = ? AND start_offset = 4")
+                .param(chapter).query(Long.class).single()).isOne();
+    }
+
+    @Test
+    void aRolledBackQuoteDeletionKeepsTheCardPhoto() {
+        transaction.executeWithoutResult(status -> {
+            quotes.delete(email, quote);
+            status.setRollbackOnly();
+        });
+
+        assertThat(cards()).isOne();
+        assertThat(photo).as("the photo the card still names").exists();
+    }
+
+    @Test
+    void aCommittedQuoteDeletionDeletesTheCardPhoto() {
+        quotes.delete(email, quote);
+
+        assertThat(cards()).isZero();
+        assertThat(photo).doesNotExist();
+    }
+
+    /**
+     * A photo saved while the quote is being deleted: the save holds the reader and the card, the deletion waits for
+     * it, and must then delete the photo the save committed rather than the one it replaced.
+     */
+    @Test
+    void aQuoteDeletedDuringAPhotoSaveLeavesNoPhoto() throws Exception {
+        String replacement = "/uploads/quote-cards/u" + member + "-" + UUID.randomUUID() + ".jpg";
+        Path saved = UPLOADS.resolve(replacement.substring("/uploads/".length()));
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch deletionWaits = new CountDownLatch(1);
+
+        CompletableFuture<Void> save = CompletableFuture.runAsync(() -> transaction.executeWithoutResult(status -> {
+            jdbc.sql("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE").param(member).query(Long.class).single();
+            write(saved);
+            jdbc.sql("UPDATE quote_card SET photo_url = ? WHERE quote_id = ?").params(replacement, quote).update();
+            holding.countDown();
+            await(deletionWaits);
+        }));
+
+        holding.await(10, TimeUnit.SECONDS);
+        CompletableFuture<Void> deletion = CompletableFuture.runAsync(() -> quotes.delete(email, quote));
+        waitForABlockedStatement();
+        deletionWaits.countDown();
+        save.get(10, TimeUnit.SECONDS);
+        deletion.get(10, TimeUnit.SECONDS);
+
+        assertThat(cards()).isZero();
+        assertThat(saved).as("the photo the save committed").doesNotExist();
+    }
+
+    private void waitForABlockedStatement() throws InterruptedException {
+        for (int attempt = 0; attempt < 100 && blockedStatements() == 0; attempt++) {
+            Thread.sleep(50);
+        }
+    }
+
+    private long blockedStatements() {
+        return jdbc.sql("SELECT count(*) FROM pg_locks WHERE NOT granted").query(Long.class).single();
+    }
+
+    private static void write(Path file) {
+        try {
+            Files.write(file, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+        } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private long cards() {
+        return jdbc.sql("SELECT count(*) FROM quote_card WHERE quote_id = ?").param(quote).query(Long.class).single();
+    }
+}

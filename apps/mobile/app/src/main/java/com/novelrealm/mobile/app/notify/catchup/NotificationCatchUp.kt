@@ -32,11 +32,12 @@ class NotificationCatchUp(
     suspend fun run(after: Long? = null): Boolean {
         val cursor = after ?: store.highestSeq.value
 
-        return when {
-            !session.isAuthenticated.value -> true
-            cursor == null -> startFromNow()
-            else -> showAfter(cursor)
-        }
+        if (!session.isAuthenticated.value) return true
+
+        val caughtUp = if (cursor == null) startFromNow() else showAfter(cursor)
+        notifications.refresh()
+
+        return caughtUp
     }
 
     private suspend fun startFromNow(): Boolean {

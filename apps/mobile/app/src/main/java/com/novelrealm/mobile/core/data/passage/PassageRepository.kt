@@ -10,6 +10,7 @@ import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.PassageReactionResponse
 import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.ReactToPassageRequest
+import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
@@ -23,8 +24,11 @@ class PassageRepository(
     private val passageCommentApi: PassageCommentApi,
 ) {
 
-    suspend fun activity(chapterId: Long): ApiResult<ChapterActivityResponse> =
-        safeApiCall { passageActivityApi.activity(chapterId) }
+    /** The activity of the last chapters, which the reader opens with and the panel of the text then takes. */
+    val activities = PassageActivityMemory { chapterId -> safeApiCall { passageActivityApi.activity(chapterId) } }
+
+    /** Always a new request, which [activities] then holds. */
+    suspend fun activity(chapterId: Long): ApiResult<ChapterActivityResponse> = activities.fetch(chapterId)
 
     suspend fun thread(chapterId: Long, blockIndex: Int): ApiResult<List<PassageCommentResponse>> =
         safeApiCall { passageCommentApi.thread(chapterId, blockIndex) }
@@ -38,6 +42,10 @@ class PassageRepository(
 
     suspend fun reactToComment(annotationId: Long, emoji: String): ApiResult<CommentReactionsResponse> =
         safeApiCall { passageCommentApi.reactToComment(annotationId, ReactToCommentRequest(emoji)) }
+
+    /** Who put which emoji on the comment of a passage, newest first. */
+    suspend fun commentReactors(annotationId: Long): ApiResult<List<ReactorResponse>> =
+        safeApiCall { passageCommentApi.commentReactors(annotationId) }
 
     suspend fun voteComment(annotationId: Long, value: Int): ApiResult<CommentVotesResponse> =
         safeApiCall { passageCommentApi.voteOnComment(annotationId, VoteOnCommentRequest(value)) }

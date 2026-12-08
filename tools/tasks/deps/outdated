@@ -1,0 +1,269 @@
+#!/usr/bin/env bash
+#MISE description="List the newer versions of the mise tools, the web packages, the app catalog and the API build"
+# The three places Dependabot does not watch together: the tools of mise.toml (mise outdated --bump), the packages of
+# apps/web (npm outdated, when node_modules is there), and the versions written in apps/mobile/gradle/libs.versions.toml
+# and apps/api/build.gradle, against the newest stable release that the maven-metadata.xml of Google Maven, Maven
+# Central or the Gradle Plugin Portal lists. Reads only: it starts no Gradle, installs nothing and writes no file.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+readonly CATALOG=apps/mobile/gradle/libs.versions.toml
+readonly API_BUILD=apps/api/build.gradle
+readonly GOOGLE_MAVEN=https://dl.google.com/android/maven2
+readonly MAVEN_CENTRAL=https://repo.maven.apache.org/maven2
+readonly PLUGIN_PORTAL=https://plugins.gradle.org/m2
+# The groups Google Maven publishes, looked for there first.
+readonly GOOGLE_GROUPS='^(androidx|com\.android|com\.google\.android|com\.google\.firebase|com\.google\.gms)(\.|$)'
+# A pre-release, matched without case: alpha, beta, release candidate, milestone, development or snapshot build.
+readonly PRE_RELEASE='alpha|beta|rc|dev|snapshot|eap|preview|[.-]m[0-9]'
+
+indent() {
+  sed 's/^/  /'
+}
+
+mise_tools() {
+  local report
+
+  echo "mise tools (mise outdated --bump)"
+
+  if ! command -v mise > /dev/null; then
+    echo "  Skipped: mise is missing."
+    return
+  fi
+
+  if ! report=$(mise outdated --bump 2>&1); then
+    indent <<< "$report"
+    echo "  mise outdated failed: it reads the newest versions on the network."
+    return
+  fi
+
+  indent <<< "${report:-All tools are up to date}"
+}
+
+web_packages() {
+  local report
+
+  echo "Web packages (npm outdated in apps/web)"
+
+  if [[ ! -d "$ROOT/apps/web/node_modules" ]]; then
+    echo "  Skipped: apps/web/node_modules is missing (npm install in apps/web)."
+    return
+  fi
+
+  # npm outdated exits 1 when a package has a newer version: that is the answer, not a failure.
+  report=$(cd "$ROOT/apps/web" && npm outdated 2>&1) || true
+  indent <<< "${report:-All packages are up to date}"
+}
+
+# Prints the value of `name = "value"` inside the inline table or line given, or nothing.
+field() {
+  local body=$1
+  local name=$2
+  local pattern="(^|[{,[:space:]])${name}[[:space:]]*=[[:space:]]*\"([^\"]*)\""
+
+  if [[ $body =~ $pattern ]]; then
+    printf '%s' "${BASH_REMATCH[2]}"
+  fi
+}
+
+# Prints `key=version` for each line of the [versions] table of the catalog.
+catalog_versions() {
+  local line
+  local section=''
+
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^\[([a-z]+)\] ]]; then
+      section=${BASH_REMATCH[1]}
+    elif [[ $section == versions && $line =~ ^([A-Za-z0-9_-]+)[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
+      printf '%s=%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+    fi
+  done < "$ROOT/$CATALOG"
+}
+
+# Prints `alias|coordinates|version reference|version` for an entry of [libraries] or [plugins], in its inline table
+# form or its string form; coordinates are group:artifact, or the id of a plugin. `|` and not a tab, which `read`
+# would merge with the next one when a field is empty.
+catalog_entry() {
+  local section=$1
+  local name=$2
+  local value=$3
+  local coordinates module group artifact reference version
+
+  if [[ $value =~ ^\"([^\"]+)\" ]]; then
+    coordinates=${BASH_REMATCH[1]%:*}
+    printf '%s|%s||%s\n' "$name" "$coordinates" "${BASH_REMATCH[1]##*:}"
+    return
+  fi
+
+  module=$(field "$value" module)
+  group=$(field "$value" group)
+  artifact=$(field "$value" name)
+  reference=$(field "$value" 'version\.ref')
+  version=$(field "$value" version)
+
+  if [[ $section == plugins ]]; then
+    coordinates=$(field "$value" id)
+  else
+    coordinates=${module:-$group:$artifact}
+  fi
+
+  printf '%s|%s|%s|%s\n' "$name" "$coordinates" "$reference" "$version"
+}
+
+# Prints `kind<TAB>key<TAB>coordinates<TAB>version` once per version of the catalog: a library or a plugin, the key
+# being the version reference that several entries may share, or the alias of an entry with its own version.
+catalog_dependencies() {
+  local line section='' kind entry alias coordinates reference version key listing
+  local -A versions=()
+  local -A seen=()
+
+  listing=$(catalog_versions)
+
+  while IFS='=' read -r key version; do
+    versions[$key]=$version
+  done <<< "$listing"
+
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^\[([a-z]+)\] ]]; then
+      section=${BASH_REMATCH[1]}
+      continue
+    fi
+
+    [[ $section =~ ^(libraries|plugins)$ && $line =~ ^([A-Za-z0-9_.-]+)[[:space:]]*=[[:space:]]*(.+)$ ]] || continue
+    entry=$(catalog_entry "$section" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")
+    IFS='|' read -r alias coordinates reference version <<< "$entry"
+    key=${reference:-$alias}
+    version=${version:-${versions[$key]:-}}
+
+    kind=library
+    [[ $section == libraries ]] || kind=plugin
+
+    if [[ -n $version && -z ${seen[$key]:-} ]]; then
+      seen[$key]=1
+      printf '%s\t%s\t%s\t%s\n' "$kind" "$key" "$coordinates" "$version"
+    fi
+  done < "$ROOT/$CATALOG"
+}
+
+# Prints `kind<TAB>key<TAB>coordinates<TAB>version` for the plugins and dependencies with a written version in the
+# API build: `id 'x' version 'y'` and `configuration 'group:artifact:version'`, the key being the id or the artifact.
+# The Spring Boot BOM manages the rest.
+api_dependencies() {
+  local line
+  local name="['\"]([A-Za-z][A-Za-z0-9_.-]*)['\"]"
+  local version="['\"]([0-9][^'\"]*)['\"]"
+  local coordinates="['\"](([A-Za-z][A-Za-z0-9_.-]*):([A-Za-z0-9_.-]+)):([0-9][^:'\"@]*)['\"]"
+  local plugin="^[[:space:]]*id[[:space:]]+${name}[[:space:]]+version[[:space:]]+${version}"
+  local library="^[[:space:]]*[A-Za-z]+[[:space:]]+${coordinates}"
+
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ $plugin ]]; then
+      printf 'plugin\t%s\t%s\t%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+    elif [[ $line =~ $library ]]; then
+      printf 'library\t%s\t%s\t%s\n' "${BASH_REMATCH[3]}" "${BASH_REMATCH[1]}" "${BASH_REMATCH[4]}"
+    fi
+  done < "$ROOT/$API_BUILD"
+}
+
+# Prints the URLs of the maven-metadata.xml of a library or a plugin, in the order to try them. A plugin is read
+# through its marker artifact, `id:id.gradle.plugin`.
+metadata_urls() {
+  local kind=$1
+  local coordinates=$2
+  local group=${coordinates%%:*}
+  local path other=$MAVEN_CENTRAL
+
+  if [[ $kind == plugin ]]; then
+    path="${group//.//}/$coordinates.gradle.plugin"
+    other=$PLUGIN_PORTAL
+  else
+    path="${group//.//}/${coordinates#*:}"
+  fi
+
+  if [[ $group =~ $GOOGLE_GROUPS ]]; then
+    echo "$GOOGLE_MAVEN/$path/maven-metadata.xml"
+  fi
+
+  echo "$other/$path/maven-metadata.xml"
+}
+
+# Prints the versions the first repository that knows the library or plugin lists, one per line; fails when none does.
+published_versions() {
+  local url urls metadata
+
+  urls=$(metadata_urls "$@")
+
+  while IFS= read -r url; do
+    if metadata=$(curl --fail --silent --location --max-time 20 "$url"); then
+      grep -oE '<version>[^<]+</version>' <<< "$metadata" | sed -E 's#</?version>##g'
+      return 0
+    fi
+  done <<< "$urls"
+
+  return 1
+}
+
+# Succeeds when the candidate is newer than the current version; a stable release is newer than its own pre-releases.
+is_newer() {
+  local candidate=$1
+  local current=$2
+  local newest
+
+  [[ $candidate != "$current" ]] || return 1
+
+  if grep -qiE "$PRE_RELEASE" <<< "$current" && [[ $candidate == "${current%%-*}" ]]; then
+    return 0
+  fi
+
+  newest=$(printf '%s\n%s\n' "$current" "$candidate" | sort -V | tail -n 1)
+  [[ $newest == "$candidate" ]]
+}
+
+# Reads `kind<TAB>key<TAB>coordinates<TAB>version` lines, prints those with a newer stable release, then a summary.
+compare_versions() {
+  local kind key coordinates version published newest
+  local up_to_date=0
+  local unstable=() unknown=()
+
+  while IFS=$'\t' read -r kind key coordinates version; do
+    if ! published=$(published_versions "$kind" "$coordinates"); then
+      unknown+=("$key")
+      continue
+    fi
+
+    newest=$(grep -viE "$PRE_RELEASE" <<< "$published" | sort -V | tail -n 1) || newest=''
+
+    if [[ -z $newest ]]; then
+      unstable+=("$key")
+    elif is_newer "$newest" "$version"; then
+      printf '    %-38s %-16s %-16s %s\n' "$key" "$version" "$newest" "$coordinates"
+    else
+      up_to_date=$((up_to_date + 1))
+    fi
+  done
+
+  echo "    $up_to_date up to date."
+  ((${#unstable[@]} == 0)) || echo "    No stable release yet: ${unstable[*]}."
+  ((${#unknown[@]} == 0)) || echo "    Not found, or no network: ${unknown[*]}."
+}
+
+gradle_versions() {
+  echo "Gradle versions (newest stable on Google Maven, Maven Central and the Gradle Plugin Portal)"
+  printf '    %-38s %-16s %-16s %s\n' "Name" "Current" "Newest stable" "Library or plugin"
+  echo "  $CATALOG"
+  catalog_dependencies | compare_versions
+  echo "  $API_BUILD"
+  api_dependencies | compare_versions
+}
+
+main() {
+  cd "$ROOT"
+  mise_tools
+  echo
+  web_packages
+  echo
+  gradle_versions
+}
+
+main "$@"

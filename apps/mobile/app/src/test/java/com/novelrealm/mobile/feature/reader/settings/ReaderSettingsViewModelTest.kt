@@ -1,0 +1,114 @@
+package com.novelrealm.mobile.feature.reader.settings
+
+import com.novelrealm.client.api.MemberProfileApi
+import com.novelrealm.client.model.SocialPreferencesRequest
+import com.novelrealm.client.model.SocialPreferencesResponse
+import com.novelrealm.client.model.SpoilerMode
+import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.data.preferences.ReaderFont
+import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+
+class ReaderSettingsViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val sent = mutableListOf<SocialPreferencesRequest>()
+
+    private fun members(saved: SpoilerMode = SpoilerMode.READING, offline: Boolean = false): MemberRepository {
+        val profiles = object : MemberProfileApi by unusedApi<MemberProfileApi>() {
+            override suspend fun preferences() = preferences(saved)
+
+            override suspend fun updatePreferences(socialPreferencesRequest: SocialPreferencesRequest):
+                SocialPreferencesResponse {
+                sent += socialPreferencesRequest
+
+                if (offline) throw IOException("offline")
+
+                return preferences(socialPreferencesRequest.spoilers ?: saved)
+            }
+        }
+
+        return MemberRepository(profiles, unusedApi())
+    }
+
+    private fun preferences(spoilers: SpoilerMode) = SocialPreferencesResponse(privateProfile = false,
+        shareLibrary = false, sharedShelfIds = emptyList(), showcaseNovelIds = emptyList(), showComments = false,
+        showStats = false, accent = null, pinnedPostId = null, spoilers = spoilers)
+
+    @Test
+    fun theSpoilerSettingShowsTheChoiceOfTheAccountAndSavesANewOne() = runTest {
+        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val model = ReaderSettingsViewModel(store, members(SpoilerMode.ALWAYS))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+
+        assertEquals(SpoilerMode.ALWAYS, model.uiState.value.spoilers)
+
+        model.onAction(ReaderSettingsAction.Spoilers(SpoilerMode.NEVER))
+
+        assertEquals(SpoilerMode.NEVER, model.uiState.value.spoilers)
+        assertEquals(listOf(SocialPreferencesRequest(spoilers = SpoilerMode.NEVER)), sent)
+    }
+
+    @Test
+    fun aSpoilerChoiceTheServerRefusesGoesBackToTheLastOne() = runTest {
+        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val model = ReaderSettingsViewModel(store, members(offline = true))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+
+        model.onAction(ReaderSettingsAction.Spoilers(SpoilerMode.NEVER))
+
+        assertEquals(SpoilerMode.READING, model.uiState.value.spoilers)
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun undoRestoresTheExactReaderPreferencesIncludingIndependentDiscussionChoices() = runTest {
+        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val before = ReaderPreferences(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
+            font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.OLED, keepScreenOn = false,
+            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true)
+        store.updateReader { before }
+
+        val model = ReaderSettingsViewModel(store, members())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+
+        model.onAction(ReaderSettingsAction.Reset)
+        assertEquals(ReaderPreferences.DEFAULT, store.state.value.reader)
+
+        val id = requireNotNull(model.uiState.value.resetId)
+        model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
+
+        assertEquals(before, store.state.value.reader)
+        assertNull(model.uiState.value.resetId)
+    }
+
+    @Test
+    fun undoDeliveredAfterANewPaperSelectionKeepsTheNewChoice() = runTest {
+        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        store.updateReader { it.copy(margin = 38) }
+
+        val model = ReaderSettingsViewModel(store, members())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.onAction(ReaderSettingsAction.Reset)
+
+        val id = requireNotNull(model.uiState.value.resetId)
+
+        store.updateReader { it.copy(theme = ReaderTheme.SEPIA) }
+        model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
+
+        assertEquals(ReaderPreferences(theme = ReaderTheme.SEPIA), store.state.value.reader)
+    }
+}

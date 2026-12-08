@@ -1,112 +1,121 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.novel.header
 
+import android.content.ClipData
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.GenreResponse
 import com.novelrealm.client.model.NovelDetailResponse
-
-private const val COLLAPSE_LABEL = "Réduire"
-private const val EXPAND_LABEL = "Lire la suite"
-
-private const val COLLAPSED_MAX_LINES = 4
-private const val DESCRIPTION_ALPHA = 0.82f
+import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
+import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+import kotlinx.coroutines.launch
 
 @Composable
-fun NovelDescriptionSection(novel: NovelDetailResponse, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .animateContentSize(),
-    ) {
-        if (novel.description.isNotBlank()) ExpandableText(text = novel.description)
+internal fun NovelDescriptionSection(novel: NovelDetailResponse, initiallyExpanded: Boolean = false,
+    search: (GenreResponse) -> Unit) {
+    var expanded by rememberSaveable(novel.id) { mutableStateOf(initiallyExpanded) }
+    Column(Modifier.fillMaxWidth()) {
+        DescriptionText(novel.description, expanded) { expanded = !expanded }
 
-        if (novel.genres.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            GenreRow(genres = novel.genres)
-        }
+        if (novel.genres.isNotEmpty()) GenreChips(novel.genres, expanded, search)
     }
 }
 
 @Composable
-private fun ExpandableText(text: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-
-    Column(modifier = Modifier.clickable { expanded = !expanded }) {
-        Text(
-            text = text,
+private fun DescriptionText(description: String, expanded: Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
+        .animateContentSize().clipToBounds().clickable(onClick = onClick)) {
+        Text(description.ifBlank { "Aucune description" },
+            Modifier.padding(bottom = if (expanded) 24.dp else 0.dp),
+            color = LocalContentColor.current.copy(alpha = ContentAlpha.SECONDARY),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = DESCRIPTION_ALPHA),
-            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_MAX_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
+            minLines = if (expanded) 1 else 3, maxLines = if (expanded) Int.MAX_VALUE else 3)
+        DescriptionChevron(expanded, Modifier.align(Alignment.BottomCenter))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text(
-                text = if (expanded) COLLAPSE_LABEL else EXPAND_LABEL,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+    }
+}
 
-            Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
+@Composable
+private fun DescriptionChevron(expanded: Boolean, modifier: Modifier = Modifier) {
+    val background = MaterialTheme.colorScheme.background
+    Box(modifier.fillMaxWidth().height(24.dp)
+        .background(Brush.verticalGradient(listOf(Color.Transparent, background))),
+        contentAlignment = Alignment.Center) {
+        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            if (expanded) "Réduire la description" else "Développer la description",
+            Modifier.background(Brush.radialGradient(listOf(background, Color.Transparent))))
+    }
+}
+
+@Composable
+private fun GenreChips(genres: List<GenreResponse>, expanded: Boolean, search: (GenreResponse) -> Unit) {
+    val spacing = Arrangement.spacedBy(4.dp)
+    val modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp).animateContentSize()
+
+    if (expanded) {
+        WrappingRow(4.dp, modifier.padding(horizontal = 16.dp)) { genres.forEach { GenreChip(it, search) } }
+    } else {
+        LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = spacing) {
+            items(genres, key = { it.id }) { GenreChip(it, search) }
         }
     }
 }
 
-/**
- * A scrolling row rather than a `FlowRow`, whose signature changes between versions of compose-foundation. The genres
- * are deduplicated: a join that returns a genre twice would crash the row on a key used twice.
- */
 @Composable
-private fun GenreRow(genres: List<GenreResponse>) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(items = genres.distinctBy { it.id }, key = { it.id }) { genre ->
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                Text(
-                    text = genre.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
+private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    Box {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            SuggestionChip(onClick = { open = true }, modifier = Modifier.padding(vertical = 4.dp),
+                label = { Text(genre.name, style = MaterialTheme.typography.bodySmall) })
+        }
+
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Rechercher") }, onClick = { open = false; search(genre) })
+            DropdownMenuItem(text = { Text("Copier dans le presse-papiers") },
+                onClick = {
+                    open = false
+                    scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Genre", genre.name).toClipEntry()) }
+                })
         }
     }
 }

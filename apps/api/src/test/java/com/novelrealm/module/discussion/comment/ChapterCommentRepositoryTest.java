@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 
 @DataJpaTest
@@ -23,6 +26,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository.Chapter
 class ChapterCommentRepositoryTest {
 
     private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
+    private static final Collection<Long> NOBODY = HiddenMembersProjection.none().asParameter();
 
     @Autowired
     private TestEntityManager entities;
@@ -33,11 +37,12 @@ class ChapterCommentRepositoryTest {
     private long reader;
     private long chapter;
     private long otherChapter;
+    private long novel;
 
     @BeforeEach
     void seed() {
         reader = user();
-        long novel = novel();
+        novel = novel();
         chapter = chapter(novel, 1);
         otherChapter = chapter(novel, 2);
     }
@@ -50,7 +55,7 @@ class ChapterCommentRepositoryTest {
         deleted(comment(chapter, null, "2026-12-01T03:00:00Z"));
         comment(otherChapter, null, "2026-12-01T04:00:00Z");
 
-        Page<ChapterCommentEntity> roots = comments.findRootsRecent(chapter, FIRST_PAGE);
+        Page<ChapterCommentEntity> roots = comments.findRootsRecent(chapter, NOBODY, FIRST_PAGE);
 
         assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
                 .containsExactly(tombstone.getId(), oldest.getId());
@@ -65,7 +70,7 @@ class ChapterCommentRepositoryTest {
         comment(chapter, busy, "2026-12-01T02:00:00Z");
         deleted(comment(chapter, quiet, "2026-12-01T06:00:00Z"));
 
-        Page<ChapterCommentEntity> roots = comments.findRootsDiscussed(chapter, FIRST_PAGE);
+        Page<ChapterCommentEntity> roots = comments.findRootsDiscussed(chapter, NOBODY, FIRST_PAGE);
 
         assertThat(roots.getContent()).extracting(ChapterCommentEntity::getId)
                 .containsExactly(busy.getId(), quiet.getId());
@@ -82,6 +87,31 @@ class ChapterCommentRepositoryTest {
         List<ChapterCommentEntity> replies = comments.findRepliesOf(List.of(first.getId(), second.getId()));
 
         assertThat(replies).extracting(ChapterCommentEntity::getId).containsExactly(early.getId(), late.getId());
+    }
+
+    @Test
+    void leavesOutTheThreadOfAHiddenAuthorAndATombstoneWhoseLiveRepliesAreAllHidden() {
+        long hidden = user("hidden");
+        ChapterCommentEntity seen = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(hidden, chapter, seen, "2026-12-01T00:30:00Z");
+        ChapterCommentEntity hiddenRoot = comment(hidden, chapter, null, "2026-12-01T01:00:00Z");
+        comment(chapter, hiddenRoot, "2026-12-01T01:30:00Z");
+        ChapterCommentEntity tombstone = deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
+        comment(hidden, chapter, tombstone, "2026-12-01T02:30:00Z");
+        ChapterCommentEntity quiet = comment(chapter, null, "2026-12-01T03:00:00Z");
+
+        Page<ChapterCommentEntity> recent = comments.findRootsRecent(chapter, List.of(hidden), FIRST_PAGE);
+        Page<ChapterCommentEntity> discussed = comments.findRootsDiscussed(chapter, List.of(hidden), FIRST_PAGE);
+        List<ChapterCommentEntity> replies = comments.findVisibleRepliesOf(List.of(seen.getId()), List.of(hidden));
+        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter), List.of(hidden));
+
+        assertThat(recent.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(quiet.getId(), seen.getId());
+        assertThat(recent.getTotalElements()).isEqualTo(2);
+        assertThat(discussed.getContent()).extracting(ChapterCommentEntity::getId)
+                .containsExactly(quiet.getId(), seen.getId());
+        assertThat(replies).isEmpty();
+        assertThat(counts).extracting(ChapterCommentCount::getCount).containsExactly(2L);
     }
 
     @Test
@@ -107,15 +137,59 @@ class ChapterCommentRepositoryTest {
         deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
         comment(otherChapter, null, "2026-12-01T03:00:00Z");
 
-        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter, otherChapter));
+        List<ChapterCommentCount> counts = comments.countByChapters(List.of(chapter, otherChapter), NOBODY);
 
         assertThat(counts).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
                 .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L));
     }
 
-    private ChapterCommentEntity comment(long chapterId, ChapterCommentEntity parent, String createdAt) {
+    @Test
+    void countsTheMessagesOfEveryChapterOfANovelByItsNovelAsByItsChapters() {
+        long hidden = user("hidden");
+        ChapterCommentEntity root = comment(chapter, null, "2026-12-01T00:00:00Z");
+        comment(chapter, root, "2026-12-01T01:00:00Z");
+        deleted(comment(chapter, null, "2026-12-01T02:00:00Z"));
+        ChapterCommentEntity hiddenRoot = comment(hidden, otherChapter, null, "2026-12-01T03:00:00Z");
+        comment(otherChapter, hiddenRoot, "2026-12-01T04:00:00Z");
+        comment(otherChapter, null, "2026-12-01T05:00:00Z");
+        comment(chapter(insert("""
+                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                VALUES ('other-novel', 'Other', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                """), 1), null, "2026-12-01T06:00:00Z");
+
+        List<ChapterCommentCount> byNovel = comments.countByNovel(novel, List.of(hidden));
+        List<ChapterCommentCount> byChapters = comments.countByChapters(List.of(chapter, otherChapter), List.of(hidden));
+
+        assertThat(byNovel).extracting(ChapterCommentCount::getChapterId, ChapterCommentCount::getCount)
+                .containsExactlyInAnyOrder(tuple(chapter, 2L), tuple(otherChapter, 1L))
+                .containsExactlyInAnyOrderElementsOf(byChapters.stream()
+                        .map(count -> tuple(count.getChapterId(), count.getCount())).toList());
+    }
+
+    @Test
+    void listsTheAuthorsOfTheLiveMessagesOfAChapterTheLatestToHaveWrittenFirst() {
+        long early = user("early");
+        long late = user("late");
+        long gone = user("gone");
+        ChapterCommentEntity root = comment(early, chapter, null, "2026-12-01T00:00:00Z");
+        comment(late, chapter, root, "2026-12-01T01:00:00Z");
+        comment(early, chapter, root, "2026-12-01T02:00:00Z");
+        deleted(comment(gone, chapter, null, "2026-12-01T03:00:00Z"));
+        comment(gone, otherChapter, null, "2026-12-01T04:00:00Z");
+
+        List<Long> commenters = comments.findCommenterIds(chapter, FIRST_PAGE);
+
+        assertThat(commenters).containsExactly(early, late);
+    }
+
+    private ChapterCommentEntity comment(long chapterId, @Nullable ChapterCommentEntity parent, String createdAt) {
+        return comment(reader, chapterId, parent, createdAt);
+    }
+
+    private ChapterCommentEntity comment(
+            long userId, long chapterId, @Nullable ChapterCommentEntity parent, String createdAt) {
         ChapterCommentEntity comment =
-                entities.persistAndFlush(new ChapterCommentEntity(chapterId, reader, parent, "Text"));
+                entities.persistAndFlush(new ChapterCommentEntity(chapterId, userId, parent, "Text"));
         entities.getEntityManager()
                 .createNativeQuery("UPDATE chapter_comment SET created_at = :createdAt WHERE id = :id")
                 .setParameter("createdAt", Instant.parse(createdAt))
@@ -131,10 +205,16 @@ class ChapterCommentRepositoryTest {
     }
 
     private long user() {
-        return insert("""
-                INSERT INTO users (pseudo, email, provider, created_at, updated_at)
-                VALUES ('reader', 'reader@example.com', 'LOCAL', now(), now()) RETURNING id
-                """);
+        return user("reader");
+    }
+
+    private long user(String pseudo) {
+        return ((Number) entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO users (pseudo, email, provider, created_at, updated_at)
+                        VALUES (:pseudo, :pseudo || '@example.com', 'LOCAL', now(), now()) RETURNING id
+                        """)
+                .setParameter("pseudo", pseudo)
+                .getSingleResult()).longValue();
     }
 
     private long novel() {

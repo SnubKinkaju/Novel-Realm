@@ -24,18 +24,47 @@ data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
         pseudo.trim() != user.pseudo || bio.trim() != user.bio.orEmpty().trim()
 }
 
-/** [uploading] is the image being sent; one at a time. [error] says why the last load, save or image failed. */
+/** An image change waiting for the save: the [image] to send, or none to remove the current picture. */
+data class PendingImage(val image: PickedImage?)
+
+/**
+ * Nothing reaches the server before the save: [pending] holds the pictures picked or removed meanwhile. [error] says
+ * why the last load, picture or save failed.
+ */
 data class EditProfileUiState(
     val user: UserResponse? = null,
     val draft: ProfileDraft = ProfileDraft(),
+    val pending: Map<ImageKind, PendingImage> = emptyMap(),
     val isSaving: Boolean = false,
-    val uploading: ImageKind? = null,
     val savedSuccessfully: Boolean = false,
     val error: String? = null,
+    val pseudoError: String? = null,
 ) {
+    /** Something the save would send. */
+    val dirty: Boolean get() = user != null && (draft.differsFrom(user) || pending.isNotEmpty())
 
-    val canSave: Boolean
-        get() = user != null && draft.pseudoError == null && draft.differsFrom(user) && !isSaving
+    val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null
+
+    val canSave: Boolean get() = dirty && valid && !isSaving
+
+    /** The picture the header shows: the one picked, none once removed, else the account's. */
+    fun shownImage(kind: ImageKind): String? {
+        val change = pending[kind] ?: return user?.imageUrl(kind)
+
+        return change.image?.preview
+    }
+
+    /** The picture to crop again: the one a pending picture was cropped from, else the account's. */
+    fun cropSource(kind: ImageKind): String? {
+        val change = pending[kind] ?: return user?.imageUrl(kind)
+
+        return change.image?.original
+    }
+}
+
+internal fun UserResponse.imageUrl(kind: ImageKind): String? = when (kind) {
+    ImageKind.AVATAR -> avatarUrl
+    ImageKind.BANNER -> bannerUrl
 }
 
 /** The draft is seeded once per account: a refresh of the same account keeps what the user is typing. */
@@ -47,20 +76,27 @@ internal fun EditProfileUiState.withAccount(account: UserResponse): EditProfileU
 
 /** Typing past the input limit is ignored, as a text field with a maximum length would. */
 internal fun EditProfileUiState.withDraft(edited: ProfileDraft): EditProfileUiState =
-    if (edited.pseudo.length > PSEUDO_INPUT_LIMIT || edited.bio.length > BIO_MAX_LENGTH) this else copy(draft = edited)
+    if (edited.pseudo.length > PSEUDO_INPUT_LIMIT || edited.bio.length > BIO_MAX_LENGTH) this
+    else copy(draft = edited, pseudoError = pseudoError.takeIf { edited.pseudo == draft.pseudo })
 
-internal fun EditProfileUiState.saving(): EditProfileUiState = copy(isSaving = true, error = null)
+internal fun EditProfileUiState.picked(kind: ImageKind, image: PickedImage): EditProfileUiState =
+    copy(pending = pending + (kind to PendingImage(image)), error = null, savedSuccessfully = false)
 
-internal fun EditProfileUiState.saved(account: UserResponse): EditProfileUiState =
-    copy(isSaving = false, user = account, savedSuccessfully = true)
+/** Removing a picture the account does not have yet only drops the one picked. */
+internal fun EditProfileUiState.removed(kind: ImageKind): EditProfileUiState {
+    val next = if (user?.imageUrl(kind) == null) pending - kind else pending + (kind to PendingImage(null))
+
+    return copy(pending = next, error = null, savedSuccessfully = false)
+}
+
+internal fun EditProfileUiState.saving(): EditProfileUiState = copy(isSaving = true, savedSuccessfully = false,
+    error = null)
+
+/** One part of the save reached the server: the account it answered, and the picture no longer pending. */
+internal fun EditProfileUiState.stored(account: UserResponse, kind: ImageKind? = null): EditProfileUiState =
+    copy(user = account, pending = kind?.let { pending - it } ?: pending)
+
+internal fun EditProfileUiState.saved(): EditProfileUiState = copy(isSaving = false, savedSuccessfully = true)
 
 internal fun EditProfileUiState.saveFailed(message: String): EditProfileUiState =
     copy(isSaving = false, error = message)
-
-internal fun EditProfileUiState.uploading(kind: ImageKind): EditProfileUiState = copy(uploading = kind, error = null)
-
-internal fun EditProfileUiState.imageChanged(account: UserResponse): EditProfileUiState =
-    copy(uploading = null, user = account)
-
-internal fun EditProfileUiState.imageFailed(message: String): EditProfileUiState =
-    copy(uploading = null, error = message)

@@ -14,6 +14,12 @@ import com.novelrealm.client.model.SaveChapterPositionRequest
 class FakeChapterProgressApi : ChapterProgressApi {
 
     var onNovelProgress: suspend (Long) -> List<ChapterProgressResponse> = { emptyList() }
+    var onOpen: suspend (Long) -> Unit = {}
+    var onFinish: suspend (Long) -> Unit = {}
+    override suspend fun callOpen(chapterId: Long) = onOpen(chapterId)
+
+    override suspend fun finish(chapterId: Long) = onFinish(chapterId)
+
     var onSummary: suspend () -> List<NovelProgressSummaryResponse> = { emptyList() }
     var onSetRead: suspend (Long, MarkChapterReadRequest) -> ChapterProgressResponse =
         { _, _ -> throw UnsupportedOperationException() }

@@ -1,0 +1,120 @@
+package com.novelrealm.module.social.feed;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.platform.web.CursorPageResponse;
+
+/**
+ * The « Abonnements » page against a site full of posts by members the viewer does not follow: it holds the posts of
+ * the members followed and the viewer's own, and tests who may read whom per member rather than per post of the site.
+ */
+@SpringBootTest
+@Import(PostgresContainerConfiguration.class)
+class SocialFeedServiceTest {
+
+    private static final int STRANGERS = 40;
+    private static final int POSTS_PER_STRANGER = 3;
+    private static final Instant START = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(1, ChronoUnit.DAYS);
+
+    @Autowired private SocialFeedService feed;
+    @Autowired private JdbcClient jdbc;
+    @Autowired private TransactionTemplate transactions;
+
+    private final List<Long> users = new ArrayList<>();
+    private String viewerEmail;
+    private long olderFollowed;
+    private long own;
+    private long newerFollowed;
+
+    @BeforeEach
+    void prepare() {
+        long viewer = member();
+        long followed = member();
+        long requested = member();
+        viewerEmail = jdbc.sql("SELECT email FROM users WHERE id = ?").param(viewer).query(String.class).single();
+        jdbc.sql("INSERT INTO social_follow(follower_id, followed_id, status) VALUES (?, ?, 'FOLLOWING'), (?, ?, 'REQUESTED')")
+                .params(viewer, followed, viewer, requested).update();
+
+        olderFollowed = post(followed, 1);
+        own = post(viewer, 2);
+        newerFollowed = post(followed, 3);
+        long hidden = post(followed, 4);
+        post(requested, 5);
+        jdbc.sql("INSERT INTO social_hidden_post(owner_id, post_id) VALUES (?, ?)").params(viewer, hidden).update();
+
+        for (int stranger = 0; stranger < STRANGERS; stranger++) {
+            long author = member();
+
+            for (int index = 0; index < POSTS_PER_STRANGER; index++) {
+                post(author, 10 + stranger * POSTS_PER_STRANGER + index);
+            }
+        }
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
+    }
+
+    @Test
+    void theFollowingPagesHoldTheFollowedAndOwnPostsNewestFirstPastAPostTheViewerHid() {
+        CursorPageResponse<SocialPostResponse> first = feed.feed(viewerEmail, "following", null, 2);
+        CursorPageResponse<SocialPostResponse> second = feed.feed(viewerEmail, "following", first.nextCursor(), 2);
+
+        assertThat(first.items()).extracting(SocialPostResponse::id).containsExactly(newerFollowed, own);
+        assertThat(second.items()).extracting(SocialPostResponse::id).containsExactly(olderFollowed);
+        assertThat(second.nextCursor()).isNull();
+    }
+
+    @Test
+    void theFollowingPageTestsWhoMayReadWhomOncePerMemberRatherThanOncePerPostOfTheSite() {
+        // The count holds for the plan the tables' statistics lead to: stale ones, left by an earlier test of the
+        // shared database, could make the planner test every post, as the load test's site would not.
+        jdbc.sql("ANALYZE users, social_follow, social_post, social_hidden_post").update();
+
+        Long calls = transactions.execute(status -> {
+            jdbc.sql("SET LOCAL track_functions = 'all'").update();
+            feed.feed(viewerEmail, "following", null, 20);
+
+            return jdbc.sql("""
+                    SELECT coalesce(sum(calls), 0) FROM pg_stat_xact_user_functions WHERE funcname = 'social_can_read'
+                    """).query(Long.class).single();
+        });
+
+        assertThat(calls).isLessThanOrEqualTo(10L);
+    }
+
+    private long member() {
+        String email = "feed-" + UUID.randomUUID() + "@example.test";
+        long id = jdbc.sql("""
+                INSERT INTO users(pseudo, email, password, created_at, updated_at) VALUES (?, ?, 'x', now(), now()) RETURNING id
+                """).params(email.substring(0, 20), email).query(Long.class).single();
+        users.add(id);
+
+        return id;
+    }
+
+    private long post(long author, int minute) {
+        return jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, body, published_at) VALUES (?, 'NOTE', 'A note', ?) RETURNING id
+                """).params(author, Timestamp.from(START.plus(minute, ChronoUnit.MINUTES)))
+                .query(Long.class).single();
+    }
+}

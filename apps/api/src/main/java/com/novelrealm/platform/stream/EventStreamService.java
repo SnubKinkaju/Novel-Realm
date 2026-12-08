@@ -4,14 +4,18 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,6 +39,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter.SseEvent
  * is found out at the next write.
  * The writes run on the threads of {@link #EXECUTOR}, never on the thread that publishes: a slow client never holds a
  * request or a transaction. A stream that completes, times out, fails, or cannot be written to leaves its topic.
+ *
+ * <p>A stream may name the device that opened it. A device reads one stream of a topic at a time, so the stream it opens
+ * replaces the one it opened before, which it has stopped reading, without waiting for a write to find that out.
+ *
+ * <p>The stream of a device may also follow other topics, such as the discussion of the chapter it reads, so that an
+ * app holds one connection rather than one per topic: each open stream costs a connection of the server and about
+ * 107 KB of heap. A followed topic sends to that stream as to its own, until the device leaves it or the stream ends.
  */
 @Service
 public class EventStreamService {
@@ -52,7 +63,8 @@ public class EventStreamService {
     private static final long HEARTBEAT_SECONDS = 25;
     private static final String PING = "ping";
 
-    private final Map<String, Deque<SseEmitter>> streams = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Stream>> streams = new ConcurrentHashMap<>();
+    private final Map<String, Stream> devices = new ConcurrentHashMap<>();
     private final Executor executor;
 
     EventStreamService(@Qualifier(EXECUTOR) Executor executor) {
@@ -76,18 +88,29 @@ public class EventStreamService {
      * site in a sixth tab closes the stream of the first rather than holding connections without end.
      */
     public SseEmitter open(String topic, int limit) {
-        SseEmitter emitter = newEmitter();
-        emitter.onCompletion(() -> leave(topic, emitter));
+        return open(topic, null, limit);
+    }
+
+    /**
+     * Opens the stream of a device on the topic, which completes the stream the same device opened there before. A
+     * device kept to one stream, the limit only bounds the devices: past it, the oldest streams are completed.
+     */
+    public SseEmitter open(String topic, @Nullable String device, int limit) {
+        Stream opened = new Stream(newEmitter(), topic, device);
+        SseEmitter emitter = opened.emitter();
+        emitter.onCompletion(() -> drop(opened));
         emitter.onTimeout(() -> {
-            leave(topic, emitter);
+            drop(opened);
             emitter.complete();
         });
-        emitter.onError(error -> leave(topic, emitter));
+        emitter.onError(error -> drop(opened));
 
-        List<SseEmitter> evicted = new ArrayList<>();
+        List<Stream> evicted = new ArrayList<>();
         streams.compute(topic, (key, open) -> {
-            Deque<SseEmitter> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
-            joined.addLast(emitter);
+            Deque<Stream> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
+            joined.stream().filter(stream -> stream.openedBy(device)).forEach(evicted::add);
+            joined.removeAll(evicted);
+            joined.addLast(opened);
 
             while (joined.size() > limit) {
                 evicted.add(joined.pollFirst());
@@ -96,13 +119,66 @@ public class EventStreamService {
             return joined;
         });
 
+        if (device != null) {
+            devices.put(device, opened);
+        }
+
         // Outside compute: completing an emitter runs its callbacks, which update this same topic.
-        evicted.forEach(SseEmitter::complete);
+        evicted.forEach(stream -> {
+            drop(stream);
+            stream.emitter().complete();
+        });
 
         // A first ping sends the headers at once: without it they wait for the first event, and the client for them.
-        send(topic, emitter, SseEmitter.event().comment(PING));
+        send(opened, SseEmitter.event().comment(PING));
 
         return emitter;
+    }
+
+    /**
+     * The device's open stream follows the topic too, until {@link #unfollow} or its end. Past {@code limit} topics
+     * followed, the device leaves the one it followed first: a device follows what is on its screen, not its history.
+     *
+     * @return false when the device has no open stream, as while it reconnects: it follows the topic again once open
+     */
+    public boolean follow(String device, String topic, int limit) {
+        Stream stream = devices.get(device);
+
+        if (stream == null) {
+            return false;
+        }
+
+        // Inside compute: a concurrent leave that empties the topic removes its deque, and a stream added to that deque
+        // after would never be reached.
+        if (stream.follow(topic)) {
+            streams.compute(topic, (key, open) -> {
+                Deque<Stream> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
+                joined.addLast(stream);
+
+                return joined;
+            });
+        }
+
+        stream.followedBeyond(limit).forEach(left -> leave(left, stream));
+
+        return true;
+    }
+
+    /** The device's open stream no longer follows the topic; nothing happens when it did not. */
+    public void unfollow(String device, String topic) {
+        Stream stream = devices.get(device);
+
+        if (stream != null && stream.unfollow(topic)) {
+            leave(topic, stream);
+        }
+    }
+
+    /**
+     * The name of a device among every user's: the id an app draws is only unique to the user, and a user may follow
+     * topics with their own devices only.
+     */
+    public static @Nullable String deviceOf(long user, @Nullable String device) {
+        return device == null ? null : user + "/" + device;
     }
 
     /**
@@ -119,10 +195,13 @@ public class EventStreamService {
 
     /** Completes every stream of the topic, such as those of an account just deleted. */
     public void close(String topic) {
-        Deque<SseEmitter> closed = streams.remove(topic);
+        Deque<Stream> closed = streams.remove(topic);
 
         if (closed != null) {
-            closed.forEach(SseEmitter::complete);
+            closed.forEach(stream -> {
+                drop(stream);
+                stream.emitter().complete();
+            });
         }
     }
 
@@ -132,8 +211,9 @@ public class EventStreamService {
             return;
         }
 
-        executor.execute(() -> streams.forEach((topic, open) ->
-                open.forEach(emitter -> send(topic, emitter, SseEmitter.event().comment(PING)))));
+        // A stream sits in the topics it follows too: one ping each is enough.
+        executor.execute(() -> streams.values().stream().flatMap(Deque::stream).distinct()
+                .forEach(stream -> send(stream, SseEmitter.event().comment(PING))));
     }
 
     /**
@@ -146,7 +226,7 @@ public class EventStreamService {
     }
 
     int openStreams(String topic) {
-        Deque<SseEmitter> open = streams.get(topic);
+        Deque<Stream> open = streams.get(topic);
 
         return open == null ? 0 : open.size();
     }
@@ -156,7 +236,7 @@ public class EventStreamService {
     }
 
     private void deliver(String topic, String name, Supplier<?> data) {
-        Deque<SseEmitter> open = streams.get(topic);
+        Deque<Stream> open = streams.get(topic);
 
         if (open == null) {
             return;
@@ -173,24 +253,91 @@ public class EventStreamService {
         }
 
         // One builder per stream: a builder is consumed by the send it is given to.
-        open.forEach(emitter ->
-                send(topic, emitter, SseEmitter.event().name(name).data(payload, MediaType.APPLICATION_JSON)));
+        open.forEach(stream -> send(stream, SseEmitter.event().name(name).data(payload, MediaType.APPLICATION_JSON)));
     }
 
-    private void send(String topic, SseEmitter emitter, SseEventBuilder event) {
+    private void send(Stream stream, SseEventBuilder event) {
         try {
-            emitter.send(event);
+            stream.emitter().send(event);
         } catch (IOException | IllegalStateException failure) {
-            leave(topic, emitter);
-            emitter.completeWithError(failure);
+            drop(stream);
+            stream.emitter().completeWithError(failure);
         }
     }
 
-    private void leave(String topic, SseEmitter emitter) {
+    /** The stream leaves its topic and those it follows, and its device no longer reaches it. */
+    private void drop(Stream stream) {
+        leave(stream.topic(), stream);
+        stream.followed().forEach(topic -> leave(topic, stream));
+
+        if (stream.device() != null) {
+            devices.remove(stream.device(), stream);
+        }
+    }
+
+    private void leave(String topic, Stream left) {
         streams.computeIfPresent(topic, (key, open) -> {
-            open.remove(emitter);
+            open.removeIf(stream -> stream == left);
 
             return open.isEmpty() ? null : open;
         });
+    }
+
+    /** An open stream: its own topic, and the topics it follows in the order it followed them. */
+    private static final class Stream {
+
+        private final SseEmitter emitter;
+        private final String topic;
+        private final @Nullable String device;
+        private final Set<String> followed = new LinkedHashSet<>();
+
+        Stream(SseEmitter emitter, String topic, @Nullable String device) {
+            this.emitter = emitter;
+            this.topic = topic;
+            this.device = device;
+        }
+
+        SseEmitter emitter() {
+            return emitter;
+        }
+
+        String topic() {
+            return topic;
+        }
+
+        @Nullable String device() {
+            return device;
+        }
+
+        boolean openedBy(@Nullable String other) {
+            return device != null && device.equals(other);
+        }
+
+        synchronized List<String> followed() {
+            return List.copyOf(followed);
+        }
+
+        /** Whether the topic is new to this stream. */
+        synchronized boolean follow(String other) {
+            return !other.equals(topic) && followed.add(other);
+        }
+
+        synchronized boolean unfollow(String other) {
+            return followed.remove(other);
+        }
+
+        /** Forgets the topics followed first past the limit, and answers them. */
+        synchronized List<String> followedBeyond(int limit) {
+            List<String> dropped = new ArrayList<>();
+            Iterator<String> oldest = followed.iterator();
+
+            while (followed.size() - dropped.size() > limit && oldest.hasNext()) {
+                dropped.add(oldest.next());
+            }
+
+            dropped.forEach(followed::remove);
+
+            return dropped;
+        }
     }
 }

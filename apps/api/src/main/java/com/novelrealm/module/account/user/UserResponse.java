@@ -55,7 +55,7 @@ public record UserResponse(
     }
 
     /** Corrupted preferences are left out rather than failing the user's own profile. */
-    private static JsonNode parsePreferences(String preferences) {
+    private static @Nullable JsonNode parsePreferences(@Nullable String preferences) {
         if (preferences == null || preferences.isBlank()) {
             return null;
         }

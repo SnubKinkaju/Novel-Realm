@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -48,12 +50,14 @@ class ChapterCommentResponseService {
      * The threads opened by these roots, each with its replies of {@code repliesByRoot}.
      *
      * @param readerId the reader whose messages, reactions and votes are marked, or null for an anonymous reader
+     * @param hidden the members whose reactions and votes the reader does not see
      */
-    List<ChapterCommentResponse> threads(
-            List<ChapterCommentEntity> roots, Map<Long, List<ChapterCommentEntity>> repliesByRoot, Long readerId) {
+    List<ChapterCommentResponse> threads(List<ChapterCommentEntity> roots,
+            Map<Long, List<ChapterCommentEntity>> repliesByRoot, @Nullable Long readerId,
+            HiddenMembersProjection hidden) {
         List<ChapterCommentEntity> messages = Stream.concat(
                 roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
-        Feedback feedback = load(messages, readerId);
+        Feedback feedback = load(messages, readerId, hidden);
 
         return roots.stream()
                 .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
@@ -68,16 +72,17 @@ class ChapterCommentResponseService {
         return toResponse(comment, List.of(), feedback);
     }
 
-    private Feedback load(List<ChapterCommentEntity> messages, Long readerId) {
+    private Feedback load(
+            List<ChapterCommentEntity> messages, @Nullable Long readerId, HiddenMembersProjection hidden) {
         List<Long> ids = messages.stream().map(ChapterCommentEntity::getId).toList();
         List<Long> authorIds = messages.stream().map(ChapterCommentEntity::getUserId).distinct().toList();
 
         return new Feedback(
                 readerId,
                 userDirectory.cardsByIds(authorIds),
-                mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids),
-                reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId),
-                votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId));
+                mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, ids, readerId),
+                reactions.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId, hidden),
+                votes.summarize(SourceKind.CHAPTER_COMMENT, ids, readerId, hidden));
     }
 
     private static ChapterCommentResponse toResponse(
@@ -93,7 +98,8 @@ class ChapterCommentResponseService {
     private static ChapterCommentResponse liveResponse(
             ChapterCommentEntity comment, List<ChapterCommentResponse> replies, Feedback feedback) {
         Long id = comment.getId();
-        UserCardProjection author = feedback.authorOf(comment);
+        Long authorId = comment.getUserId();
+        UserCardProjection author = feedback.authors().get(authorId);
         CommentReactionsResponse reactionSummary =
                 feedback.reactions().getOrDefault(id, CommentReactionsResponse.none(id));
         CommentVotesResponse voteSummary = feedback.votes().getOrDefault(id, CommentVotesResponse.none(id));
@@ -101,18 +107,21 @@ class ChapterCommentResponseService {
 
         return new ChapterCommentResponse(
                 id,
-                author.id(),
-                author.pseudo(),
-                author.avatarUrl(),
+                authorId,
+                author == null ? null : author.pseudo(),
+                author == null ? null : author.avatarUrl(),
                 comment.getBody(),
                 false,
-                author.id().equals(feedback.readerId()),
+                authorId.equals(feedback.readerId()),
                 edited,
                 comment.getCreatedAt(),
                 comment.getUpdatedAt(),
                 feedback.mentions().getOrDefault(id, List.of()),
                 comment.getGifUrl(),
                 comment.getGifPreviewUrl(),
+                comment.getGifFavoriteKey(),
+                comment.getGifWidth(),
+                comment.getGifHeight(),
                 reactionSummary.reactions(),
                 reactionSummary.myReactions(),
                 voteSummary.likes(),
@@ -126,19 +135,15 @@ class ChapterCommentResponseService {
         return new ChapterCommentResponse(
                 comment.getId(), null, null, null, null, true, false, false,
                 comment.getCreatedAt(), comment.getUpdatedAt(),
-                List.of(), null, null, List.of(), List.of(), 0L, 0L, 0, replies);
+                List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replies);
     }
 
+    /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */
     private record Feedback(
-            Long readerId,
+            @Nullable Long readerId,
             Map<Long, UserCardProjection> authors,
             Map<Long, List<MentionResponse>> mentions,
             Map<Long, CommentReactionsResponse> reactions,
             Map<Long, CommentVotesResponse> votes) {
-
-        /** The card of the author, blank for an author deleted between the two reads. */
-        UserCardProjection authorOf(ChapterCommentEntity comment) {
-            return authors.getOrDefault(comment.getUserId(), new UserCardProjection(comment.getUserId(), null, null));
-        }
     }
 }

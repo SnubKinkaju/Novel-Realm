@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useQueryState } from 'nuqs'
 import { paths } from '@/lib/routing/paths.constants'
 import { READER_WIDTHS, useReaderPreferences } from '@/modules/preferences'
-import { useNovelProgress } from '@/modules/reading-progress'
+import { useNovelProgress, useReaderEvents } from '@/modules/reading-progress'
 import { useArrowKeyNavigation } from '../../chrome/hooks/use-arrow-key-navigation'
 import { useScrollChrome } from '../../chrome/hooks/use-scroll-chrome'
 import { FloatingActions } from '../../chrome/ui/floating-actions'
@@ -22,6 +23,22 @@ interface ChapterReaderProps {
 
 const pathOf = (novelId: number, chapterId: number | null) => (chapterId === null ? null : paths.chapter(novelId, chapterId))
 
+function useReadingPosition(
+  { novelId, chapterId }: ChapterReaderProps,
+  shown: boolean,
+  progress: { loaded: boolean; saved: number },
+  save: (id: number, percent: number) => void,
+) {
+  const text = useRef<HTMLDivElement>(null)
+  const [start] = useQueryState('start')
+  const event = useReaderEvents(novelId)
+
+  useResumePosition(chapterId, start === 'top' ? 0 : progress.saved, shown && progress.loaded, text)
+  const finish = usePositionSaving({ chapterId, ready: shown, text, save, event })
+
+  return { text, finish }
+}
+
 /**
  * The reader of a chapter, on a page of its own: the text in the reader's theme, a header that hides while reading
  * down, the progress, the arrows to the neighbouring chapters, and the settings panel. It saves where the reader stops
@@ -39,8 +56,13 @@ export function ChapterReader({ novelId, chapterId }: Readonly<ChapterReaderProp
     setSettingsOpen(true)
   }
 
-  useResumePosition(chapterId, progressById.get(chapterId)?.scrollPosition ?? 0, chapter !== undefined && progressLoaded)
-  usePositionSaving(chapterId, chapter !== undefined, savePosition)
+  const { text, finish } = useReadingPosition(
+    { novelId, chapterId },
+    chapter?.id === chapterId,
+    { loaded: progressLoaded, saved: read ? 0 : (progressById.get(chapterId)?.scrollPosition ?? 0) },
+    savePosition,
+  )
+
   useArrowKeyNavigation({ previous: pathOf(novelId, previousId), next: pathOf(novelId, nextId), enabled: !settingsOpen })
 
   return (
@@ -67,6 +89,8 @@ export function ChapterReader({ novelId, chapterId }: Readonly<ChapterReaderProp
           <ChapterArticle
             novelId={novelId}
             chapter={chapter}
+            textRef={text}
+            onFinish={finish}
             preferences={preferences}
             foreground={foreground}
             previousId={previousId}

@@ -11,4 +11,7 @@ sealed interface AppRootAction {
 
     /** The navigation reached the target: the notification is marked read. */
     data class NotificationOpened(val target: PushTarget) : AppRootAction
+
+    /** The colour of the member's banner at [url] was sampled, for the theme « À partir de la bannière ». */
+    data class BannerSampled(val url: String, val seed: Int?) : AppRootAction
 }

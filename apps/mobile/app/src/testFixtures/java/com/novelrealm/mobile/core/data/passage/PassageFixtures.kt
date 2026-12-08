@@ -24,8 +24,11 @@ fun passageComment(
     body = body,
     createdAt = CREATED_AT,
     dislikes = 0,
+    gifHeight = null,
+    gifId = null,
     gifPreviewUrl = null,
     gifUrl = null,
+    gifWidth = null,
     id = id,
     likes = 0,
     mentions = emptyList(),
@@ -76,7 +79,11 @@ fun quote(id: Long, novelId: Long, chapterId: Long, quotedText: String = ""): Qu
     novelCoverUrl = null,
     novelId = novelId,
     novelTitle = "",
+    publishedPostId = null,
     quotedText = quotedText,
+    card = null,
+    novelAuthor = null,
+    spoiler = false,
 )
 
 fun quotePage(

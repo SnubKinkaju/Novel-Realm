@@ -1,13 +1,14 @@
 package com.novelrealm.mobile.core.data.account
 
+import com.novelrealm.client.api.ChapterMentionApi
+import com.novelrealm.client.api.PassageMentionApi
 import com.novelrealm.client.api.ProfileApi
-import com.novelrealm.client.api.UserApi
-import com.novelrealm.client.api.UserStatsApi
 import com.novelrealm.client.model.ChangePasswordRequest
+import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.UpdateProfileRequest
 import com.novelrealm.client.model.UserResponse
-import com.novelrealm.client.model.UserSearchResponse
-import com.novelrealm.client.model.UserStatsResponse
+import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
+import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +34,7 @@ enum class ImageKind(val maxMegabytes: Int) {
 }
 
 /**
- * The signed-in user's account, and the other users as the mentions and the public pages show them.
+ * The signed-in user's account, and the other users as the mentions suggest them.
  *
  * `PATCH /users/me` tells an absent field from a null one, and a null `preferences` would erase them: a profile update
  * and a preferences update each send only their own fields, the others being left out of the body because they keep
@@ -41,23 +42,39 @@ enum class ImageKind(val maxMegabytes: Int) {
  */
 class UserRepository(
     private val profileApi: ProfileApi,
-    private val userApi: UserApi,
-    private val userStatsApi: UserStatsApi,
+    private val chapterMentionApi: ChapterMentionApi,
+    private val passageMentionApi: PassageMentionApi,
+    private val ownBanner: OwnBannerStore? = null,
+    private val ownAvatar: OwnAvatarStore? = null,
 ) {
 
-    suspend fun getMe(): ApiResult<UserResponse> = safeApiCall { profileApi.me() }
+    suspend fun getMe(): ApiResult<UserResponse> = safeApiCall { profileApi.me() }.alsoOwnImages()
 
-    suspend fun getMyStats(): ApiResult<UserStatsResponse> = safeApiCall { userStatsApi.myStats() }
+    /**
+     * Every answer that carries the account keeps its banner for the theme « À partir de la bannière », and its avatar
+     * for the bar of the tabs.
+     */
+    private fun ApiResult<UserResponse>.alsoOwnImages(): ApiResult<UserResponse> = also { result ->
+        if (result is ApiResult.Success) {
+            val account = result.data
 
-    /** The mention autocompletion: the server returns a few matches and never the signed-in user. */
-    suspend fun search(query: String): ApiResult<List<UserSearchResponse>> = safeApiCall { userApi.search(query) }
+            ownBanner?.remember(account.id, account.bannerUrl)
+            ownAvatar?.remember(account.id, account.pseudo, account.avatarUrl)
+        }
+    }
 
-    /** The page of another user, without the email, the preferences or the administrator flag of their own view. */
-    suspend fun getPublicProfile(userId: Long): ApiResult<UserResponse> = safeApiCall { userApi.findById(userId) }
+    suspend fun mentionSuggestions(place: MentionPlace, query: String): ApiResult<List<MentionSuggestionResponse>> =
+        safeApiCall {
+            when (place) {
+                is MentionPlace.Chapter -> chapterMentionApi.suggest(place.chapterId, query, place.replyTo)
+                is MentionPlace.Passage ->
+                    passageMentionApi.suggest(place.chapterId, place.blockIndex, query, place.replyTo)
+            }
+        }
 
     /** A null field is left unchanged by the server, and an empty bio erases it. */
     suspend fun updateProfile(pseudo: String?, bio: String?): ApiResult<UserResponse> =
-        safeApiCall { profileApi.updateMe(UpdateProfileRequest(bio = bio, pseudo = pseudo)) }
+        safeApiCall { profileApi.updateMe(UpdateProfileRequest(bio = bio, pseudo = pseudo)) }.alsoOwnImages()
 
     /** The server replaces the preferences as a whole: [preferences] is the complete object, merged by the app. */
     suspend fun updatePreferences(preferences: JsonObject): ApiResult<UserResponse> =
@@ -75,7 +92,7 @@ class UserRepository(
                 ImageKind.AVATAR -> profileApi.uploadAvatar(part)
                 ImageKind.BANNER -> profileApi.uploadBanner(part)
             }
-        }
+        }.alsoOwnImages()
     }
 
     suspend fun deleteImage(kind: ImageKind): ApiResult<UserResponse> = safeApiCall {
@@ -83,7 +100,7 @@ class UserRepository(
             ImageKind.AVATAR -> profileApi.deleteAvatar()
             ImageKind.BANNER -> profileApi.deleteBanner()
         }
-    }
+    }.alsoOwnImages()
 
     suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> {
         val request = ChangePasswordRequest(currentPassword = currentPassword, newPassword = newPassword)

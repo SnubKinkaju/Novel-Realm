@@ -1,0 +1,130 @@
+package com.novelrealm.mobile.core.ui.activity
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
+import com.novelrealm.mobile.core.designsystem.motion.rememberPopScale
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+
+/**
+ * X's row under the words: reply, heart and « Envoyer en message » in three equal slots, each glyph at the start of its
+ * slot with its count beside it, then the system share pinned at the end. No glyph moves whatever the counts. The heart
+ * and its count are crimson once liked, in every theme. While the post is veiled the server takes no heart, so the
+ * heart is dimmed and still, and sending and sharing are absent; their slots stay, so nothing moves on reveal.
+ */
+@Composable
+fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier,
+    scale: PostActionScale = PostActionScale.Timeline) {
+    val muted = materialAppearance().colors.inkMuted
+    val heart = if (post.reacted) LIKED else muted
+    val pop = rememberPopScale(post.reacted)
+    val open = !post.spoilerHidden
+
+    Row(modifier.fillMaxWidth().bleed(scale.bleed).height(scale.row), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            PostAction(ActionLook(Icons.Outlined.ChatBubbleOutline, "Répondre", muted), post.replyCount, scale,
+                events.reply)
+        }
+
+        Box(Modifier.weight(1f)) {
+            PostAction(ActionLook(if (post.reacted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                if (post.reacted) "Retirer le j’aime" else "J’aime", heart, pop), post.reactionCount, scale,
+                events.react.takeIf { open })
+        }
+
+        Box(Modifier.weight(1f)) {
+            events.send?.takeIf { open }?.let {
+                ActionGlyph(ActionLook(Icons.AutoMirrored.Outlined.Send, "Envoyer en message", muted), scale, it)
+            }
+        }
+
+        Box(Modifier.width(scale.row)) {
+            events.share?.takeIf { open }?.let {
+                ActionGlyph(ActionLook(Icons.Outlined.Share, "Partager", muted), scale, it)
+            }
+        }
+    }
+}
+
+/**
+ * The size of a post's action row: [Timeline] in the Fil, [Focused] on the post's page. Each glyph of [icon] sits in a
+ * box of [row], which the touch target widens to 48 dp; [bleed] is the air between the glyph and its box, which the row
+ * spends past both edges of the words so that the first glyph and the last line up with them.
+ */
+enum class PostActionScale(val row: Dp, val icon: Dp) {
+    Timeline(NrSize.iconState, NrSize.iconCompact),
+    Focused(40.dp, NrSize.iconInline),
+    ;
+
+    val bleed: Dp get() = (row - icon) / 2
+}
+
+/** Widens the row by [by] past both of its edges, so that the glyphs, not their boxes, line up with the words. */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val wide = constraints.maxWidth + extra * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
+
+private data class ActionLook(val icon: ImageVector, val label: String, val tint: Color, val scale: Float = 1f)
+
+@Composable
+private fun PostAction(look: ActionLook, count: Long, scale: PostActionScale, onClick: (() -> Unit)?) {
+    val alpha = if (onClick == null) Opacity.disabledInk else 1f
+
+    Row(Modifier.alpha(alpha), verticalAlignment = Alignment.CenterVertically) {
+        ActionGlyph(look, scale, onClick)
+
+        if (count > 0) {
+            Text(count.toString(), color = look.tint, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun ActionGlyph(look: ActionLook, scale: PostActionScale, onClick: (() -> Unit)?) {
+    Box(Modifier.compactTouchTarget(scale.row, scale.row).clip(NrShape.circle)
+        .clickable(onClick != null, role = Role.Button) { onClick?.invoke() }
+        .semantics { contentDescription = look.label },
+        contentAlignment = Alignment.Center) {
+        Icon(look.icon, null, Modifier.size(scale.icon).scale(look.scale), tint = look.tint)
+    }
+}
+
+/** The heart once liked, crimson whatever the accent the member chose. */
+private val LIKED = NrSharedTokens.Accents.crimson.base

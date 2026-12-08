@@ -1,0 +1,108 @@
+package com.novelrealm.module.social.follow;
+
+import java.util.Comparator;
+import java.util.Optional;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
+import com.novelrealm.module.social.member.ProfileOpenedEvent;
+import com.novelrealm.module.social.member.MemberSummaryResponse.MemberRelationStatus;
+
+@Service
+@Transactional
+class MemberFollowService {
+
+    private final JdbcClient jdbc;
+    private final SocialAccessService access;
+    private final ApplicationEventPublisher events;
+
+    MemberFollowService(JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+        this.jdbc = jdbc;
+        this.access = access;
+        this.events = events;
+    }
+
+    MemberFollowResponse follow(String email, long member) {
+        long viewer = access.viewer(email);
+        access.lockOther(viewer, member);
+
+        if (jdbc.sql("SELECT social_hidden(?, ?)").params(viewer, member).query(Boolean.class).single()) {
+            throw SocialAccessService.unavailable();
+        }
+
+        var added = jdbc.sql("""
+                INSERT INTO social_follow(follower_id, followed_id, status)
+                SELECT ?, ?, CASE WHEN EXISTS (SELECT 1 FROM social_preference WHERE user_id = ? AND private_profile)
+                              THEN 'REQUESTED' ELSE 'FOLLOWING' END
+                ON CONFLICT (follower_id, followed_id) DO NOTHING RETURNING id, status
+                """).params(viewer, member, member).query(Follow.class).optional();
+        Follow follow = added.orElseGet(() -> find(viewer, member).orElseThrow());
+
+        if (added.isPresent()) {
+            var kind = follow.status() == MemberRelationStatus.REQUESTED ? FollowNoticeKind.FOLLOW_REQUEST : FollowNoticeKind.NEW_FOLLOWER;
+            events.publishEvent(new MemberFollowEvent(follow.id(), member, viewer, kind));
+        }
+
+        return new MemberFollowResponse(follow.status());
+    }
+
+    void remove(String email, long member, boolean incoming) {
+        long viewer = access.viewer(email);
+        access.lockOther(viewer, member);
+        jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ?")
+                .params(incoming ? member : viewer, incoming ? viewer : member).update();
+    }
+
+    void decide(String email, long requester, boolean accept) {
+        long viewer = access.viewer(email);
+        access.lockOther(viewer, requester);
+
+        if (!accept) {
+            jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED'")
+                    .params(requester, viewer).update();
+            return;
+        }
+
+        var accepted = jdbc.sql("""
+                UPDATE social_follow SET status = 'FOLLOWING'
+                WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED' AND NOT social_hidden(?, ?)
+                RETURNING id
+                """).params(requester, viewer, viewer, requester).query(Long.class).optional();
+
+        if (accepted.isPresent()) {
+            events.publishEvent(new MemberFollowEvent(accepted.get(), requester, viewer, FollowNoticeKind.FOLLOW_REQUEST_ACCEPTED));
+        } else if (find(requester, viewer).filter(f -> f.status() == MemberRelationStatus.FOLLOWING).isEmpty()) {
+            throw SocialAccessService.unavailable();
+        }
+    }
+
+    /**
+     * A profile that turns public accepts its pending requests, the members it hides aside, in the same transaction. The
+     * notices go out in the order of their recipients, the order in which the writers of several bells lock them.
+     */
+    @EventListener
+    void profileOpened(ProfileOpenedEvent event) {
+        long member = event.memberId();
+        var accepted = jdbc.sql("""
+                UPDATE social_follow SET status = 'FOLLOWING'
+                WHERE followed_id = ? AND status = 'REQUESTED' AND NOT social_hidden(?, follower_id)
+                RETURNING id, follower_id
+                """).params(member, member).query((row, index) -> new MemberFollowEvent(row.getLong(1), row.getLong(2), member,
+                        FollowNoticeKind.FOLLOW_REQUEST_ACCEPTED)).list();
+
+        accepted.stream().sorted(Comparator.comparingLong(MemberFollowEvent::recipientId)).forEach(events::publishEvent);
+    }
+
+    private Optional<Follow> find(long follower, long followed) {
+        return jdbc.sql("SELECT id, status FROM social_follow WHERE follower_id = ? AND followed_id = ?")
+                .params(follower, followed).query(Follow.class).optional();
+    }
+
+    private record Follow(long id, MemberRelationStatus status) {}
+}

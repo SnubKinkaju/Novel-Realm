@@ -1,25 +1,25 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
-import com.novelrealm.client.model.AddLibraryEntryRequest
-import com.novelrealm.client.model.GenreResponse
+import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.PageResponseNovelResponse
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
-import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
-import com.novelrealm.mobile.core.data.catalog.FollowedNovelsStore
+import com.novelrealm.mobile.core.data.catalog.CatalogDisplayStore
+import com.novelrealm.mobile.core.data.catalog.CatalogSearchFixture
 import com.novelrealm.mobile.core.data.catalog.NovelFilter
-import com.novelrealm.mobile.core.data.catalog.NovelRepository
+import com.novelrealm.mobile.core.data.catalog.RecentQueryStore
 import com.novelrealm.mobile.core.data.catalog.novelPage
 import com.novelrealm.mobile.core.data.catalog.novelResponse
-import com.novelrealm.mobile.core.data.library.FakeLibraryEntryApi
-import com.novelrealm.mobile.core.data.library.LibraryRepository
-import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.data.library.libraryEntry
-import com.novelrealm.mobile.feature.explore.filters.ExploreFilter
+import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.explore.filters.ExploreFilters
+import com.novelrealm.mobile.feature.explore.filters.ExploreListing
 import com.novelrealm.mobile.feature.explore.filters.ExploreSort
+import com.novelrealm.mobile.feature.explore.filters.ExploreSorting
 import com.novelrealm.mobile.feature.explore.filters.ExploreStatus
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -29,17 +29,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 private const val FANTASY_ID = 3L
-private const val FOLLOWED_ID = 7L
-private const val OTHER_ID = 8L
-private const val TWO_SHOWINGS = 2
+private const val HORROR_ID = 7L
+private const val PORTRAIT_COLUMNS = 3
+private const val LANDSCAPE_COLUMNS = 6
 private const val TWO_PAGES = 2
 private const val TOTAL_NOVELS = 3L
-private const val UNREACHABLE_SERVER = "Impossible de joindre le serveur. Vérifie ta connexion."
 
-private val DEFAULT_CATALOGUE = NovelFilter(sort = "recent")
+private val DEFAULT_CATALOGUE = NovelFilter(sort = "popularity")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExploreViewModelTest {
@@ -47,149 +45,175 @@ class ExploreViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private var catalogue: suspend (filter: NovelFilter, page: Int) -> PageResponseNovelResponse =
-        { _, _ -> novelPage() }
-    private val novelRequests = mutableListOf<NovelFilter>()
+    private val search = CatalogSearchFixture()
+    private val storage = InMemorySharedPreferences()
+    private val libraryStorage = InMemorySharedPreferences()
+    private val history = RecentQueryStore(InMemorySharedPreferences(), null)
 
-    private val novelApi = FakeNovelApi().apply {
-        onSearch = { filter, page ->
-            novelRequests += filter
-            catalogue(filter, page)
-        }
-    }
-
-    private var libraryReads = 0
-    private val additions = mutableListOf<AddLibraryEntryRequest>()
-
-    private val libraryApi = FakeLibraryEntryApi().apply {
-        onList = {
-            libraryReads += 1
-            listOf(libraryEntry(followedNovel(FOLLOWED_ID)))
-        }
-
-        onAdd = { body ->
-            additions += body
-            libraryEntry(followedNovel(body.novelId))
-        }
-    }
-
-    private val genreApi = FakeGenreApi()
-
-    private fun createViewModel() =
-        ExploreViewModel(NovelRepository(novelApi, genreApi), FollowedNovelsStore(LibraryRepository(libraryApi)))
+    private fun createViewModel(saved: SavedStateHandle = SavedStateHandle()) =
+        ExploreViewModel(search.repository(), history, CatalogDisplayStore(storage),
+            LibraryDisplayStore(libraryStorage), saved)
 
     @Test
-    fun theTabOpensOnTheDefaultCatalogueAndItsShowcase() = runTest {
-        catalogue = { _, _ -> page(novel(1), novel(2)) }
-        genreApi.onFindAll = { listOf(GenreResponse(FANTASY_ID, "Fantasy")) }
+    fun layoutRestoresTheOldKeyAndPersistsTheSelectedWireName() = runTest {
+        storage.edit().putString("layout", "List").apply()
+
+        val model = createViewModel()
+        assertEquals(BrowseLayout.List, model.uiState.value.layout)
+
+        model.onAction(ExploreAction.SetLayout(BrowseLayout.Comfortable))
+
+        assertEquals(BrowseLayout.Comfortable, model.uiState.value.layout)
+        assertEquals("Comfortable", storage.getString("layout", null))
+        assertEquals(BrowseLayout.Comfortable, createViewModel().uiState.value.layout)
+        storage.edit().putString("layout", "retired").apply()
+        assertEquals(BrowseLayout.Compact, createViewModel().uiState.value.layout)
+    }
+
+    @Test
+    fun opensOnlyThePopularCatalogue() = runTest {
+        search.catalogue = { _, _ -> page(novel(1), novel(2)) }
 
         val state = createViewModel().uiState.value
 
-        assertEquals(
-            listOf(DEFAULT_CATALOGUE, NovelFilter(sort = "recent"), NovelFilter(sort = "popularity")),
-            novelRequests,
-        )
-
+        assertEquals(listOf(DEFAULT_CATALOGUE), search.novelRequests)
         assertEquals(listOf(novel(1), novel(2)), state.novels)
-        assertEquals(listOf(GenreResponse(FANTASY_ID, "Fantasy")), state.genres)
-        assertEquals(listOf(novel(1), novel(2)), state.showcase.featured)
-        assertTrue(state.showEditorial)
-        assertFalse(state.isLoading)
+        assertFalse(state.searching)
+        assertTrue(search.memberQueries.isEmpty())
     }
 
     @Test
-    fun aSortReloadsTheCatalogueInThatOrder() = runTest {
-        val viewModel = createViewModel()
+    fun aFilterSavedByAnOlderVersionReturnsToThePopularListing() = runTest {
+        val saved = SavedStateHandle(mapOf("filter" to """{"sort":"RATING","facets":{"genres":[3]}}"""))
+        val model = createViewModel(saved)
 
-        viewModel.onAction(ExploreAction.SelectSort(ExploreSort.TITLE))
-
-        assertEquals(NovelFilter(sort = "title"), novelRequests.last())
-        assertTrue(viewModel.uiState.value.filter.isActive)
-        assertFalse(viewModel.uiState.value.showEditorial)
+        assertEquals(ExploreListing.POPULAR, model.uiState.value.filter.listing)
+        assertEquals(listOf(DEFAULT_CATALOGUE), search.novelRequests)
     }
 
     @Test
-    fun theSortAlreadyChosenSendsNoRequest() = runTest {
+    fun theRecentChipReloadsTheNewestFirst() = runTest {
         val viewModel = createViewModel()
-        val requests = novelRequests.size
 
-        viewModel.onAction(ExploreAction.SelectSort(ExploreSort.DEFAULT))
-        viewModel.onAction(ExploreAction.SelectStatus(ExploreStatus.ALL))
+        viewModel.onAction(ExploreAction.SelectListing(ExploreListing.LATEST))
 
-        assertEquals(requests, novelRequests.size)
+        assertEquals(NovelFilter(sort = "recent"), search.novelRequests.last())
+        assertEquals(ExploreListing.LATEST, viewModel.uiState.value.filter.listing)
     }
 
     @Test
-    fun aStatusIsSentToTheServer() = runTest {
+    fun theChipAlreadyChosenSendsNoRequest() = runTest {
         val viewModel = createViewModel()
+        val requests = search.novelRequests.size
 
-        viewModel.onAction(ExploreAction.SelectStatus(ExploreStatus.COMPLETED))
+        viewModel.onAction(ExploreAction.SelectListing(ExploreListing.POPULAR))
 
-        assertEquals(NovelFilter(status = NovelStatus.COMPLETED, sort = "recent"), novelRequests.last())
+        assertEquals(requests, search.novelRequests.size)
     }
 
     @Test
-    fun choosingTheSelectedGenreAgainClearsIt() = runTest {
+    fun editingTheFiltersSendsNothingUntilFilterIsPressed() = runTest {
         val viewModel = createViewModel()
+        val requests = search.novelRequests.size
+        val draft = ExploreFilters(setOf(FANTASY_ID), setOf(HORROR_ID), ExploreStatus.COMPLETED,
+            ExploreSorting(ExploreSort.TITLE, ascending = true))
 
-        viewModel.onAction(ExploreAction.SelectGenre(FANTASY_ID))
-        assertEquals(NovelFilter(genreId = FANTASY_ID, sort = "recent"), novelRequests.last())
+        viewModel.onAction(ExploreAction.EditFilters(draft))
+        assertEquals(requests, search.novelRequests.size)
+        assertEquals(ExploreListing.POPULAR, viewModel.uiState.value.filter.listing)
 
-        viewModel.onAction(ExploreAction.SelectGenre(FANTASY_ID))
-        assertEquals(DEFAULT_CATALOGUE, novelRequests.last())
-        assertNull(viewModel.uiState.value.filter.genreId)
+        viewModel.onAction(ExploreAction.ApplyFilters)
+
+        assertEquals(NovelFilter(genres = setOf(FANTASY_ID), excludedGenres = setOf(HORROR_ID),
+            status = NovelStatus.COMPLETED, sort = "title", ascending = true), search.novelRequests.last())
+        assertEquals(3, viewModel.uiState.value.filter.activeFilters)
+    }
+
+    @Test
+    fun resetClearsTheDraftAndKeepsTheAppliedFiltersUntilFilterIsPressed() = runTest {
+        val viewModel = createViewModel()
+        viewModel.onAction(ExploreAction.EditFilters(ExploreFilters(status = ExploreStatus.ONGOING)))
+        viewModel.onAction(ExploreAction.ApplyFilters)
+
+        viewModel.onAction(ExploreAction.ResetFilters)
+        assertEquals(ExploreFilters(), viewModel.uiState.value.draft)
+        assertEquals(ExploreStatus.ONGOING, viewModel.uiState.value.filter.filters.status)
+
+        viewModel.onAction(ExploreAction.ApplyFilters)
+
+        assertEquals(NovelFilter(sort = "popularity", ascending = false), search.novelRequests.last())
+        assertEquals(ExploreListing.FILTERED, viewModel.uiState.value.filter.listing)
+        assertEquals(0, viewModel.uiState.value.filter.activeFilters)
+    }
+
+    @Test
+    fun aPresetChipClearsTheFiltersAsMihonDoes() = runTest {
+        val model = createViewModel()
+        model.onAction(ExploreAction.EditFilters(ExploreFilters(included = setOf(FANTASY_ID))))
+        model.onAction(ExploreAction.ApplyFilters)
+
+        model.onAction(ExploreAction.SelectListing(ExploreListing.LATEST))
+
+        assertEquals(ExploreFilters(), model.uiState.value.filter.filters)
+        assertEquals(ExploreFilters(), model.uiState.value.draft)
+        assertEquals(NovelFilter(sort = "recent"), search.novelRequests.last())
     }
 
     @Test
     fun theSearchWaitsForTheLastKeystroke() = runTest {
         val viewModel = createViewModel()
-        val requests = novelRequests.size
+        val requests = search.novelRequests.size
 
         viewModel.onAction(ExploreAction.ChangeQuery("du"))
         viewModel.onAction(ExploreAction.ChangeQuery("dune"))
-        assertEquals(requests, novelRequests.size)
+        assertEquals(requests, search.novelRequests.size)
 
         mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
 
-        assertEquals(requests + 1, novelRequests.size)
-        assertEquals(NovelFilter(query = "dune", sort = "recent"), novelRequests.last())
+        assertEquals(requests + 1, search.novelRequests.size)
+        assertEquals(NovelFilter(query = "dune", sort = "popularity"), search.novelRequests.last())
     }
 
     @Test
-    fun clearingTheFiltersRestoresTheDefaultCatalogueAndDropsThePendingSearch() = runTest {
+    fun closingSearchRestoresBothLoadedPagesAndCancelsThePendingQuery() = runTest {
+        search.catalogue = { _, index -> page(novel(index.toLong() + 1), number = index) }
+
         val viewModel = createViewModel()
-        viewModel.onAction(ExploreAction.SelectSort(ExploreSort.RATING))
-        viewModel.onAction(ExploreAction.SelectGenre(FANTASY_ID))
+        viewModel.onAction(ExploreAction.LoadMore)
+
+        val requests = search.novelRequests.size
+        viewModel.onAction(ExploreAction.Search(true))
         viewModel.onAction(ExploreAction.ChangeQuery("dune"))
-
-        viewModel.onAction(ExploreAction.ClearFilters)
-
-        val requests = novelRequests.size
+        viewModel.onAction(ExploreAction.Search(false))
         mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
 
-        assertEquals(ExploreFilter(), viewModel.uiState.value.filter)
-        assertEquals(DEFAULT_CATALOGUE, novelRequests.last())
-        assertEquals(requests, novelRequests.size)
+        assertEquals(listOf(novel(1), novel(2)), viewModel.uiState.value.novels)
+        assertEquals(requests, search.novelRequests.size)
+        assertFalse(viewModel.uiState.value.searching)
+        assertTrue(viewModel.uiState.value.endReached)
     }
 
     @Test
     fun aSlowAnswerToEarlierFiltersNeverReplacesTheCurrentCatalogue() = runTest {
+        val delayed = CompletableDeferred<PageResponseNovelResponse>()
+        search.catalogue = { filter, _ -> if (filter.sort == "recent") delayed.await() else page(novel(1)) }
+
         val viewModel = createViewModel()
-        val titleAnswer = CompletableDeferred<PageResponseNovelResponse>()
-        catalogue = { filter, _ -> if (filter.sort == "title") titleAnswer.await() else page(novel(1)) }
 
-        viewModel.onAction(ExploreAction.SelectSort(ExploreSort.TITLE))
-        viewModel.onAction(ExploreAction.SelectSort(ExploreSort.DEFAULT))
-        titleAnswer.complete(page(novel(2)))
+        viewModel.onAction(ExploreAction.SelectListing(ExploreListing.LATEST))
+        viewModel.onAction(ExploreAction.EditFilters(ExploreFilters(setOf(FANTASY_ID))))
+        viewModel.onAction(ExploreAction.ApplyFilters)
+        viewModel.onAction(ExploreAction.SelectListing(ExploreListing.POPULAR))
+        delayed.complete(page(novel(2)))
 
-        assertEquals(ExploreSort.DEFAULT, viewModel.uiState.value.filter.sort)
+        assertEquals(ExploreListing.POPULAR, viewModel.uiState.value.filter.listing)
         assertEquals(listOf(novel(1)), viewModel.uiState.value.novels)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
     fun theNextPageAddsTheNovelsNotShownYet() = runTest {
-        catalogue = { _, pageNumber ->
+        search.catalogue = { _, pageNumber ->
             if (pageNumber == 0) page(novel(1), novel(2), number = 0) else page(novel(2), novel(3), number = 1)
         }
 
@@ -200,24 +224,24 @@ class ExploreViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(listOf(novel(1), novel(2), novel(3)), state.novels)
         assertTrue(state.endReached)
-        assertEquals(TOTAL_NOVELS, state.totalResults)
+        assertEquals(TWO_PAGES, state.nextPage)
     }
 
     @Test
     fun noPageIsAskedPastTheLastOne() = runTest {
-        catalogue = { _, _ -> page(novel(1), number = 0, pages = 1) }
+        search.catalogue = { _, _ -> page(novel(1), number = 0, pages = 1) }
 
         val viewModel = createViewModel()
-        val requests = novelRequests.size
+        val requests = search.novelRequests.size
 
         viewModel.onAction(ExploreAction.LoadMore)
 
-        assertEquals(requests, novelRequests.size)
+        assertEquals(requests, search.novelRequests.size)
     }
 
     @Test
     fun aFailedNextPageKeepsTheNovelsShown() = runTest {
-        catalogue = { _, pageNumber ->
+        search.catalogue = { _, pageNumber ->
             if (pageNumber == 0) page(novel(1), number = 0) else throw IOException("timeout")
         }
 
@@ -227,41 +251,82 @@ class ExploreViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(listOf(novel(1)), state.novels)
-        assertEquals(UNREACHABLE_SERVER, state.pageError)
+        assertEquals(ApiResult.Error(null, "timeout"), state.pageError)
         assertNull(state.error)
         assertFalse(state.isLoadingMore)
     }
 
     @Test
     fun aFailedFirstPageIsAnError() = runTest {
-        catalogue = { _, _ -> throw IOException("timeout") }
+        search.catalogue = { _, _ -> throw IOException("timeout") }
 
         val state = createViewModel().uiState.value
 
-        assertEquals(UNREACHABLE_SERVER, state.error)
+        assertEquals(ApiResult.Error(null, "timeout"), state.error)
         assertFalse(state.isLoading)
     }
 
     @Test
-    fun eachShowingOfTheTabReadsTheLibraryAgain() = runTest {
+    fun aNewKeystrokeCancelsTheOldPageBeforeTheDebounceExpires() = runTest {
         val viewModel = createViewModel()
-        assertEquals(0, libraryReads)
+        val stale = CompletableDeferred<PageResponseNovelResponse>()
+        search.catalogue = { filter, _ -> if (filter.query == "du") stale.await() else page(novel(2)) }
+        viewModel.onAction(ExploreAction.ChangeQuery("du"))
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(251)
+        viewModel.onAction(ExploreAction.ChangeQuery("dune"))
+        stale.complete(page(novel(1)))
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(249)
 
-        viewModel.onAction(ExploreAction.TabShown)
-        viewModel.onAction(ExploreAction.TabShown)
+        assertTrue(viewModel.uiState.value.novels.isEmpty())
+        assertEquals("du", search.novelRequests.last().query)
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(2)
 
-        assertEquals(TWO_SHOWINGS, libraryReads)
-        assertEquals(setOf(FOLLOWED_ID), viewModel.uiState.value.followedNovelIds)
+        assertEquals(listOf(novel(2)), viewModel.uiState.value.novels)
     }
 
     @Test
-    fun aHeartTappedOnACardFollowsTheNovel() = runTest {
+    fun memberSearchCancelsTheBookRequestAndKeepsOnlyCommittedTerms() = runTest {
         val viewModel = createViewModel()
+        viewModel.onAction(ExploreAction.Search(true))
+        viewModel.onAction(ExploreAction.ChangeQuery("Qa"))
+        viewModel.onAction(ExploreAction.SelectTab(SearchTab.Readers))
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(251)
 
-        viewModel.onAction(ExploreAction.ToggleLibrary(OTHER_ID))
+        assertEquals(listOf("Qa"), search.memberQueries)
+        assertTrue(viewModel.uiState.value.readers.isEmpty())
+        assertTrue(history.read().isEmpty())
+        viewModel.onAction(ExploreAction.CommitQuery)
+        viewModel.onAction(ExploreAction.ChangeQuery(""))
 
-        assertEquals(setOf(OTHER_ID), viewModel.uiState.value.followedNovelIds)
-        assertEquals(listOf(AddLibraryEntryRequest(novelId = OTHER_ID)), additions)
+        assertEquals(listOf("Qa"), history.read())
+        assertTrue(viewModel.uiState.value.showsSuggestions)
+    }
+
+    @Test
+    fun theAppliedFiltersAndTheirDraftSurviveTheSavedState() = runTest {
+        val saved = SavedStateHandle()
+        val viewModel = createViewModel(saved)
+        val filters = ExploreFilters(setOf(9L, FANTASY_ID), status = ExploreStatus.ONGOING)
+
+        viewModel.onAction(ExploreAction.EditFilters(filters))
+        viewModel.onAction(ExploreAction.ApplyFilters)
+
+        val restored = createViewModel(saved).uiState.value
+        assertEquals(filters, restored.filter.filters)
+        assertEquals(filters, restored.draft)
+    }
+
+    @Test
+    fun theGridTakesTheCoversPerRowOfTheLibraryAgainOnReturn() = runTest {
+        val viewModel = createViewModel()
+        assertEquals(GridColumns(), viewModel.uiState.value.columns)
+
+        libraryStorage.edit().putInt("portrait-columns", PORTRAIT_COLUMNS)
+            .putInt("landscape-columns", LANDSCAPE_COLUMNS).apply()
+        viewModel.onAction(ExploreAction.ReadColumns)
+
+        assertEquals(GridColumns(PORTRAIT_COLUMNS, LANDSCAPE_COLUMNS), viewModel.uiState.value.columns)
+        assertEquals(LANDSCAPE_COLUMNS, viewModel.uiState.value.columns.count(landscape = true))
     }
 
     private fun novel(id: Long) = novelResponse(id)

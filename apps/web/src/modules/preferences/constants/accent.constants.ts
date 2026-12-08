@@ -1,6 +1,6 @@
 import type { Accent, AccentId } from '../types/preferences.types'
 
-// The values of the `--primary` family of tokens for each accent a reader may choose (docs/DESIGN.md).
+// The values of the `--primary` family of tokens for each accent a reader may choose (docs/design/design-system.md).
 export const ACCENTS: readonly Accent[] = [
   { id: 'crimson', label: 'Cramoisi', primary: '#f43f5e', active: '#e11d48', foreground: '#ffffff' },
   { id: 'ember', label: 'Braise', primary: '#f97316', active: '#ea580c', foreground: '#1c0f05' },

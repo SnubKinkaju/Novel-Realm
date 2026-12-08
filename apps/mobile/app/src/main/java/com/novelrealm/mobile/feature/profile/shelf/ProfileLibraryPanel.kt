@@ -1,0 +1,92 @@
+package com.novelrealm.mobile.feature.profile.shelf
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import coil3.compose.AsyncImage
+import com.novelrealm.client.model.SharedShelfResponse
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+
+private const val MOSAIC_SIDE = 2
+
+/** The shelves a member shares, as tiles of their first covers. */
+@Composable
+fun ProfileLibraryPanel(args: ProfileTabArgs, shelves: List<SharedShelfResponse>, modifier: Modifier = Modifier) {
+    val grid = rememberLazyGridState()
+    val padding = args.contentPadding
+    LaunchedEffect(args.scrollToTop, grid) { args.scrollToTop.collect { grid.animateScrollToItem(0) } }
+
+    LazyVerticalGrid(GridCells.Adaptive(NrSize.gridMin + NrSpace.xxl), modifier.fillMaxSize(), grid,
+        PaddingValues(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg,
+            bottom = padding.calculateBottomPadding() + NrSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(NrSpace.lg),
+        horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        items(shelves, key = { it.id }) { shelf ->
+            ShelfTile(shelf) { args.navigation.open(SharedShelfRoute(args.member.memberId, shelf.id, shelf.name)) }
+        }
+    }
+}
+
+@Composable
+private fun ShelfTile(shelf: SharedShelfResponse, open: () -> Unit) {
+    Column(Modifier.clickable(role = Role.Button, onClickLabel = "Ouvrir l'étagère", onClick = open),
+        verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
+        ShelfMosaic(shelf)
+        NrText(NrTextRole.Item, shelf.name, Modifier.padding(top = NrSpace.xs))
+        NrText(NrTextRole.Meta, novelCount(shelf.novelCount))
+    }
+}
+
+@Composable
+private fun ShelfMosaic(shelf: SharedShelfResponse) {
+    val covers = shelf.coverUrls.take(MOSAIC_SIDE * MOSAIC_SIDE)
+
+    if (covers.size < MOSAIC_SIDE * MOSAIC_SIDE) {
+        NovelCover(covers.firstOrNull(), null, Modifier.fillMaxWidth(), CoverFrame(fallbackTitle = shelf.name,
+            artworkKey = shelf.name))
+
+        return
+    }
+
+    Column(Modifier.fillMaxWidth().aspectRatio(NrLayout.coverRatio).clip(NrShape.medium).clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(NrLayout.gridGap)) {
+        covers.chunked(MOSAIC_SIDE).forEach { line ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrLayout.gridGap)) {
+                line.forEach { url ->
+                    Box(Modifier.weight(1f).fillMaxSize()) {
+                        AsyncImage(resolveImageUrl(url), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun novelCount(count: Long): String = if (count > 1) "$count romans" else "$count roman"

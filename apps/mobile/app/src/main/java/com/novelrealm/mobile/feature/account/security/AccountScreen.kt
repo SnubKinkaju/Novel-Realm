@@ -1,140 +1,149 @@
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.account.security
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.designsystem.banner.InfoBanner
-import com.novelrealm.mobile.core.designsystem.settings.IconTile
-import com.novelrealm.mobile.core.designsystem.settings.SettingsScaffold
-import com.novelrealm.mobile.core.designsystem.settings.SettingsSection
-import com.novelrealm.mobile.core.designsystem.settings.SettingsTopBar
-import com.novelrealm.mobile.feature.account.deletion.DangerZoneSection
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
+import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
+import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.settings.PreferencePage
+import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog
+import com.novelrealm.mobile.feature.account.deletion.dangerZonePreferences
 
-/**
- * The security of the account: the change of the password, and the deletion of the account. The server has no reset by
- * email yet, so the screen says so plainly rather than showing a button that would lead nowhere.
- */
 @Composable
-fun AccountScreen(
-    navigation: AccountNavigation,
-    modifier: Modifier = Modifier,
-    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentOnAccountDeleted by rememberUpdatedState(navigation.onAccountDeleted)
-
-    LaunchedEffect(uiState.accountDeleted) {
-        if (uiState.accountDeleted) currentOnAccountDeleted()
+fun AccountScreen(navigation: AccountNavigation, modifier: Modifier = Modifier,
+    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var editingProfile by rememberSaveable { mutableStateOf(false) }
+    ReloadEffect(returnsOnly = true) {
+        if (editingProfile) {
+            editingProfile = false
+            viewModel.onAction(AccountAction.Refresh)
+        }
     }
 
-    AccountContent(
-        uiState = uiState,
-        onAction = { action ->
-            if (action == AccountAction.Back) navigation.onBack() else viewModel.onAction(action)
-        },
-        modifier = modifier,
+    MoveWhenResumed(state.accountDeleted) { navigation.onAccountDeleted() }
+
+    AccountContent(state, { action ->
+        when (action) {
+            AccountAction.Logout -> navigation.onLogout()
+            AccountAction.EditProfile -> {
+                editingProfile = true
+                navigation.onEditProfile()
+            }
+            else -> viewModel.onAction(action)
+        }
+    }, navigation.onBack, modifier)
+}
+
+@Composable
+internal fun accountSearchScreen(
+    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
+): List<Preference> {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    return accountPreferences(state, {}, AccountLinks({}, {}))
+}
+
+/** [onBack] is null beside the list of the settings on a tablet, which has no way back. */
+@Composable
+internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -> Unit, onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier) {
+    var delete by rememberSaveable { mutableStateOf(false) }
+    var password by rememberSaveable { mutableStateOf(false) }
+
+    if (password) {
+        val close = {
+            if (!uiState.isChangingPassword) {
+                onAction(AccountAction.EditPasswordForm(PasswordForm()))
+                password = false
+            }
+        }
+
+        BackHandler(onBack = close)
+        PreferencePage(NrTopBarSpec("Mot de passe", close), modifier) { pad ->
+            PasswordSection(uiState, { onAction(AccountAction.EditPasswordForm(it)) },
+                { onAction(AccountAction.ChangePassword) }, Modifier.padding(pad))
+        }
+
+        SideEffect(uiState.passwordChanged) { if (uiState.passwordChanged) password = false }
+    } else {
+        val links = AccountLinks(onPassword = {
+            onAction(AccountAction.DismissSuccess)
+            password = true
+        }, onDelete = { delete = true })
+
+        PreferenceScaffold(NrTopBarSpec("Compte", onBack), accountPreferences(uiState, onAction, links), modifier,
+            uiState.feedback(!networkAvailable(), onAction))
+    }
+
+    if (delete && uiState.pseudo.isNotBlank()) {
+        DeleteAccountDialog(uiState.pseudo, uiState.isDeleting, NrConfirmEvents(
+            onConfirm = { onAction(AccountAction.DeleteAccount) }, onCancel = {
+                delete = false
+                onAction(AccountAction.DismissDeleteError)
+            }), uiState.deleteError)
+    }
+}
+
+/** The pages the account opens: the change of the password, and the deletion of the account. */
+internal data class AccountLinks(val onPassword: () -> Unit, val onDelete: () -> Unit)
+
+/** The identity of the member, how they sign in and out, then the deletion of the account, once it is loaded. */
+internal fun accountPreferences(state: AccountUiState, onAction: (AccountAction) -> Unit, links: AccountLinks):
+    List<Preference> {
+    val loaded = state.pseudo.isNotBlank()
+    val google = state.isGoogleAccount
+
+    return listOf(
+        Preference.Group("Identité", listOf(
+            Preference.Text("Pseudo", PreferenceOptions(state.pseudo),
+                onClick = { onAction(AccountAction.EditProfile) }),
+            Preference.Text("Adresse e-mail", PreferenceOptions(state.email), visible = state.email != null),
+        ), loaded),
+        Preference.Group("Sécurité", listOf(
+            Preference.Text("Connexion", PreferenceOptions("Google"), visible = google),
+            Preference.Text("Changer le mot de passe", PreferenceOptions("Mot de passe modifié".takeIf {
+                state.passwordChanged }), visible = !google, onClick = links.onPassword),
+            Preference.Text("Se déconnecter", onClick = { onAction(AccountAction.Logout) }),
+        ), loaded),
+        dangerZonePreferences(links.onDelete).copy(visible = loaded),
     )
 }
 
-@Composable
-internal fun AccountContent(
-    uiState: AccountUiState,
-    onAction: (AccountAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var showDeleteDialog by remember { mutableStateOf(false) }
-
-    SettingsScaffold(
-        topBar = SettingsTopBar(title = "Sécurité", onBack = { onAction(AccountAction.Back) }),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Spacer(Modifier.height(8.dp))
-
-            if (uiState.isGoogleAccount) {
-                InfoBanner(
-                    "Ton compte utilise la connexion Google : le mot de passe se gère directement chez Google.",
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            } else {
-                PasswordSection(
-                    state = uiState,
-                    onFormChange = { onAction(AccountAction.EditPasswordForm(it)) },
-                    onSubmit = { onAction(AccountAction.ChangePassword) },
-                )
-
-                Spacer(Modifier.height(20.dp))
-                ForgottenPasswordSection()
-            }
-
-            Spacer(Modifier.height(28.dp))
-            DangerZoneSection(
-                isDeleting = uiState.isDeleting,
-                error = uiState.deleteError,
-                onDeleteRequest = { showDeleteDialog = true },
-            )
-
-            Spacer(Modifier.height(32.dp))
-            Spacer(Modifier.navigationBarsPadding())
+/** A failure to reach the server while the device is [offline] is told by the app's strip, not as the account's. */
+private fun AccountUiState.feedback(offline: Boolean, action: (AccountAction) -> Unit): NrScreenFeedback {
+    val error = loadError
+    val phase = when {
+        error != null -> {
+            val unreached = error.isConnectionFailure && offline
+            val message = NrMessage(if (unreached) "Hors connexion" else "Compte indisponible",
+                error.accountMessage(), NrMessageActionSpec("Réessayer", { action(AccountAction.Refresh) }))
+            if (unreached) NrPhase.Offline(message, false) else NrPhase.Error(message)
         }
+        pseudo.isEmpty() -> NrPhase.Loading(NrSkeletonPattern.Row)
+        else -> NrPhase.Content
     }
 
-    if (showDeleteDialog) {
-        DeleteAccountDialog(
-            pseudo = uiState.pseudo,
-            isDeleting = uiState.isDeleting,
-            onConfirm = {
-                showDeleteDialog = false
-                onAction(AccountAction.DeleteAccount)
-            },
-            onDismiss = { showDeleteDialog = false },
-        )
-    }
-}
-
-@Composable
-private fun ForgottenPasswordSection() {
-    SettingsSection(title = "Mot de passe oublié") {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            IconTile(icon = Icons.AutoMirrored.Filled.HelpOutline, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(16.dp))
-            Text(
-                text = "La réinitialisation par email n'est pas encore disponible. " +
-                    "Si tu as perdu ton mot de passe, contacte l'équipe NovelRealm.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    return NrScreenFeedback(phase)
 }

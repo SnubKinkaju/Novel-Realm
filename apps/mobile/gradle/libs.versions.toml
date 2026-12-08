@@ -1,26 +1,23 @@
 [versions]
-agp = "9.1.1"
-coreKtx = "1.18.0"
+agp = "9.5.3"
+core = "1.19.1"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
-lifecycleRuntimeKtx = "2.10.0"
+lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
-kotlin = "2.2.10"
-composeBom = "2024.09.00"
-# ── #32 : réseau / sérialisation ──
-retrofit = "2.11.0"
-retrofitSerialization = "1.0.0"
-okhttp = "4.12.0"
-kotlinxSerialization = "1.7.3"
-kotlinxCoroutines = "1.9.0"
-turbine = "1.2.0"
-# ── #33 : stockage sécurisé du token ──
-securityCrypto = "1.1.0-alpha06"
-# ── #34 : navigation ──
-navigationCompose = "2.8.4"
-# ── #35 : chargement d'images (couvertures) ──
-coil = "2.7.0"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
+# Network and serialization
+retrofit = "3.0.0"
+okhttp = "5.5.1"
+kotlinxSerialization = "1.13.0"
+kotlinxCoroutines = "1.11.0"
+turbine = "1.2.1"
+# Navigation
+navigation3 = "1.2.2"
+# Image loading
+coil = "3.6.3"
 detekt = "2.0.0-alpha.7"
 composeRules = "0.6.10"
 konsist = "0.18.1"
@@ -29,9 +26,22 @@ openapiGenerator = "7.28.0"
 # Push notifications: Firebase Cloud Messaging, and WorkManager for the catch-up and the fallback without Play services.
 firebaseBom = "35.2.0"
 work = "2.12.0"
+# Screenshot tests of the unit test source set: Robolectric renders the composables on the JVM, Roborazzi records
+# and compares the images.
+roborazzi = "1.81.0"
+robolectric = "4.18.1"
+# Debug builds only: reports the activities, view models and services that outlive their lifecycle.
+leakcanary = "2.14"
+# The Macrobenchmark and Baseline Profile module: the Gradle plugin and the benchmark library share one version.
+benchmark = "1.5.0"
+uiautomator = "2.4.1"
+profileinstaller = "1.4.1"
+# The trace sections of the openings of the app, which the journeys read with TraceSectionMetric. Compose already
+# resolves 1.2.0; the app declares what it calls.
+tracing = "1.2.0"
 
 [libraries]
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-core = { group = "androidx.core", name = "core", version.ref = "core" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
@@ -47,34 +57,47 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-# ── #32 : réseau ──
+# Network
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-retrofit-kotlinx-serialization = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version.ref = "retrofitSerialization" }
+retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
-# ── #33 : auth ──
-androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
-# ── #34 : navigation + icônes ──
-androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+# Navigation and icons
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
+androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
+# The ViewModels of each entry of a back stack, cleared once the entry leaves it; it shares the version of Lifecycle.
+androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleRuntimeKtx" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-# ── #35 : images ──
-coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
-# ── #45, §5 : décodage des GIF animés (Coil ne les anime pas sans décodeur dédié) ──
-coil-gif = { group = "io.coil-kt", name = "coil-gif", version.ref = "coil" }
+# Images
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+# Coil 3 has no network fetcher of its own: this one loads the images through the OkHttp client of the app
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+# Animated GIFs: Coil draws only their first frame without this decoder
+coil-gif = { group = "io.coil-kt.coil3", name = "coil-gif", version.ref = "coil" }
 
 compose-rules-detekt = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "composeRules" }
 konsist = { group = "com.lemonappdev", name = "konsist", version.ref = "konsist" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+androidx-tracing = { group = "androidx.tracing", name = "tracing", version.ref = "tracing" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapiGenerator" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

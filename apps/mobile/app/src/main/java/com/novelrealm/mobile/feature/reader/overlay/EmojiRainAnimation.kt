@@ -6,17 +6,22 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
 private const val DROP_COUNT = 9
 private const val RAIN_DURATION_MILLIS = 1500
@@ -35,16 +40,13 @@ private const val COLUMN_JITTER_FRACTION = 0.018f
 private const val DELAY_FACTOR = 13
 private const val DELAY_STEPS = 7
 private const val DELAY_FRACTION = 0.055f
-private const val BASE_SIZE_SP = 17
 private const val SIZE_FACTOR = 5
-private const val SIZE_STEPS = 3
-private const val SIZE_STEP_SP = 5
+private val DropRoles = listOf(NrTextRole.Body, NrTextRole.Title, NrTextRole.Headline)
 
 /** Drops start above the top edge, so that they enter the screen rather than appear on it. */
-private val DropStartOffset = 30.dp
+private val DropStartOffset = NrSize.iconState
 
-/** A drop: its column as a fraction of the width, its delay as a fraction of the rain, its size in sp. */
-private data class RainDrop(val xFraction: Float, val delay: Float, val size: Int)
+private data class RainDrop(val xFraction: Float, val delay: Float, val sizeIndex: Int)
 
 /**
  * A short rain of the emoji the reader just added, which acknowledges a reaction whose count is out of sight.
@@ -53,10 +55,18 @@ private data class RainDrop(val xFraction: Float, val delay: Float, val size: In
  * rain. The rain has no pointer input: taps go through to the text of the chapter.
  */
 @Composable
-fun EmojiRainAnimation(emoji: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun EmojiRainAnimation(emoji: String, onDone: () -> Unit, modifier: Modifier = Modifier,
+    motion: NrMotion = platformMotion()) {
+    val currentOnDone by rememberUpdatedState(onDone)
+
+    if (motion != NrMotion.Full) {
+        SideEffect(emoji) { currentOnDone() }
+
+        return
+    }
+
     val progress = remember(emoji) { Animatable(0f) }
     val drops = remember { List(DROP_COUNT, ::rainDrop) }
-    val currentOnDone by rememberUpdatedState(onDone)
 
     LaunchedEffect(emoji) {
         progress.snapTo(0f)
@@ -77,16 +87,16 @@ private fun FallingEmoji(emoji: String, drop: RainDrop, rainProgress: Float, are
 
     if (fall <= 0f) return
 
-    Text(
+    NrText(
+        role = DropRoles[drop.sizeIndex],
         text = emoji,
-        fontSize = drop.size.sp,
         modifier = Modifier
             .offset(
-                x = area.width * drop.xFraction - (drop.size / 2).dp,
+                x = area.width * drop.xFraction - NrSpace.sm - NrSpace.hair * drop.sizeIndex,
                 y = area.height * fall - DropStartOffset,
             )
             // An emoji is a colour glyph: the text colour has no effect on it, the alpha of the layer does.
-            .alpha(dropAlpha(fall)),
+            .alpha(dropAlpha(fall)).clearAndSetSemantics {},
     )
 }
 
@@ -95,7 +105,7 @@ private fun rainDrop(index: Int): RainDrop = RainDrop(
     xFraction = (index + COLUMN_MIDDLE) / DROP_COUNT +
         ((index * COLUMN_JITTER_FACTOR % COLUMN_JITTER_STEPS) - COLUMN_JITTER_CENTER) * COLUMN_JITTER_FRACTION,
     delay = (index * DELAY_FACTOR % DELAY_STEPS) * DELAY_FRACTION,
-    size = BASE_SIZE_SP + (index * SIZE_FACTOR % SIZE_STEPS) * SIZE_STEP_SP,
+    sizeIndex = index * SIZE_FACTOR % DropRoles.size,
 )
 
 /** Each drop falls over its own share of the rain: a late one falls faster, and every drop is gone at the end. */

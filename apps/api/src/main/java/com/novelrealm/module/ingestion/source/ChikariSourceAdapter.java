@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -14,7 +15,7 @@ import tools.jackson.databind.JsonNode;
  * chikari.moe through its public JSON API {@code /api/novels/*}, the text novels; its {@code /api/series/*}, which
  * serve images, are not used. The JSON is read field by field from a {@link JsonNode}, which tolerates unknown fields
  * and saves a second set of records for the wire: a missing or malformed value is absent, never an error. See
- * docs/INGESTION.md for the endpoints.
+ * docs/features/ingestion.md for the endpoints.
  */
 @Component
 class ChikariSourceAdapter implements SourcePort {
@@ -122,7 +123,7 @@ class ChikariSourceAdapter implements SourcePort {
     }
 
     /**
-     * The author of a novel among its {@code authors[]} and their roles: the first whose role is {@code author}, else
+     * The author of a novel among its {@code authors[]} and their roles: the first whose role is {@code "author"}, else
      * the first named, else {@value #UNKNOWN_AUTHOR}, since the catalogue requires one.
      */
     static String pickAuthor(JsonNode authors) {
@@ -145,7 +146,7 @@ class ChikariSourceAdapter implements SourcePort {
         return firstNamed != null ? firstNamed : UNKNOWN_AUTHOR;
     }
 
-    static String blankToNull(String text) {
+    static @Nullable String blankToNull(String text) {
         return text.isBlank() ? null : text;
     }
 
@@ -164,7 +165,7 @@ class ChikariSourceAdapter implements SourcePort {
     }
 
     /** An instant in ISO 8601, with a {@code Z} or with an offset such as {@code +00:00}; null when unreadable. */
-    static Instant instantOrNull(String iso) {
+    static @Nullable Instant instantOrNull(String iso) {
         try {
             return Instant.parse(iso);
         } catch (DateTimeParseException ex) {

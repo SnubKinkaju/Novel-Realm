@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 /** The favorite chapters of the signed-in reader: the user always comes from the authentication, never from the URL. */
 @RestController
 @RequestMapping("/api/favorites")
@@ -35,10 +37,15 @@ class ChapterFavoriteController {
         return ResponseEntity.ok(favoriteService.listForNovel(authentication.getName(), novelId));
     }
 
+    /** Idempotent: a chapter bookmarked already answers its bookmark, with 200. */
     @PostMapping("/chapters/{chapterId}")
-    @ResponseStatus(HttpStatus.CREATED)
-    ChapterFavoriteResponse add(@PathVariable Long chapterId, Authentication authentication) {
-        return favoriteService.add(authentication.getName(), chapterId);
+    @ApiResponse(responseCode = "201", description = "Bookmarked", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Bookmarked already", useReturnTypeSchema = true)
+    ResponseEntity<ChapterFavoriteResponse> add(@PathVariable Long chapterId, Authentication authentication) {
+        ChapterFavoriteService.FavoriteAddition addition = favoriteService.add(authentication.getName(), chapterId);
+        HttpStatus status = addition.created() ? HttpStatus.CREATED : HttpStatus.OK;
+
+        return ResponseEntity.status(status).body(addition.favorite());
     }
 
     @DeleteMapping("/chapters/{chapterId}")

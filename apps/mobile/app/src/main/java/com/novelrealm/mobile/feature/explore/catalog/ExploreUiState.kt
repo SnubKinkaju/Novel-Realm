@@ -1,90 +1,67 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import com.novelrealm.client.model.GenreResponse
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.PageResponseNovelResponse
+import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.withoutStatus
 import com.novelrealm.mobile.feature.explore.filters.ExploreFilter
+import com.novelrealm.mobile.feature.explore.filters.ExploreFilters
 
-private const val FEATURED_COUNT = 5
-
-/** [error] is a failure of the first page, with nothing to show; [pageError] one of a next page, under the novels. */
 data class ExploreUiState(
+    val layout: BrowseLayout = BrowseLayout.Compact,
     val novels: List<NovelResponse> = emptyList(),
+    val readers: List<MemberSummaryResponse> = emptyList(),
     val genres: List<GenreResponse> = emptyList(),
+    val genreError: ApiResult.Error? = null,
+    val genresLoading: Boolean = false,
     val filter: ExploreFilter = ExploreFilter(),
-    val showcase: ExploreShowcase = ExploreShowcase(),
-    val followedNovelIds: Set<Long> = emptySet(),
+    val draft: ExploreFilters = filter.filters,
+    val columns: GridColumns = GridColumns(),
+    val tab: SearchTab = SearchTab.Novels,
+    val searching: Boolean = false,
+    val recentQueries: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: String? = null,
-    val pageError: String? = null,
+    val error: ApiResult.Error? = null,
+    val pageError: ApiResult.Error? = null,
     val endReached: Boolean = false,
-    val totalResults: Long = 0,
+    val nextPage: Int = 0,
 ) {
+    val showsSuggestions get() = searching && filter.query.isBlank() && recentQueries.isNotEmpty()
 
-    /** The showcase is for browsing: a search or a filter folds the screen to its results. */
-    val showEditorial: Boolean
-        get() = !filter.isActive && showcase.featured.isNotEmpty()
+    val canLoadNextPage get() = tab == SearchTab.Novels && novels.isNotEmpty() && error == null &&
+        !isLoading && !isLoadingMore && !endReached
 
-    val canLoadNextPage: Boolean
-        get() = !isLoading && !isLoadingMore && !endReached
+    fun withPage(page: PageResponseNovelResponse, first: Boolean): ExploreUiState {
+        val books = if (first) page.content else novels + page.content
 
-    fun loadingFirstPage(): ExploreUiState =
-        copy(isLoading = true, isLoadingMore = false, error = null, pageError = null, endReached = false)
-
-    fun loadingNextPage(): ExploreUiState = copy(isLoadingMore = true, pageError = null)
-
-    /**
-     * Paging by offset can return a novel twice when the catalogue changes between two pages, and a key used twice
-     * crashes a lazy grid: the novels are kept distinct.
-     */
-    fun withPage(page: PageResponseNovelResponse, firstPage: Boolean): ExploreUiState {
-        val shown = if (firstPage) page.content else novels + page.content
-
-        return copy(
-            novels = shown.distinctBy { it.id },
-            isLoading = false,
-            isLoadingMore = false,
-            error = null,
-            pageError = null,
-            endReached = page.isLastPage,
-            totalResults = page.totalElements,
-        )
+        return copy(novels = books.distinctBy { it.id }, isLoading = false, isLoadingMore = false,
+            endReached = page.page + 1 >= page.totalPages, error = null, pageError = null,
+            nextPage = page.page + 1)
     }
 
-    fun withFailure(message: String, firstPage: Boolean): ExploreUiState {
-        val stopped = copy(isLoading = false, isLoadingMore = false)
-
-        return if (firstPage) stopped.copy(error = message) else stopped.copy(pageError = message)
-    }
+    fun withFailure(failure: ApiResult.Error, first: Boolean): ExploreUiState =
+        if (first) copy(isLoading = false, error = failure) else copy(isLoadingMore = false, pageError = failure)
 }
 
-/** The editorial entry of the tab, loaded once whatever the filter: the featured carousel and two rows. */
-data class ExploreShowcase(
-    val featured: List<NovelResponse> = emptyList(),
-    val recent: List<NovelResponse> = emptyList(),
-    val popular: List<NovelResponse> = emptyList(),
-) {
-
-    companion object {
-
-        /**
-         * The most followed novels are featured first, completed by the most recent when they are few. A featured
-         * novel leaves the rows below, where it would show twice.
-         */
-        fun of(recent: List<NovelResponse>, popular: List<NovelResponse>): ExploreShowcase {
-            val distinctRecent = recent.distinctBy { it.id }
-            val distinctPopular = popular.distinctBy { it.id }
-            val featured = (distinctPopular + distinctRecent).distinctBy { it.id }.take(FEATURED_COUNT)
-            val featuredIds = featured.map { it.id }.toSet()
-
-            return ExploreShowcase(
-                featured = featured,
-                recent = distinctRecent.filter { it.id !in featuredIds },
-                popular = distinctPopular.filter { it.id !in featuredIds },
-            )
-        }
-    }
+internal fun ApiResult.Error.displayMessage() = when (code) {
+    null -> withoutStatus("Connexion indisponible", undecoded = "Chargement impossible")
+    java.net.HttpURLConnection.HTTP_UNAUTHORIZED -> "Veuillez vous reconnecter."
+    else -> "Chargement impossible"
 }
 
-private val PageResponseNovelResponse.isLastPage: Boolean get() = page >= totalPages - 1
+enum class BrowseLayout(val label: String) {
+    Comfortable("Grille espacée"), Compact("Grille compacte"), List("Liste"),
+}
+
+/** The covers per row of the library, which Mihon's browse grids share: 0 fits as many as the width allows. */
+data class GridColumns(val portrait: Int = 0, val landscape: Int = 0) {
+    fun count(landscape: Boolean) = if (landscape) this.landscape else portrait
+}
+
+internal data class BrowseDisplay(val layout: BrowseLayout, val filed: Set<Long>, val columns: Int = 0,
+    val scrollToTop: Flow<Unit> = emptyFlow())

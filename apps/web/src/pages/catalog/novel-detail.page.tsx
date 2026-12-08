@@ -6,8 +6,13 @@ import { NovelHero, NovelHeroSkeleton, NovelTabs, NovelUnavailable, resumePointO
 import { ApiError } from '@/lib/api/api.error'
 import type { NovelDetail } from '@/lib/novels/novel.types'
 import { novelChaptersQuery, novelQuery } from '@/lib/queries/novels.queries'
-import { paths } from '@/lib/routing/paths.constants'
-import { useChapterFavorites, useNovelProgress } from '@/modules/reading-progress'
+import {
+  novelReadingQueries,
+  useChapterBatches,
+  useChapterFavorites,
+  useChapterSettings,
+  useNovelProgress,
+} from '@/modules/reading-progress'
 import { ReviewSection } from '@/modules/reviews'
 
 const NOT_FOUND = 404
@@ -19,20 +24,17 @@ function failureMessage(error: Error): string {
 /** The loaded page of a novel: its head with the reader's progress, then its chapters or its reviews. */
 function NovelPage({ novel, onReviewChanged }: Readonly<{ novel: NovelDetail; onReviewChanged: () => void }>) {
   const chapters = useQuery(novelChaptersQuery(novel.id))
-  const { readIds, setRead, setReadBatch } = useNovelProgress(novel.id)
+  const { progressById, setRead } = useNovelProgress(novel.id)
   const { favoriteIds, toggleFavorite } = useChapterFavorites(novel.id)
   const [tab, setTab] = useNovelTab()
-  const resume = resumePointOf(chapters.data ?? [], readIds)
+
+  const resume = useQuery(novelReadingQueries.resume(novel.id)).data
+  const markBatch = useChapterBatches(novel.id)
+  const settings = useChapterSettings(novel.id)
 
   return (
     <>
-      <NovelHero
-        novel={novel}
-        chapterCount={chapters.data?.length}
-        readCount={resume.readCount}
-        resumeTo={resume.chapter === undefined ? null : paths.chapter(novel.id, resume.chapter.id)}
-        resumeLabel={resume.allRead ? 'Relire depuis le début' : 'Continuer la lecture'}
-      />
+      <NovelHero novel={novel} chapterCount={chapters.data?.length} {...resumePointOf(novel.id, resume)} />
 
       <NovelTabs tab={tab} onChange={(next) => void setTab(next)} reviewCount={novel.ratingCount} />
 
@@ -41,11 +43,12 @@ function NovelPage({ novel, onReviewChanged }: Readonly<{ novel: NovelDetail; on
           <ChapterList
             novelId={novel.id}
             chapters={chapters}
-            readIds={readIds}
+            progressById={progressById}
             favoriteIds={favoriteIds}
             onToggleRead={setRead}
             onToggleFavorite={toggleFavorite}
-            onMarkBatch={setReadBatch}
+            onMarkBatch={markBatch}
+            settings={settings}
           />
         ) : (
           <ReviewSection novelId={novel.id} onReviewChanged={onReviewChanged} />
@@ -68,6 +71,7 @@ export function Component() {
     <AsyncRegion read={novel} pending={<NovelHeroSkeleton />} failed={(error) => <NovelUnavailable message={failureMessage(error)} />}>
       {(loaded) => (
         <NovelPage
+          key={loaded.id}
           novel={loaded}
           // The server computes the average rating, never the client: a changed review reads the novel again. A failed
           // read keeps the average shown.

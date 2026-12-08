@@ -7,18 +7,17 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import com.novelrealm.module.ingestion.source.IngestionProperties;
 
 /**
- * The scheduling and the background thread of the ingestion. The thread is single: ingestion is sequential work that
- * spares its source, and the thread only exists so that the admin endpoints answer at once. Its queue is bounded, and
- * a full queue rejects the task rather than running it on the web thread.
+ * The background thread of the ingestion, which runs the imports and the full runs, the scheduled ones included. The
+ * thread is single: ingestion is sequential work that spares its source, and the thread exists so that neither the
+ * admin endpoints nor the scheduler wait for a run. Its queue is bounded, and a full queue rejects the task rather than
+ * running it on the calling thread.
  */
 @Configuration
-@EnableScheduling
 @EnableAsync
 @EnableConfigurationProperties(IngestionProperties.class)
 class IngestionConfig {

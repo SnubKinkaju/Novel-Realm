@@ -3,13 +3,15 @@ package com.novelrealm.module.reading.progress;
 import java.io.Serializable;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
+
 /** The key of {@link ChapterProgressEntity}: its fields bear the names of the entity's {@code @Id} attributes. */
 class ChapterProgressId implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private Long userId;
-    private Long chapterId;
+    private @Nullable Long userId;
+    private @Nullable Long chapterId;
 
     @Override
     public boolean equals(Object other) {

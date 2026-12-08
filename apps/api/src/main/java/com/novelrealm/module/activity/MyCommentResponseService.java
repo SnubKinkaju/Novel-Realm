@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
@@ -61,7 +62,7 @@ class MyCommentResponseService {
                         Map.Entry::getKey, content -> ChapterCatalogService.splitBlocks(content.getValue())));
     }
 
-    private static String excerptOf(String block) {
+    private static String excerptOf(@Nullable String block) {
         String cleaned = Objects.requireNonNullElse(block, "").strip();
 
         if (cleaned.length() <= EXCERPT_LENGTH) {
@@ -81,12 +82,13 @@ class MyCommentResponseService {
         }
 
         MyCommentResponse describe(AuthoredCommentProjection comment) {
-            ChapterResponse chapter = chapters.get(comment.chapterId());
-            NovelResponse novel = novels.get(chapter.novelId());
-            Integer blockIndex = resolvedBlockIndex(comment);
-            String excerpt = blockIndex == null
+            ChapterResponse chapter = Objects.requireNonNull(chapters.get(comment.chapterId()));
+            NovelResponse novel = Objects.requireNonNull(novels.get(chapter.novelId()));
+            List<String> chapterBlocks = blocks.get(comment.chapterId());
+            Integer blockIndex = resolvedBlockIndex(comment, chapterBlocks);
+            String excerpt = chapterBlocks == null || blockIndex == null
                     ? null
-                    : excerptOf(blocks.get(comment.chapterId()).get(blockIndex));
+                    : excerptOf(chapterBlocks.get(blockIndex));
 
             return new MyCommentResponse(
                     comment.kind(),
@@ -108,15 +110,16 @@ class MyCommentResponseService {
         }
 
         /** Where the passage stands in the current text, or null for a chapter comment or a passage gone. */
-        private Integer resolvedBlockIndex(AuthoredCommentProjection comment) {
-            List<String> chapterBlocks = blocks.get(comment.chapterId());
+        private static @Nullable Integer resolvedBlockIndex(
+                AuthoredCommentProjection comment, @Nullable List<String> chapterBlocks) {
+            Integer storedIndex = comment.storedBlockIndex();
 
-            if (!comment.onPassage() || chapterBlocks == null) {
+            if (!comment.onPassage() || chapterBlocks == null || storedIndex == null) {
                 return null;
             }
 
             int index = ChapterCatalogService
-                    .resolveBlock(chapterBlocks, comment.storedBlockIndex(), comment.storedTextHash())
+                    .resolveBlock(chapterBlocks, storedIndex, comment.storedTextHash())
                     .blockIndex();
             return index < 0 ? null : index;
         }

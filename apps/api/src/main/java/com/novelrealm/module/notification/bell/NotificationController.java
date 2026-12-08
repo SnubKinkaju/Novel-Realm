@@ -1,5 +1,8 @@
 package com.novelrealm.module.notification.bell;
 
+import java.util.List;
+import jakarta.validation.constraints.Size;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Parameter;
 
+import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.module.notification.read.NotificationReadResponse;
 import com.novelrealm.platform.web.PageResponse;
 
 /**
@@ -55,6 +60,22 @@ class NotificationController {
     @GetMapping("/unread-count")
     UnreadCountResponse unreadCount(Authentication authentication) {
         return new UnreadCountResponse(notificationService.unreadCount(authentication.getName()));
+    }
+
+    @GetMapping("/unread-ids")
+    List<Long> unreadIds(@RequestParam @Size(min = 1, max = 100) List<Long> ids, Authentication authentication) {
+        return notificationService.unreadIds(authentication.getName(), ids);
+    }
+
+    @PostMapping("/chapters/{chapterId}/read")
+    NotificationReadResponse markChapterRead(@PathVariable Long chapterId, Authentication authentication) {
+        return notificationService.markChapterRead(authentication.getName(), chapterId);
+    }
+
+    @PostMapping("/comments/{kind}/{commentId}/read")
+    NotificationReadResponse markCommentRead(@PathVariable SourceKind kind, @PathVariable Long commentId,
+            Authentication authentication) {
+        return notificationService.markCommentRead(authentication.getName(), kind, commentId);
     }
 
     @PostMapping("/{id}/read")

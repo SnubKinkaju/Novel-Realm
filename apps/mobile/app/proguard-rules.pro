@@ -12,47 +12,38 @@
 #   public *;
 #}
 
-# Une trace d'un build minifié est illisible sans ça : on garde les numéros de ligne,
-# et on masque le nom du fichier d'origine (R8 le remplace par « SourceFile »).
+# A stack trace of a minified build is unreadable without them: line numbers are kept, and the name of the source file
+# is hidden (R8 replaces it with "SourceFile").
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
 # ── kotlinx.serialization ───────────────────────────────────────────────────
-# Retrofit, OkHttp et Coil embarquent leurs propres règles. kotlinx.serialization aussi,
-# mais elles reposent sur le `Companion` sérialiseur, que R8 peut écarter faute de voir
-# quelqu'un l'appeler : nos DTO ne sont instanciés que par réflexion, depuis Retrofit.
-# Un manque ici ne se voit PAS à la compilation — il se manifeste à l'exécution, en
-# release uniquement, par un « Serializer for class … not found ».
+# Navigation finds the serializer of a typed route by reflection, with KClass.serializer(), and so does
+# serializer<T>() for a type it cannot see at compile time: through INSTANCE.serializer() for an object, through
+# Companion.serializer(...) for a class, an enum or a sealed class. The rules that kotlinx.serialization bundles keep
+# these members only when R8 sees them used: a route object that nothing navigates to keeps no INSTANCE, R8 strips its
+# serializer() and turns the class into a holder of unrelated fields, and the whole graph fails to build in release,
+# with "Serializer for class ... is not found". The debug build, unminified, never shows it.
+# Hence every @Serializable class of the app and of the generated client (com.novelrealm.client) keeps these members,
+# under their own names, whether R8 sees them used or not.
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
 
--keep,includedescriptorclasses class com.novelrealm.mobile.data.remote.dto.**$$serializer { *; }
--keepclassmembers class com.novelrealm.mobile.data.remote.dto.** {
-    *** Companion;
+-keep @kotlinx.serialization.Serializable class com.novelrealm.** {
+    public static ** INSTANCE;
+    static ** Companion;
+    kotlinx.serialization.KSerializer serializer(...);
 }
--keepclasseswithmembers class com.novelrealm.mobile.data.remote.dto.** {
+-if @kotlinx.serialization.Serializable class com.novelrealm.**
+-keepclassmembers class <1>$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# ── Retrofit ────────────────────────────────────────────────────────────────
-# Le type de retour de chaque méthode d'API est lu par réflexion sur la signature
-# générique : sans elle, Retrofit ne sait plus quoi désérialiser.
--keepattributes Signature, Exceptions
--keep,allowobfuscation interface com.novelrealm.mobile.data.remote.api.**
+# Navigation 2.8 finds the class of an enum argument of a route by the name its serializer gives, with Class.forName:
+# a renamed enum fails the graph in release only. Every enum of the app and of the client keeps its name.
+-keepnames enum com.novelrealm.**
 
-# ── Annotations absentes à l'exécution ──────────────────────────────────────
-# Tink — le moteur de chiffrement derrière EncryptedSharedPreferences, donc
-# derrière notre TokenStorage — référence des annotations d'ErrorProne qui
-# n'existent qu'à la COMPILATION et ne sont pas embarquées dans l'APK. R8 le
-# signale, et refuse de terminer.
-#
-# `-dontwarn` est la bonne réponse ici, pas `-keep` : on ne demande pas de
-# conserver ces classes (elles n'existent pas), on dit que leur absence est
-# attendue. Rien n'y fait appel à l'exécution.
-#
-# Liste produite par AGP lui-même, à relire si d'autres apparaissent un jour :
-#   app/build/outputs/mapping/release/missing_rules.txt
--dontwarn com.google.errorprone.annotations.CanIgnoreReturnValue
--dontwarn com.google.errorprone.annotations.CheckReturnValue
--dontwarn com.google.errorprone.annotations.Immutable
--dontwarn com.google.errorprone.annotations.RestrictedApi
+# ── Retrofit ────────────────────────────────────────────────────────────────
+# Retrofit reads the return type of each API method by reflection on its generic signature: without it, Retrofit no
+# longer knows what to deserialize.
+-keepattributes Signature, Exceptions

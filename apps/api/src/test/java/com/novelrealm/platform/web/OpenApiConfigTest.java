@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 import jakarta.validation.Valid;
 
@@ -24,6 +25,7 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.parameters.QueryParameter;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 
 class OpenApiConfigTest {
 
@@ -46,8 +48,8 @@ class OpenApiConfigTest {
 
         assertThat(operation.getSecurity()).isNull();
         assertThat(operation.getResponses()).containsOnlyKeys(OpenApiConfig.DEFAULT_RESPONSE, OpenApiConfig.UNAUTHENTICATED);
-        assertThat(operation.getResponses().get(OpenApiConfig.UNAUTHENTICATED).getContent()).isNull();
-        assertThat(schemaOf(operation.getResponses().get(OpenApiConfig.DEFAULT_RESPONSE).getContent()))
+        assertThat(response(operation, OpenApiConfig.UNAUTHENTICATED).getContent()).isNull();
+        assertThat(schemaOf(response(operation, OpenApiConfig.DEFAULT_RESPONSE).getContent()))
                 .isEqualTo("#/components/schemas/ErrorResponse");
     }
 
@@ -55,7 +57,7 @@ class OpenApiConfigTest {
     void aValidatedBodyAddsTheValidationErrorBody() throws NoSuchMethodException {
         Operation operation = OpenApiConfig.applyConventions(new Operation(), handler(new LibraryEntryController(), "add"));
 
-        assertThat(schemaOf(operation.getResponses().get(OpenApiConfig.INVALID_BODY).getContent()))
+        assertThat(schemaOf(response(operation, OpenApiConfig.INVALID_BODY).getContent()))
                 .isEqualTo("#/components/schemas/ValidationErrorResponse");
     }
 
@@ -104,8 +106,12 @@ class OpenApiConfigTest {
                 .orElseThrow(() -> new NoSuchMethodException(method)));
     }
 
+    private static ApiResponse response(Operation operation, String code) {
+        return Objects.requireNonNull(operation.getResponses().get(code));
+    }
+
     private static String schemaOf(Content content) {
-        return content.get(MediaType.APPLICATION_JSON_VALUE).getSchema().get$ref();
+        return Objects.requireNonNull(content.get(MediaType.APPLICATION_JSON_VALUE)).getSchema().get$ref();
     }
 
     static class LibraryEntryController {

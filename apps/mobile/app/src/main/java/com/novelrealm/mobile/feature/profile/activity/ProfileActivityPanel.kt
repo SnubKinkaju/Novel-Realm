@@ -1,0 +1,37 @@
+package com.novelrealm.mobile.feature.profile.activity
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
+import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
+import com.novelrealm.mobile.feature.profile.content.TabSignals
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+
+/** The "Activité" tab of a profile. */
+@Composable
+fun ProfileActivityPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
+    viewModel: ProfileActivityViewModel = viewModel(key = ProfileTabKey.viewModelKey("activity", args.member),
+        factory = ProfileActivityViewModel.factory(ProfileTabKey.of(args.member)))) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
+    val onAction: (ProfileActivityAction) -> Unit = { action ->
+        when (action) {
+            is ProfileActivityAction.Open -> args.navigation.open(ProfileContentNavigation.Publication(action.post.id))
+            is ProfileActivityAction.OpenNovel -> args.navigation.onNovel(action.novelId)
+            else -> viewModel.onAction(action)
+        }
+    }
+
+    TabSignals(args, { list.animateScrollToItem(0) }, { viewModel.onAction(ProfileActivityAction.Load(true)) },
+        state.page.refreshing)
+
+    Box(modifier) {
+        val timeline = state.copy(memberSince = args.member.memberSinceLabel)
+        ProfileActivityTab(timeline, onAction, args.contentPadding, list)
+    }
+}

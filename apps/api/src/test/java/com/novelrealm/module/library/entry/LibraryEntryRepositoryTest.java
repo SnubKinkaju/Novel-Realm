@@ -50,7 +50,7 @@ class LibraryEntryRepositoryTest {
 
         assertThat(found.getStatus()).isEqualTo(ReadingStatus.PLAN_TO_READ);
         assertThat(found.getAddedAt()).isNotNull();
-        assertThat(entries.existsByUserIdAndNovelId(reader, novel)).isTrue();
+        assertThat(found.getNovelId()).isEqualTo(novel);
     }
 
     @Test

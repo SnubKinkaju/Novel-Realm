@@ -128,6 +128,20 @@ EOF
   [[ $output == *'ok        JDK 21'* ]]
 }
 
+@test "dev:doctor says to run mise install for a pinned tool that is not installed" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin"
+  fake_program "$bin/mise" << 'EOF'
+echo 'github:oasdiff/oasdiff  1.42.0 (missing)  ~/novel-realm/mise.toml  1.42.0'
+EOF
+
+  PATH="$bin:$PATH" run -1 task 60 dev/doctor
+
+  [[ $output == *'optional  mise tools not installed: github:oasdiff/oasdiff@1.42.0'* ]]
+  [[ $output == *'mise install: the tasks and the checks run these versions.'* ]]
+}
+
 # `compose ps | grep -qx web` under pipefail failed when grep stopped reading before docker finished writing (SC2337).
 @test "web:e2e finds the web service in a long list of running services" {
   local bin="$BATS_TEST_TMPDIR/bin"
@@ -160,4 +174,51 @@ EOF
   PATH="$bin:$PATH" run -1 task 20 web/e2e
 
   [[ $output == *'The web client does not run: mise stack:up first.'* ]]
+}
+
+@test "stack:up stops without a .env, which would give the API empty secrets" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin"
+  fake_program "$bin/docker" << 'EOF2'
+echo "docker $*"
+EOF2
+  rm -f "$REPO/.env"
+
+  PATH="$bin:$PATH" run -1 task 20 stack/up
+
+  [[ $output == *'No .env at the root'* ]]
+  [[ $output != *'docker '* ]]
+}
+
+@test "stack:up renews the anonymous node_modules volume of the web service only" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin"
+  fake_program "$bin/docker" << 'EOF2'
+echo "docker $*"
+EOF2
+  touch "$REPO/.env"
+
+  PATH="$bin:$PATH" run -0 task 20 stack/up
+
+  [[ $output == *'up --build -d --no-deps --renew-anon-volumes web'* ]]
+  [[ $output == *'-f '*'docker-compose.dev.yml up --build -d'$'\n'* ]]
+}
+
+@test "db:check-schema asks psql for tuples only, so that its count is the fingerprint rows" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+
+  mkdir -p "$bin" "$REPO/db/init" "$REPO/db/migrations"
+  touch "$REPO/db/init/01_init.sql" "$REPO/db/schema_snapshot.sql" "$REPO/db/migrations/2026-01-01_01_none.sql"
+  fake_program "$bin/docker" << 'EOF2'
+case " $* " in
+  *" -tA "*) printf 'a\nb\nc\n' ;;
+  *) printf 'col\n---\na\nb\nc\n(3 rows)\n\n' ;;
+esac
+EOF2
+
+  PATH="$bin:$PATH" run -0 task 20 db/check-schema
+
+  [[ $output == *'Identical schemas, 3 objects compared'* ]]
 }

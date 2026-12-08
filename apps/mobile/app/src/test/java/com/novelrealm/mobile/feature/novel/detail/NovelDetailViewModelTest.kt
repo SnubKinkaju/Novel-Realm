@@ -1,24 +1,34 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import com.novelrealm.client.model.ChapterDirection
+import com.novelrealm.mobile.feature.novel.filter.InheritedView
+import com.novelrealm.mobile.feature.novel.filter.ChapterSwipeMode
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.data.reading.ChapterGestureStore
 import app.cash.turbine.test
+import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.catalog.novelDetailResponse
-import com.novelrealm.mobile.core.data.discussion.CommentRepository
-import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentApi
-import com.novelrealm.mobile.core.data.discussion.FakeChapterCommentFeedbackApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
+import com.novelrealm.client.model.NovelResumeResponse
+import com.novelrealm.client.model.ResumeMode
+import com.novelrealm.client.model.ResumeChapter
+import com.novelrealm.mobile.core.data.reading.FakeNovelReadingApi
+import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.data.reading.chapterFavorite
 import com.novelrealm.mobile.core.data.reading.chapterProgress
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.userMessage
 import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -59,13 +69,49 @@ class NovelDetailViewModelTest {
 
             novelAnswer.complete(Novel)
 
-            val loaded = awaitItem()
+            val loaded = expectMostRecentItem()
             assertFalse(loaded.isLoading)
+            assertFalse(loaded.isRefreshing)
             assertEquals(Novel, loaded.novel)
             assertEquals(listOf(Chapter1, Chapter2, Chapter3), loaded.chapters)
             assertEquals(Chapter2, loaded.resumeChapter)
-            assertEquals(mapOf(Chapter3.id to 4L), loaded.commentCounts)
+            assertTrue(loaded.isRead(Chapter1.id))
+            assertEquals(setOf(Chapter3.id), loaded.favoriteChapterIds)
         }
+    }
+
+    @Test
+    fun theChapterTheResumeBarOpensIsFetchedAheadForTheReaderOnceTheBarShowsIt() = runTest {
+        val chapterAnswer = CompletableDeferred<List<ChapterResponse>>()
+        backend.chapterAnswer = chapterAnswer
+
+        backend.viewModel()
+
+        assertEquals(emptyList<Long>(), backend.fetchedChapters)
+
+        chapterAnswer.complete(listOf(Chapter3, Chapter1, Chapter2))
+
+        assertEquals(listOf(Chapter2.id), backend.fetchedChapters)
+    }
+
+    @Test
+    fun theNovelShowsAsSoonAsItArrivesWhileItsChaptersLoadUnderTheRefreshIndicator() = runTest {
+        val chapterAnswer = CompletableDeferred<List<ChapterResponse>>()
+        backend.chapterAnswer = chapterAnswer
+
+        val viewModel = backend.viewModel()
+
+        val shown = viewModel.uiState.value
+        assertEquals(Novel, shown.novel)
+        assertFalse(shown.isLoading)
+        assertTrue(shown.awaitingChapters)
+
+        chapterAnswer.complete(listOf(Chapter3, Chapter1, Chapter2))
+
+        val loaded = viewModel.uiState.value
+        assertEquals(listOf(Chapter1, Chapter2, Chapter3), loaded.orderedChapters)
+        assertFalse(loaded.isRefreshing)
+        assertFalse(loaded.awaitingChapters)
     }
 
     @Test
@@ -74,7 +120,7 @@ class NovelDetailViewModelTest {
 
         val viewModel = backend.viewModel()
 
-        assertEquals(ApiResult.Error(code = null, message = "").userMessage(), viewModel.uiState.value.error)
+        assertEquals(ApiResult.Error(code = null, message = "").pageMessage(), viewModel.uiState.value.error)
 
         backend.novelFailure = null
         viewModel.onAction(NovelDetailAction.Retry)
@@ -84,26 +130,45 @@ class NovelDetailViewModelTest {
     }
 
     @Test
-    fun theShowingDuringTheLoadRefreshesNothingAndALaterOneReloadsTheProgress() = runTest {
+    fun theShowingDuringTheLoadRefreshesNothingAndALaterOneReloadsTheProgressButNotTheNovel() = runTest {
         val novelAnswer = CompletableDeferred<NovelDetailResponse>()
         backend.novelAnswer = novelAnswer
 
         val viewModel = backend.viewModel()
         val callsOfTheLoad = backend.progressCalls
+        val bookmarksOfTheLoad = backend.bookmarkCalls
 
         viewModel.onAction(NovelDetailAction.RefreshProgress)
         assertEquals(callsOfTheLoad, backend.progressCalls)
+        assertEquals(bookmarksOfTheLoad, backend.bookmarkCalls)
 
         novelAnswer.complete(Novel)
         viewModel.onAction(NovelDetailAction.RefreshProgress)
         assertEquals(callsOfTheLoad + 1, backend.progressCalls)
+        assertEquals(bookmarksOfTheLoad + 1, backend.bookmarkCalls)
+        assertEquals(1, backend.novelCalls)
+    }
+
+    @Test
+    fun unknownGestureFallsBackAndChangingItSurvivesRecreation() = runTest {
+        backend.gestures.edit().putString("mode", "retired").apply()
+
+        val model = backend.viewModel()
+        assertEquals(ChapterSwipeMode.STANDARD, model.uiState.value.swipes)
+
+        model.onAction(NovelDetailAction.SetSwipes(ChapterSwipeMode.REVERSED))
+
+        assertEquals(ChapterSwipeMode.REVERSED, model.uiState.value.swipes)
+        assertEquals("REVERSED", backend.gestures.getString("mode", null))
+        assertEquals(ChapterSwipeMode.REVERSED, backend.viewModel().uiState.value.swipes)
     }
 
     @Test
     fun aRangeIsSelectedInReadingOrderWhateverTheSortShown() = runTest {
         val viewModel = backend.viewModel()
 
-        viewModel.onAction(NovelDetailAction.ToggleSortOrder)
+        val descending = InheritedView.copy(sortDirection = ChapterDirection.DESC)
+        viewModel.onAction(NovelDetailAction.ApplyView(false, descending, keepOpen = true))
         viewModel.onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Toggle(Chapter3.id)))
         viewModel.onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(Chapter1.id)))
 
@@ -122,12 +187,26 @@ private class NovelBackendFake {
     var progressCalls = 0
         private set
 
+    var novelCalls = 0
+        private set
+
+    var chapterAnswer = CompletableDeferred(listOf(Chapter3, Chapter1, Chapter2))
+
     private val novelApi = FakeNovelApi().apply {
-        onFindById = { novelFailure?.let { failure -> throw failure } ?: novelAnswer.await() }
+        onFindById = {
+            novelCalls += 1
+            novelFailure?.let { failure -> throw failure } ?: novelAnswer.await()
+        }
     }
 
+    val fetchedChapters = mutableListOf<Long>()
+
     private val chapterApi = FakeChapterApi().apply {
-        onFindAllByNovel = { listOf(Chapter3, Chapter1, Chapter2) }
+        onFindAllByNovel = { chapterAnswer.await() }
+        onFindById = { id ->
+            fetchedChapters += id
+            chapterDetailResponse(listOf(Chapter1, Chapter2, Chapter3).first { it.id == id })
+        }
     }
 
     private val progressApi = FakeChapterProgressApi().apply {
@@ -137,16 +216,29 @@ private class NovelBackendFake {
         }
     }
 
-    private val commentApi = FakeChapterCommentApi().apply {
-        onCountsByNovel = { mapOf(Chapter3.id.toString() to 4L) }
+    var bookmarkCalls = 0
+        private set
+
+    private val favoriteApi = FakeChapterFavoriteApi().apply {
+        onListForNovel = { novelId ->
+            bookmarkCalls += 1
+            listOf(chapterFavorite(chapterId = Chapter3.id, novelId = novelId))
+        }
     }
+
+    val gestures = InMemorySharedPreferences()
 
     fun viewModel() = NovelDetailViewModel(
         novelId = NOVEL_ID,
         novelRepository = NovelRepository(novelApi, FakeGenreApi()),
+        readingRepository = NovelReadingRepository(FakeNovelReadingApi().apply {
+            onResume = { NovelResumeResponse(null, ResumeMode.RESUME, 1, ResumeChapter(Chapter2.id, 2, 0), 3) }
+        }),
         chapterRepository = ChapterRepository(chapterApi),
-        progressRepository = ProgressRepository(progressApi),
-        favoriteRepository = FavoriteRepository(FakeChapterFavoriteApi()),
-        commentRepository = CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
+        gestureStore = ChapterGestureStore(gestures),
+        activityRepository = ChapterActivityRepository(
+            progressRepository = ProgressRepository(progressApi),
+            favoriteRepository = FavoriteRepository(favoriteApi),
+        ),
     )
 }

@@ -2,23 +2,27 @@ package com.novelrealm.module.ingestion.job;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.novelrealm.module.ingestion.source.IngestionProperties;
-import com.novelrealm.module.ingestion.sync.NovelSyncService;
 
-/** Starts a full run at the time of {@code novelrealm.ingestion.cron}, when the ingestion is enabled. */
+/**
+ * Starts a full run at the time of {@code novelrealm.ingestion.cron}, when the ingestion is enabled. The run goes to
+ * the ingestion thread: it lasts hours, and on the scheduler it would hold back the other scheduled jobs, the heartbeat
+ * of the streams among them.
+ */
 @Component
 class IngestionScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionScheduler.class);
 
-    private final NovelSyncService syncService;
+    private final IngestionJob job;
     private final IngestionProperties properties;
 
-    IngestionScheduler(NovelSyncService syncService, IngestionProperties properties) {
-        this.syncService = syncService;
+    IngestionScheduler(IngestionJob job, IngestionProperties properties) {
+        this.job = job;
         this.properties = properties;
     }
 
@@ -30,6 +34,10 @@ class IngestionScheduler {
             return;
         }
 
-        syncService.runExclusively();
+        try {
+            job.launchFullSync();
+        } catch (TaskRejectedException exception) {
+            log.warn("Scheduled ingestion run skipped: the queue of the ingestion thread is full.");
+        }
     }
 }

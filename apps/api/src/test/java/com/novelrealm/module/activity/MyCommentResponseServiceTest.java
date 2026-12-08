@@ -32,7 +32,7 @@ class MyCommentResponseServiceTest {
     @Test
     void leavesOutAMessageWhoseChapterIsGoneAndLoadsNoTextForChapterComments() {
         when(chapterCatalog.chaptersByIds(anyCollection()))
-                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, 3, "Chapter")));
+                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, 3, "Chapter", java.time.Instant.EPOCH)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(
                 NOVEL_ID, "Blades", "Author", "Description", null, NovelStatus.ONGOING, Instant.EPOCH)));
 

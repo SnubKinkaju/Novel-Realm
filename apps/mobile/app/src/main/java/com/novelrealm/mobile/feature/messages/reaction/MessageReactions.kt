@@ -1,0 +1,47 @@
+package com.novelrealm.mobile.feature.messages.reaction
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.client.model.ReactorResponse
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
+import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionStackPill
+import com.novelrealm.mobile.core.ui.emoji.reaction.StackStyle
+import com.novelrealm.mobile.core.ui.emoji.reaction.topReactions
+
+/** The reactions of a message counted by emoji, the reader's own marked. */
+internal fun DirectMessageResponse.reactionCounts(peerId: Long): List<ReactionCount> =
+    reactions.groupBy { it.emoji }.map { (emoji, rows) ->
+        ReactionCount(emoji, rows.size.toLong(), rows.any { it.userId != peerId })
+    }
+
+/** Who reacted, for the sheet: the other member by name, the reader as « Vous ». */
+internal fun DirectMessageResponse.reactors(peer: DirectMemberResponse, me: DirectMemberResponse?):
+    List<ReactorResponse> = reactions.map { reaction ->
+
+    if (reaction.userId == peer.id) ReactorResponse(peer.avatarUrl, reaction.emoji, false, peer.pseudo, peer.id)
+    else ReactorResponse(me?.avatarUrl, reaction.emoji, true, "Vous", me?.id ?: reaction.userId)
+}
+
+/** The pill of a bubble's reactions, cut out of the bubble by a ring of the page; a tap lists who reacted. */
+@Composable
+internal fun MessageReactionPill(counts: List<ReactionCount>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    if (counts.isEmpty()) return
+
+    val colors = MaterialTheme.colorScheme
+    val total = counts.sumOf { it.count }
+
+    Surface(modifier, NrShape.pill, colors.surfaceContainerHigh,
+        border = BorderStroke(NrLayout.focusStroke, colors.background)) {
+        ReactionStackPill(counts, StackStyle(colors.onSurface, colors.surfaceContainerHigh,
+            showCount = total > topReactions(counts).size), { onOpen() }, Modifier.height(NrSpace.xxl))
+    }
+}

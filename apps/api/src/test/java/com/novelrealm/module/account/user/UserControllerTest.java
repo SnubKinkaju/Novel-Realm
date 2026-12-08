@@ -47,23 +47,21 @@ class UserControllerTest {
 
     @Test
     void anAnonymousCallIsUnauthorized() {
-        assertThat(mvc.get().uri("/api/users")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/api/users/2")).hasStatus(HttpStatus.UNAUTHORIZED);
 
         verifyNoInteractions(userService);
     }
 
     @Test
-    void findAllListsThePublicProfiles() {
-        when(userService.publicProfiles()).thenReturn(List.of(BOB));
+    void theWholeMemberListIsNotServed() {
+        assertThat(mvc.get().uri("/api/users").with(user(EMAIL))).hasStatus(HttpStatus.NOT_FOUND);
 
-        assertThat(mvc.get().uri("/api/users").with(user(EMAIL)))
-                .hasStatusOk()
-                .bodyJson().isLenientlyEqualTo("[{\"id\":2,\"pseudo\":\"Bob\",\"email\":null,\"admin\":false}]");
+        verifyNoInteractions(userService);
     }
 
     @Test
     void findByIdReturnsThePublicProfile() {
-        when(userService.publicProfile(2L)).thenReturn(BOB);
+        when(userService.publicProfile(EMAIL, 2L)).thenReturn(BOB);
 
         assertThat(mvc.get().uri("/api/users/2").with(user(EMAIL)))
                 .hasStatusOk()
@@ -72,7 +70,7 @@ class UserControllerTest {
 
     @Test
     void anUnknownUserIsNotFound() {
-        when(userService.publicProfile(99L)).thenThrow(new UserNotFoundException(99L));
+        when(userService.publicProfile(EMAIL, 99L)).thenThrow(new UserNotFoundException(99L));
 
         assertThat(mvc.get().uri("/api/users/99").with(user(EMAIL)))
                 .hasStatus(HttpStatus.NOT_FOUND)

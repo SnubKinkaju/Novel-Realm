@@ -56,7 +56,8 @@ class NotificationListener {
 
     /**
      * Groups the reactions on a message in one line while it is unread: a reaction grows it and brings it back to the
-     * top; once it is read, the next reaction opens a new one. Either way the devices ring again.
+     * top; once it is read, the next reaction opens a new one. Either way the devices ring again. A reaction from a
+     * member the author hides neither opens, grows nor takes over a group, which the bell would hide by that member.
      */
     @EventListener
     @Transactional
@@ -64,7 +65,7 @@ class NotificationListener {
         MessagePostedEvent reactedTo = event.message();
         Long recipientId = reactedTo.authorId();
 
-        if (recipientId.equals(event.reactorId())) {
+        if (recipientId.equals(event.reactorId()) || notificationRepository.hides(recipientId, event.reactorId())) {
             return;
         }
 

@@ -1,0 +1,98 @@
+package com.novelrealm.mobile.feature.auth.register
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrScreen
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+private const val EMAIL = "lectrice+lecture@example.test"
+private const val PASSWORD = "mot de passe"
+
+class RegisterScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun nextSkipsTheVisibilityControlAndSendUsesTheNewCredentials() {
+        val actions = mutableListOf<RegisterAction>()
+        show { actions += it }
+
+        val email = compose.onNodeWithText("Email")
+        email.performClick().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
+        email.performSemanticsAction(SemanticsActions.OnFillData) {
+            it(requireNotNull(FillableData.createFromText(EMAIL)))
+        }
+
+        email.performImeAction()
+
+        val password = compose.onNodeWithText("Mot de passe (8 caractères min.)")
+        password.assertIsFocused()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.NewPassword))
+        password.performSemanticsAction(SemanticsActions.OnFillData) {
+            it(requireNotNull(FillableData.createFromText(PASSWORD)))
+        }
+
+        compose.onNodeWithContentDescription("Afficher le mot de passe").performClick()
+        compose.onNodeWithContentDescription("Masquer le mot de passe").performClick()
+        password.performImeAction()
+
+        val pseudo = compose.onNodeWithText("Pseudo (3 à 30 caractères)")
+        pseudo.assertIsFocused()
+        pseudo.performTextInput("Lectrice")
+        pseudo.performImeAction()
+
+        assertEquals(listOf(RegisterAction.Submit("Lectrice", EMAIL, PASSWORD)), actions)
+    }
+
+    @Test
+    fun largeTypeKeepsTheActionReachableWithTheKeyboardOpen() {
+        show(largeType = true)
+
+        val password = compose.onNodeWithText("Mot de passe (8 caractères min.)")
+        password.performScrollTo().performClick().performTextInput(PASSWORD)
+
+        compose.onNodeWithText("Créer mon compte").assertIsDisplayed()
+        password.assertIsFocused()
+        compose.waitUntil {
+            val field = password.fetchSemanticsNode()
+            field.boundsInRoot.height >= field.size.height
+        }
+    }
+
+    private fun show(largeType: Boolean = false, onAction: (RegisterAction) -> Unit = {}) {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, if (largeType) 2f else 1f)) {
+                NovelRealmTheme {
+                    NrScreen(NrFrame.Detail()) { insets ->
+                        RegisterContent(RegisterUiState(), onAction, Modifier.padding(insets))
+                    }
+                }
+            }
+        }
+    }
+}

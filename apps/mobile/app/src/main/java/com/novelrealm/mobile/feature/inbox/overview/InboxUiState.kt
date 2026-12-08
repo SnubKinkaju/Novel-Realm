@@ -1,41 +1,52 @@
 package com.novelrealm.mobile.feature.inbox.overview
 
-import com.novelrealm.client.model.NotificationResponse
-import com.novelrealm.client.model.PageResponseNotificationResponse
+import com.novelrealm.client.model.SocialNoticeResponse
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.inbox.feed.inboxMessage
+import java.util.UUID
 
-/** The notifications received, and the unread count the tab shows. */
 data class InboxUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
-    val notifications: List<NotificationResponse> = emptyList(),
+    val offline: Boolean = false,
+    val notifications: List<SocialNoticeResponse> = emptyList(),
     val unreadOnly: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val endReached: Boolean = false,
+    val nextCursor: String? = null,
     val unreadCount: Long = 0,
-)
+    val reading: Map<String, Boolean> = emptyMap(),
+    val covers: Map<Long, String> = emptyMap(),
+    val readingAll: Boolean = false,
+    val notices: List<NrNotice> = emptyList(),
+    val pageError: String? = null,
+    val answering: Set<String> = emptySet(),
+    val viewerId: Long? = null,
+) {
+    val visibleCount get() = if (readingAll) 0L else
+        (unreadCount + notifications.sumOf { difference(it, reading[it.id]) }).coerceAtLeast(0)
 
-internal val InboxUiState.canLoadMore: Boolean get() = !isLoading && !isLoadingMore && !endReached
+    val visibleNotifications get() = notifications.map { row ->
+        row.copy(read = readingAll || (reading[row.id] ?: row.read))
+    }.filter { !unreadOnly || !it.read }
+}
 
-internal fun InboxUiState.reloading(): InboxUiState =
-    copy(isLoading = true, isLoadingMore = false, error = null, endReached = false)
+internal fun InboxUiState.withMessage(text: String) = copy(notices = notices + NrNotice(UUID.randomUUID().toString(),
+    text))
 
-internal fun InboxUiState.firstPageLoaded(page: PageResponseNotificationResponse): InboxUiState =
-    copy(isLoading = false, notifications = page.content, endReached = page.isLastPage)
+private fun difference(row: SocialNoticeResponse, read: Boolean?): Long = when {
+    read == null || read == row.read -> 0L
+    read -> -1L
+    else -> 1L
+}
 
-internal fun InboxUiState.nextPageLoaded(page: PageResponseNotificationResponse): InboxUiState =
-    copy(
-        isLoadingMore = false,
-        notifications = (notifications + page.content).distinctBy { it.id },
-        endReached = page.isLastPage,
-    )
+internal fun InboxUiState.afterRead(id: String?, read: Boolean, result: ApiResult<Unit>): InboxUiState {
+    val finished = if (id == null) copy(readingAll = false) else copy(reading = reading - id)
 
-internal fun InboxUiState.read(notificationId: Long): InboxUiState =
-    copy(
-        notifications = notifications.map { if (it.id == notificationId) it.copy(read = true) else it },
-        unreadCount = (unreadCount - 1).coerceAtLeast(0),
-    )
+    if (result is ApiResult.Error) return finished.withMessage(result.inboxMessage())
 
-internal fun InboxUiState.allRead(): InboxUiState =
-    copy(notifications = notifications.map { it.copy(read = true) }, unreadCount = 0)
+    val delta = notifications.firstOrNull { it.id == id }?.let { difference(it, read) } ?: 0L
 
-private val PageResponseNotificationResponse.isLastPage: Boolean get() = page >= totalPages - 1
+    return finished.copy(unreadCount = if (id == null) 0L else (unreadCount + delta).coerceAtLeast(0),
+        notifications = notifications.map { if (id == null || it.id == id) it.copy(read = read) else it })
+}

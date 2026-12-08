@@ -2,7 +2,7 @@ import type { ReadingStatus } from '@/lib/api/schema'
 
 interface ReadingStatusDisplay {
   label: string
-  /** The class of the coloured dot: the only colour a status carries, its pills staying neutral (docs/DESIGN.md). */
+  /** The class of the coloured dot: the only colour a status carries, its pills staying neutral (docs/design/design-system.md). */
   dot: string
 }
 

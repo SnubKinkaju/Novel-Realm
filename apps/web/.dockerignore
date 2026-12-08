@@ -1,5 +1,5 @@
-# Évite d'envoyer ces dossiers dans le contexte de build (et d'écraser le
-# node_modules de l'image avec celui de la machine hôte).
+# Keeps these folders out of the build context, so the node_modules of the
+# host never replaces the one installed in the image.
 node_modules
 dist
 dist-ssr

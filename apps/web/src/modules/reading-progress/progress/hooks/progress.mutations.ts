@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { under } from '@/lib/api/api.query'
 import { call } from '@/lib/api/api.call'
 import type { ChapterProgressResponse } from '@/lib/api/schema'
 import { mergeProgress } from '../lib/progress.mappers'
@@ -32,12 +33,14 @@ function useMergeIntoNovelProgress(novelId: number): (updated: ChapterProgressRe
 
 export function useMarkChapterRead(novelId: number) {
   const merge = useMergeIntoNovelProgress(novelId)
+  const client = useQueryClient()
 
   return useMutation({
     mutationFn: ({ chapterId, read }: ChapterReadChange) =>
       call('put', '/api/progress/chapters/{chapterId}', { path: { chapterId }, body: { read } }),
     onSuccess: (progress) => {
       merge([progress])
+      void client.invalidateQueries(under('/api/progress/novels/{novelId}/resume', '/api/progress/summary'))
     },
   })
 }
@@ -55,6 +58,7 @@ export function useSaveChapterPosition(novelId: number) {
   const merge = useMergeIntoNovelProgress(novelId)
 
   return useMutation({
+    scope: { id: `reader-${String(novelId)}` },
     mutationFn: ({ chapterId, percent }: ChapterPosition) =>
       call('put', '/api/progress/chapters/{chapterId}/position', { path: { chapterId }, body: { percent } }),
     onSuccess: (progress) => {

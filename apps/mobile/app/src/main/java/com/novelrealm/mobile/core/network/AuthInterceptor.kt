@@ -10,7 +10,8 @@ import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
  * token the server re-issues halfway through its life, so that an active reader is never sent back to the login.
  *
  * The public `/api/auth/` endpoints are left out: they need no token, and a 401 there means wrong credentials, not an
- * expired session.
+ * expired session. A 401 for a token the app has replaced in the meantime ends nothing either: a password change
+ * refuses the tokens issued before it, and a call that left with the old one may answer after the new one arrived.
  */
 class AuthInterceptor(
     private val readToken: () -> String?,
@@ -26,7 +27,7 @@ class AuthInterceptor(
 
         val response = chain.proceed(request.withBearer(token))
 
-        if (response.code == HTTP_UNAUTHORIZED) onUnauthorized()
+        if (response.code == HTTP_UNAUTHORIZED && readToken() == token) onUnauthorized()
         adoptRefreshedToken(response, token)
 
         return response

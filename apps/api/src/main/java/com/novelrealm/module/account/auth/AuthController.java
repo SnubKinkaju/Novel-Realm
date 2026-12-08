@@ -38,14 +38,17 @@ class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    UserResponse register(@Valid @RequestBody RegisterRequest request) {
-        return registrationService.register(request);
+    UserResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+        return registrationService.register(request, httpRequest);
     }
 
     /** Sets the token cookie for the web client and returns the token in the body for the mobile client. */
     @PostMapping("/login")
-    ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        return ResponseEntity.ok(authenticationService.login(request, response));
+    ResponseEntity<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
+        return ResponseEntity.ok(authenticationService.login(request, httpRequest, response));
     }
 
     @PostMapping("/logout")

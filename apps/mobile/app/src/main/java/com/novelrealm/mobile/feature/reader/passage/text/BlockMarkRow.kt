@@ -1,148 +1,95 @@
 package com.novelrealm.mobile.feature.reader.passage.text
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ModeComment
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import com.novelrealm.client.model.BlockActivityResponse
-import com.novelrealm.client.model.EmojiTallyResponse
-
-private const val MARK_INK_ALPHA = 0.3f
-private const val CHIP_BACKGROUND_ALPHA = 0.06f
-private const val PILL_CORNER_PERCENT = 50
-private const val COMMENTS_DESCRIPTION = "Commentaires sur ce passage"
-
-private val CountFontSize = 10.sp
-
-/** What the mark under a paragraph shows, in the ink of the reader's theme. */
-@Immutable
-data class BlockMarkContent(
-    val activity: BlockActivityResponse,
-    val foreground: Color,
-    val showComments: Boolean,
-    val showReactions: Boolean,
-)
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.ui.discussion.DiscussionPaperTheme
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
+import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionAnchor
+import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionStackPill
+import com.novelrealm.mobile.core.ui.emoji.reaction.StackStyle
+import com.novelrealm.mobile.feature.reader.page.PageDisplay
+import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
 /**
- * The activity of a passage, as a footnote under its paragraph: the reactions as emoji chips that a tap toggles, then
- * the comment count. It sits under the paragraph rather than in the margin, which the reader can narrow to zero.
+ * The reactions and the comment count of a paragraph, on one line under it at its bottom right, where they sat before
+ * the redesign: beside the text they would narrow it, and a commented paragraph would wrap unlike its neighbours.
  */
 @Composable
-fun BlockMarkRow(
-    mark: BlockMarkContent,
-    onCommentsClick: () -> Unit,
-    onToggleReaction: (emoji: String) -> Unit,
-    modifier: Modifier = Modifier,
+internal fun ParagraphMarks(
+    activity: BlockActivityResponse,
+    display: PageDisplay,
+    onOpenReactions: (ReactionAnchor) -> Unit,
+    onOpenThread: () -> Unit,
 ) {
-    val comments = if (mark.showComments) mark.activity.commentCount else 0L
-    val reactions = if (mark.showReactions) mark.activity.reactions else emptyList()
+    val comments = if (display.showInTextComments) activity.commentCount else 0L
+    val reacted = display.showInTextReactions && activity.reactions.isNotEmpty()
 
-    if (reactions.isEmpty() && comments == 0L) return
+    if (comments == 0L && !reacted) return
 
-    val myReactions = mark.activity.myReactions.toSet()
+    DiscussionPaperTheme(display.style.foreground, display.style.appearance) {
+        Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
+            if (reacted) BlockMarkRow(activity, display.style, onOpenReactions)
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.End,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 5.dp),
-    ) {
-        // The chips scroll inside a bounded weight, so that many reactions never push the comment count off screen.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            reactions.forEach { tally ->
-                BlockReactionChip(
-                    tally = tally,
-                    mine = tally.emoji in myReactions,
-                    foreground = mark.foreground,
-                    onClick = { onToggleReaction(tally.emoji) },
-                )
-            }
-        }
-
-        if (comments > 0) {
-            CommentCountMark(count = comments, foreground = mark.foreground, onClick = onCommentsClick)
-        }
-    }
-}
-
-/** A reaction chip: the emoji and its count on a plain background, the count in bold when the reader posted it. */
-@Composable
-private fun BlockReactionChip(tally: EmojiTallyResponse, mine: Boolean, foreground: Color, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(foreground.copy(alpha = CHIP_BACKGROUND_ALPHA))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-    ) {
-        Text(text = tally.emoji, fontSize = 11.sp)
-
-        if (tally.count > 0) {
-            Spacer(Modifier.width(3.dp))
-            Text(
-                text = "${tally.count}",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = CountFontSize),
-                fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
-                color = foreground.copy(alpha = MARK_INK_ALPHA),
-            )
+            if (comments > 0) PassageMarker(comments, onOpenThread)
         }
     }
 }
 
 @Composable
-private fun CommentCountMark(count: Long, foreground: Color, onClick: () -> Unit) {
-    val ink = foreground.copy(alpha = MARK_INK_ALPHA)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(start = 6.dp)
-            .clip(RoundedCornerShape(PILL_CORNER_PERCENT))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.ModeComment,
-            contentDescription = COMMENTS_DESCRIPTION,
-            tint = ink,
-            modifier = Modifier.size(11.dp),
-        )
-
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = "$count",
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = CountFontSize),
-            color = ink,
-        )
+internal fun PassageMarker(count: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val label = if (count == 1L) "1 commentaire" else "$count commentaires"
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+        Row(modifier.heightIn(min = NrSize.touch).clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onOpen).clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                onClick("Ouvrir les commentaires") { onOpen(); true }
+            }.padding(horizontal = NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
+            NrIcon(NrIconSpec(Icons.Outlined.ChatBubbleOutline, size = NrSize.iconMeta))
+            Spacer(Modifier.width(NrSpace.xs))
+            NrText(NrTextRole.Meta, count.toString())
+        }
     }
+}
+
+/**
+ * The reactions of a paragraph as a footnote at its bottom right: the three most put emoji stacked, then the total.
+ * A tap opens the quick bar on them, the reactions of the paragraph first.
+ */
+@Composable
+internal fun BlockMarkRow(activity: BlockActivityResponse, style: ReaderStyle, onOpen: (ReactionAnchor) -> Unit,
+    modifier: Modifier = Modifier) {
+    val reactions = activity.reactions.map { tally ->
+        ReactionCount(tally.emoji, tally.count, tally.emoji in activity.myReactions)
+    }
+
+    ReactionStackPill(reactions, StackStyle(style.foreground, style.background), onOpen, modifier)
 }

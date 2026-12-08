@@ -1,14 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-    The token file is encrypted with a key of the Android Keystore, which never leaves the device. Restored on another
-    device, the file could not be decrypted: it is excluded from backups, and the user signs in again. The rest of the
-    preferences is safe to back up, and the account resynchronises it at the first sign-in.
+    The token file is encrypted with a key of the Android Keystore, which never leaves the device, and so is the file of
+    the versions before, until the first launch after the update moves its token. Restored on another device, neither
+    could be decrypted: they are excluded from backups, and the user signs in again. The rest of the
+    preferences is safe to back up, and the account resynchronises it at the first sign-in. The id of the installation
+    names this device only: a phone restored from another must draw its own.
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="novelrealm_token.xml" />
         <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="novelrealm_installation.xml" />
+        <!--
+            The cloud backup of an app holds 25 MB, counted uncompressed, and past it the whole backup fails, the
+            preferences with it. The downloaded chapters, one long novel alone near that size, stay out with their
+            queues: a restored phone downloads them again.
+        -->
+        <exclude domain="file" path="downloads" />
+        <exclude domain="file" path="download-queues" />
+        <exclude domain="file" path="download-queue.journal" />
+        <!-- The private messages are a cache of what the server holds, which the user's backup has no need of. -->
+        <exclude domain="file" path="messaging" />
+        <!-- Progress waiting for the network, which a restore weeks later would send over newer progress. -->
+        <exclude domain="sharedpref" path="pending-progress.xml" />
     </cloud-backup>
-    <!-- The Keystore key does not follow a device-to-device transfer either. -->
+    <!--
+        The Keystore key does not follow a device-to-device transfer either. A transfer has no quota: the downloads
+        follow the reader to the new phone.
+    -->
     <device-transfer>
+        <exclude domain="sharedpref" path="novelrealm_token.xml" />
         <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="novelrealm_installation.xml" />
     </device-transfer>
 </data-extraction-rules>

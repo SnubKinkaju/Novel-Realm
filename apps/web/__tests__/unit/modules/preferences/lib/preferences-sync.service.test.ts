@@ -28,13 +28,15 @@ describe('preferences sync', () => {
     expect(sentBodies()).toEqual([{ preferences: { accent: 'crimson', reader: { fontSize: 20 } } }])
   })
 
-  it('clears the reader settings and pushes the reset', async () => {
+  it('clears the reader settings and removes them from the account once', async () => {
     localStorage.setItem(READER, '{"fontSize":20}')
     resetReaderPreferences()
     await vi.runAllTimersAsync()
+    schedulePreferencesSync(0)
+    await vi.runAllTimersAsync()
 
     expect(localStorage.getItem(READER)).toBeNull()
-    expect(sentBodies()).toEqual([{ preferences: { accent: 'crimson' } }])
+    expect(sentBodies()).toEqual([{ preferences: { accent: 'crimson', reader: null } }, { preferences: { accent: 'crimson' } }])
   })
 
   it('brings the account preferences onto the device', () => {

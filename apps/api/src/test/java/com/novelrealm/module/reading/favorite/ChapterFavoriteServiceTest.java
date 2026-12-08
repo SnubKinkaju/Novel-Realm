@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
@@ -23,7 +24,7 @@ class ChapterFavoriteServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth");
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth", java.time.Instant.EPOCH);
 
     private final ChapterFavoriteRepository favoriteRepository = mock(ChapterFavoriteRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
@@ -37,11 +38,15 @@ class ChapterFavoriteServiceTest {
     }
 
     @Test
-    void refusesAChapterAlreadyFavorited() {
-        when(favoriteRepository.existsByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(true);
+    void answersTheBookmarkOfAChapterBookmarkedAlready() {
+        ChapterFavoriteEntity existing = new ChapterFavoriteEntity(USER_ID, CHAPTER.id());
+        when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
+        when(favoriteRepository.findByUserIdAndChapterId(USER_ID, CHAPTER.id())).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> service.add(EMAIL, CHAPTER.id()))
-                .isInstanceOf(ChapterAlreadyFavoritedException.class);
+        ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
+
+        assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", existing.getFavoritedAt()), false));
         verify(favoriteRepository, never()).save(any());
     }
 
@@ -50,9 +55,13 @@ class ChapterFavoriteServiceTest {
         when(chapterCatalog.requireChapter(CHAPTER.id())).thenReturn(CHAPTER);
         when(favoriteRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        ChapterFavoriteResponse favorite = service.add(EMAIL, CHAPTER.id());
+        ChapterFavoriteService.FavoriteAddition addition = service.add(EMAIL, CHAPTER.id());
+        ArgumentCaptor<ChapterFavoriteEntity> saved = ArgumentCaptor.forClass(ChapterFavoriteEntity.class);
 
-        assertThat(favorite).isEqualTo(new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", null));
+        verify(favoriteRepository).save(saved.capture());
+        assertThat(addition).isEqualTo(new ChapterFavoriteService.FavoriteAddition(
+                new ChapterFavoriteResponse(21L, 7L, 4, "The Fourth", saved.getValue().getFavoritedAt()), true));
+        verify(userDirectory).lockWriter(USER_ID);
     }
 
     @Test
@@ -76,7 +85,7 @@ class ChapterFavoriteServiceTest {
 
     @Test
     void listsTheFavoritesOfANovelInTheOrderOfTheQuery() {
-        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth");
+        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth", java.time.Instant.EPOCH);
         when(favoriteRepository.findInNovelNewestFirst(USER_ID, 7L)).thenReturn(List.of(
                 new ChapterFavoriteEntity(USER_ID, other.id()), new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
         when(chapterCatalog.chaptersByIds(any())).thenReturn(Map.of(CHAPTER.id(), CHAPTER, other.id(), other));

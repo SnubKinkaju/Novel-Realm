@@ -9,10 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -23,8 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import kotlin.math.abs
 
 /** Below this share of the threshold the hint stays hidden, so that brushing the screen shows nothing. */
@@ -38,7 +44,7 @@ private const val HINT_ALPHA_GROWTH = 0.65f
 private const val TOP_ANGLE = -90f
 private const val FULL_TURN = 360f
 
-private val RingStroke = 3.dp
+private val RingStroke = NrLayout.focusStroke
 
 private data class SwipeHintLook(
     val fill: Color,
@@ -57,6 +63,7 @@ internal fun SwipeHintIndicator(
     offset: Float,
     thresholdPx: Float,
     swipe: ChapterSwipe,
+    owner: NrAppearance = materialAppearance(),
 ) {
     val goingNext = offset < 0f
     val target = (if (goingNext) swipe.next else swipe.previous) ?: return
@@ -64,17 +71,17 @@ internal fun SwipeHintIndicator(
 
     if (progress < HINT_VISIBLE_PROGRESS) return
 
-    val look = swipeHintLook(armed = progress >= 1f, foreground = swipe.foreground)
+    val look = owner.swipeHintLook(armed = progress >= 1f, foreground = swipe.foreground)
     Box(
         contentAlignment = if (goingNext) Alignment.CenterEnd else Alignment.CenterStart,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = NrSpace.lg),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(58.dp)
+                .size(NrSize.row)
                 .scale(HINT_START_SCALE + HINT_SCALE_GROWTH * progress)
                 .alpha(HINT_START_ALPHA + HINT_ALPHA_GROWTH * progress),
         ) {
@@ -84,15 +91,14 @@ internal fun SwipeHintIndicator(
     }
 }
 
-@Composable
-private fun swipeHintLook(armed: Boolean, foreground: Color): SwipeHintLook {
-    val accent = MaterialTheme.colorScheme.primary
+private fun NrAppearance.swipeHintLook(armed: Boolean, foreground: Color): SwipeHintLook {
+    val colors = this.colors
 
     return SwipeHintLook(
-        fill = if (armed) accent else foreground.copy(alpha = 0.10f),
-        content = if (armed) MaterialTheme.colorScheme.onPrimary else foreground.copy(alpha = 0.8f),
+        fill = if (armed) colors.accentFill else foreground.copy(alpha = 0.10f),
+        content = if (armed) colors.onAccentFill else foreground.copy(alpha = 0.8f),
         track = foreground.copy(alpha = 0.14f),
-        accent = accent,
+        accent = colors.accentFill,
     )
 }
 
@@ -126,23 +132,12 @@ private fun DrawScope.drawRing(color: Color, sweepAngle: Float, stroke: Float) {
 
 @Composable
 private fun SwipeHintLabel(chapterNumber: Int, goingNext: Boolean, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(
-            imageVector = if (goingNext) {
-                Icons.AutoMirrored.Filled.KeyboardArrowRight
-            } else {
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft
-            },
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(20.dp),
-        )
-
-        Text(
-            text = "$chapterNumber",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = color,
-        )
+    val arrow = if (goingNext) Icons.AutoMirrored.Filled.KeyboardArrowRight
+        else Icons.AutoMirrored.Filled.KeyboardArrowLeft
+    CompositionLocalProvider(LocalContentColor provides color) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            NrIcon(NrIconSpec(arrow, size = NrSize.iconInline))
+            NrText(NrTextRole.Meta, chapterNumber.toString())
+        }
     }
 }

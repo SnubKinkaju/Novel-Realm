@@ -23,4 +23,15 @@ class WelcomeMailServiceTest {
         verify(mailService).sendHtml(eq("alice@example.com"), eq(WelcomeMailService.SUBJECT), html.capture());
         assertThat(html.getValue()).contains("Bienvenue, Alice !", "href=\"https://novel.example/login\"");
     }
+
+    @Test
+    void aPseudoMadeOfMarkupReachesTheMailAsText() {
+        welcomeMail.send("mallory@example.com", "<a href=//ev.il>Reset</a>");
+
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendHtml(eq("mallory@example.com"), eq(WelcomeMailService.SUBJECT), html.capture());
+        assertThat(html.getValue())
+                .contains("Bienvenue, &lt;a href=//ev.il&gt;Reset&lt;/a&gt; !")
+                .doesNotContain("<a href=//ev.il>");
+    }
 }

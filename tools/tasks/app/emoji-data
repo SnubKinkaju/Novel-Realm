@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Rebuild the emoji data of the app and of the API from Unicode's emoji-test.txt and the CLDR annotations"
+#USAGE flag "--version <version>" default="16.0" help="The Unicode emoji version to read, such as 16.0 or 17.0"
+# The rules of the data are in tools/tasks/_lib/emoji-data.mjs. Its outputs are committed: the app's
+# assets/emoji/emoji.tsv and the API's resources/emoji/rgi-emoji.txt.
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+cd "$ROOT"
+node tools/tasks/_lib/emoji-data.mjs --version "${usage_version:-16.0}" --root "$ROOT"

@@ -1,158 +1,313 @@
 package com.novelrealm.mobile.app.root
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.app.cardprinter.printingCards
+import com.novelrealm.mobile.app.navigation.composer.composerDestinations
+import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
+import com.novelrealm.mobile.app.navigation.inbox.routeOf
+import com.novelrealm.mobile.app.navigation.messages.messageDestinations
+import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
 import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.app.sendto.SendToLayer
+import com.novelrealm.mobile.app.sendto.openOrSend
+import com.novelrealm.mobile.app.sendto.rememberSending
+import com.novelrealm.mobile.app.shell.SHOW_FEED
 import com.novelrealm.mobile.app.shell.ShellNavigation
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
+import com.novelrealm.mobile.app.shell.feedNavigation
+import com.novelrealm.mobile.app.shell.profileNavigation
+import com.novelrealm.mobile.app.statebanner.AppStatePanel
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.motion.enter
+import com.novelrealm.mobile.core.designsystem.motion.exit
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
+import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
+import com.novelrealm.mobile.core.ui.navigation.RetainedDisplay
+import com.novelrealm.mobile.core.ui.navigation.SceneTransitions
+import com.novelrealm.mobile.core.ui.navigation.asRoute
+import com.novelrealm.mobile.core.ui.navigation.retainedScreen
+import com.novelrealm.mobile.core.ui.navigation.screen
+import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
-import com.novelrealm.mobile.feature.inbox.overview.InboxNavigation
+import com.novelrealm.mobile.feature.explore.lookup.NovelLookupNavigation
+import com.novelrealm.mobile.feature.explore.lookup.NovelLookupRoute
+import com.novelrealm.mobile.feature.explore.lookup.NovelLookupScreen
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
-import com.novelrealm.mobile.feature.inbox.overview.InboxScreen
-import com.novelrealm.mobile.feature.member.PublicProfileNavigation
-import com.novelrealm.mobile.feature.member.PublicProfileRoute
-import com.novelrealm.mobile.feature.member.PublicProfileScreen
+import com.novelrealm.mobile.feature.member.lists.MemberListsNavigation
+import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
+import com.novelrealm.mobile.feature.member.lists.MemberListsScreen
+import com.novelrealm.mobile.feature.member.search.ReaderSearchNavigation
+import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
+import com.novelrealm.mobile.feature.member.search.ReaderSearchScreen
+import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailNavigation
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailScreen
+import com.novelrealm.mobile.feature.profile.customize.CustomizeNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileScreen
-import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesNavigation
-import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesRoute
-import com.novelrealm.mobile.feature.quote.myquotes.MyQuotesScreen
+import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteNavigation
+import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteRoute
+import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteScreen
+import com.novelrealm.mobile.feature.profile.report.ReportMemberNavigation
+import com.novelrealm.mobile.feature.profile.report.ReportMemberRoute
+import com.novelrealm.mobile.feature.profile.report.ReportMemberScreen
+import com.novelrealm.mobile.feature.profile.shelf.SharedShelfNavigation
+import com.novelrealm.mobile.feature.profile.shelf.SharedShelfRoute
+import com.novelrealm.mobile.feature.profile.shelf.SharedShelfScreen
+import com.novelrealm.mobile.feature.profile.showcase.ShowcaseNavigation
+import com.novelrealm.mobile.feature.profile.showcase.ShowcaseRoute
+import com.novelrealm.mobile.feature.profile.showcase.ShowcaseScreen
+import com.novelrealm.mobile.feature.profile.visit.PublicProfileNavigation
+import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
+import com.novelrealm.mobile.feature.profile.visit.PublicProfileScreen
+import com.novelrealm.mobile.feature.quote.forge.ForgeRoute
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNavigation
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
+import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryScreen
 import com.novelrealm.mobile.feature.reader.chapter.ReaderNavigation
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderScreen
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsNavigation
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsScreen
-import com.novelrealm.mobile.feature.review.overview.ReviewsNavigation
 import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
-import com.novelrealm.mobile.feature.review.overview.ReviewsScreen
+import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
+import com.novelrealm.mobile.feature.socialfeed.post.PostNavigation
+import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
+import com.novelrealm.mobile.feature.socialfeed.post.PostScreen
 
-/**
- * The root navigation of the signed-in app: the tab shell at the base, and the screens that open full screen over it,
- * hiding the bottom bar. Each screen reaches another through its navigation callbacks, wired here. A tapped
- * notification opens its [pendingTarget] over the shell, so that going back leads to the app, then [onOpenTarget]
- * reports it opened.
- */
 @Composable
-fun AppNavHost(
-    onLogout: () -> Unit,
-    pendingTarget: PushTarget?,
-    onOpenTarget: (PushTarget) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val navController = rememberNavController()
-    val currentOnOpenTarget by rememberUpdatedState(onOpenTarget)
+internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
+    val pendingTarget = navigation.pendingTarget
+    val socialLink = navigation.socialLink
+    val stack = rememberRouteStack(ShellRoute)
+    val currentOnOpenTarget by rememberUpdatedState(navigation.onOpenTarget)
+    val consumeLink by rememberUpdatedState(navigation.consumeLink)
 
-    LaunchedEffect(pendingTarget) {
+    SideEffect(socialLink) {
+        socialLink?.let(::socialDestination)?.let { route ->
+            stack.pushSingleTop(route.asRoute())
+            consumeLink()
+        }
+    }
+
+    SideEffect(pendingTarget) {
         if (pendingTarget != null) {
-            routeOf(pendingTarget)?.let { route -> navController.navigate(route) }
+            val route = routeOf(pendingTarget).asRoute()
+
+            if (pendingTarget.conversationId == null && route != InboxRoute && stack.top is ShellRoute) {
+                stack.push(InboxRoute)
+            }
+
+            if (route == InboxRoute) stack.pushSingleTop(InboxRoute) else stack.push(route)
             currentOnOpenTarget(pendingTarget)
         }
     }
 
-    NavHost(navController = navController, startDestination = ShellRoute, modifier = modifier) {
-        composable<ShellRoute> {
-            ShellScreen(
-                navigation = ShellNavigation(onLogout = onLogout, onOpen = { route -> navController.navigate(route) }),
-            )
-        }
+    val sending = rememberSending()
+    val send: (SendItem) -> Unit = { sending.value = it }
+    val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
+    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo)
 
-        settingsDestinations(navController)
-        contentDestinations(navController)
+    Box(modifier.fillMaxSize()) {
+        AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
+
+        SendToLayer(sending.value, stack) { sending.value = null }
     }
 }
 
-private fun NavGraphBuilder.settingsDestinations(navController: NavHostController) {
-    val onBack: () -> Unit = { navController.popBackStack() }
+/** What the root's destinations read when they compose; they are built once per back stack. */
+private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
+    val sendTo: (MessageShareResponse) -> Unit)
 
-    composable<EditProfileRoute> { EditProfileScreen(navigation = EditProfileNavigation(onBack = onBack)) }
+/** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
+@Composable
+private fun RootDisplay(stack: RouteStack, inputs: RootInputs) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val current = rememberUpdatedState(inputs)
+    val provider = remember(stack) { entryProvider<NavKey> { rootDestinations(stack, current) } }
+    val entries = rememberRouteEntries(stack.places, stack.entries, provider)
+    val transitions = remember(direction) {
+        SceneTransitions(push = { current.value.appearance.motion.slide(direction) },
+            pop = { current.value.appearance.motion.slide(-direction) })
+    }
+
+    RetainedDisplay(entries, onBack = { stack.pop() }, transitions = transitions)
+}
+
+/** A screen comes in from the side of [direction] and pushes the one it covers to the other side. */
+private fun NrMotion.slide(direction: Int) = ContentTransform(enter(direction), exit(direction), sizeTransform = null)
+
+private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, inputs: State<RootInputs>) {
+    val onLogout = { inputs.value.onLogout() }
+    val send: (SendItem) -> Unit = { inputs.value.send(it) }
+    val sendTo: (MessageShareResponse) -> Unit = { inputs.value.sendTo(it) }
+
+    retainedScreen<ShellRoute>(stack) { nav -> ShellEntry(nav, inputs.value.appearance.motion, send) }
+
+    preferenceDestinations(stack, onLogout)
+    settingsDestinations(stack, onLogout, inputs, sendTo)
+    memberDestinations(stack, send)
+    contentDestinations(stack, inputs, sendTo)
+    messageDestinations(stack)
+}
+
+/** The tab shell, whose navigation is kept as long as its entry, so that its back stacks are never built again. */
+@Composable
+private fun ShellEntry(nav: EntryNavigator, motion: NrMotion, send: (SendItem) -> Unit) {
+    val navigation = remember(nav) {
+        ShellNavigation(onOpen = { nav.openOrSend(it, send) },
+            feedRequest = nav.handle.getStateFlow(SHOW_FEED, false),
+            feedShown = { nav.handle[SHOW_FEED] = false })
+    }
+
+    ShellScreen(motion = motion, navigation = navigation)
+}
+
+private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, onLogout: () -> Unit,
+    inputs: State<RootInputs>, sendTo: (MessageShareResponse) -> Unit) {
+    screen<EditProfileRoute>(stack) { nav ->
+        EditProfileScreen(navigation = EditProfileNavigation(nav.back, CustomizeNavigation(
+            onShowcase = { memberId -> nav.navigate(ShowcaseRoute(memberId)) },
+            onPinned = { nav.navigate(PinnedQuoteRoute) },
+            onShelves = { enable -> nav.navigate(SharedShelvesRoute(enable)) },
+            onPreview = { memberId -> nav.navigate(PublicProfileRoute(memberId, preview = true)) },
+        )))
+    }
+
+    screen<PinnedQuoteRoute>(stack) { nav -> PinnedQuoteScreen(PinnedQuoteNavigation(nav.back)) }
     // The account no longer exists: the session is closed already, and the root switches to the sign-in on its own.
-    composable<AccountRoute> {
-        AccountScreen(navigation = AccountNavigation(onBack = onBack, onAccountDeleted = onBack))
+    screen<AccountRoute>(stack) { nav ->
+        AccountScreen(navigation = AccountNavigation(onBack = nav.back, onAccountDeleted = nav.back,
+            onLogout = onLogout, onEditProfile = { nav.navigate(EditProfileRoute) }))
     }
 
-    composable<AppearanceRoute> { AppearanceScreen(navigation = AppearanceNavigation(onBack = onBack)) }
-    composable<ReaderSettingsRoute> { ReaderSettingsScreen(navigation = ReaderSettingsNavigation(onBack = onBack)) }
-    composable<MyQuotesRoute> {
-        MyQuotesScreen(
-            navigation = MyQuotesNavigation(
-                onBack = onBack,
-                onOpenPassage = { novelId, chapterId, block ->
-                    navController.navigate(ReaderRoute(novelId, chapterId, block = block))
-                },
-            ),
-        )
+    screen<AppearanceRoute>(stack) { nav ->
+        AppearanceScreen(AppearanceNavigation(nav.back), appearance = inputs.value.appearance)
     }
 
-    composable<InboxRoute> {
-        InboxScreen(
-            navigation = InboxNavigation(
-                onBack = onBack,
-                onOpenChapter = { novelId, chapterId, block, openComments ->
-                    navController.navigate(ReaderRoute(novelId, chapterId, block, openComments))
-                },
-            ),
-        )
+    screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
+    composerDestinations(stack, { inputs.value.appearance }) { nav ->
+        nav.move {
+            handleOf(0)[SHOW_FEED] = true
+            popTo(ShellRoute::class)
+        }
+    }
+
+    screen<GalleryRoute>(stack) { nav ->
+        GalleryScreen(GalleryNavigation(nav.back, { source -> nav.navigate(ForgeRoute.from(source)) },
+            { postId -> nav.navigate(PostRoute(postId)) }, { novelId ->
+                nav.move {
+                    pop()
+                    push(NovelDetailRoute(novelId))
+                }
+            }, sendTo))
+    }
+
+    inboxDestinations(stack)
+}
+
+private fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, send: (SendItem) -> Unit) {
+    screen<PostRoute>(stack) { nav ->
+        val open: (Any) -> Unit = { nav.openOrSend(it, send) }
+        val feed = feedNavigation(open) { open(it) }.printingCards()
+        PostScreen(nav.route(), PostNavigation(feed, nav.back))
+    }
+
+    screen<PublicProfileRoute>(stack) { nav ->
+        PublicProfileScreen(PublicProfileNavigation(profileNavigation({ nav.openOrSend(it, send) }, nav.back)))
+    }
+
+    screen<ReaderSearchRoute>(stack) { nav ->
+        ReaderSearchScreen(ReaderSearchNavigation(nav.back, { id -> nav.navigate(PublicProfileRoute(id)) },
+            { id -> nav.navigate(ConversationRoute(memberId = id)) },
+            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }))
+    }
+
+    screen<MemberListsRoute>(stack) { nav ->
+        MemberListsScreen(nav.route(), MemberListsNavigation(nav.back,
+            { nav.navigate(PublicProfileRoute(it)) }, { nav.navigate(ConversationRoute(memberId = it)) },
+            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }, { nav.openOrSend(it, send) },
+            { nav.navigate(ReaderSearchRoute()) }))
+    }
+
+    screen<ShowcaseRoute>(stack) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }
+    screen<SharedShelfRoute>(stack) { nav ->
+        SharedShelfScreen(nav.route(), SharedShelfNavigation(nav.back) { nav.navigate(NovelDetailRoute(it)) })
+    }
+
+    screen<ReportMemberRoute>(stack) { nav ->
+        ReportMemberScreen(nav.route(), ReportMemberNavigation(nav.back))
     }
 }
 
-private fun NavGraphBuilder.contentDestinations(navController: NavHostController) {
-    val onBack: () -> Unit = { navController.popBackStack() }
-
-    composable<PublicProfileRoute> { entry ->
-        PublicProfileScreen(route = entry.toRoute(), navigation = PublicProfileNavigation(onBack = onBack))
-    }
-
-    composable<NovelDetailRoute> {
+private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack, inputs: State<RootInputs>,
+    sendTo: (MessageShareResponse) -> Unit) {
+    retainedScreen<NovelDetailRoute>(stack) { nav ->
         NovelDetailScreen(
             navigation = NovelDetailNavigation(
-                onBack = onBack,
-                onOpenReader = { novelId, chapterId -> navController.navigate(ReaderRoute(novelId, chapterId)) },
-                onOpenReviews = { novelId -> navController.navigate(ReviewsRoute(novelId)) },
+                onBack = nav.back,
+                onOpenReader = { novelId, chapterId, fromTop ->
+                    nav.navigate(ReaderRoute(novelId, chapterId, fromTop = fromTop))
+                },
+                onOpenReviews = { id, caughtUp -> nav.navigate(ReviewsRoute(id, caughtUp = caughtUp)) },
+                onSearch = { term, genreId -> nav.navigate(NovelLookupRoute(term, genreId)) },
+                onSendTo = sendTo,
             ),
         )
     }
 
-    composable<ReviewsRoute> { ReviewsScreen(navigation = ReviewsNavigation(onBack = onBack)) }
-    composable<ReaderRoute> {
-        ReaderScreen(
+    screen<NovelLookupRoute>(stack) { nav ->
+        val route = nav.route<NovelLookupRoute>()
+        NovelLookupScreen(route, NovelLookupNavigation(nav.back) { id -> nav.navigate(NovelDetailRoute(id)) })
+    }
+
+    screen<ReviewsRoute>(stack) { nav ->
+        // The reviews share the ViewModels of the novel under them, which stays composed.
+        val depth = stack.routes.lastIndexOf(nav.key)
+        val entryOwner = checkNotNull(LocalViewModelStoreOwner.current) { "The reviews have no ViewModels" }
+        val owner = remember(nav) { stack.ownerOf(depth - 1) ?: entryOwner }
+        ReviewDestination(nav.route(), owner, nav.back) { nav.navigate(PostRoute(it)) }
+    }
+
+    screen<ReaderRoute>(stack) { nav ->
+        ReaderScreen(appearance = inputs.value.appearance,
             navigation = ReaderNavigation(
-                onBack = onBack,
-                onOpenUser = { userId -> navController.navigate(PublicProfileRoute(userId)) },
+                onBack = nav.back,
+                onCreateCard = { source -> nav.navigate(ForgeRoute.from(source)) },
+                onOpenUser = { userId -> nav.navigate(PublicProfileRoute(userId)) },
+                onSendTo = sendTo,
             ),
         )
     }
 }
 
-/** The reader at the passage or the discussion of the notification, or the page of the novel; nothing once gone. */
-private fun routeOf(target: PushTarget): Any? {
-    val novelId = target.novelId
-    val chapterId = target.chapterId
-    val block = target.block
-
-    return when {
-        novelId == null -> null
-        chapterId == null -> NovelDetailRoute(novelId)
-        block != null -> ReaderRoute(novelId, chapterId, block = block)
-        else -> ReaderRoute(novelId, chapterId, openComments = target.openComments)
-    }
-}
+internal data class RootNavigation(val onLogout: () -> Unit, val pendingTarget: PushTarget?,
+    val onOpenTarget: (PushTarget) -> Unit, val socialLink: String? = null, val consumeLink: () -> Unit = {})
