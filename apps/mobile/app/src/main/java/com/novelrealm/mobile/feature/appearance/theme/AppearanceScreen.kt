@@ -14,6 +14,7 @@ import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.core.ui.date.systemDateFormatter
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
+import java.time.LocalDate
 
 @Composable
 fun AppearanceScreen(navigation: AppearanceNavigation, modifier: Modifier = Modifier,
@@ -27,8 +28,8 @@ fun AppearanceScreen(navigation: AppearanceNavigation, modifier: Modifier = Modi
 @Composable
 internal fun NrAppearance.AppearanceContent(state: AppearanceUiState, change: (AppearanceAction) -> Unit,
     onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
-    PreferenceScaffold(NrTopBarSpec("Apparence", onBack), appearancePreferences(state, change, this, dateFormats()),
-        modifier)
+    PreferenceScaffold(NrTopBarSpec("Apparence", onBack),
+        appearancePreferences(state, change, this, dateFormats(state.exampleDay)), modifier)
 }
 
 @Composable
@@ -51,9 +52,9 @@ internal fun appearancePreferences(state: AppearanceUiState, change: (Appearance
 )
 
 @Composable
-private fun dateFormats(): Map<CalendarDateFormat, String> {
+private fun dateFormats(day: LocalDate? = null): Map<CalendarDateFormat, String> {
     val system = systemDateFormatter()
-    val today = rememberLocalDay().date
+    val today = rememberLocalDay().date.let { day ?: it }
 
     return CalendarDateFormat.entries.associateWith { format ->
         val example = today.format(format.formatter(system))

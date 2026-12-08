@@ -12,7 +12,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The components of the kit, as the debug catalog shows them: its two index pages, then each family but one. */
+/** The components of the kit, as the debug catalog shows them: its two index pages, then each family. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
@@ -27,12 +27,7 @@ class CatalogScreenScreenshotTest(private val page: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun pages(): List<Array<Any>> = (listOf("overview", "families") + families.map { it.route })
-            .filterNot { it == RANDOM_FACE }
-            .map { arrayOf(it) }
-
-        // Its empty state draws a face EmptyScreen picks at random, which no two runs agree on.
-        private const val RANDOM_FACE = "mihon-states"
+        fun pages(): List<Array<Any>> = (listOf("overview", "families") + families.map { it.route }).map { arrayOf(it) }
 
         /** The route as a file name: "Thèmes de l’application" becomes "themes-de-l-application". */
         private fun fileName(route: String): String = Normalizer.normalize(route, Normalizer.Form.NFD)

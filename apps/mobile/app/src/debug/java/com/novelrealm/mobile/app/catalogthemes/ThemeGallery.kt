@@ -20,6 +20,10 @@ import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceAction
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceContent
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceUiState
+import java.time.LocalDate
+
+/** The day the date formats show on, fixed so that the screenshot of the page does not change with the date. */
+private val CatalogDay = LocalDate.of(2026, 12, 7)
 
 internal val ThemeGallery = CatalogFamily("Thèmes de l’application", "mihon-themes", page = { ThemeGalleryPage(this,
     it) })
@@ -45,7 +49,7 @@ private fun ThemeGalleryPage(initial: NrAppearance, close: () -> Unit) {
     AppSystemBars(dark)
     NovelRealmTheme(NrAppearance(dark, AccentPalette.named(accent.id), initial.motion, PaletteOptions.fromId(
         choice.theme.id, choice.pureBlack))) {
-        AppearanceContent(AppearanceUiState(mode, accent, choice, format), { action ->
+        AppearanceContent(AppearanceUiState(mode, accent, choice, format, CatalogDay), { action ->
             when (action) {
                 is AppearanceAction.SelectThemeMode -> mode = action.mode
                 is AppearanceAction.SelectAccent -> accent = action.accent

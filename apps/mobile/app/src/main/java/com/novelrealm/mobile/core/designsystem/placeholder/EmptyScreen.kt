@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,7 +30,6 @@ import androidx.compose.ui.util.fastForEach
 import com.novelrealm.mobile.core.designsystem.button.ActionButton
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
-import kotlin.random.Random
 
 @Composable
 fun EmptyScreen(
@@ -61,7 +59,7 @@ fun EmptyContent(message: String, modifier: Modifier = Modifier, actions: List<E
         if (decoration != null) decoration() else CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(
-                text = rememberSaveable { getRandomErrorFace() },
+                text = errorFace(message),
                 modifier = Modifier.alpha(ContentAlpha.SECONDARY).clearAndSetSemantics {},
                 style = MaterialTheme.typography.displayMedium,
             )
@@ -110,9 +108,11 @@ private val ErrorFaces = listOf(
     "(¬_¬)",
 )
 
-private fun getRandomErrorFace(): String {
-    return ErrorFaces[Random.nextInt(ErrorFaces.size)]
-}
+/**
+ * One of Mihon's faces, which Mihon draws at random: here the message picks it, so that each empty state keeps its face
+ * from one run to the next, and its screenshot with it.
+ */
+internal fun errorFace(message: String): String = ErrorFaces[message.hashCode().mod(ErrorFaces.size)]
 
 @Composable
 fun EmptyScreen(message: String, modifier: Modifier = Modifier, actionLabel: String? = null,
