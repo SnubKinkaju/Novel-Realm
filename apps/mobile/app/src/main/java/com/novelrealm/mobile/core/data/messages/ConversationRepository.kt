@@ -2,13 +2,16 @@ package com.novelrealm.mobile.core.data.messages
 
 import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.api.DirectConversationApi.FilterConversations
+import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
 import com.novelrealm.client.model.DirectConversationRequest
+import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.client.model.ReceiptRequest
 import com.novelrealm.client.model.TypingRequest
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
 import com.novelrealm.mobile.core.data.messagecache.CachedInbox
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 
 enum class Mailbox { Inbox, Requests, Archived }
@@ -34,6 +37,31 @@ class ConversationRepository(private val api: DirectConversationApi, cache: Mess
         }
 
         api.conversations(filter, query, cursor, limit)
+    }
+
+    /**
+     * The first [depth] pages of [folder] read again as one page, so that a refresh keeps the conversations the member
+     * had already scrolled to; it stops early at the end of the list.
+     */
+    suspend fun firstPages(folder: Mailbox, query: String, depth: Int):
+        ApiResult<CursorPageResponseDirectConversationResponse> {
+        val rows = mutableListOf<DirectConversationResponse>()
+        var cursor: String? = null
+        var read = 0
+
+        do {
+            when (val result = list(folder, query, cursor)) {
+                is ApiResult.Error -> return result
+                is ApiResult.Success -> {
+                    rows += result.data.items
+                    cursor = result.data.nextCursor
+                    read++
+                }
+            }
+        } while (cursor != null && read < depth)
+
+        return ApiResult.Success(CursorPageResponseDirectConversationResponse(items = rows.distinctBy { it.id },
+            nextCursor = cursor))
     }
 
     suspend fun open(memberId: Long) = safeApiCall { api.callOpen(DirectConversationRequest(memberId)) }

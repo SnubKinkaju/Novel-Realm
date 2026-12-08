@@ -58,6 +58,7 @@ internal class MailboxViewModel(
     private var stream: Job? = null
     private var loading: Job? = null
     private var unreadPages = 0
+    private var depth = 1
     private val writes = Mutex()
     private val requests = MailboxRequests(MailboxRequestRepositories(repository, messageRepository,
         directoryRepository), viewModelScope, { state.value }) { change -> state.update(change) }
@@ -113,6 +114,7 @@ internal class MailboxViewModel(
     private fun search(query: String?) {
         saved["query"] = query.orEmpty()
         state.update { it.copy(query = query.orEmpty(), searching = query != null, next = null) }
+        depth = 1
         load(wait = true)
     }
 
@@ -124,7 +126,10 @@ internal class MailboxViewModel(
         loading = viewModelScope.launch {
             if (wait) delay(SEARCH_DELAY)
 
-            when (val result = repository.list(folder, current.query, current.next.takeIf { more })) {
+            val result = if (more) repository.list(folder, current.query, current.next)
+            else repository.firstPages(folder, current.query, depth)
+
+            when (result) {
                 is ApiResult.Error -> state.update {
                     it.copy(loading = false, loadingMore = false, error = result.wording())
                 }
@@ -137,6 +142,9 @@ internal class MailboxViewModel(
     private suspend fun loaded(page: CursorPageResponseDirectConversationResponse,
         before: List<DirectConversationResponse>?) {
         val rows = (before.orEmpty() + page.items).distinctBy { it.id }
+
+        if (before != null) depth++
+
         state.update { it.copy(rows = rows, next = page.nextCursor, loading = false, loadingMore = false) }
 
         val unread = if (before == null) liveRepository.unread().dataOrNull() else null
