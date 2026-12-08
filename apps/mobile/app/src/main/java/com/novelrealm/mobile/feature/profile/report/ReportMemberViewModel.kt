@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,7 @@ sealed interface ReportMemberAction {
     data object Send : ReportMemberAction
 }
 
-class ReportMemberViewModel(private val handle: SavedStateHandle,
+class ReportMemberViewModel(private val memberId: Long, private val handle: SavedStateHandle,
     private val relationships: RelationshipRepository) : ViewModel() {
     private val state = MutableStateFlow(ReportMemberUiState(reason = handle["reason"] ?: ""))
     val uiState: StateFlow<ReportMemberUiState> = state.asStateFlow()
@@ -50,7 +51,7 @@ class ReportMemberViewModel(private val handle: SavedStateHandle,
 
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            when (val result = relationships.report(checkNotNull(handle.get<Long>("userId")), reason)) {
+            when (val result = relationships.report(memberId, reason)) {
                 is ApiResult.Success -> state.update { it.copy(busy = false, sent = true) }
                 is ApiResult.Error -> state.update { it.copy(busy = false, error = result.memberMessage()) }
             }
@@ -59,7 +60,11 @@ class ReportMemberViewModel(private val handle: SavedStateHandle,
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { ReportMemberViewModel(createSavedStateHandle(), appContainer().relationshipRepository) }
+            initializer {
+                val handle = createSavedStateHandle()
+                ReportMemberViewModel(handle.toRoute<ReportMemberRoute>().userId, handle,
+                    appContainer().relationshipRepository)
+            }
         }
     }
 }

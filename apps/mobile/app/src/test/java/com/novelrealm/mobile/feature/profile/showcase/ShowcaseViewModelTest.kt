@@ -31,8 +31,8 @@ class ShowcaseViewModelTest {
             onList = { (1L..4L).map { libraryEntry(followedNovel(it)) } }
         }
 
-        val handle = SavedStateHandle(mapOf("userId" to MEMBER_ID, "chosen" to longArrayOf(9, 2, 77)))
-        val page = ShowcaseViewModel(handle, api.members, LibraryRepository(library))
+        val handle = SavedStateHandle(mapOf("chosen" to longArrayOf(9, 2, 77)))
+        val page = ShowcaseViewModel(MEMBER_ID, handle, api.members, LibraryRepository(library))
         assertEquals(listOf(9L, 2L), page.uiState.value.selected)
         assertEquals(published, page.uiState.value.books?.first())
 

@@ -10,6 +10,7 @@ import com.novelrealm.client.model.ShowcaseNovelResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ShowcaseViewModel(
+    private val memberId: Long,
     private val handle: SavedStateHandle,
     private val members: MemberRepository,
     private val library: LibraryRepository,
@@ -40,7 +42,7 @@ class ShowcaseViewModel(
 
     private fun load() {
         viewModelScope.launch {
-            when (val profile = members.profile(checkNotNull(handle.get<Long>("userId")))) {
+            when (val profile = members.profile(memberId)) {
                 is ApiResult.Error -> state.update { it.copy(error = profile) }
                 is ApiResult.Success -> loadBooks(profile.data.showcase)
             }
@@ -110,8 +112,11 @@ class ShowcaseViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { ShowcaseViewModel(createSavedStateHandle(), appContainer().memberRepository,
-                appContainer().libraryRepository) }
+            initializer {
+                val handle = createSavedStateHandle()
+                ShowcaseViewModel(handle.toRoute<ShowcaseRoute>().userId, handle, appContainer().memberRepository,
+                    appContainer().libraryRepository)
+            }
         }
     }
 }
