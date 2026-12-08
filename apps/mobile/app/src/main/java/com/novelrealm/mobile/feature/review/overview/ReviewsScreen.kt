@@ -104,7 +104,12 @@ private fun ReviewsUiState.title(editing: Boolean): String = when {
 @Composable
 private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -> Unit,
     onAction: (ReviewsAction) -> Unit): () -> Unit {
-    val back = { if (!page.isSaving) close() }
+    val back = {
+        if (!page.isSaving) {
+            onAction(ReviewsAction.DiscardDraft)
+            close()
+        }
+    }
 
     BackHandler(enabled = editing, onBack = back)
 

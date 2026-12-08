@@ -65,7 +65,6 @@ class ReviewsViewModel(
                     myRating = it.myReview?.rating ?: 0, formError = null) }
             }
             ReviewsAction.AcknowledgeSave -> mutableUiState.update { it.copy(saved = false) }
-            ReviewsAction.Back -> Unit
         }
     }
 

@@ -9,7 +9,7 @@ sealed interface ReviewsAction {
     data class ChangeBody(val body: String) : ReviewsAction
     data object Save : ReviewsAction
     data object Delete : ReviewsAction
+    /** The member left the editor without saving: the form goes back to the published review. */
     data object DiscardDraft : ReviewsAction
     data object AcknowledgeSave : ReviewsAction
-    data object Back : ReviewsAction
 }

@@ -211,6 +211,20 @@ class ReviewsViewModelTest {
     }
 
     @Test
+    fun leavingTheEditorWithoutSavingGoesBackToThePublishedReview() = runTest {
+        val handle = SavedStateHandle()
+        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
+
+        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), handle)
+        model.onAction(ReviewsAction.Rate(1))
+        model.onAction(ReviewsAction.DiscardDraft)
+
+        assertFalse(model.uiState.value.dirty)
+        assertEquals(RATING to "Original", model.uiState.value.let { it.myRating to it.myBody })
+        assertFalse(handle.contains("draft-body"))
+    }
+
+    @Test
     fun aDraftSurvivesRecreationAndReloadOfAnExistingReview() = runTest {
         val handle = SavedStateHandle()
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
