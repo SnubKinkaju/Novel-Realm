@@ -28,4 +28,5 @@ internal fun ReactionPalettePanel(
     content(palette)
 }
 
-private const val PALETTE_KEY = "reaction-palette"
+// Its own key: under one ViewModelStoreOwner, the palette of the other feature is another class.
+private const val PALETTE_KEY = "message-reaction-palette"

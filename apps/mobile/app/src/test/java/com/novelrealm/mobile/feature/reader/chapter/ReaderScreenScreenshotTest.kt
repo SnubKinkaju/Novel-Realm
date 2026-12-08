@@ -56,7 +56,7 @@ private const val NOVEL = 1L
 private const val CHAPTER = 12L
 
 // The keys ReactionPalettePanel and ReactorsPanel ask their view models with.
-private const val PALETTE = "reaction-palette"
+private const val PALETTE = "reader-reaction-palette"
 private const val REACTORS = "chapter-reactors"
 
 /** A chapter open in the reader, on the default paper and type, with the start of its discussion below it. */

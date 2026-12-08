@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.emoji.EmojiSearchResult
 import com.novelrealm.mobile.core.data.emoji.ReactionPaletteRepository
 import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,9 @@ class ReactionPaletteViewModel(private val palette: ReactionPaletteRepository) :
 
     private val search = MutableStateFlow(EmojiSearchResult())
 
+    /** The search still running: a new query cancels it, so that a slower earlier answer never shows last. */
+    private var searching: Job? = null
+
     val uiState: StateFlow<ReactionPaletteUiState> = combine(palette.palette, search, ::ReactionPaletteUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReactionPaletteUiState())
 
@@ -32,7 +36,10 @@ class ReactionPaletteViewModel(private val palette: ReactionPaletteRepository) :
         when (action) {
             is ReactionPaletteAction.Use -> viewModelScope.launch { palette.record(action.emoji) }
             is ReactionPaletteAction.ChooseTone -> palette.chooseTone(action.base, action.variant)
-            is ReactionPaletteAction.Search -> viewModelScope.launch { search.value = palette.search(action.query) }
+            is ReactionPaletteAction.Search -> {
+                searching?.cancel()
+                searching = viewModelScope.launch { search.value = palette.search(action.query) }
+            }
         }
     }
 
