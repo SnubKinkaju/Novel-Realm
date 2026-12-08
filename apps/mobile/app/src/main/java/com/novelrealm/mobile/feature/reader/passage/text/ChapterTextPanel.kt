@@ -28,6 +28,7 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewMode
 import com.novelrealm.mobile.feature.reader.quote.selection.rememberParagraphSelection
 import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val HIGHLIGHT_FADE_MILLIS = 600
 
@@ -64,7 +65,13 @@ internal fun ChapterTextPanel(
     val openThread = remember(viewModel) { { index: Int -> viewModel.onAction(PassageSocialAction.OpenThread(index)) } }
     val touches = PageTouches(screen, display, reactions, haptic, openThread)
     val gestures = Modifier.pointerInput(touches) {
+        val warmAfter = viewConfiguration.longPressTimeoutMillis / 2
+
         detectTapGestures(
+            // A press held halfway to a long press lays its paragraph out then, out of the frame of the selection.
+            onPress = { position ->
+                if (withTimeoutOrNull(warmAfter) { tryAwaitRelease() } == null) touches.warm(position)
+            },
             onTap = { touches.tap() },
             onDoubleTap = if (display.showInTextReactions) { position -> touches.doubleTap(position, this) } else null,
             onLongPress = touches::longPress,
@@ -127,6 +134,11 @@ private data class PageTouches(
             haptic.tick()
             reactions.openReactionBar(index, touchAnchor(window, density))
         }
+    }
+
+    /** Lays out the paragraph under [position] ahead of a long press, which then finds its layout ready. */
+    fun warm(position: Offset) {
+        screen.page.paragraphAt(position)
     }
 
     fun longPress(position: Offset) {

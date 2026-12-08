@@ -264,16 +264,20 @@ fun ChapterList.discussionShown(discussionTop: Int): Boolean {
     return discussionTop > 0 && end != null && end.offset + discussionTop <= layout.viewportEndOffset
 }
 
-/** The paragraph whose text lies under [local], a point of the list, and the point in its text. */
+/**
+ * The paragraph whose text lies under [local], a point of the list, and the point in its text. Only the item under the
+ * point has its text laid out, so that a touch measures one paragraph at most.
+ */
 internal fun ChapterList.paragraphAt(local: Offset): Pair<Int, Offset>? {
-    val inset = type?.inset ?: return null
+    val inset = type?.inset ?: 0
+    val info = state.layoutInfo.visibleItemsInfo.firstOrNull { local.y >= it.offset && local.y < it.offset + it.size }
+    val block = info?.let { it.index - HEADING_ITEMS }?.takeIf { it in blocks.indices }
+    val layout = block?.let(::textLayout)
 
-    return state.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { info ->
-        val block = info.index - HEADING_ITEMS
-        val layout = if (block in blocks.indices) textLayout(block) else null
+    return if (info == null || block == null || layout == null) null else {
         val point = local - Offset(inset.toFloat(), (info.offset + gapAbove(block)).toFloat())
+        val size = layout.size
 
-        layout?.takeIf { point.x in 0f..it.size.width.toFloat() && point.y in 0f..it.size.height.toFloat() }
-            ?.let { block to point }
+        (block to point).takeIf { point.x in 0f..size.width.toFloat() && point.y in 0f..size.height.toFloat() }
     }
 }
