@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.novel.filter
 
-import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,8 +19,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.ChapterViewRequest
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.settingsitem.RadioItem
 import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialog
+import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailUiState
 
@@ -43,11 +46,14 @@ internal fun ChapterSettingsSheet(page: NovelDetailUiState, onAction: (NovelDeta
         ChapterSettingsPage(page, index, write, onAction)
     }
 
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Paramètres des chapitres") },
-        text = { Text("Utiliser ces paramètres par défaut pour vos romans ?") },
-        confirmButton = { TextButton({ confirm = false; saved?.let {
-            onAction(NovelDetailAction.ApplyView(true, it.effective, keepOpen = true))
-        } }) { Text("OK") } }, dismissButton = { TextButton({ confirm = false }) { Text("Annuler") } })
+    if (confirm) {
+        NrConfirmDialog(NrConfirmation("Paramètres des chapitres",
+            "Utiliser ces paramètres par défaut pour vos romans ?", "OK"), NrConfirmEvents({
+            confirm = false
+            saved?.let { onAction(NovelDetailAction.ApplyView(true, it.effective, keepOpen = true)) }
+        }, { confirm = false }))
+    }
+
     if (gestures) AlertDialog(onDismissRequest = { gestures = false }, title = { Text("Gestes de balayage") },
         text = { Column { ChapterSwipeMode.entries.forEach {
             RadioItem(it.label, it == page.swipes) { onAction(NovelDetailAction.SetSwipes(it)); gestures = false }

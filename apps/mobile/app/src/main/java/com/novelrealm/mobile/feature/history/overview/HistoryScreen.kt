@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.history.overview
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +36,9 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
@@ -168,22 +169,9 @@ private fun HistoryDialog(target: HistoryDeletion, ui: HistoryUiState, action: (
     val message = if (global) "Êtes-vous sûr(e) ? Tout l’historique et la progression seront effacés."
         else "Réinitialiser tous les chapitres de ce roman et effacer leur progression ?"
 
-    AlertDialog(
-        onDismissRequest = cancel,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(message)
-
-                ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { action(HistoryAction.ConfirmClear(wholeNovel)) },
-                enabled = ui.canConfirm(wholeNovel)) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = cancel, enabled = !ui.deleting) { Text("Annuler") } },
-    )
+    NrConfirmDialog(NrConfirmation(title, message, confirmLabel, destructive = true, busy = ui.deleting,
+        error = ui.error, enabled = ui.canConfirm(wholeNovel)),
+        NrConfirmEvents({ action(HistoryAction.ConfirmClear(wholeNovel)) }, cancel))
 }
 
 /**

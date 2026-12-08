@@ -41,10 +41,15 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
+/**
+ * What a confirmation asks. [enabled] false keeps the confirm button off while the action cannot run, as a deletion
+ * the server must carry out while the device is offline.
+ */
 data class NrConfirmation(val title: String, val message: String, val confirmLabel: String,
     val cancelLabel: String = "Annuler", val destructive: Boolean = false, val requiredText: String? = null,
-    val input: TextFieldValue = TextFieldValue(), val busy: Boolean = false, val error: String? = null) {
-    internal val canConfirm get() = !busy && (requiredText == null || input.text == requiredText)
+    val input: TextFieldValue = TextFieldValue(), val busy: Boolean = false, val error: String? = null,
+    val enabled: Boolean = true) {
+    internal val canConfirm get() = enabled && !busy && (requiredText == null || input.text == requiredText)
 }
 
 data class NrConfirmEvents(val onConfirm: () -> Unit, val onCancel: () -> Unit,

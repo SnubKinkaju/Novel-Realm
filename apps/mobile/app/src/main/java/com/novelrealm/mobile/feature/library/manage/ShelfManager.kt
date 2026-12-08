@@ -3,30 +3,30 @@
 
 package com.novelrealm.mobile.feature.library.manage
 
-import com.novelrealm.client.model.ShelfRowResponse
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
-import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
+import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.ScrollFloatingActionButton
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.feature.library.overview.LibraryAction
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 import com.novelrealm.mobile.feature.library.shelves.LibraryTaskNavigation
@@ -73,13 +73,10 @@ internal fun ShelfManager(state: LibraryUiState, navigation: LibraryTaskNavigati
 
     editing?.let { ShelfNameEditor(it.takeUnless { id -> id == NEW_SHELF }, state, onAction) { editing = null } }
     shelves.firstOrNull { it.id == deleting }?.let { shelf ->
-        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Supprimer la catégorie") },
-            text = { Text("Supprimer « ${shelf.name} » ?") },
-            dismissButton = { TextButton({ deleting = null }) { Text("Annuler") } }, confirmButton = {
-                TextButton({
-                    deleting = null
-                    onAction(LibraryAction.DeleteShelf(shelf.id, confirmedOccupied = shelf.count > 0))
-                }) { Text("Supprimer") }
-            })
+        NrConfirmDialog(NrConfirmation("Supprimer la catégorie", "Supprimer « ${shelf.name} » ?", "Supprimer",
+            destructive = true), NrConfirmEvents({
+            deleting = null
+            onAction(LibraryAction.DeleteShelf(shelf.id, confirmedOccupied = shelf.count > 0))
+        }, { deleting = null }))
     }
 }

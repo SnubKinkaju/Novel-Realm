@@ -14,4 +14,12 @@ class NrConfirmDialogTest {
         assertTrue(prompt.copy(input = TextFieldValue("Alix")).canConfirm)
         assertFalse(prompt.copy(input = TextFieldValue("Alix"), busy = true).canConfirm)
     }
+
+    @Test
+    fun aConfirmationThatCannotRunNowKeepsItsButtonOff() {
+        val prompt = NrConfirmation("Tout retirer", "Historique", "Valider", destructive = true)
+
+        assertTrue(prompt.canConfirm)
+        assertFalse(prompt.copy(enabled = false).canConfirm)
+    }
 }

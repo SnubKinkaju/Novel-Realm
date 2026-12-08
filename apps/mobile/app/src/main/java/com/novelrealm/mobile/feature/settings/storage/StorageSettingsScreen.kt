@@ -1,9 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.settings.storage
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.offline.StorageSpace
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
+import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
@@ -33,16 +34,14 @@ internal fun StorageSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = M
         confirm = true
     }, modifier)
 
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text("Supprimer tous les téléchargements ?") },
-        text = { Text("Les chapitres téléchargés ne seront plus lisibles sans connexion.") },
-        confirmButton = {
-            TextButton({
+    if (confirm) {
+        NrConfirmDialog(NrConfirmation("Supprimer tous les téléchargements ?",
+            "Les chapitres téléchargés ne seront plus lisibles sans connexion.", "Supprimer", destructive = true),
+            NrConfirmEvents({
                 confirm = false
                 viewModel.onAction(DownloadSettingsAction.DeleteAll)
-            }) { Text("Supprimer") }
-        },
-        dismissButton = { TextButton({ confirm = false }) { Text("Annuler") } })
+            }, { confirm = false }))
+    }
 }
 
 @Composable
