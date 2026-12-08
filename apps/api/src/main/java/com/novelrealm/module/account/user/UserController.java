@@ -20,11 +20,6 @@ class UserController {
         this.userService = userService;
     }
 
-    @GetMapping
-    ResponseEntity<List<UserResponse>> findAll(Authentication authentication) {
-        return ResponseEntity.ok(userService.publicProfiles(authentication.getName()));
-    }
-
     @GetMapping("/{id}")
     ResponseEntity<UserResponse> findById(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity.ok(userService.publicProfile(authentication.getName(), id));

@@ -47,18 +47,16 @@ class UserControllerTest {
 
     @Test
     void anAnonymousCallIsUnauthorized() {
-        assertThat(mvc.get().uri("/api/users")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/api/users/2")).hasStatus(HttpStatus.UNAUTHORIZED);
 
         verifyNoInteractions(userService);
     }
 
     @Test
-    void findAllListsThePublicProfiles() {
-        when(userService.publicProfiles(EMAIL)).thenReturn(List.of(BOB));
+    void theWholeMemberListIsNotServed() {
+        assertThat(mvc.get().uri("/api/users").with(user(EMAIL))).hasStatus(HttpStatus.NOT_FOUND);
 
-        assertThat(mvc.get().uri("/api/users").with(user(EMAIL)))
-                .hasStatusOk()
-                .bodyJson().isLenientlyEqualTo("[{\"id\":2,\"pseudo\":\"Bob\",\"email\":null,\"admin\":false}]");
+        verifyNoInteractions(userService);
     }
 
     @Test

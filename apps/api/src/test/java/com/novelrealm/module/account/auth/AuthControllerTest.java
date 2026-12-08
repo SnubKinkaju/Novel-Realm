@@ -85,6 +85,18 @@ class AuthControllerTest {
     }
 
     @Test
+    void registerRefusesAnEmailLongerThanItsColumn() {
+        String domain = String.join(".", "b".repeat(63), "c".repeat(63), "d".repeat(50), "e".repeat(20), "com");
+        String email = "a".repeat(64) + "@" + domain;
+        String body = "{\"pseudo\":\"Alice\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}";
+
+        assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("{\"errors\": {\"email\": \"L'email doit faire entre 3 et 255 caractères\"}}");
+        verifyNoInteractions(registrationService);
+    }
+
+    @Test
     void registerWithAnEmailAlreadyUsedIsAConflict() {
         when(registrationService.register(any(), any())).thenThrow(new EmailAlreadyUsedException(EMAIL));
 

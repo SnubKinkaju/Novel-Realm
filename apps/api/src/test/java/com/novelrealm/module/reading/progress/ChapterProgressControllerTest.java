@@ -9,6 +9,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +91,20 @@ class ChapterProgressControllerTest {
         assertThat(mvc.put().uri("/api/progress/chapters/batch").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chapterIds\":[],\"read\":true}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
+        verify(progressService, never()).setReadBatch(any(), any());
+    }
+
+    @Test
+    void rejectsABatchOverItsBound() {
+        String ids = LongStream.rangeClosed(1, BatchMarkChaptersReadRequest.MAX_CHAPTERS + 1)
+                .mapToObj(Long::toString)
+                .collect(Collectors.joining(","));
+
+        assertThat(mvc.put().uri("/api/progress/chapters/batch").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chapterIds\":[" + ids + "],\"read\":true}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
         verify(progressService, never()).setReadBatch(any(), any());

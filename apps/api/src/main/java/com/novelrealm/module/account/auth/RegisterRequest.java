@@ -13,6 +13,7 @@ record RegisterRequest(
 
         @NotBlank(message = "L'email est obligatoire")
         @Email(message = "L'email n'est pas valide")
+        @Size(min = 3, max = 255, message = "L'email doit faire entre 3 et 255 caractères")
         String email,
 
         @NotBlank(message = "Le mot de passe est obligatoire")

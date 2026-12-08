@@ -132,6 +132,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 10000,
             "minItems": 1,
             "type": "array"
           },
@@ -4814,7 +4815,8 @@
         "properties": {
           "email": {
             "format": "email",
-            "minLength": 1,
+            "maxLength": 255,
+            "minLength": 3,
             "type": "string"
           },
           "password": {
@@ -16655,42 +16657,6 @@
         },
         "tags": [
           "Updates"
-        ]
-      }
-    },
-    "/api/users": {
-      "get": {
-        "operationId": "User_findAll",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserResponse"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "tags": [
-          "User"
         ]
       }
     },

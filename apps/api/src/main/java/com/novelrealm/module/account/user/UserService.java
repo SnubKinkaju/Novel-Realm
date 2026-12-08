@@ -19,11 +19,6 @@ class UserService {
     }
 
     @Transactional(readOnly = true)
-    List<UserResponse> publicProfiles(String email) {
-        return userRepository.visibleProfiles(email).stream().map(UserResponse::publicView).toList();
-    }
-
-    @Transactional(readOnly = true)
     UserResponse publicProfile(String email, Long id) {
         return userRepository.visibleProfile(email, id)
                 .map(UserResponse::publicView)

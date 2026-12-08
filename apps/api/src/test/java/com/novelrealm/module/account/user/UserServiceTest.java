@@ -20,15 +20,13 @@ class UserServiceTest {
     private final UserService service = new UserService(userRepository);
 
     @Test
-    void thePublicProfilesHideTheEmails() {
-        when(userRepository.visibleProfiles(EMAIL)).thenReturn(List.of(withId(alice(), 1L)));
+    void aPublicProfileHidesTheEmail() {
+        when(userRepository.visibleProfile(EMAIL, 1L)).thenReturn(Optional.of(withId(alice(), 1L)));
 
-        assertThat(service.publicProfiles(EMAIL))
-                .singleElement()
-                .satisfies(profile -> {
-                    assertThat(profile.pseudo()).isEqualTo("Alice");
-                    assertThat(profile.email()).isNull();
-                });
+        assertThat(service.publicProfile(EMAIL, 1L)).satisfies(profile -> {
+            assertThat(profile.pseudo()).isEqualTo("Alice");
+            assertThat(profile.email()).isNull();
+        });
     }
 
     @Test

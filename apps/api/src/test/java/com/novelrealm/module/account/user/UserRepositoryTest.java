@@ -56,7 +56,6 @@ class UserRepositoryTest {
         assertThat(users.findByEmail("LEGACY@example.COM")).map(UserEntity::getId).contains(legacy);
         assertThat(users.existsByEmail("legacy@EXAMPLE.com")).isTrue();
         assertThat(users.visibleProfile("legacy@example.com", legacy)).map(UserEntity::getId).contains(legacy);
-        assertThat(users.visibleProfiles("LEGACY@example.com")).extracting(UserEntity::getId).contains(legacy);
     }
 
     @Test
