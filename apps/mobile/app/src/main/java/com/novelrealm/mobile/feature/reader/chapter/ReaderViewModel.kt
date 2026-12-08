@@ -142,7 +142,7 @@ class ReaderViewModel(
         val cached = chapterRepository.cachedChapters(novelId)?.takeIf { list -> list.any { it.id == requested } }
         val loaded = cached ?: chapterRepository.getChapters(novelId).dataOrNull() ?: return
 
-        reading.update { it.withChapters(loaded.sortedBy { chapter -> chapter.chapterNumber }) }
+        reading.update { it.withChapters(loaded) }
         prefetchNext()
     }
 
@@ -213,11 +213,17 @@ class ReaderViewModel(
     }
 
     private fun shown(chapterId: Long) {
+        // The page tells again that it shows each time it resumes, as a sheet closes: only a new showing reaches the
+        // server.
+        val newShowing = opened != chapterId
         // A chapter opened for a comment stays out of the resume: the novel would resume on it rather than where the
         // reader stopped.
-        val firstShowing = opened != chapterId && !reading.value.route.visitsComment(chapterId)
+        val firstShowing = newShowing && !reading.value.route.visitsComment(chapterId)
         opened = chapterId
         prefetchNext()
+
+        if (!newShowing) return
+
         write {
             if (firstShowing && progressRepository.open(chapterId) is ApiResult.Error && opened == chapterId) {
                 opened = null

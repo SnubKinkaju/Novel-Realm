@@ -54,7 +54,7 @@ class ReaderViewModelTest {
     private val notificationApi = FakeNotificationApi()
 
     @Test
-    fun displayingANewChapterAcknowledgesItsAnnouncementIndependentlyOfProgress() = runTest {
+    fun displayingANewChapterAcknowledgesItsAnnouncementOnceIndependentlyOfProgress() = runTest {
         val seen = mutableListOf<Long>()
         notificationApi.onMarkChapterRead = { id ->
             seen += id
@@ -66,7 +66,7 @@ class ReaderViewModelTest {
         viewModel.onAction(ReaderAction.ChapterShown(First.id))
         viewModel.onAction(ReaderAction.ChapterShown(First.id))
 
-        assertEquals(listOf(First.id, First.id), seen)
+        assertEquals(listOf(First.id), seen)
         assertEquals(listOf(First.id), openings)
         assertTrue(markedRead.isEmpty())
     }
