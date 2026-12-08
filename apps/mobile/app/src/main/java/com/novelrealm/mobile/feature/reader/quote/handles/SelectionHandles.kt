@@ -105,7 +105,12 @@ private fun Modifier.handleGestures(viewport: SelectionViewportState, haptic: Nr
     .magnifier(sourceCenter = { viewport.drag?.let { it.finger + it.grip } ?: Offset.Unspecified })
     .trackHandles(viewport, haptic)
     .scrollable(state = viewport.scroll, orientation = Orientation.Vertical, reverseDirection = true)
-    .pointerInput(viewport) { detectTapGestures(onTap = { viewport.quote.clear() }) }
+    .pointerInput(viewport) {
+        detectTapGestures(
+            onLongPress = { if (viewport.selectWordAt(it)) haptic.longPress() },
+            onTap = { viewport.quote.clear() },
+        )
+    }
 
 private fun Modifier.trackHandles(viewport: SelectionViewportState, haptic: NrHaptics): Modifier =
     pointerInput(viewport) {

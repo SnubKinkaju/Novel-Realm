@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.reader.quote.handles
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteUiState
 import com.novelrealm.mobile.feature.reader.quote.selection.FakePageGeometry
@@ -29,6 +30,12 @@ class SelectionViewportStateTest {
 
         assertEquals(Rect(272f, 152f, 320f, 200f), target)
         assertNull(handle.copy(caret = Rect(20f, 220f, 20f, 242f)).target(8f, 24f, viewport.bounds))
+    }
+
+    @Test
+    fun aLongPressFindsTheParagraphUnderTheFingerThroughTheScrolledPage() {
+        assertEquals(2 to Offset(40f, 20f), viewport.paragraphUnder(Offset(40f, 150f)))
+        assertNull(viewport.paragraphUnder(Offset(40f, 80f)))
     }
 
     @Test

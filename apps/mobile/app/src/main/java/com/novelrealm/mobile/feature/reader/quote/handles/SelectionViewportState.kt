@@ -94,6 +94,14 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
         return crossed
     }
 
+    fun paragraphUnder(finger: Offset): Pair<Int, Offset>? = quote.layout.paragraphUnder(documentOrigin + finger)
+
+    fun selectWordAt(finger: Offset): Boolean {
+        val under = paragraphUnder(finger).takeUnless { quote.uiState.isSaving } ?: return false
+
+        return quote.selectWord(under.first, under.second)
+    }
+
     fun release() {
         drag = null
         tickedAt = null
