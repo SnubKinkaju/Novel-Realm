@@ -114,6 +114,30 @@ class ProfileServiceTest {
     }
 
     @Test
+    void updateMergesThePreferencesIntoTheStoredOnesSoTheKeysOfAnotherClientStay() {
+        user.setPreferences("""
+                {"accent":"gold","appTheme":"mihon","pureBlack":true,"reader":{"fontSize":18,"keepScreenOn":true}}
+                """);
+
+        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null,
+                json("{\"accent\":\"azure\",\"reader\":{\"fontSize\":20,\"fg\":null}}")));
+
+        assertThat(response.preferences()).isEqualTo(json("""
+                {"accent":"azure","appTheme":"mihon","pureBlack":true,"reader":{"fontSize":20,"keepScreenOn":true}}
+                """));
+    }
+
+    @Test
+    void updateRemovesAPreferenceKeySetToNull() {
+        user.setPreferences("{\"accent\":\"gold\",\"reader\":{\"fontSize\":18}}");
+
+        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null,
+                json("{\"reader\":null}")));
+
+        assertThat(response.preferences()).isEqualTo(json("{\"accent\":\"gold\"}"));
+    }
+
+    @Test
     void updateRefusesPreferencesThatAreNotAnObjectOrTooLarge() {
         String tooLarge = "{\"a\":\"" + "x".repeat(ProfileService.PREFERENCES_MAX_LENGTH) + "\"}";
 

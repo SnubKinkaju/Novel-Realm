@@ -1,12 +1,18 @@
 package com.novelrealm.module.account.profile;
 
+import java.util.Map;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
@@ -57,11 +63,14 @@ class ProfileService {
         return ownResponse(ownUser(email));
     }
 
-    /** Applies the fields the request carries and leaves the others; an empty bio clears the bio. */
+    /**
+     * Applies the fields the request carries and leaves the others; an empty bio clears the bio. The row is locked when
+     * the preferences change, so that two devices saving at once both see their keys merged.
+     */
     @Transactional
     UserResponse updateProfile(String email, UpdateProfileRequest request) {
         requireObjectOrNull(request.preferences());
-        UserEntity user = ownUser(email);
+        UserEntity user = request.preferences() == null ? ownUser(email) : lockedOwnUser(email);
 
         if (request.pseudo() != null) {
             user.setPseudo(validPseudo(request.pseudo()));
@@ -73,7 +82,7 @@ class ProfileService {
         }
 
         if (request.preferences() != null) {
-            user.setPreferences(storedPreferences(request.preferences()));
+            user.setPreferences(storedPreferences(user.getPreferences(), request.preferences()));
         }
 
         return ownResponse(user);
@@ -181,18 +190,53 @@ class ProfileService {
         return cleaned;
     }
 
-    /** An explicit JSON {@code null} clears the preferences. */
-    private static @Nullable String storedPreferences(JsonNode preferences) {
+    /**
+     * The stored preferences with the request merged in, as a JSON merge patch (RFC 7396) does: each client sends the
+     * keys it knows, and the keys another client wrote stay. An explicit JSON {@code null} clears the preferences.
+     */
+    private static @Nullable String storedPreferences(@Nullable String stored, JsonNode preferences) {
         if (preferences.isNull()) {
             return null;
         }
 
-        String serialized = preferences.toString();
+        String serialized = mergePatch(parsed(stored), preferences).toString();
 
         if (serialized.length() > PREFERENCES_MAX_LENGTH) {
             throw new InvalidProfileFieldException(PREFERENCES_TOO_LARGE);
         }
 
         return serialized;
+    }
+
+    /** An object merges key by key, recursively; a {@code null} removes its key; any other value replaces the target. */
+    private static JsonNode mergePatch(@Nullable JsonNode target, JsonNode patch) {
+        if (!patch.isObject()) {
+            return patch;
+        }
+
+        ObjectNode merged = target instanceof ObjectNode object ? object.deepCopy() : JsonNodeFactory.instance.objectNode();
+
+        for (Map.Entry<String, JsonNode> entry : patch.properties()) {
+            if (entry.getValue().isNull()) {
+                merged.remove(entry.getKey());
+            } else {
+                merged.set(entry.getKey(), mergePatch(merged.get(entry.getKey()), entry.getValue()));
+            }
+        }
+
+        return merged;
+    }
+
+    /** Stored preferences that are not readable are replaced, as if there were none. */
+    private static @Nullable JsonNode parsed(@Nullable String stored) {
+        if (stored == null || stored.isBlank()) {
+            return null;
+        }
+
+        try {
+            return JsonMapper.shared().readTree(stored);
+        } catch (JacksonException exception) {
+            return null;
+        }
     }
 }
