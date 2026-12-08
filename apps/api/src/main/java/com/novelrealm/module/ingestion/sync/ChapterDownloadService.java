@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.catalog.novel.CatalogImportService;
@@ -37,7 +38,7 @@ class ChapterDownloadService {
         STORED,
         /** Locked or empty at the source, or stored meanwhile by another run: a later import tries it again. */
         WITHHELD,
-        /** The source could not give it: a later run tries it again. */
+        /** The source could not give it, which a later run tries again, or the catalogue refused its data. */
         FAILED
     }
 
@@ -80,6 +81,10 @@ class ChapterDownloadService {
             return stored ? Outcome.STORED : Outcome.WITHHELD;
         } catch (SourceUnavailableException ex) {
             log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());
+
+            return Outcome.FAILED;
+        } catch (DataIntegrityViolationException ex) {
+            log.warn("Chapter {} of '{}' not stored: {}", chapterNumber, slug, ex.getMessage());
 
             return Outcome.FAILED;
         }

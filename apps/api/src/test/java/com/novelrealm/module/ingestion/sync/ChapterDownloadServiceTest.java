@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.novelrealm.module.catalog.novel.CatalogImportService;
 import com.novelrealm.module.catalog.chapter.ChapterImportRequest;
@@ -100,6 +101,14 @@ class ChapterDownloadServiceTest {
         when(catalog.addChapter(any())).thenReturn(false);
 
         assertThat(downloader.download(NOVEL_ID, "saga", SEVEN, 7)).isEqualTo(Outcome.WITHHELD);
+    }
+
+    @Test
+    void failsAChapterTheCatalogueRefuses() {
+        when(source.fetchChapter("saga", SEVEN)).thenReturn(new SourceChapterResponse(SEVEN, "Seven", "Text", false));
+        when(catalog.addChapter(any())).thenThrow(new DataIntegrityViolationException("numeric field overflow"));
+
+        assertThat(downloader.download(NOVEL_ID, "saga", SEVEN, 7)).isEqualTo(Outcome.FAILED);
     }
 
     @Test

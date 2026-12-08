@@ -15,6 +15,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +40,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChapterCatalogService {
 
     static final int BLOCK_HASH_LENGTH = 16;
+
+    /** The width of the title column, in characters. */
+    static final int TITLE_MAX_LENGTH = 255;
+
+    private static final String CHAPTER_NUMBER_CONSTRAINT = "chapters_novel_chapter_uq";
 
     private static final Logger log = LoggerFactory.getLogger(ChapterCatalogService.class);
 
@@ -71,7 +77,7 @@ public class ChapterCatalogService {
      */
     @Transactional(readOnly = true)
     public ChapterResponse requireChapter(Long chapterId) {
-        return ChapterResponse.from(requireEntity(chapterId));
+        return chapterRepository.findSummaryById(chapterId).orElseThrow(() -> new ChapterNotFoundException(chapterId));
     }
 
     /**
@@ -93,8 +99,11 @@ public class ChapterCatalogService {
     /** The chapters that exist among these ids, by id: an unknown id has no entry. */
     @Transactional(readOnly = true)
     public Map<Long, ChapterResponse> chaptersByIds(Collection<Long> chapterIds) {
-        return chapterRepository.findAllById(chapterIds).stream()
-                .map(ChapterResponse::from)
+        if (chapterIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return chapterRepository.findSummariesByIdIn(chapterIds).stream()
                 .collect(Collectors.toUnmodifiableMap(ChapterResponse::id, Function.identity()));
     }
 
@@ -150,13 +159,15 @@ public class ChapterCatalogService {
     /**
      * Stores a chapter without a transaction: the save commits on its own, and the unique constraint of a chapter that
      * a concurrent run stored first surfaces from it, where it can be caught, rather than from the commit of an
-     * enclosing transaction. An import cut short so keeps the chapters it stored.
+     * enclosing transaction. An import cut short so keeps the chapters it stored. A title longer than its column is cut.
      *
      * @return false when another run stored the same chapter first
+     * @throws DataIntegrityViolationException when the chapter breaks another rule of the table, such as a source
+     *     number out of range or a NUL character in the text
      */
     public boolean addChapter(ChapterImportRequest imported) {
-        ChapterEntity chapter = new ChapterEntity(imported.novelId(), imported.chapterNumber(), imported.title(),
-                imported.content());
+        ChapterEntity chapter = new ChapterEntity(imported.novelId(), imported.chapterNumber(),
+                fittedTitle(imported.title()), imported.content());
         chapter.setSourceNumber(imported.sourceNumber());
 
         try {
@@ -165,10 +176,33 @@ public class ChapterCatalogService {
 
             return true;
         } catch (DataIntegrityViolationException ex) {
+            if (!storedMeanwhile(ex)) {
+                throw ex;
+            }
+
             log.debug("Chapter {} of novel {} already stored by a concurrent run, skipped.", imported.chapterNumber(),
                     imported.novelId());
             return false;
         }
+    }
+
+    private static String fittedTitle(String title) {
+        if (title.codePointCount(0, title.length()) <= TITLE_MAX_LENGTH) {
+            return title;
+        }
+
+        return title.substring(0, title.offsetByCodePoints(0, TITLE_MAX_LENGTH)).strip();
+    }
+
+    /** Whether the violation is the one of a chapter number already taken in the novel, and no other. */
+    private static boolean storedMeanwhile(DataIntegrityViolationException violation) {
+        for (Throwable cause = violation; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException constraint) {
+                return CHAPTER_NUMBER_CONSTRAINT.equalsIgnoreCase(constraint.getConstraintName());
+            }
+        }
+
+        return false;
     }
 
     /**
