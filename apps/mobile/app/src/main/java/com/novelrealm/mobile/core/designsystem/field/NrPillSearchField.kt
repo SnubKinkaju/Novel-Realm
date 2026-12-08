@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,82 +25,120 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 /**
- * A filled pill with a loupe and the field, a cross once something is typed, as the search of a picker in a sheet. The
- * keyboard's search key puts the keyboard away, so that the results show whole.
+ * A filled pill with a loupe and the field, a cross once something is typed, the search of a bar, a picker or a sheet.
+ * The keyboard's search key runs [NrPillSearchSpec.onSearch] and puts the keyboard away, so that the results show
+ * whole.
  */
 @Composable
 fun NrPillSearchField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, spec: NrPillSearchSpec,
     modifier: Modifier = Modifier) {
+    PillFrame(spec, PillInput(value.text, { onChange(TextFieldValue()) }) { field, style, actions ->
+        BasicTextField(value, onChange, field, textStyle = style, singleLine = true,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = actions,
+            decorationBox = { inner -> Placeholder(value.text, spec.placeholder, style, inner) })
+    }, modifier)
+}
+
+/** The same field over a plain [query], for a search whose caret nothing outside the field moves. */
+@Composable
+fun NrPillSearchField(query: String, onChange: (String) -> Unit, spec: NrPillSearchSpec,
+    modifier: Modifier = Modifier) {
+    PillFrame(spec, PillInput(query, { onChange("") }) { field, style, actions ->
+        BasicTextField(query, onChange, field, textStyle = style, singleLine = true,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = actions,
+            decorationBox = { inner -> Placeholder(query, spec.placeholder, style, inner) })
+    }, modifier)
+}
+
+/**
+ * What a pill search field says and does: its [placeholder]; a [mark] at its end, as the name of the source of the
+ * results, or null for none; what the keyboard's search key does with the text; whether the field takes the focus
+ * while it is empty once its screen is resumed; and what happens when it gains the focus.
+ */
+data class NrPillSearchSpec(
+    val placeholder: String,
+    val mark: String? = null,
+    val onSearch: (String) -> Unit = {},
+    val focusWhenEmpty: Boolean = false,
+    val onFocus: () -> Unit = {},
+)
+
+/** The text of the pill, how to clear it, and its field, given its modifier, its style and its keyboard actions. */
+private class PillInput(val text: String, val onClear: () -> Unit,
+    val field: @Composable RowScope.(Modifier, TextStyle, KeyboardActions) -> Unit)
+
+@Composable
+private fun PillFrame(spec: NrPillSearchSpec, input: PillInput, modifier: Modifier = Modifier) {
+    val text = input.text
     val colors = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
+    val actions = KeyboardActions(onSearch = {
+        spec.onSearch(text)
+        focusManager.clearFocus()
+        keyboard?.hide()
+    })
 
     Row(modifier.fillMaxWidth().heightIn(min = NrSize.touch - NrSpace.xs).clip(NrShape.pill)
         .background(colors.surfaceVariant).padding(start = NrSpace.md + NrSpace.hair),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.sm + NrSpace.hair),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Search, null, Modifier.size(NrSize.iconInline), colors.onSurfaceVariant)
-        PillText(value, onChange, spec.placeholder, Modifier.weight(1f).focusRequester(focus))
+
+        val field = Modifier.weight(1f).focusRequester(focus).onFocusChanged { if (it.isFocused) spec.onFocus() }
+            .semantics { contentDescription = spec.placeholder }
+
+        input.field(this, field, style, actions)
 
         spec.mark?.let { mark ->
             Text(mark, Modifier.clearAndSetSemantics {}, colors.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
 
-        if (value.text.isNotEmpty()) {
+        if (text.isNotEmpty()) {
             NrIconButton(NrIconButtonSpec("Effacer la recherche", Icons.Outlined.Close), {
-                onChange(TextFieldValue())
+                input.onClear()
                 focus.requestFocus()
             })
         } else {
             Box(Modifier.size(NrSpace.md))
         }
     }
+
+    if (spec.focusWhenEmpty) FocusWhenResumed(focus, asked = remember { text.isEmpty() })
 }
 
-/**
- * What a pill search field says: its [placeholder], and a [mark] at its end, as the name of the source of the results,
- * or null for none.
- */
-data class NrPillSearchSpec(val placeholder: String, val mark: String? = null)
-
 @Composable
-private fun PillText(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String,
-    modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
+private fun Placeholder(text: String, placeholder: String, style: TextStyle, inner: @Composable () -> Unit) {
+    Box(contentAlignment = Alignment.CenterStart) {
+        if (text.isEmpty()) {
+            Text(placeholder, style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+        }
 
-    BasicTextField(value, onChange, modifier.semantics { contentDescription = placeholder }, textStyle = style,
-        singleLine = true, cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
-            focusManager.clearFocus()
-            keyboard?.hide()
-        }), decorationBox = { inner ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.text.isEmpty()) {
-                    Text(placeholder, style = style.copy(color = colors.onSurfaceVariant), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                }
-
-                inner()
-            }
-        })
+        inner()
+    }
 }

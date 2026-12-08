@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
+import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.sheet.PartialSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -34,6 +36,7 @@ import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import kotlinx.coroutines.launch
 
 private const val HANDLE_ALPHA = 0.4f
+private const val SEARCH_PLACEHOLDER = "Rechercher un emoji"
 private val HandleWidth = 32.dp
 private val HandleHeight = 4.dp
 
@@ -77,15 +80,12 @@ private fun EmojiPicker(palette: ReactionPalette, target: ReactionTarget, onExpa
 
     Column(Modifier.fillMaxWidth().heightIn(max = PickerMaxHeight).fillMaxHeight()) {
         DragHandle()
-        EmojiSearchField(
-            query = query,
-            onQueryChange = { value ->
-                query = value
-                palette.events.onSearch(value)
-            },
-            onFocus = onExpand,
-            modifier = Modifier.padding(horizontal = NrSpace.md),
-        )
+        // The field does not take the keyboard on opening: the picker opens to react with a tap, and a keyboard
+        // popping up would cover half of the emoji. Touching it takes the focus and expands the sheet.
+        NrPillSearchField(query, { value ->
+            query = value
+            palette.events.onSearch(value)
+        }, NrPillSearchSpec(SEARCH_PLACEHOLDER, onFocus = onExpand), Modifier.padding(horizontal = NrSpace.md))
 
         if (query.isBlank()) {
             CategoryPager(palette, actions)
