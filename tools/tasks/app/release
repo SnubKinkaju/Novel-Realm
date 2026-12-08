@@ -58,7 +58,8 @@ check_serializers() {
   env DEXDUMP="$DEXDUMP" node "$ROOT/tools/tasks/_lib/check-serializers.mjs" \
     "$BUILD/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes" \
     "$BUILD/outputs/mapping/release/mapping.txt" "$BUILT" \
-    || fail "R8 made a serializer unreachable: the APK would crash at launch. Keep it in apps/mobile/app/proguard-rules.pro."
+    || fail "R8 made a serializer unreachable: the APK would crash at launch." \
+      "Keep it in apps/mobile/app/proguard-rules.pro."
 }
 
 # A signing value from local.properties, else from the environment, as app/build.gradle.kts reads it.
