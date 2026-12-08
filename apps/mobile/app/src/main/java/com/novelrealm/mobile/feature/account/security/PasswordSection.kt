@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -71,11 +71,8 @@ private fun newPasswordError(form: PasswordForm): String? = when {
 
 @Composable
 private fun PasswordField(model: NrFieldModel, change: (String) -> Unit, done: (() -> Unit)? = null) {
-    var field by remember { mutableStateOf(model.value) }
-    val value = if (field.text == model.value.text) field else model.value
+    val field = rememberDraftFieldState(model.value.text)
     val keyboard = if (done == null) KeyboardActions.Default else KeyboardActions(onDone = { done() })
-    NrTextField(model.copy(value = value), NrFieldEvents({ next ->
-        field = next
-        change(next.text)
-    }, keyboard))
+
+    NrTextField(model.copy(value = field.value), NrFieldEvents({ next -> field.edit(next)?.let(change) }, keyboard))
 }

@@ -30,6 +30,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -41,7 +42,6 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.profilecard.PROFILE_COLOURS_NONE
 import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme

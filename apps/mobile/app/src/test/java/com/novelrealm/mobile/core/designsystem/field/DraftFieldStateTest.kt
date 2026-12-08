@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.mention
+package com.novelrealm.mobile.core.designsystem.field
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -45,5 +45,24 @@ class DraftFieldStateTest {
 
         assertNull(field.edit(TextFieldValue("Bravo", TextRange(2))))
         assertEquals(TextRange(2), field.value.selection)
+    }
+
+    @Test
+    fun aTextTheStateCutsShowsCutInTheField() {
+        val field = DraftFieldState("")
+        field.edit(TextFieldValue("Bonjour", TextRange(7)))
+
+        field.sync("Bonj")
+
+        assertEquals(TextFieldValue("Bonj", TextRange(4)), field.value)
+    }
+
+    @Test
+    fun aQueryTheStateEmptiesEmptiesTheField() {
+        val field = DraftFieldState("roman")
+
+        field.sync("")
+
+        assertEquals(TextFieldValue(""), field.value)
     }
 }

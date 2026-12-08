@@ -17,10 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,7 +26,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageShareResponse
@@ -42,6 +37,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
@@ -108,28 +104,25 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
 
 @Composable
 private fun RecipientSearch(query: String, search: (String) -> Unit) {
-    var field by remember { mutableStateOf(TextFieldValue(query)) }
+    val field = rememberDraftFieldState(query)
 
-    NrSearchField(field, NrSearchEvents("Rechercher", {
-        field = it
-        search(it.text)
-    }), Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
+    NrSearchField(field.value, NrSearchEvents("Rechercher", { field.edit(it)?.let(search) }),
+        Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
 }
 
 /** The note, what the people picked will meet, and « Envoyer ». */
 @Composable
 private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    var note by remember { mutableStateOf(TextFieldValue(state.note)) }
+    val note = rememberDraftFieldState(state.note)
     val lines = listOfNotNull(state.reachLine(), state.noteLine())
     val status = if (state.sending) NrButtonStatus.Loading else NrButtonStatus.Ready
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrTextField(NrFieldModel(note, "Ajouter un message", imeAction = ImeAction.Done,
-            enabled = !state.sending), NrFieldEvents({
-            note = it
-            onAction(SendToAction.Note(it.text))
+        NrTextField(NrFieldModel(note.value, "Ajouter un message", imeAction = ImeAction.Done,
+            enabled = !state.sending), NrFieldEvents({ edited ->
+            note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
         }))
 
         lines.forEach { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }

@@ -11,8 +11,8 @@ import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
 import com.novelrealm.mobile.feature.reader.gif.picker.GifShelf
 
 /** KLIPY's terms ask for « Search KLIPY » as the placeholder of the search. */

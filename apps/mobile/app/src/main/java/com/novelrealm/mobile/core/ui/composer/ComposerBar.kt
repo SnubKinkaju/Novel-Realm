@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.novelrealm.mobile.core.designsystem.field.DraftFieldState
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -34,8 +36,6 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
-import com.novelrealm.mobile.core.ui.mention.DraftFieldState
-import com.novelrealm.mobile.core.ui.mention.rememberDraftFieldState
 
 private const val DRAFT_MAX_LINES = 4
 private const val COUNTER_THRESHOLD = 0.8f

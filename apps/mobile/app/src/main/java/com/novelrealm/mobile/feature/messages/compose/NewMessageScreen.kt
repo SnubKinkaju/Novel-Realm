@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,12 +40,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -57,11 +57,11 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
-import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
-import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 
 private val RowHeight = 64.dp
@@ -89,7 +89,7 @@ internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifi
 private fun RecipientField(query: String, search: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyLarge
-    var field by remember { mutableStateOf(TextFieldValue(query)) }
+    val field = rememberDraftFieldState(query)
     val focus = remember { FocusRequester() }
     var focused by rememberSaveable { mutableStateOf(false) }
 
@@ -99,16 +99,17 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
         Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch + NrSpace.xs).padding(horizontal = NrSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
             Text("À :", color = colors.onSurfaceVariant, style = style)
-            BasicTextField(field, {
-                field = it
-                search(it.text)
-            }, Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Destinataire" },
+            BasicTextField(field.value, { field.edit(it)?.let(search) },
+                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Destinataire" },
                 textStyle = style.copy(color = colors.onSurface), singleLine = true,
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (field.text.isEmpty()) Text("Rechercher un lecteur", color = colors.outline, style = style)
+                        if (field.value.text.isEmpty()) {
+                            Text("Rechercher un lecteur", color = colors.outline, style = style)
+                        }
+
                         inner()
                     }
                 })

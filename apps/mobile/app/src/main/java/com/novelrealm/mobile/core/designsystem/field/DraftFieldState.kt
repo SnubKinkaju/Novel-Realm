@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.mention
+package com.novelrealm.mobile.core.designsystem.field
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect

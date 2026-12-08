@@ -23,14 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -40,6 +37,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
@@ -75,7 +73,7 @@ internal fun SharePickerPanel(kind: MessageKind, events: SharePickerEvents,
         events.onDismiss) {
         Row(Modifier.fillMaxWidth().padding(end = NrSpace.lg), verticalAlignment = Alignment.CenterVertically) {
             NrIconButton(NrIconButtonSpec("Retour", Icons.AutoMirrored.Outlined.ArrowBack), back)
-            ShareSearch(searchLabel(kind, state.book), state.book) {
+            ShareSearch(searchLabel(kind, state.book), state.query) {
                 viewModel.onAction(SharePickerAction.Search(it))
             }
         }
@@ -100,15 +98,12 @@ internal fun searchLabel(kind: MessageKind, book: MessageShareResponse?): String
     else -> "Rechercher un roman"
 }
 
-/** Choosing a book or leaving it empties the query, so the field starts again with it. */
+/** Choosing a book or leaving it empties the query, and the field follows. */
 @Composable
-private fun ShareSearch(label: String, book: MessageShareResponse?, search: (String) -> Unit) {
-    var field by remember(book) { mutableStateOf(TextFieldValue()) }
+private fun ShareSearch(label: String, query: String, search: (String) -> Unit) {
+    val field = rememberDraftFieldState(query)
 
-    NrSearchField(field, NrSearchEvents(label, {
-        field = it
-        search(it.text)
-    }), Modifier.fillMaxWidth())
+    NrSearchField(field.value, NrSearchEvents(label, { field.edit(it)?.let(search) }), Modifier.fillMaxWidth())
 }
 
 @Composable
