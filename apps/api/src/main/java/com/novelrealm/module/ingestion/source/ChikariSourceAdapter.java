@@ -24,7 +24,7 @@ class ChikariSourceAdapter implements SourcePort {
     private static final String UNKNOWN_AUTHOR = "Inconnu";
     private static final String AUTHOR_ROLE = "author";
 
-    private static final String NOVELS = "/api/novels";
+    private static final String CATALOG = "/api/series";
     private static final String NOVEL = "/api/novels/{slug}";
     private static final String CHAPTERS = "/api/novels/{slug}/chapters";
     private static final String CHAPTER_TEXT = "/api/novels/{slug}/chapters/{number}/read";
@@ -32,6 +32,8 @@ class ChikariSourceAdapter implements SourcePort {
     private static final String OFFSET = "offset";
     private static final String LIMIT = "limit";
     private static final String SORT = "sort";
+    private static final String TYPE = "type";
+    private static final String NOVEL_TYPE = "novel";
     private static final String ITEMS = "items";
     private static final String TOTAL = "total";
     private static final String TITLE = "title";
@@ -59,7 +61,7 @@ class ChikariSourceAdapter implements SourcePort {
     @Override
     public SourcePageResponse<SourceNovelResponse> listCatalog(String sort, int offset, int limit) {
         JsonNode root = client.get(uri -> {
-            uri.path(NOVELS).queryParam(OFFSET, offset).queryParam(LIMIT, limit);
+            uri.path(CATALOG).queryParam(TYPE, NOVEL_TYPE).queryParam(OFFSET, offset).queryParam(LIMIT, limit);
 
             if (sort != null && !sort.isBlank()) {
                 uri.queryParam(SORT, sort.strip());
