@@ -31,10 +31,11 @@ class LibraryBrowseService {
                        (SELECT FROM chapter_progress p WHERE p.user_id=e.user_id AND p.chapter_id=c.id AND p.is_read)) AS unread
                 FROM library_entry e JOIN novels n ON n.id=e.novel_id WHERE e.user_id=:owner
             """;
+    private static final String FOLDED = "lower(regexp_replace(normalize(%s, NFD), '[\\u0300-\\u036f]', '', 'g'))";
     private static final String FILTER = """
-            ), results AS (SELECT *, (strpos(lower(title),lower(:q))>0 OR strpos(lower(author),lower(:q))>0)
+            ), results AS (SELECT *, (strpos(%1$s,%3$s)>0 OR strpos(%2$s,%3$s)>0)
                 AND (NOT :unread OR unread>0) AS matches FROM scoped)
-            """;
+            """.formatted(FOLDED.formatted("title"), FOLDED.formatted("author"), FOLDED.formatted("CAST(:q AS text)"));
     private final JdbcClient jdbc;
     private final LibraryItemRepository items;
     private final UserDirectoryService users;

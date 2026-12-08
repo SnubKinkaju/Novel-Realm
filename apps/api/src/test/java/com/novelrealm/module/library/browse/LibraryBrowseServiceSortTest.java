@@ -98,6 +98,20 @@ class LibraryBrowseServiceSortTest {
         return titles;
     }
 
+    private List<String> found(String query) throws Exception {
+        var response = mvc.perform(MockMvcRequestBuilders.get("/api/library/items").param("q", query).with(user(email)))
+                .andReturn().getResponse();
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        List<String> titles = new ArrayList<>();
+
+        for (JsonNode item : mapper.readTree(response.getContentAsString()).at("/items/content")) {
+            titles.add(item.at("/novel/title").asString());
+        }
+
+        return titles;
+    }
+
     private List<String> titles(String sort, String direction) throws Exception {
         return titles(sort, direction, 0);
     }
@@ -161,6 +175,16 @@ class LibraryBrowseServiceSortTest {
         assertThat(titles("ADDED", "ASCENDING")).containsExactly("Alpha", "Beta", "Gamma");
         assertThat(titles("ADDED", "DESCENDING")).containsExactly("Gamma", "Alpha", "Beta");
         assertThat(titles("TITLE", "DESCENDING")).containsExactly("Gamma", "Beta", "Alpha");
+    }
+
+    @Test
+    void theSearchIgnoresAccentsAndCaseOnBothSides() throws Exception {
+        jdbc.sql("UPDATE novels SET title='Les Marées d''Ardent' WHERE id=?").param(gamma).update();
+        jdbc.sql("UPDATE novels SET author='Hélène' WHERE id=?").param(alpha).update();
+
+        assertThat(found("marees")).containsExactly("Les Marées d'Ardent");
+        assertThat(found("MARÉES")).containsExactly("Les Marées d'Ardent");
+        assertThat(found("helene")).containsExactly("Alpha");
     }
 
     @Test
