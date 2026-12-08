@@ -9,13 +9,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
@@ -30,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -90,16 +89,12 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
                 ReplyContext(reply, item) { events.send(ConversationAction.JumpToReply(reply.id)) }
             }
 
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (item.mine) Alignment.TopEnd
-                else Alignment.TopStart) {
-                val widest = maxWidth * BUBBLE_WIDTH
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = if (item.mine) Alignment.TopEnd else Alignment.TopStart) {
+                Row(Modifier.widthAtMost(BUBBLE_WIDTH), verticalAlignment = Alignment.CenterVertically) {
                     if (item.send == SendStatus.Failed) FailedMark()
 
                     NrFocusMenu(NrFocusMenuSpec(menu, bubbleActions(item, events), chatSentLabel(msg.createdAt,
-                        item.day), accessory = { QuickReactions(item, events) { menu = false } }), { menu = false },
-                        Modifier.widthIn(max = widest)) {
+                        item.day), accessory = { QuickReactions(item, events) { menu = false } }), { menu = false }) {
                         ReactedBubble(item, events) { menu = true }
                     }
                 }
@@ -108,6 +103,16 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
             TimeLine(item)
         }
     }
+}
+
+private fun Modifier.widthAtMost(fraction: Float): Modifier = layout { measurable, constraints ->
+    val bounded = if (!constraints.hasBoundedWidth) constraints else {
+        constraints.copy(maxWidth = (constraints.maxWidth * fraction).toInt().coerceAtLeast(constraints.minWidth))
+    }
+
+    val placeable = measurable.measure(bounded)
+
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 @Composable

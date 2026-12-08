@@ -319,6 +319,8 @@ dependencies {
     // :baselineprofile module install and measure it (BaselineProfileMode.Require).
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
+    // The trace sections from the tap that opens a screen to its first frame with content (core/ui/opening).
+    implementation(libs.androidx.tracing)
 
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)

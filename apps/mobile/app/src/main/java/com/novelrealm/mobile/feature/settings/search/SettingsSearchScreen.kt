@@ -35,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
@@ -93,7 +94,8 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onBack: () -> Un
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
-    SideEffect(focusRequester) { focusRequester.requestFocus() }
+
+    FocusWhenResumed(focusRequester)
 
     val style = MaterialTheme.typography.bodyLarge
     BasicTextField(query, onQuery, Modifier.fillMaxWidth().focusRequester(focusRequester),

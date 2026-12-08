@@ -7,10 +7,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
+/**
+ * Runs [onVisible] once part of the element shows in the window and the screen is resumed, and again at each return
+ * to it. The visibility comes from the rectangles Compose tracks for the whole window: a scroll that moves the element
+ * calls nothing here until it shows or hides.
+ */
 @Composable
 fun Modifier.onContentVisible(content: Any, onVisible: (() -> Unit)?): Modifier {
     if (onVisible == null) return this
@@ -25,5 +29,5 @@ fun Modifier.onContentVisible(content: Any, onVisible: (() -> Unit)?): Modifier 
         }
     }
 
-    return onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
+    return onVisibilityChanged(minFractionVisible = 0f) { visible = it }
 }

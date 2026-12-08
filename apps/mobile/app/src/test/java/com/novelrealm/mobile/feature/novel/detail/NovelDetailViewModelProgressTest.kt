@@ -6,6 +6,7 @@ import com.novelrealm.client.model.ChapterMarksRequest
 import com.novelrealm.client.model.ChapterProgressResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
@@ -95,7 +96,10 @@ class NovelDetailViewModelProgressTest {
             novelId = NOVEL_ID,
             novelRepository = NovelRepository(FakeNovelApi().apply { onFindById = { Novel } }, FakeGenreApi()),
             readingRepository = NovelReadingRepository(novelReading),
-            chapterRepository = ChapterRepository(FakeChapterApi().apply { onFindAllByNovel = { Chapters } }),
+            chapterRepository = ChapterRepository(FakeChapterApi().apply {
+                onFindAllByNovel = { Chapters }
+                onFindById = { id -> chapterDetailResponse(Chapters.first { it.id == id }) }
+            }),
             gestureStore = ChapterGestureStore(InMemorySharedPreferences()),
             activityRepository = ChapterActivityRepository(
                 progressRepository = ProgressRepository(progressApi),

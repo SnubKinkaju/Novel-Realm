@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.catalog.novelDetailResponse
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
@@ -77,6 +78,20 @@ class NovelDetailViewModelTest {
             assertTrue(loaded.isRead(Chapter1.id))
             assertEquals(setOf(Chapter3.id), loaded.favoriteChapterIds)
         }
+    }
+
+    @Test
+    fun theChapterTheResumeBarOpensIsFetchedAheadForTheReaderOnceTheBarShowsIt() = runTest {
+        val chapterAnswer = CompletableDeferred<List<ChapterResponse>>()
+        backend.chapterAnswer = chapterAnswer
+
+        backend.viewModel()
+
+        assertEquals(emptyList<Long>(), backend.fetchedChapters)
+
+        chapterAnswer.complete(listOf(Chapter3, Chapter1, Chapter2))
+
+        assertEquals(listOf(Chapter2.id), backend.fetchedChapters)
     }
 
     @Test
@@ -184,8 +199,14 @@ private class NovelBackendFake {
         }
     }
 
+    val fetchedChapters = mutableListOf<Long>()
+
     private val chapterApi = FakeChapterApi().apply {
         onFindAllByNovel = { chapterAnswer.await() }
+        onFindById = { id ->
+            fetchedChapters += id
+            chapterDetailResponse(listOf(Chapter1, Chapter2, Chapter3).first { it.id == id })
+        }
     }
 
     private val progressApi = FakeChapterProgressApi().apply {

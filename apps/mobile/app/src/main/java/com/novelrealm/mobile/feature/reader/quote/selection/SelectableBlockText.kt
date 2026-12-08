@@ -3,7 +3,8 @@ package com.novelrealm.mobile.feature.reader.quote.selection
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onLayoutRectChanged
+import androidx.compose.ui.layout.onPlaced
 import com.novelrealm.mobile.feature.reader.quote.highlight.selectionHighlight
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
@@ -21,7 +22,8 @@ internal fun SelectableBlockText(
         style = style.textStyle.copy(color = style.foreground),
         onTextLayout = selection.onTextLayout,
         modifier = modifier
-            .onGloballyPositioned(selection.onPositioned)
+            .onPlaced(selection.onPlaced)
+            .onLayoutRectChanged(callback = selection.onMoved)
             .selectionHighlight(selection.highlight, highlight),
     )
 }

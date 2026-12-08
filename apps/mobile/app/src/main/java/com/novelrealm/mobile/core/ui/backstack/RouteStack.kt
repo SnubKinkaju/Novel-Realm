@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import com.novelrealm.mobile.core.ui.opening.OpeningTrace
 import kotlin.reflect.KClass
 
 /**
@@ -34,8 +35,16 @@ class RouteStack internal constructor(private val keys: MutableList<NavKey>, int
 
     val places: List<StackPlace> get() = keys.mapIndexed(::StackPlace)
 
+    /** Opens [route] over the others; the tap that asks for a traced screen starts the section of its opening. */
     fun push(route: NavKey) {
         keys.add(route)
+        OpeningTrace.begin(route)
+    }
+
+    /** Opens [routes] over the others at once, as a tab that comes back: only the one shown opens. */
+    fun pushAll(routes: List<NavKey>) {
+        keys.addAll(routes)
+        routes.lastOrNull()?.let(OpeningTrace::begin)
     }
 
     /** Pops the top route, unless it is the start one; says whether it did. */
@@ -65,7 +74,11 @@ class RouteStack internal constructor(private val keys: MutableList<NavKey>, int
     fun pushSingleTop(route: NavKey) {
         when {
             top == route -> Unit
-            top::class == route::class && keys.size > 1 -> keys[keys.lastIndex] = route
+            top::class == route::class && keys.size > 1 -> {
+                keys[keys.lastIndex] = route
+                OpeningTrace.begin(route)
+            }
+
             else -> push(route)
         }
     }

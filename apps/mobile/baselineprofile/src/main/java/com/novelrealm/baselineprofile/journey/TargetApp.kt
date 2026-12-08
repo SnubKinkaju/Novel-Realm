@@ -1,11 +1,13 @@
 package com.novelrealm.baselineprofile.journey
 
+import androidx.benchmark.macro.ArtMetric
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingGfxInfoMetric
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.Metric
+import androidx.benchmark.macro.TraceSectionMetric
 import androidx.test.platform.app.InstrumentationRegistry
 
 private const val DEFAULT_ITERATIONS = 10
@@ -37,6 +39,33 @@ val READER_NOVEL: String = argument("benchmarkNovel") ?: "Shadow Slave"
 @OptIn(ExperimentalMetricApi::class)
 fun frameMetric(): Metric =
     if (argument("benchmarkFrames") == "gfxinfo") FrameTimingGfxInfoMetric() else FrameTimingMetric()
+
+/**
+ * The trace sections the app writes from the tap that opens a screen to its first frame with content, as
+ * core/ui/opening/OpeningTrace.kt of :app names them: a renamed section there is renamed here. The [label] names the
+ * metric, tapToReaderFirstMs for the reader.
+ */
+enum class OpeningSection(val section: String, val label: String) {
+    Reader("open:reader", "tapToReader"),
+    Novel("open:novel", "tapToNovel"),
+    NewMessage("open:newMessage", "tapToNewMessage"),
+    Settings("open:settings", "tapToSettings"),
+    Profile("open:profile", "tapToProfile"),
+    Mailbox("open:mailbox", "tapToMailbox"),
+}
+
+/**
+ * What an opening journey measures besides its frames. ArtMetric: the class loading, verification and JIT the opening
+ * pays, much of it a sign of code the baseline profile misses, little of it a cost of composition and text. The
+ * latency of [section], when the opening has one: the first one of each iteration, read from the app's process, so a
+ * phone whose RenderThread the trace leaves unnamed still reports it.
+ */
+@OptIn(ExperimentalMetricApi::class)
+fun openingMetrics(section: OpeningSection? = null): List<Metric> = listOfNotNull(
+    frameMetric(),
+    ArtMetric(),
+    section?.let { TraceSectionMetric(it.section, TraceSectionMetric.Mode.First, it.label) },
+)
 
 /**
  * The account the tests sign in with when the app has no session, from the instrumentation arguments

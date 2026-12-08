@@ -6,6 +6,10 @@ import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.data.offline.OfflineShelf
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
@@ -74,6 +78,27 @@ class ChapterRepositoryTest {
 
         assertTrue(opened is ApiResult.Success)
         assertEquals(listOf(Chapters[1].id), requested)
+    }
+
+    @Test
+    fun aChapterOpenedWhileItIsFetchedAheadWaitsForThatRequestRatherThanSendingAnother() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        api.onFindById = { id ->
+            requested += id
+            slow.await()
+            chapterDetailResponse(Chapters.first { it.id == id })
+        }
+
+        val prefetch = launch { repository.prefetch(Chapters[2].id) }
+        runCurrent()
+
+        val opening = async { repository.getChapter(Chapters[2].id) }
+        runCurrent()
+        slow.complete(Unit)
+        prefetch.join()
+
+        assertTrue(opening.await() is ApiResult.Success)
+        assertEquals(listOf(Chapters[2].id), requested)
     }
 
     @Test

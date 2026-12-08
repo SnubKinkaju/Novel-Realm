@@ -9,6 +9,7 @@ import com.novelrealm.client.model.NovelResumeResponse
 import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
@@ -59,6 +60,7 @@ class NovelDetailViewModelListTest {
             chapterRepository = ChapterRepository(
                 FakeChapterApi().apply {
                     onFindAllByNovel = { chaptersFailure?.let { failure -> throw failure } ?: Chapters }
+                    onFindById = { id -> chapterDetailResponse(Chapters.first { it.id == id }) }
                 },
             ),
             gestureStore = ChapterGestureStore(InMemorySharedPreferences()),

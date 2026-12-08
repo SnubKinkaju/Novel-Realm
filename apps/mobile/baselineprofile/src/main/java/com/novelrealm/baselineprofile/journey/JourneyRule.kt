@@ -1,6 +1,7 @@
 package com.novelrealm.baselineprofile.journey
 
 import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.benchmark.macro.Metric
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,13 +41,14 @@ class JourneyRule : TestRule {
         if (collecting) profile.apply(base, description) else measurement.apply(base, description)
 
     /**
-     * Measures the frames of [measureBlock] in the installed state of the app, each of the [iterations] prepared by
-     * [setupBlock]; or, when the run generates the profile, collects the code that [setupBlock] then [measureBlock]
-     * run.
+     * Measures [metrics], the frames by default, of [measureBlock] in the installed state of the app, each of the
+     * [iterations] prepared by [setupBlock]; or, when the run generates the profile, collects the code that
+     * [setupBlock] then [measureBlock] run.
      */
     fun measureRepeated(
         iterations: Int,
         setupBlock: MacrobenchmarkScope.() -> Unit,
+        metrics: List<Metric> = listOf(frameMetric()),
         measureBlock: MacrobenchmarkScope.() -> Unit,
     ) {
         if (collecting) {
@@ -57,7 +59,7 @@ class JourneyRule : TestRule {
         } else {
             measurement.measureRepeated(
                 packageName = TARGET_PACKAGE,
-                metrics = listOf(frameMetric()),
+                metrics = metrics,
                 compilationMode = INSTALLED,
                 iterations = iterations,
                 setupBlock = setupBlock,

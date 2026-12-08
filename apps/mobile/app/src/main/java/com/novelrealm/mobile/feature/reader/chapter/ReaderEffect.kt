@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.OpeningTrace
 import com.novelrealm.mobile.feature.reader.page.ReaderPagePosition
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
@@ -148,6 +150,7 @@ private fun ReadingPositionEffect(
     val visit = rememberReaderPageVisit(screen)
     val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
     val chapter = uiState.chapter
+    val view = LocalView.current
 
     LaunchedEffect(screen, uiState.isLoading) {
         if (uiState.isLoading || chapter == null || chapter.content.isBlank()) return@LaunchedEffect
@@ -173,6 +176,7 @@ private fun ReadingPositionEffect(
             }
 
             visit.initialized = true
+            OpeningTrace.endAfterDraw(Opening.Reader, view)
         }
 
         screen.trackReadingPosition { send(it) }

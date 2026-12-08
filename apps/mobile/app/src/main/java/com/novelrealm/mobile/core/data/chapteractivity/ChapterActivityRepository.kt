@@ -36,10 +36,6 @@ class ChapterActivityRepository(
         }
     }
 
-    suspend fun prefetchMarks(chapterId: Long) {
-        passages.activities.prefetch(chapterId)
-    }
-
     suspend fun markRead(chapterId: Long) {
         notifications.markChapterRead(chapterId)
     }

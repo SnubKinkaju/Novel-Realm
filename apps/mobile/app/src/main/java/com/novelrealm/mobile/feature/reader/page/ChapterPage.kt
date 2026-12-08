@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +84,7 @@ fun ChapterPage(
 
         // The end of the page waits for the whole text: placed after part of it, it would measure a wrong bottom.
         if (paragraphs == screen.blocks.size) {
-            Spacer(Modifier.height(NrSpace.xxl + NrSpace.xl).onGloballyPositioned { screen.textBottom =
+            Spacer(Modifier.height(NrSpace.xxl + NrSpace.xl).onPlaced { screen.textBottom =
                 it.positionInParent().y.toInt() })
             ChapterEndSection(content = content, screen = screen, onAction = onAction)
 

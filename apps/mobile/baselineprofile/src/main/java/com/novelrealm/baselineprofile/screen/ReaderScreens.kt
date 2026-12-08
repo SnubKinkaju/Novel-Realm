@@ -1,6 +1,7 @@
 package com.novelrealm.baselineprofile.screen
 
 import android.graphics.Point
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -11,7 +12,12 @@ import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
 import com.novelrealm.baselineprofile.journey.READER_TEXT
 import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.clickUntil
+import com.novelrealm.baselineprofile.journey.flingMain
+import com.novelrealm.baselineprofile.journey.mainScrollable
+import com.novelrealm.baselineprofile.journey.openChapter
 import com.novelrealm.baselineprofile.journey.poll
+import com.novelrealm.baselineprofile.journey.pollOnScreen
+import com.novelrealm.baselineprofile.journey.retrying
 import java.util.regex.Pattern
 
 /**
@@ -41,6 +47,51 @@ private const val PRESS_ARRIVAL_MS = 2_000L
 
 /** How far the end of a quote is dragged: about two lines of text. */
 private const val HANDLE_DRAG_PX = 200
+
+private const val TOP_FLINGS = 30
+
+/**
+ * How far below its top a saved reading stops: a share of the text's height, short of the end of the shortest chapter,
+ * which would mark it read and resume at the next one. A fling from there could run past that end.
+ */
+private const val SAVED_SCROLL = 0.4f
+
+/** The speed of that scroll in pixels per second, slow enough to stop where the finger lifts instead of flinging on. */
+private const val SAVED_SCROLL_SPEED = 800
+
+/** The reader saves the position 600 ms after the text stops, and again as it closes. */
+private const val POSITION_SAVE_MS = 1_500L
+
+/**
+ * Where the account's reading of a novel stands, which decides how its resume bar opens the reader: at the top of a
+ * chapter, or at the position where the reading stopped, which the bar shows as a percentage.
+ */
+enum class ReadingPlace(val resume: BySelector) {
+    Top(By.text(Pattern.compile("Commencer|Reprendre ch\\. \\d+|Relire depuis le début"))),
+    Saved(By.text(Pattern.compile("Reprendre ch\\. \\d+ · \\d+ %"))),
+}
+
+/**
+ * From a novel page, places the reading of its resume chapter at [place]: opens it, flings its text to the top, scrolls
+ * it a little down for a saved reading, and comes back once the resume bar says so.
+ */
+fun UiDevice.placeReading(place: ReadingPlace) {
+    openChapter()
+
+    var flings = 0
+
+    while (flings < TOP_FLINGS && flingMain("the text of the chapter", Direction.UP)) flings++
+
+    if (place == ReadingPlace.Saved) {
+        retrying("a scroll of the text of the chapter") {
+            mainScrollable("the text of the chapter").scroll(Direction.DOWN, SAVED_SCROLL, SAVED_SCROLL_SPEED)
+        }
+    }
+
+    SystemClock.sleep(POSITION_SAVE_MS)
+    pressBack()
+    pollOnScreen("the resume bar of a reading placed at $place") { findObject(place.resume) }
+}
 
 /** Shows the bars of the reader, which a tap on the text toggles. */
 private fun UiDevice.showReaderBars() {

@@ -9,6 +9,7 @@ import com.novelrealm.client.model.ResumeChapter
 import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
@@ -85,7 +86,10 @@ class NovelDetailScreenScreenshotTest {
 
         val page = NovelDetailViewModel(NOVEL, NovelReadingRepository(reading),
             NovelRepository(FakeNovelApi().apply { onFindById = { novel } }, FakeGenreApi()),
-            ChapterRepository(FakeChapterApi().apply { onFindAllByNovel = { chapters } }),
+            ChapterRepository(FakeChapterApi().apply {
+                onFindAllByNovel = { chapters }
+                onFindById = { id -> chapterDetailResponse(chapters.first { it.id == id }) }
+            }),
             ChapterGestureStore(InMemorySharedPreferences()),
             ChapterActivityRepository(ProgressRepository(progress), FavoriteRepository(FakeChapterFavoriteApi())))
 

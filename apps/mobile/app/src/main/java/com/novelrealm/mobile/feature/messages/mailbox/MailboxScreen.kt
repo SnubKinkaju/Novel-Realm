@@ -49,6 +49,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.entry.ConversationRemoval
@@ -98,6 +100,7 @@ private fun MailboxFilterScreen(shell: MailboxShell, modifier: Modifier = Modifi
         onPauseOrDispose { viewModel.onAction(MailboxAction.Stop) }
     }
 
+    ReportOpened(Opening.Mailbox, ready = !state.loading)
     MailboxContent(MailboxPage(state, shell.session, shell.nav, viewModel::onAction, shell.tell, shell.filters),
         modifier)
     MailboxSheets(state, viewModel::onAction)

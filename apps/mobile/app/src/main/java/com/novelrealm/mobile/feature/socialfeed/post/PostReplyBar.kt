@@ -15,6 +15,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -23,6 +25,7 @@ import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
 import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
+import kotlinx.coroutines.flow.first
 
 /**
  * The reply bar under a post, the shared one of the app's discussions: plain words, so no « @ », no GIF and no emoji
@@ -38,9 +41,11 @@ internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) 
     val me = page.me
     val haptics = rememberNrHaptics()
     val keyboard = LocalSoftwareKeyboardController.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(focusRequests) {
         if (focusRequests > 0) {
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             withFrameNanos { }
             focusRequester.requestFocus()
             keyboard?.show()

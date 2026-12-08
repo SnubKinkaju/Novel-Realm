@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.feature.novel.download.NovelDownloadPanel
 import com.novelrealm.mobile.feature.novel.download.endsSelection
 import com.novelrealm.mobile.feature.novel.download.resolve
@@ -30,6 +32,7 @@ fun NovelDetailScreen(navigation: NovelDetailNavigation, modifier: Modifier = Mo
     val select: (ChapterSelectionChange) -> Unit = { viewModel.onAction(NovelDetailAction.ChangeSelection(it)) }
 
     ReloadEffect(returnsOnly = true) { viewModel.onAction(NovelDetailAction.RefreshProgress) }
+    ReportOpened(Opening.Novel, ready = page.novel != null)
 
     NovelDownloadPanel { downloads, onDownload ->
         NovelPage(NovelPageData(page, library, navigation, downloads), { action ->

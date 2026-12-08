@@ -34,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
 import com.novelrealm.mobile.core.ui.profilecard.profileBannerHeight
 import com.novelrealm.mobile.feature.profile.header.ProfileTopActions
@@ -51,6 +53,7 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(ProfileAction.Refresh) }
+    ReportOpened(Opening.Profile, ready = state.profile != null)
     ProfileContent(state, navigation, viewModel::onAction, modifier)
 }
 

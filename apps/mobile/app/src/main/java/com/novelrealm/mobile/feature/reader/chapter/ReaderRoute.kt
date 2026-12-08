@@ -8,6 +8,8 @@ import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.serialization.Serializable
@@ -28,7 +30,9 @@ data class ReaderRoute(
      * under the chapter with [openComments].
      */
     val commentId: Long = NO_COMMENT,
-) : NavKey {
+) : NavKey, TracedRoute {
+    override val opening: Opening get() = Opening.Reader
+
     /** Whether [chapterId] is only looked at for one of its comments: opening it for that is not reading it. */
     fun visitsComment(chapterId: Long): Boolean = commentId != NO_COMMENT && chapterId == this.chapterId
 

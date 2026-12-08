@@ -118,6 +118,7 @@ import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.safeApiCall
+import com.novelrealm.mobile.core.ui.readertext.ReaderTextWarmup
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -235,7 +236,13 @@ class AppContainer(context: Context) {
     }
 
     val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi, offline.shelf) }
-    val chapterRepository by lazy { ChapterRepository(retrofit.create(ChapterApi::class.java), offline.shelf) }
+    val chapterRepository by lazy {
+        val preparation = ReaderChapterPreparation({ passageRepository },
+            ReaderTextWarmup(appContext, Dispatchers.Default), preferencesStore)
+
+        ChapterRepository(retrofit.create(ChapterApi::class.java), offline.shelf, preparation)
+    }
+
     val commentRepository: CommentRepository by lazy {
         CommentRepository(retrofit.create(ChapterCommentApi::class.java),
             retrofit.create(ChapterCommentFeedbackApi::class.java))

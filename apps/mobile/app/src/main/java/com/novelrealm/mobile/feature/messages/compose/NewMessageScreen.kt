@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
@@ -57,6 +57,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
@@ -73,6 +75,7 @@ internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifi
         viewModel.onAction(NewMessageAction.Retry)
     }
 
+    ReportOpened(Opening.NewMessage, ready = true)
     NrScreen(NrFrame.Detail(NrTopBarSpec("Nouveau message", navigation.onBack)), feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             RecipientField(state.query) { viewModel.onAction(NewMessageAction.Search(it)) }
@@ -90,10 +93,7 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by rememberSaveable { mutableStateOf(false) }
 
-    SideEffect(Unit) {
-        if (!focused) focus.requestFocus()
-        focused = true
-    }
+    FocusWhenResumed(focus, asked = !focused) { focused = true }
 
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch + NrSpace.xs).padding(horizontal = NrSpace.lg),

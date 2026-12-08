@@ -9,6 +9,7 @@ import com.novelrealm.client.model.ResumeChapter
 import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
+import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
@@ -59,6 +60,7 @@ class NovelDetailViewModelRevisitTest {
 
     private val chapters = ChapterRepository(FakeChapterApi().apply {
         onFindAllByNovel = { server.await(); listOf(Chapter2, Chapter1) }
+        onFindById = { id -> chapterDetailResponse(listOf(Chapter1, Chapter2).first { it.id == id }) }
     })
 
     private val activity = ChapterActivityRepository(

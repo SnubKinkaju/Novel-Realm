@@ -52,7 +52,7 @@ class TabStacks internal constructor(
 
         aside = kept - root.toString()
         shown.popTo(roots.first()::class)
-        restored.forEach(shown::push)
+        shown.pushAll(restored)
     }
 }
 

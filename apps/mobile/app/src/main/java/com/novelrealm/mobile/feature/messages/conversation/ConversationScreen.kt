@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +19,7 @@ import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
@@ -97,7 +96,6 @@ private fun ConversationContent(state: ConversationUiState, nav: ConversationNav
     send: (ConversationAction) -> Unit, palette: ReactionPalette) {
     val overlay = rememberOverlayState()
     val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val copy = rememberCopy(send)
     val hearts = GifFavoriteHearts(state.gifFavorites) { send(ConversationAction.ToggleGifFavorite(it)) }
     val events = BubbleEvents(send, nav, palette, { overlay.open(ConversationOverlay.Emoji(it.id)) },
@@ -105,12 +103,8 @@ private fun ConversationContent(state: ConversationUiState, nav: ConversationNav
     val composer = ComposerEvents(send) { overlay.open(ConversationOverlay.Attach) }
     val acknowledge by rememberUpdatedState(send)
 
-    LaunchedEffect(state.focusField, state.canWrite) {
-        if (state.focusField && state.canWrite) {
-            runCatching { focus.requestFocus() }
-            keyboard?.show()
-            acknowledge(ConversationAction.FieldFocused)
-        }
+    FocusWhenResumed(focus, asked = state.focusField && state.canWrite) {
+        acknowledge(ConversationAction.FieldFocused)
     }
 
     Box(Modifier.fillMaxSize()) {

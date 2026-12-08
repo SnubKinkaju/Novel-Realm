@@ -31,6 +31,8 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.scaffold.TwoPanelBox
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.settings.preferencePane
 import com.novelrealm.mobile.feature.settings.downloads.DownloadShortcutsPanel
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
@@ -45,6 +47,8 @@ private const val HALF = 0.5f
 @Composable
 internal fun SettingsScreen(navigation: SettingsNavigation, modifier: Modifier = Modifier,
     detail: @Composable (Page) -> Unit) {
+    ReportOpened(Opening.Settings, ready = true)
+
     if (!isTabletLayout()) {
         SettingsList(navigation, modifier = modifier)
 

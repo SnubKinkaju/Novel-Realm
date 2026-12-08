@@ -17,12 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -34,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.readertext.readerTextStyle
 
 private val LightBackground = Color(0xFFFDFDFD)
 private val LightText = Color(0xFF1A1A1E)
@@ -74,13 +72,6 @@ fun readerColors(theme: ReaderTheme): Pair<Color, Color> = when (theme) {
     ReaderTheme.OLED -> OledBackground to OledText
 }
 
-private val ReaderFont.fontFamily: FontFamily
-    get() = when (this) {
-        ReaderFont.SANS -> FontFamily.SansSerif
-        ReaderFont.SERIF -> FontFamily.Serif
-        ReaderFont.MONO -> FontFamily.Monospace
-    }
-
 /**
  * The gap between paragraphs is a multiple of the text size, so it is computed from sp rather than dp: it then
  * follows the font scale set in Android, where dp would drift apart from the text for readers who enlarge it.
@@ -96,13 +87,7 @@ fun rememberReaderStyle(prefs: ReaderPreferences, appearance: NrAppearance = mat
         appearance = appearance,
         background = background,
         foreground = foreground,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            fontSize = prefs.fontSize.sp,
-            lineHeight = (prefs.fontSize * prefs.lineHeight).sp,
-            fontFamily = prefs.font.fontFamily,
-            textAlign = if (prefs.justify) TextAlign.Justify else TextAlign.Start,
-            letterSpacing = 0.sp,
-        ),
+        textStyle = readerTextStyle(MaterialTheme.typography.bodyLarge, prefs.type),
         paragraphSpacing = paragraphSpacing,
         horizontalPadding = prefs.margin.dp,
     )

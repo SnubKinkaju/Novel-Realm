@@ -1,9 +1,13 @@
 package com.novelrealm.baselineprofile.member
 
 import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.benchmark.macro.Metric
 import com.novelrealm.baselineprofile.journey.ITERATIONS
 import com.novelrealm.baselineprofile.journey.JourneyRule
+import com.novelrealm.baselineprofile.journey.OpeningSection
 import com.novelrealm.baselineprofile.journey.awaitLibrary
+import com.novelrealm.baselineprofile.journey.frameMetric
+import com.novelrealm.baselineprofile.journey.openingMetrics
 import com.novelrealm.baselineprofile.journey.signInOnce
 import org.junit.Before
 import org.junit.Rule
@@ -59,7 +63,7 @@ class ProfileMessagesSettingsJourneys {
     fun filterNotifications() = journey(setup = { device.openNotifications() }) { device.filterNotifications() }
 
     @Test
-    fun openMailbox() = journey(setup = { device.openFeed() }) {
+    fun openMailbox() = journey(setup = { device.openFeed() }, openingMetrics(OpeningSection.Mailbox)) {
         device.openMailbox()
         device.closeMailbox()
     }
@@ -83,13 +87,15 @@ class ProfileMessagesSettingsJourneys {
     fun conversationComposer() = journey(setup = { inConversation() }) { device.focusComposer() }
 
     @Test
-    fun newMessage() = journey(setup = { inMailbox() }) { device.searchRecipient() }
+    fun newMessage() = journey(setup = { inMailbox() }, openingMetrics(OpeningSection.NewMessage)) {
+        device.searchRecipient()
+    }
 
     @Test
     fun messageSettings() = journey(setup = { inMailbox() }) { device.browseMessageSettings() }
 
     @Test
-    fun openSettings() = journey(setup = { device.awaitOwnProfile() }) {
+    fun openSettings() = journey(setup = { device.awaitOwnProfile() }, openingMetrics(OpeningSection.Settings)) {
         device.openSettings()
         device.flingThrough("the settings")
         device.closeSettings()
@@ -162,16 +168,23 @@ class ProfileMessagesSettingsJourneys {
         device.closeSettingsPage(parents.lastOrNull()?.content ?: SETTINGS_TITLE)
     }
 
-    /** One journey from a new process on the library: [setup] leads to the screen, [measure] is measured. */
-    private fun journey(setup: MacrobenchmarkScope.() -> Unit, measure: MacrobenchmarkScope.() -> Unit) =
-        benchmark.measureRepeated(
-            iterations = ITERATIONS,
-            setupBlock = {
-                killProcess()
-                startActivityAndWait()
-                device.awaitLibrary()
-                setup()
-            },
-            measureBlock = measure,
-        )
+    /**
+     * One journey from a new process on the library: [setup] leads to the screen, [measure] is measured, its frames
+     * or the [metrics] of an opening.
+     */
+    private fun journey(
+        setup: MacrobenchmarkScope.() -> Unit,
+        metrics: List<Metric> = listOf(frameMetric()),
+        measure: MacrobenchmarkScope.() -> Unit,
+    ) = benchmark.measureRepeated(
+        iterations = ITERATIONS,
+        setupBlock = {
+            killProcess()
+            startActivityAndWait()
+            device.awaitLibrary()
+            setup()
+        },
+        metrics = metrics,
+        measureBlock = measure,
+    )
 }

@@ -96,6 +96,10 @@ fun shouldSavePosition(percent: Int, lastSavedPercent: Int): Boolean {
 fun resumePercent(progress: ChapterProgress?): Int =
     progress?.scrollPosition?.takeIf { !progress.read && it in 1 until FINISHED_PERCENT } ?: 0
 
+/** Where a chapter opens: at its top when the route asks for it, at the position [saved] for it otherwise. */
+internal fun ReaderRoute.openingPercent(chapterId: Long, saved: Map<Long, ChapterProgress>): Int =
+    if (fromTop && chapterId == this.chapterId) 0 else resumePercent(saved[chapterId])
+
 internal fun ApiResult.Error.readerMessage(): String = when (code) {
     null -> withoutStatus(CONNECTION_FAILURE)
     HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."

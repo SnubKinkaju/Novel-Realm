@@ -8,13 +8,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,8 +21,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import com.novelrealm.mobile.core.designsystem.motion.loopsAnimations
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -34,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import kotlin.math.roundToInt
 
 private const val ROW_COUNT = 5
 
@@ -57,18 +64,14 @@ fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner:
         clip = true
     }
 
-    BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription =
-        "Chargement" }.then(pulsing).fillMaxWidth()) {
-        val gutter = NrLayout.pageGutter(maxWidth)
-        val columns =
-            ((maxWidth - gutter * 2 + NrLayout.gridGap) / (NrSize.gridMin + NrLayout.gridGap)).toInt().coerceAtLeast(1)
-        Column(Modifier.padding(gutter), verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+    // A Layout reads the width it is given while it measures, so the skeleton composes in one pass on the first frame
+    // of a screen, where a BoxWithConstraints would compose it again inside its own measure.
+    Layout({
+        Column(verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
             when (pattern) {
-                NrSkeletonPattern.MediaGrid -> repeat(2) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(NrLayout.gridGap)) {
-                        repeat(columns) { Box(Modifier.weight(1f).aspectRatio(NrLayout.coverRatio).then(bone)) }
-                    }
-                }
+                NrSkeletonPattern.MediaGrid -> repeat(2) { SkeletonCovers(coverColumns(window) + 1) }
                 NrSkeletonPattern.Row -> repeat(ROW_COUNT) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(NrLayout.rowGap)) {
@@ -78,6 +81,39 @@ fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner:
                 }
                 NrSkeletonPattern.Text -> repeat(PARAGRAPH_COUNT) { SkeletonLines() }
             }
+        }
+    }, modifier.clearAndSetSemantics { contentDescription = "Chargement" }.then(pulsing).fillMaxWidth(),
+        GutterPolicy)
+}
+
+private val GutterPolicy = MeasurePolicy { measurables, constraints ->
+    val gutter = NrLayout.pageGutter(constraints.maxWidth.toDp()).roundToPx()
+    val bones = measurables.single().measure(constraints.offset(-2 * gutter, -2 * gutter).copyMaxDimensions())
+    val width = constraints.constrainWidth(bones.width + 2 * gutter)
+
+    layout(width, constraints.constrainHeight(bones.height + 2 * gutter)) { bones.place(gutter, gutter) }
+}
+
+private fun coverColumns(width: Dp): Int {
+    val inner = width - NrLayout.pageGutter(width) * 2
+
+    return ((inner + NrLayout.gridGap) / (NrSize.gridMin + NrLayout.gridGap)).toInt().coerceAtLeast(1)
+}
+
+/** A row of grid covers, as many of the [most] composed as fit: the window's count, and one more, bounds them. */
+@Composable
+private fun SkeletonCovers(most: Int) {
+    val bone = Modifier.background(MaterialTheme.colorScheme.outlineVariant, NrShape.small)
+
+    Layout({ repeat(most) { Box(bone) } }) { measurables, constraints ->
+        val gap = NrLayout.gridGap.roundToPx()
+        val columns = ((constraints.maxWidth + gap) / (NrSize.gridMin.roundToPx() + gap)).coerceIn(1, measurables.size)
+        val cell = (constraints.maxWidth - gap * (columns - 1)) / columns
+        val height = (cell / NrLayout.coverRatio).roundToInt()
+        val covers = measurables.take(columns).map { it.measure(Constraints.fixed(cell, height)) }
+
+        layout(constraints.maxWidth, height) {
+            covers.forEachIndexed { index, cover -> cover.place(index * (cell + gap), 0) }
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.profile.overview
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.novelrealm.mobile.core.data.account.MemberListTab
@@ -8,7 +10,9 @@ import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object ProfileRoute : NavKey
+data object ProfileRoute : NavKey, TracedRoute {
+    override val opening: Opening get() = Opening.Profile
+}
 
 /** A list of a member's readers to open; [known] says the viewer follows some of the member's followers. */
 data class ReadersRequest(val memberId: Long, val pseudo: String, val tab: MemberListTab, val owner: Boolean,

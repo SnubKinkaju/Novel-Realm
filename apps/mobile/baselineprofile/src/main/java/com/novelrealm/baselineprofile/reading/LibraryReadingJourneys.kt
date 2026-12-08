@@ -1,11 +1,15 @@
 package com.novelrealm.baselineprofile.reading
 
 import com.novelrealm.baselineprofile.journey.JourneyRule
+import com.novelrealm.baselineprofile.journey.OpeningSection
 import com.novelrealm.baselineprofile.journey.READER_NOVEL
+import com.novelrealm.baselineprofile.journey.awaitLibrary
 import com.novelrealm.baselineprofile.journey.openChapter
 import com.novelrealm.baselineprofile.journey.openReaderNovel
+import com.novelrealm.baselineprofile.journey.openingMetrics
 import com.novelrealm.baselineprofile.journey.signInOnce
 import com.novelrealm.baselineprofile.screen.COMMENTS_NOVEL
+import com.novelrealm.baselineprofile.screen.ReadingPlace
 import com.novelrealm.baselineprofile.screen.browseHistory
 import com.novelrealm.baselineprofile.screen.browseLibraryOptions
 import com.novelrealm.baselineprofile.screen.browseLibrarySettings
@@ -27,6 +31,7 @@ import com.novelrealm.baselineprofile.screen.openHistory
 import com.novelrealm.baselineprofile.screen.openNovel
 import com.novelrealm.baselineprofile.screen.openReviews
 import com.novelrealm.baselineprofile.screen.openSettings
+import com.novelrealm.baselineprofile.screen.placeReading
 import com.novelrealm.baselineprofile.screen.quotePassage
 import com.novelrealm.baselineprofile.screen.scrollCatalog
 import com.novelrealm.baselineprofile.screen.scrollChapters
@@ -109,7 +114,9 @@ class NovelScreenJourneys {
     fun signIn() = signInOnce()
 
     @Test
-    fun openNovel() = benchmark.journey(setup = {}) { device.openNovel(READER_NOVEL) }
+    fun openNovel() = benchmark.journey(setup = {}, openingMetrics(OpeningSection.Novel)) {
+        device.openNovel(READER_NOVEL)
+    }
 
     @Test
     fun scrollChapters() = benchmark.journey(setup = { device.openReaderNovel() }) { device.scrollChapters() }
@@ -139,14 +146,19 @@ class ReaderScreenJourneys {
     @Before
     fun signIn() = signInOnce()
 
+    /** The reader opened at the top of a chapter, as « Commencer » opens it, or a chapter left at its start. */
     @Test
-    fun openReader() = benchmark.journey(setup = { device.openReaderNovel() }) { device.openChapter() }
+    fun openReaderAtTop() = openReader(ReadingPlace.Top)
+
+    /** The reader opened where the reading stopped, the common case: the chapter laid out down to that place. */
+    @Test
+    fun openReaderResumed() = openReader(ReadingPlace.Saved)
 
     @Test
     fun turnPages() = benchmark.journey(setup = {
         device.openReaderNovel()
         device.openChapter()
-    }) { device.turnPages() }
+    }, openingMetrics()) { device.turnPages() }
 
     @Test
     fun readerSettingsSheet() = benchmark.journey(setup = {
@@ -167,5 +179,26 @@ class ReaderScreenJourneys {
     fun quotePassage() = benchmark.journey(setup = {
         device.openNovel(COMMENTS_NOVEL)
         device.openFirstChapter()
-    }) { device.quotePassage() }
+    }, openingMetrics()) { device.quotePassage() }
+
+    /**
+     * Opens the chapter of the resume bar of [READER_NOVEL], the reading first placed at [place] once, in a process of
+     * its own, so that each measured opening stays the first of its process.
+     */
+    private fun openReader(place: ReadingPlace) {
+        var placed = false
+
+        benchmark.journey(setup = {
+            if (!placed) {
+                device.openReaderNovel()
+                device.placeReading(place)
+                placed = true
+                killProcess()
+                startActivityAndWait()
+                device.awaitLibrary()
+            }
+
+            device.openReaderNovel()
+        }, openingMetrics(OpeningSection.Reader)) { device.openChapter() }
+    }
 }

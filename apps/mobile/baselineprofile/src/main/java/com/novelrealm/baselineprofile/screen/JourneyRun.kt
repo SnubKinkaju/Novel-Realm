@@ -1,6 +1,7 @@
 package com.novelrealm.baselineprofile.screen
 
 import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.benchmark.macro.Metric
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -10,6 +11,7 @@ import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.ITERATIONS
 import com.novelrealm.baselineprofile.journey.JourneyRule
 import com.novelrealm.baselineprofile.journey.awaitLibrary
+import com.novelrealm.baselineprofile.journey.frameMetric
 import com.novelrealm.baselineprofile.journey.poll
 import com.novelrealm.baselineprofile.journey.retrying
 
@@ -20,21 +22,25 @@ private const val BACK_ARRIVAL_MS = 3_000L
 private const val SHEET_TOP_SHARE = 6
 
 /**
- * Measures the frames of [measure], each iteration in a new process started on the library and brought by [setup] to
- * where the journey starts: the app left on a chapter would open on it again, and the first visit of a screen in a
- * process is the one whose code and shaders are cold.
+ * Measures [metrics], the frames by default, of [measure], each iteration in a new process started on the library and
+ * brought by [setup] to where the journey starts: the app left on a chapter would open on it again, and the first visit
+ * of a screen in a process is the one whose code and shaders are cold.
  */
-fun JourneyRule.journey(setup: MacrobenchmarkScope.() -> Unit, measure: MacrobenchmarkScope.() -> Unit) =
-    measureRepeated(
-        iterations = ITERATIONS,
-        setupBlock = {
-            killProcess()
-            startActivityAndWait()
-            device.awaitLibrary()
-            setup()
-        },
-        measureBlock = measure,
-    )
+fun JourneyRule.journey(
+    setup: MacrobenchmarkScope.() -> Unit,
+    metrics: List<Metric> = listOf(frameMetric()),
+    measure: MacrobenchmarkScope.() -> Unit,
+) = measureRepeated(
+    iterations = ITERATIONS,
+    setupBlock = {
+        killProcess()
+        startActivityAndWait()
+        device.awaitLibrary()
+        setup()
+    },
+    metrics = metrics,
+    measureBlock = measure,
+)
 
 /**
  * Presses back until [screen] shows, at most [BACK_PRESSES] times: a field may take the first press to close its

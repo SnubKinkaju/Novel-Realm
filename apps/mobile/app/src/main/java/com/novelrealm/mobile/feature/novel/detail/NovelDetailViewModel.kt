@@ -21,12 +21,16 @@ import com.novelrealm.mobile.core.network.presentationMessage
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.selection.ChapterMark
+import com.novelrealm.mobile.feature.novel.resume.opening
 import com.novelrealm.mobile.feature.novel.selection.markFor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,6 +67,12 @@ class NovelDetailViewModel(
             marksKnown = true
             edit { seeded }
             fetch(refresh = true)
+        }
+
+        // The chapter the resume bar shows is made ready for the reader before the tap, the last one shown alone.
+        viewModelScope.launch {
+            uiState.map { state -> state.resumeTarget?.opening(state.resume) }.distinctUntilChanged()
+                .collectLatest { opening -> opening?.let { chapterRepository.prepare(it.chapterId, it.percent) } }
         }
     }
 

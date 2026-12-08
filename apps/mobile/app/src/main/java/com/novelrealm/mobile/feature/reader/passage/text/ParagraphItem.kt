@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.onLongClick
@@ -87,7 +86,7 @@ internal fun ParagraphItem(
     val marksArriveLate = remember { paragraph.activity == null }
 
     val measure = if (paragraph.measured) {
-        Modifier.onGloballyPositioned { coordinates ->
+        Modifier.onPlaced { coordinates ->
             onAction(ParagraphAction.Measure(coordinates.positionInParent().y.roundToInt()))
         }
     } else Modifier

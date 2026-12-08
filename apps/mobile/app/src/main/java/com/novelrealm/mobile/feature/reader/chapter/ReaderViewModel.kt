@@ -70,7 +70,7 @@ class ReaderViewModel(
     private var opened: Long? = null
     private var requestedChapter = savedStateHandle.readingChapter(reading.value.route)
     private var load: Job? = null
-    private var prefetching: Pair<Long, Job>? = null
+    private var prepared: Long? = null
 
     /** The progress and the bookmarks of the novel, which the resume position and the bookmark icon need. */
     private val personalLoaded = CompletableDeferred<Unit>()
@@ -155,7 +155,6 @@ class ReaderViewModel(
         load = viewModelScope.launch {
             val marks = chapterActivity.requestMarks(chapterId, viewModelScope)
             val personal = if (kind == ChapterLoad.RETRY) retryNovel() else null
-            prefetching?.takeIf { (id) -> id == chapterId }?.second?.join()
 
             val result = chapterRepository.getChapter(chapterId)
             personalLoaded.await()
@@ -187,7 +186,7 @@ class ReaderViewModel(
                 loadingAdjacent = false,
                 error = null,
                 chapter = chapter,
-                initialPercent = if (route.fromTop && chapterId == route.chapterId) 0 else resumePercent(saved),
+                initialPercent = route.openingPercent(chapterId, progress.entries),
                 isFavorite = chapterId in favorites.ids,
                 isRead = saved?.read == true,
             ).withNeighbours()
@@ -196,15 +195,17 @@ class ReaderViewModel(
 
     /**
      * As Mihon does, the next chapter is fetched once the current one shows, so that opening it takes no wait; the
-     * marks under its paragraphs too, so that they show with its text.
+     * marks under its paragraphs too, so that they show with its text, and its words shaped, so that its first frame
+     * does not shape them. A chapter opened without being prepared is not shaped on its way to the screen: shaped
+     * while the main thread lays it out, its words would contend for the text engine's cache and slow that frame.
      */
     private fun prefetchNext() {
         val state = reading.value
         val next = state.nextChapter?.id ?: return
 
-        if (opened != state.chapter?.id || prefetching?.first == next) return
-        prefetching = next to viewModelScope.launch { chapterRepository.prefetch(next) }
-        viewModelScope.launch { chapterActivity.prefetchMarks(next) }
+        if (opened != state.chapter?.id || prepared == next) return
+        prepared = next
+        viewModelScope.launch { chapterRepository.prepare(next, state.route.openingPercent(next, progress.entries)) }
     }
 
     private fun shown(chapterId: Long) {

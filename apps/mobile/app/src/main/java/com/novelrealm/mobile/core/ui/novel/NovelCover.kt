@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.ui.novel
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
@@ -29,12 +30,14 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.request.ImageRequest
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -81,10 +84,9 @@ internal fun NrAppearance.NovelArtwork(coverUrl: String?, contentDescription: St
     val tone = coverTone(frame.artworkKey ?: named ?: coverUrl.orEmpty())
 
     val mark = if (title == null) rememberVectorPainter(Icons.AutoMirrored.Outlined.MenuBook) else null
-    val loading = remember(tone) { BlankCoverPainter(tone) }
     val missing = remember(tone, mark) { BlankCoverPainter(tone, mark) }
     var failed by remember(url) { mutableStateOf(url == null) }
-    val onError: ((AsyncImagePainter.State.Error) -> Unit)? = if (title == null) null else { _ -> failed = true }
+    val onFail: (() -> Unit)? = if (title == null) null else { { failed = true } }
 
     // As Mihon's MangaCover, the blank cover is a painter of the image, not a node under it: nothing is composed under
     // a loaded image, and only a cover with a title composes it, once it knows it has no image.
@@ -94,8 +96,7 @@ internal fun NrAppearance.NovelArtwork(coverUrl: String?, contentDescription: St
         if (url == null) {
             Spacer(Modifier.matchParentSize().paint(missing))
         } else {
-            AsyncImage(url, null, Modifier.matchParentSize(), placeholder = loading, error = missing,
-                onError = onError, contentScale = ContentScale.Crop)
+            CoverImage(url, tone, missing, onFail)
         }
 
         if (failed && title != null) {
@@ -105,6 +106,42 @@ internal fun NrAppearance.NovelArtwork(coverUrl: String?, contentDescription: St
         }
     }
 }
+
+/**
+ * The cover at the size of its place, which draws at once the copy in memory of the same image at another size, such
+ * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives.
+ */
+@Composable
+fun rememberCoverRequest(url: String): ImageRequest {
+    val context = LocalContext.current.applicationContext
+
+    return remember(context, url) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build() }
+}
+
+@Composable
+private fun BoxScope.CoverImage(url: String, tone: Color, missing: Painter, onFail: (() -> Unit)?) {
+    val onState: ((AsyncImagePainter.State) -> Unit)? = onFail?.let { fail ->
+        { state -> if (state is AsyncImagePainter.State.Error) fail() }
+    }
+
+    AsyncImage(rememberCoverRequest(url), null, Modifier.matchParentSize(),
+        transform = rememberCoverStates(tone, missing), onState = onState, contentScale = ContentScale.Crop)
+}
+
+/** The blank cover while the image loads without a copy in memory, and with [missing] once it failed. */
+@Composable
+private fun rememberCoverStates(tone: Color, missing: Painter): (AsyncImagePainter.State) -> AsyncImagePainter.State {
+    val loading = remember(tone) { BlankCoverPainter(tone) }
+
+    return remember(loading, missing) { { state -> coverState(state, loading, missing) } }
+}
+
+private fun coverState(state: AsyncImagePainter.State, loading: Painter, missing: Painter): AsyncImagePainter.State =
+    when (state) {
+        is AsyncImagePainter.State.Loading -> if (state.painter == null) state.copy(painter = loading) else state
+        is AsyncImagePainter.State.Error -> state.copy(painter = missing)
+        else -> state
+    }
 
 private val shade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)))
 private val markTint = ColorFilter.tint(NrSharedTokens.Light.onMedia)

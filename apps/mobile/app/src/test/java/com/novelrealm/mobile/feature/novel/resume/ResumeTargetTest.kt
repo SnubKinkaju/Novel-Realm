@@ -31,4 +31,14 @@ class ResumeTargetTest {
     fun rereadingOpensTheFirstChapterAtTheTop() {
         assertEquals(ResumeTarget(Chapters[0], "Relire depuis le début", fromTop = true), target(ResumeMode.REREAD, 0))
     }
+
+    @Test
+    fun theChapterIsPreparedWhereTheResumeBarOpensIt() {
+        val resumed = NovelResumeResponse(null, ResumeMode.RESUME, 0, ResumeChapter(Chapters[2].id, 3, 42),
+            Chapters.size)
+        val reread = resumed.copy(mode = ResumeMode.REREAD)
+
+        assertEquals(ResumeOpening(Chapters[2].id, 42), resumeTargetOf(Chapters, resumed)?.opening(resumed))
+        assertEquals(ResumeOpening(Chapters[2].id, 0), resumeTargetOf(Chapters, reread)?.opening(reread))
+    }
 }

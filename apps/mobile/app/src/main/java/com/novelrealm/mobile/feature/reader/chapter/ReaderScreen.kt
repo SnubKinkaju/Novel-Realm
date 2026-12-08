@@ -35,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.novel.displayTitle
+import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
 import com.novelrealm.mobile.feature.reader.page.ChapterPage
 import com.novelrealm.mobile.feature.reader.page.ChapterPageContent
@@ -52,7 +53,6 @@ import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
 import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
-import com.novelrealm.mobile.feature.reader.passage.text.readerBlocks
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBanner
@@ -143,9 +143,9 @@ private fun NrAppearance.ReaderSurface(
         ReaderFrame(uiState, screen, style, onScreenAction)
 
         if (uiState.chapter != null) ReaderOverlayPanel(uiState, screen, onScreenAction, style)
-    }
 
-    if (uiState.loadingAdjacent) style.appearance.ReaderAdjacentLoading()
+        if (uiState.loadingAdjacent) style.appearance.ReaderAdjacentLoading()
+    }
 }
 
 @Composable

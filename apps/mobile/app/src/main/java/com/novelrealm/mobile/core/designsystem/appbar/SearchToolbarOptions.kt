@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,5 +90,5 @@ private fun SearchInput(searchQuery: String, onChangeSearchQuery: (String?) -> U
                 overflow = TextOverflow.Ellipsis)
             inner()
         } })
-    SideEffect(Unit) { if (searchQuery.isEmpty()) { focus.requestFocus(); keyboard?.show() } }
+    FocusWhenResumed(focus, asked = remember { searchQuery.isEmpty() })
 }

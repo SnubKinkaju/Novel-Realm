@@ -7,11 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -47,10 +50,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
@@ -221,15 +224,29 @@ internal fun ReaderLoading(owner: NrAppearance = materialAppearance()) {
         owner = owner)
 }
 
-/** Mihon's dialog while a neighbour loads: the chapter and its bars stay under it, and it takes no dismissal. */
+/**
+ * Mihon's loading card while a neighbour loads, over the chapter and its bars, which take no touch meanwhile. It is
+ * drawn in the reader's own window, and only from [SKELETON_DELAY_MILLIS] on, as the reader's skeleton: a neighbour
+ * read from the disk or already fetched opens with no card at all.
+ */
 @Composable
-internal fun NrAppearance.ReaderAdjacentLoading() {
-    Dialog(onDismissRequest = {}) {
-        NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal)) {
-            Row(Modifier.padding(NrSpace.xxl), horizontalArrangement = Arrangement.spacedBy(NrSpace.lg),
-                verticalAlignment = Alignment.CenterVertically) {
-                NrProgress(decorative = true, owner = this@ReaderAdjacentLoading)
-                NrText(NrTextRole.Body, "Chargement…")
+internal fun NrAppearance.ReaderAdjacentLoading(modifier: Modifier = Modifier) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SKELETON_DELAY_MILLIS)
+        visible = true
+    }
+
+    Box(modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
+        contentAlignment = Alignment.Center) {
+        if (visible) {
+            Box(Modifier.matchParentSize().background(colors.scrim))
+            NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal)) {
+                Row(Modifier.padding(NrSpace.xxl), horizontalArrangement = Arrangement.spacedBy(NrSpace.lg),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    NrProgress(decorative = true, owner = this@ReaderAdjacentLoading)
+                    NrText(NrTextRole.Body, "Chargement…")
+                }
             }
         }
     }

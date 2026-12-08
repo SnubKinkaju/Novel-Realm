@@ -52,6 +52,7 @@ import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.core.ui.novel.rememberCoverRequest
 import kotlinx.coroutines.launch
 
 private const val BACKDROP_OPACITY = 0.2f
@@ -63,8 +64,10 @@ internal fun NovelHeader(novel: NovelDetailResponse, topPadding: Dp, search: (St
     wide: Boolean = false) {
     var coverOpen by rememberSaveable(novel.id) { mutableStateOf(false) }
     val background = MaterialTheme.colorScheme.background
+    val backdrop = resolveImageUrl(novel.coverImageUrl)?.let { rememberCoverRequest(it) }
+
     Box(Modifier.fillMaxWidth()) {
-        AsyncImage(resolveImageUrl(novel.coverImageUrl), null, Modifier.matchParentSize().drawWithContent {
+        AsyncImage(backdrop, null, Modifier.matchParentSize().drawWithContent {
             drawContent()
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, background)))
         }.blur(4.dp).alpha(BACKDROP_OPACITY), contentScale = ContentScale.Crop)

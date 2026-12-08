@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -31,7 +31,7 @@ internal fun ColumnScope.ChapterEndSection(
     ChapterNavigation(content, onAction, Modifier.padding(horizontal = inset), owner = content.display.style.appearance)
     Spacer(Modifier.height(NrSpace.xxl))
     OrphanedCommentsPanel(screen.chapterId, content.display.style.foreground, Modifier.padding(horizontal = inset))
-    Box(Modifier.fillMaxWidth().padding(horizontal = inset).onGloballyPositioned {
+    Box(Modifier.fillMaxWidth().padding(horizontal = inset).onPlaced {
         screen.discussionTop = it.positionInParent().y.toInt()
     }) {
         val revealed = screen.focus.requestedComment.takeIf { screen.focus.requestedBlock < 0 } ?: NO_COMMENT

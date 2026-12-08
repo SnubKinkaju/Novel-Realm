@@ -21,3 +21,12 @@ fun resumeTargetOf(chapters: List<ChapterResponse>, resume: NovelResumeResponse?
         }
     }
 }
+
+/** The chapter the resume bar opens, and where in its text: its top for a new reading or a reread. */
+data class ResumeOpening(val chapterId: Long, val percent: Int)
+
+fun ResumeTarget.opening(resume: NovelResumeResponse?): ResumeOpening {
+    val saved = resume?.target?.scrollPosition?.takeIf { !fromTop && resume.mode == ResumeMode.RESUME }
+
+    return ResumeOpening(chapter.id, saved ?: 0)
+}

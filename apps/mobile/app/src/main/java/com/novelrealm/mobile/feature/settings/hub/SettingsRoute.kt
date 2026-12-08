@@ -1,10 +1,14 @@
 package com.novelrealm.mobile.feature.settings.hub
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object SettingsRoute : NavKey
+data object SettingsRoute : NavKey, TracedRoute {
+    override val opening: Opening get() = Opening.Settings
+}
 
 /**
  * [onOpen] opens a category on a phone; a tablet shows it beside the list instead. [onOpenQueue] opens the download

@@ -7,16 +7,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.spatial.RelativeLayoutBounds
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import com.novelrealm.mobile.feature.reader.quote.highlight.ParagraphHighlight
 
+/**
+ * What a paragraph of the chapter needs to take part in a selection. Its bounds, in the chapter scrolled to its top,
+ * do not change while the chapter scrolls: [onPlaced] measures them when the paragraph is placed again, a new layout
+ * of the chapter, and [onMoved] once a move of what holds it settles, such as the slide of the screen that opens.
+ */
 internal class ParagraphSelection(
     val highlight: ParagraphHighlight,
     val onTextLayout: (TextLayoutResult) -> Unit,
-    val onPositioned: (LayoutCoordinates) -> Unit,
+    val onPlaced: (LayoutCoordinates) -> Unit,
+    val onMoved: (RelativeLayoutBounds) -> Unit,
     val selectWord: (Offset) -> Boolean,
     val selectParagraph: () -> Unit,
 )
@@ -39,11 +49,16 @@ internal fun rememberParagraphSelection(
             origin = { quote.motion.origin?.minus(paragraph.bounds.topLeft) },
         ),
         onTextLayout = { paragraph.textLayout = it },
-        onPositioned = {
-            val origin = it.positionInRoot() + Offset(0f, scroll.value.toFloat())
-            paragraph.bounds = Rect(origin, it.size.toSize())
+        onPlaced = { paragraph.bounds = scrolledToTop(it.positionInRoot(), it.size.toSize(), scroll) },
+        onMoved = {
+            val size = IntSize(it.width, it.height).toSize()
+
+            paragraph.bounds = scrolledToTop(it.positionInRoot.toOffset(), size, scroll)
         },
         selectWord = { quote.selectWord(index, it) },
         selectParagraph = { quote.selectParagraph(index) },
     )
 }
+
+private fun scrolledToTop(inRoot: Offset, size: Size, scroll: ScrollState): Rect =
+    Rect(inRoot + Offset(0f, scroll.value.toFloat()), size)
