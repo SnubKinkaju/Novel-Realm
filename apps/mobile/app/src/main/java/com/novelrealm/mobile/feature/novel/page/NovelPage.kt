@@ -3,9 +3,6 @@ package com.novelrealm.mobile.feature.novel.page
 
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -125,10 +122,8 @@ private fun ReadingBar(data: NovelPageData, state: NovelPageState, act: (NovelDe
     val scope = rememberCoroutineScope()
     val glide = !rememberReducedMotion()
 
-    AnimatedVisibility(shown, placement, enter = expandVertically(expandFrom = Alignment.Bottom),
-        exit = shrinkVertically(shrinkTowards = Alignment.Bottom)) {
-        val resume = target ?: return@AnimatedVisibility
-        ResumeBar(resume, ResumeActions({ act(NovelDetailAction.OpenChapter(resume.chapter.id)) },
-            state.locator(resume.chapter, data.chapters, scope, glide)))
+    if (shown) {
+        ResumeBar(target, ResumeActions({ act(NovelDetailAction.OpenChapter(target.chapter.id)) },
+            state.locator(target.chapter, data.chapters, scope, glide)), placement)
     }
 }
