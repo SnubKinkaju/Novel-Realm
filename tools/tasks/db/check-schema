@@ -14,9 +14,14 @@ readonly DATABASES=(nr_check_init nr_check_migr)
 # The temporary folder of the introspections, removed on exit with the throwaway databases.
 work=''
 
+# Runs psql on the database given first; the other arguments go to psql.
 psql_in() {
+  local database=$1
+
+  shift
   # The idempotent migrations notice every object they find already there: only warnings and errors matter here.
-  compose exec -T -e PGOPTIONS=-cclient_min_messages=warning postgres psql -U novelrealm -v ON_ERROR_STOP=1 -q -d "$1"
+  compose exec -T -e PGOPTIONS=-cclient_min_messages=warning postgres \
+    psql -U novelrealm -v ON_ERROR_STOP=1 -q -d "$database" "$@"
 }
 
 cleanup() {
