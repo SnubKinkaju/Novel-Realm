@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS novels (
     is_featured     BOOLEAN NOT NULL DEFAULT FALSE,    -- "à la une" sur l'Accueil
     is_nsfw         BOOLEAN NOT NULL DEFAULT FALSE,    -- contenu adulte (filtrage de découverte)
     -- Identité SOURCE + signaux de fraîcheur (ingestion V2 chikari, cf.
-    -- db/migrations/2026-08-25_chikari_ingestion.sql et docs/INGESTION_V2.md).
+    -- db/migrations/2026-08-25_chikari_ingestion.sql et docs/features/ingestion.md).
     source                 VARCHAR(32),                -- ex. "chikari" ; NULL = roman hérité
     source_id              BIGINT,                     -- id stable chez la source
     source_slug            VARCHAR(255),               -- slug chez la source
@@ -393,9 +393,10 @@ CREATE TABLE IF NOT EXISTS comment_mention (
     CONSTRAINT comment_mention_once_uq UNIQUE (source_kind, source_id, mentioned_user_id)
 );
 
--- Les mentions d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_mention_source
-    ON comment_mention (source_kind, source_id);
+-- Les mentions d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert la cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_mention_user
+    ON comment_mention (mentioned_user_id);
 
 -- ──────────────── Réactions emoji sur les commentaires ───────────────
 -- Le pendant, sur les COMMENTAIRES, des réactions déjà présentes sur les
@@ -420,9 +421,11 @@ CREATE TABLE IF NOT EXISTS comment_reaction (
         UNIQUE (source_kind, source_id, user_id, emoji)
 );
 
--- Les réactions d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_reaction_source
-    ON comment_reaction (source_kind, source_id);
+-- Les réactions d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert les réactions fréquentes d'un lecteur et la
+-- cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_reaction_user
+    ON comment_reaction (user_id, created_at DESC);
 
 -- Votes (pouce vert / pouce rouge) sur les commentaires.
 -- Polymorphe comme comment_reaction : source_kind + source_id désignent la
@@ -443,9 +446,10 @@ CREATE TABLE IF NOT EXISTS comment_vote (
         UNIQUE (source_kind, source_id, user_id)
 );
 
--- Les votes d'une page de fils, en une requête.
-CREATE INDEX IF NOT EXISTS idx_comment_vote_source
-    ON comment_vote (source_kind, source_id);
+-- Les votes d'une page de fils passent par l'index de la contrainte
+-- unique ; celui-ci sert la cascade d'un compte supprimé.
+CREATE INDEX IF NOT EXISTS idx_comment_vote_user
+    ON comment_vote (user_id);
 
 -- ──────────────────────────── GIF favoris ───────────────────────────
 -- The favourite GIFs of a member, kept by the server so that they follow
