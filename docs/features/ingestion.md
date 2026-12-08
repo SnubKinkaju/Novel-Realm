@@ -13,7 +13,7 @@ chikari.moe is a SvelteKit site with a JSON API. It hosts both webtoons (`/api/s
 
 | Need | Request | What the ingestion reads |
 |---|---|---|
-| The catalogue | `GET /api/novels?offset=N&limit=N&sort=added` | `items[]` (id, slug, title, status, cover, NSFW flag, chapter count, last chapter date), `total` |
+| The catalogue | `GET /api/series?type=novel&offset=N&limit=N&sort=added` | `items[]` (id, slug, title, status, cover, NSFW flag, chapter count, last chapter date), `total` |
 | One novel | `GET /api/novels/<slug>` | stable numeric `id`, title, description, cover, status, `is_nsfw`, `chapter_count`, `latest_number`, `last_chapter_at`, `genres[]`, `authors[]` with their role |
 | Its chapters | `GET /api/novels/<slug>/chapters?offset=N&limit=100` | `items[]` with `number` and `title`, `total` |
 | One chapter | `GET /api/novels/<slug>/chapters/<number>/read` | `body` (the text), `title`, `locked` |
