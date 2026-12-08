@@ -1,103 +1,113 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.auth.form
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.brand.NrBrandLockup
+import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
+import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NovelRealmWordmark
+import kotlin.math.roundToInt
 
-private const val SUBTITLE_ALPHA = 0.7f
-private val compactHeight = 480.dp
+private const val TAGLINE = "Romans web & communauté"
 
+private const val FIELDS_LINE = 0.46f
+
+/** [extra] holds the fields only the sign-up asks: without it, the sign-in keeps their place empty. */
+internal class AuthSlots(
+    val fields: @Composable () -> Unit,
+    val extra: (@Composable () -> Unit)?,
+    val action: @Composable () -> Unit,
+    val switch: @Composable () -> Unit,
+)
+
+/**
+ * The brand, the fields and the action sit at the same places in both forms, so that switching from one to the other
+ * only reveals the field the sign-up adds. The action follows the form while the page has room for both, and rests at
+ * the bottom of the page otherwise, over the keyboard once it opens: the brand and the link to the other form fold away
+ * as the keyboard rises.
+ */
 @Composable
-internal fun AuthLayout(
-    subtitle: String,
-    actions: @Composable (showSwitch: Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    fields: @Composable () -> Unit,
-) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val editing = WindowInsets.ime.getBottom(density) > 0
-        val viewport = FormViewport(editing, maxHeight / density.fontScale)
-        FormPage(viewport, subtitle, actions, fields)
-    }
-}
-
-private class FormViewport(editing: Boolean, height: Dp) {
-    val pinActions = editing && height > NrSize.touch * 2
-    val compact = editing && height < compactHeight
-    val inset = if (editing) NrSpace.sm else NrSpace.section
-    val actionGap = if (compact) NrSpace.sm else NrSpace.xxl
-}
-
-@Composable
-private fun FormPage(
-    viewport: FormViewport,
-    subtitle: String,
-    actions: @Composable (Boolean) -> Unit,
-    fields: @Composable () -> Unit,
-) {
+internal fun AuthLayout(slots: AuthSlots, modifier: Modifier = Modifier) {
+    val keyboard = rememberKeyboardOpening()
+    val unfolded = { 1f - keyboard() }
     val scroll = rememberScrollState()
-    val page = Modifier.fillMaxSize().padding(horizontal = NrSpace.xxl)
 
-    Column(
-        modifier = if (viewport.pinActions) page else page.verticalScroll(scroll),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val region = if (viewport.pinActions) Modifier.weight(1f).verticalScroll(scroll) else Modifier
-        Column(
-            region.fillMaxWidth().padding(top = viewport.inset),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (!viewport.compact) AuthHeading(subtitle)
-            fields()
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val page = maxHeight
+        val column = Modifier.widthIn(max = NrLayout.formWidth).fillMaxWidth()
+        val parts = listOf<@Composable () -> Unit>(
+            { Column(column.verticalScroll(scroll)) { FormColumn(page, unfolded, slots) } },
+            { Box(column.padding(bottom = NrSpace.md)) { slots.action() } },
+            {
+                Box(column.revealedBy(unfolded).padding(bottom = NrSpace.lg), Alignment.Center) { slots.switch() }
+            },
+        )
+
+        Layout(parts, Modifier.fillMaxSize().padding(horizontal = NrSpace.xxl)) { (form, action, link), constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val bottom = link.single().measure(loose)
+            val button = action.single().measure(loose)
+            val room = (constraints.maxHeight - button.height - bottom.height).coerceAtLeast(0)
+            val fields = form.single().measure(loose.copy(maxHeight = room))
+            val center = { part: Placeable -> (constraints.maxWidth - part.width) / 2 }
+
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                fields.place(center(fields), 0)
+                button.place(center(button), fields.height)
+                bottom.place(center(bottom), constraints.maxHeight - bottom.height)
+            }
         }
-
-        Spacer(Modifier.height(viewport.actionGap))
-        actions(!viewport.compact)
-        Spacer(Modifier.height(viewport.inset))
     }
 }
 
 @Composable
-private fun AuthHeading(subtitle: String) {
-    val scheme = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        NovelRealmWordmark()
-
-        Spacer(Modifier.height(NrSpace.sm))
-        Text(subtitle, style = MaterialTheme.typography.titleMedium,
-            color = scheme.onBackground.copy(alpha = SUBTITLE_ALPHA))
-        Spacer(Modifier.height(NrSpace.section))
+private fun FormColumn(page: Dp, unfolded: () -> Float, slots: AuthSlots) {
+    val brand: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().revealedBy(unfolded), horizontalAlignment = Alignment.CenterHorizontally) {
+            NrBrandLockup(TAGLINE)
+            Spacer(Modifier.height(NrSpace.hero))
+        }
     }
-}
 
-@Composable
-internal fun AuthMessage(message: String) {
-    Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    val form: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
+            slots.fields()
+            slots.extra?.invoke()
+        }
+    }
+
+    val keepsExtra = slots.extra == null
+
+    Layout(listOf(brand, form)) { (brandPart, formPart), constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val top = brandPart.single().measure(loose)
+        val fields = formPart.single().measure(loose)
+        val gap = NrSpace.lg.roundToPx()
+        val margin = NrSpace.xxl.roundToPx()
+        val line = maxOf(margin + top.height, (page.toPx() * FIELDS_LINE * unfolded()).roundToInt())
+        // The sign-in keeps the place of the sign-up's third field: half of its own two, with one gap more.
+        val reserved = if (keepsExtra) fields.height + (fields.height + gap) / 2 else fields.height
+
+        layout(constraints.maxWidth, line + reserved + margin) {
+            top.place(0, line - top.height)
+            fields.place(0, line)
+        }
+    }
 }

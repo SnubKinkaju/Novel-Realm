@@ -41,12 +41,8 @@ class RegisterScreenTest {
         val actions = mutableListOf<RegisterAction>()
         show { actions += it }
 
-        val pseudo = compose.onNodeWithText("Pseudo (3 à 30 caractères)")
-        pseudo.performTextInput("Lectrice")
-        pseudo.performImeAction()
-
         val email = compose.onNodeWithText("Email")
-        email.assertIsFocused().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
+        email.performClick().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
         email.performSemanticsAction(SemanticsActions.OnFillData) {
             it(requireNotNull(FillableData.createFromText(EMAIL)))
         }
@@ -63,6 +59,11 @@ class RegisterScreenTest {
         compose.onNodeWithContentDescription("Afficher le mot de passe").performClick()
         compose.onNodeWithContentDescription("Masquer le mot de passe").performClick()
         password.performImeAction()
+
+        val pseudo = compose.onNodeWithText("Pseudo (3 à 30 caractères)")
+        pseudo.assertIsFocused()
+        pseudo.performTextInput("Lectrice")
+        pseudo.performImeAction()
 
         assertEquals(listOf(RegisterAction.Submit("Lectrice", EMAIL, PASSWORD)), actions)
     }

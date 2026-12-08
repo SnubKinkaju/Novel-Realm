@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -44,18 +45,25 @@ fun NrButton(spec: NrButtonSpec, onClick: () -> Unit, modifier: Modifier = Modif
     }
 
     val palette = MaterialTheme.colorScheme.buttonPalette(spec.kind)
+    val busy = spec.state == NrButtonStatus.Loading
 
     when (spec.kind) {
         NrButtonKind.Primary, NrButtonKind.Destructive -> Button(onClick, target, enabled,
-            colors = ButtonDefaults.buttonColors(palette.fill, palette.label), content = content)
+            colors = ButtonDefaults.buttonColors(palette.fill, palette.label).keptWhile(busy), content = content)
         NrButtonKind.Secondary -> OutlinedButton(onClick, target, enabled,
-            colors = ButtonDefaults.outlinedButtonColors(palette.fill, palette.label), content = content)
+            colors = ButtonDefaults.outlinedButtonColors(palette.fill, palette.label).keptWhile(busy),
+            content = content)
         NrButtonKind.Tonal -> FilledTonalButton(onClick, target, enabled,
-            colors = ButtonDefaults.filledTonalButtonColors(palette.fill, palette.label), content = content)
+            colors = ButtonDefaults.filledTonalButtonColors(palette.fill, palette.label).keptWhile(busy),
+            content = content)
         NrButtonKind.Text -> TextButton(onClick, target, enabled,
-            colors = ButtonDefaults.textButtonColors(palette.fill, palette.label), content = content)
+            colors = ButtonDefaults.textButtonColors(palette.fill, palette.label).keptWhile(busy), content = content)
     }
 }
+
+// A pending action keeps its colours: greyed out like a refused one, it would read as unavailable while it runs.
+private fun ButtonColors.keptWhile(busy: Boolean): ButtonColors =
+    if (busy) copy(disabledContainerColor = containerColor, disabledContentColor = contentColor) else this
 
 @Composable
 fun NrIconButton(action: NrIconButtonSpec, onClick: () -> Unit, modifier: Modifier = Modifier, owner: NrAppearance =

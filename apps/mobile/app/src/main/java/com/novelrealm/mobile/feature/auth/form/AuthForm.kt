@@ -1,9 +1,7 @@
 package com.novelrealm.mobile.feature.auth.form
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -30,7 +28,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.field.NrTextField
 
 private const val EXPIRY_NOTICE = "Votre session a expiré."
 
@@ -53,33 +51,11 @@ internal fun AuthForm(
     val complete = mode.canSubmit(pseudo.value.text, email.value.text, password.value.text)
     val username = if (registering) ContentType.NewUsername else ContentType.Username
     val passwordType = if (registering) ContentType.NewPassword else ContentType.Password
+    val notice = state.errorAt(null)?.let { AuthNotice(it, error = true) }
+        ?: AuthNotice(EXPIRY_NOTICE, error = false).takeIf { state.showsExpiryNotice }
     AuthFieldFocus(state, focus)
 
-    AuthLayout(mode.subtitle, modifier = modifier, actions = { showSwitch ->
-        state.errorAt(null)?.let {
-            AuthMessage(it)
-            Spacer(Modifier.height(NrSpace.lg))
-        }
-
-        AuthButtons(mode, submitStatus(state.isSubmitting, complete), send, events.onSwitch.takeIf { showSwitch })
-    }) {
-        if (state.showsExpiryNotice) {
-            AuthMessage(EXPIRY_NOTICE)
-            Spacer(Modifier.height(NrSpace.lg))
-        }
-
-        if (registering) {
-            CredentialField(
-                NrFieldModel(pseudo.value, AuthField.Pseudo.label, error = state.errorAt(AuthField.Pseudo),
-                    enabled = !state.isSubmitting, imeAction = ImeAction.Next, clearable = false),
-                NrFieldEvents(pseudo.updateField(AuthField.Pseudo, events),
-                    KeyboardActions(onNext = { focus.getValue(AuthField.Email).requestFocus() })),
-                focus.getValue(AuthField.Pseudo),
-            )
-
-            Spacer(Modifier.height(NrSpace.lg))
-        }
-
+    val emailField: @Composable () -> Unit = {
         CredentialField(
             NrFieldModel(email.value, AuthField.Email.label, NrFieldKind.Email, error = state.errorAt(AuthField.Email),
                 enabled = !state.isSubmitting, imeAction = ImeAction.Next, clearable = false,
@@ -88,16 +64,44 @@ internal fun AuthForm(
                 KeyboardActions(onNext = { focus.getValue(AuthField.Password).requestFocus() })),
             focus.getValue(AuthField.Email),
         )
+    }
 
-        Spacer(Modifier.height(NrSpace.lg))
+    val passwordField: @Composable () -> Unit = {
+        val actions = if (registering) {
+            KeyboardActions(onNext = { focus.getValue(AuthField.Pseudo).requestFocus() })
+        } else {
+            KeyboardActions(onSend = { send() })
+        }
+
         CredentialField(
             NrFieldModel(password.value, mode.passwordLabel, NrFieldKind.Password,
-                error = state.errorAt(AuthField.Password), enabled = !state.isSubmitting, imeAction = ImeAction.Send,
-                clearable = false, autofill = passwordType),
-            NrFieldEvents(password.updateField(AuthField.Password, events), KeyboardActions(onSend = { send() })),
+                error = state.errorAt(AuthField.Password), enabled = !state.isSubmitting,
+                imeAction = if (registering) ImeAction.Next else ImeAction.Send, clearable = false,
+                autofill = passwordType),
+            NrFieldEvents(password.updateField(AuthField.Password, events), actions),
             focus.getValue(AuthField.Password),
         )
     }
+
+    // The sign-up asks its pseudo last, under the fields both forms share, so that these stay in place between them.
+    val pseudoField: @Composable () -> Unit = {
+        CredentialField(
+            NrFieldModel(pseudo.value, AuthField.Pseudo.label, error = state.errorAt(AuthField.Pseudo),
+                enabled = !state.isSubmitting, imeAction = ImeAction.Send, clearable = false),
+            NrFieldEvents(pseudo.updateField(AuthField.Pseudo, events), KeyboardActions(onSend = { send() })),
+            focus.getValue(AuthField.Pseudo),
+        )
+    }
+
+    AuthLayout(AuthSlots(
+        fields = {
+            emailField()
+            passwordField()
+        },
+        extra = pseudoField.takeIf { registering },
+        action = { AuthAction(mode, notice, submitStatus(state.isSubmitting, complete), send) },
+        switch = { AuthSwitch(mode, enabled = !state.isSubmitting, events.onSwitch) },
+    ), modifier)
 }
 
 private fun AuthFormMode.canSubmit(pseudo: String, email: String, password: String) =
@@ -127,7 +131,7 @@ private fun CredentialField(model: NrFieldModel, events: NrFieldEvents, focus: F
         if (focused) reveal.bringIntoView()
     }
 
-    AuthTextField(model, events, Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus }
+    NrTextField(model, events, Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus }
         .focusRequester(focus))
 }
 

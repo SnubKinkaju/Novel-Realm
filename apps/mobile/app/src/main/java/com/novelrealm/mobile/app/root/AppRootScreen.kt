@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.util.Consumer
@@ -39,11 +38,8 @@ import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
-import com.novelrealm.mobile.feature.auth.login.LoginNavigation
-import com.novelrealm.mobile.feature.auth.login.LoginScreen
-import com.novelrealm.mobile.feature.auth.register.RegisterNavigation
-import com.novelrealm.mobile.feature.auth.register.RegisterScreen
 import com.novelrealm.mobile.feature.auth.session.SessionNavigation
+import com.novelrealm.mobile.feature.auth.stage.AuthScreen
 import com.novelrealm.mobile.feature.messages.entry.MessageSessionScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -84,7 +80,7 @@ fun AppRootScreen(
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             SessionNavigation(uiState.isSignedIn, uiState.accountId, signedOut = {
                 AppStatePanel(immersive = false) {
-                    NrScreen(NrFrame.Detail()) { padding -> SignInFlow(Modifier.padding(padding)) }
+                    NrScreen(NrFrame.Detail()) { padding -> AuthScreen(Modifier.padding(padding)) }
                 }
             }) { discardNavigation ->
                 MessageSessionScreen()
@@ -128,17 +124,6 @@ private fun rememberOwnSeed(banner: OwnBanner?, onSample: (String, Int?) -> Unit
     }
 
     return banner?.seed ?: sampled
-}
-
-@Composable
-private fun SignInFlow(modifier: Modifier = Modifier) {
-    var showRegister by rememberSaveable { mutableStateOf(false) }
-
-    if (showRegister) {
-        RegisterScreen(navigation = RegisterNavigation(onOpenLogin = { showRegister = false }), modifier = modifier)
-    } else {
-        LoginScreen(navigation = LoginNavigation(onOpenRegister = { showRegister = true }), modifier = modifier)
-    }
 }
 
 @Composable

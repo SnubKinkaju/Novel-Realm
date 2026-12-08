@@ -67,6 +67,8 @@ The frame also carries the state of a screen. Loading, empty, error and offline 
 
 Around the frame, the other families group by purpose. Actions are `NrButton` (primary, secondary, tonal, text and destructive), `NrIconButton` with its checked state, pills, choice rows and segments, menus and the long-press lift; buttons keep their accessible name while busy. Content is drawn by `NrText`, `NrIcon`, `NrSurface`, avatars, badges, rows, grids, charts, skeletons and the spoiler veil. Fields, editors and the preference screens adapted from Mihon serve the settings and the composers, and bars, tabs, pagers and sheets build the chrome. Book identity, account identity and discussion belong to the shared components of `core/ui`, which [The Android app](../architecture/mobile.md#the-shared-core) describes.
 
+The brand family, `core/designsystem/brand`, draws the logo inside the app. `NrQuill` is the quill of the launcher icon, framed alone in `res/drawable/ic_quill.xml` and tinted with the accent of the theme, so that it follows every palette where the launcher keeps its own blue. `NrBrandLockup` sets it above the wordmark, in the heaviest weight of the system font drawn tight, and above a tagline in spaced capitals, as the banner of the project does. The sign-in and the sign-up open on it, over a halo of the accent behind the brand (`feature/auth/stage/AuthStage.kt`).
+
 ## Movement and touch
 
 `NrMotion` follows Android's animation scale, which the app observes while it is open: at full scale the app animates, an intermediate scale gives brief fades, and zero shows each destination at once. The following table gives the durations of `NrSharedTokens.Duration`:

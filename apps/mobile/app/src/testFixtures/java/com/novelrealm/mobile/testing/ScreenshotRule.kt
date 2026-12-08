@@ -72,8 +72,18 @@ class ScreenshotRule : TestRule {
 
     /** Shows [content] in the light theme of the app, then records or compares it as `<name>.png`. */
     fun capture(name: String, ready: () -> Boolean = { true }, content: @Composable NrAppearance.() -> Unit) {
-        compose.setContent { NovelRealmTheme(appearance) { content() } }
+        show(content = content)
         compose.waitUntil(LOAD_TIMEOUT, ready)
+        record(name)
+    }
+
+    /** Shows [content] in [theme], the light theme unless given, for a test that acts on it before [record]. */
+    fun show(theme: NrAppearance = appearance, content: @Composable NrAppearance.() -> Unit) {
+        compose.setContent { NovelRealmTheme(theme) { content() } }
+    }
+
+    /** Records or compares what the screen shows once idle as `<name>.png`. */
+    fun record(name: String) {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$SCREENSHOTS/$name.png")
     }
