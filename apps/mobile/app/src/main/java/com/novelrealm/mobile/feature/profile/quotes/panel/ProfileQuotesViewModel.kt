@@ -22,9 +22,9 @@ import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteEdits
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteGrid
+import com.novelrealm.mobile.feature.profile.quotes.grid.QuotePrints
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteSpoilers
 import java.io.IOException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +53,7 @@ class ProfileQuotesViewModel(
     private val grid = QuoteGrid(local, { change -> local.update(change) }, all, published)
     private val edits = QuoteEdits(viewModelScope, content, quotes, grid)
     private val spoilers = QuoteSpoilers(viewModelScope, quotes, grid)
-    private val prints = mutableMapOf<String, Job>()
+    private val prints = QuotePrints(viewModelScope, thumbnails, grid, member.pseudo, member.owner)
     private var publishedLoaded = false
 
     val uiState: StateFlow<ProfileQuotesUiState> = combine(local, all.page, published.page) { state, saved, shown ->
@@ -64,15 +64,15 @@ class ProfileQuotesViewModel(
         load(true)
         edits.pinned(member.pinnedPostId)
 
-        if (member.owner) edits.follow()
+        if (member.owner) edits.follow(prints::reprint)
     }
 
     fun onAction(action: ProfileQuotesAction) {
         when (action) {
             is ProfileQuotesAction.Load -> load(action.first)
             is ProfileQuotesAction.SelectSegment -> select(action.segment)
-            is ProfileQuotesAction.Print -> print(action)
-            is ProfileQuotesAction.Forget -> forget(cardKey(action.tile, action.pinned))
+            is ProfileQuotesAction.Print -> prints.print(action)
+            is ProfileQuotesAction.Forget -> prints.forget(cardKey(action.tile, action.pinned))
             is ProfileQuotesAction.Toggle -> toggle(action.tile)
             ProfileQuotesAction.ClearSelection -> local.update { it.copy(selection = emptySet()) }
             ProfileQuotesAction.Withdraw, ProfileQuotesAction.Delete, is ProfileQuotesAction.Resolve,
@@ -137,30 +137,6 @@ class ProfileQuotesViewModel(
                 result.data.nextCursor))
         }
 
-    private fun print(action: ProfileQuotesAction.Print) {
-        val key = cardKey(action.tile, action.pinned)
-
-        val known = key in prints || key in local.value.cards || key in local.value.unprinted
-
-        if (action.tile.spoilerHidden || known) return
-
-        val tile = action.tile
-        val request = ThumbnailRequest(tile.passage, action.width, member.pseudo, tile.quoteId.takeIf { member.owner },
-            TILE_FORMAT, tile.design, tile.photoUrl)
-        prints[key] = viewModelScope.launch {
-            val card = thumbnails.print(request)
-
-            local.update {
-                if (card == null) it.copy(unprinted = it.unprinted + key) else it.copy(cards = it.cards + (key to card))
-            }
-        }
-    }
-
-    private fun forget(key: String) {
-        prints.remove(key)?.cancel()
-        local.update { it.copy(cards = it.cards - key) }
-    }
-
     private fun toggle(tile: QuoteTile) {
         if (!member.owner) return
 
@@ -201,11 +177,6 @@ class ProfileQuotesViewModel(
     }
 
     companion object {
-        /**
-         * Every tile of the grid has the same shape, the pinned one included, whatever format the owner chose for the
-         * card itself.
-         */
-        private const val TILE_FORMAT = "portrait"
         private const val SHARE_FAILED = "Impossible de partager la carte."
 
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
