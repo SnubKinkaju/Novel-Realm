@@ -147,8 +147,19 @@ internal class QuoteEdits(
         if (published) grid.edited()
     }
 
-    /** A quote published through the composer gets its globe, and its card first among the published ones. */
-    fun follow() {
+    /**
+     * A quote published through the composer gets its globe, and its card first among the published ones. A quote
+     * kept from a chapter, or whose card was saved, reads the saved quotes again, and [reprint] prints its tiles anew:
+     * the grid stays composed behind La Forge.
+     */
+    fun follow(reprint: (Long) -> Unit) {
+        scope.launch {
+            quotes.changed.collect { quote ->
+                grid.saved.refresh()
+                reprint(quote)
+            }
+        }
+
         scope.launch {
             content.sentPosts.collect { post ->
                 val quote = post.content?.quoteId ?: return@collect

@@ -107,7 +107,7 @@ data class ProfileQuotesUiState(
 
 /** The pinned card becomes [tile], first of the grid, with the print its tile already has. */
 internal fun ProfileQuotesUiState.pinning(tile: QuoteTile): ProfileQuotesUiState {
-    val print = cards[tile.key] ?: return copy(pinned = tile)
+    val print = cards[cardKey(tile, pinned = false)] ?: return copy(pinned = tile)
 
     return copy(pinned = tile, cards = cards + (cardKey(tile, pinned = true) to print))
 }
@@ -118,7 +118,7 @@ internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiSta
 
     if (home == null || print == null) return copy(pinned = null)
 
-    return copy(pinned = null, cards = cards + (home.key to print))
+    return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
 }
 
 /** A quote and its publication go together: deleting the quote deletes the post it carries. */
@@ -146,4 +146,16 @@ sealed interface ProfileQuotesAction {
     data object ShareStarted : ProfileQuotesAction
 }
 
-internal fun cardKey(tile: QuoteTile, pinned: Boolean) = if (pinned) "pinned/${tile.key}" else tile.key
+/** The prints of [keys] are dropped, to print their tiles again. */
+internal fun ProfileQuotesUiState.reprinting(keys: Set<String>): ProfileQuotesUiState =
+    copy(cards = cards - keys, unprinted = unprinted - keys)
+
+/**
+ * The key of a tile's print, which changes with the card the server keeps for it: a card edited elsewhere prints
+ * again rather than keep its old picture.
+ */
+internal fun cardKey(tile: QuoteTile, pinned: Boolean): String {
+    val print = "${tile.key}@${tile.design.hashCode()}"
+
+    return if (pinned) "pinned/$print" else print
+}

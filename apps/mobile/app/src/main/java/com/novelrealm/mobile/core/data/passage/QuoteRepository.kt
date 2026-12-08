@@ -12,17 +12,33 @@ import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.data.carddesign.CardDesignServer
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 private const val PAGE_SIZE = 20
 private const val JPEG = "image/jpeg"
+private const val CHANGES_BUFFER = 16
 
 class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: QuoteCardApi) : CardDesignServer {
+    private val changes = MutableSharedFlow<Long>(extraBufferCapacity = CHANGES_BUFFER)
 
-    suspend fun create(chapterId: Long, request: CreateQuoteRequest): ApiResult<QuoteResponse> =
-        safeApiCall { quoteApi.create(chapterId, request) }
+    /**
+     * The quotes kept from a chapter, and those whose card the server took, as each happens: the profile, open behind
+     * La Forge, shows them without being read again by hand.
+     */
+    val changed: SharedFlow<Long> = changes.asSharedFlow()
+
+    suspend fun create(chapterId: Long, request: CreateQuoteRequest): ApiResult<QuoteResponse> {
+        val result = safeApiCall { quoteApi.create(chapterId, request) }
+
+        if (result is ApiResult.Success) changes.tryEmit(result.data.id)
+
+        return result
+    }
 
     /**
      * The collection, filtered and sorted by the server: the list is paged, so a filter or a sort applied by the app
@@ -52,11 +68,15 @@ class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: Quote
     }
 
     override suspend fun saveCard(quoteId: Long, design: QuoteCardDesign): ApiResult<QuoteCardResponse> =
-        safeApiCall { cardApi.save(quoteId, design) }
+        safeApiCall { cardApi.save(quoteId, design) }.also { announce(quoteId, it) }
 
     override suspend fun uploadCardPhoto(quoteId: Long, jpeg: ByteArray): ApiResult<QuoteCardResponse> = safeApiCall {
         cardApi.savePhoto(quoteId, MultipartBody.Part.createFormData("image", "photo.jpg",
             jpeg.toRequestBody(JPEG.toMediaType())))
+    }.also { announce(quoteId, it) }
+
+    private fun announce(quoteId: Long, result: ApiResult<*>) {
+        if (result is ApiResult.Success) changes.tryEmit(quoteId)
     }
 }
 

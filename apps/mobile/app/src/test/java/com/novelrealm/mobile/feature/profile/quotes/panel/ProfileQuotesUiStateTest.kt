@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.quotecard.CardLook
+import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
@@ -104,6 +107,23 @@ class ProfileQuotesUiStateTest {
         val state = ProfileQuotesUiState(page = page(saved(2, postId = null), tile), pinned = tile).unpinned(tile)
 
         assertEquals(listOf(2L, 1L), state.ordered.map { it.id })
+    }
+
+    @Test
+    fun aCardEditedElsewherePrintsAgainUnderANewKey() {
+        val tile = saved(1, postId = null)
+        val edited = tile.copy(design = QuoteCard(look = CardLook(CardTemplateId.VOILE)))
+
+        assertNotEquals(cardKey(tile, pinned = false), cardKey(edited, pinned = false))
+        assertEquals(cardKey(tile, pinned = false), cardKey(tile.copy(), pinned = false))
+    }
+
+    @Test
+    fun reprintingForgetsOnlyTheChangedCard() {
+        val keys = listOf(saved(1, postId = null), saved(2, postId = null)).map { cardKey(it, pinned = false) }
+        val state = ProfileQuotesUiState(unprinted = keys.toSet()).reprinting(setOf(keys[0]))
+
+        assertEquals(setOf(keys[1]), state.unprinted)
     }
 
     @Test
