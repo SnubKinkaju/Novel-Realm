@@ -8,6 +8,7 @@ import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,8 @@ sealed interface PinnedQuoteAction {
     data class Choose(val postId: Long?) : PinnedQuoteAction
 }
 
-class PinnedQuoteViewModel(private val members: MemberRepository, private val users: UserRepository) : ViewModel() {
+class PinnedQuoteViewModel(private val members: MemberRepository, private val content: ProfileContentRepository,
+    private val users: UserRepository) : ViewModel() {
     private val state = MutableStateFlow(PinnedQuoteUiState())
     val uiState: StateFlow<PinnedQuoteUiState> = state.asStateFlow()
 
@@ -67,19 +69,19 @@ class PinnedQuoteViewModel(private val members: MemberRepository, private val us
         }
     }
 
-    /** The member's publications, read to their end, keep the quotes only: the only ones that can be pinned. */
+    /** The member's quotes, the only publications that can be pinned, which the server lists apart from the others. */
     private suspend fun publishedQuotes(memberId: Long): ApiResult<List<SocialPostResponse>> {
         val quotes = mutableListOf<SocialPostResponse>()
         var cursor: String? = null
         var pages = 0
 
         do {
-            val page = when (val result = members.posts(memberId, cursor)) {
+            val page = when (val result = content.posts(memberId, listOf(SocialPostKind.QUOTE), cursor)) {
                 is ApiResult.Error -> return result
                 is ApiResult.Success -> result.data
             }
 
-            quotes += page.items.filter { it.kind == SocialPostKind.QUOTE }
+            quotes += page.items
             cursor = page.nextCursor
             pages++
         } while (cursor != null && pages < MAX_PAGES)
@@ -92,7 +94,7 @@ class PinnedQuoteViewModel(private val members: MemberRepository, private val us
 
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            val result = members.pin(postId)
+            val result = if (postId == null) content.unpin() else content.pin(postId)
             state.update {
                 when (result) {
                     is ApiResult.Success -> it.copy(busy = false, pinned = postId, done = true)
@@ -104,7 +106,10 @@ class PinnedQuoteViewModel(private val members: MemberRepository, private val us
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { PinnedQuoteViewModel(appContainer().memberRepository, appContainer().userRepository) }
+            initializer {
+                val graph = appContainer()
+                PinnedQuoteViewModel(graph.memberRepository, graph.profileContentRepository, graph.userRepository)
+            }
         }
     }
 }

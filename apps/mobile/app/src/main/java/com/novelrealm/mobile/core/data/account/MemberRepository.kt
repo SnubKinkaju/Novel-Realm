@@ -44,6 +44,4 @@ class MemberRepository(
         safeApiCall { if (postId == null) profiles.unpin() else profiles.pin(PinnedPostRequest(postId)) }
 
     suspend fun post(postId: Long) = safeApiCall { feed.post(postId) }
-
-    suspend fun posts(memberId: Long, cursor: String?) = safeApiCall { feed.memberPosts(memberId, cursor) }
 }
