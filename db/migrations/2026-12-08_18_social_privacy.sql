@@ -25,7 +25,7 @@ ALTER TABLE social_restriction
 ALTER TABLE social_report
     ADD COLUMN IF NOT EXISTS reply_id bigint REFERENCES social_reply ON DELETE SET NULL;
 
--- Both checks were declared inline (2026-12-10_member_social.sql), so PostgreSQL named them social_report_kind_check
+-- Both checks were declared inline (2026-12-08_02_member_social.sql), so PostgreSQL named them social_report_kind_check
 -- and social_report_check; the shape check now has a name of its own.
 ALTER TABLE social_report DROP CONSTRAINT IF EXISTS social_report_check;
 ALTER TABLE social_report DROP CONSTRAINT IF EXISTS social_report_kind_check;

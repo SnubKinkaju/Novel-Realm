@@ -39,4 +39,4 @@ A token carries the `sessions_valid_from` moment of its account when it was issu
 
 ## More information
 
-The JWT with its cookie and its header dates from 2026-07-23, the renewal through `X-Refreshed-Token` from 2026-08-13, and the revocation from 2026-12-06, with `db/migrations/2026-12-18_session_validity.sql` and the `Secure` cookie by default. [Security and privacy](../architecture/security.md) describes the sessions, the Google sign-in and the sign-in limits.
+The JWT with its cookie and its header dates from 2026-07-23, the renewal through `X-Refreshed-Token` from 2026-08-13, and the revocation from 2026-12-06, with `db/migrations/2026-12-08_17_session_validity.sql` and the `Secure` cookie by default. [Security and privacy](../architecture/security.md) describes the sessions, the Google sign-in and the sign-in limits.

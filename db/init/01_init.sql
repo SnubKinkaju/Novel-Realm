@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS users (
     preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
-    -- the tokens issued before are refused: set at creation and at each password change (2026-12-18_session_validity)
+    -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)
     sessions_valid_from TIMESTAMPTZ NOT NULL DEFAULT 'epoch'
 );
 
@@ -335,7 +335,7 @@ CREATE INDEX IF NOT EXISTS idx_passage_annotation_chapter_kind_block
 -- per passage" index any more (db/migrations/2026-08-22_block_reactions_multi.sql).
 -- The same emoji twice on one anchor is refused here, as the last guard behind
 -- the service, which locks the reader and toggles: two taps at once would
--- otherwise both insert (db/migrations/2026-12-17_block_reaction_once.sql). The
+-- otherwise both insert (db/migrations/2026-12-08_15_block_reaction_once.sql). The
 -- block index is part of the key, so two paragraphs with the same text each hold
 -- their own reaction. The emoji is compared without its presentation selectors:
 -- ❤ and ❤️ are one reaction. The tallies use idx_passage_annotation_chapter_kind_block.
@@ -452,7 +452,7 @@ CREATE INDEX IF NOT EXISTS idx_comment_vote_source
 -- the member to a new phone. The whole GIF is kept, not its id alone: the
 -- search may never return a favourite again. Provider URLs only, and at
 -- most 200 per member, both held by the service.
--- Detail: db/migrations/2026-12-15_gif_favorites.sql
+-- Detail: db/migrations/2026-12-08_10_gif_favorites.sql
 CREATE TABLE IF NOT EXISTS gif_favorite (
     user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     gif_id       VARCHAR(100) NOT NULL,                 -- the provider's id of the GIF
@@ -571,7 +571,7 @@ CREATE INDEX IF NOT EXISTS social_follow_incoming ON social_follow (followed_id,
 CREATE INDEX IF NOT EXISTS social_follow_outgoing ON social_follow (follower_id, status, id DESC);
 
 -- created_at orders the list of the members a reader blocked, where the block is undone.
--- Detail: db/migrations/2026-12-18_social_privacy.sql
+-- Detail: db/migrations/2026-12-08_18_social_privacy.sql
 CREATE TABLE IF NOT EXISTS social_restriction (
     owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     member_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -669,7 +669,7 @@ CREATE TABLE IF NOT EXISTS social_reply (
 CREATE INDEX IF NOT EXISTS social_reply_thread ON social_reply (post_id, id);
 
 -- A report is about a member, a post, or a reply under a post, which keeps its post too; removed content leaves its
--- report with a NULL id. Detail of REPLY: db/migrations/2026-12-18_social_privacy.sql
+-- report with a NULL id. Detail of REPLY: db/migrations/2026-12-08_18_social_privacy.sql
 CREATE TABLE IF NOT EXISTS social_report (
     id bigserial PRIMARY KEY,
     reporter_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,

@@ -37,4 +37,4 @@ Integration tests run the gate on the PostgreSQL container of the tests, such as
 
 ## More information
 
-The gate came with `db/migrations/2026-12-15_spoiler_gate.sql` and the author's mark on posts with `2026-12-15_post_spoiler.sql`, both committed on 2026-12-06. The automatic veil after reports, planned in the canvas, was never built. [Reading](../features/reading.md) describes the gate from the reader's side.
+The gate came with `db/migrations/2026-12-08_13_spoiler_gate.sql` and the author's mark on posts with `2026-12-08_12_post_spoiler.sql`, both committed on 2026-12-06. The automatic veil after reports, planned in the canvas, was never built. [Reading](../features/reading.md) describes the gate from the reader's side.

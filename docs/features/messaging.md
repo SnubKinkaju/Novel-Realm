@@ -4,7 +4,7 @@ Members write to each other privately, from the envelope of the **Fil** tab (the
 
 ## Conversations and requests
 
-A conversation is a row of `dm_conversation` with a row of `dm_member` for each of its members, created by `2026-12-11_direct_messages.sql`. Each member row keeps that member's view of the conversation: its state, whether they muted, pinned or archived it and the last message they received, read and saw. The schema knows two kinds of conversation, `DIRECT` and `GROUP`, but the API only opens direct ones, and a unique pair of members guarantees one direct conversation per pair. `POST /api/messaging/conversations` returns that conversation, opening it on first use, and `GET /api/messaging/conversations` lists the conversations of a member, pinned first.
+A conversation is a row of `dm_conversation` with a row of `dm_member` for each of its members, created by `2026-12-08_03_direct_messages.sql`. Each member row keeps that member's view of the conversation: its state, whether they muted, pinned or archived it and the last message they received, read and saw. The schema knows two kinds of conversation, `DIRECT` and `GROUP`, but the API only opens direct ones, and a unique pair of members guarantees one direct conversation per pair. `POST /api/messaging/conversations` returns that conversation, opening it on first use, and `GET /api/messaging/conversations` lists the conversations of a member, pinned first.
 
 A member chooses who may write to them, and the API checks it before the first message of a conversation (`ConversationService.canWrite`). The following table gives the four audiences:
 
@@ -56,7 +56,7 @@ The app keeps the first page of the inbox and the latest thirty messages of the 
 
 A member can send a novel, a chapter, a quote or a post into a conversation, from the share button of each (`feature/messages/sendto`). A novel, a chapter or a quote travels as a snapshot. The message copies the title, the chapter number, the cover, the quoted text and the paragraph it shows, so that it still reads the same after the original changes. A shared chapter or quote passes the spoiler gate of [Reading](reading.md#the-spoiler-gate) for the recipient, and a closed one shows veiled (`MessageShareService`).
 
-A shared post, kind `POST`, added by `2026-12-15_message_post_share.sql`, keeps nothing but the id of the post. The post is read live with the rights of the reader of the conversation: a deleted post, or one the reader may no longer see, shows as unavailable, and a post the gate closes shows veiled. A post is not frozen as a book is, because its author may delete or hide it, and a message must not keep showing what its author withdrew.
+A shared post, kind `POST`, added by `2026-12-08_11_message_post_share.sql`, keeps nothing but the id of the post. The post is read live with the rights of the reader of the conversation: a deleted post, or one the reader may no longer see, shows as unavailable, and a post the gate closes shows veiled. A post is not frozen as a book is, because its author may delete or hide it, and a message must not keep showing what its author withdrew.
 
 ## Reactions and mentions
 
