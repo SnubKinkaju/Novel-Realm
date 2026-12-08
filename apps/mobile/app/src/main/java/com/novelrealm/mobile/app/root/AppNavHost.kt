@@ -24,6 +24,8 @@ import com.novelrealm.mobile.app.navigation.inbox.routeOf
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
 import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
 import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.app.notice.RootNoticeLayer
+import com.novelrealm.mobile.app.notice.rememberRootNotice
 import com.novelrealm.mobile.app.sendto.SendToLayer
 import com.novelrealm.mobile.app.sendto.openOrSend
 import com.novelrealm.mobile.app.sendto.rememberSending
@@ -134,18 +136,23 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val sending = rememberSending()
     val send: (SendItem) -> Unit = { sending.value = it }
     val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo)
+    val notice = rememberRootNotice()
+    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo) { notice.value = it }
 
     Box(modifier.fillMaxSize()) {
         AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
 
         SendToLayer(sending.value, stack) { sending.value = null }
+        RootNoticeLayer(notice.value, stack) { notice.value = null }
     }
 }
 
-/** What the root's destinations read when they compose; they are built once per back stack. */
+/**
+ * What the root's destinations read when they compose; they are built once per back stack. [notify] shows a notice
+ * that outlives the screen asking for it.
+ */
 private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
-    val sendTo: (MessageShareResponse) -> Unit)
+    val sendTo: (MessageShareResponse) -> Unit, val notify: (String) -> Unit)
 
 /** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
 @Composable
@@ -214,7 +221,7 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
     }
 
     screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
-    composerDestinations(stack, { inputs.value.appearance }) { nav ->
+    composerDestinations(stack, { inputs.value.appearance }, { inputs.value.notify(it) }) { nav ->
         nav.move {
             handleOf(0)[SHOW_FEED] = true
             popTo(ShellRoute::class)

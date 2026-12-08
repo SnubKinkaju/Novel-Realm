@@ -1,18 +1,12 @@
 package com.novelrealm.mobile.app.sendto
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.novelrealm.mobile.app.shell.ShellRoute
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.app.notice.rootNoticePlace
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.asRoute
@@ -21,9 +15,6 @@ import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import kotlinx.serialization.json.Json
-
-/** Material's navigation bar, which the snackbar of the sheet clears over the tabs. */
-private val TabBarHeight = 80.dp
 
 private val SendingSaver = Saver<SendItem?, String>(
     save = { item -> item?.let { Json.encodeToString<SendItem>(it) } },
@@ -51,9 +42,5 @@ internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit) = 
  */
 @Composable
 internal fun BoxScope.SendToLayer(item: SendItem?, stack: RouteStack, onClose: () -> Unit) {
-    val tabs = stack.top is ShellRoute
-    val place = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-        .padding(bottom = if (tabs) TabBarHeight else NrSpace.none)
-
-    SendToScreen(item, SendToNavigation(onClose) { route -> stack.push(route.asRoute()) }, place)
+    SendToScreen(item, SendToNavigation(onClose) { route -> stack.push(route.asRoute()) }, rootNoticePlace(stack))
 }

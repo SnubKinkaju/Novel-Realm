@@ -46,6 +46,7 @@ import com.novelrealm.mobile.feature.quote.stage.CardStage
 import com.novelrealm.mobile.feature.quote.stage.StageContext
 
 private const val ENTRY_SCALE = 0.08f
+private const val CARD_SAVED = "Carte enregistrée"
 
 private val DOCK = listOf(
     NrToolItem("Modèle", Icons.Outlined.AutoAwesomeMosaic),
@@ -89,6 +90,7 @@ internal fun ForgeScreen(
 
         NoticeHaptics(state)
         Composing(state, navigation, viewModel::onAction)
+        Closing(state, navigation, viewModel::onAction)
         Surface(modifier, color = colors.canvas, contentColor = colors.ink) {
             ForgeFrame(slots(context, launchers, navigation.copy(onBack = leave)), state.rewriting,
                 context.appearance.motion)
@@ -160,6 +162,16 @@ private fun Composing(state: ForgeUiState, navigation: ForgeNavigation, onAction
     MoveWhenResumed(state.composing) {
         state.savedQuote?.let { navigation.onCompose?.invoke(it, state.passage) }
         onAction(ForgeAction.Consumed(ForgeEvent.COMPOSE))
+    }
+}
+
+/** Closes the forge once « Enregistrer » saved the card, the screen under it saying so. */
+@Composable
+private fun Closing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit) {
+    MoveWhenResumed(state.closing) {
+        onAction(ForgeAction.Consumed(ForgeEvent.CLOSE))
+        onAction(ForgeAction.Leave)
+        navigation.onSaved(CARD_SAVED)
     }
 }
 

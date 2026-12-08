@@ -45,9 +45,12 @@ data class ForgeRoute(
     }
 }
 
-/** Where La Forge leads: back, to a published post, and to the composer with the card; null hides « Publier ». */
+/**
+ * Where La Forge leads: back, to a published post, and to the composer with the card; null hides « Publier ».
+ * [onSaved] closes it once « Enregistrer » saved the card, with the notice the screen under it shows.
+ */
 data class ForgeNavigation(val onBack: () -> Unit, val onOpenPost: (Long) -> Unit,
-    val onCompose: ((Long, CardPassage) -> Unit)? = null) {
+    val onCompose: ((Long, CardPassage) -> Unit)? = null, val onSaved: (notice: String) -> Unit = { onBack() }) {
     companion object {
         /**
          * Prints the cards of the member's quotes as they designed them, for a place outside the forge such as the

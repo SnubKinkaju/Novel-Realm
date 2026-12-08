@@ -37,7 +37,7 @@ internal enum class SendTarget { STORY, GALLERY, COPY, PUBLISH, MORE }
 
 internal enum class RetryTarget { QUOTE, COVER }
 
-internal enum class ForgeEvent { LAUNCH, HINT, COMPOSE }
+internal enum class ForgeEvent { LAUNCH, HINT, COMPOSE, CLOSE }
 
 /** Whether the card on screen is the one saved: not yet, being written, or saved. */
 internal enum class SaveStatus { UNSAVED, SAVING, SAVED }
@@ -72,6 +72,7 @@ internal data class ForgeUiState(
     val launch: ForgeLaunch? = null,
     val hint: Boolean = false,
     val composing: Boolean = false,
+    val closing: Boolean = false,
 ) {
     val fit: CardFit? get() = scenes.current?.scene?.fit
 
@@ -106,9 +107,17 @@ internal fun ForgeUiState.reduce(action: ForgeAction): ForgeUiState = when (acti
         ForgeEvent.LAUNCH -> copy(launch = null)
         ForgeEvent.HINT -> copy(hint = false)
         ForgeEvent.COMPOSE -> copy(composing = false)
+        ForgeEvent.CLOSE -> copy(closing = false)
     }
     else -> this
 }
+
+/**
+ * The forge once [card] is written, [done] or not: « Publier » goes on to the composer, and « Enregistrer » closes the
+ * forge, unless the card could not be written, when the forge stays open on its error.
+ */
+internal fun ForgeUiState.saved(card: QuoteCard, done: Boolean, compose: Boolean): ForgeUiState =
+    copy(saving = false, kept = if (done) card else kept, composing = compose, closing = done && !compose)
 
 /**
  * What the worker must build for the stage: the whole passage while the excerpt of the text tool is open, nothing is

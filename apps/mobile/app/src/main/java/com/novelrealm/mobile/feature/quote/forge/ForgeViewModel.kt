@@ -89,6 +89,7 @@ internal class ForgeViewModel(
     private lateinit var sharing: ForgeSharing
     private lateinit var thumbnails: LaneThumbnails
     private var building: Job? = null
+    private var keeping: Job? = null
     private var gestureStart: QuoteCard? = null
     private var notices = 0
 
@@ -189,14 +190,23 @@ internal class ForgeViewModel(
         if (!open) commit(card.settledRewrite(state.value.passage.original))
     }
 
-    /** Saves the card as it stands, the one the profile shows, awaiting the server before the composer. */
+    /**
+     * Saves the card as it stands, the one the profile shows, awaiting the server before the composer; « Enregistrer »
+     * then closes the forge, at once when the card is saved already. The quote being kept is awaited first, so that the
+     * card is saved under it, which the server then receives, even once the forge has closed.
+     */
     private fun save(compose: Boolean) {
-        val card = state.value.card?.takeUnless { state.value.saving || (it == state.value.kept && !compose) } ?: return
+        val current = state.value
+        val card = current.card?.takeUnless { current.saving } ?: return
+
+        if (card == current.kept && !compose) return state.update { it.copy(closing = true) }
 
         state.update { it.copy(saving = true) }
         viewModelScope.launch {
+            keeping?.join()
+
             val done = autosave.save(card, awaitServer = compose)
-            state.update { it.copy(saving = false, kept = if (done) card else it.kept, composing = compose) }
+            state.update { it.saved(card, done, compose) }
 
             if (!done) host.post(NrNotice("${REJECTED}save-${++notices}", "Impossible d’enregistrer la carte."), null)
         }
@@ -272,7 +282,7 @@ internal class ForgeViewModel(
         val anchor = route.anchor?.let { Json.decodeFromString<CreateQuoteRequest>(it) } ?: return
 
         state.update { it.copy(quote = QuoteLink.Saving) }
-        viewModelScope.launch {
+        keeping = viewModelScope.launch {
             when (val result = quoteRepository.create(chapterId, anchor)) {
                 is ApiResult.Success -> {
                     saved[QUOTE_ID] = result.data.id
