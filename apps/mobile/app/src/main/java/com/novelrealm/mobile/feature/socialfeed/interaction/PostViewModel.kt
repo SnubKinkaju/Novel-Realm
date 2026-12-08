@@ -75,7 +75,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
                     copy(post = post, revealed = action.reveal, revealedContent = post.content.takeIf { action.reveal })
                 }
 
-                loadMe()
+                viewModelScope.launch { loadMe() }
             }
             else -> write(action, retry)
         }

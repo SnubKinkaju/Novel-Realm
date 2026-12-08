@@ -202,8 +202,10 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostN
         if (post == null && page.error == null) dispatch(PostAction.Read(route.postId, route.revealed))
     }
 
-    SideEffect(post?.spoilerHidden, page.revealed) {
-        if (post?.spoilerHidden == false && !page.repliesLoaded && page.error == null) {
+    SideEffect(post?.spoilerHidden, page.revealed, page.busy) {
+        val waiting = !page.busy && !page.repliesLoaded && page.error == null
+
+        if (post?.spoilerHidden == false && waiting) {
             dispatch(PostAction.Replies(post.id, page.revealed, null))
         }
     }

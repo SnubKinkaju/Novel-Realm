@@ -11,12 +11,15 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyRequest
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.client.model.SocialReportRequest
+import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -105,6 +108,20 @@ class PostViewModelTest {
         repeatAfterFailure(page)
         assertEquals(listOf(page, page), calls.takeLast(2))
         assertEquals(listOf(reply, reply.copy(id = 9)), model.uiState.value.replies)
+    }
+
+    @Test
+    fun theRepliesAreServedWhileTheAccountIsStillBeingRead() {
+        val account = FakeProfileApi().apply { onMe = { awaitCancellation() } }
+        val waiting = PostViewModel(posts, members.members, members.relationships, userRepository(account))
+        offline = false
+        stored = true
+
+        waiting.onAction(PostAction.Read(post.id, true))
+        assertEquals(false, waiting.uiState.value.busy)
+
+        waiting.onAction(PostAction.Replies(post.id, true, null))
+        assertEquals(listOf(reply), waiting.uiState.value.replies)
     }
 
     @Test
