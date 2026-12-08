@@ -85,6 +85,10 @@ class SocialFeedServiceTest {
 
     @Test
     void theFollowingPageTestsWhoMayReadWhomOncePerMemberRatherThanOncePerPostOfTheSite() {
+        // The count holds for the plan the tables' statistics lead to: stale ones, left by an earlier test of the
+        // shared database, could make the planner test every post, as the load test's site would not.
+        jdbc.sql("ANALYZE users, social_follow, social_post, social_hidden_post").update();
+
         Long calls = transactions.execute(status -> {
             jdbc.sql("SET LOCAL track_functions = 'all'").update();
             feed.feed(viewerEmail, "following", null, 20);

@@ -111,7 +111,7 @@ tasks.named('test') {
 	inputs.files('../../docs/architecture/api.md').withPropertyName('moduleGraphGuide')
 	testLogging {
 		events 'failed'
-		exceptionFormat 'full'
+		exceptionFormat = 'full'
 	}
 }
 
