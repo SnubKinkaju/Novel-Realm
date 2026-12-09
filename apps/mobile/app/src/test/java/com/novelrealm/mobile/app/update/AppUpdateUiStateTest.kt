@@ -36,4 +36,23 @@ class AppUpdateUiStateTest {
 
         assertEquals(true, required?.required)
     }
+
+    @Test
+    fun aCheckKeepsTheDownloadOfTheOfferAlreadyShown() {
+        val offer = updateOffer(release("1.4.0"), installedVersion = "1.3.0", dismissedVersion = null)
+        val downloading = AppUpdateUiState(offer = offer, download = UpdateDownload.Running(progress = 0.5f))
+
+        val checked = downloading.afterCheck(offer)
+
+        assertEquals(UpdateDownload.Running(progress = 0.5f), checked.download)
+        assertEquals(UpdateCheck.IDLE, checked.check)
+    }
+
+    @Test
+    fun aCheckWithoutReleaseSaysTheAppIsUpToDate() {
+        val checked = AppUpdateUiState(check = UpdateCheck.RUNNING).afterCheck(null)
+
+        assertNull(checked.offer)
+        assertEquals(UpdateCheck.UP_TO_DATE, checked.check)
+    }
 }

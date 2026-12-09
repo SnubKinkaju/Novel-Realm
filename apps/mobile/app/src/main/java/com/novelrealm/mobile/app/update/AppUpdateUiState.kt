@@ -8,7 +8,18 @@ data class AppUpdateUiState(
     val download: UpdateDownload = UpdateDownload.Idle,
     /** The APK to hand to the installer of Android, once: the panel opens the installer, then reports it. */
     val pendingInstall: String? = null,
+    val check: UpdateCheck = UpdateCheck.IDLE,
 )
+
+/** A check asked from the settings; one that finds a release shows its offer and goes back to [IDLE]. */
+enum class UpdateCheck { IDLE, RUNNING, UP_TO_DATE, FAILED }
+
+/** The state once a check found [found], or no release to offer: an offer already shown keeps its download. */
+internal fun AppUpdateUiState.afterCheck(found: UpdateOffer?): AppUpdateUiState = when {
+    found == null -> copy(check = UpdateCheck.UP_TO_DATE)
+    offer?.version == found.version -> copy(check = UpdateCheck.IDLE)
+    else -> copy(offer = found, download = UpdateDownload.Idle, check = UpdateCheck.IDLE)
+}
 
 /**
  * A release newer than the app. [required] when the server no longer serves the version of the app: the prompt then

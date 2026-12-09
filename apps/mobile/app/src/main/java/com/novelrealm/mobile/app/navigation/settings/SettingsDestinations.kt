@@ -3,6 +3,7 @@ package com.novelrealm.mobile.app.navigation.settings
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.app.update.AboutUpdateScreen
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -27,7 +28,6 @@ import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsNavigation
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsScreen
 import com.novelrealm.mobile.feature.settings.about.AboutRoute
-import com.novelrealm.mobile.feature.settings.about.AboutScreen
 import com.novelrealm.mobile.feature.settings.about.LicenseTextNavigation
 import com.novelrealm.mobile.feature.settings.about.LicenseTextRoute
 import com.novelrealm.mobile.feature.settings.about.LicenseTextScreen
@@ -99,7 +99,10 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
         DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
     }
 
-    screen<AboutRoute>(stack) { nav -> AboutScreen(nav.back, { nav.navigate(LicensesRoute) }) }
+    screen<AboutRoute>(stack) { nav ->
+        AboutUpdateScreen(nav.back, { nav.navigate(LicensesRoute) })
+    }
+
     screen<LicensesRoute>(stack) { nav ->
         LicensesScreen(nav.back, { entry -> nav.navigate(LicenseTextRoute(entry)) })
     }
@@ -123,7 +126,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Storage -> StorageSettingsScreen(null)
         SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null), messages = privacyMessages)
         SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null)
-        SettingsNavigation.Page.About -> AboutScreen(null, { nav.navigate(LicensesRoute) })
+        SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
 }
 
