@@ -30,19 +30,25 @@ data class LicenseTextRoute(val entry: String) : NavKey
 data class LicenseTextNavigation(val onBack: () -> Unit)
 
 /** [onBack] is null beside the list of the settings on a tablet, which has no way back. */
+data class AboutNavigation(val onBack: (() -> Unit)?, val onLicenses: () -> Unit, val onCheckUpdate: () -> Unit)
+
+/** [updateStatus] tells what the last "Rechercher une mise à jour" found, under that row. */
 @Composable
-internal fun AboutScreen(onBack: (() -> Unit)?, onLicenses: () -> Unit, modifier: Modifier = Modifier) {
-    PreferenceScaffold(NrTopBarSpec("À propos", onBack), aboutPreferences(onLicenses), modifier)
+internal fun AboutScreen(navigation: AboutNavigation, updateStatus: String?, modifier: Modifier = Modifier) {
+    PreferenceScaffold(NrTopBarSpec("À propos", navigation.onBack),
+        aboutPreferences(navigation.onLicenses, updateStatus, navigation.onCheckUpdate), modifier)
 }
 
-internal fun aboutSearchScreen(): List<Preference> = aboutPreferences {}
+internal fun aboutSearchScreen(): List<Preference> = aboutPreferences({}, null) {}
 
 private val LogoPadding = 56.dp
 
 /** Mihon's About: the logo centred over a divider, the version, then the licences of what the app is built with. */
-internal fun aboutPreferences(onLicenses: () -> Unit): List<Preference> = listOf(
+internal fun aboutPreferences(onLicenses: () -> Unit, updateStatus: String?, onCheckUpdate: () -> Unit):
+    List<Preference> = listOf(
     Preference.Custom("NovelRealm") { LogoHeader() },
     Preference.Text("Version", PreferenceOptions(BuildConfig.VERSION_NAME)),
+    Preference.Text("Rechercher une mise à jour", PreferenceOptions(updateStatus), onClick = onCheckUpdate),
     Preference.Text("Licences open source", onClick = onLicenses),
 )
 

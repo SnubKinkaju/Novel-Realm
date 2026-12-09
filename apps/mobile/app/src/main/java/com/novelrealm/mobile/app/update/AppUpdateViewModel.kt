@@ -38,7 +38,7 @@ class AppUpdateViewModel(
                     dismissedVersion = releaseStore.dismissedVersion(),
                 )
 
-                mutableState.update { it.copy(offer = offer) }
+                mutableState.update { it.copy(offer = it.offer ?: offer) }
             }
         }
     }
@@ -51,6 +51,7 @@ class AppUpdateViewModel(
             }
 
             AppUpdateAction.InstallerOpened -> mutableState.update { it.copy(pendingInstall = null) }
+            AppUpdateAction.Check -> check()
             AppUpdateAction.Dismiss -> dismiss()
         }
     }
@@ -74,6 +75,24 @@ class AppUpdateViewModel(
                     )
 
                     is ApiResult.Error -> state.copy(download = UpdateDownload.Failed(result.message))
+                }
+            }
+        }
+    }
+
+    private fun check() {
+        if (mutableState.value.check == UpdateCheck.RUNNING) return
+
+        mutableState.update { it.copy(check = UpdateCheck.RUNNING) }
+        viewModelScope.launch {
+            val latest = releaseRepository.latest()
+
+            mutableState.update { state ->
+                when (latest) {
+                    is ApiResult.Success -> state.afterCheck(updateOffer(latest.data,
+                        releaseRepository.installedVersion, dismissedVersion = null))
+
+                    is ApiResult.Error -> state.copy(check = UpdateCheck.FAILED)
                 }
             }
         }
