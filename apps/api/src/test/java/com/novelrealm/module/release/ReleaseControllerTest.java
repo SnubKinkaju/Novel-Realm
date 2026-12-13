@@ -20,7 +20,7 @@ import com.novelrealm.platform.security.TokenService;
 
 @WebMvcTest(ReleaseController.class)
 @Import({SecurityConfig.class, ReleaseConfig.class})
-@TestPropertySource(properties = "app.release.version=1.3.0")
+@TestPropertySource(properties = {"NOVELREALM_VERSION=1.4.0", "NOVELREALM_APP_VERSION=1.3.0"})
 class ReleaseControllerTest {
 
     private static final String RELEASES = "https://github.com/SnubKinkaju/Novel-Realm/releases";
@@ -54,7 +54,7 @@ class ReleaseControllerTest {
 
     @Test
     void aServerWithoutAReleaseAdvertisesNone() {
-        LatestReleaseResponse latest = new ReleaseController(new ReleaseProperties("", "", "SnubKinkaju/Novel-Realm"))
+        LatestReleaseResponse latest = new ReleaseController(new ReleaseProperties("", "", "", "SnubKinkaju/Novel-Realm"))
                 .latest()
                 .getBody();
 
@@ -62,14 +62,16 @@ class ReleaseControllerTest {
     }
 
     @Test
-    void aMinimumVersionIsAdvertisedOnlyWhenSet() {
+    void anOlderDeploymentAdvertisesTheServerVersionAndTheConfiguredMinimum() {
         LatestReleaseResponse latest = new ReleaseController(
-                new ReleaseProperties(" 1.4.0 ", "1.3.0", "SnubKinkaju/Novel-Realm"))
+                new ReleaseProperties(" 1.4.0 ", " ", "1.3.0", "SnubKinkaju/Novel-Realm"))
                 .latest()
                 .getBody();
 
         assertThat(latest).isNotNull();
         assertThat(Objects.requireNonNull(latest).version()).isEqualTo("1.4.0");
+        assertThat(latest.apkUrl()).isEqualTo(RELEASES + "/download/v1.4.0/novel-realm-1.4.0.apk");
+        assertThat(latest.notesUrl()).isEqualTo(RELEASES + "/tag/v1.4.0");
         assertThat(latest.minimumVersion()).isEqualTo("1.3.0");
     }
 }

@@ -12,6 +12,10 @@ on:
         description: 'The release to deploy, such as v1.3.0'
         type: string
         required: true
+      app_version:
+        description: 'The release carrying the Android APK'
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -56,4 +60,5 @@ jobs:
       - name: Deploy
         env:
           TAG: ${{ inputs.tag }}
-        run: bash tools/server/deploy.sh "$TAG"
+          APP_VERSION: ${{ inputs.app_version }}
+        run: bash tools/server/deploy.sh "$TAG" "$APP_VERSION"

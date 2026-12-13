@@ -133,7 +133,8 @@ The following table lists the variables that Compose sets, or that keep the defa
 | `JWT_COOKIE_SECURE` | `true` in the base Compose file, `false` in the development override and in `application.yml` | Marks the cookie `Secure`, sent over HTTPS only. A server's web site opened over plain `http://`, on the local network, needs `JWT_COOKIE_SECURE=false` in `.env` to sign in. |
 | `JWT_COOKIE_SAMESITE` | `Lax` | `SameSite` attribute of the cookie. nginx serves the web site and relays its `/api/` on one origin, so `Lax` suits every stack. |
 | `UPLOAD_DIR` | `uploads` | Folder of the uploaded files, relative to the working directory of the API (`/app` in the container). |
-| `NOVELREALM_VERSION` | none | The release a server runs, which `tools/server/deploy.sh` passes through `docker-compose.release.yml` and the API advertises to the update prompt of the app. |
+| `NOVELREALM_VERSION` | none | The deployed server version. Older deployments also use it as the app version. |
+| `NOVELREALM_APP_VERSION` | `NOVELREALM_VERSION` when empty | The published APK version advertised by the API. Deploy supplies it through the release Compose override. |
 | `INGESTION_CRON` and the other `INGESTION_*` variables | see [Ingestion settings](#ingestion-settings) | The pace and the source of the ingestion. Compose does not pass them: to change one in the stack, add it to the `environment` of `api`. |
 | `VITE_USE_POLLING` | `true` in development | Makes Vite poll the files, since file events do not always cross a Docker bind mount. |
 | `VITE_API_URL` | `http://localhost:8080` in `apps/web/.env.development`, empty in `apps/web/.env.production` | Base address of the API for the web site. Empty in production, so that the bundle calls `/api/` on its own origin and nginx relays it: the same bundle works from any address. |

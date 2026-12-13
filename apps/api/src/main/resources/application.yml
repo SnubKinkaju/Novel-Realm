@@ -123,11 +123,11 @@ app:
         attempts: 100
         window: 1h
 
-  # The release this server runs, which the update prompt of the app reads (module.release). tools/server/deploy.sh
-  # passes the version through docker-compose.release.yml; a development stack has none and advertises no release.
+  # Server-only releases keep the previous APK. Older deployments supplied only the server version.
   # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/operations/deployment.md.
   release:
     version: ${NOVELREALM_VERSION:}
+    app-version: ${NOVELREALM_APP_VERSION:}
     minimum-version: ${APP_MINIMUM_VERSION:}
 
   # Push notifications through Firebase Cloud Messaging. FIREBASE_CREDENTIALS_BASE64 is the JSON key of the service

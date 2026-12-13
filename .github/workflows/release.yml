@@ -1,9 +1,9 @@
 # The release of Novel Realm, started by hand by the owner on main (Actions, Release, Run workflow):
 #
 # 1. the next version, from the Conventional Commits since the last tag (`mise release:next`), and its notes;
-# 2. the APK, signed with the release key of the secrets (`mise app:release`);
+# 2. a signed APK when its build inputs changed (`mise app:release`);
 # 3. the images of the API and the web site, pushed to GHCR under the version and `latest`;
-# 4. the tag vX.Y.Z and the GitHub release, with the notes and the APK, once the APK and both images exist;
+# 4. the tag vX.Y.Z and the GitHub release with its notes and any new APK;
 # 5. the deployment on the server, by its self-hosted runner (deploy.yml).
 #
 # Nothing is committed: the version lives in the tag, and Gradle receives it as a property. docs/DEPLOYMENT.md says
@@ -42,6 +42,8 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.next.outputs.version }}
+      app_changed: ${{ steps.app.outputs.app_changed }}
+      app_version: ${{ steps.app.outputs.app_version }}
     steps:
       # The whole history and its tags: the version follows from the commits since the last tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +62,25 @@ jobs:
         run: |
           version=$(mise run release:next --bump "$BUMP" --notes notes.md)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          { echo "## Novel Realm $version"; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Determine the app version
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: mise run release:app-version "$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Finish release notes
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          RELEASES_URL: ${{ github.server_url }}/${{ github.repository }}/releases
+          APP_CHANGED: ${{ steps.app.outputs.app_changed }}
+          APP_VERSION: ${{ steps.app.outputs.app_version }}
+        run: |
+          if [[ $APP_CHANGED == false ]]; then
+            printf '\nThe Android app is unchanged. [Version %s](%s/tag/v%s) remains current.\n' "$APP_VERSION" "$RELEASES_URL" "$APP_VERSION" >> notes.md
+          fi
+          { echo "## Novel Realm $VERSION"; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -71,6 +91,7 @@ jobs:
   apk:
     name: Signed APK
     needs: version
+    if: needs.version.outputs.app_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -141,10 +162,15 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            com.novelrealm.app-version=${{ needs.version.outputs.app_version }}
 
   publish:
     name: GitHub release
     needs: [version, apk, images]
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.images.result == 'success' &&
+      ((needs.version.outputs.app_changed == 'true' && needs.apk.result == 'success') ||
+      (needs.version.outputs.app_changed == 'false' && needs.apk.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -152,27 +178,38 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{release-notes,apk}'
+          name: release-notes
           path: release
-          merge-multiple: true
 
-      # The tag points at the commit the APK and the images were built from.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.apk.result == 'success'
+        with:
+          name: apk
+          path: release
+
+      # Publish the commit used for the builds even if main has advanced.
       - name: Create the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
           TARGET: ${{ github.sha }}
-        run: >-
-          gh release create "v$VERSION" release/*.apk release/*.apk.sha256
-          --target "$TARGET" --title "Novel Realm $VERSION" --notes-file release/notes.md
+          APP_CHANGED: ${{ needs.version.outputs.app_changed }}
+        run: |
+          assets=()
+          if [[ $APP_CHANGED == true ]]; then
+            assets=("release/novel-realm-$VERSION.apk" "release/novel-realm-$VERSION.apk.sha256")
+          fi
+          gh release create "v$VERSION" "${assets[@]}" --target "$TARGET" --title "Novel Realm $VERSION" --notes-file release/notes.md
 
   deploy:
     name: Deploy
     needs: [version, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: read
       packages: read
     uses: $/.github/workflows/deploy.yml
     with:
       tag: v${{ needs.version.outputs.version }}
+      app_version: ${{ needs.version.outputs.app_version }}

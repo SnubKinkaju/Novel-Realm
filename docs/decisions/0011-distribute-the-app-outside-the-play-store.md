@@ -22,7 +22,7 @@ Chosen option: "APKs attached to the GitHub releases, with an update prompt", be
 
 The version lives in the tag only. `mise release:next` computes it from the Conventional Commits, and `mise app:release <version>` builds the APK, signed with the release key held in the secrets of the repository. `versionCode` follows from the version (1.3.0 gives 10300), so each release installs over the previous one.
 
-The server advertises its release through `GET /api/releases/latest`, open without a session so that an app too old to sign in still learns of it. When the release is newer, the app offers it and downloads the APK from GitHub, without the session token. The installer of Android then checks its signature before it installs. `APP_MINIMUM_VERSION` makes every older app update before it goes on.
+The server advertises the latest APK for its deployment through `GET /api/releases/latest`, open without a session so that an app too old to sign in still learns of it. When the release is newer, the app offers it and downloads the APK from GitHub, without the session token. The installer of Android then checks its signature before it installs. `APP_MINIMUM_VERSION` makes every older app update before it goes on.
 
 ### Consequences
 
