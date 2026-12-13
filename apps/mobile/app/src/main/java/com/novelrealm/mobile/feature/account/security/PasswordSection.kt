@@ -44,7 +44,8 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
             error = state.passwordError?.resolve(), readOnly = state.isChangingPassword, clearable = false,
             imeAction = ImeAction.Next, autofill = ContentType.Password)
         val updated = current.copy(value = TextFieldValue(form.newPassword),
-            label = stringResource(R.string.account_password_new_hint), error = newPasswordError(form),
+            label = stringResource(R.string.account_password_new_hint),
+            error = state.newPasswordError?.resolve() ?: newPasswordError(form),
             autofill = ContentType.NewPassword)
         val confirmation = updated.copy(value = TextFieldValue(form.confirmation),
             label = stringResource(R.string.account_password_confirm_hint),

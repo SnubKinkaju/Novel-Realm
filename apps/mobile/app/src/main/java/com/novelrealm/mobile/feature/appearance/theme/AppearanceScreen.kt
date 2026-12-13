@@ -9,7 +9,6 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
@@ -63,16 +62,13 @@ internal fun appearancePreferences(state: AppearanceUiState, change: (Appearance
     )),
 )
 
-/**
- * Mihon's « App language », the first row of the display group, under the language the app shows. Debug builds only
- * until the English is complete.
- */
+/** Mihon's « App language », the first row of the display group, under the language the app shows. */
 @Composable
 private fun languagePreference(onClick: (() -> Unit)?): Preference.Item {
     val current = LocalConfiguration.current.locales[0]
 
     return Preference.Text(stringResource(R.string.appearance_language_title),
-        PreferenceOptions(subtitle = languageName(current.language, current).own), BuildConfig.DEBUG, onClick)
+        PreferenceOptions(subtitle = languageName(current.language, current).own), onClick = onClick)
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.composertools
 
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.network.ApiResult
@@ -91,7 +92,7 @@ internal class ComposerPickers(
                 is ApiResult.Success -> update { page ->
                     page.copy(quotes = result.data.content.filter { it.publishedPostId == null })
                 }
-                is ApiResult.Error -> update { it.copy(quotes = emptyList(), message = UiText.Raw(result.message)) }
+                is ApiResult.Error -> update { it.copy(quotes = emptyList(), message = result.toUiText()) }
             }
         }
     }

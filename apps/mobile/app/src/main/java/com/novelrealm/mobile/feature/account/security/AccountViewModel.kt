@@ -10,6 +10,8 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.core.ui.error.fieldText
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
@@ -70,7 +72,7 @@ class AccountViewModel(
             mutableUiState.update { state ->
                 when (result) {
                     is ApiResult.Success -> state.passwordChanged()
-                    is ApiResult.Error -> state.passwordRefused(passwordMessage(result))
+                    is ApiResult.Error -> state.passwordRefused(result)
                 }
             }
         }
@@ -102,8 +104,18 @@ class AccountViewModel(
     }
 }
 
-/** The API answers 403 to a wrong current password, so that it is never read as an expired session. */
-private fun passwordMessage(error: ApiResult.Error): UiText = when (error.code) {
+private fun AccountUiState.passwordRefused(error: ApiResult.Error): AccountUiState {
+    val current = error.fieldText("currentPassword")
+    val updated = error.fieldText("newPassword") ?: when (error.reason) {
+        "NEW_PASSWORD_REQUIRED", "PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG" -> error.toUiText()
+        else -> null
+    }
+
+    return copy(isChangingPassword = false, newPasswordError = updated,
+        passwordError = current ?: if (updated == null) passwordMessage(error) else null)
+}
+
+private fun passwordMessage(error: ApiResult.Error): UiText = error.catalogueText() ?: when (error.code) {
     HTTP_FORBIDDEN -> UiText.Resource(R.string.account_password_wrong_current_error)
     HTTP_CONFLICT -> error.message.takeIf(String::isNotBlank)?.let(UiText::Raw)
         ?: UiText.Resource(R.string.account_password_google_error)

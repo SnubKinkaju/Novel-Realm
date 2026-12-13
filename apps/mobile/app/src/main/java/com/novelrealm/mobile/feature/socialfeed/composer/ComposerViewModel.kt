@@ -7,6 +7,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
@@ -170,7 +171,7 @@ internal class ComposerViewModel(
                 is ApiResult.Success -> state.update {
                     it.copy(accepting = false, sheet = null, context = it.context?.copy(termsAccepted = true))
                 }
-                is ApiResult.Error -> state.update { it.copy(accepting = false, message = UiText.Raw(result.message)) }
+                is ApiResult.Error -> state.update { it.copy(accepting = false, message = result.toUiText()) }
             }
         }
     }

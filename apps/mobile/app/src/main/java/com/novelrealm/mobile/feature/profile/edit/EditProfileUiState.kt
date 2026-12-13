@@ -43,11 +43,12 @@ data class EditProfileUiState(
     val savedSuccessfully: Boolean = false,
     val error: UiText? = null,
     val pseudoError: UiText? = null,
+    val bioError: UiText? = null,
 ) {
     /** Something the save would send. */
     val dirty: Boolean get() = user != null && (draft.differsFrom(user) || pending.isNotEmpty())
 
-    val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null
+    val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null && bioError == null
 
     val canSave: Boolean get() = dirty && valid && !isSaving
 
@@ -81,7 +82,8 @@ internal fun EditProfileUiState.withAccount(account: UserResponse): EditProfileU
 /** Typing past the input limit is ignored, as a text field with a maximum length would. */
 internal fun EditProfileUiState.withDraft(edited: ProfileDraft): EditProfileUiState =
     if (edited.pseudo.length > PSEUDO_INPUT_LIMIT || edited.bio.length > BIO_MAX_LENGTH) this
-    else copy(draft = edited, pseudoError = pseudoError.takeIf { edited.pseudo == draft.pseudo })
+    else copy(draft = edited, pseudoError = pseudoError.takeIf { edited.pseudo == draft.pseudo },
+        bioError = bioError.takeIf { edited.bio == draft.bio })
 
 internal fun EditProfileUiState.picked(kind: ImageKind, image: PickedImage): EditProfileUiState =
     copy(pending = pending + (kind to PendingImage(image)), error = null, savedSuccessfully = false)

@@ -4,11 +4,11 @@ import com.novelrealm.client.model.FilingRequest
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ShelfPlacementRequest
+import com.novelrealm.mobile.core.data.library.shelf.missingShelfEntry
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.util.UUID
 
 data class ShelfUndo(val before: LibraryItemResponse, val after: LibraryItemResponse?,
@@ -19,7 +19,7 @@ internal class ShelfUndoWriter(private val shelves: ShelfFilingRepository, priva
         placed: (LibraryItemResponse) -> Unit): ShelfRestoration<LibraryItemResponse> {
         val found = shelves.entry(novelId)
 
-        if (found is ApiResult.Error && found.code != HTTP_NOT_FOUND) return ShelfRestoration.Failure(found)
+        if (found is ApiResult.Error && !found.missingShelfEntry) return ShelfRestoration.Failure(found)
 
         val current = (found as? ApiResult.Success)?.data
         val before = undo.before

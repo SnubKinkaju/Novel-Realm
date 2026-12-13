@@ -9,10 +9,14 @@ import com.novelrealm.client.model.FilingRequest
 import com.novelrealm.client.model.ShelfOrderRequest
 import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.client.model.ShelfVersionRequest
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.library.entry.LibraryMembership
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import java.util.concurrent.atomic.AtomicLong
+
+internal val ApiResult.Error.missingShelfEntry: Boolean
+    get() = hasReason("SHELF_OR_NOVEL_NOT_FOUND", java.net.HttpURLConnection.HTTP_NOT_FOUND)
 
 class ShelfFilingRepository(
     private val filing: LibraryFilingApi,

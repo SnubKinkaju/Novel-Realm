@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.states
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +33,13 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import java.io.File
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 /**
  * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
@@ -64,7 +68,7 @@ fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = M
             onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                val reason = stringResource(phase.reason.label())
+                val reason = phase.reason.label().resolve()
                 OutboxLine(post.draft, stringResource(R.string.ui_post_send_failure_message, reason))
             }
 
@@ -105,12 +109,15 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
 
 private const val PERCENT = 100
 
-@StringRes
-private fun PostFailure.label(): Int = when (this) {
-    PostFailure.Connection -> R.string.ui_post_connection_message
-    PostFailure.DuplicateQuote -> R.string.ui_post_duplicate_message
-    PostFailure.DailyLimit -> R.string.ui_post_limit_message
-    PostFailure.Forbidden -> R.string.ui_post_forbidden_message
-    PostFailure.Interrupted -> R.string.ui_post_interrupted_message
-    PostFailure.Unknown -> R.string.ui_post_unknown_message
+private const val TOO_MANY_REQUESTS = 429
+
+private fun PostFailure.label(): UiText = when (this) {
+    PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)
+    is PostFailure.Request -> error.catalogueText() ?: UiText.Resource(when (error.code) {
+        null -> R.string.ui_post_connection_message
+        HTTP_CONFLICT -> R.string.ui_post_duplicate_message
+        TOO_MANY_REQUESTS -> R.string.ui_post_limit_message
+        HTTP_FORBIDDEN -> R.string.ui_post_forbidden_message
+        else -> R.string.ui_post_unknown_message
+    })
 }

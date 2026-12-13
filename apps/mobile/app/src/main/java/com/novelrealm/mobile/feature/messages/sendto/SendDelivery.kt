@@ -1,12 +1,13 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
 import com.novelrealm.client.model.DirectMessageRequest
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.ui.error.withoutStatusText
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -38,7 +39,7 @@ internal class SendDelivery(private val conversations: ConversationRepository,
 
         return when (val opened = conversations.open(person.id)) {
             is ApiResult.Success -> delivery.copy(conversationId = opened.data.id)
-            is ApiResult.Error -> delivery.copy(error = opened.reason())
+            is ApiResult.Error -> delivery.copy(error = opened.deliveryError())
         }
     }
 
@@ -50,7 +51,7 @@ internal class SendDelivery(private val conversations: ConversationRepository,
 
         return when (val sent = messages.send(chat, request)) {
             is ApiResult.Success -> done(this)
-            is ApiResult.Error -> copy(error = sent.reason())
+            is ApiResult.Error -> copy(error = sent.deliveryError())
         }
     }
 }
@@ -58,9 +59,8 @@ internal class SendDelivery(private val conversations: ConversationRepository,
 private const val TOO_MANY_REQUESTS = 429
 
 /** Short enough to sit under a name: what kept the item from this person. */
-private fun ApiResult.Error.reason(): UiText = when (code) {
-    null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
+private fun ApiResult.Error.deliveryError(): UiText = catalogueText() ?: when (code) {
     HTTP_FORBIDDEN -> UiText.Resource(R.string.messages_send_closed)
     TOO_MANY_REQUESTS -> UiText.Resource(R.string.messages_feedback_too_many_requests)
-    else -> UiText.Raw(message)
+    else -> toUiText()
 }

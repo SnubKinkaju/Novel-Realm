@@ -21,8 +21,6 @@ import com.novelrealm.mobile.feature.library.cache.keptFor
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
 import com.novelrealm.mobile.feature.library.selection.LibraryNotice
 import com.novelrealm.mobile.feature.library.tabs.tabKey
-import java.net.HttpURLConnection.HTTP_CONFLICT
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 data class LibraryRangeAnchor(val scope: ShelfScopeType, val categoryId: Long?, val novelId: Long)
 
@@ -94,19 +92,13 @@ internal fun LibraryUiState.withOverview(shelves: ApiResult<ShelfSummaryResponse
 internal fun LibraryUiState.withResumeTarget(id: Long, target: ResumeChapter?) =
     copy(resumeTargets = if (target == null) resumeTargets - id else resumeTargets + (id to target))
 
-internal fun ApiResult.Error.libraryMessage(): UiText = when (code) {
-    HTTP_CONFLICT -> when (message) {
-        LIBRARY_SELECTION_CHANGED -> UiText.Resource(R.string.library_selection_changed_message)
-        LIBRARY_SHELF_CHANGED -> UiText.Resource(R.string.library_shelf_changed_message)
-        else -> toUiText()
-    }
-    null -> withoutStatusText(UiText.Resource(R.string.library_connection_retry_message))
-    HTTP_UNAUTHORIZED -> UiText.Resource(R.string.error_session_expired_message)
+internal fun ApiResult.Error.libraryMessage(): UiText = when {
+    reason == LIBRARY_SELECTION_CHANGED -> UiText.Resource(R.string.library_selection_changed_message)
+    code == null -> withoutStatusText(UiText.Resource(R.string.library_connection_retry_message))
     else -> toUiText()
 }
 
 internal const val LIBRARY_SELECTION_CHANGED = "library.selection.changed"
-internal const val LIBRARY_SHELF_CHANGED = "library.shelf.changed"
 
 internal fun LibraryUiState.select(novelId: Long, range: Boolean = false): LibraryUiState {
     val anchor = LibraryRangeAnchor(criteria.scope, criteria.categoryId, novelId)

@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import com.novelrealm.mobile.core.network.ApiResult
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +89,8 @@ class PostOutboxRepositoryTest {
         val left = outbox.posts.value
         outbox.retry(first.key)
 
-        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(publishFailure(null)))), left)
+        val failure = PostFailure.Request(ApiResult.Error(null, "offline"))
+        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(failure))), left)
         assertEquals(listOf("A" to "Premier", "A" to "Second", "A" to "Premier"), received)
         assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
     }

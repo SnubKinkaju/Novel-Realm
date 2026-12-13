@@ -10,6 +10,7 @@ import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.SelectedEntryRequest
 import com.novelrealm.client.model.ShelfPlacementRequest
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
@@ -165,12 +166,13 @@ class NovelLibraryViewModel(
     }
 
     private suspend fun recoverPlacement(error: ApiResult.Error, expected: ShelfPlacementRequest?) {
-        when (error.code) {
-            HTTP_CONFLICT -> {
+        when {
+            error.reason == "CATEGORY_SELECTION_REQUIRED" || error.hasReason("STALE_SELECTION", HTTP_CONFLICT) -> {
                 reload()
                 state.update { it.copy(picker = true, error = if (it.picker) error.toUiText() else null) }
             }
-            null -> {
+
+            error.code == null -> {
                 val entry = reload()
                 state.update {
                     if (entry != null && it.matchesPlacement(expected)) it.withPlacement(entry, it.summary)
@@ -190,7 +192,7 @@ class NovelLibraryViewModel(
         when (result) {
             is ApiResult.Success -> state.update { it.copy(entry = null, picker = false) }
             is ApiResult.Error -> {
-                if (result.code == HTTP_CONFLICT) reload()
+                if (result.hasReason("STALE_SELECTION", HTTP_CONFLICT)) reload()
                 fail(result)
             }
         }

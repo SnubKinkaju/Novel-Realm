@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.messages.chrome
 
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -12,16 +13,12 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.error.withoutStatusText
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 private const val TOO_MANY_REQUESTS = 429
 
-internal fun ApiResult.Error.wording(): UiText = when (code) {
-    null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
-    HTTP_UNAUTHORIZED -> toUiText()
+internal fun ApiResult.Error.wording(): UiText = catalogueText() ?: when (code) {
     HTTP_FORBIDDEN, HTTP_NOT_FOUND -> UiText.Resource(R.string.messages_feedback_conversation_unavailable)
     TOO_MANY_REQUESTS -> UiText.Resource(R.string.messages_feedback_too_many_requests)
     else -> toUiText()

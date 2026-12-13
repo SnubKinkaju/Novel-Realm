@@ -5,6 +5,7 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.EditRequest
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -220,7 +221,7 @@ private fun ConversationUpdates.failed(entry: PendingMessage, error: ApiResult.E
         WriteFate.Refused -> {
             mark(entry.key) { it.afterError(error) }
 
-            if (error.code == HTTP_FORBIDDEN) submit { it.copy(refused = true) }
+            if (error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN)) submit { it.copy(refused = true) }
             else notify(ConversationNotice(error.wording()))
         }
     }

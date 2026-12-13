@@ -557,6 +557,11 @@
     <string name="notification_direct_generic_title">New message</string>
     <string name="notification_direct_you_label">You</string>
     <string name="notification_direct_default_sender">A reader</string>
+    <string name="notification_direct_gif">GIF</string>
+    <string name="notification_direct_novel">Shared novel</string>
+    <string name="notification_direct_chapter">Shared chapter</string>
+    <string name="notification_direct_quote">Shared quote</string>
+    <string name="notification_direct_post">Shared post</string>
     <!-- Actor label shown when the notification has no member username. -->
     <string name="notification_someone_label">Someone</string>
     <string name="notification_new_chapters_title">New chapters</string>
@@ -1025,7 +1030,6 @@
     <string name="library_open_random_label">Open a random novel</string>
     <string name="library_new_novels_title">New novels</string>
     <string name="library_selection_changed_message">Your selection changed. Try again.</string>
-    <string name="library_shelf_changed_message">This novel’s shelf placement changed.</string>
     <!-- %1$s: the novel title. %2$d: the chapter number. %3$d: the reading progress percentage. -->
     <string name="library_resume_cover_description">Resume “%1$s”, chapter %2$d, %3$d%% through the chapter</string>
     <!-- Filter label, kept short. -->
@@ -2297,4 +2301,354 @@
 
     <!-- error_api -->
 
+    <string name="error_api_validation_failed">Validation failed</string>
+    <string name="error_api_malformed_body">The request body is malformed.</string>
+    <!-- %1$s (name) is the name of the request parameter. -->
+    <string name="error_api_invalid_parameter">Invalid parameter: %1$s.</string>
+    <!-- %1$s (name) is the name of the request parameter. -->
+    <string name="error_api_missing_parameter">Missing parameter: %1$s.</string>
+    <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
+    <plurals name="error_api_size_out_of_range">
+        <item quantity="one">Size must be between %1$d and %2$d.</item>
+        <item quantity="other">Size must be between %1$d and %2$d.</item>
+    </plurals>
+    <string name="error_api_file_too_large">File too large</string>
+    <string name="error_api_method_not_allowed">This method is not allowed.</string>
+    <string name="error_api_internal_error">An internal error occurred.</string>
+    <string name="error_api_field_required">This field is required.</string>
+    <!-- %1$s (value) is the allowed bound. -->
+    <string name="error_api_value_too_small">The value must be at least %1$s.</string>
+    <!-- %1$s (value) is the allowed bound. -->
+    <string name="error_api_value_too_large">The value must be at most %1$s.</string>
+    <string name="error_api_invalid_id">The identifier must be positive.</string>
+    <string name="error_api_invalid_format">Invalid format.</string>
+    <string name="error_api_unsafe_character">This character is not allowed.</string>
+    <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
+    <plurals name="error_api_page_size_out_of_range">
+        <item quantity="one">Choose between %1$d and %2$d result.</item>
+        <item quantity="other">Choose between %1$d and %2$d results.</item>
+    </plurals>
+    <string name="error_api_invalid_cursor">Invalid cursor.</string>
+    <string name="error_api_upload_missing">No file received</string>
+    <string name="error_api_upload_unsupported_format">Unsupported format (JPG, PNG or WebP)</string>
+    <!-- %1$d (maxMegabytes) is the file size limit in megabytes. -->
+    <plurals name="error_api_upload_too_large">
+        <item quantity="one">File too large (max %1$d MB)</item>
+        <item quantity="other">File too large (max %1$d MB)</item>
+    </plurals>
+    <string name="error_api_image_unreadable">Unreadable image (JPG or PNG).</string>
+    <string name="error_api_image_too_large">Image too large.</string>
+    <string name="error_api_stale_selection">The selection has changed. Refresh it.</string>
+    <string name="error_api_category_not_empty">The contents of the shelf have changed.</string>
+    <string name="error_api_category_selection_required">Choose the shelves.</string>
+    <string name="error_api_invalid_selection">The selection is invalid.</string>
+    <string name="error_api_request_invalid">Invalid request.</string>
+    <string name="error_api_authentication_required">Sign in to continue.</string>
+    <string name="error_api_access_forbidden">Access denied.</string>
+    <string name="error_api_resource_not_found">Resource not found.</string>
+    <string name="error_api_response_not_acceptable">The requested response format is unavailable.</string>
+    <string name="error_api_request_conflict">The request conflicts with the current state.</string>
+    <string name="error_api_resource_gone">This resource is no longer available.</string>
+    <string name="error_api_unsupported_media_type">Unsupported media type.</string>
+    <string name="error_api_too_many_requests">Too many requests.</string>
+    <string name="error_api_service_unavailable">The service is unavailable.</string>
+    <!-- %1$s (status) is the HTTP status. -->
+    <string name="error_api_http_error">The request failed (HTTP %1$s).</string>
+    <string name="error_api_invalid_credentials">Email or password is incorrect.</string>
+    <string name="error_api_email_taken">This email is already in use.</string>
+    <string name="error_api_pseudo_taken">This username is already in use.</string>
+    <string name="error_api_pseudo_required">Enter a username.</string>
+    <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
+    <plurals name="error_api_pseudo_length">
+        <item quantity="one">The username must be between %1$d and %2$d character.</item>
+        <item quantity="other">The username must be between %1$d and %2$d characters.</item>
+    </plurals>
+    <string name="error_api_email_required">Enter an email address.</string>
+    <string name="error_api_email_invalid">Enter a valid email address.</string>
+    <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
+    <plurals name="error_api_email_length">
+        <item quantity="one">The email address must be between %1$d and %2$d character.</item>
+        <item quantity="other">The email address must be between %1$d and %2$d characters.</item>
+    </plurals>
+    <string name="error_api_password_required">Enter a password.</string>
+    <!-- %1$d (min) is the lower bound. -->
+    <plurals name="error_api_password_too_short">
+        <item quantity="one">The password must be at least %1$d character.</item>
+        <item quantity="other">The password must be at least %1$d characters.</item>
+    </plurals>
+    <!-- %1$d (value) is the allowed bound. -->
+    <plurals name="error_api_password_too_long">
+        <item quantity="one">The password must be at most %1$d byte in UTF-8.</item>
+        <item quantity="other">The password must be at most %1$d bytes in UTF-8.</item>
+    </plurals>
+    <string name="error_api_current_password_required">Enter your current password.</string>
+    <string name="error_api_new_password_required">Enter a new password.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_bio_too_long">
+        <item quantity="one">The bio must be at most %1$d character.</item>
+        <item quantity="other">The bio must be at most %1$d characters.</item>
+    </plurals>
+    <string name="error_api_wrong_current_password">The current password is incorrect.</string>
+    <string name="error_api_password_managed_by_google">This account uses Google sign-in. Manage your password with Google.</string>
+    <string name="error_api_user_not_found">Member not found.</string>
+    <string name="error_api_preferences_not_an_object">Preferences must be a JSON object.</string>
+    <string name="error_api_preferences_too_large">Preferences are too large.</string>
+    <!-- %1$d (minutes) is the number of minutes. -->
+    <plurals name="error_api_too_many_attempts">
+        <item quantity="one">Too many attempts. Try again in %1$d minute.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d minutes.</item>
+    </plurals>
+    <string name="error_api_language_invalid">The language tag is invalid.</string>
+    <string name="error_api_novel_not_found">No novel was found.</string>
+    <string name="error_api_chapter_not_found">No chapter was found.</string>
+    <string name="error_api_genre_ids_required">Select at least one genre.</string>
+    <string name="error_api_shelf_not_found">No shelf was found.</string>
+    <!-- %1$s (name) is the shelf name. -->
+    <string name="error_api_shelf_name_taken">You already have a shelf named “%1$s”.</string>
+    <string name="error_api_shelf_name_required">Enter a shelf name.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_shelf_name_too_long">
+        <item quantity="one">The shelf name must be at most %1$d character.</item>
+        <item quantity="other">The shelf name must be at most %1$d characters.</item>
+    </plurals>
+    <string name="error_api_shelf_or_novel_not_found">Shelf or novel not found.</string>
+    <string name="error_api_library_entry_exists">This novel is already in your library.</string>
+    <string name="error_api_library_entry_not_found">This novel is not in your library.</string>
+    <string name="error_api_status_required">Select a status.</string>
+    <string name="error_api_favorite_exists">This chapter is already in your favorites.</string>
+    <string name="error_api_favorite_not_found">This chapter is not in your favorites.</string>
+    <string name="error_api_duplicate_selection">Duplicate selection.</string>
+    <string name="error_api_followed_novel_not_found">Followed novel not found.</string>
+    <string name="error_api_resume_limit_invalid">Invalid resume limit.</string>
+    <string name="error_api_conflicting_chapter_states">The same chapter cannot be marked both read and unread.</string>
+    <string name="error_api_chapter_outside_novel">The chapter does not belong to this novel.</string>
+    <!-- %1$s (min) is the lower bound. %2$s (max) is the upper bound. -->
+    <string name="error_api_percent_out_of_range">Percentage must be between %1$s and %2$s.</string>
+    <string name="error_api_annotation_not_found">Annotation not found.</string>
+    <string name="error_api_passage_not_in_chapter">This passage isn’t in this chapter.</string>
+    <string name="error_api_selection_empty">The selection can’t be empty.</string>
+    <string name="error_api_selection_splits_character">The selection splits a character.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_quote_too_long">
+        <item quantity="one">A quote can’t exceed %1$d character.</item>
+        <item quantity="other">A quote can’t exceed %1$d characters.</item>
+    </plurals>
+    <string name="error_api_quote_not_found">Quote not found.</string>
+    <string name="error_api_block_required">A block is required.</string>
+    <string name="error_api_block_index_invalid">Invalid block index.</string>
+    <string name="error_api_selection_start_required">A selection start is required.</string>
+    <string name="error_api_selection_start_invalid">Invalid selection start.</string>
+    <string name="error_api_selection_end_required">A selection end is required.</string>
+    <string name="error_api_selection_end_invalid">Invalid selection end.</string>
+    <string name="error_api_quote_card_unknown_schema">Unknown card version.</string>
+    <string name="error_api_quote_card_unknown_look">Unknown card style.</string>
+    <string name="error_api_quote_card_unknown_ratio">Unknown card format.</string>
+    <string name="error_api_quote_card_invalid_picture">Invalid image framing.</string>
+    <string name="error_api_quote_card_invalid_card">Invalid card.</string>
+    <string name="error_api_quote_card_invalid_passage">Invalid passage.</string>
+    <string name="error_api_quote_card_long_rewrite">The rewritten text is too long.</string>
+    <string name="error_api_quote_card_too_many_marks">Underline up to three words.</string>
+    <string name="error_api_quote_card_invalid_layout">Invalid layout.</string>
+    <string name="error_api_quote_card_photo_first">Save the card before adding a photo.</string>
+    <string name="error_api_review_not_found">You have not reviewed this novel yet.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_review_too_long">
+        <item quantity="one">The review must be at most %1$d character.</item>
+        <item quantity="other">The review must be at most %1$d characters.</item>
+    </plurals>
+    <!-- %1$s (min) is the lower bound. %2$s (max) is the upper bound. -->
+    <string name="error_api_rating_out_of_range">The rating must be between %1$s and %2$s.</string>
+    <string name="error_api_comment_not_found">Comment not found.</string>
+    <string name="error_api_comment_not_owned">You can only edit your own comments.</string>
+    <!-- %1$d (seconds) is the number of seconds. -->
+    <plurals name="error_api_comment_rate_limited">
+        <item quantity="one">Wait %1$d second before posting again.</item>
+        <item quantity="other">Wait %1$d seconds before posting again.</item>
+    </plurals>
+    <string name="error_api_message_empty">The message can’t be empty.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_message_too_long">
+        <item quantity="one">The message can’t exceed %1$d character.</item>
+        <item quantity="other">The message can’t exceed %1$d characters.</item>
+    </plurals>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_too_many_mentions">
+        <item quantity="one">A message can mention up to %1$d person.</item>
+        <item quantity="other">A message can mention up to %1$d people.</item>
+    </plurals>
+    <string name="error_api_gif_not_from_picker">Only GIFs from the picker are accepted.</string>
+    <string name="error_api_gif_url_invalid">Invalid GIF URL.</string>
+    <string name="error_api_invalid_vote">A vote must be +1 or -1.</string>
+    <string name="error_api_invalid_emoji">That isn’t a valid emoji.</string>
+    <string name="error_api_gifs_disabled">GIF search isn’t configured on this server.</string>
+    <string name="error_api_gif_search_unavailable">GIF search is temporarily unavailable.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_gif_favorite_limit">
+        <item quantity="one">You’ve reached the limit of %1$d favorite GIF. Remove one before adding another.</item>
+        <item quantity="other">You’ve reached the limit of %1$d favorite GIFs. Remove one before adding another.</item>
+    </plurals>
+    <string name="error_api_gif_favorite_invalid">The GIF doesn’t match its URL.</string>
+    <string name="error_api_gif_favorite_id_required">A GIF identifier is required.</string>
+    <string name="error_api_gif_favorite_id_too_long">The GIF identifier is too long.</string>
+    <string name="error_api_gif_url_required">A GIF URL is required.</string>
+    <string name="error_api_gif_url_too_long">The GIF URL is too long.</string>
+    <string name="error_api_gif_preview_url_required">A preview URL is required.</string>
+    <string name="error_api_gif_preview_url_too_long">The preview URL is too long.</string>
+    <string name="error_api_gif_width_invalid">The GIF width is invalid.</string>
+    <string name="error_api_gif_height_invalid">The GIF height is invalid.</string>
+    <string name="error_api_gif_title_too_long">The GIF title is too long.</string>
+    <string name="error_api_gif_favorites_required">The GIF list is required.</string>
+    <string name="error_api_vote_required">A vote direction is required.</string>
+    <string name="error_api_gif_id_too_long">The GIF identifier is too long.</string>
+    <string name="error_api_gif_size_invalid">The GIF size is invalid.</string>
+    <string name="error_api_emoji_required">Choose an emoji.</string>
+    <string name="error_api_comment_gif_url_too_long">The GIF URL is too long.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_gif_favorite_import_too_large">
+        <item quantity="one">You’ve reached the limit of %1$d favorite GIF. Remove one before adding another.</item>
+        <item quantity="other">You’ve reached the limit of %1$d favorite GIFs. Remove one before adding another.</item>
+    </plurals>
+    <string name="error_api_community_terms_required">Accept the community rules to publish a post.</string>
+    <!-- %1$d (limit) is the daily limit. -->
+    <plurals name="error_api_post_daily_limit">
+        <item quantity="one">You’ve published %1$d post today. Try again tomorrow.</item>
+        <item quantity="other">You’ve published %1$d posts today. Try again tomorrow.</item>
+    </plurals>
+    <string name="error_api_images_not_yet_allowed">You can add images one day after creating your account.</string>
+    <!-- %1$d (limit) is the daily limit. -->
+    <plurals name="error_api_image_daily_limit">
+        <item quantity="one">You’ve added %1$d image today. Try again tomorrow.</item>
+        <item quantity="other">You’ve added %1$d images today. Try again tomorrow.</item>
+    </plurals>
+    <string name="error_api_self_target">Choose another member.</string>
+    <string name="error_api_resource_unavailable">This resource is unavailable.</string>
+    <string name="error_api_post_discussion_hidden">Reveal this post to open the discussion.</string>
+    <string name="error_api_reply_required">Enter a reply.</string>
+    <string name="error_api_social_text_too_long">This text is too long.</string>
+    <string name="error_api_invalid_post_cursor">The post cursor is invalid.</string>
+    <string name="error_api_unknown_feed">Unknown feed.</string>
+    <string name="error_api_social_id_required">An ID is required.</string>
+    <string name="error_api_social_id_invalid">The ID is invalid.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_too_many_showcase_novels">
+        <item quantity="one">Choose up to %1$d novel.</item>
+        <item quantity="other">Choose up to %1$d novels.</item>
+    </plurals>
+    <string name="error_api_unknown_accent">Unknown color.</string>
+    <string name="error_api_shelves_not_distinct">Choose distinct shelves from your library.</string>
+    <string name="error_api_novels_not_distinct">Choose distinct novels.</string>
+    <string name="error_api_novel_unavailable">This novel is unavailable.</string>
+    <string name="error_api_invalid_comment_cursor">The comment cursor is invalid.</string>
+    <string name="error_api_unknown_time_zone">Unknown time zone.</string>
+    <string name="error_api_report_reason_required">Enter a reason for your report.</string>
+    <string name="error_api_cannot_report_own_post">Delete your own post instead.</string>
+    <string name="error_api_chapter_not_in_post_novel">Choose a chapter from the novel in this post.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_post_too_long">
+        <item quantity="one">Keep your post to %1$d character or fewer.</item>
+        <item quantity="other">Keep your post to %1$d characters or fewer.</item>
+    </plurals>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_too_many_images">
+        <item quantity="one">Attach up to %1$d image.</item>
+        <item quantity="other">Attach up to %1$d images.</item>
+    </plurals>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_alt_too_long">
+        <item quantity="one">Keep the description to %1$d character or fewer.</item>
+        <item quantity="other">Keep the description to %1$d characters or fewer.</item>
+    </plurals>
+    <string name="error_api_post_passage_hidden">Reveal this post to open the passage.</string>
+    <string name="error_api_invalid_idempotency_key">The idempotency key is invalid.</string>
+    <string name="error_api_post_single_attachment">Choose one attachment type: a card, a review, or images.</string>
+    <string name="error_api_quote_novel_mismatch">The novel doesn’t match the quote.</string>
+    <string name="error_api_quote_chapter_mismatch">The chapter doesn’t match the quote.</string>
+    <string name="error_api_quote_already_posted">You’ve already published this quote.</string>
+    <string name="error_api_review_novel_mismatch">The novel doesn’t match the review.</string>
+    <string name="error_api_review_already_posted">You’ve already published this review.</string>
+    <string name="error_api_post_empty">Write a few words or add an image.</string>
+    <string name="error_api_post_chapter_novel_mismatch">The chapter doesn’t belong to this novel.</string>
+    <string name="error_api_image_expired">This image is unavailable. Add it again.</string>
+    <string name="error_api_post_key_reused">This key identifies another post.</string>
+    <string name="error_api_post_removed">This post has been removed.</string>
+    <string name="error_api_message_self_target">Choose another member.</string>
+    <string name="error_api_request_not_accepted">The message request must be accepted first.</string>
+    <string name="error_api_conversation_unavailable">This conversation or message is unavailable.</string>
+    <string name="error_api_message_client_id_required">A client message ID is required.</string>
+    <string name="error_api_message_kind_required">Choose a message type.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_message_gif_url_too_long">
+        <item quantity="one">The GIF address exceeds %1$d character.</item>
+        <item quantity="other">The GIF address exceeds %1$d characters.</item>
+    </plurals>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_message_gif_preview_url_too_long">
+        <item quantity="one">The GIF preview address exceeds %1$d character.</item>
+        <item quantity="other">The GIF preview address exceeds %1$d characters.</item>
+    </plurals>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_message_gif_id_too_long">
+        <item quantity="one">The GIF ID exceeds %1$d character.</item>
+        <item quantity="other">The GIF ID exceeds %1$d characters.</item>
+    </plurals>
+    <string name="error_api_invalid_message_gif">Choose a valid GIF.</string>
+    <string name="error_api_invalid_shared_object">Choose a valid item to share.</string>
+    <string name="error_api_invalid_message_id">Choose a valid message.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_too_many_message_mentions">
+        <item quantity="one">Mention up to %1$d member.</item>
+        <item quantity="other">Mention up to %1$d members.</item>
+    </plurals>
+    <string name="error_api_mention_member_required">Choose a member.</string>
+    <string name="error_api_invalid_message_member">Choose a valid member.</string>
+    <string name="error_api_message_text_required">Write a message.</string>
+    <string name="error_api_content_kind_mismatch">The content doesn’t match the message type.</string>
+    <string name="error_api_gif_required">Choose a GIF.</string>
+    <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
+    <plurals name="error_api_message_length">
+        <item quantity="one">Write between %1$d and %2$d character.</item>
+        <item quantity="other">Write between %1$d and %2$d characters.</item>
+    </plurals>
+    <string name="error_api_unknown_inbox">Unknown inbox.</string>
+    <string name="error_api_invalid_conversation_cursor">The conversation cursor is invalid.</string>
+    <string name="error_api_message_request_daily_limit">You’ve reached the limit for new message requests in a 24-hour period.</string>
+    <string name="error_api_recipient_refuses_messages">This member isn’t accepting messages from you.</string>
+    <string name="error_api_request_decline_required">Decline the request.</string>
+    <string name="error_api_no_pending_request">There’s no pending request.</string>
+    <string name="error_api_conversation_sort_requires_acceptance">Accept the request before organizing the conversation.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_pin_limit">
+        <item quantity="one">You can pin up to %1$d conversation.</item>
+        <item quantity="other">You can pin up to %1$d conversations.</item>
+    </plurals>
+    <string name="error_api_typing_signal_required">Specify whether you’re typing.</string>
+    <string name="error_api_invalid_message_cursor">Choose a single valid message cursor.</string>
+    <string name="error_api_message_not_editable">This message can no longer be edited.</string>
+    <!-- %1$d (minutes) is the number of minutes. -->
+    <plurals name="error_api_edit_window_over">
+        <item quantity="one">The %1$d-minute editing window has ended.</item>
+        <item quantity="other">The %1$d-minute editing window has ended.</item>
+    </plurals>
+    <string name="error_api_message_removed">This message has been removed.</string>
+    <string name="error_api_message_emoji_required">Choose an emoji.</string>
+    <string name="error_api_message_report_reason_required">Enter a reason for your report.</string>
+    <!-- %1$d (max) is the upper bound. -->
+    <plurals name="error_api_message_report_reason_too_long">
+        <item quantity="one">Keep the reason to %1$d character or fewer.</item>
+        <item quantity="other">Keep the reason to %1$d characters or fewer.</item>
+    </plurals>
+    <string name="error_api_report_target_required">Choose a conversation or a message you received.</string>
+    <string name="error_api_profile_unavailable">This profile can’t be loaded right now.</string>
+    <string name="error_api_message_projection_unavailable">This information can’t be loaded right now.</string>
+    <string name="error_api_message_key_reused">This key identifies another message.</string>
+    <string name="error_api_message_deleted_by_you">You deleted this message.</string>
+    <string name="error_api_mention_unavailable">A member you mentioned is unavailable.</string>
+    <string name="error_api_unknown_messaging_rule">Choose a messaging rule or use your profile setting.</string>
+    <string name="error_api_shared_quote_hidden">Reveal the quote to open the passage.</string>
+    <string name="error_api_notification_not_found">Notification not found.</string>
+    <string name="error_api_invalid_notification_id">Invalid notification identifier.</string>
+    <string name="error_api_push_token_required">A device token is required.</string>
+    <string name="error_api_push_token_too_long">The device token is too long.</string>
+    <string name="error_api_app_version_too_long">The app version is too long.</string>
+    <string name="error_api_notification_unavailable">This notification is unavailable.</string>
 </resources>

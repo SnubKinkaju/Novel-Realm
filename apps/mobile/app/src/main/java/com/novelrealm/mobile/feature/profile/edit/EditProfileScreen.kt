@@ -188,8 +188,8 @@ private fun ProfileFields(state: EditProfileUiState, change: (ProfileDraft) -> U
             if (value.text.length <= PSEUDO_INPUT_LIMIT) pseudo.edit(value)?.let { change(draft.copy(pseudo = it)) }
         }))
     NrTextField(NrFieldModel(bio.value, stringResource(R.string.profile_bio_hint), NrFieldKind.Multiline,
-        enabled = !state.isSaving, help = stringResource(R.string.profile_bio_length_help,
-            bio.value.text.length, BIO_MAX_LENGTH)),
+        enabled = !state.isSaving, error = state.bioError?.resolve(),
+        help = stringResource(R.string.profile_bio_length_help, bio.value.text.length, BIO_MAX_LENGTH)),
         NrFieldEvents({ value ->
             if (value.text.length <= BIO_MAX_LENGTH) bio.edit(value)?.let { change(draft.copy(bio = it)) }
         }))

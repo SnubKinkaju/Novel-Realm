@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
@@ -88,7 +89,7 @@ class ReviewsViewModel(
             val personal = mine.await()
             val aggregate = summary.await()
             val error = (page as? ApiResult.Error) ?: (
-                personal as? ApiResult.Error)?.takeUnless { it.code == HTTP_NOT_FOUND }
+                personal as? ApiResult.Error)?.takeUnless { it.hasReason("REVIEW_NOT_FOUND", HTTP_NOT_FOUND) }
 
             if (page is ApiResult.Success && error == null) {
                 nextPage = page.data.page + 1

@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.app.notify.direct
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+
 internal data class DirectPush(val conversationId: Long, val messageId: Long, val recipientId: Long,
-    val senderId: Long, val sender: String?, val preview: String?) {
+    val senderId: Long, val sender: String?, val preview: UiText?) {
     companion object {
         fun parse(data: Map<String, String>, account: Long?): DirectPush? {
             fun id(key: String) = data[key]?.toLongOrNull()?.takeIf { it > 0 }
@@ -14,11 +17,23 @@ internal data class DirectPush(val conversationId: Long, val messageId: Long, va
             return if (conversation != null && message != null && sender != null) {
                 DirectPush(conversation, message, recipient, sender,
                     data["senderName"]?.takeIf(String::isNotBlank),
-                    data["preview"]?.takeIf { it.isNotBlank() && it != HIDDEN_PREVIEW })
+                    preview(data["previewKind"], data["preview"]))
             } else null
         }
     }
 }
 
-/** The text the server sends in place of the message when the member hides previews: no preview, for the app. */
+private fun preview(kind: String?, text: String?): UiText? = when (kind) {
+    "TEXT" -> text?.takeIf(String::isNotBlank)?.let(UiText::Raw)
+    "GIF" -> UiText.Resource(R.string.notification_direct_gif)
+    "NOVEL" -> UiText.Resource(R.string.notification_direct_novel)
+    "CHAPTER" -> UiText.Resource(R.string.notification_direct_chapter)
+    "QUOTE" -> UiText.Resource(R.string.notification_direct_quote)
+    "POST" -> UiText.Resource(R.string.notification_direct_post)
+    null -> text?.takeIf { it.isNotBlank() && it != HIDDEN_PREVIEW }?.let(UiText::Raw)
+    "HIDDEN" -> null
+    else -> null
+}
+
+/** Older payloads signal privacy with this literal in the preview itself. */
 private const val HIDDEN_PREVIEW = "Nouveau message"

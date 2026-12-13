@@ -19,7 +19,7 @@ private const val BASE_URL = "http://localhost/"
 private const val JSON_MEDIA_TYPE = "application/json"
 private const val USER_JSON = """{"id":1,"pseudo":"Lia","email":"lia@example.org","bio":null,"avatarUrl":null,
     "bannerUrl":null,"provider":"GOOGLE","preferences":{"accent":"azure"},"createdAt":"2026-01-01T00:00:00Z",
-    "admin":false}"""
+    "admin":false,"language":"fr"}"""
 
 /** The requests the account sends through the generated client, and the answers it reads, checked on the wire. */
 class UserRepositoryWireTest {
@@ -50,7 +50,18 @@ class UserRepositoryWireTest {
         val account = (repository.getMe() as ApiResult.Success).data
 
         assertEquals(AuthProviderType.GOOGLE, account.provider)
+        assertEquals("fr", account.language)
         assertEquals(JsonObject(mapOf("accent" to JsonPrimitive("azure"))), account.preferences)
+    }
+
+    @Test
+    fun theLanguagePatchSendsOnlyTheEffectiveLanguage() = runTest {
+        repository.syncLanguage("fr")
+        assertEquals("GET /api/users/me", server.line())
+
+        repository.syncLanguage("en")
+        assertEquals("PATCH /api/users/me", server.line())
+        assertEquals("""{"language":"en"}""", server.body())
     }
 
     // The settings of the Json of the app container: the left-out fields above depend on its default encodeDefaults.

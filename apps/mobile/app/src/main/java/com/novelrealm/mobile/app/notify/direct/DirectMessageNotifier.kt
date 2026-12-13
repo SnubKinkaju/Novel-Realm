@@ -15,6 +15,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.app.notify.display.PushChannel
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.notify.display.writeTo
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val MESSAGE_ID = "direct-message-id"
 private const val CHILD_ID = 0
@@ -37,21 +38,20 @@ internal class DirectMessageNotifier(private val context: Context) {
 
         val generic = context.getString(R.string.notification_direct_generic_title)
         val senderName = push.sender ?: context.getString(R.string.notification_direct_default_sender)
-        val preview = push.preview ?: generic
-        val history = previous?.let(NotificationCompat.MessagingStyle::extractMessagingStyleFromNotification)
-        val style = if (push.preview == null || history == null) {
+        val preview = push.preview?.resolve(context)
+        val style = preview?.let { text ->
             val you = context.getString(R.string.notification_direct_you_label)
+            val history = previous?.let(NotificationCompat.MessagingStyle::extractMessagingStyleFromNotification)
+                ?: NotificationCompat.MessagingStyle(Person.Builder().setName(you).build())
+            val sender = Person.Builder().setKey(push.senderId.toString()).setName(senderName).build()
 
-            NotificationCompat.MessagingStyle(Person.Builder().setName(you).build())
-        } else history
-
-        val sender = Person.Builder().setKey(push.senderId.toString()).setName(senderName).build()
-        style.addMessage(preview, System.currentTimeMillis(), sender)
+            history.addMessage(text, System.currentTimeMillis(), sender)
+        }
 
         val safe = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name)).setContentText(generic).build()
         val notification = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_notification)
-            .setStyle(style).setContentTitle(senderName).setContentText(preview).setGroup(group)
+            .setStyle(style).setContentTitle(senderName).setContentText(preview ?: generic).setGroup(group)
             .setContentIntent(intent(push)).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(safe).build()
         notification.extras.putLong(MESSAGE_ID, push.messageId)

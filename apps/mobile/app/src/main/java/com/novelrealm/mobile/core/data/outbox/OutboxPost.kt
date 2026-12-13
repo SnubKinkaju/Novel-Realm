@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.outbox
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.network.ApiResult
 
 /** Where a post of the outbox stands: waiting for its turn, on its way, or failed until the member acts on it. */
 sealed interface OutboxPhase {
@@ -29,16 +30,7 @@ class OutboxServers(
     val cards: suspend (Long) -> Unit = {},
 )
 
-enum class PostFailure { Connection, DuplicateQuote, DailyLimit, Forbidden, Interrupted, Unknown }
-
-fun publishFailure(code: Int?): PostFailure = when (code) {
-    null -> PostFailure.Connection
-    HTTP_CONFLICT -> PostFailure.DuplicateQuote
-    HTTP_TOO_MANY -> PostFailure.DailyLimit
-    HTTP_FORBIDDEN -> PostFailure.Forbidden
-    else -> PostFailure.Unknown
+sealed interface PostFailure {
+    data class Request(val error: ApiResult.Error) : PostFailure
+    data object Interrupted : PostFailure
 }
-
-private const val HTTP_FORBIDDEN = 403
-private const val HTTP_CONFLICT = 409
-private const val HTTP_TOO_MANY = 429

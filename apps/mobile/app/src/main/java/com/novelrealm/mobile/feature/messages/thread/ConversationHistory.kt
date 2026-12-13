@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.messages.thread
 
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
@@ -112,8 +113,8 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
 
     private fun fail(error: ApiResult.Error) = updates.submit {
         when {
-            error.code == HTTP_FORBIDDEN && it.chat == null && address.id <= 0 -> it.copy(loading = false,
-                refused = true)
+            error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN) && it.chat == null && address.id <= 0 ->
+                it.copy(loading = false, refused = true)
             error.code in setOf(HTTP_FORBIDDEN, HTTP_NOT_FOUND) -> ConversationUiState(error = error.wording(),
                 loading = false)
             else -> it.copy(loading = false, loadingOlder = false, error = error.wording())

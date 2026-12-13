@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.language
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.core.content.edit
@@ -20,12 +21,6 @@ object AppLocale {
 
     /** The languages of `res/xml/locales_config.xml`, in the same order. */
     val SUPPORTED: List<String> = listOf("en", "fr")
-
-    /**
-     * The language the app shows while no choice was made, until the English is complete: every release then looks as
-     * it did before the English arrived. Removing it lets the system's language through.
-     */
-    private const val PINNED = "fr"
 
     /** The member's choice, or null for the system's language. */
     fun chosen(context: Context): String? =
@@ -50,37 +45,39 @@ object AppLocale {
         }
     }
 
-    /** The language the app shows now, as a BCP 47 tag, for the server's answers. */
-    fun effective(context: Context): String =
-        forced(context) ?: context.resources.configuration.locales[0].toLanguageTag()
-
     /**
-     * [base] in the app's language when the system does not apply it already: the choice below Android 13, or the
-     * pinned language when there is no choice. For `attachBaseContext` and for the contexts of the notifications and
-     * the workers, which no activity carries.
+     * [base] in the app's language when the system does not apply it already, that is the choice below Android 13.
+     * For `attachBaseContext` and for the contexts of the notifications and the workers, which no activity carries.
      */
     fun wrap(base: Context): Context {
-        val tag = forced(base) ?: return base
-        val locale = Locale.forLanguageTag(tag)
-        val configuration = Configuration(base.resources.configuration).apply { setLocales(LocaleList(locale)) }
+        val tag = forced(base)
 
-        Locale.setDefault(locale)
+        applyDefault(base)
+
+        if (tag == null) return base
+
+        val configuration = Configuration(base.resources.configuration)
+            .apply { setLocales(LocaleList(Locale.forLanguageTag(tag))) }
 
         return base.createConfigurationContext(configuration)
     }
 
     /**
      * The default locale of the process in the app's language, which formatters and the `Accept-Language` of the API
-     * read, from the start of the process and before any activity.
+     * read, from the start of the process and before any activity. Below Android 13 the process keeps the default it
+     * was last given, so going back to the system's language sets the system's locale again; Android 13 and later
+     * keep it in step with the app's language themselves.
      */
     fun applyDefault(context: Context) {
-        forced(context)?.let { Locale.setDefault(Locale.forLanguageTag(it)) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+
+        val chosen = forced(context)?.let(Locale::forLanguageTag)
+
+        Locale.setDefault(chosen ?: Resources.getSystem().configuration.locales[0])
     }
 
-    private fun forced(context: Context): String? = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> if (chosen(context) == null) PINNED else null
-        else -> chosen(context) ?: PINNED
-    }
+    private fun forced(context: Context): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) null else chosen(context)
 }
 
 /** This context in the app's language: see [AppLocale.wrap]. */

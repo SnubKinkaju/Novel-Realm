@@ -12,6 +12,7 @@ data class LoginUiState(
     override val error: UiText? = null,
     val sessionExpired: Boolean = false,
     override val errorField: AuthField? = null,
+    override val fieldErrors: Map<AuthField, UiText> = emptyMap(),
 ) : AuthFormState {
 
     override val showsExpiryNotice: Boolean get() = sessionExpired && error == null
@@ -21,7 +22,7 @@ data class LoginUiState(
 }
 
 internal fun LoginUiState.failed(issue: AuthError): LoginUiState =
-    copy(isSubmitting = false, error = issue.message, errorField = issue.field)
+    copy(isSubmitting = false, error = issue.message, errorField = issue.field, fieldErrors = issue.fieldErrors)
 
 internal fun LoginUiState.clearError(submitting: Boolean = false): LoginUiState =
-    copy(isSubmitting = submitting, error = null, errorField = null)
+    copy(isSubmitting = submitting, error = null, errorField = null, fieldErrors = emptyMap())

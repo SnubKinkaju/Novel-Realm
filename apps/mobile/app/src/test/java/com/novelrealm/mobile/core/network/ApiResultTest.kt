@@ -40,6 +40,15 @@ class ApiResultTest {
     }
 
     @Test
+    fun httpErrorsDecodeTheStableReasonAndNamedArgumentsIndependentlyOfTheMessage() = runTest {
+        val body = """{"code":"SHELF_NAME_TAKEN","args":{"name":"Already read"},"extra":true}"""
+        val result = safeApiCall { throw httpError(409, body) }
+
+        assertEquals(ApiResult.Error(409, "Response.error()", reason = "SHELF_NAME_TAKEN",
+            args = mapOf("name" to "Already read")), result)
+    }
+
+    @Test
     fun networkFailureHasNoStatus() = runTest {
         assertEquals(ApiResult.Error(null, "timeout"), safeApiCall { throw IOException("timeout") })
         assertEquals(ApiResult.Error(null, "Network unreachable"), safeApiCall { throw IOException() })

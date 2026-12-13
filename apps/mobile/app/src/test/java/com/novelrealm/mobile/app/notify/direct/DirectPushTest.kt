@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.app.notify.direct
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -11,7 +13,8 @@ class DirectPushTest {
 
     @Test
     fun aDirectNotificationPreservesItsGroupAndPrivatePreview() {
-        assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", "Salut !"), DirectPush.parse(payload, 128))
+        assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", UiText.Raw("Salut !")),
+            DirectPush.parse(payload, 128))
     }
 
     @Test
@@ -19,6 +22,34 @@ class DirectPushTest {
         val hidden = DirectPush.parse(payload + ("preview" to "Nouveau message"), 128)
 
         assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", null), hidden)
+    }
+
+    @Test
+    fun explicitTextCanMatchTheLegacyPrivacyLabel() {
+        val data = payload + mapOf("previewKind" to "TEXT", "preview" to "Nouveau message")
+
+        assertEquals(UiText.Raw("Nouveau message"), DirectPush.parse(data, 128)?.preview)
+    }
+
+    @Test
+    fun attachmentKindsChooseLocalWordsEvenWithoutALegacyPreview() {
+        val attachments = mapOf(
+            "GIF" to R.string.notification_direct_gif, "NOVEL" to R.string.notification_direct_novel,
+            "CHAPTER" to R.string.notification_direct_chapter, "QUOTE" to R.string.notification_direct_quote,
+            "POST" to R.string.notification_direct_post,
+        )
+
+        attachments.forEach { (kind, id) ->
+            val push = DirectPush.parse(payload - "preview" + ("previewKind" to kind), 128)
+
+            assertEquals(kind, UiText.Resource(id), requireNotNull(push).preview)
+        }
+    }
+
+    @Test
+    fun hiddenAndUnrecognizedKindsDiscardEvenNonemptyText() {
+        assertNull(requireNotNull(DirectPush.parse(payload + ("previewKind" to "HIDDEN"), 128)).preview)
+        assertNull(requireNotNull(DirectPush.parse(payload + ("previewKind" to "FUTURE"), 128)).preview)
     }
 
     @Test

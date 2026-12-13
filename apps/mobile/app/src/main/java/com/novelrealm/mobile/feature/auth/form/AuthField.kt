@@ -8,7 +8,8 @@ enum class AuthField(@StringRes val label: Int) {
     Pseudo(R.string.auth_username_label), Email(R.string.auth_email_label), Password(R.string.auth_password_label),
 }
 
-internal data class AuthError(val message: UiText, val field: AuthField? = null)
+internal data class AuthError(val message: UiText?, val field: AuthField? = null,
+    val fieldErrors: Map<AuthField, UiText> = emptyMap())
 
 private val PSEUDO_LENGTH = 3..30
 private const val MINIMUM_PASSWORD_LENGTH = 8

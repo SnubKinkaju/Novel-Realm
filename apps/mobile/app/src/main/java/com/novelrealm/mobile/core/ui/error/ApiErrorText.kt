@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.ui.error
 
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiErrorKind
@@ -9,11 +11,33 @@ import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.HttpURLConnection.HTTP_VERSION
 
-/**
- * The one way an API failure becomes text: the connection and session cases are worded by the app, an HTTP error shows
- * the server's own message unless [policy] hides it.
- */
-internal fun ApiResult.Error.toUiText(policy: HttpMessagePolicy = HttpMessagePolicy.ServerMessage): UiText = when {
+internal typealias ErrorWording = (Map<String, String>) -> UiText?
+
+internal fun stringText(@StringRes id: Int, vararg names: String): ErrorWording = wording@{ args ->
+    UiText.Resource(id, names.map { args[it] ?: return@wording null })
+}
+
+// In a range such as “between 1 and 2 characters”, the noun agrees with the last bound.
+internal fun pluralText(@PluralsRes id: Int, vararg names: String): ErrorWording = wording@{ args ->
+    val counts = names.map { args[it]?.toIntOrNull() ?: return@wording null }
+
+    UiText.Plural(id, counts.last(), counts)
+}
+
+internal val apiErrors = platformErrors + accountErrors + catalogErrors + libraryErrors + readingErrors +
+    reviewErrors + discussionErrors + passageErrors + notificationErrors + socialErrors + messagingErrors
+
+internal fun ApiResult.Error.catalogueText(): UiText? = apiErrors[reason]?.invoke(args)
+
+internal fun ApiResult.Error.fieldText(field: String): UiText? =
+    violations.firstOrNull { it.field == field }?.let {
+        apiErrors[it.code]?.invoke(it.args) ?: UiText.Raw(it.message)
+    }
+
+internal fun ApiResult.Error.toUiText(policy: HttpMessagePolicy = HttpMessagePolicy.ServerMessage): UiText =
+    catalogueText() ?: fallbackText(policy)
+
+private fun ApiResult.Error.fallbackText(policy: HttpMessagePolicy): UiText = when {
     kind == ApiErrorKind.Decode -> UiText.Resource(R.string.error_unexpected_answer_message)
     code == null -> UiText.Resource(R.string.error_network_unreachable_message)
     code == HTTP_UNAUTHORIZED -> UiText.Resource(R.string.error_session_expired_message)

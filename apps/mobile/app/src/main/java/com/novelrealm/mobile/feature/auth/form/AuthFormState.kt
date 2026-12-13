@@ -1,11 +1,13 @@
 package com.novelrealm.mobile.feature.auth.form
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 interface AuthFormState {
     val isSubmitting: Boolean
-    val error: com.novelrealm.mobile.core.designsystem.text.UiText?
+    val error: UiText?
     val errorField: AuthField?
+    val fieldErrors: Map<AuthField, UiText>
     val showsExpiryNotice: Boolean get() = false
 }
 

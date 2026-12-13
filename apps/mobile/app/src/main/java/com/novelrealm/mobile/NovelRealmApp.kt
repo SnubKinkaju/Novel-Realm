@@ -30,6 +30,7 @@ import com.novelrealm.mobile.app.startup.enableStrictMode
 import com.novelrealm.mobile.app.startup.warmTextStack
 import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.language.LocalizedContext
+import com.novelrealm.mobile.core.data.language.MemberLanguageSync
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
@@ -109,6 +110,11 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
             pushComponents.start()
             offlineComponents.start()
             appContainer.cardDesignRepository.start(appContainer.sessionStore.isAuthenticated)
+            with(appContainer) {
+                sessionStore.register(MemberLanguageSync(appScope, appLanguageStore.language) { language ->
+                    userRepository.syncLanguage(language)
+                })
+            }
         }
 
         deferredStart.launch()
@@ -123,6 +129,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         if (newConfig.locales == locales) return
 
         locales = newConfig.locales
+        appContainer.appLanguageStore.refresh()
         createPushChannels(localized)
     }
 

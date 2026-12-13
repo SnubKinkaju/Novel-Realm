@@ -103,7 +103,7 @@ internal class LibraryBatchEditor(
         val originals = before.associateBy { it.novel.id }
         val undo = action.targets.map { target ->
             val original = originals[target.novelId]?.takeIf { it.membershipVersion == target.membershipVersion }
-                ?: return ApiResult.Error(HTTP_CONFLICT, LIBRARY_SELECTION_CHANGED)
+                ?: return ApiResult.Error(HTTP_CONFLICT, "", reason = LIBRARY_SELECTION_CHANGED)
             LibraryUndo.Removal(original)
         }.sortedBy { it.entry.addedAt }
 

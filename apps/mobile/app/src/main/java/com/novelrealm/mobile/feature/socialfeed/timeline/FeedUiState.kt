@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
@@ -152,7 +153,7 @@ internal fun FeedUiState.applied(change: PostChange): FeedUiState = when (change
     is PostChange.Deleted -> copy(removed = removed + change.id)
 }
 
-internal fun ApiResult.Error.feedMessage(): UiText = when (code) {
+internal fun ApiResult.Error.feedMessage(): UiText = catalogueText() ?: when (code) {
     null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
     HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE -> UiText.Resource(R.string.feed_post_unavailable_message)
     else -> UiText.Resource(R.string.error_request_failed_message)

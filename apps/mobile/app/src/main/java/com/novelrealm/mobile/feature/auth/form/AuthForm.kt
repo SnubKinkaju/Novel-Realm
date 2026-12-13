@@ -148,7 +148,7 @@ private fun CredentialField(model: NrFieldModel, events: NrFieldEvents, focus: F
         .focusRequester(focus))
 }
 
-private fun AuthFormState.errorAt(field: AuthField?) = error.takeIf { errorField == field }
+private fun AuthFormState.errorAt(field: AuthField?) = fieldErrors[field] ?: error.takeIf { errorField == field }
 
 private fun MutableState<TextFieldValue>.updateField(
     field: AuthField, events: AuthFormEvents,

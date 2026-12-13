@@ -38,19 +38,19 @@ data class AccountUiState(
     val accountDeleted: Boolean = false,
     val email: String? = null,
     val loadError: ApiResult.Error? = null,
+    val newPasswordError: UiText? = null,
 ) {
 
     val canChangePassword: Boolean get() = passwordForm.isComplete && !isChangingPassword
 }
 
 internal fun AccountUiState.withPasswordForm(form: PasswordForm): AccountUiState =
-    copy(passwordForm = form, passwordError = null, passwordChanged = false)
+    copy(passwordForm = form, passwordChanged = false,
+        passwordError = passwordError.takeIf { form.currentPassword == passwordForm.currentPassword },
+        newPasswordError = newPasswordError.takeIf { form.newPassword == passwordForm.newPassword })
 
 internal fun AccountUiState.changingPassword(): AccountUiState =
-    copy(isChangingPassword = true, passwordError = null, passwordChanged = false)
+    copy(isChangingPassword = true, passwordError = null, newPasswordError = null, passwordChanged = false)
 
 internal fun AccountUiState.passwordChanged(): AccountUiState =
     copy(isChangingPassword = false, passwordChanged = true, passwordForm = PasswordForm())
-
-internal fun AccountUiState.passwordRefused(message: UiText): AccountUiState =
-    copy(isChangingPassword = false, passwordError = message)

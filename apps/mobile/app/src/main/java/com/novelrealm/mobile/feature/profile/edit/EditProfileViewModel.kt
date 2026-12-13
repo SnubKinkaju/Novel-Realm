@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.fieldText
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,11 +86,7 @@ class EditProfileViewModel(
                 true
             }
             is ApiResult.Error -> {
-                mutableUiState.update {
-                    if (result.code == java.net.HttpURLConnection.HTTP_CONFLICT) {
-                        it.copy(isSaving = false, pseudoError = result.toUiText())
-                    } else it.saveFailed(result.toUiText())
-                }
+                mutableUiState.update { it.profileRefused(result) }
 
                 false
             }
@@ -128,6 +125,19 @@ class EditProfileViewModel(
             initializer { EditProfileViewModel(appContainer().userRepository, appContainer().preferencesStore) }
         }
     }
+}
+
+private fun EditProfileUiState.profileRefused(error: ApiResult.Error): EditProfileUiState {
+    val pseudo = error.fieldText("pseudo") ?: when (error.reason) {
+        "PSEUDO_TAKEN", "PSEUDO_LENGTH", "PSEUDO_REQUIRED" -> error.toUiText()
+        null -> error.toUiText().takeIf { error.code == java.net.HttpURLConnection.HTTP_CONFLICT }
+        else -> null
+    }
+
+    val bio = error.fieldText("bio") ?: error.toUiText().takeIf { error.reason == "BIO_TOO_LONG" }
+
+    return if (pseudo != null || bio != null) copy(isSaving = false, pseudoError = pseudo, bioError = bio)
+    else saveFailed(error.toUiText())
 }
 
 private fun imageRejection(kind: ImageKind, bytes: ByteArray): UiText? = when {

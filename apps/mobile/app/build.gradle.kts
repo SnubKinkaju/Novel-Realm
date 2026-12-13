@@ -106,6 +106,12 @@ android {
         firebaseValues.forEach { (field, value) -> buildConfigField("String", field, "\"$value\"") }
     }
 
+    // The languages of res/xml/locales_config.xml, and none of the libraries' others, so the app never shows a system
+    // dialog or a library string in a language the app itself does not speak.
+    androidResources {
+        localeFilters += listOf("en", "fr")
+    }
+
     // The release signing key, declared only when local.properties or the environment names it. Android installs an
     // update only when it carries the same signature as the installed app, so losing or changing this key strands
     // every user. `mise release:setup` writes the four lines on the owner's machine and the secrets of the workflow:

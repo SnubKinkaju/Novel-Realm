@@ -6,6 +6,7 @@ import com.novelrealm.client.model.GenreResponse
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.PageResponseNovelResponse
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.toUiText
@@ -52,7 +53,7 @@ data class ExploreUiState(
         if (first) copy(isLoading = false, error = failure) else copy(isLoadingMore = false, pageError = failure)
 }
 
-internal fun ApiResult.Error.displayMessage(): UiText = when (code) {
+internal fun ApiResult.Error.displayMessage(): UiText = catalogueText() ?: when (code) {
     null -> withoutStatusText(UiText.Resource(R.string.explore_connection_unavailable_message))
     java.net.HttpURLConnection.HTTP_UNAUTHORIZED -> toUiText()
     else -> UiText.Resource(R.string.explore_load_failed_message)

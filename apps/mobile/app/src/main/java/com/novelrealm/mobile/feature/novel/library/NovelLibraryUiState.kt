@@ -3,13 +3,13 @@ package com.novelrealm.mobile.feature.novel.library
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ShelfPlacementRequest
 import com.novelrealm.client.model.ShelfSummaryResponse
+import com.novelrealm.mobile.core.data.library.shelf.missingShelfEntry
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.membership.ShelfUndo
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 data class NovelLibraryUiState(
     val novelId: Long,
@@ -43,8 +43,8 @@ internal fun NovelLibraryUiState.withLibraryResults(
     membership: ApiResult<LibraryItemResponse>,
 ): NovelLibraryUiState {
     val membershipError = membership as? ApiResult.Error
-    val failure = (shelves as? ApiResult.Error) ?: membershipError?.takeUnless { it.code == HTTP_NOT_FOUND }
-    val member = if (membershipError?.code == HTTP_NOT_FOUND) null else membership.dataOrNull() ?: entry
+    val failure = (shelves as? ApiResult.Error) ?: membershipError?.takeUnless { it.missingShelfEntry }
+    val member = if (membershipError?.missingShelfEntry == true) null else membership.dataOrNull() ?: entry
 
     return copy(summary = shelves.dataOrNull() ?: summary, entry = member, error = failure?.toUiText(),
         loaded = true)

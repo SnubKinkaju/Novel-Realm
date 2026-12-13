@@ -54,6 +54,11 @@ class LoginViewModel(
         when (action) {
             is LoginAction.Submit -> submit(action.email, action.password)
             is LoginAction.Edit -> mutableUiState.update { state ->
+                if (action.field in state.fieldErrors) {
+                    return@update state.copy(fieldErrors = state.fieldErrors - action.field,
+                        errorField = state.errorField.takeUnless { it == action.field })
+                }
+
                 if (state.error != null && (state.errorField != AuthField.Email || action.field == AuthField.Email)) {
                     state.clearError()
                 } else state

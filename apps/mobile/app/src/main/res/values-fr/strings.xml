@@ -441,6 +441,11 @@
     <string name="notification_direct_generic_title">Nouveau message</string>
     <string name="notification_direct_you_label">Vous</string>
     <string name="notification_direct_default_sender">Un lecteur</string>
+    <string name="notification_direct_gif">GIF</string>
+    <string name="notification_direct_novel">Roman partagé</string>
+    <string name="notification_direct_chapter">Chapitre partagé</string>
+    <string name="notification_direct_quote">Citation partagée</string>
+    <string name="notification_direct_post">Publication partagée</string>
     <string name="notification_someone_label">Quelqu’un</string>
     <string name="notification_new_chapters_title">Nouveaux chapitres</string>
     <string name="notification_unknown_title">Nouvelle notification</string>
@@ -830,7 +835,6 @@
     <string name="library_open_random_label">Ouvrir un roman au hasard</string>
     <string name="library_new_novels_title">Nouveaux romans</string>
     <string name="library_selection_changed_message">La sélection a changé. Réessayez.</string>
-    <string name="library_shelf_changed_message">Le rangement de ce roman a changé.</string>
     <string name="library_resume_cover_description">Reprendre « %1$s », chapitre %2$d, %3$d %% du chapitre</string>
     <string name="library_filter_unread_label">Non lus</string>
     <string name="library_filter_reading_status_heading">Statut de lecture</string>
@@ -1743,4 +1747,346 @@
 
     <!-- error_api -->
 
+    <string name="error_api_validation_failed">Validation échouée</string>
+    <string name="error_api_malformed_body">Le corps de la requête est invalide.</string>
+    <string name="error_api_invalid_parameter">Paramètre invalide : %1$s.</string>
+    <string name="error_api_missing_parameter">Paramètre manquant : %1$s.</string>
+    <plurals name="error_api_size_out_of_range">
+        <item quantity="one">La taille doit être comprise entre %1$d et %2$d.</item>
+        <item quantity="many">La taille doit être comprise entre %1$d et %2$d.</item>
+        <item quantity="other">La taille doit être comprise entre %1$d et %2$d.</item>
+    </plurals>
+    <string name="error_api_file_too_large">Fichier trop volumineux</string>
+    <string name="error_api_method_not_allowed">Cette méthode n’est pas autorisée.</string>
+    <string name="error_api_internal_error">Une erreur interne est survenue.</string>
+    <string name="error_api_field_required">Ce champ est obligatoire.</string>
+    <string name="error_api_value_too_small">La valeur doit être supérieure ou égale à %1$s.</string>
+    <string name="error_api_value_too_large">La valeur doit être inférieure ou égale à %1$s.</string>
+    <string name="error_api_invalid_id">L’identifiant doit être positif.</string>
+    <string name="error_api_invalid_format">Format invalide.</string>
+    <string name="error_api_unsafe_character">Caractère non autorisé.</string>
+    <plurals name="error_api_page_size_out_of_range">
+        <item quantity="one">Choisissez entre %1$d et %2$d résultat.</item>
+        <item quantity="many">Choisissez entre %1$d et %2$d résultats.</item>
+        <item quantity="other">Choisissez entre %1$d et %2$d résultats.</item>
+    </plurals>
+    <string name="error_api_invalid_cursor">Curseur invalide.</string>
+    <string name="error_api_upload_missing">Aucun fichier reçu</string>
+    <string name="error_api_upload_unsupported_format">Format non pris en charge (JPG, PNG ou WebP)</string>
+    <plurals name="error_api_upload_too_large">
+        <item quantity="one">Fichier trop volumineux (max %1$d Mo)</item>
+        <item quantity="many">Fichier trop volumineux (max %1$d Mo)</item>
+        <item quantity="other">Fichier trop volumineux (max %1$d Mo)</item>
+    </plurals>
+    <string name="error_api_image_unreadable">Image illisible (JPG ou PNG).</string>
+    <string name="error_api_image_too_large">Image trop grande.</string>
+    <string name="error_api_stale_selection">La sélection a changé. Actualisez-la.</string>
+    <string name="error_api_category_not_empty">Le contenu de l’étagère a changé.</string>
+    <string name="error_api_category_selection_required">Choisissez les étagères.</string>
+    <string name="error_api_invalid_selection">La sélection est invalide.</string>
+    <string name="error_api_request_invalid">Requête invalide.</string>
+    <string name="error_api_authentication_required">Connectez-vous pour continuer.</string>
+    <string name="error_api_access_forbidden">Accès refusé.</string>
+    <string name="error_api_resource_not_found">Ressource introuvable.</string>
+    <string name="error_api_response_not_acceptable">Le format de réponse demandé est indisponible.</string>
+    <string name="error_api_request_conflict">La requête est en conflit avec l’état actuel.</string>
+    <string name="error_api_resource_gone">Cette ressource n’est plus disponible.</string>
+    <string name="error_api_unsupported_media_type">Type de contenu non pris en charge.</string>
+    <string name="error_api_too_many_requests">Trop de requêtes.</string>
+    <string name="error_api_service_unavailable">Le service est indisponible.</string>
+    <string name="error_api_http_error">La requête a échoué (HTTP %1$s).</string>
+    <string name="error_api_invalid_credentials">Email ou mot de passe incorrect</string>
+    <string name="error_api_email_taken">Cette adresse e-mail est déjà utilisée</string>
+    <string name="error_api_pseudo_taken">Ce pseudo est déjà utilisé</string>
+    <string name="error_api_pseudo_required">Le pseudo est obligatoire</string>
+    <plurals name="error_api_pseudo_length">
+        <item quantity="one">Le pseudo doit faire entre %1$d et %2$d caractère</item>
+        <item quantity="many">Le pseudo doit faire entre %1$d et %2$d caractères</item>
+        <item quantity="other">Le pseudo doit faire entre %1$d et %2$d caractères</item>
+    </plurals>
+    <string name="error_api_email_required">L’email est obligatoire</string>
+    <string name="error_api_email_invalid">L’email n’est pas valide</string>
+    <plurals name="error_api_email_length">
+        <item quantity="one">L’email doit faire entre %1$d et %2$d caractère</item>
+        <item quantity="many">L’email doit faire entre %1$d et %2$d caractères</item>
+        <item quantity="other">L’email doit faire entre %1$d et %2$d caractères</item>
+    </plurals>
+    <string name="error_api_password_required">Le mot de passe est obligatoire</string>
+    <plurals name="error_api_password_too_short">
+        <item quantity="one">Le mot de passe doit faire au moins %1$d caractère</item>
+        <item quantity="many">Le mot de passe doit faire au moins %1$d caractères</item>
+        <item quantity="other">Le mot de passe doit faire au moins %1$d caractères</item>
+    </plurals>
+    <plurals name="error_api_password_too_long">
+        <item quantity="one">Le mot de passe ne peut pas dépasser %1$d octet en UTF-8</item>
+        <item quantity="many">Le mot de passe ne peut pas dépasser %1$d octets en UTF-8</item>
+        <item quantity="other">Le mot de passe ne peut pas dépasser %1$d octets en UTF-8</item>
+    </plurals>
+    <string name="error_api_current_password_required">Le mot de passe actuel est obligatoire</string>
+    <string name="error_api_new_password_required">Le nouveau mot de passe est obligatoire</string>
+    <plurals name="error_api_bio_too_long">
+        <item quantity="one">La bio est limitée à %1$d caractère</item>
+        <item quantity="many">La bio est limitée à %1$d caractères</item>
+        <item quantity="other">La bio est limitée à %1$d caractères</item>
+    </plurals>
+    <string name="error_api_wrong_current_password">Mot de passe actuel incorrect</string>
+    <string name="error_api_password_managed_by_google">Ce compte utilise la connexion Google : le mot de passe se gère chez Google</string>
+    <string name="error_api_user_not_found">Aucun utilisateur trouvé</string>
+    <string name="error_api_preferences_not_an_object">Préférences invalides (objet JSON attendu)</string>
+    <string name="error_api_preferences_too_large">Préférences trop volumineuses</string>
+    <plurals name="error_api_too_many_attempts">
+        <item quantity="one">Trop de tentatives. Réessayez dans %1$d minute.</item>
+        <item quantity="many">Trop de tentatives. Réessayez dans %1$d minutes.</item>
+        <item quantity="other">Trop de tentatives. Réessayez dans %1$d minutes.</item>
+    </plurals>
+    <string name="error_api_language_invalid">Le code de langue est invalide.</string>
+    <string name="error_api_novel_not_found">Aucun novel trouvé</string>
+    <string name="error_api_chapter_not_found">Aucun chapitre trouvé</string>
+    <string name="error_api_genre_ids_required">Le paramètre genreIds est obligatoire</string>
+    <string name="error_api_shelf_not_found">Aucune étagère trouvée</string>
+    <string name="error_api_shelf_name_taken">Vous avez déjà une étagère nommée « %1$s »</string>
+    <string name="error_api_shelf_name_required">Le nom de l’étagère est obligatoire</string>
+    <plurals name="error_api_shelf_name_too_long">
+        <item quantity="one">Le nom ne doit pas dépasser %1$d caractère</item>
+        <item quantity="many">Le nom ne doit pas dépasser %1$d caractères</item>
+        <item quantity="other">Le nom ne doit pas dépasser %1$d caractères</item>
+    </plurals>
+    <string name="error_api_shelf_or_novel_not_found">Étagère ou roman introuvable.</string>
+    <string name="error_api_library_entry_exists">Ce roman est déjà dans votre bibliothèque</string>
+    <string name="error_api_library_entry_not_found">Ce roman n’est pas dans votre bibliothèque</string>
+    <string name="error_api_status_required">Le statut est obligatoire</string>
+    <string name="error_api_favorite_exists">Ce chapitre est déjà dans vos favoris</string>
+    <string name="error_api_favorite_not_found">Ce chapitre n’est pas dans vos favoris</string>
+    <string name="error_api_duplicate_selection">Sélection en double.</string>
+    <string name="error_api_followed_novel_not_found">Roman suivi introuvable.</string>
+    <string name="error_api_resume_limit_invalid">Limite de reprise invalide.</string>
+    <string name="error_api_conflicting_chapter_states">Un chapitre ne peut pas être marqué comme lu et non lu à la fois.</string>
+    <string name="error_api_chapter_outside_novel">Le chapitre n’appartient pas à ce roman.</string>
+    <string name="error_api_percent_out_of_range">Le pourcentage doit être compris entre %1$s et %2$s</string>
+    <string name="error_api_annotation_not_found">Annotation introuvable</string>
+    <string name="error_api_passage_not_in_chapter">Ce passage n’existe pas dans ce chapitre</string>
+    <string name="error_api_selection_empty">La sélection est vide</string>
+    <string name="error_api_selection_splits_character">La sélection coupe un caractère</string>
+    <plurals name="error_api_quote_too_long">
+        <item quantity="one">Une citation ne peut pas dépasser %1$d caractère</item>
+        <item quantity="many">Une citation ne peut pas dépasser %1$d caractères</item>
+        <item quantity="other">Une citation ne peut pas dépasser %1$d caractères</item>
+    </plurals>
+    <string name="error_api_quote_not_found">Citation introuvable</string>
+    <string name="error_api_block_required">Le bloc est obligatoire</string>
+    <string name="error_api_block_index_invalid">Index de bloc invalide</string>
+    <string name="error_api_selection_start_required">Le début de la sélection est obligatoire</string>
+    <string name="error_api_selection_start_invalid">Début de sélection invalide</string>
+    <string name="error_api_selection_end_required">La fin de la sélection est obligatoire</string>
+    <string name="error_api_selection_end_invalid">Fin de sélection invalide</string>
+    <string name="error_api_quote_card_unknown_schema">Version de carte inconnue.</string>
+    <string name="error_api_quote_card_unknown_look">Modèle de carte inconnu.</string>
+    <string name="error_api_quote_card_unknown_ratio">Format de carte inconnu.</string>
+    <string name="error_api_quote_card_invalid_picture">Cadrage invalide.</string>
+    <string name="error_api_quote_card_invalid_card">Carte invalide.</string>
+    <string name="error_api_quote_card_invalid_passage">Passage invalide.</string>
+    <string name="error_api_quote_card_long_rewrite">Texte réécrit trop long.</string>
+    <string name="error_api_quote_card_too_many_marks">Trois mots soulignés au plus.</string>
+    <string name="error_api_quote_card_invalid_layout">Disposition invalide.</string>
+    <string name="error_api_quote_card_photo_first">Enregistrez la carte avant sa photo.</string>
+    <string name="error_api_review_not_found">Vous n’avez pas encore donné d’avis sur ce roman</string>
+    <plurals name="error_api_review_too_long">
+        <item quantity="one">Le commentaire ne peut pas dépasser %1$d caractère</item>
+        <item quantity="many">Le commentaire ne peut pas dépasser %1$d caractères</item>
+        <item quantity="other">Le commentaire ne peut pas dépasser %1$d caractères</item>
+    </plurals>
+    <string name="error_api_rating_out_of_range">La note doit être comprise entre %1$s et %2$s</string>
+    <string name="error_api_comment_not_found">Commentaire introuvable</string>
+    <string name="error_api_comment_not_owned">Vous ne pouvez modifier que vos propres commentaires</string>
+    <plurals name="error_api_comment_rate_limited">
+        <item quantity="one">Doucement — attends %1$d seconde avant de publier à nouveau</item>
+        <item quantity="many">Doucement — attends %1$d secondes avant de publier à nouveau</item>
+        <item quantity="other">Doucement — attends %1$d secondes avant de publier à nouveau</item>
+    </plurals>
+    <string name="error_api_message_empty">Le message ne peut pas être vide</string>
+    <plurals name="error_api_message_too_long">
+        <item quantity="one">Le message ne peut pas dépasser %1$d caractère</item>
+        <item quantity="many">Le message ne peut pas dépasser %1$d caractères</item>
+        <item quantity="other">Le message ne peut pas dépasser %1$d caractères</item>
+    </plurals>
+    <plurals name="error_api_too_many_mentions">
+        <item quantity="one">Un message ne peut pas mentionner plus de %1$d personne</item>
+        <item quantity="many">Un message ne peut pas mentionner plus de %1$d personnes</item>
+        <item quantity="other">Un message ne peut pas mentionner plus de %1$d personnes</item>
+    </plurals>
+    <string name="error_api_gif_not_from_picker">Seuls les GIF du sélecteur sont acceptés</string>
+    <string name="error_api_gif_url_invalid">URL de GIF invalide</string>
+    <string name="error_api_invalid_vote">Un vote vaut +1 ou -1</string>
+    <string name="error_api_invalid_emoji">Ce n’est pas un emoji valide</string>
+    <string name="error_api_gifs_disabled">Les GIF ne sont pas configurés sur ce serveur (clé KLIPY absente)</string>
+    <string name="error_api_gif_search_unavailable">La recherche de GIF est indisponible pour le moment</string>
+    <plurals name="error_api_gif_favorite_limit">
+        <item quantity="one">Vous avez atteint la limite de %1$d GIF favori : retirez-en un pour en ajouter un autre</item>
+        <item quantity="many">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
+        <item quantity="other">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
+    </plurals>
+    <string name="error_api_gif_favorite_invalid">Le GIF envoyé ne correspond pas à l’adresse</string>
+    <string name="error_api_gif_favorite_id_required">L’identifiant du GIF est obligatoire</string>
+    <string name="error_api_gif_favorite_id_too_long">L’identifiant du GIF est trop long</string>
+    <string name="error_api_gif_url_required">L’URL du GIF est obligatoire</string>
+    <string name="error_api_gif_url_too_long">L’URL du GIF est trop longue</string>
+    <string name="error_api_gif_preview_url_required">L’URL de l’aperçu est obligatoire</string>
+    <string name="error_api_gif_preview_url_too_long">L’URL de l’aperçu est trop longue</string>
+    <string name="error_api_gif_width_invalid">La largeur du GIF est invalide</string>
+    <string name="error_api_gif_height_invalid">La hauteur du GIF est invalide</string>
+    <string name="error_api_gif_title_too_long">Le titre du GIF est trop long</string>
+    <string name="error_api_gif_favorites_required">La liste des GIF est obligatoire</string>
+    <string name="error_api_vote_required">Le sens du vote est obligatoire</string>
+    <string name="error_api_gif_id_too_long">Identifiant de GIF trop long</string>
+    <string name="error_api_gif_size_invalid">Taille de GIF invalide</string>
+    <string name="error_api_emoji_required">L’emoji est obligatoire</string>
+    <string name="error_api_comment_gif_url_too_long">URL de GIF trop longue</string>
+    <plurals name="error_api_gif_favorite_import_too_large">
+        <item quantity="one">Vous avez atteint la limite de %1$d GIF favori : retirez-en un pour en ajouter un autre</item>
+        <item quantity="many">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
+        <item quantity="other">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
+    </plurals>
+    <string name="error_api_community_terms_required">Acceptez les règles de la communauté pour publier.</string>
+    <plurals name="error_api_post_daily_limit">
+        <item quantity="one">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
+        <item quantity="many">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
+        <item quantity="other">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
+    </plurals>
+    <string name="error_api_images_not_yet_allowed">Les images sont disponibles un jour après la création de votre compte.</string>
+    <plurals name="error_api_image_daily_limit">
+        <item quantity="one">Vous avez ajouté %1$d image aujourd’hui. Réessayez demain.</item>
+        <item quantity="many">Vous avez ajouté %1$d images aujourd’hui. Réessayez demain.</item>
+        <item quantity="other">Vous avez ajouté %1$d images aujourd’hui. Réessayez demain.</item>
+    </plurals>
+    <string name="error_api_self_target">Choisissez un autre membre.</string>
+    <string name="error_api_resource_unavailable">Ressource indisponible.</string>
+    <string name="error_api_post_discussion_hidden">Révélez cette publication pour ouvrir les échanges.</string>
+    <string name="error_api_reply_required">Renseignez votre réponse.</string>
+    <string name="error_api_social_text_too_long">Texte trop long.</string>
+    <string name="error_api_invalid_post_cursor">Curseur de publication invalide.</string>
+    <string name="error_api_unknown_feed">Fil inconnu.</string>
+    <string name="error_api_social_id_required">Identifiant obligatoire.</string>
+    <string name="error_api_social_id_invalid">Identifiant invalide.</string>
+    <plurals name="error_api_too_many_showcase_novels">
+        <item quantity="one">Choisissez %1$d roman au maximum.</item>
+        <item quantity="many">Choisissez %1$d romans au maximum.</item>
+        <item quantity="other">Choisissez %1$d romans au maximum.</item>
+    </plurals>
+    <string name="error_api_unknown_accent">Couleur inconnue.</string>
+    <string name="error_api_shelves_not_distinct">Choisissez des étagères distinctes de votre bibliothèque.</string>
+    <string name="error_api_novels_not_distinct">Choisissez des romans distincts.</string>
+    <string name="error_api_novel_unavailable">Roman indisponible.</string>
+    <string name="error_api_invalid_comment_cursor">Curseur de commentaire invalide.</string>
+    <string name="error_api_unknown_time_zone">Fuseau horaire inconnu.</string>
+    <string name="error_api_report_reason_required">Renseignez le motif du signalement.</string>
+    <string name="error_api_cannot_report_own_post">Supprimez plutôt votre publication.</string>
+    <string name="error_api_chapter_not_in_post_novel">Choisissez un chapitre du roman de la publication.</string>
+    <plurals name="error_api_post_too_long">
+        <item quantity="one">Limitez votre publication à %1$,d caractère.</item>
+        <item quantity="many">Limitez votre publication à %1$,d caractères.</item>
+        <item quantity="other">Limitez votre publication à %1$,d caractères.</item>
+    </plurals>
+    <plurals name="error_api_too_many_images">
+        <item quantity="one">Joignez au plus %1$d image.</item>
+        <item quantity="many">Joignez au plus %1$d images.</item>
+        <item quantity="other">Joignez au plus %1$d images.</item>
+    </plurals>
+    <plurals name="error_api_alt_too_long">
+        <item quantity="one">Limitez la description à %1$d caractère.</item>
+        <item quantity="many">Limitez la description à %1$d caractères.</item>
+        <item quantity="other">Limitez la description à %1$d caractères.</item>
+    </plurals>
+    <string name="error_api_post_passage_hidden">Révélez cette publication pour ouvrir le passage.</string>
+    <string name="error_api_invalid_idempotency_key">Clé d’idempotence invalide.</string>
+    <string name="error_api_post_single_attachment">Joignez une seule chose : une carte, un avis ou des images.</string>
+    <string name="error_api_quote_novel_mismatch">Le roman ne correspond pas à la citation.</string>
+    <string name="error_api_quote_chapter_mismatch">Le chapitre ne correspond pas à la citation.</string>
+    <string name="error_api_quote_already_posted">Cette citation est déjà publiée.</string>
+    <string name="error_api_review_novel_mismatch">Le roman ne correspond pas à l’avis.</string>
+    <string name="error_api_review_already_posted">Cet avis est déjà publié.</string>
+    <string name="error_api_post_empty">Écrivez quelques mots ou ajoutez une image.</string>
+    <string name="error_api_post_chapter_novel_mismatch">Le chapitre ne correspond pas au roman.</string>
+    <string name="error_api_image_expired">Image indisponible. Ajoutez-la de nouveau.</string>
+    <string name="error_api_post_key_reused">Cette clé identifie une autre publication.</string>
+    <string name="error_api_post_removed">Publication retirée.</string>
+    <string name="error_api_message_self_target">Choisissez un autre membre.</string>
+    <string name="error_api_request_not_accepted">La demande doit être acceptée.</string>
+    <string name="error_api_conversation_unavailable">Conversation ou message indisponible.</string>
+    <string name="error_api_message_client_id_required">L’identifiant d’envoi est obligatoire.</string>
+    <string name="error_api_message_kind_required">Choisissez un type de message.</string>
+    <plurals name="error_api_message_gif_url_too_long">
+        <item quantity="one">L’adresse du GIF dépasse %1$,d caractère.</item>
+        <item quantity="many">L’adresse du GIF dépasse %1$,d caractères.</item>
+        <item quantity="other">L’adresse du GIF dépasse %1$,d caractères.</item>
+    </plurals>
+    <plurals name="error_api_message_gif_preview_url_too_long">
+        <item quantity="one">L’adresse de l’aperçu du GIF dépasse %1$,d caractère.</item>
+        <item quantity="many">L’adresse de l’aperçu du GIF dépasse %1$,d caractères.</item>
+        <item quantity="other">L’adresse de l’aperçu du GIF dépasse %1$,d caractères.</item>
+    </plurals>
+    <plurals name="error_api_message_gif_id_too_long">
+        <item quantity="one">L’identifiant du GIF dépasse %1$d caractère.</item>
+        <item quantity="many">L’identifiant du GIF dépasse %1$d caractères.</item>
+        <item quantity="other">L’identifiant du GIF dépasse %1$d caractères.</item>
+    </plurals>
+    <string name="error_api_invalid_message_gif">Choisissez un GIF valide.</string>
+    <string name="error_api_invalid_shared_object">Choisissez un objet valide.</string>
+    <string name="error_api_invalid_message_id">Choisissez un message valide.</string>
+    <plurals name="error_api_too_many_message_mentions">
+        <item quantity="one">Choisissez %1$d mention au maximum.</item>
+        <item quantity="many">Choisissez %1$d mentions au maximum.</item>
+        <item quantity="other">Choisissez %1$d mentions au maximum.</item>
+    </plurals>
+    <string name="error_api_mention_member_required">Choisissez un membre.</string>
+    <string name="error_api_invalid_message_member">Choisissez un membre valide.</string>
+    <string name="error_api_message_text_required">Écrivez un message.</string>
+    <string name="error_api_content_kind_mismatch">Le contenu ne correspond pas au type du message.</string>
+    <string name="error_api_gif_required">Choisissez un GIF.</string>
+    <plurals name="error_api_message_length">
+        <item quantity="one">Écrivez entre %1$d et %2$,d caractère.</item>
+        <item quantity="many">Écrivez entre %1$d et %2$,d caractères.</item>
+        <item quantity="other">Écrivez entre %1$d et %2$,d caractères.</item>
+    </plurals>
+    <string name="error_api_unknown_inbox">Boîte inconnue.</string>
+    <string name="error_api_invalid_conversation_cursor">Curseur de conversation invalide.</string>
+    <string name="error_api_message_request_daily_limit">Vous avez atteint la limite de nouvelles demandes sur 24 heures.</string>
+    <string name="error_api_recipient_refuses_messages">Ce membre ne reçoit pas vos messages.</string>
+    <string name="error_api_request_decline_required">Refusez la demande.</string>
+    <string name="error_api_no_pending_request">Aucune demande à traiter.</string>
+    <string name="error_api_conversation_sort_requires_acceptance">Acceptez la demande avant de classer la conversation.</string>
+    <plurals name="error_api_pin_limit">
+        <item quantity="one">Vous pouvez épingler %1$d conversation.</item>
+        <item quantity="many">Vous pouvez épingler %1$d conversations.</item>
+        <item quantity="other">Vous pouvez épingler %1$d conversations.</item>
+    </plurals>
+    <string name="error_api_typing_signal_required">Précisez le signal de saisie.</string>
+    <string name="error_api_invalid_message_cursor">Choisissez un seul curseur de message valide.</string>
+    <string name="error_api_message_not_editable">Ce message ne peut plus être modifié.</string>
+    <plurals name="error_api_edit_window_over">
+        <item quantity="one">Le délai de modification de %1$d minute est écoulé.</item>
+        <item quantity="many">Le délai de modification de %1$d minutes est écoulé.</item>
+        <item quantity="other">Le délai de modification de %1$d minutes est écoulé.</item>
+    </plurals>
+    <string name="error_api_message_removed">Ce message a été retiré.</string>
+    <string name="error_api_message_emoji_required">Choisissez un emoji.</string>
+    <string name="error_api_message_report_reason_required">Indiquez le motif du signalement.</string>
+    <plurals name="error_api_message_report_reason_too_long">
+        <item quantity="one">Limitez le motif à %1$,d caractère.</item>
+        <item quantity="many">Limitez le motif à %1$,d caractères.</item>
+        <item quantity="other">Limitez le motif à %1$,d caractères.</item>
+    </plurals>
+    <string name="error_api_report_target_required">Choisissez une conversation ou un message reçu.</string>
+    <string name="error_api_profile_unavailable">La lecture du profil est indisponible.</string>
+    <string name="error_api_message_projection_unavailable">Lecture indisponible.</string>
+    <string name="error_api_message_key_reused">Cette clé d’envoi désigne un autre message.</string>
+    <string name="error_api_message_deleted_by_you">Vous avez supprimé ce message.</string>
+    <string name="error_api_mention_unavailable">Une mention est indisponible.</string>
+    <string name="error_api_unknown_messaging_rule">Choisissez une règle ou le réglage du profil.</string>
+    <string name="error_api_shared_quote_hidden">Révélez la citation pour ouvrir le passage.</string>
+    <string name="error_api_notification_not_found">Notification introuvable</string>
+    <string name="error_api_invalid_notification_id">Identifiant de notification invalide.</string>
+    <string name="error_api_push_token_required">Le jeton de l’appareil est obligatoire</string>
+    <string name="error_api_push_token_too_long">Le jeton de l’appareil est trop long</string>
+    <string name="error_api_app_version_too_long">La version de l’app est trop longue</string>
+    <string name="error_api_notification_unavailable">Notification indisponible.</string>
 </resources>

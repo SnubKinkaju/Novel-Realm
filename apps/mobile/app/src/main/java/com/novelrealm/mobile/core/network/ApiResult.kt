@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.network
 
+import com.novelrealm.client.model.FieldViolation
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
@@ -24,11 +25,17 @@ sealed interface ApiResult<out T> {
         val code: Int?,
         val message: String,
         val kind: ApiErrorKind = if (code == null) ApiErrorKind.Connection else ApiErrorKind.Http,
+        val reason: String? = null,
+        val args: Map<String, String> = emptyMap(),
+        val violations: List<FieldViolation> = emptyList(),
     ) : ApiResult<Nothing>
 }
 
 /** The server was not reached, so data kept on the device may stand in for its answer. */
 val ApiResult.Error.isConnectionFailure: Boolean get() = kind == ApiErrorKind.Connection
+
+internal fun ApiResult.Error.hasReason(expected: String, legacyStatus: Int): Boolean =
+    reason?.let { it == expected } ?: (code == legacyStatus)
 
 /** What became of a write the app keeps on the device until the server has it. */
 enum class WriteFate { Delivered, Later, Refused }
@@ -54,9 +61,17 @@ val ApiResult.Error.isTransient: Boolean get() = writeFate == WriteFate.Later
 fun <T> ApiResult<T>.dataOrNull(): T? = (this as? ApiResult.Success)?.data
 
 @Serializable
-private data class ApiErrorBody(val message: String? = null)
+private data class ApiErrorBody(
+    val message: String? = null,
+    val code: String? = null,
+    val args: Map<String, String> = emptyMap(),
+    val violations: List<FieldViolation> = emptyList(),
+)
 
-private val errorJson = Json { ignoreUnknownKeys = true }
+private val errorJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
 
 /**
  * Runs a Retrofit call and turns the ways it fails into an [ApiResult.Error]: the server answered with an error status
@@ -68,7 +83,7 @@ suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> =
     try {
         ApiResult.Success(block())
     } catch (error: HttpException) {
-        ApiResult.Error(error.code(), serverMessage(error) ?: error.message())
+        error.asApiError()
     } catch (error: IOException) {
         ApiResult.Error(null, error.message ?: UNREACHABLE_NETWORK)
     } catch (error: IllegalArgumentException) {
@@ -80,10 +95,11 @@ suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> =
 /** How an HTTP error is worded: the server's own message, a generic one, or a generic one for a 5xx only. */
 internal enum class HttpMessagePolicy { ServerMessage, Sanitized, ServerUnavailable }
 
-/** The `message` of the server's error body, which says what went wrong better than the HTTP status line. */
-private fun serverMessage(error: HttpException): String? =
-    runCatching {
-        error.response()?.errorBody()?.string()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { body -> errorJson.decodeFromString<ApiErrorBody>(body).message }
-    }.getOrNull()?.takeIf { it.isNotBlank() }
+private fun HttpException.asApiError(): ApiResult.Error {
+    val body = runCatching {
+        response()?.errorBody()?.string()?.let { errorJson.decodeFromString<ApiErrorBody>(it) }
+    }.getOrNull()
+
+    return ApiResult.Error(code(), body?.message?.takeIf(String::isNotBlank) ?: message(),
+        reason = body?.code, args = body?.args.orEmpty(), violations = body?.violations.orEmpty())
+}
