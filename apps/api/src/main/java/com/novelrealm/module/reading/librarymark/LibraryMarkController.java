@@ -3,7 +3,7 @@ package com.novelrealm.module.reading.librarymark;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import com.novelrealm.platform.web.SelectionConflictException.SelectionConflictResponse;
+import com.novelrealm.platform.web.ErrorResponse;
 
 import java.util.List;
 
@@ -34,7 +34,7 @@ class LibraryMarkController {
     @PutMapping
     @ApiResponse(responseCode = "204", description = "Applied")
     @ApiResponse(responseCode = "409", description = "Selection changed",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SelectionConflictResponse.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void apply(@Valid @RequestBody LibraryMarkApplyRequest body, Authentication auth) {
         service.apply(auth.getName(), body.novelIds(), body.version());

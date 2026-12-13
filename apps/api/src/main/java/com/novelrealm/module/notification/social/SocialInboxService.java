@@ -3,18 +3,18 @@ package com.novelrealm.module.notification.social;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.notification.bell.NotificationErrorKind;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.social.SocialInboxResponse.SocialNoticeResponse;
+import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @Service
@@ -77,7 +77,7 @@ class SocialInboxService {
         }
 
         if (!key.startsWith("social-")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiant de notification invalide.");
+            throw new ApiException(NotificationErrorKind.INVALID_NOTIFICATION_ID);
         }
 
         long viewer = directory.requireIdByEmail(email);
@@ -86,7 +86,7 @@ class SocialInboxService {
                 .params(CursorPageResponse.before(key.substring(7)), viewer).update();
 
         if (matched == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification indisponible.");
+            throw new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE);
         }
     }
 

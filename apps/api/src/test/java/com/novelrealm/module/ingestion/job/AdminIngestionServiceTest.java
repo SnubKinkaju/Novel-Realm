@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.task.TaskRejectedException;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import com.novelrealm.module.ingestion.source.SourcePort;
 import com.novelrealm.module.ingestion.sync.IngestionProgressService;
@@ -31,7 +32,11 @@ class AdminIngestionServiceTest {
 
     @BeforeEach
     void createService() {
-        service = new AdminIngestionService(job, progress, source);
+        var messages = new ResourceBundleMessageSource();
+        messages.setBasename("i18n/ingestion/messages");
+        messages.setDefaultEncoding("UTF-8");
+
+        service = new AdminIngestionService(job, progress, source, messages);
         when(source.sourceKey()).thenReturn("chikari");
     }
 
@@ -39,8 +44,8 @@ class AdminIngestionServiceTest {
     void queuesTheImportBeforeLaunchingIt() {
         IngestionJobResponse response = service.queueImport("saga");
 
-        assertThat(response).isEqualTo(new IngestionJobResponse(true, "chikari", "saga",
-                "Import de « saga » ajouté à la file. Suis la progression ci-dessous."));
+        assertThat(response.code()).isEqualTo("IMPORT_QUEUED");
+        assertThat(response.message()).contains("saga");
         assertThat(service.status().queue()).extracting(QueuedImport::slug).containsExactly("saga");
         verify(job).launchImport("saga");
     }
@@ -51,15 +56,13 @@ class AdminIngestionServiceTest {
 
         IngestionJobResponse response = service.queueImport("saga");
 
-        assertThat(response).isEqualTo(new IngestionJobResponse(false, "chikari", "saga",
-                "Trop d'imports en attente. Réessaie quand la file se sera vidée."));
+        assertThat(response.code()).isEqualTo("IMPORT_QUEUE_FULL");
         assertThat(service.status().queue()).isEmpty();
     }
 
     @Test
     void startsAFullRun() {
-        assertThat(service.startFullSync()).isEqualTo(new IngestionJobResponse(true, "chikari", "full-sync",
-                "Cycle de synchronisation lancé en arrière-plan (ignoré si un autre est déjà en cours)."));
+        assertThat(service.startFullSync().code()).isEqualTo("FULL_SYNC_STARTED");
         verify(job).launchFullSync();
     }
 
@@ -67,7 +70,6 @@ class AdminIngestionServiceTest {
     void refusesTheFullRunWhenTheQueueOfTheThreadIsFull() {
         doThrow(new TaskRejectedException("full")).when(job).launchFullSync();
 
-        assertThat(service.startFullSync()).isEqualTo(new IngestionJobResponse(false, "chikari", "full-sync",
-                "Trop d'imports en attente. Réessaie quand la file se sera vidée."));
+        assertThat(service.startFullSync().code()).isEqualTo("IMPORT_QUEUE_FULL");
     }
 }

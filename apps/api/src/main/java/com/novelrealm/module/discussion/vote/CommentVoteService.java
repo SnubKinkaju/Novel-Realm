@@ -5,14 +5,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The votes on the discussion messages, one per reader and message. The module that owns the message checks that it
@@ -34,12 +36,12 @@ public class CommentVoteService {
      * returns the votes after it. The votes of one reader run one after the other: two at once would both find no vote,
      * and the second insert would break the unique key.
      *
-     * @throws InvalidCommentException when the value is neither 1 nor -1
+     * @throws ApiException when the value is neither 1 nor -1
      */
     @Transactional
     public CommentVotesResponse vote(SourceKind kind, Long messageId, Long userId, int value) {
         VoteType type = VoteType.of(value)
-                .orElseThrow(() -> new InvalidCommentException("Un vote vaut +1 ou -1"));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_VOTE));
 
         userDirectory.lockWriter(userId);
 

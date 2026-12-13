@@ -10,12 +10,18 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Locale;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
+
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 class GifServiceTest {
 
@@ -47,6 +53,7 @@ class GifServiceTest {
 
     @AfterEach
     void stopTheProvider() {
+        LocaleContextHolder.resetLocaleContext();
         server.stop(0);
     }
 
@@ -64,6 +71,7 @@ class GifServiceTest {
 
     @Test
     void searchSendsTheKeyInThePathAndClampsThePageSize() {
+        LocaleContextHolder.setLocale(Locale.FRENCH);
         service(API_KEY).search("  cat  ", 500, "3");
 
         URI request = requests.getFirst();
@@ -78,11 +86,12 @@ class GifServiceTest {
                 {"result": true, "data": {"has_next": false, "data": []}}
                 """;
 
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
         GifPageResponse page = service(API_KEY).featured(1, "not-a-page");
 
         URI request = requests.getFirst();
         assertThat(request.getPath()).isEqualTo("/" + API_KEY + "/gifs/trending");
-        assertThat(request.getQuery()).contains("page=1", "per_page=8").doesNotContain("q=");
+        assertThat(request.getQuery()).contains("page=1", "per_page=8", "locale=en_US").doesNotContain("q=");
         assertThat(page.results()).isEmpty();
         assertThat(page.next()).isEmpty();
     }
@@ -93,8 +102,10 @@ class GifServiceTest {
 
         assertThat(service.isAvailable()).isFalse();
         assertThatThrownBy(() -> service.search("cat", 24, null))
-                .isInstanceOf(GifUnavailableException.class)
-                .hasMessage("Les GIF ne sont pas configurés sur ce serveur (clé KLIPY absente)");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIFS_DISABLED);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         assertThat(requests).isEmpty();
     }
 
@@ -103,8 +114,10 @@ class GifServiceTest {
         status = SERVER_ERROR;
 
         assertThatThrownBy(() -> service(API_KEY).search("cat", 24, null))
-                .isInstanceOf(GifUnavailableException.class)
-                .hasMessage("La recherche de GIF est indisponible pour le moment");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -114,8 +127,10 @@ class GifServiceTest {
                 """;
 
         assertThatThrownBy(() -> service(API_KEY).featured(24, null))
-                .isInstanceOf(GifUnavailableException.class)
-                .hasMessage("La recherche de GIF est indisponible pour le moment");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     private GifService service(String apiKey) {

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -41,8 +42,21 @@ class OpenApiSchemaConfig {
             ERROR_BODIES.forEach(type -> ModelConverters.getInstance()
                     .readAll(new AnnotatedType(type))
                     .forEach(components::addSchemas));
+            describeErrorCodes(components);
             requireProperties(openApi);
         };
+    }
+
+    private static void describeErrorCodes(Components components) {
+        Map<String, Map<String, Object>> catalog = new TreeMap<>();
+        ErrorCatalog.codes().forEach((name, code) -> catalog.put(name,
+                Map.of("status", code.status().value(), "args", code.args())));
+
+        for (Class<?> body : List.of(ErrorResponse.class, ValidationErrorResponse.class, ValidationErrorResponse.FieldViolation.class)) {
+            Schema<?> schema = Objects.requireNonNull(components.getSchemas().get(body.getSimpleName()));
+            Schema<?> code = Objects.requireNonNull(schema.getProperties().get("code"));
+            code.addExtension("x-error-codes", catalog);
+        }
     }
 
     /**

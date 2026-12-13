@@ -66,7 +66,7 @@ class ChapterControllerTest {
         assertThat(mvc.get().uri("/api/chapters/99"))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"status\": 404, \"message\": \"Aucun chapitre trouvé avec l'id 99\"}");
+                .isLenientlyEqualTo("{\"status\": 404, \"code\": \"CHAPTER_NOT_FOUND\"}");
     }
 
     /** The security configuration of the account module answers 401; this slice only proves the call is refused. */

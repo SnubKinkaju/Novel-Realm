@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -18,6 +19,7 @@ import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The reactions and votes of the readers on a live message under a chapter, the author's own included. An emoji put,
@@ -49,7 +51,7 @@ class ChapterCommentFeedbackService {
         this.events = events;
     }
 
-    /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
+    /** @throws ApiException when the message does not exist or is deleted */
     @Transactional
     CommentReactionsResponse react(String email, Long commentId, String emoji) {
         Long readerId = userDirectory.requireIdByEmail(email);
@@ -65,7 +67,7 @@ class ChapterCommentFeedbackService {
         return after;
     }
 
-    /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
+    /** @throws ApiException when the message does not exist or is deleted */
     @Transactional(readOnly = true)
     List<ReactorResponse> reactors(String email, Long commentId) {
         requireLiveComment(commentId);
@@ -73,7 +75,7 @@ class ChapterCommentFeedbackService {
         return reactors.reactors(SourceKind.CHAPTER_COMMENT, commentId, userDirectory.requireIdByEmail(email));
     }
 
-    /** @throws ChapterCommentNotFoundException when the message does not exist or is deleted */
+    /** @throws ApiException when the message does not exist or is deleted */
     @Transactional
     CommentVotesResponse vote(String email, Long commentId, int value) {
         Long readerId = userDirectory.requireIdByEmail(email);
@@ -93,7 +95,7 @@ class ChapterCommentFeedbackService {
         ChapterCommentEntity comment = requireLiveComment(commentId);
 
         if (userDirectory.blocked(readerId, comment.getUserId())) {
-            throw new ChapterCommentNotFoundException(commentId);
+            throw new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND);
         }
 
         return comment;
@@ -102,7 +104,7 @@ class ChapterCommentFeedbackService {
     private ChapterCommentEntity requireLiveComment(Long commentId) {
         return commentRepository.findById(commentId)
                 .filter(comment -> !comment.isDeleted())
-                .orElseThrow(() -> new ChapterCommentNotFoundException(commentId));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
     }
 
     private void announceReaction(Long readerId, ChapterCommentEntity comment) {

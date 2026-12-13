@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
  * keeps its place.
  */
 record GifFavoriteImportRequest(
-        @NotNull(message = "La liste des GIF est obligatoire")
-        @Size(max = GifFavoriteService.MAX_FAVORITES, message = GifFavoriteLimitException.MESSAGE)
+        @NotNull(message = "{GIF_FAVORITES_REQUIRED}")
+        @Size(max = GifFavoriteService.MAX_FAVORITES, message = "{GIF_FAVORITE_IMPORT_TOO_LARGE}")
         List<@NotNull @Valid GifFavoriteRequest> gifs
 ) {}

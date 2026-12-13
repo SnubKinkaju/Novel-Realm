@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.conversation.DirectConversationResponse.ConversationStatus;
 import com.novelrealm.module.messaging.history.DirectMessageQueryService;
 import com.novelrealm.module.messaging.history.DirectMessageResponse;
@@ -89,7 +90,7 @@ public class ConversationInboxService {
             case "inbox" -> "m.state = 'ACTIVE' AND NOT m.archived";
             case "requests" -> "m.state = 'REQUEST'";
             case "archived" -> "m.state = 'ACTIVE' AND m.archived";
-            default -> throw MessagingAccessService.invalid("Boîte inconnue.");
+            default -> throw MessagingAccessService.invalid(MessagingErrorKind.UNKNOWN_INBOX);
         };
 
         Cursor boundary = Cursor.parse(cursor);
@@ -164,7 +165,7 @@ public class ConversationInboxService {
                 // A malformed cursor is refused below, as an out-of-range one.
             }
 
-            throw MessagingAccessService.invalid("Curseur de conversation invalide.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.INVALID_CONVERSATION_CURSOR);
         }
     }
 }

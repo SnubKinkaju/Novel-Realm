@@ -123,7 +123,9 @@ class NovelReadingGateTest {
         assertThat(marks.bookmark(reader, novel, add)).containsExactly(second);
         assertThat(marks.bookmark(reader, novel, add)).isEmpty();
         assertThatThrownBy(() -> marks.bookmark(reader, novel, new ChapterMarksRequest(List.of(first, Long.MAX_VALUE), List.of(second))))
-                .isInstanceOf(ResponseStatusException.class);
+                .isInstanceOf(com.novelrealm.platform.web.ApiException.class)
+                .extracting(exception -> ((com.novelrealm.platform.web.ApiException) exception).code().name())
+                .isEqualTo("CHAPTER_OUTSIDE_NOVEL");
         assertThat(marks.bookmark(reader, novel, new ChapterMarksRequest(List.of(), List.of(first, second)))).containsExactly(second);
     }
 

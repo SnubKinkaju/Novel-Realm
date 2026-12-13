@@ -61,6 +61,6 @@ class MessageReportController {
         reports.review(id);
     }
 
-    record DirectReportRequest(@NotBlank(message = "Indiquez le motif du signalement.")
-            @Size(max = 1000, message = "Limitez le motif à 1 000 caractères.") String reason) {}
+    record DirectReportRequest(@NotBlank(message = "{MESSAGE_REPORT_REASON_REQUIRED}")
+            @Size(max = 1000, message = "{MESSAGE_REPORT_REASON_TOO_LONG}") String reason) {}
 }

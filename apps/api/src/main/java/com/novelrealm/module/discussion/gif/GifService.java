@@ -5,9 +5,12 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -15,6 +18,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriBuilder;
 import tools.jackson.databind.JsonNode;
+
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The GIF search, proxied to KLIPY so that the API key never leaves the server. Without a key the feature is off: the
@@ -35,12 +41,8 @@ class GifService {
     /** Without this filter KLIPY answers twenty URLs per result in every format and size, for the two used. */
     private static final String FORMATS = "gif,jpg";
     private static final String CONTENT_FILTER = "medium";
-    private static final String LOCALE = "fr_FR";
     private static final String GIF_TYPE = "gif";
     private static final String END_OF_RESULTS = "";
-
-    private static final String MISSING_KEY = "Les GIF ne sont pas configurés sur ce serveur (clé KLIPY absente)";
-    private static final String PROVIDER_FAILED = "La recherche de GIF est indisponible pour le moment";
 
     /** The search is a nicety: a provider that stops answering must not hold a request thread. */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
@@ -85,7 +87,7 @@ class GifService {
 
     private GifPageResponse fetch(KlipyRequest request) {
         if (!isAvailable()) {
-            throw new GifUnavailableException(MISSING_KEY);
+            throw new ApiException(DiscussionErrorKind.GIFS_DISABLED);
         }
 
         JsonNode data = requestData(request);
@@ -110,11 +112,11 @@ class GifService {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException unreachable) {
-            throw new GifUnavailableException(PROVIDER_FAILED);
+            throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 
         if (root == null || !root.path("result").asBoolean(false)) {
-            throw new GifUnavailableException(PROVIDER_FAILED);
+            throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 
         return root.path("data");
@@ -165,7 +167,8 @@ class GifService {
                     .queryParam("per_page", Math.clamp(limit, MIN_PAGE_SIZE, MAX_PAGE_SIZE))
                     .queryParam("format_filter", FORMATS)
                     .queryParam("content_filter", CONTENT_FILTER)
-                    .queryParam("locale", LOCALE);
+                    .queryParam("locale", Locale.FRENCH.getLanguage().equals(LocaleContextHolder.getLocale().getLanguage())
+                            ? "fr_FR" : "en_US");
             if (query != null && !query.isBlank()) {
                 builder.queryParam("q", query.strip());
             }

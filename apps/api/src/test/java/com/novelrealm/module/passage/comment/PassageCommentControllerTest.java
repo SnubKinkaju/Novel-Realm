@@ -24,10 +24,11 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
-import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(PassageCommentController.class)
 @Import(SecurityConfig.class)
@@ -129,13 +130,13 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForAReactionOnAMissingComment() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new PassageAnnotationNotFoundException(10L));
+        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         assertThat(mvc.put().uri("/api/passages/comments/10/reactions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"emoji\":\"🔥\"}"))
                 .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"message\": \"Annotation introuvable : 10\"}");
+                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"code\": \"ANNOTATION_NOT_FOUND\", \"args\": {}}");
     }
 
     @Test
@@ -150,7 +151,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForTheAnnotationOfAnotherReader() {
-        doThrow(new PassageAnnotationNotFoundException(10L)).when(commentService).delete(EMAIL, 10L);
+        doThrow(new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND)).when(commentService).delete(EMAIL, 10L);
 
         assertThat(mvc.delete().uri("/api/passages/annotations/10"))
                 .hasStatus(HttpStatus.NOT_FOUND);

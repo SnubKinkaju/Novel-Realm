@@ -10,16 +10,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.reading.mark.ChapterMarksRequest;
 import com.novelrealm.module.reading.mark.ChapterMarksService;
-import com.novelrealm.platform.web.SelectionConflictException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
+import com.novelrealm.module.reading.failure.ReadingErrorKind;
 
 @Service
 class LibraryMarkService {
@@ -55,7 +55,7 @@ class LibraryMarkService {
         var current = targets.preview();
 
         if (!version.startsWith(targets.catalog() + ".") || (current.unreadChapters() > 0 && !version.equals(current.version()))) {
-            throw SelectionConflictException.stale();
+            throw new ApiException(Platform.STALE_SELECTION);
         }
         targets.unread().forEach((novel, chapters) -> {
             if (!chapters.isEmpty()) {
@@ -66,7 +66,7 @@ class LibraryMarkService {
 
     private Targets targets(long user, List<Long> novels) {
         if (new HashSet<>(novels).size() != novels.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sélection en double.");
+            throw new ApiException(ReadingErrorKind.DUPLICATE_SELECTION);
         }
 
         StringBuilder catalog = new StringBuilder().append(user);
@@ -89,7 +89,7 @@ class LibraryMarkService {
                     return novel;
                 }).list();
         if (unread.size() != novels.size()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Roman suivi introuvable.");
+            throw new ApiException(ReadingErrorKind.FOLLOWED_NOVEL_NOT_FOUND);
         }
 
         return new Targets(hash(catalog.toString()), unread);

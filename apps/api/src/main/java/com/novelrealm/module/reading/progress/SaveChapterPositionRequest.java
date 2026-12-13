@@ -6,9 +6,9 @@ import jakarta.validation.constraints.NotNull;
 
 /** Where the reader stopped in a chapter, in percent of its length. */
 record SaveChapterPositionRequest(
-        @NotNull(message = "Le pourcentage est obligatoire")
-        @Min(value = 0, message = "Le pourcentage doit être ≥ 0")
-        @Max(value = SaveChapterPositionRequest.END_OF_CHAPTER, message = "Le pourcentage doit être ≤ 100")
+        @NotNull(message = "{FIELD_REQUIRED}")
+        @Min(value = 0, message = "{VALUE_TOO_SMALL}")
+        @Max(value = SaveChapterPositionRequest.END_OF_CHAPTER, message = "{VALUE_TOO_LARGE}")
         Integer percent
 ) {
     /** The position of a chapter read to its end, which marks it read. */

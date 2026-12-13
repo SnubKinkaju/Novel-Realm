@@ -7,20 +7,20 @@ import java.util.List;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.module.social.access.PublicationLimitService;
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
 import com.novelrealm.module.social.feed.SocialPostKind;
 import com.novelrealm.module.social.feed.SocialPostResponse;
 import com.novelrealm.module.social.publication.CreateSocialPostRequest.PostMediaRequest;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 @Transactional
@@ -42,7 +42,7 @@ class SocialPublicationService {
     /** A replay of the same key answers the same post, so that a retry after a lost answer never posts twice. */
     SocialPostResponse publish(String email, String key, CreateSocialPostRequest request) {
         if (key.isBlank() || key.length() > 128) {
-            throw SocialAccessService.invalid("Clé d’idempotence invalide.");
+            throw SocialAccessService.invalid(SocialErrorKind.INVALID_IDEMPOTENCY_KEY);
         }
 
         long author = access.viewer(email);
@@ -82,7 +82,7 @@ class SocialPublicationService {
                 + (request.images().isEmpty() ? 0 : 1);
 
         if (attachments > 1) {
-            throw SocialAccessService.invalid("Joignez une seule chose : une carte, un avis ou des images.");
+            throw SocialAccessService.invalid(SocialErrorKind.POST_SINGLE_ATTACHMENT);
         }
 
         Long quoteId = request.quoteId();
@@ -104,9 +104,9 @@ class SocialPublicationService {
                 WHERE q.id = ? AND q.user_id = ? AND q.kind = 'QUOTE' FOR KEY SHARE OF q, c
                 """).params(quoteId, author).query(Draft.class).optional().orElseThrow(SocialAccessService::unavailable);
 
-        requireSame(request.novelId(), draft.novel(), "Le roman ne correspond pas à la citation.");
-        requireSame(request.chapterId(), draft.chapter(), "Le chapitre ne correspond pas à la citation.");
-        requireUnpublished("quote_id", quoteId, "Cette citation est déjà publiée.");
+        requireSame(request.novelId(), draft.novel(), SocialErrorKind.QUOTE_NOVEL_MISMATCH);
+        requireSame(request.chapterId(), draft.chapter(), SocialErrorKind.QUOTE_CHAPTER_MISMATCH);
+        requireUnpublished("quote_id", quoteId, SocialErrorKind.QUOTE_ALREADY_POSTED);
 
         return draft;
     }
@@ -115,8 +115,8 @@ class SocialPublicationService {
         long novel = jdbc.sql("SELECT novel_id FROM review WHERE id = ? AND user_id = ? FOR SHARE")
                 .params(reviewId, author).query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
 
-        requireSame(request.novelId(), novel, "Le roman ne correspond pas à l’avis.");
-        requireUnpublished("review_id", reviewId, "Cet avis est déjà publié.");
+        requireSame(request.novelId(), novel, SocialErrorKind.REVIEW_NOVEL_MISMATCH);
+        requireUnpublished("review_id", reviewId, SocialErrorKind.REVIEW_ALREADY_POSTED);
 
         return new Draft(SocialPostKind.REVIEW, novel, chapter(novel, request.chapterId()));
     }
@@ -124,7 +124,7 @@ class SocialPublicationService {
     /** A free post needs words or an image, and may name a novel, or a chapter, which names its novel. */
     private Draft note(long author, CreateSocialPostRequest request) {
         if (request.words() == null && request.images().isEmpty()) {
-            throw SocialAccessService.invalid("Écrivez quelques mots ou ajoutez une image.");
+            throw SocialAccessService.invalid(SocialErrorKind.POST_EMPTY);
         }
 
         limits.requireTerms(author);
@@ -133,7 +133,7 @@ class SocialPublicationService {
         if (request.chapterId() != null) {
             long owner = jdbc.sql("SELECT novel_id FROM chapters WHERE id = ? FOR KEY SHARE").param(request.chapterId())
                     .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
-            requireSame(novel, owner, "Le chapitre ne correspond pas au roman.");
+            requireSame(novel, owner, SocialErrorKind.POST_CHAPTER_NOVEL_MISMATCH);
             novel = owner;
         } else if (novel != null) {
             boolean exists = jdbc.sql("SELECT id FROM novels WHERE id = ? FOR KEY SHARE").param(novel)
@@ -156,7 +156,7 @@ class SocialPublicationService {
                     """).param(post).param(position).param(alt).param(image.id()).param(author).update();
 
             if (bound != 1) {
-                throw SocialAccessService.invalid("Image indisponible. Ajoutez-la de nouveau.");
+                throw SocialAccessService.invalid(SocialErrorKind.IMAGE_EXPIRED);
             }
         }
     }
@@ -170,18 +170,18 @@ class SocialPublicationService {
                 .params(chapter, novel).query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
     }
 
-    private void requireUnpublished(String column, @Nullable Long source, String message) {
+    private void requireUnpublished(String column, @Nullable Long source, SocialErrorKind code) {
         boolean published = jdbc.sql("SELECT EXISTS (SELECT 1 FROM social_post WHERE " + column + " = ?)").param(source)
                 .query(Boolean.class).single();
 
         if (published) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
+            throw SocialAccessService.conflict(code);
         }
     }
 
-    private static void requireSame(@Nullable Long requested, @Nullable Long actual, String message) {
+    private static void requireSame(@Nullable Long requested, @Nullable Long actual, SocialErrorKind code) {
         if (requested != null && !Objects.equals(requested, actual)) {
-            throw SocialAccessService.invalid(message);
+            throw SocialAccessService.invalid(code);
         }
     }
 
@@ -199,11 +199,11 @@ class SocialPublicationService {
 
         long replay(String candidate) {
             if (!fingerprint.equals(candidate)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette clé identifie une autre publication.");
+                throw new ApiException(SocialErrorKind.POST_KEY_REUSED);
             }
 
             if (postId == null) {
-                throw new ResponseStatusException(HttpStatus.GONE, "Publication retirée.");
+                throw new ApiException(SocialErrorKind.POST_REMOVED);
             }
 
             return postId;

@@ -21,11 +21,14 @@ class UserServiceTest {
 
     @Test
     void aPublicProfileHidesTheEmail() {
-        when(userRepository.visibleProfile(EMAIL, 1L)).thenReturn(Optional.of(withId(alice(), 1L)));
+        UserEntity account = withId(alice(), 1L);
+        account.setLanguage("fr-CA");
+        when(userRepository.visibleProfile(EMAIL, 1L)).thenReturn(Optional.of(account));
 
         assertThat(service.publicProfile(EMAIL, 1L)).satisfies(profile -> {
             assertThat(profile.pseudo()).isEqualTo("Alice");
             assertThat(profile.email()).isNull();
+            assertThat(profile.language()).isNull();
         });
     }
 
@@ -35,7 +38,8 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> service.publicProfile(EMAIL, 9L))
                 .isInstanceOf(UserNotFoundException.class)
-                .hasMessage("Aucun utilisateur trouvé avec l'id 9");
+                .extracting(exception -> ((UserNotFoundException) exception).code().name())
+                .isEqualTo("USER_NOT_FOUND");
     }
 
     @Test

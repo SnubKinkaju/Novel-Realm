@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -25,16 +26,16 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
-import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageCommentServiceTest {
 
@@ -95,8 +96,10 @@ class PassageCommentServiceTest {
     @Test
     void refusesAMessageWithNeitherTextNorGif() {
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("   ", null)))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("Le message ne peut pas être vide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.MESSAGE_EMPTY);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(annotationRepository, never()).save(any());
     }
 
@@ -108,7 +111,10 @@ class PassageCommentServiceTest {
                 .thenReturn(Optional.of(elsewhere));
 
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", 10L)))
-                .isInstanceOf(PassageAnnotationNotFoundException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -117,8 +123,10 @@ class PassageCommentServiceTest {
                 eq(AUTHOR.id()), eq(PassageAnnotationKind.COMMENT), any())).thenReturn(true);
 
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, request("Hi", null)))
-                .isInstanceOf(CommentRateLimitedException.class)
-                .hasMessageContaining("8 secondes");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
+                    assertThat(error.args()).isEqualTo(Map.of("seconds", 8L));
+                });
     }
 
     @Test
@@ -151,7 +159,11 @@ class PassageCommentServiceTest {
                 PassageAnnotationEntity.quote(AUTHOR.id(), ROOT_ANCHOR, new Quotation(0, 5, "First")), 10L);
         when(annotationRepository.findByIdAndUserId(anyLong(), anyLong())).thenReturn(Optional.of(quote));
 
-        assertThatThrownBy(() -> service.delete(EMAIL, 10L)).isInstanceOf(PassageAnnotationNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(EMAIL, 10L))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(annotationRepository, never()).delete(any());
     }
 

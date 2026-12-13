@@ -123,4 +123,4 @@ A file follows the transaction of its row. A file written for a row that rolls b
 
 ## Request text
 
-PostgreSQL refuses the NUL character in a text column, and its driver silently stores half of a surrogate pair as `?`. `SafeTextConfig` of `platform.web` applies `SafeTextValidator` to every JSON string as the body is read and to every request parameter before the controller is called, and the API answers `400` when one holds either character. The check runs before any module reads the request, so no module repeats it. `SafeTextConfigTest` and `SafeTextValidatorTest` hold it.
+PostgreSQL refuses the NUL character in a text column, and its driver silently stores half of a surrogate pair as `?`. `WebConfig` of `platform.web` applies `SafeTextValidator` to every JSON string as the body is read and to every request parameter before the controller is called, and the API answers `400` when one holds either character. The check runs before any module reads the request, so no module repeats it. `WebConfigSafeTextTest` and `SafeTextValidatorTest` hold it.

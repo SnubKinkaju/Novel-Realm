@@ -18,8 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The favourite GIFs of the members, kept whole so that a favourite the search no longer returns still shows. Each
@@ -50,19 +51,19 @@ class GifFavoriteService {
     /**
      * Adds the GIF to the member's favourites, or updates the one of that id, which keeps its place.
      *
-     * @throws GifFavoriteLimitException when the member already has {@value #MAX_FAVORITES} other favourites
+     * @throws ApiException when the member already has {@value #MAX_FAVORITES} other favourites
      */
     @Transactional
     GifFavoriteResponse add(String email, String gifId, GifFavoriteRequest gif) {
         if (!gif.id().equals(gifId)) {
-            throw new InvalidCommentException("Le GIF envoyé ne correspond pas à l'adresse");
+            throw new ApiException(DiscussionErrorKind.GIF_FAVORITE_INVALID);
         }
 
         Long userId = lockedMember(email);
         GifFavoriteRequest checked = checked(gif);
 
         if (!idsOf(userId).contains(gifId) && countOf(userId) >= MAX_FAVORITES) {
-            throw new GifFavoriteLimitException();
+            throw new ApiException(DiscussionErrorKind.GIF_FAVORITE_LIMIT, Map.of("max", MAX_FAVORITES));
         }
 
         return jdbc.sql("""
@@ -89,7 +90,7 @@ class GifFavoriteService {
      * already has keep their place, so that sending the same list again changes nothing.
      *
      * @return every favourite of the member afterwards, the most recent first
-     * @throws GifFavoriteLimitException when the new ones would take the member past {@value #MAX_FAVORITES}
+     * @throws ApiException when the new ones would take the member past {@value #MAX_FAVORITES}
      */
     @Transactional
     List<GifFavoriteResponse> importAll(String email, GifFavoriteImportRequest request) {
@@ -104,7 +105,7 @@ class GifFavoriteService {
         }
 
         if (held.size() + added.size() > MAX_FAVORITES) {
-            throw new GifFavoriteLimitException();
+            throw new ApiException(DiscussionErrorKind.GIF_FAVORITE_LIMIT, Map.of("max", MAX_FAVORITES));
         }
 
         // The first of the list is the most recent: each next one is a millisecond older.
@@ -158,9 +159,9 @@ class GifFavoriteService {
     /** The URLs are stored and loaded by the member's phones: only the provider's are accepted. */
     private static GifFavoriteRequest checked(GifFavoriteRequest gif) {
         String url = GifUrlValidator.requireProviderUrl(gif.url())
-                .orElseThrow(() -> new InvalidCommentException("URL de GIF invalide"));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.GIF_URL_INVALID));
         String previewUrl = GifUrlValidator.requireProviderUrl(gif.previewUrl())
-                .orElseThrow(() -> new InvalidCommentException("URL de GIF invalide"));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.GIF_URL_INVALID));
 
         return new GifFavoriteRequest(gif.id(), url, previewUrl, gif.width(), gif.height(), gif.title());
     }

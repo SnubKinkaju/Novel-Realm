@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +24,13 @@ import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.catalog.novel.NovelStatus;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.module.passage.quotecard.QuoteCardService;
+import com.novelrealm.platform.web.ApiException;
 
 class QuoteServiceTest {
 
@@ -105,16 +107,20 @@ class QuoteServiceTest {
         when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn("A   B");
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 1, 4, null)))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("La sélection est vide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.SELECTION_EMPTY);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(quoteRepository, never()).save(any());
     }
 
     @Test
     void refusesABlockOutsideTheChapter() {
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(2, 0, 3, null)))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("Ce passage n'existe pas dans ce chapitre");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -123,8 +129,10 @@ class QuoteServiceTest {
                 .thenReturn("x".repeat(PassageAnnotationEntity.MAX_QUOTED_LENGTH + 1));
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 0, 1_000, null)))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("Une citation ne peut pas dépasser 500 caractères");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.QUOTE_TOO_LONG);
+                    assertThat(error.args()).isEqualTo(Map.of("max", 500));
+                });
     }
 
     @Test
@@ -153,7 +161,10 @@ class QuoteServiceTest {
     void rejectsAReversedOrMissingEndingBlock() {
         for (int end : new int[]{0, 2}) {
             assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(1, 0, 1, end)))
-                    .isInstanceOf(InvalidPassageException.class);
+                    .isInstanceOfSatisfying(ApiException.class, error -> {
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                        assertThat(error.args()).isEqualTo(Map.of());
+                    });
         }
 
         verify(quoteRepository, never()).save(any());
@@ -165,7 +176,10 @@ class QuoteServiceTest {
 
         assertThat(service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 1, 1, 1)).quote().quotedText()).hasSize(500);
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 0, 1, 1)))
-                .isInstanceOf(InvalidPassageException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.QUOTE_TOO_LONG);
+                    assertThat(error.args()).isEqualTo(Map.of("max", 500));
+                });
     }
 
     @Test
@@ -188,7 +202,10 @@ class QuoteServiceTest {
         assertThat(service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 1, 1, 1)).quote().quotedText())
                 .isEqualTo("🌙\n\nB");
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, new CreateQuoteRequest(0, 2, 1, 1)))
-                .isInstanceOf(InvalidPassageException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.SELECTION_SPLITS_CHARACTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -230,7 +247,9 @@ class QuoteServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(EMAIL, 9L))
-                .isInstanceOf(QuoteNotFoundException.class)
-                .hasMessage("Citation introuvable (id 9)");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.QUOTE_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 }

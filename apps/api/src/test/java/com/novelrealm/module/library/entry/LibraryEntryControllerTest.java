@@ -110,7 +110,7 @@ class LibraryEntryControllerTest {
 
         assertThat(mvc.delete().uri("/api/library/7").with(csrf()))
                 .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().extractingPath("$.message").isEqualTo("Ce roman (id 7) n'est pas dans votre bibliothèque");
+                .bodyJson().extractingPath("$.code").isEqualTo("LIBRARY_ENTRY_NOT_FOUND");
     }
 
     @Test

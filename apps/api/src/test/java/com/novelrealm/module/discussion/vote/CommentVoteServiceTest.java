@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,8 +17,9 @@ import org.springframework.context.annotation.Import;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, CommentVoteService.class, UserDirectoryService.class})
@@ -94,8 +96,10 @@ class CommentVoteServiceTest {
         long alice = reader("alice");
 
         assertThatThrownBy(() -> votes.vote(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, value))
-                .isInstanceOf(InvalidCommentException.class)
-                .hasMessage("Un vote vaut +1 ou -1");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.INVALID_VOTE);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test

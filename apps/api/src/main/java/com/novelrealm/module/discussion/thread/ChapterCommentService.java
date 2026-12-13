@@ -3,6 +3,7 @@ package com.novelrealm.module.discussion.thread;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -15,15 +16,14 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
-import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 class ChapterCommentService {
@@ -52,8 +52,8 @@ class ChapterCommentService {
     /**
      * Posts a message, or a reply to a thread, with its mentions and notifications.
      *
-     * @throws CommentRateLimitedException when the author posted a message less than 15 seconds ago
-     * @throws InvalidCommentException when the message has neither text nor GIF, or a GIF from elsewhere
+     * @throws ApiException when the author posted a message less than 15 seconds ago
+     * @throws ApiException when the message has neither text nor GIF, or a GIF from elsewhere
      */
     @Transactional
     ChapterCommentResponse create(String email, Long chapterId, CreateChapterCommentRequest request) {
@@ -78,7 +78,7 @@ class ChapterCommentService {
                 .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
 
         if (body.isEmpty() && gif.isEmpty()) {
-            throw new InvalidCommentException("Le message ne peut pas être vide");
+            throw new ApiException(DiscussionErrorKind.MESSAGE_EMPTY);
         }
 
         ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, authorId, threadRootOf(repliedTo), body);
@@ -103,7 +103,7 @@ class ChapterCommentService {
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
                 .filter(candidate -> candidate.isRoot()
                         || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
-                .orElseThrow(() -> new ChapterCommentNotFoundException(parentId));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
     }
 
     /**
@@ -117,7 +117,7 @@ class ChapterCommentService {
     /** The database rather than a counter in memory: the limit survives a restart and holds across instances. */
     private void requireNotFlooding(Long authorId) {
         if (commentRepository.existsByUserIdAndCreatedAtAfter(authorId, Instant.now().minus(MIN_INTERVAL))) {
-            throw new CommentRateLimitedException(MIN_INTERVAL.toSeconds());
+            throw new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", MIN_INTERVAL.toSeconds()));
         }
     }
 }

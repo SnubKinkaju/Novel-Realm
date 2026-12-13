@@ -3212,6 +3212,10 @@ export interface components {
             emoji: string;
         };
         ErrorResponse: {
+            args: {
+                [key: string]: string;
+            };
+            code: string;
             message: string;
             /** Format: int32 */
             status: number;
@@ -3220,6 +3224,14 @@ export interface components {
         };
         /** @enum {string} */
         EventKind: "MESSAGE" | "UPDATED" | "RECEIPT" | "CONVERSATION" | "TYPING" | "REFRESH";
+        FieldViolation: {
+            args: {
+                [key: string]: string;
+            };
+            code: string;
+            field: string;
+            message: string;
+        };
         FilingRequest: {
             expectedMembershipVersion?: string | null;
             expectedShelfVersion?: string | null;
@@ -3309,6 +3321,7 @@ export interface components {
         };
         IngestionJobResponse: {
             accepted: boolean;
+            code: string;
             message: string;
             source: string;
             target: string;
@@ -3395,6 +3408,7 @@ export interface components {
             email: string | null;
             /** Format: int64 */
             id: number;
+            language: string | null;
             preferences: Record<string, unknown> | null;
             provider: components["schemas"]["AuthProviderType"];
             pseudo: string;
@@ -4074,14 +4088,6 @@ export interface components {
             /** Format: int64 */
             novelId: number;
         };
-        SelectionConflictResponse: {
-            code: string;
-            message: string;
-            /** Format: int32 */
-            status: number;
-            /** Format: date-time */
-            timestamp: string;
-        };
         SharedShelfResponse: {
             coverUrls: string[];
             /** Format: int64 */
@@ -4383,6 +4389,8 @@ export interface components {
         };
         UpdateProfileRequest: {
             bio?: string | null;
+            /** @description Member language tag. Omitting it or sending null preserves the current language. */
+            language?: string | null;
             preferences?: Record<string, unknown> | null;
             pseudo?: string | null;
         };
@@ -4401,6 +4409,7 @@ export interface components {
             email: string | null;
             /** Format: int64 */
             id: number;
+            language: string | null;
             preferences: Record<string, unknown> | null;
             provider: components["schemas"]["AuthProviderType"];
             pseudo: string;
@@ -4428,6 +4437,10 @@ export interface components {
             readingDays: number;
         };
         ValidationErrorResponse: {
+            args: {
+                [key: string]: string;
+            };
+            code: string;
             errors: {
                 [key: string]: string;
             };
@@ -4436,6 +4449,7 @@ export interface components {
             status: number;
             /** Format: date-time */
             timestamp: string;
+            violations: components["schemas"]["FieldViolation"][];
         };
         VoteOnCommentRequest: {
             /** Format: int32 */
@@ -4522,6 +4536,7 @@ export type EffectiveAudience = components['schemas']['EffectiveAudience'];
 export type EmojiTallyResponse = components['schemas']['EmojiTallyResponse'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
 export type EventKind = components['schemas']['EventKind'];
+export type FieldViolation = components['schemas']['FieldViolation'];
 export type FilingRequest = components['schemas']['FilingRequest'];
 export type FinishedChapter = components['schemas']['FinishedChapter'];
 export type FollowRequestSummaryResponse = components['schemas']['FollowRequestSummaryResponse'];
@@ -4631,7 +4646,6 @@ export type ReviewResponse = components['schemas']['ReviewResponse'];
 export type ReviewSummaryResponse = components['schemas']['ReviewSummaryResponse'];
 export type SaveChapterPositionRequest = components['schemas']['SaveChapterPositionRequest'];
 export type SelectedEntryRequest = components['schemas']['SelectedEntryRequest'];
-export type SelectionConflictResponse = components['schemas']['SelectionConflictResponse'];
 export type SharedShelfResponse = components['schemas']['SharedShelfResponse'];
 export type ShelfDestinationType = components['schemas']['ShelfDestinationType'];
 export type ShelfOrderRequest = components['schemas']['ShelfOrderRequest'];
@@ -5247,7 +5261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -5305,7 +5319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -7021,7 +7035,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -7077,7 +7091,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -7307,7 +7321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -7454,7 +7468,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */
@@ -11551,7 +11565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SelectionConflictResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */

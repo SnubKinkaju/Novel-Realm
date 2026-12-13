@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -34,7 +35,7 @@ class MessageReportService {
         var context = access.lock(viewer, conversation);
 
         if (context.firstSender() == null || (message != null && messages.requireMessage(viewer, conversation, message).senderId() == viewer)) {
-            throw MessagingAccessService.invalid("Choisissez une conversation ou un message reçu.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.REPORT_TARGET_REQUIRED);
         }
 
         jdbc.sql("""

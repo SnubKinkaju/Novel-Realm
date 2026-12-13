@@ -45,7 +45,7 @@ import tools.jackson.databind.JsonNode;
  * The conventions of the OpenAPI description that springdoc derives from the controllers, so that the controllers carry
  * no annotation for it: one tag per controller, operationIds {@code <Tag>_<method>}, the bearer token or the cookie on
  * every operation but those of a controller annotated with an empty {@code @SecurityRequirements}, and the error bodies
- * of {@link GlobalExceptionHandler} and of the modules' handlers. The nullability of a property is that of its record
+ * of {@link ApiExceptionHandler} and of the modules' handlers. The nullability of a property is that of its record
  * component: jSpecify {@code @Nullable} where it may be null, which springdoc writes {@code nullable}, and never null
  * otherwise. {@link OpenApiSchemaConfig} holds the conventions of the component schemas. The description is committed
  * as {@code apps/api/openapi.json}; {@code OpenApiContractGateTest} keeps it in step.

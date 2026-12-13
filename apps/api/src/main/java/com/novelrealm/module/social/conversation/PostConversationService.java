@@ -5,17 +5,17 @@ import java.sql.SQLException;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
 import com.novelrealm.module.social.feed.SocialPostResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.SocialActorResponse;
+import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @Service
@@ -124,7 +124,7 @@ class PostConversationService {
 
     private static void requireOpen(SocialPostResponse post) {
         if (post.spoilerHidden()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Révélez cette publication pour ouvrir les échanges.");
+            throw new ApiException(SocialErrorKind.POST_DISCUSSION_HIDDEN);
         }
     }
 

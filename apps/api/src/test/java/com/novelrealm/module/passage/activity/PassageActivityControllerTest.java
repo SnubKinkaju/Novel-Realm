@@ -20,10 +20,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(PassageActivityController.class)
 @Import(SecurityConfig.class)
@@ -92,14 +93,14 @@ class PassageActivityControllerTest {
     @WithMockUser(EMAIL)
     void answersBadRequestForABlockOutsideTheChapter() {
         when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(9, HEART)))
-                .thenThrow(new InvalidPassageException("Ce passage n'existe pas dans ce chapitre"));
+                .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":9,\"emoji\":\"" + HEART + "\"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 400, "message": "Ce passage n'existe pas dans ce chapitre"}
+                        {"status": 400, "code": "PASSAGE_NOT_IN_CHAPTER", "args": {}}
                         """);
     }
 

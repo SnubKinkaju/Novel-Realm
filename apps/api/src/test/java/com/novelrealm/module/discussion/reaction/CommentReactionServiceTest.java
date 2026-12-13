@@ -16,8 +16,9 @@ import org.springframework.context.annotation.Import;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, CommentReactionService.class, UserDirectoryService.class})
@@ -119,8 +120,10 @@ class CommentReactionServiceTest {
         long alice = reader("alice");
 
         assertThatThrownBy(() -> reactions.toggle(SourceKind.CHAPTER_COMMENT, MESSAGE_ID, alice, "lol"))
-                .isInstanceOf(InvalidCommentException.class)
-                .hasMessage("Ce n'est pas un emoji valide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.INVALID_EMOJI);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test

@@ -5,11 +5,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 public record MessageContentValidator(MessageKind kind, @Nullable String text, @Nullable GifAttachment gif,
         @Nullable Long object, @Nullable Long reply, List<Long> mentions) {
@@ -23,7 +26,7 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
 
         if (isText != (text != null) || isGif != (gif != null) || (isText || isGif) == (request.objectId() != null)
                 || (!isText && !mentions.isEmpty())) {
-            throw MessagingAccessService.invalid("Le contenu ne correspond pas au type du message.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
         return new MessageContentValidator(request.kind(), text == null ? null : text(text),
@@ -34,14 +37,14 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
     private static GifAttachment gifOf(DirectMessageRequest request) {
         return GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
                 .map(gif -> gif.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()))
-                .orElseThrow(() -> MessagingAccessService.invalid("Choisissez un GIF."));
+                .orElseThrow(() -> MessagingAccessService.invalid(MessagingErrorKind.GIF_REQUIRED));
     }
 
     public static String text(String raw) {
         String text = raw.strip();
 
         if (text.isEmpty() || raw.codePointCount(0, raw.length()) > 2000) {
-            throw MessagingAccessService.invalid("Écrivez entre 1 et 2 000 caractères.");
+            throw new ApiException(MessagingErrorKind.MESSAGE_LENGTH, Map.of("min", 1, "max", 2000));
         }
 
         return text;

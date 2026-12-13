@@ -3,10 +3,14 @@ package com.novelrealm.module.discussion.message;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import com.novelrealm.platform.web.ApiException;
 
 class GifUrlValidatorTest {
 
@@ -41,14 +45,18 @@ class GifUrlValidatorTest {
 
     void refusesAUrlFromElsewhere(String url) {
         assertThatThrownBy(() -> GifUrlValidator.requireProviderUrl(url))
-                .isInstanceOf(InvalidCommentException.class)
-                .hasMessage("Seuls les GIF du sélecteur sont acceptés");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_NOT_FROM_PICKER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
     void refusesAMalformedUrl() {
         assertThatThrownBy(() -> GifUrlValidator.requireProviderUrl("https://static.klipy.com/a b|c"))
-                .isInstanceOf(InvalidCommentException.class)
-                .hasMessage("URL de GIF invalide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_URL_INVALID);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 }

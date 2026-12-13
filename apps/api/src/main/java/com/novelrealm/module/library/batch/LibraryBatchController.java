@@ -3,7 +3,7 @@ package com.novelrealm.module.library.batch;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import com.novelrealm.platform.web.SelectionConflictException.SelectionConflictResponse;
+import com.novelrealm.platform.web.ErrorResponse;
 
 import java.util.List;
 import jakarta.validation.Valid;
@@ -26,7 +26,7 @@ class LibraryBatchController {
     @PutMapping("/categories")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Selection changed",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SelectionConflictResponse.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     List<LibraryItemResponse> file(@Valid @RequestBody LibraryBatchRequest body, Authentication auth) {
         return service.file(auth.getName(), body);
     }
@@ -34,7 +34,7 @@ class LibraryBatchController {
     @PutMapping("/removals")
     @ApiResponse(responseCode = "204", description = "Applied")
     @ApiResponse(responseCode = "409", description = "Selection changed",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SelectionConflictResponse.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(@Valid @RequestBody LibraryBatchRequest.RemovalRequest body, Authentication auth) {
         service.remove(auth.getName(), body.entries());

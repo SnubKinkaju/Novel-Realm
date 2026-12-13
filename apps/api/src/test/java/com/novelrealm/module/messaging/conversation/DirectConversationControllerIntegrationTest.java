@@ -34,8 +34,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.messaging.delivery.DirectPushEvent;
 import com.novelrealm.module.messaging.delivery.MessagingPushService;
+import com.novelrealm.module.messaging.delivery.DirectPushEvent;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfiguration.class)
@@ -82,12 +82,24 @@ class DirectConversationControllerIntegrationTest {
         put(bob, thread + "/read", Map.of("messageId", first));
         put(bob, thread + "/delivered", Map.of("messageId", first));
         assertThat(status(alice, chat, first)).isEqualTo("SENT");
-        call(bob, "PUT", thread + "/typing", Map.of("typing", true), 409);
+        var error = call(bob, "PUT", thread + "/typing", Map.of("typing", true), 409);
+        assertThat(error.at("/code").asString()).isEqualTo("REQUEST_NOT_ACCEPTED");
+        assertThat(error.at("/args")).isEqualTo(JSON.createObjectNode());
         call(alice, "POST", thread + "/messages", text("Encore"), 409);
         call(bob, "DELETE", thread + "/request", null, 204);
         assertThat(get(bob, CHATS + "?filter=requests").get("items").size()).isZero();
         assertThat(get(alice, thread).get("status").asString()).isEqualTo("OUTGOING_REQUEST");
         call(alice, "POST", thread + "/messages", text("Encore"), 409);
+    }
+
+    @Test
+    void directMessagePushIncludesItsPreviewKind() throws Exception {
+        long chat = open(alice, bob);
+        long message = send(alice, chat, "Hello there");
+
+        var payload = push.payload(new DirectPushEvent(bob.id(), chat, message)).orElseThrow();
+
+        assertThat(payload).containsEntry("preview", "Hello there").containsEntry("previewKind", "TEXT");
     }
 
     @Test
@@ -292,7 +304,7 @@ class DirectConversationControllerIntegrationTest {
         assertThat(push.payload(event).orElseThrow()).containsEntry("preview", "Bonjour !").containsEntry("groupKey", "dm:" + chat)
                 .containsEntry("channel", "direct_messages").doesNotContainKey("notificationId");
         patch(bob, SETTINGS, Map.of("pushPreviews", false));
-        assertThat(push.payload(event).orElseThrow()).containsEntry("preview", "Nouveau message");
+        assertThat(push.payload(event).orElseThrow()).containsEntry("preview", "Nouveau message").containsEntry("previewKind", "HIDDEN");
         patch(bob, CHATS + "/" + chat, Map.of("muted", true));
         assertThat(push.payload(event)).isEmpty();
         patch(bob, CHATS + "/" + chat, Map.of("muted", false));

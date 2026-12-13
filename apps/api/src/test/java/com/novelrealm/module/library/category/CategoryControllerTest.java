@@ -68,7 +68,7 @@ class CategoryControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"  \"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().extractingPath("$.errors.name").isEqualTo("Le nom de l'étagère est obligatoire");
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("SHELF_NAME_REQUIRED");
 
         verify(categoryService, never()).create(anyString(), anyString());
     }
@@ -81,7 +81,7 @@ class CategoryControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Shelf\"}"))
                 .hasStatus(HttpStatus.CONFLICT)
-                .bodyJson().extractingPath("$.message").isEqualTo("Vous avez déjà une étagère nommée « Shelf »");
+                .bodyJson().extractingPath("$.code").isEqualTo("SHELF_NAME_TAKEN");
     }
 
     @Test
@@ -100,7 +100,7 @@ class CategoryControllerTest {
         assertThat(mvc.get().uri("/api/categories/12"))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 404, "message": "Aucune étagère trouvée avec l'id 12"}
+                        {"status": 404, "code": "SHELF_NOT_FOUND"}
                         """);
     }
 

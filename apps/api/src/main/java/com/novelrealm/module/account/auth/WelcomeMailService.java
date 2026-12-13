@@ -1,5 +1,10 @@
 package com.novelrealm.module.account.auth;
 
+import java.text.MessageFormat;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
@@ -10,7 +15,8 @@ import com.novelrealm.platform.mail.MailService;
 @Service
 class WelcomeMailService {
 
-    static final String SUBJECT = "Bienvenue sur NovelRealm !";
+    private static final ResourceBundle.Control MAIL_BUNDLES =
+            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
 
     private static final String TEMPLATE = """
             <div style="font-family: Arial, sans-serif; background-color: #0b0e11; padding: 40px; color: #eaecef;">
@@ -19,17 +25,16 @@ class WelcomeMailService {
                   Novel<span style="color: #fcd535;">Realm</span>
                 </h1>
                 <h2 style="font-size: 18px; font-weight: 600; margin: 24px 0 12px;">
-                  Bienvenue, %s !
+                  %s
                 </h2>
                 <p style="color: #929aa5; line-height: 1.6; margin: 0 0 24px;">
-                  Ton compte a bien été créé. Tu peux dès maintenant explorer
-                  des centaines de mondes à lire.
+                  %s
                 </p>
                 <a href="%s/login"
                    style="display: inline-block; background-color: #fcd535; color: #181a20;
                           text-decoration: none; font-weight: 600; padding: 12px 24px;
                           border-radius: 8px;">
-                  Commencer à lire
+                  %s
                 </a>
               </div>
             </div>
@@ -49,7 +54,13 @@ class WelcomeMailService {
      *
      * @throws org.springframework.mail.MailException when the message cannot be built or sent
      */
-    void send(String toAddress, String pseudo) {
-        mailService.sendHtml(toAddress, SUBJECT, TEMPLATE.formatted(HtmlUtils.htmlEscape(pseudo), frontendUrl));
+    void send(String toAddress, String pseudo, @Nullable String language) {
+        Locale locale = language == null ? Locale.FRENCH : Locale.forLanguageTag(language);
+        ResourceBundle mail = ResourceBundle.getBundle("i18n.mail", locale, MAIL_BUNDLES);
+        String greeting = new MessageFormat(mail.getString("welcome.greeting"), locale).format(new Object[]{pseudo});
+        String html = TEMPLATE.formatted(HtmlUtils.htmlEscape(greeting), mail.getString("welcome.body"),
+                frontendUrl, mail.getString("welcome.action"));
+
+        mailService.sendHtml(toAddress, mail.getString("welcome.subject"), html);
     }
 }

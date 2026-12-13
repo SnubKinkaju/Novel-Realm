@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -16,16 +17,16 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.SourceKind;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
-import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * Posting and deleting the comments hooked to a passage. A thread is one level deep, and a deleted comment takes its
@@ -78,7 +79,7 @@ class PassageCommentService {
         Long userId = userDirectory.requireIdByEmail(email);
         PassageAnnotationEntity annotation = annotationRepository.findByIdAndUserId(annotationId, userId)
                 .filter(found -> isDeletedByItsAuthor(found.getKind()))
-                .orElseThrow(() -> new PassageAnnotationNotFoundException(annotationId));
+                .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         if (annotation.getKind() == PassageAnnotationKind.COMMENT) {
             discussion.forget(withReplies(annotation));
@@ -105,7 +106,7 @@ class PassageCommentService {
                 .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
                 .filter(candidate -> candidate.isRoot()
                         || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
-                .orElseThrow(() -> new PassageAnnotationNotFoundException(parentId));
+                .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
         return Optional.of(parent);
     }
 
@@ -133,12 +134,11 @@ class PassageCommentService {
 
     private static void requireReadable(String body, boolean withGif) {
         if (body.isEmpty() && !withGif) {
-            throw new InvalidPassageException("Le message ne peut pas être vide");
+            throw new ApiException(DiscussionErrorKind.MESSAGE_EMPTY);
         }
 
         if (body.length() > PassageAnnotationEntity.MAX_BODY_LENGTH) {
-            throw new InvalidPassageException(
-                    "Le message ne peut pas dépasser " + PassageAnnotationEntity.MAX_BODY_LENGTH + " caractères");
+            throw new ApiException(DiscussionErrorKind.MESSAGE_TOO_LONG, Map.of("max", PassageAnnotationEntity.MAX_BODY_LENGTH));
         }
     }
 
@@ -147,7 +147,7 @@ class PassageCommentService {
 
         if (annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
                 authorId, PassageAnnotationKind.COMMENT, since)) {
-            throw new CommentRateLimitedException(MIN_INTERVAL.toSeconds());
+            throw new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", MIN_INTERVAL.toSeconds()));
         }
     }
 

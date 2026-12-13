@@ -97,7 +97,7 @@ class ReviewControllerTest {
         assertThat(mvc.get().uri("/api/novels/7/reviews/me"))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 404, "message": "Vous n'avez pas encore donné d'avis sur ce roman (id 7)"}""");
+                        {"status": 404, "code": "REVIEW_NOT_FOUND"}""");
     }
 
     @Test

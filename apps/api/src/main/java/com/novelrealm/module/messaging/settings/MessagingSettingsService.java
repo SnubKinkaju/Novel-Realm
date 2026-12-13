@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 
 @Service
 public class MessagingSettingsService {
@@ -30,7 +31,7 @@ public class MessagingSettingsService {
     @Transactional
     public MessagingSettingsResponse update(long user, MessagingSettingsRequest request) {
         if (Boolean.TRUE.equals(request.useProfileDefault()) && request.whoCanWrite() != null) {
-            throw MessagingAccessService.invalid("Choisissez une règle ou le réglage du profil.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.UNKNOWN_MESSAGING_RULE);
         }
 
         directory.lockWriter(user);

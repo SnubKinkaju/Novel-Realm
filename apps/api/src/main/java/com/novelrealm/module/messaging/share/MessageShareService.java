@@ -5,19 +5,19 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.projection.MemberProjectionClient;
 import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
 import com.novelrealm.module.passage.quote.QuoteService;
 import com.novelrealm.module.social.feed.SocialFeedService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class MessageShareService {
@@ -73,8 +73,7 @@ public class MessageShareService {
 
     public QuoteAnchorResponse anchor(long owner, @Nullable MessageShareResponse share) {
         if (share != null && share.spoilerHidden()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Révélez la citation pour ouvrir le passage.");
+            throw new ApiException(MessagingErrorKind.SHARED_QUOTE_HIDDEN);
         }
 
         if (share == null || share.quoteId() == null) {

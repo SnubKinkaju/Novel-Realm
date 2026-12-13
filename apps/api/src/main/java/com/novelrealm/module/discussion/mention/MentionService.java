@@ -6,15 +6,17 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.message.InvalidMentionException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 /** The {@code @pseudo} mentions of the discussion messages, resolved when a message is posted. */
 @Service
@@ -38,7 +40,7 @@ public class MentionService {
      * other than the author, whose {@code @pseudo} appears in the body. The client resolves the ids; the server checks
      * them, so that a modified client cannot notify someone with nothing visible in the message.
      *
-     * @throws InvalidMentionException when the message mentions more people than allowed
+     * @throws ApiException when the message mentions more people than allowed
      */
     @Transactional
     public List<MentionResponse> attach(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
@@ -108,8 +110,7 @@ public class MentionService {
                 .filter(userId -> !userId.equals(authorId))
                 .toList();
         if (candidates.size() > MAX_MENTIONS) {
-            throw new InvalidMentionException(
-                    "Un message ne peut pas mentionner plus de " + MAX_MENTIONS + " personnes");
+            throw new ApiException(DiscussionErrorKind.TOO_MANY_MENTIONS, Map.of("max", MAX_MENTIONS));
         }
 
         return candidates;

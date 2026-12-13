@@ -4,6 +4,7 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsPeriod;
 
 record MemberStatsRequest(long member, StatsPeriod period, String tz, boolean preview) {
@@ -12,7 +13,7 @@ record MemberStatsRequest(long member, StatsPeriod period, String tz, boolean pr
         try {
             return ZoneId.of(tz);
         } catch (DateTimeException failure) {
-            throw SocialAccessService.invalid("Fuseau horaire inconnu.");
+            throw SocialAccessService.invalid(SocialErrorKind.UNKNOWN_TIME_ZONE);
         }
     }
 }

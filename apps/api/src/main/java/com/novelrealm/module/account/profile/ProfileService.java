@@ -32,9 +32,6 @@ class ProfileService {
     static final int PSEUDO_MAX_LENGTH = 30;
     static final int PREFERENCES_MAX_LENGTH = 20_000;
 
-    static final String PSEUDO_OUT_OF_BOUNDS = "Le pseudo doit faire entre 3 et 30 caractères";
-    static final String PREFERENCES_NOT_AN_OBJECT = "Préférences invalides (objet JSON attendu)";
-    static final String PREFERENCES_TOO_LARGE = "Préférences trop volumineuses";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -71,6 +68,12 @@ class ProfileService {
     UserResponse updateProfile(String email, UpdateProfileRequest request) {
         requireObjectOrNull(request.preferences());
         UserEntity user = request.preferences() == null ? ownUser(email) : lockedOwnUser(email);
+
+        String language = request.validatedLanguage();
+
+        if (language != null) {
+            user.setLanguage(language);
+        }
 
         if (request.pseudo() != null) {
             user.setPseudo(validPseudo(request.pseudo()));
@@ -176,7 +179,7 @@ class ProfileService {
 
     private static void requireObjectOrNull(@Nullable JsonNode preferences) {
         if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
-            throw new InvalidProfileFieldException(PREFERENCES_NOT_AN_OBJECT);
+            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PREFERENCES_NOT_AN_OBJECT);
         }
     }
 
@@ -184,7 +187,8 @@ class ProfileService {
         String cleaned = pseudo.strip();
 
         if (cleaned.length() < PSEUDO_MIN_LENGTH || cleaned.length() > PSEUDO_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(PSEUDO_OUT_OF_BOUNDS);
+            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PSEUDO_LENGTH,
+                    Map.of("min", PSEUDO_MIN_LENGTH, "max", PSEUDO_MAX_LENGTH));
         }
 
         return cleaned;
@@ -202,7 +206,7 @@ class ProfileService {
         String serialized = mergePatch(parsed(stored), preferences).toString();
 
         if (serialized.length() > PREFERENCES_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(PREFERENCES_TOO_LARGE);
+            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PREFERENCES_TOO_LARGE);
         }
 
         return serialized;

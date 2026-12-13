@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageAnchorServiceTest {
 
@@ -28,9 +31,15 @@ class PassageAnchorServiceTest {
     @Test
     void refusesABlockOutsideTheChapter() {
         assertThatThrownBy(() -> anchors.requireAnchor(5))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("Ce passage n'existe pas dans ce chapitre");
-        assertThatThrownBy(() -> anchors.requireAnchor(-1)).isInstanceOf(InvalidPassageException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
+        assertThatThrownBy(() -> anchors.requireAnchor(-1))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test

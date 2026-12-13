@@ -16,10 +16,10 @@ import com.novelrealm.module.social.member.SocialPreferencesResponse.SpoilerMode
 public record SocialPreferencesRequest(
         @Nullable Boolean privateProfile,
         @Nullable Boolean shareLibrary,
-        @Nullable List<@NotNull(message = "Identifiant obligatoire.") @Positive(message = "Identifiant invalide.") Long> sharedShelfIds,
-        @Nullable @Size(max = 3, message = "Choisissez trois romans au maximum.")
-        List<@NotNull(message = "Identifiant obligatoire.") @Positive(message = "Identifiant invalide.") Long> showcaseNovelIds,
+        @Nullable List<@NotNull(message = "{SOCIAL_ID_REQUIRED}") @Positive(message = "{SOCIAL_ID_INVALID}") Long> sharedShelfIds,
+        @Nullable @Size(max = 3, message = "{TOO_MANY_SHOWCASE_NOVELS}")
+        List<@NotNull(message = "{SOCIAL_ID_REQUIRED}") @Positive(message = "{SOCIAL_ID_INVALID}") Long> showcaseNovelIds,
         @Nullable Boolean showComments,
         @Nullable Boolean showStats,
-        @Nullable @Pattern(regexp = "|none|crimson|ember|amber|emerald|azure|violet", message = "Couleur inconnue.") String accent,
+        @Nullable @Pattern(regexp = "|none|crimson|ember|amber|emerald|azure|violet", message = "{UNKNOWN_ACCENT}") String accent,
         @Nullable SpoilerMode spoilers) {}

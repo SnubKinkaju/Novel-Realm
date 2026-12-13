@@ -91,7 +91,8 @@ class LibraryEntryServiceTest {
 
         assertThatThrownBy(() -> service.remove(EMAIL, NOVEL.id()))
                 .isInstanceOf(LibraryEntryNotFoundException.class)
-                .hasMessage("Ce roman (id 7) n'est pas dans votre bibliothèque");
+                .extracting(exception -> ((LibraryEntryNotFoundException) exception).code().name())
+                .isEqualTo("LIBRARY_ENTRY_NOT_FOUND");
         verify(categoryService, never()).removeNovelFromAllCategories(anyLong(), anyLong());
     }
 

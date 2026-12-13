@@ -6,14 +6,13 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageContentValidator;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.conversation.ConversationService;
@@ -22,6 +21,7 @@ import com.novelrealm.module.messaging.projection.MemberProjectionClient.FollowP
 import com.novelrealm.module.messaging.share.MessageShareResponse;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class MessageWriterService {
@@ -49,11 +49,11 @@ public class MessageWriterService {
                 FROM dm_message m WHERE sender_id = ? AND client_id = ?
                 """).params(sender, clientId).query(Receipt.class).optional().map(receipt -> {
                     if (!receipt.fingerprint().equals(fingerprint)) {
-                        throw MessagingAccessService.conflict("Cette clé d’envoi désigne un autre message.");
+                        throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_KEY_REUSED);
                     }
 
                     if (receipt.hidden()) {
-                        throw new ResponseStatusException(HttpStatus.GONE, "Vous avez supprimé ce message.");
+                        throw new ApiException(MessagingErrorKind.MESSAGE_DELETED_BY_YOU);
                     }
 
                     return receipt.id();
@@ -74,7 +74,7 @@ public class MessageWriterService {
         conversations.startOrContinue(context, relation);
 
         if (content.reply() != null && requireMessage(viewer, conversation, content.reply()).removed()) {
-            throw MessagingAccessService.conflict("Ce message a été retiré.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_REMOVED);
         }
 
         var gif = content.gif();
@@ -115,7 +115,7 @@ public class MessageWriterService {
         var visible = directory.mentionCards(users, viewer, true);
 
         if (users.size() != visible.size()) {
-            throw MessagingAccessService.invalid("Une mention est indisponible.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.MENTION_UNAVAILABLE);
         }
 
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(message).update();

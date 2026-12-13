@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -31,11 +32,12 @@ import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
-import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageCommentFeedbackServiceTest {
 
@@ -86,8 +88,10 @@ class PassageCommentFeedbackServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, 1))
-                .isInstanceOf(PassageAnnotationNotFoundException.class)
-                .hasMessage("Annotation introuvable : 10");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(votes, never()).vote(any(), anyLong(), anyLong(), anyInt());
     }
 

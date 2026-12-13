@@ -15,17 +15,17 @@ import org.jspecify.annotations.Nullable;
  * the fingerprint too, so that a retry sent before the field existed still matches its receipt.
  */
 public record CreateSocialPostRequest(
-        @Nullable @Size(max = 1000, message = "Limitez votre publication à 1 000 caractères.") String text,
-        @Nullable @Positive(message = "Identifiant invalide.") Long novelId,
-        @Nullable @Positive(message = "Identifiant invalide.") Long chapterId,
-        @Nullable @Positive(message = "Identifiant invalide.") Long quoteId,
-        @Nullable @Positive(message = "Identifiant invalide.") Long reviewId,
-        @Nullable @Size(max = 4, message = "Joignez au plus 4 images.") List<@Valid PostMediaRequest> media,
+        @Nullable @Size(max = 1000, message = "{POST_TOO_LONG}") String text,
+        @Nullable @Positive(message = "{SOCIAL_ID_INVALID}") Long novelId,
+        @Nullable @Positive(message = "{SOCIAL_ID_INVALID}") Long chapterId,
+        @Nullable @Positive(message = "{SOCIAL_ID_INVALID}") Long quoteId,
+        @Nullable @Positive(message = "{SOCIAL_ID_INVALID}") Long reviewId,
+        @Nullable @Size(max = 4, message = "{TOO_MANY_IMAGES}") List<@Valid PostMediaRequest> media,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean spoiler) {
 
     /** An uploaded image, and the description a screen reader reads in its place. */
-    public record PostMediaRequest(@Positive(message = "Identifiant invalide.") long id,
-            @Nullable @Size(max = 500, message = "Limitez la description à 500 caractères.") String alt) {}
+    public record PostMediaRequest(@Positive(message = "{SOCIAL_ID_INVALID}") long id,
+            @Nullable @Size(max = 500, message = "{ALT_TOO_LONG}") String alt) {}
 
     List<PostMediaRequest> images() {
         return media == null ? List.of() : media;

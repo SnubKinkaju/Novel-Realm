@@ -3,6 +3,6 @@ package com.novelrealm.module.library.category;
 import jakarta.validation.constraints.NotNull;
 
 public record AddNovelToCategoryRequest(
-        @NotNull(message = "L'id du roman est obligatoire")
+        @NotNull(message = "{FIELD_REQUIRED}")
         Long novelId
 ) {}

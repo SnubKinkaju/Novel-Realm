@@ -80,7 +80,8 @@ class ChapterCatalogServiceTest {
     void failsForAnUnknownChapterWithItsId() {
         assertThatThrownBy(() -> chapterCatalogService.requireDetail(-1L))
                 .isInstanceOf(ChapterNotFoundException.class)
-                .hasMessage("Aucun chapitre trouvé avec l'id -1");
+                .extracting(exception -> ((ChapterNotFoundException) exception).code().name())
+                .isEqualTo("CHAPTER_NOT_FOUND");
         assertThatThrownBy(() -> chapterCatalogService.requireChapter(-1L))
                 .isInstanceOf(ChapterNotFoundException.class);
     }

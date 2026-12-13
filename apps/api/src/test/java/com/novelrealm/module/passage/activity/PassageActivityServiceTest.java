@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,14 +21,15 @@ import org.mockito.InOrder;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageActivityServiceTest {
 
@@ -194,8 +196,10 @@ class PassageActivityServiceTest {
     @Test
     void refusesAReactionThatIsNotAnEmoji() {
         assertThatThrownBy(() -> service.react(EMAIL, CHAPTER_ID, new ReactToPassageRequest(1, "nice")))
-                .isInstanceOf(InvalidPassageException.class)
-                .hasMessage("Ce n'est pas un emoji valide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.INVALID_EMOJI);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     private static CommentTallyProjection comments(int blockIndex, String textHash, long total) {

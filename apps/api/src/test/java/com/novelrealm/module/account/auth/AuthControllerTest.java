@@ -39,7 +39,7 @@ class AuthControllerTest {
     private static final String REGISTRATION =
             "{\"pseudo\":\"Alice\",\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}";
     private static final UserResponse OWN = new UserResponse(
-            1L, "Alice", EMAIL, null, null, null, AuthProviderType.LOCAL, null, Instant.parse("2026-01-01T00:00:00Z"),
+            1L, "Alice", EMAIL, null, null, null, null, AuthProviderType.LOCAL, null, Instant.parse("2026-01-01T00:00:00Z"),
             false);
 
     @Autowired
@@ -75,12 +75,7 @@ class AuthControllerTest {
 
         assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("""
-                        {"errors": {
-                          "pseudo": "Le pseudo doit faire entre 3 et 30 caractères",
-                          "email": "L'email n'est pas valide",
-                          "password": "Le mot de passe doit faire au moins 8 caractères"
-                        }}""");
+                .bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
         verifyNoInteractions(registrationService);
     }
 
@@ -92,7 +87,7 @@ class AuthControllerTest {
 
         assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("{\"errors\": {\"email\": \"L'email doit faire entre 3 et 255 caractères\"}}");
+                .bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
         verifyNoInteractions(registrationService);
     }
 
@@ -103,7 +98,7 @@ class AuthControllerTest {
         assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTRATION))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"status\":409,\"message\":\"L'email alice@example.com est déjà utilisé\"}");
+                .isLenientlyEqualTo("{\"status\":409,\"code\":\"EMAIL_TAKEN\"}");
     }
 
     @Test
@@ -124,7 +119,7 @@ class AuthControllerTest {
 
         assertThat(mvc.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(CREDENTIALS))
                 .hasStatus(HttpStatus.UNAUTHORIZED)
-                .bodyJson().isLenientlyEqualTo("{\"status\":401,\"message\":\"Email ou mot de passe incorrect\"}");
+                .bodyJson().isLenientlyEqualTo("{\"status\":401,\"code\":\"INVALID_CREDENTIALS\"}");
     }
 
     @Test
@@ -136,11 +131,10 @@ class AuthControllerTest {
 
     @Test
     void registerRefusesAPasswordLongerThanBcryptHashesInsteadOfFailing() {
-        String tooLong = "{\"errors\": {\"password\": \"Le mot de passe est trop long : 72 caractères au plus, "
-                + "moins avec des lettres accentuées\"}}";
-
-        assertThat(register("a".repeat(100))).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo(tooLong);
-        assertThat(register("é".repeat(40))).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo(tooLong);
+        assertThat(register("a".repeat(100))).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PASSWORD_TOO_LONG");
+        assertThat(register("é".repeat(40))).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PASSWORD_TOO_LONG");
         verifyNoInteractions(registrationService);
     }
 
@@ -153,7 +147,7 @@ class AuthControllerTest {
                 .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
                 .hasHeader(HttpHeaders.RETRY_AFTER, "840")
                 .bodyJson()
-                .isLenientlyEqualTo("{\"status\":429,\"message\":\"Trop de tentatives. Réessayez dans 14 minutes.\"}");
+                .isLenientlyEqualTo("{\"status\":429,\"code\":\"TOO_MANY_ATTEMPTS\",\"args\":{\"minutes\":\"14\"}}");
     }
 
     @Test

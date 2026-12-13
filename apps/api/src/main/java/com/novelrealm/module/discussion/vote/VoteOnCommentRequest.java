@@ -7,6 +7,6 @@ import jakarta.validation.constraints.NotNull;
  * value is sent for the neutral state, which is the result of a gesture.
  */
 public record VoteOnCommentRequest(
-        @NotNull(message = "Le sens du vote est obligatoire")
+        @NotNull(message = "{VOTE_REQUIRED}")
         Integer value
 ) {}

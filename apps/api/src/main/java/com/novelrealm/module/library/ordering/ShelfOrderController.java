@@ -3,7 +3,7 @@ package com.novelrealm.module.library.ordering;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import com.novelrealm.platform.web.SelectionConflictException.SelectionConflictResponse;
+import com.novelrealm.platform.web.ErrorResponse;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +30,7 @@ class ShelfOrderController {
     @PutMapping("/order")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Selection changed",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SelectionConflictResponse.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     ShelfSummaryResponse reorder(@Valid @RequestBody ShelfOrderRequest body, Authentication auth) {
         return service.reorder(auth.getName(), body);
     }
@@ -38,7 +38,7 @@ class ShelfOrderController {
     @PutMapping("/by-name")
     @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "409", description = "Selection changed",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SelectionConflictResponse.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     ShelfSummaryResponse.ShelfRowResponse byName(@RequestParam String name, @Valid @RequestBody ShelfVersionRequest body,
                                                 Authentication auth) {
         return service.byName(auth.getName(), name, body.expectedShelfVersion());

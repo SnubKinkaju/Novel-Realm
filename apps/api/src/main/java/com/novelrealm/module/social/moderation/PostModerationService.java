@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 
 @Service
 @Transactional
@@ -32,7 +33,7 @@ class PostModerationService {
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
 
         if (author == viewer) {
-            throw SocialAccessService.invalid("Supprimez plutôt votre publication.");
+            throw SocialAccessService.invalid(SocialErrorKind.CANNOT_REPORT_OWN_POST);
         }
 
         access.requireReadable(viewer, author);
@@ -62,7 +63,7 @@ class PostModerationService {
                 """).params(post, chapter).update();
 
         if (changed == 0) {
-            throw SocialAccessService.invalid("Choisissez un chapitre du roman de la publication.");
+            throw SocialAccessService.invalid(SocialErrorKind.CHAPTER_NOT_IN_POST_NOVEL);
         }
 
         settleReports(post);

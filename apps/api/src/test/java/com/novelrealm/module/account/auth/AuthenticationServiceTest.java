@@ -86,7 +86,8 @@ class AuthenticationServiceTest {
 
         assertThatThrownBy(() -> service.login(new LoginRequest("nobody@example.com", PASSWORD), client, response))
                 .isInstanceOf(InvalidCredentialsException.class)
-                .hasMessage("Email ou mot de passe incorrect");
+                .extracting(exception -> ((InvalidCredentialsException) exception).code().name())
+                .isEqualTo("INVALID_CREDENTIALS");
         assertThatThrownBy(() -> service.login(new LoginRequest(EMAIL, "wrong"), client, response))
                 .isInstanceOf(InvalidCredentialsException.class);
         assertThatThrownBy(() -> service.login(new LoginRequest("google@example.com", PASSWORD), client, response))

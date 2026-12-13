@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostBookResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostContentResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostMediaResponse;
@@ -121,7 +122,7 @@ public class SocialFeedService {
         String posts = switch (scope.toLowerCase(Locale.ROOT)) {
             case "community" -> ALL_POSTS;
             case "following" -> FOLLOWED;
-            default -> throw SocialAccessService.invalid("Fil inconnu.");
+            default -> throw SocialAccessService.invalid(SocialErrorKind.UNKNOWN_FEED);
         };
 
         return page(new PageQuery(access.viewer(email), posts, "", 0, ALL_KINDS), cursor, limit);

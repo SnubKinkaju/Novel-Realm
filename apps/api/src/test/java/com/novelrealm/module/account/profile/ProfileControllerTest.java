@@ -32,7 +32,8 @@ import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
-import com.novelrealm.platform.storage.InvalidUploadException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 @WebMvcTest(ProfileController.class)
 @Import(SecurityConfig.class)
@@ -40,7 +41,7 @@ class ProfileControllerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final UserResponse OWN = new UserResponse(
-            1L, "Alice", EMAIL, "Bio", "/uploads/avatars/a.png", null, AuthProviderType.LOCAL, null,
+            1L, "Alice", EMAIL, null, "Bio", "/uploads/avatars/a.png", null, AuthProviderType.LOCAL, null,
             Instant.parse("2026-01-01T00:00:00Z"), true);
 
     @Autowired
@@ -89,21 +90,20 @@ class ProfileControllerTest {
         assertThat(mvc.patch().uri("/api/users/me").with(user(EMAIL))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson()
-                .isLenientlyEqualTo("""
-                        {"message": "Validation échouée", "errors": {"bio": "La bio est limitée à 280 caractères"}}""");
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("BIO_TOO_LONG");
         verifyNoInteractions(profileService);
     }
 
     @Test
     void aProfileFieldRefusedOnceCleanedIsABadRequest() {
         when(profileService.updateProfile(eq(EMAIL), any()))
-                .thenThrow(new InvalidProfileFieldException(ProfileService.PSEUDO_OUT_OF_BOUNDS));
+                .thenThrow(new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PSEUDO_LENGTH,
+                        java.util.Map.of("min", 3, "max", 30)));
 
         assertThat(mvc.patch().uri("/api/users/me").with(user(EMAIL))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"pseudo\":\"  ab   \"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("{\"message\":\"Le pseudo doit faire entre 3 et 30 caractères\"}");
+                .bodyJson().isLenientlyEqualTo("{\"code\":\"PSEUDO_LENGTH\",\"args\":{\"min\":\"3\",\"max\":\"30\"}}");
     }
 
     @Test
@@ -134,9 +134,7 @@ class ProfileControllerTest {
         assertThat(mvc.put().uri("/api/users/me/password").with(user(EMAIL))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("""
-                        {"errors": {"newPassword": "Le mot de passe est trop long : 72 caractères au plus, \
-                        moins avec des lettres accentuées"}}""");
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PASSWORD_TOO_LONG");
         verifyNoInteractions(profileService);
     }
 
@@ -164,7 +162,7 @@ class ProfileControllerTest {
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .isLenientlyEqualTo(
-                        "{\"message\":\"Ce compte utilise la connexion Google : le mot de passe se gère chez Google\"}");
+                        "{\"code\":\"PASSWORD_MANAGED_BY_GOOGLE\"}");
     }
 
     @Test
@@ -177,7 +175,7 @@ class ProfileControllerTest {
                         .content("{\"currentPassword\":\"wrong\",\"newPassword\":\"brand new password\"}"))
                 .hasStatus(HttpStatus.FORBIDDEN)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"message\":\"Mot de passe actuel incorrect\"}");
+                .isLenientlyEqualTo("{\"code\":\"WRONG_CURRENT_PASSWORD\"}");
     }
 
     @Test
@@ -202,12 +200,12 @@ class ProfileControllerTest {
     void aRefusedBannerIsABadRequest() {
         MockMultipartFile file = new MockMultipartFile("file", "b.gif", "image/gif", new byte[] {1});
         when(profileService.replaceImage(eq(EMAIL), eq(ProfileImageKind.BANNER), any()))
-                .thenThrow(new InvalidUploadException("Format non pris en charge (JPG, PNG ou WebP)"));
+                .thenThrow(new ApiException(Platform.UPLOAD_UNSUPPORTED_FORMAT));
 
         assertThat(mvc.post().uri("/api/users/me/banner").multipart().file(file).with(user(EMAIL)))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"message\":\"Format non pris en charge (JPG, PNG ou WebP)\"}");
+                .isLenientlyEqualTo("{\"code\":\"UPLOAD_UNSUPPORTED_FORMAT\",\"args\":{}}");
     }
 
     @Test

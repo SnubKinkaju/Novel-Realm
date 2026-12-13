@@ -5,12 +5,12 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
@@ -39,7 +39,7 @@ class LibraryResumeService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<LibraryResumeResponse> recent(String email, ResumeScopeType scope, int limit) {
         if (limit < 1 || limit > 20) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limite de reprise invalide.");
+            throw new ApiException(Platform.PAGE_SIZE_OUT_OF_RANGE, java.util.Map.of("min", 1, "max", 20));
         }
 
         long owner = users.requireIdByEmail(email);

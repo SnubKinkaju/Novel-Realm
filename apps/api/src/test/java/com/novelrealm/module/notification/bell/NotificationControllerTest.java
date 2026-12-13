@@ -27,6 +27,7 @@ import com.novelrealm.module.notification.read.NotificationReadResponse;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(NotificationController.class)
 @Import(SecurityConfig.class)
@@ -113,7 +114,7 @@ class NotificationControllerTest {
 
     @Test
     void getOfANotificationOfAnotherUserIsNotFound() {
-        when(notificationService.get(EMAIL, 5L)).thenThrow(new NotificationNotFoundException(5L));
+        when(notificationService.get(EMAIL, 5L)).thenThrow(new ApiException(NotificationErrorKind.NOTIFICATION_NOT_FOUND));
 
         assertThat(mvc.get().uri("/api/notifications/5").with(user(EMAIL))).hasStatus(HttpStatus.NOT_FOUND);
     }
@@ -167,12 +168,12 @@ class NotificationControllerTest {
 
     @Test
     void markReadOfAnUnknownNotificationIsNotFound() {
-        doThrow(new NotificationNotFoundException(9L)).when(notificationService).markRead(EMAIL, 9L);
+        doThrow(new ApiException(NotificationErrorKind.NOTIFICATION_NOT_FOUND)).when(notificationService).markRead(EMAIL, 9L);
 
         assertThat(mvc.post().uri("/api/notifications/9/read").with(user(EMAIL)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 404, "message": "Notification introuvable (id 9)"}
+                        {"status": 404, "code": "NOTIFICATION_NOT_FOUND", "args": {}}
                         """);
     }
 

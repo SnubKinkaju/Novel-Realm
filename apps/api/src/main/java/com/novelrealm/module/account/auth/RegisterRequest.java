@@ -7,17 +7,17 @@ import jakarta.validation.constraints.Size;
 import com.novelrealm.module.account.user.PasswordLengthValidator;
 
 record RegisterRequest(
-        @NotBlank(message = "Le pseudo est obligatoire")
-        @Size(min = 3, max = 30, message = "Le pseudo doit faire entre 3 et 30 caractères")
+        @NotBlank(message = "{PSEUDO_REQUIRED}")
+        @Size(min = 3, max = 30, message = "{PSEUDO_LENGTH}")
         String pseudo,
 
-        @NotBlank(message = "L'email est obligatoire")
-        @Email(message = "L'email n'est pas valide")
-        @Size(min = 3, max = 255, message = "L'email doit faire entre 3 et 255 caractères")
+        @NotBlank(message = "{EMAIL_REQUIRED}")
+        @Email(message = "{EMAIL_INVALID}")
+        @Size(min = 3, max = 255, message = "{EMAIL_LENGTH}")
         String email,
 
-        @NotBlank(message = "Le mot de passe est obligatoire")
-        @Size(min = 8, message = "Le mot de passe doit faire au moins 8 caractères")
+        @NotBlank(message = "{PASSWORD_REQUIRED}")
+        @Size(min = 8, message = "{PASSWORD_TOO_SHORT}")
         @PasswordLengthValidator.WithinBcryptLimit
         String password
 ) {}

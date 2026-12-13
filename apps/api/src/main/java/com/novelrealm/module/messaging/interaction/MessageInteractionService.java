@@ -1,5 +1,7 @@
 package com.novelrealm.module.messaging.interaction;
 
+import java.util.Map;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -7,12 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.DirectMessageRequest.EditRequest;
 import com.novelrealm.module.messaging.composition.MessageContentValidator;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 @Transactional
@@ -39,7 +43,7 @@ public class MessageInteractionService {
         }
 
         if (message.kind() != MessageKind.TEXT || message.removed()) {
-            throw MessagingAccessService.conflict("Ce message ne peut plus être modifié.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_NOT_EDITABLE);
         }
 
         int changed = jdbc.sql("""
@@ -48,7 +52,7 @@ public class MessageInteractionService {
                 """).params(MessageContentValidator.text(request.text()), id).update();
 
         if (changed == 0) {
-            throw MessagingAccessService.conflict("Le délai de modification de 15 minutes est écoulé.");
+            throw new ApiException(MessagingErrorKind.EDIT_WINDOW_OVER, Map.of("minutes", 15));
         }
 
         writer.replaceMentions(id, viewer, MessageContentValidator.mentions(request.mentionedUserIds()));
@@ -96,14 +100,14 @@ public class MessageInteractionService {
         var message = writer.requireMessage(viewer, conversation, id);
 
         if (message.removed()) {
-            throw MessagingAccessService.conflict("Ce message a été retiré.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_REMOVED);
         }
 
         if (emoji == null) {
             jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
         } else {
             var single = EmojiValidator.sanitize(emoji)
-                    .orElseThrow(() -> MessagingAccessService.invalid("Choisissez un emoji."));
+                    .orElseThrow(() -> MessagingAccessService.invalid(MessagingErrorKind.MESSAGE_EMOJI_REQUIRED));
             jdbc.sql("""
                     INSERT INTO dm_reaction(message_id, user_id, emoji) VALUES (?, ?, ?)
                     ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji

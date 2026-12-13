@@ -41,7 +41,8 @@ class NovelCatalogServiceTest {
         assertThat(catalog.requireNovel(stored.getId()).title()).isEqualTo("Kept");
         assertThatThrownBy(() -> catalog.requireNovel(-1L))
                 .isInstanceOf(NovelNotFoundException.class)
-                .hasMessage("Aucun novel trouvé avec l'id -1");
+                .extracting(exception -> ((NovelNotFoundException) exception).code().name())
+                .isEqualTo("NOVEL_NOT_FOUND");
     }
 
     @Test

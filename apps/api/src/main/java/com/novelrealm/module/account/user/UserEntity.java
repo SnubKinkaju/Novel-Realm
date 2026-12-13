@@ -15,9 +15,11 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.jspecify.annotations.Nullable;
 
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class UserEntity {
 
@@ -56,6 +58,9 @@ public class UserEntity {
 
     // An opaque JSON object of the clients, such as the accent colour and the reader settings.
     private @Nullable String preferences;
+
+    @Column(length = 16)
+    private @Nullable String language;
 
     protected UserEntity() {}
 
@@ -153,6 +158,14 @@ public class UserEntity {
 
     public void setBannerUrl(@Nullable String bannerUrl) {
         this.bannerUrl = bannerUrl;
+    }
+
+    public @Nullable String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(@Nullable String language) {
+        this.language = language;
     }
 
     public @Nullable String getPreferences() {

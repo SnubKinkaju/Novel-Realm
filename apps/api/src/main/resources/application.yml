@@ -2,6 +2,21 @@ spring:
   application:
     name: novelrealm-api
 
+  messages:
+    basename: >-
+      i18n/platform/messages, i18n/account/messages, i18n/activity/messages,
+      i18n/catalog/messages, i18n/discussion/messages, i18n/ingestion/messages,
+      i18n/library/messages, i18n/messaging/messages, i18n/notification/messages,
+      i18n/passage/messages, i18n/reading/messages, i18n/release/messages,
+      i18n/review/messages, i18n/social/messages
+    fallback-to-system-locale: false
+    always-use-message-format: true
+    encoding: UTF-8
+
+  web:
+    error:
+      include-message: never
+
   # The modules are the packages annotated with @ApplicationModule (module.*, platform.*), not the direct subpackages.
   modulith:
     detection-strategy: explicitly-annotated

@@ -10,7 +10,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.novelrealm.platform.web.SelectionConflictException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 public final class SelectionValidator {
     private SelectionValidator() {}
@@ -26,7 +27,7 @@ public final class SelectionValidator {
 
     public static void version(String current, @Nullable String expected) {
         if (!current.equals(expected)) {
-            throw SelectionConflictException.stale();
+            throw new ApiException(Platform.STALE_SELECTION);
         }
     }
 

@@ -155,7 +155,7 @@ class NovelControllerTest {
 
         assertThat(mvc.get().uri("/api/novels/9"))
                 .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"message\": \"Aucun novel trouvé avec l'id 9\"}");
+                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"code\": \"NOVEL_NOT_FOUND\"}");
     }
 
     /** The security configuration of the account module answers 401; this slice only proves the call is refused. */

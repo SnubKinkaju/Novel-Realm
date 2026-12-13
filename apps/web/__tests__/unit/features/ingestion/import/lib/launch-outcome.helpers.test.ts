@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { launchErrorMessage, launchOutcome } from '@/features/ingestion/import/lib/launch-outcome.helpers'
 import { ApiError } from '@/lib/api/api.error'
 
-const JOB = { accepted: true, source: 'chikari', target: 'shadow-slave', message: 'Import de shadow-slave mis en file.' }
+const JOB = {
+  accepted: true,
+  code: 'IMPORT_QUEUED',
+  source: 'chikari',
+  target: 'shadow-slave',
+  message: 'Import de shadow-slave mis en file.',
+}
 
 describe('launch outcome helpers', () => {
   it('words a refusal and an unavailable source itself, and keeps the message of any other failure', () => {

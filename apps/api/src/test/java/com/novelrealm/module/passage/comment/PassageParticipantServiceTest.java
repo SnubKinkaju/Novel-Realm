@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,9 +22,10 @@ import com.novelrealm.module.discussion.mention.ConversationRole;
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
 import com.novelrealm.module.discussion.mention.MentionSuggestionService;
 import com.novelrealm.module.discussion.mention.ParticipantProjection;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageParticipantServiceTest {
 
@@ -92,10 +94,13 @@ class PassageParticipantServiceTest {
     @Test
     void aBlockOutsideTheChapterIsRefused() {
         when(threadService.commentsOf(CHAPTER_ID, 7, HiddenMembersProjection.none()))
-                .thenThrow(new InvalidPassageException("Hors du chapitre"));
+                .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThatThrownBy(() -> service.suggest(EMAIL, CHAPTER_ID, 7, "an", null))
-                .isInstanceOf(InvalidPassageException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verifyNoInteractions(mentionSuggestions);
     }
 

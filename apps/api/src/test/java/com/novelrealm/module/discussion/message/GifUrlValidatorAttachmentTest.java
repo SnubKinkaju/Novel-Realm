@@ -3,9 +3,12 @@ package com.novelrealm.module.discussion.message;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
+import com.novelrealm.platform.web.ApiException;
 
 class GifUrlValidatorAttachmentTest {
 
@@ -25,7 +28,10 @@ class GifUrlValidatorAttachmentTest {
     @Test
     void refusesAStillFromElsewhere() {
         assertThatThrownBy(() -> GifAttachment.attached(GIF, "https://evil.example/sm.jpg"))
-                .isInstanceOf(InvalidCommentException.class);
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_NOT_FROM_PICKER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test

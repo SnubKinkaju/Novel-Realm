@@ -1,6 +1,10 @@
 package com.novelrealm.module.account.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -18,10 +22,15 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,6 +51,7 @@ class ProfileServiceIntegrationTest {
     private static final Path UPLOADS = Path.of("build/test-uploads");
     private static final String PUBLIC_PREFIX = "/uploads/";
 
+    @Autowired private MockMvc mvc;
     @Autowired private JdbcClient jdbc;
     @Autowired private ProfileService profiles;
     @Autowired private FileStorageService storage;
@@ -68,6 +78,31 @@ class ProfileServiceIntegrationTest {
         for (Path file : written) {
             Files.deleteIfExists(file);
         }
+    }
+
+    @Test
+    void patchStoresACommunityLanguageAndPreservesItWhenOmittedOrNull() throws Exception {
+        updateProfile("{\"language\":\"PT-BR\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("pt-BR"));
+        updateProfile("{\"bio\":\"Reader\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("pt-BR"));
+        updateProfile("{\"language\":null}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("pt-BR"));
+
+        assertThat(profiles.ownProfile(email).language()).isEqualTo("pt-BR");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "en_US", "en-12", "de-Latn-DE-1901-1996"})
+    void patchRefusesAMalformedOrOversizedLanguage(String language) throws Exception {
+        updateProfile("{\"language\":\"" + language + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("LANGUAGE_INVALID"))
+                .andExpect(jsonPath("$.args").isEmpty());
+    }
+
+    private ResultActions updateProfile(String body) throws Exception {
+        return mvc.perform(patch("/api/users/me").with(user(email))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test

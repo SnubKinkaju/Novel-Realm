@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.SocialPreferencesResponse.SpoilerMode;
 
 @Service
@@ -127,13 +128,13 @@ class SocialPreferencesService {
                 """).param("owner", owner).param("ids", ids).update();
 
         if (inserted != ids.size()) {
-            throw SocialAccessService.invalid("Choisissez des étagères distinctes de votre bibliothèque.");
+            throw SocialAccessService.invalid(SocialErrorKind.SHELVES_NOT_DISTINCT);
         }
     }
 
     private void replaceShowcase(long owner, List<Long> ids) {
         if (new HashSet<>(ids).size() != ids.size()) {
-            throw SocialAccessService.invalid("Choisissez des romans distincts.");
+            throw SocialAccessService.invalid(SocialErrorKind.NOVELS_NOT_DISTINCT);
         }
 
         jdbc.sql("DELETE FROM social_showcase WHERE user_id = ?").param(owner).update();
@@ -144,7 +145,7 @@ class SocialPreferencesService {
                     """).params(owner, i + 1, ids.get(i)).update();
 
             if (inserted == 0) {
-                throw SocialAccessService.invalid("Roman indisponible.");
+                throw SocialAccessService.invalid(SocialErrorKind.NOVEL_UNAVAILABLE);
             }
         }
     }

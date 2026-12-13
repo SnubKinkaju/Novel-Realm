@@ -4,7 +4,8 @@
     allowedDependencies = {
         "module.account :: admin",
         "module.catalog :: novel",
-        "module.catalog :: chapter"
+        "module.catalog :: chapter",
+        "platform.web"
     })
 @NullMarked
 package com.novelrealm.module.ingestion;

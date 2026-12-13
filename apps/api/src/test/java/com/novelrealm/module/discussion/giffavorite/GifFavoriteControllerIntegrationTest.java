@@ -23,7 +23,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -103,7 +102,8 @@ class GifFavoriteControllerIntegrationTest {
 
         JsonNode refused = call(alice, put("one-too-many"), 409);
 
-        assertThat(refused.get("message").asString()).contains("200");
+        assertThat(refused.at("/code").asString()).isEqualTo("GIF_FAVORITE_LIMIT");
+        assertThat(refused.at("/args/max").asString()).isEqualTo("200");
         call(alice, put("seed-0"), 200);
         assertThat(call(alice, get(), 200).size()).isEqualTo(GifFavoriteService.MAX_FAVORITES);
     }

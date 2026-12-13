@@ -2,6 +2,8 @@ package com.novelrealm.module.ingestion.job;
 
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import com.novelrealm.module.ingestion.source.SourcePort;
 import com.novelrealm.module.ingestion.sync.IngestionProgressService;
@@ -12,18 +14,17 @@ import com.novelrealm.module.ingestion.sync.IngestionStatusResponse;
 class AdminIngestionService {
 
     private static final String FULL_SYNC_TARGET = "full-sync";
-    private static final String QUEUE_FULL = "Trop d'imports en attente. Réessaie quand la file se sera vidée.";
-    private static final String FULL_SYNC_STARTED =
-            "Cycle de synchronisation lancé en arrière-plan (ignoré si un autre est déjà en cours).";
 
     private final IngestionJob job;
     private final IngestionProgressService progress;
     private final SourcePort source;
+    private final MessageSource messages;
 
-    AdminIngestionService(IngestionJob job, IngestionProgressService progress, SourcePort source) {
+    AdminIngestionService(IngestionJob job, IngestionProgressService progress, SourcePort source, MessageSource messages) {
         this.job = job;
         this.progress = progress;
         this.source = source;
+        this.messages = messages;
     }
 
     /**
@@ -40,11 +41,10 @@ class AdminIngestionService {
         } catch (TaskRejectedException ex) {
             progress.dequeue(slug);
 
-            return new IngestionJobResponse(false, source.sourceKey(), slug, QUEUE_FULL);
+            return response(false, slug, IngestionErrorKind.IMPORT_QUEUE_FULL);
         }
 
-        return new IngestionJobResponse(true, source.sourceKey(), slug,
-                "Import de « " + slug + " » ajouté à la file. Suis la progression ci-dessous.");
+        return response(true, slug, IngestionErrorKind.IMPORT_QUEUED);
     }
 
     /**
@@ -56,13 +56,20 @@ class AdminIngestionService {
         try {
             job.launchFullSync();
         } catch (TaskRejectedException ex) {
-            return new IngestionJobResponse(false, source.sourceKey(), FULL_SYNC_TARGET, QUEUE_FULL);
+            return response(false, FULL_SYNC_TARGET, IngestionErrorKind.IMPORT_QUEUE_FULL);
         }
 
-        return new IngestionJobResponse(true, source.sourceKey(), FULL_SYNC_TARGET, FULL_SYNC_STARTED);
+        return response(true, FULL_SYNC_TARGET, IngestionErrorKind.FULL_SYNC_STARTED);
     }
 
     IngestionStatusResponse status() {
         return progress.snapshot();
+    }
+
+    private IngestionJobResponse response(boolean accepted, String target, IngestionErrorKind code) {
+        Object[] args = code == IngestionErrorKind.IMPORT_QUEUED ? new Object[] {target} : new Object[0];
+        String message = messages.getMessage(code.name(), args, LocaleContextHolder.getLocale());
+
+        return new IngestionJobResponse(accepted, source.sourceKey(), target, code.name(), message);
     }
 }

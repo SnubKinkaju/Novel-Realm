@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @RestController
@@ -48,7 +49,7 @@ class DirectConversationController {
         long viewer = access.viewer(auth.getName());
 
         if (viewer == request.memberId()) {
-            throw MessagingAccessService.invalid("Choisissez un autre membre.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.MESSAGE_SELF_TARGET);
         }
 
         var relation = conversations.followDirections(viewer, request.memberId());

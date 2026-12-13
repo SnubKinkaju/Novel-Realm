@@ -9,6 +9,8 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.platform.web.ApiException;
+
 /**
  * Accepts the GIF URL a client attaches to a message only when it is an HTTPS URL of the GIF provider. Other readers
  * load the stored URL: any other host would turn each message into a tracker pointing at an arbitrary server.
@@ -25,7 +27,7 @@ public final class GifUrlValidator {
     /**
      * The stripped URL, or empty when no GIF is attached.
      *
-     * @throws InvalidCommentException when the URL is malformed or does not come from the provider
+     * @throws ApiException when the URL is malformed or does not come from the provider
      */
     public static Optional<String> requireProviderUrl(@Nullable String raw) {
         if (raw == null || raw.isBlank()) {
@@ -36,7 +38,7 @@ public final class GifUrlValidator {
         URI uri = parse(url);
 
         if (!SCHEME.equals(uri.getScheme()) || !isProviderHost(uri.getHost())) {
-            throw new InvalidCommentException("Seuls les GIF du sélecteur sont acceptés");
+            throw new ApiException(DiscussionErrorKind.GIF_NOT_FROM_PICKER);
         }
 
         return Optional.of(url);
@@ -60,7 +62,7 @@ public final class GifUrlValidator {
         try {
             return URI.create(url);
         } catch (IllegalArgumentException malformed) {
-            throw new InvalidCommentException("URL de GIF invalide");
+            throw new ApiException(DiscussionErrorKind.GIF_URL_INVALID);
         }
     }
 
@@ -88,7 +90,7 @@ public final class GifUrlValidator {
          * The GIF a request attaches, its URLs checked; empty when none is attached. Without a still, the animation
          * stands for it.
          *
-         * @throws InvalidCommentException when a URL is malformed or does not come from the provider
+         * @throws ApiException when a URL is malformed or does not come from the provider
          */
         public static Optional<GifAttachment> attached(@Nullable String url, @Nullable String previewUrl) {
             Optional<String> still = GifUrlValidator.requireProviderUrl(previewUrl);

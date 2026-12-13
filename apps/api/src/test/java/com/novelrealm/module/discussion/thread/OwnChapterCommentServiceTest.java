@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -21,15 +22,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
-import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
-import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
+import com.novelrealm.platform.web.ApiException;
 
 class OwnChapterCommentServiceTest {
 
@@ -78,8 +79,10 @@ class OwnChapterCommentServiceTest {
         when(commentRepository.findById(10L)).thenReturn(Optional.of(comment(10L, 8L, null)));
 
         assertThatThrownBy(() -> service.update(EMAIL, 10L, "Text"))
-                .isInstanceOf(CommentNotOwnedException.class)
-                .hasMessage("Vous ne pouvez modifier que vos propres commentaires");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_OWNED);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }
 
@@ -89,7 +92,11 @@ class OwnChapterCommentServiceTest {
         deleted.softDelete();
         when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
 
-        assertThatThrownBy(() -> service.delete(EMAIL, 10L)).isInstanceOf(ChapterCommentNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(EMAIL, 10L))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(commentRepository, never()).delete(any());
     }
 

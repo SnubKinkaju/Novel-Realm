@@ -5,15 +5,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The emoji reactions on the discussion messages. A reader may put several emoji on one message, each once. The module
@@ -36,12 +38,12 @@ public class CommentReactionService {
      * second insert would break the unique key. A reaction stored before the emojis were qualified, {@code ❤} for
      * {@code ❤️}, is the same reaction: the toggle removes it.
      *
-     * @throws InvalidCommentException when the string is not an emoji
+     * @throws ApiException when the string is not an emoji
      */
     @Transactional
     public CommentReactionsResponse toggle(SourceKind kind, Long messageId, Long userId, String rawEmoji) {
         String emoji = EmojiValidator.sanitize(rawEmoji)
-                .orElseThrow(() -> new InvalidCommentException("Ce n'est pas un emoji valide"));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         userDirectory.lockWriter(userId);
 

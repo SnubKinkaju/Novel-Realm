@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,11 +17,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 class PassageThreadServiceTest {
 
@@ -61,7 +63,11 @@ class PassageThreadServiceTest {
 
     @Test
     void refusesABlockOutsideTheChapter() {
-        assertThatThrownBy(() -> service.thread(EMAIL, CHAPTER_ID, 3)).isInstanceOf(InvalidPassageException.class);
+        assertThatThrownBy(() -> service.thread(EMAIL, CHAPTER_ID, 3))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     private static PassageAnnotationEntity comment(long id, int blockIndex) {

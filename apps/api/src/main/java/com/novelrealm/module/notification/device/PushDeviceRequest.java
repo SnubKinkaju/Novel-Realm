@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param appVersion            the version of the app, such as 1.5.0, or dev
  */
 record PushDeviceRequest(
-        @NotBlank(message = "Le jeton de l'appareil est obligatoire")
-        @Size(max = MAX_TOKEN_LENGTH, message = "Le jeton de l'appareil est trop long")
+        @NotBlank(message = "{PUSH_TOKEN_REQUIRED}")
+        @Size(max = MAX_TOKEN_LENGTH, message = "{PUSH_TOKEN_TOO_LONG}")
         String token,
 
         boolean notificationsEnabled,
@@ -26,7 +26,7 @@ record PushDeviceRequest(
         boolean reactionsEnabled,
         boolean chaptersEnabled,
 
-        @Size(max = MAX_VERSION_LENGTH, message = "La version de l'app est trop longue")
+        @Size(max = MAX_VERSION_LENGTH, message = "{APP_VERSION_TOO_LONG}")
         @Nullable String appVersion
 ) {
 

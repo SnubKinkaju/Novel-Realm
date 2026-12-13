@@ -40,10 +40,12 @@ class UserDirectoryServiceTest {
 
         assertThatThrownBy(() -> directory.requireIdByEmail(EMAIL))
                 .isInstanceOf(UserNotFoundException.class)
-                .hasMessage("Aucun utilisateur trouvé avec l'email alice@example.com");
+                .extracting(exception -> ((UserNotFoundException) exception).code().name())
+                .isEqualTo("USER_NOT_FOUND");
         assertThatThrownBy(() -> directory.requireCard(9L))
                 .isInstanceOf(UserNotFoundException.class)
-                .hasMessage("Aucun utilisateur trouvé avec l'id 9");
+                .extracting(exception -> ((UserNotFoundException) exception).code().name())
+                .isEqualTo("USER_NOT_FOUND");
     }
 
     @Test

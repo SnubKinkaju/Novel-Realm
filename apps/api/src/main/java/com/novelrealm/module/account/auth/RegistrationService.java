@@ -1,11 +1,16 @@
 package com.novelrealm.module.account.auth;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -56,13 +61,32 @@ class RegistrationService {
 
         String hashedPassword = passwordEncoder.encode(request.password());
 
+        UserEntity account = new UserEntity(request.pseudo(), email, hashedPassword, AuthProviderType.LOCAL);
+        account.setLanguage(registrationLanguage(httpRequest));
+
         try {
-            UserEntity user =
-                    createAccount(new UserEntity(request.pseudo(), email, hashedPassword, AuthProviderType.LOCAL));
+            UserEntity user = createAccount(account);
 
             return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
         } catch (DataIntegrityViolationException exception) {
             throw takenAddressOr(email, exception);
+        }
+    }
+
+    private static @Nullable String registrationLanguage(HttpServletRequest request) {
+        var headers = Collections.list(request.getHeaders(HttpHeaders.ACCEPT_LANGUAGE));
+
+        if (headers.isEmpty()) {
+            return null;
+        }
+
+        try {
+            var ranges = Locale.LanguageRange.parse(String.join(",", headers));
+            Locale selected = Locale.lookup(ranges, List.of(Locale.ENGLISH, Locale.FRENCH));
+
+            return selected == null ? null : selected.getLanguage();
+        } catch (IllegalArgumentException malformedHeader) {
+            return null;
         }
     }
 
@@ -106,7 +130,7 @@ class RegistrationService {
         }
 
         try {
-            welcomeMailService.send(saved.getEmail(), saved.getPseudo());
+            welcomeMailService.send(saved.getEmail(), saved.getPseudo(), saved.getLanguage());
         } catch (RuntimeException exception) {
             log.warn("Failed to send the welcome email: {}", exception.getMessage());
         }

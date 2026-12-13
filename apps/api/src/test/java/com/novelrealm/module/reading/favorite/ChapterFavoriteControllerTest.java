@@ -88,6 +88,6 @@ class ChapterFavoriteControllerTest {
         assertThat(mvc.delete().uri("/api/favorites/chapters/21").with(csrf()))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 404, "message": "Ce chapitre (id 21) n'est pas dans vos favoris"}""");
+                        {"status": 404, "code": "FAVORITE_NOT_FOUND"}""");
     }
 }

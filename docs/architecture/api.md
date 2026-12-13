@@ -195,6 +195,12 @@ The HTTP paths, the JSON bodies (the error body of `platform.web`, not ProblemDe
 
 The language of the code, and that of the text users read, is held by the reviewer rule `code-in-english` and the check `jvm-english`.
 
+### HTTP errors
+
+The `ErrorResponse` body carries the HTTP `status`, a stable string `code`, its named string `args`, a readable `message` and a `timestamp`. A validation failure also carries `errors`, a map from field name to message, and `violations`, a list with the field, code, arguments and message of each failed constraint. A field can appear several times in the list. Spring Security handles authentication and access failures directly.
+
+The shared codes live in `platform.web`. Modules declare their own in enums implementing `ErrorKind`. Each code describes its HTTP status and the order of its arguments. The OpenAPI description publishes those declarations in `x-error-codes` on the string property. `ApiExceptionHandler` resolves a code through the English and French bundles under `apps/api/src/main/resources/i18n/<module>/`, with shared messages in `i18n/platform/`. The request’s `Accept-Language` selects French or English. A request without the header gets French, and a request naming only other languages gets English. `ErrorCatalogGateTest` checks the bundles and `LegacyMessagesGateTest` records the French messages that installed clients display.
+
 ## Tests of the API
 
 The tests sit under `apps/api/src/test/`, in the package of the class they test. `src/testFixtures` holds the shared PostgreSQL container, built from `db/init`, that the `@DataJpaTest` tests and the tests of a whole application run against, so `mise api:test` needs Docker. The reviewer rule `backend-tests-check-behaviour` says which kind of test covers what, and the checks `jvm-naming` (rule `unit-test-mirrors-source`) and `jvm-test-counts` hold their names and their counts.

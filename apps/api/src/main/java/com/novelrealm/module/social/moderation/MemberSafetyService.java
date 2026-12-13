@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -140,7 +141,7 @@ class MemberSafetyService {
     /** A report without a reason must say what is wrong in words. */
     private static @Nullable String describe(SocialReportRequest request) {
         if (request.reasonCode() == null && request.words() == null) {
-            throw SocialAccessService.invalid("Renseignez le motif du signalement.");
+            throw SocialAccessService.invalid(SocialErrorKind.REPORT_REASON_REQUIRED);
         }
 
         return request.words();

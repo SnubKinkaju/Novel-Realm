@@ -7,11 +7,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.module.reading.failure.ReadingErrorKind;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
@@ -66,7 +66,7 @@ public class ChapterMarksService {
         Set<Long> ids = new HashSet<>(marks.enabledIds());
 
         if (!Collections.disjoint(ids, marks.disabledIds())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Conflicting chapter states");
+            throw new ApiException(ReadingErrorKind.CONFLICTING_CHAPTER_STATES);
         }
 
         ids.addAll(marks.disabledIds());
@@ -79,7 +79,7 @@ public class ChapterMarksService {
         List<Long> known = chapters.lockIdsInNovel(novel, ids);
 
         if (known.size() != ids.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chapter outside this novel");
+            throw new ApiException(ReadingErrorKind.CHAPTER_OUTSIDE_NOVEL);
         }
 
         List<Long> changed = new ArrayList<>(write(enable, user, marks.enabledIds()));
