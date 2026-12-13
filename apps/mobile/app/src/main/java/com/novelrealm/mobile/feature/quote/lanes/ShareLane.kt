@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.editor.NrDestination
 import com.novelrealm.mobile.core.designsystem.editor.NrDestinationSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -29,6 +31,12 @@ import com.novelrealm.mobile.feature.quote.stage.StageContext
 internal fun ShareLane(context: StageContext, hooks: ShareHooks, modifier: Modifier = Modifier) {
     val state = context.state
     val instagram = remember(state.instagram) { state.instagram?.asImageBitmap() }
+    val story = stringResource(R.string.quote_share_story_label)
+    val gallery = stringResource(R.string.quote_share_gallery_label)
+    val copy = stringResource(R.string.common_copy)
+    val publishLabel = stringResource(R.string.common_publish)
+    val view = stringResource(R.string.quote_share_view_label)
+    val more = stringResource(R.string.quote_share_more_label)
     val post = (state.quote as? QuoteLink.Saved)?.postId
     val send = { target: SendTarget -> context.onAction(ForgeAction.Send(target)) }
     val spec = { label: String, target: SendTarget ->
@@ -38,23 +46,23 @@ internal fun ShareLane(context: StageContext, hooks: ShareHooks, modifier: Modif
     Row(modifier.fillMaxWidth().padding(horizontal = NrSpace.lg), Arrangement.SpaceEvenly,
         Alignment.CenterVertically) {
         if (instagram != null) {
-            NrDestination(spec("Story", SendTarget.STORY).copy(picture = instagram), { send(SendTarget.STORY) })
+            NrDestination(spec(story, SendTarget.STORY).copy(picture = instagram), { send(SendTarget.STORY) })
         }
 
-        NrDestination(spec("Galerie", SendTarget.GALLERY).copy(icon = Icons.Outlined.Download), hooks.onSave)
-        NrDestination(spec("Copier", SendTarget.COPY).copy(icon = Icons.Outlined.ContentCopy),
+        NrDestination(spec(gallery, SendTarget.GALLERY).copy(icon = Icons.Outlined.Download), hooks.onSave)
+        NrDestination(spec(copy, SendTarget.COPY).copy(icon = Icons.Outlined.ContentCopy),
             { send(SendTarget.COPY) })
 
         val publish = hooks.onPublish
 
         when {
             publish == null -> Unit
-            post == null -> NrDestination(spec("Publier", SendTarget.PUBLISH).copy(icon = Icons.Outlined.Public,
+            post == null -> NrDestination(spec(publishLabel, SendTarget.PUBLISH).copy(icon = Icons.Outlined.Public,
                 enabled = state.canPublish), publish)
-            else -> NrDestination(NrDestinationSpec("Voir", Icons.AutoMirrored.Outlined.OpenInNew),
+            else -> NrDestination(NrDestinationSpec(view, Icons.AutoMirrored.Outlined.OpenInNew),
                 { hooks.onOpenPost(post) })
         }
 
-        NrDestination(spec("Plus", SendTarget.MORE).copy(icon = Icons.Outlined.Share), { send(SendTarget.MORE) })
+        NrDestination(spec(more, SendTarget.MORE).copy(icon = Icons.Outlined.Share), { send(SendTarget.MORE) })
     }
 }

@@ -30,7 +30,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -42,8 +44,10 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.ui.profilecard.PROFILE_COLOURS_NONE
 import com.novelrealm.mobile.core.ui.profilecard.pictureUrl
 
-private val accentNames = mapOf("crimson" to "Carmin", "ember" to "Braise", "amber" to "Ambre",
-    "emerald" to "Émeraude", "azure" to "Azur", "violet" to "Violet")
+private val accentNames = mapOf("crimson" to R.string.profile_accent_crimson_label,
+    "ember" to R.string.profile_accent_ember_label, "amber" to R.string.profile_accent_amber_label,
+    "emerald" to R.string.profile_accent_emerald_label, "azure" to R.string.profile_accent_azure_label,
+    "violet" to R.string.profile_accent_violet_label)
 
 /**
  * The colours of the profile, which every visitor sees: the banner's (a null choice, the default), none (the app's
@@ -55,14 +59,17 @@ internal fun AccentSwatches(selected: String?, bannerUrl: String?, enabled: Bool
 
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = NrSpace.lg, vertical = NrSpace.sm)
         .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        Swatch(SwatchChoice("Couleurs de la bannière", muted, Icons.Outlined.Wallpaper, bannerUrl), selected == null,
+        Swatch(SwatchChoice(stringResource(R.string.profile_accent_banner_label), muted,
+            Icons.Outlined.Wallpaper, bannerUrl), selected == null,
             enabled) { onSelect(null) }
-        Swatch(SwatchChoice("Aucune", muted, Icons.Outlined.FormatColorReset), selected == PROFILE_COLOURS_NONE,
+        Swatch(SwatchChoice(stringResource(R.string.profile_accent_none_label), muted,
+            Icons.Outlined.FormatColorReset), selected == PROFILE_COLOURS_NONE,
             enabled) { onSelect(PROFILE_COLOURS_NONE) }
         AccentPalette.names.forEach { name ->
             val palette = AccentPalette.named(name)
             val fill = Brush.linearGradient(listOf(palette.base, palette.light))
-            Swatch(SwatchChoice(accentNames[name] ?: name, fill), selected == name, enabled) { onSelect(name) }
+            val label = accentNames[name]?.let { stringResource(it) } ?: name
+            Swatch(SwatchChoice(label, fill), selected == name, enabled) { onSelect(name) }
         }
     }
 }

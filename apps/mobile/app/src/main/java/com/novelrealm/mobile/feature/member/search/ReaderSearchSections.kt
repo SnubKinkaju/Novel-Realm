@@ -34,6 +34,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
@@ -119,7 +121,7 @@ private fun LazyListScope.idleItems(state: ReaderSearchUiState, events: ReaderSe
         item(key = "recents/faces") { RecentFaces(recents, events) }
     }
 
-    item(key = "suggestions") { ListGroupHeader("Suggestions pour vous") }
+    item(key = "suggestions") { ListGroupHeader(stringResource(R.string.member_suggestions_for_you_title)) }
 
     val page = state.suggestions
     val error = page.error
@@ -128,7 +130,7 @@ private fun LazyListScope.idleItems(state: ReaderSearchUiState, events: ReaderSe
     when {
         page.firstLoad -> item(key = "suggestions/loading") { PersonSkeletonList(rows = SUGGESTION_SKELETONS) }
         page.rows.isEmpty() && error != null -> item(key = "suggestions/error") {
-            PeopleFailure(error, "Impossible de charger les suggestions", retry,
+            PeopleFailure(error, stringResource(R.string.member_suggestions_load_error), retry,
                 Modifier.fillMaxWidth().height(StateHeight))
         }
         page.rows.isEmpty() -> item(key = "suggestions/empty") { NoSuggestion() }
@@ -149,11 +151,13 @@ private fun LazyListScope.resultItems(state: ReaderSearchUiState, events: Reader
     when {
         page.firstLoad -> item(key = "results/loading") { PersonSkeletonList() }
         page.rows.isEmpty() && error != null -> item(key = "results/error") {
-            PeopleFailure(error, "Recherche impossible", { events.send(ReaderSearchAction.Retry) },
+            PeopleFailure(error, stringResource(R.string.member_search_error),
+                { events.send(ReaderSearchAction.Retry) },
                 Modifier.fillParentMaxSize())
         }
         page.rows.isEmpty() -> item(key = "results/empty") {
-            NrMessageState(NrMessage("Aucun lecteur pour « ${state.query.trim()} »", ""), Icons.Outlined.PersonSearch,
+            NrMessageState(NrMessage(stringResource(R.string.member_no_reader_for_query, state.query.trim()), ""),
+                Icons.Outlined.PersonSearch,
                 Modifier.fillParentMaxSize())
         }
         else -> {
@@ -167,8 +171,8 @@ private fun LazyListScope.resultItems(state: ReaderSearchUiState, events: Reader
 @Composable
 private fun RecentsHeader(clear: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-        ListGroupHeader("Récents", Modifier.weight(1f))
-        NrButton(NrButtonSpec("Tout effacer", NrButtonKind.Text), clear)
+        ListGroupHeader(stringResource(R.string.member_recent_readers_title), Modifier.weight(1f))
+        NrButton(NrButtonSpec(stringResource(R.string.member_clear_recent_readers_label), NrButtonKind.Text), clear)
     }
 }
 
@@ -189,7 +193,8 @@ private fun RecentFace(reader: RecentReader, events: ReaderSearchEvents, modifie
 
     MemberMenuHost(person.pseudo, menu, modifier) { hold ->
         Column(Modifier.width(RecentWidth).clip(NrShape.medium)
-            .nrPress(NrPressActions("Ouvrir le profil de ${person.pseudo}", { events.open(person) }, "Plus d’actions",
+            .nrPress(NrPressActions(stringResource(R.string.member_open_reader_profile_description, person.pseudo),
+                { events.open(person) }, stringResource(R.string.common_more_options_description),
                 hold)).padding(vertical = NrSpace.xs), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm - NrSpace.hair)) {
             UserAvatar(AvatarIdentity(person.id, person.pseudo, person.avatarUrl), NrAvatarSize.feature)
@@ -201,8 +206,8 @@ private fun RecentFace(reader: RecentReader, events: ReaderSearchEvents, modifie
 
 @Composable
 private fun NoSuggestion() {
-    val message = NrMessage("Aucune suggestion pour l’instant", "Ajoutez des romans à votre bibliothèque ou " +
-        "commentez un chapitre : des lecteurs qui lisent comme vous apparaîtront ici.")
+    val message = NrMessage(stringResource(R.string.member_no_suggestions_empty),
+        stringResource(R.string.member_no_suggestions_help))
 
     Box(Modifier.fillMaxWidth().height(StateHeight)) {
         NrMessageState(message, Icons.Outlined.PeopleOutline)

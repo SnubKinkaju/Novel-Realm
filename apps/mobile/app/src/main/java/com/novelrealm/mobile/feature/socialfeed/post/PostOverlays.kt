@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.ui.noticequeue.notices
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostModeration
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
@@ -30,7 +31,8 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
             close)
         is PostOverlay.Reply -> ReplyMenu(overlay.reply, close, ReplyMenuEvents(
             { send(PostAction.RemoveReply(overlay.reply)) }) { local.overlay = PostOverlay.ReplyReport(it) })
-        is PostOverlay.ReplyReport -> ReportSheet(close, "Signaler la réponse") { reason ->
+        is PostOverlay.ReplyReport -> ReportSheet(close,
+            com.novelrealm.mobile.R.string.feed_report_reply_title) { reason ->
             close()
             send(PostAction.ReportReply(post.id, overlay.reply, reason))
         }
@@ -68,7 +70,7 @@ internal fun postNotices(page: PostUiState, local: PostPageState, send: (PostAct
         }
 
         page.removed == PostModeration.Mute && post != null -> muteNotice(post, send, navigation)
-        said != null -> NrNoticeQueue(listOf(NrNotice("said-$said", said))) { _, _ ->
+        said != null -> NrNoticeQueue(listOf(NrNotice("said-${said.hashCode()}", said))) { _, _ ->
             local.said = null
             send(PostAction.ClearNotice)
         }
@@ -77,6 +79,8 @@ internal fun postNotices(page: PostUiState, local: PostPageState, send: (PostAct
 }
 
 private fun muteNotice(post: SocialPostResponse, send: (PostAction) -> Unit, navigation: PostNavigation) =
-    NrNoticeQueue(listOf(NrNotice("mute", "Lecteur en sourdine", "Annuler"))) { _, result ->
+    NrNoticeQueue(listOf(NrNotice("mute", UiText.Resource(com.novelrealm.mobile.R.string.common_muted_member_label),
+        UiText.Resource(com.novelrealm.mobile.R.string.common_undo)))) { _, result ->
+
         if (result == NrNoticeResult.Performed) send(PostAction.Unmute(post.author.id)) else navigation.back()
     }

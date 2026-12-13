@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
@@ -34,7 +35,9 @@ internal fun SendToScreen(item: SendItem?, navigation: SendToNavigation, modifie
         SendToSheet(state, viewModel::onAction, navigation.onClose)
     }
 
-    val notices = listOfNotNull(receipt?.let { NrNotice(it.id, it.message, "Voir") })
+    val notices = listOfNotNull(receipt?.let {
+        NrNotice(it.id, it.message, UiText.Resource(com.novelrealm.mobile.R.string.messages_send_view))
+    })
 
     NrSnackbarHost(NrNoticeQueue(notices) { _, result ->
         if (result == NrNoticeResult.Performed && receipt != null) navigation.onOpen(receipt.route())

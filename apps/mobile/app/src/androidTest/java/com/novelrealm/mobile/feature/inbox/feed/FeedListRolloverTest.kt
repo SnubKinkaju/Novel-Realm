@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import java.time.Clock
@@ -29,11 +31,13 @@ class FeedListRolloverTest {
             NovelRealmTheme { FeedList(page, spec, day = day.value) { Text(it) } }
         }
 
-        compose.onNodeWithText("Aujourd'hui").assertIsDisplayed()
-        compose.onNodeWithText("Plus tôt").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.inbox_feed_today_label)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.inbox_feed_earlier_label)).assertIsDisplayed()
         compose.runOnIdle { day.value = LocalDay.from(Clock.fixed(midnight, zone)) }
-        compose.onNodeWithText("Cette semaine").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.inbox_feed_week_label)).assertIsDisplayed()
         compose.runOnIdle { day.value = LocalDay.from(Clock.fixed(midnight, ZoneOffset.UTC)) }
-        compose.onNodeWithText("Aujourd'hui").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.inbox_feed_today_label)).assertIsDisplayed()
     }
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 }

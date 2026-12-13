@@ -1,12 +1,10 @@
 package com.novelrealm.mobile.core.data.notification
 
 import com.novelrealm.client.model.PushDeviceRequest
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
@@ -42,7 +40,7 @@ class PushDeviceRepositoryTest {
 
         val result = repository.register(ALL_CHANNELS_ON)
 
-        assertTrue(result is ApiResult.Error)
+        assertEquals(PushRegistration.Unsupported, result)
         assertEquals(emptyList<PushDeviceRequest>(), api.registered)
     }
 

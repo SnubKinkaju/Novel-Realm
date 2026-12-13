@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.updates.overview
 
 import com.novelrealm.client.model.UpdateEntryResponse
 import com.novelrealm.mobile.core.data.download.ChapterDownloadStatus
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,7 +37,7 @@ class UpdatesUiStateTest {
 
     @Test
     fun aRetryShowsTheLoadingScreenInsteadOfTheError() {
-        val state = UpdatesUiState(error = "Le serveur n’a pas pu traiter votre demande.").reloading(pull = true)
+        val state = UpdatesUiState(error = UiText.Raw("Server failure")).reloading(pull = true)
 
         assertTrue(state.isLoading)
         assertEquals(false, state.refreshing)
@@ -43,12 +45,13 @@ class UpdatesUiStateTest {
 
     @Test
     fun aFailureKeepsTheUpdatesShownAndSaysSoInASnackbar() {
-        val shown = UpdatesUiState(listOf(update(1L)), refreshing = true).failed("Hors ligne")
-        val empty = UpdatesUiState().failed("Hors ligne")
+        val message = UiText.Resource(R.string.error_network_unreachable_message)
+        val shown = UpdatesUiState(listOf(update(1L)), refreshing = true).failed(message)
+        val empty = UpdatesUiState().failed(message)
 
-        assertEquals(listOf("Hors ligne"), shown.notices.map { it.message })
+        assertEquals(listOf(message), shown.notices.map { it.message })
         assertNull(shown.error)
-        assertEquals("Hors ligne", empty.error)
+        assertEquals(message, empty.error)
         assertEquals(emptyList<Any>(), empty.notices)
     }
 

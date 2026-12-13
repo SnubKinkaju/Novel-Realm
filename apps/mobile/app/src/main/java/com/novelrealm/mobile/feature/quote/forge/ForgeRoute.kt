@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.feature.quote.forge
 
-import android.content.res.AssetManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.cardprint.composition.CardCatalogue
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFonts
 import com.novelrealm.mobile.core.data.cardprint.printing.CardPrinter
 import com.novelrealm.mobile.core.data.cardprint.printing.SceneBuilder
@@ -23,7 +24,7 @@ import kotlinx.serialization.json.Json
 /**
  * La Forge, the editor of a quote card. [passage] is the JSON of a [CardPassage] and [anchor] the JSON of the
  * `CreateQuoteRequest` the forge posts itself when it opens on a selection of the reader. [fromComposer] opens it on
- * the card a post carries: its « Publier » would lead back where the reader comes from, so it is hidden. [design] is
+ * the card a post carries: its “Publish” would lead back where the reader comes from, so it is hidden. [design] is
  * the JSON of the card the server keeps, which the forge opens on when this device has none.
  */
 @Serializable
@@ -46,8 +47,8 @@ data class ForgeRoute(
 }
 
 /**
- * Where La Forge leads: back, to a published post, and to the composer with the card; null hides « Publier ».
- * [onSaved] closes it once « Enregistrer » saved the card, with the notice the screen under it shows.
+ * Where the Forge leads: back, to a published post, and to the composer with the card; null hides “Publish”.
+ * [onSaved] closes it once “Save” saved the card, with the notice the screen under it shows.
  */
 data class ForgeNavigation(val onBack: () -> Unit, val onOpenPost: (Long) -> Unit,
     val onCompose: ((Long, CardPassage) -> Unit)? = null, val onSaved: (notice: String) -> Unit = { onBack() }) {
@@ -76,8 +77,9 @@ data class ForgeNavigation(val onBack: () -> Unit, val onOpenPost: (Long) -> Uni
         }
 
         /** The default card of a passage, [width] pixels wide, for the places that show a quote without its design. */
-        internal fun preview(assets: AssetManager, passage: CardPassage, width: Int): Bitmap? {
-            val builder = SceneBuilder(CardCatalogue.open(assets), CardFonts(assets))
+        internal fun preview(resources: Resources, passage: CardPassage, width: Int): Bitmap? {
+            val builder = SceneBuilder(CardCatalogue.open(resources.assets), CardFonts(resources.assets),
+                CardWording(resources))
             val card = QuoteCard(look = CardLook(CardTemplateId.VOILE))
             val scene = builder.build(SceneInput(card, passage, null, ScenePictures()))
 

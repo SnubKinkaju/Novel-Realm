@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -109,7 +111,7 @@ internal fun NrAppearance.CommentBody(
     if (comment.sending) {
         Column(Modifier.padding(horizontal = appearance.contentInset, vertical = NrSpace.sm)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
-            NrText(NrTextRole.Meta, "Envoi en cours…")
+            NrText(NrTextRole.Meta, stringResource(R.string.ui_comment_sending_state))
 
             if (!comment.spoiler) theme.CommentContent(comment, appearance.foreground, actions.onOpenUser, null)
         }
@@ -137,7 +139,7 @@ private fun DeletedComment(appearance: CommentAppearance) {
 
         Spacer(Modifier.width(AvatarGap))
         Text(
-            text = "Message supprimé",
+            text = stringResource(R.string.ui_comment_deleted_message),
             style = MaterialTheme.typography.bodySmall,
             fontStyle = FontStyle.Italic,
             color = appearance.foreground.copy(alpha = TOMBSTONE_TEXT_ALPHA),

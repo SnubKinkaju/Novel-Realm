@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrCompactControl
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
@@ -38,6 +39,8 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
@@ -52,10 +55,9 @@ internal fun jumpCount(newCount: Int): String? = when {
 }
 
 /** What TalkBack says of the jump button, singular for one new message. */
-internal fun jumpDescription(newCount: Int): String = when (val count = jumpCount(newCount)) {
-    null -> "Aller au dernier message"
-    "1" -> "1 nouveau message, aller au dernier"
-    else -> "$count nouveaux messages, aller au dernier"
+internal fun jumpDescription(newCount: Int): UiText = when (val count = jumpCount(newCount)) {
+    null -> UiText.Resource(R.string.kit_jump_latest_description)
+    else -> UiText.Plural(R.plurals.kit_jump_message_count, newCount, listOf(count))
 }
 
 /** The round arrow back to the newest message of a chat, which grows into a pill counting what arrived meanwhile. */
@@ -66,7 +68,7 @@ fun NrJumpToLatest(newCount: Int, visible: Boolean, onClick: () -> Unit, modifie
     val spec = tween<Float>(if (motion == NrMotion.Instant) 0 else Duration.normal)
     val scale = motion == NrMotion.Full
     val count = jumpCount(newCount)
-    val description = jumpDescription(newCount)
+    val description = jumpDescription(newCount).resolve()
 
     val enter = fadeIn(spec) + if (scale) scaleIn(spec, HIDDEN_SCALE) else EnterTransition.None
     val exit = fadeOut(spec) + if (scale) scaleOut(spec, HIDDEN_SCALE) else ExitTransition.None

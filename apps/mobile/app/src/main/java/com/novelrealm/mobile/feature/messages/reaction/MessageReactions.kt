@@ -24,11 +24,11 @@ internal fun DirectMessageResponse.reactionCounts(peerId: Long): List<ReactionCo
     }
 
 /** Who reacted, for the sheet: the other member by name, the reader as « Vous ». */
-internal fun DirectMessageResponse.reactors(peer: DirectMemberResponse, me: DirectMemberResponse?):
+internal fun DirectMessageResponse.reactors(peer: DirectMemberResponse, me: DirectMemberResponse?, meLabel: String):
     List<ReactorResponse> = reactions.map { reaction ->
 
     if (reaction.userId == peer.id) ReactorResponse(peer.avatarUrl, reaction.emoji, false, peer.pseudo, peer.id)
-    else ReactorResponse(me?.avatarUrl, reaction.emoji, true, "Vous", me?.id ?: reaction.userId)
+    else ReactorResponse(me?.avatarUrl, reaction.emoji, true, meLabel, me?.id ?: reaction.userId)
 }
 
 /** The pill of a bubble's reactions, cut out of the bubble by a ring of the page; a tap lists who reacted. */

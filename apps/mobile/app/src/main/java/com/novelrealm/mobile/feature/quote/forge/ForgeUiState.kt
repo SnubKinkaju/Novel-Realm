@@ -113,7 +113,7 @@ internal fun ForgeUiState.reduce(action: ForgeAction): ForgeUiState = when (acti
 }
 
 /**
- * The forge once [card] is written, [done] or not: « Publier » goes on to the composer, and « Enregistrer » closes the
+ * The forge once [card] is written, [done] or not: “Publish” goes on to the composer, and “Save” closes the
  * forge, unless the card could not be written, when the forge stays open on its error.
  */
 internal fun ForgeUiState.saved(card: QuoteCard, done: Boolean, compose: Boolean): ForgeUiState =

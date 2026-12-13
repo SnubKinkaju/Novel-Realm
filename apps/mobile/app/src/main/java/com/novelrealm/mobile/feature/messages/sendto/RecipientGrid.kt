@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
@@ -44,6 +45,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
@@ -71,15 +73,16 @@ internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Uni
         if (state.loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { NrLoadingFooter() }
 
         if (!state.loading && rows.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            val retry = EmptyScreenCommand("Réessayer", Icons.Outlined.Refresh) { onAction(SendToAction.Retry) }
-            EmptyContent(state.error ?: emptyMessage(state.query), Modifier.padding(vertical = NrSpace.section),
+            val retry = EmptyScreenCommand(stringResource(com.novelrealm.mobile.R.string.common_retry),
+                Icons.Outlined.Refresh) { onAction(SendToAction.Retry) }
+            val empty = stringResource(
+                if (state.query.isBlank()) com.novelrealm.mobile.R.string.messages_compose_search_reader_message
+                else com.novelrealm.mobile.R.string.messages_compose_search_no_reader_message)
+            EmptyContent(state.error?.resolve() ?: empty, Modifier.padding(vertical = NrSpace.section),
                 actions = state.error?.let { listOf(retry) })
         }
     }
 }
-
-private fun emptyMessage(query: String) = if (query.isBlank()) "Recherchez un lecteur par son pseudo."
-    else "Aucun lecteur trouvé. Vérifiez l'orthographe du pseudo."
 
 private fun SendToUiState.mark(person: Recipient): Mark = when {
     person.id !in pickedIds -> Mark.None
@@ -92,12 +95,13 @@ private fun SendToUiState.mark(person: Recipient): Mark = when {
 @Composable
 private fun RecipientCell(person: Recipient, mark: Mark, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val state = when (mark) {
-        Mark.None -> if (person.enabled) "Non sélectionné" else "N'accepte pas de messages"
-        Mark.Picked -> "Sélectionné"
-        Mark.Sent -> "Envoyé"
-        Mark.Failed -> "Non envoyé"
-    }
+    val state = stringResource(when (mark) {
+        Mark.None -> if (person.enabled) com.novelrealm.mobile.R.string.messages_send_not_selected_state
+            else com.novelrealm.mobile.R.string.messages_compose_cannot_receive_state
+        Mark.Picked -> com.novelrealm.mobile.R.string.messages_send_selected_state
+        Mark.Sent -> com.novelrealm.mobile.R.string.messages_status_sent
+        Mark.Failed -> com.novelrealm.mobile.R.string.messages_send_failed_state
+    })
 
     val inert = !person.enabled || mark == Mark.Sent
 

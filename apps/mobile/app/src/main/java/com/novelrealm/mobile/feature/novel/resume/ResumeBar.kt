@@ -18,10 +18,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 
@@ -33,11 +36,12 @@ internal fun ResumeBar(target: ResumeTarget, actions: ResumeActions, modifier: M
             Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
                 horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
                 verticalAlignment = Alignment.CenterVertically) {
-                NrButton(NrButtonSpec(target.label, icon = Icons.Filled.PlayArrow), actions.onResume,
+                NrButton(NrButtonSpec(target.label.resolve(), icon = Icons.Filled.PlayArrow), actions.onResume,
                     Modifier.weight(1f))
 
                 actions.onLocate?.let { locate ->
-                    NrIconButton(NrIconButtonSpec("Situer le chapitre ${target.chapter.chapterNumber} dans la liste",
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.novel_locate_chapter_description,
+                        target.chapter.chapterNumber),
                         Icons.Outlined.MyLocation), locate)
                 }
             }

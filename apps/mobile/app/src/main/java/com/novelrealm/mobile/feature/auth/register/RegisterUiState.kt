@@ -4,10 +4,11 @@ import com.novelrealm.mobile.feature.auth.form.AuthError
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.feature.auth.form.AuthFormState
 import com.novelrealm.mobile.feature.auth.form.credentialError
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 data class RegisterUiState(
     override val isSubmitting: Boolean = false,
-    override val error: String? = null,
+    override val error: UiText? = null,
     override val errorField: AuthField? = null,
 ) : AuthFormState {
 

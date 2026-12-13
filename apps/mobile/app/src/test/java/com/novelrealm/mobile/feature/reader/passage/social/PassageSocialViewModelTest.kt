@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.client.model.SourceKind
@@ -35,7 +37,7 @@ import org.junit.Test
 private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
 private const val FIRE = "🔥"
-private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifiez votre connexion."
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 class PassageSocialViewModelTest {
 
@@ -148,7 +150,7 @@ class PassageSocialViewModelTest {
 
         viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
 
-        assertEquals(NETWORK_ERROR, viewModel.uiState.value.reactionError)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.reactionError)
         assertNull(viewModel.uiState.value.error)
 
         viewModel.onAction(PassageSocialAction.ReactionErrorShown)

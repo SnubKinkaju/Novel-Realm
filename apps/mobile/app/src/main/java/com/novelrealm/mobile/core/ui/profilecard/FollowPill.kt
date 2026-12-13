@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.ui.profilecard
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrDensePillMinWidth
 import com.novelrealm.mobile.core.designsystem.button.NrFixedPillWidth
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
@@ -19,14 +20,15 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 fun FollowPill(spec: FollowPillSpec, onChange: () -> Unit, modifier: Modifier = Modifier) {
     val relation = spec.relation
     val style = if (spec.size == NrPillSize.Compact) spec.bandStyle() else relation.listStyle()
-    val pressed = relation.action.takeUnless { relation.invites }
+    val action = stringResource(relation.action)
+    val pressed = action.takeUnless { relation.invites }
     val width = when (spec.size) {
         NrPillSize.Dense -> Modifier.widthIn(min = NrDensePillMinWidth)
         NrPillSize.Fixed -> Modifier.widthIn(min = NrFixedPillWidth)
         NrPillSize.Compact -> Modifier
     }
 
-    NrPillButton(NrPillSpec(relation.label, style, spec.busy, pressed, relation.action, spec.size), onChange,
+    NrPillButton(NrPillSpec(stringResource(relation.label), style, spec.busy, pressed, action, spec.size), onChange,
         modifier.then(width))
 }
 

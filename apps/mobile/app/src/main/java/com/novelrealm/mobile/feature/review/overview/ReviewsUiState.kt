@@ -3,11 +3,12 @@ package com.novelrealm.mobile.feature.review.overview
 import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.ReviewSummaryResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.review.rating.RatingRange
 
 data class ReviewsUiState(
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val summary: ReviewSummaryResponse? = null,
     val reviews: List<ReviewResponse> = emptyList(),
     val isLoadingMore: Boolean = false,
@@ -16,8 +17,8 @@ data class ReviewsUiState(
     val myRating: Int = 0,
     val myBody: String = "",
     val isSaving: Boolean = false,
-    val formError: String? = null,
-    val pageError: String? = null,
+    val formError: UiText? = null,
+    val pageError: UiText? = null,
     val hasLoaded: Boolean = false,
     val dirty: Boolean = false,
     val saved: Boolean = false,

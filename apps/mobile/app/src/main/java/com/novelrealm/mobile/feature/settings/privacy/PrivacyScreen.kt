@@ -7,6 +7,8 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPreferencesRequest
@@ -33,9 +35,10 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = it)))
     }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked)
 
-    val items = privacyPreferences(state, links) + messages(state.preferences?.privateProfile)
+    val items = privacyPreferences(state, links, privacySettingsLabels()) + messages(state.preferences?.privateProfile)
 
-    PreferenceScaffold(NrTopBarSpec("Sécurité et confidentialité", navigation.onBack), items, modifier,
+    PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_privacy_title), navigation.onBack),
+        items, modifier,
         settingsFeedback(state.preferences != null, state.error, reload))
 }
 
@@ -45,7 +48,7 @@ internal fun privacySearchScreen(viewModel: PrivacyViewModel = viewModel(factory
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(PrivacyAction.Load()) }
 
-    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}))
+    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}), privacySettingsLabels())
 }
 
 /**
@@ -55,19 +58,33 @@ internal fun privacySearchScreen(viewModel: PrivacyViewModel = viewModel(factory
 internal data class PrivacyLinks(val onPrivate: (Boolean) -> Unit, val onPreview: (Long) -> Unit,
     val onCustomize: () -> Unit, val onBlocked: () -> Unit)
 
-internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks): List<Preference> {
+internal data class PrivacySettingsLabels(val profile: String, val privateProfile: String, val privateSummary: String,
+    val viewAsMember: String, val visibility: String, val visibilitySummary: String, val members: String,
+    val blockedMembers: String)
+
+@Composable
+private fun privacySettingsLabels() = PrivacySettingsLabels(stringResource(R.string.settings_profile_title),
+    stringResource(R.string.settings_private_profile_label), stringResource(R.string.settings_private_profile_summary),
+    stringResource(R.string.settings_view_as_member_label), stringResource(R.string.settings_profile_visibility_label),
+    stringResource(R.string.settings_profile_visibility_summary), stringResource(R.string.settings_members_title),
+    stringResource(R.string.settings_blocked_members_title))
+
+internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks,
+    labels: PrivacySettingsLabels): List<Preference> {
     val prefs = state.preferences
     val memberId = state.memberId
 
-    return listOf(Preference.Group("Profil", listOf(
-        Preference.Switch("Profil privé", prefs?.privateProfile == true, links.onPrivate, PreferenceOptions(
-            "Seuls vos abonnés approuvés voient vos citations et votre activité", enabled = !state.busy),
+    return listOf(Preference.Group(labels.profile, listOf(
+        Preference.Switch(labels.privateProfile, prefs?.privateProfile == true,
+            links.onPrivate, PreferenceOptions(labels.privateSummary, enabled = !state.busy),
             visible = prefs != null),
-        Preference.Text("Voir mon profil comme un membre", PreferenceOptions(icon = Icons.Outlined.Visibility),
+        Preference.Text(labels.viewAsMember,
+            PreferenceOptions(icon = Icons.Outlined.Visibility),
             visible = memberId != null, onClick = { memberId?.let(links.onPreview) }),
-        Preference.Text("Visibilité du profil", PreferenceOptions("Commentaires, statistiques, bibliothèque partagée"),
+        Preference.Text(labels.visibility, PreferenceOptions(labels.visibilitySummary),
             onClick = links.onCustomize),
-    )), Preference.Group("Membres", listOf(
-        Preference.Text("Membres bloqués", PreferenceOptions(icon = Icons.Outlined.Block), onClick = links.onBlocked),
+    )), Preference.Group(labels.members, listOf(
+        Preference.Text(labels.blockedMembers,
+            PreferenceOptions(icon = Icons.Outlined.Block), onClick = links.onBlocked),
     )))
 }

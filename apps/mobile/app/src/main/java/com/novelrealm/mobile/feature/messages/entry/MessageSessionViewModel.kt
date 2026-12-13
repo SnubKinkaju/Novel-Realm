@@ -12,12 +12,13 @@ import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
-import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import java.util.UUID
@@ -38,7 +39,11 @@ internal data class MessageSessionUiState(
     val removed: Set<Long> get() = removals.keys().mapTo(mutableSetOf()) { it.conversationId }
 
     /** The snackbars of the lists: the removals with their « Annuler », then the plain notes. */
-    val notices: List<NrNotice> get() = removals.notices() + notes
+    val notices: List<NrNotice> get() = removals.map { pending ->
+        val message = if (pending.key.refuse) R.string.messages_entry_request_declined_message
+        else R.string.messages_entry_conversation_deleted_message
+        NrNotice(pending.notice.id, UiText.Resource(message), UiText.Resource(R.string.common_undo))
+    } + notes
 }
 
 internal val NO_UNREAD = UnreadResponse(archivedCount = 0, requestCount = 0, requestUnreadCount = 0,
@@ -51,7 +56,7 @@ internal sealed interface MessageSessionAction {
     data class Resolve(val id: String, val result: NrNoticeResult) : MessageSessionAction
 
     /** A note for the lists from a screen that is closing, such as « Vous avez bloqué Margaux. ». */
-    data class Note(val message: String) : MessageSessionAction
+    data class Note(val message: UiText) : MessageSessionAction
 }
 
 /** Lives as long as the activity: the unread counts, deliveries, and the removals waiting for their snackbar. */
@@ -89,9 +94,7 @@ internal class MessageSessionViewModel(
     }
 
     private fun remove(removal: ConversationRemoval) {
-        val message = if (removal.refuse) "Demande refusée" else "Conversation supprimée"
-
-        removals.stage(removal, message) { commit(removal) }
+        removals.stage(removal, "") { commit(removal) }
     }
 
     /** Sends a removal whose snackbar ended; a refusal from the server says so instead of failing in silence. */

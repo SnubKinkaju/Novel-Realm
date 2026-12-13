@@ -34,11 +34,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.comment.actions.ActionHeight
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
@@ -59,17 +62,11 @@ private val ToggleElbowY = ActionHeight / 2
 internal data class ReplyPaging(val total: Int, val shown: Int) {
     val complete: Boolean get() = shown >= total
 
-    val label: String
-        get() {
-            val remaining = total - shown
-
-            return when {
-                complete -> "Masquer les réponses"
-                shown == 0 && total > 1 -> "Afficher $total réponses"
-                shown == 0 -> "Afficher 1 réponse"
-                remaining > 1 -> "Afficher $remaining autres réponses"
-                else -> "Afficher 1 autre réponse"
-            }
+    val label: UiText
+        get() = when {
+            complete -> UiText.Resource(R.string.ui_thread_hide_label)
+            shown == 0 -> UiText.Plural(R.plurals.ui_thread_show_count, total)
+            else -> UiText.Plural(R.plurals.ui_thread_more_count, total - shown)
         }
 
     fun next(): Int = when {
@@ -170,7 +167,7 @@ private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: M
             .padding(end = NrSpace.md),
     ) {
         Text(
-            text = paging.label,
+            text = paging.label.resolve(),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = accent,

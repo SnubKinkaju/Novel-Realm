@@ -43,7 +43,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.feature.quote.forge.ForgeAmbient
+import com.novelrealm.mobile.feature.quote.ambient.ForgeAmbient
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryActions
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryEffects
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryTopBar

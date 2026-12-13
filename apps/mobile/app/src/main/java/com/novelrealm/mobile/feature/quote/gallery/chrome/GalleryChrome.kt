@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.editor.NrDestination
@@ -28,6 +30,7 @@ import com.novelrealm.mobile.core.designsystem.editor.NrDestinationSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.novel.chapterLine
@@ -47,7 +50,8 @@ internal fun GalleryTopBar(state: GalleryUiState, onAction: (GalleryAction) -> U
 
     Row(Modifier.fillMaxSize().padding(horizontal = NrSpace.xs), Arrangement.spacedBy(NrSpace.xs),
         Alignment.CenterVertically) {
-        NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), { onAction(GalleryAction.Close) })
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
+            { onAction(GalleryAction.Close) })
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             CompositionLocalProvider(LocalContentColor provides materialAppearance().colors.inkMuted) {
@@ -57,12 +61,14 @@ internal fun GalleryTopBar(state: GalleryUiState, onAction: (GalleryAction) -> U
         }
 
         if (GalleryCommand.POST in state.commands) {
-            NrDestination(NrDestinationSpec("Publication", Icons.AutoMirrored.Outlined.OpenInNew, compact = true),
+            NrDestination(NrDestinationSpec(stringResource(R.string.common_post_label),
+                Icons.AutoMirrored.Outlined.OpenInNew, compact = true),
                 { onAction(GalleryAction.Run(GalleryCommand.POST)) })
         }
 
         if (state.items.size > 1) {
-            NrText(NrTextRole.Meta, "${state.index + 1} / ${state.items.size}", Modifier.padding(end = NrSpace.md))
+            NrText(NrTextRole.Meta, stringResource(R.string.quote_gallery_position_label,
+                state.index + 1, state.items.size), Modifier.padding(end = NrSpace.md))
         }
     }
 }
@@ -81,15 +87,26 @@ internal fun GalleryActions(state: GalleryUiState, onAction: (GalleryAction) -> 
     }
 }
 
+@Composable
 private fun destination(command: GalleryCommand, busy: GalleryCommand?): NrDestinationSpec = when (command) {
-    GalleryCommand.SHARE -> NrDestinationSpec("Partager", Icons.Outlined.Share, busy = busy == command)
-    GalleryCommand.SEND -> NrDestinationSpec("Envoyer", Icons.AutoMirrored.Outlined.Send)
-    GalleryCommand.SAVE -> NrDestinationSpec("Télécharger", Icons.Outlined.Download, busy = busy == command)
-    GalleryCommand.NOVEL -> NrDestinationSpec("Voir le roman", Icons.AutoMirrored.Outlined.MenuBook)
-    GalleryCommand.EDIT, GalleryCommand.POST -> NrDestinationSpec("Modifier", Icons.Outlined.Edit)
+    GalleryCommand.SHARE -> NrDestinationSpec(stringResource(R.string.common_share), Icons.Outlined.Share,
+        busy = busy == command)
+    GalleryCommand.SEND -> NrDestinationSpec(stringResource(R.string.common_send), Icons.AutoMirrored.Outlined.Send)
+    GalleryCommand.SAVE -> NrDestinationSpec(stringResource(R.string.common_download), Icons.Outlined.Download,
+        busy = busy == command)
+    GalleryCommand.NOVEL -> NrDestinationSpec(stringResource(R.string.common_open_novel),
+        Icons.AutoMirrored.Outlined.MenuBook)
+    GalleryCommand.EDIT, GalleryCommand.POST -> NrDestinationSpec(stringResource(R.string.common_edit),
+        Icons.Outlined.Edit)
 }
 
+@Composable
 private fun GalleryItem.titles(): Pair<String, String> = when (this) {
-    is GalleryItem.Card -> passage.novel to chapterLine(passage.chapterTitle, passage.chapter)
-    is GalleryItem.Image -> author to (bookLabel ?: relativeTimeLabel(publishedAt))
+    is GalleryItem.Card -> passage.novel to chapterLine(passage.chapterTitle, passage.chapter).resolve()
+    is GalleryItem.Image -> author to when {
+        bookLabel != null && chapterNumber != null -> stringResource(R.string.quote_gallery_book_chapter_label,
+            bookLabel, chapterNumber)
+        bookLabel != null -> bookLabel
+        else -> relativeTimeLabel(publishedAt).resolve()
+    }
 }

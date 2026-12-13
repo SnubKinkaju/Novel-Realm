@@ -6,6 +6,7 @@ import com.novelrealm.client.model.UpdateEntryResponse
 import com.novelrealm.mobile.core.data.download.ChapterDownloadStatus
 import com.novelrealm.mobile.core.data.download.DownloadPhase
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadPhase
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
@@ -17,7 +18,7 @@ import java.util.UUID
 data class UpdatesUiState(
     /** Null until the first answer of the server. */
     val entries: List<UpdateEntryResponse>? = null,
-    val error: String? = null,
+    val error: UiText? = null,
     val refreshing: Boolean = false,
     val statuses: Map<Long, ChapterDownloadStatus> = emptyMap(),
     /** Mihon's « Téléchargés uniquement » keeps only the downloaded chapters here too. */
@@ -56,7 +57,7 @@ internal fun UpdatesUiState.loaded(updates: List<UpdateEntryResponse>): UpdatesU
 }
 
 /** With updates on screen they stay, and the failure shows in a snackbar; without, it takes the screen. */
-internal fun UpdatesUiState.failed(message: String) = if (entries == null) copy(error = message, refreshing = false)
+internal fun UpdatesUiState.failed(message: UiText) = if (entries == null) copy(error = message, refreshing = false)
     else copy(refreshing = false, notices = notices + NrNotice(UUID.randomUUID().toString(), message))
 
 /** The rows of this state, or [previous] itself when they did not change, so the list is left alone. */

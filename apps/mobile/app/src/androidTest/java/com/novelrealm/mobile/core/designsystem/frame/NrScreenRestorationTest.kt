@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -24,6 +26,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class NrScreenRestorationTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -34,7 +38,7 @@ class NrScreenRestorationTest {
         restoration.setContent {
             NovelRealmTheme {
                 NrScreen(NrFrame.Detail(bottomBar = {
-                    NrButton(NrButtonSpec("Reprendre"), {}, Modifier.testTag("dock"))
+                    NrButton(NrButtonSpec(resources.getString(R.string.common_resume)), {}, Modifier.testTag("dock"))
                 }, listRestorationKey = key.value)) { insets ->
                     LazyColumn(Modifier.fillMaxSize().testTag("list"), rememberLazyListState(),
                         contentPadding = insets) {

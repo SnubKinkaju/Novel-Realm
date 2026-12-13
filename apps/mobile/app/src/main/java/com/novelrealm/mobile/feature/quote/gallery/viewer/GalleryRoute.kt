@@ -46,13 +46,14 @@ sealed interface GalleryItem {
         val publishedAt: String,
         val novelId: Long? = null,
         val bookLabel: String? = null,
+        val chapterNumber: Int? = null,
     ) : GalleryItem
 }
 
 /** How the route writes its items. */
 val ITEMS = ListSerializer(GalleryItem.serializer())
 
-/** Where the viewer opens from: a profile's « Citations », which leads on to a card's post, or a post itself. */
+/** Where the viewer opens from: a profile’s “Quotes”, which leads on to a card’s post, or a post itself. */
 enum class GalleryOrigin { PROFILE, POST }
 
 /**
@@ -69,7 +70,7 @@ data class GalleryRoute(val items: String, val index: Int, val account: String?,
 
         /**
          * The viewer on the card of a quote post, or on its images from the one at [index]; the member's own post
-         * opens with their account, whose saved designs apply and whom « Modifier » leads to La Forge.
+         * opens with their account, whose saved designs apply and whom “Edit” leads to the Forge.
          */
         fun post(post: SocialPostResponse, index: Int): GalleryRoute? {
             val items = postItems(post)
@@ -101,16 +102,14 @@ private fun SocialPostResponse.card(passage: CardPassage): GalleryItem.Card {
 
 /** The images of a post, named by their author and by their book, « Shadow Slave · Ch. 12 », when it has one. */
 private fun SocialPostResponse.images(): List<GalleryItem> {
-    val label = book?.let { book -> book.chapterNumber?.let { "${book.title} · Ch. $it" } ?: book.title }
-
     return content?.media.orEmpty().map {
-        GalleryItem.Image(it.url, it.alt, author.pseudo, publishedAt, book?.novelId, label)
+        GalleryItem.Image(it.url, it.alt, author.pseudo, publishedAt, book?.novelId, book?.title, book?.chapterNumber)
     }
 }
 
 /**
  * Where the viewer leads: back, to La Forge on a card of the member, to a card's post, to a novel's page, and to
- * « Envoyer en message » for a quote of the member.
+ * “Send in a message” for a quote of the member.
  */
 data class GalleryNavigation(
     val onBack: () -> Unit,
@@ -120,7 +119,7 @@ data class GalleryNavigation(
     val onSendTo: (MessageShareResponse) -> Unit = {},
 ) {
     /**
-     * What the viewer does to a whole post without opening it, for the Fil's share icon and its « Télécharger »: the
+     * What the viewer does to a whole post without opening it, for the Feed’s share icon and its “Download” action: the
      * share sheet of its card or of all its images at full size, and saving them in the phone's gallery. [account] is
      * the member's own, `id/<id>`, whose saved designs apply to their own cards.
      */

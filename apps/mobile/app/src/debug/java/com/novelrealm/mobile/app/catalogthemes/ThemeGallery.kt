@@ -19,6 +19,7 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceAction
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceContent
+import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceUiState
 import java.time.LocalDate
 
@@ -58,6 +59,6 @@ private fun ThemeGalleryPage(initial: NrAppearance, close: () -> Unit) {
                 is AppearanceAction.SelectDateFormat -> format = action.format
                 AppearanceAction.Back -> close()
             }
-        }, close)
+        }, AppearanceNavigation(close))
     }
 }

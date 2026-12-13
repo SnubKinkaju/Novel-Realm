@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.reader.gif.picker
 
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.GifPageResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.FakeGifFavoriteApi
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
@@ -9,6 +10,7 @@ import com.novelrealm.mobile.core.data.discussion.GifFavoritesStore
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.data.discussion.gifPage
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -116,7 +118,7 @@ class GifPickerViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", state.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), state.error)
         assertEquals(GifPickerContent.ERROR, state.content)
     }
 
@@ -138,7 +140,7 @@ class GifPickerViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isFavorite(OWL))
-        assertEquals("Refusé", viewModel.uiState.value.notice)
+        assertEquals(UiText.Raw("Refusé"), viewModel.uiState.value.notice)
 
         viewModel.onAction(GifPickerAction.NoticeShown)
         assertNull(viewModel.uiState.value.notice)

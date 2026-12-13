@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
@@ -29,7 +31,8 @@ fun PillSearchBar(query: String, onChange: (String) -> Unit, options: PillSearch
     Row(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).heightIn(min = NrSize.bar)
         .padding(start = NrSpace.xs, end = NrSpace.md), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        NrIconButton(NrIconButtonSpec("Retour", Icons.AutoMirrored.Outlined.ArrowBack), options.onBack)
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_back), Icons.AutoMirrored.Outlined.ArrowBack),
+            options.onBack)
         NrPillSearchField(query, onChange,
             NrPillSearchSpec(options.placeholder, onSearch = options.onSearch, focusWhenEmpty = true),
             Modifier.weight(1f))

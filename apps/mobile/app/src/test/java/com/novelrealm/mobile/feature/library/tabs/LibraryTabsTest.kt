@@ -5,6 +5,8 @@ import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.client.model.ShelfScopeType
 import com.novelrealm.client.model.ShelfSummaryResponse
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,7 +26,8 @@ class LibraryTabsTest {
         val tabs = libraryTabs(summary)
         assertEquals(listOf(null, 7L, 8L), tabs.map { it.id })
         assertEquals(listOf(3L, 0L, 2L), tabs.map { it.count })
-        assertEquals(listOf("Par défaut", "Sans étagère", "Classiques"), tabs.map { it.label })
+        assertEquals(listOf(UiText.Resource(R.string.library_default_shelf_label), UiText.Raw("Sans étagère"),
+            UiText.Raw("Classiques")), tabs.map { it.label })
         assertEquals(listOf("uncategorized", "7", "8"), tabs.map { it.key.lowercase() })
     }
 
@@ -49,16 +52,17 @@ class LibraryTabsTest {
         val unshelved = LibraryCriteria(scope = ShelfScopeType.UNCATEGORIZED)
         val shelf = LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7)
 
-        assertEquals("Votre bibliothèque est vide", emptyTabMessage(LibraryCriteria()))
-        assertEquals("La catégorie est vide", emptyTabMessage(unshelved))
-        assertEquals("La catégorie est vide", emptyTabMessage(shelf))
+        assertEquals(UiText.Resource(R.string.library_empty), emptyTabMessage(LibraryCriteria()))
+        assertEquals(UiText.Resource(R.string.library_shelf_empty), emptyTabMessage(unshelved))
+        assertEquals(UiText.Resource(R.string.library_shelf_empty), emptyTabMessage(shelf))
     }
 
     @Test
     fun anEmptySearchOrStatusFilterShowsTheReason() {
         val shelf = LibraryCriteria(scope = ShelfScopeType.CATEGORY, categoryId = 7)
-        assertEquals("Aucun résultat trouvé", emptyTabMessage(LibraryCriteria(query = "Dune")))
-        assertEquals("Aucune correspondance trouvée",
+        assertEquals(UiText.Resource(R.string.common_no_results_empty),
+            emptyTabMessage(LibraryCriteria(query = "Dune")))
+        assertEquals(UiText.Resource(R.string.library_no_matches_empty),
             emptyTabMessage(shelf.copy(status = ReadingStatus.PAUSED)))
     }
 }

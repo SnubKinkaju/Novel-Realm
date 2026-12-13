@@ -2,10 +2,12 @@ package com.novelrealm.mobile.core.data.library.display
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import com.novelrealm.client.model.LibraryBrowseSort
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.ShelfScopeType
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 
 private const val FILE_NAME = "library-display"
@@ -21,11 +23,11 @@ private val categorySortKey = Regex("(sort|descending|seed|reverse)-\\d+")
 
 internal const val MAX_LIBRARY_COLUMNS = 10
 
-enum class LibraryLayout(private val displayName: String) {
-    COMPACT("Grille compacte"),
-    COMFORTABLE("Grille espacée"),
-    COVER_ONLY("Grille avec seulement la couverture"),
-    LIST("Liste");
+enum class LibraryLayout(@param:StringRes private val displayName: Int) {
+    COMPACT(R.string.ui_library_layout_compact_label),
+    COMFORTABLE(R.string.ui_library_layout_spacious_label),
+    COVER_ONLY(R.string.ui_library_layout_covers_label),
+    LIST(R.string.ui_library_layout_list_label);
 
     companion object {
         internal val labels = entries.associateWith { it.displayName }

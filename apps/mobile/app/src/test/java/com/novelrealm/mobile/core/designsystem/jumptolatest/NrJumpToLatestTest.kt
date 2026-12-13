@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.designsystem.jumptolatest
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -15,8 +17,8 @@ class NrJumpToLatestTest {
 
     @Test
     fun theJumpButtonSaysOneNewMessageInTheSingular() {
-        assertEquals("Aller au dernier message", jumpDescription(0))
-        assertEquals("1 nouveau message, aller au dernier", jumpDescription(1))
-        assertEquals("3 nouveaux messages, aller au dernier", jumpDescription(3))
+        assertEquals(UiText.Resource(R.string.kit_jump_latest_description), jumpDescription(0))
+        assertEquals(UiText.Plural(R.plurals.kit_jump_message_count, 1, listOf("1")), jumpDescription(1))
+        assertEquals(UiText.Plural(R.plurals.kit_jump_message_count, 3, listOf("3")), jumpDescription(3))
     }
 }

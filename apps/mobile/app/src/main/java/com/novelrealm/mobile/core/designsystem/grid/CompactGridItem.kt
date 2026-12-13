@@ -18,7 +18,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 
 private const val GRADIENT_HEIGHT_FRACTION = 0.33f
 private val GradientShadow = Color(0xAA000000)
@@ -31,7 +33,7 @@ fun CompactGridItem(art: GridArtwork, selection: GridSelection, modifier: Modifi
     ) {
         val title = art.title
         GridCover(art, selection.selected, content = title?.let {
-            { CoverTextOverlay(it, art.resumeLabel, art.resume) }
+            { CoverTextOverlay(it, art.resumeLabel ?: stringResource(R.string.common_resume), art.resume) }
         })
     }
 }

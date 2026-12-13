@@ -50,7 +50,8 @@ class CardLayoutTest {
         val formats = listOf("portrait", "story", "square", "landscape")
         formats.zip(dimensions).forEach { (format, size) ->
             val composition = CardComposition(catalogue, window, format, type)
-            val plan = CardLayout(composition, ::measure).fit(CardWords("La mer.", source.novel, "Chapitre 1"))
+            val plan = CardLayout(composition,
+                ::measure).fit(CardWords("La mer.", source.novel, "Chapter 1", wordmark = "Novel Realm"))
 
             assertEquals(size, composition.format.width to composition.format.height)
             assertTrue(plan.fits)
@@ -78,7 +79,7 @@ class CardLayoutTest {
     @Test
     fun measuresTheWholeLongTitleBeforeShrinkingTheBody() {
         val title = "Les longues nuits des gardiens du dernier phare ".repeat(4).trim()
-        val words = CardWords("Au matin.", title, "Chapitre 1")
+        val words = CardWords("Au matin.", title, "Chapter 1", wordmark = "Novel Realm")
         val plan = CardLayout(frame, ::measure).fit(words)
         val (body, credit, chapter) = plan.blocks
 
@@ -87,6 +88,7 @@ class CardLayoutTest {
         assertTrue(credit.top >= body.top + body.measure.height)
         assertTrue(chapter.top >= credit.top + credit.measure.height)
         assertEquals(title, credit.run.text)
+        assertTrue(chapter.run.text.endsWith(words.wordmark))
     }
 
     @Test
@@ -104,7 +106,7 @@ class CardLayoutTest {
     }
 
     private fun fit(body: String): CardPlan =
-        CardLayout(frame, ::measure).fit(CardWords(body, source.novel, "Chapitre 1"))
+        CardLayout(frame, ::measure).fit(CardWords(body, source.novel, "Chapter 1", wordmark = "Novel Realm"))
 
     private fun measure(run: CardRun): CardMeasure {
         val actual = font.deriveFont(run.size.toFloat())

@@ -10,6 +10,8 @@ import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -42,14 +44,17 @@ internal class FeedModeration(
     private var notices = 0
 
     /** « Impossible d'actualiser le fil » with « Réessayer », which runs [retry]. */
-    fun offerRetry(retry: () -> Unit) = say("Impossible d’actualiser le fil", Undo { retry() }, "Réessayer")
+    fun offerRetry(retry: () -> Unit) = say(UiText.Resource(R.string.feed_refresh_failed_message),
+        Undo { retry() }, UiText.Resource(R.string.common_retry))
 
     fun onAction(action: FeedAction) {
         when (action) {
             is FeedAction.Delete -> delete(action.post)
             is FeedAction.Hide -> hide(action.post)
             is FeedAction.Mute -> mute(action.post)
-            is FeedAction.Pin -> act({ services.members.pin(action.post.id) }) { say("Épinglée à votre profil") }
+            is FeedAction.Pin -> act({ services.members.pin(action.post.id) }) {
+                say(UiText.Resource(R.string.feed_pin_succeeded_message))
+            }
             is FeedAction.AskReport -> change { it.copy(reporting = action.post) }
             is FeedAction.Report -> report(action.reason)
             is FeedAction.AskBlock -> change { it.copy(blocking = action.post) }
@@ -60,17 +65,17 @@ internal class FeedModeration(
     }
 
     private fun delete(post: SocialPostResponse) {
-        deletions.stage(post.id, "Publication supprimée") {
+        deletions.stage(post.id, UiText.Resource(R.string.feed_post_deleted_message)) {
             when (services.publications.withdrawPost(post.id)) {
                 is ApiResult.Success -> change { it.withRemoved(post.id, true) }
-                is ApiResult.Error -> say("Suppression impossible.")
+                is ApiResult.Error -> say(UiText.Resource(R.string.feed_delete_failed_message))
             }
         }
     }
 
     private fun hide(post: SocialPostResponse) = act({ services.publications.hidePost(post.id, true) }) {
         change { it.withRemoved(post.id, true) }
-        say("Publication masquée", Undo {
+        say(UiText.Resource(R.string.feed_post_hidden_message), Undo {
             change { it.withRemoved(post.id, false) }
             services.publications.hidePost(post.id, false)
         })
@@ -81,7 +86,7 @@ internal class FeedModeration(
 
         act({ services.relationships.change(author.id, MemberCommand.Mute) }) {
             change { it.withSilenced(author.id, true) }
-            say("${author.pseudo} est en sourdine", Undo {
+            say(UiText.Resource(R.string.feed_member_muted_message, listOf(author.pseudo)), Undo {
                 change { it.withSilenced(author.id, false) }
                 services.relationships.change(author.id, MemberCommand.Unmute)
             })
@@ -94,7 +99,7 @@ internal class FeedModeration(
         change { it.copy(reporting = null) }
         act({ services.publications.reportPost(post.id, reason) }) {
             change { it.withRemoved(post.id, true) }
-            say("Merci, la publication est signalée.")
+            say(UiText.Resource(R.string.feed_report_succeeded_message))
         }
     }
 
@@ -104,7 +109,7 @@ internal class FeedModeration(
         change { it.copy(blocking = null) }
         act({ services.relationships.change(post.author.id, MemberCommand.Block) }) {
             change { it.withSilenced(post.author.id, true) }
-            say("${post.author.pseudo} est bloqué")
+            say(UiText.Resource(R.string.feed_member_blocked_message, listOf(post.author.pseudo)))
         }
     }
 
@@ -113,7 +118,7 @@ internal class FeedModeration(
         scope.launch {
             when (call()) {
                 is ApiResult.Success -> done()
-                is ApiResult.Error -> say("L’action a échoué. Réessayez.")
+                is ApiResult.Error -> say(UiText.Resource(R.string.feed_action_failed_message))
             }
         }
     }
@@ -129,7 +134,7 @@ internal class FeedModeration(
     }
 
     /** A notice, with [label] running [undo] when there is one; without, a failure the member can do nothing about. */
-    fun say(message: String, undo: Undo? = null, label: String = "Annuler") {
+    fun say(message: UiText, undo: Undo? = null, label: UiText = UiText.Resource(R.string.common_undo)) {
         notices++
 
         val id = "feed-$notices"

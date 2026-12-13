@@ -45,7 +45,7 @@ data class ReaderNavigation(
     val onBack: () -> Unit,
     val onOpenUser: (Long) -> Unit = {},
     val onCreateCard: (CardSource) -> Unit = {},
-    /** « Envoyer en message » for the chapter read: the root opens its sheet over the reader. */
+    /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */
     val onSendTo: (MessageShareResponse) -> Unit = {},
 )
 

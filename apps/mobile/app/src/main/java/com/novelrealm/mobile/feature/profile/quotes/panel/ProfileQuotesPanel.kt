@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -31,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenuSpec
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -48,9 +50,9 @@ import kotlin.math.roundToInt
 private const val GALLERY_REACH = 30
 
 /**
- * The "Citations" tab of a profile. The owner lifts a card with a long press to act on it, and picks several from its
+ * The "Quotes" tab of a profile. The owner lifts a card with a long press to act on it, and picks several from its
  * menu, with a bar of the selection over the profile's at the top of the screen. While the profile's header shows, the
- * tab runs below the screen: its snackbar rises by the part hidden, so that « Annuler » stays in sight.
+ * tab runs below the screen: its snackbar rises by the part hidden, so that Undo stays in sight.
  */
 @Composable
 fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
@@ -138,23 +140,25 @@ private fun QuoteLiftMenu(state: ProfileQuotesUiState, lift: NrLiftState, onActi
 
     val tile = held ?: return
     val pinned = cardKey(tile, pinned = true) == key
-    val items = quoteCommands(tile.facts(pinned)).map { command ->
-        command.menuItem { onAction(ProfileQuotesAction.Command(tile, it, pinned)) }
+    val items = mutableListOf<com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec>()
+
+    for (command in quoteCommands(tile.facts(pinned))) {
+        items += command.menuItem { onAction(ProfileQuotesAction.Command(tile, it, pinned)) }
     }
 
-    NrLiftMenu(lift, NrLiftMenuSpec(items, "Actions de la citation")) {
+    NrLiftMenu(lift, NrLiftMenuSpec(items, stringResource(R.string.profile_quote_actions_title))) {
         LiftedQuote(tile, TileLook(state.card(tile, pinned), pinned = pinned))
     }
 }
 
-/** « Publier » opens the composer on the quote's card, as La Forge's does. */
+/** “Publish” opens the composer on the quote's card, as the Forge does. */
 private fun compose(args: ProfileTabArgs, tile: QuoteTile) {
     val quote = tile.quoteId ?: return
 
     args.navigation.open(ProfileContentNavigation.Compose(quote, tile.passage))
 }
 
-/** « Envoyer en message » opens the sheet of the root on the quote's card. */
+/** “Send in a message” opens the sheet of the root on the quote's card. */
 private fun send(args: ProfileTabArgs, tile: QuoteTile) {
     val quote = tile.quoteId ?: return
 

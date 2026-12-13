@@ -15,9 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
@@ -45,15 +47,18 @@ fun MemberListsScreen(route: MemberListsRoute, navigation: MemberListsNavigation
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val requests = tabs.first() == MemberListTab.Received
     val title = when {
-        requests -> "Demandes d’abonnement"
+        requests -> stringResource(R.string.member_requests_title)
         route.pseudo.isNotBlank() -> route.pseudo
-        else -> leading.ownerPseudo ?: "Abonnés"
+        else -> leading.ownerPseudo ?: stringResource(R.string.member_followers_tab_label)
     }
 
     val received = leading.receivedCount.toInt().takeIf { it > 0 }
-    val counted = tabs.map { CountedTab(it.label, received.takeIf { _ -> it == MemberListTab.Received }) }
+    val counted = tabs.map {
+        CountedTab(stringResource(it.label), received.takeIf { _ -> it == MemberListTab.Received })
+    }
+
     val options = SearchToolbarOptions(titleContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigateUp = navigation.onBack, placeholderText = tabs[pager.currentPage].placeholder,
+        navigateUp = navigation.onBack, placeholderText = stringResource(tabs[pager.currentPage].placeholder),
         onClickCloseSearch = { query = null }, windowInsets = WindowInsets(0))
 
     NrScreen(NrFrame.Detail(), modifier = modifier) { padding ->

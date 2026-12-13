@@ -13,6 +13,8 @@ import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -90,7 +92,7 @@ class MemberListViewModelTest {
         val notice = model.uiState.value.removals.single().notice
 
         assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
-        assertEquals("Lea retiré de vos abonnés", notice.message)
+        assertEquals(UiText.Resource(R.string.member_follower_removed_message, listOf("Lea")), notice.message)
         assertTrue(writes.isEmpty())
 
         model.onAction(MemberListAction.NoticeHandled(notice.id, undo = false))
@@ -122,7 +124,8 @@ class MemberListViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
-        assertEquals("Lea vous suit désormais", model.uiState.value.notices.single().message)
+        assertEquals(UiText.Resource(R.string.member_follows_you_message, listOf("Lea")),
+            model.uiState.value.notices.single().message)
         assertEquals(1L, model.uiState.value.summary?.received)
     }
 

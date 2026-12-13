@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val MEMBER = 7L
 
-/** The profile of the reader signed in, as its owner sees it, with the posts of its "Activité" tab. */
+/** The profile of the reader signed in, as its owner sees it, with posts in the Activity tab. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)

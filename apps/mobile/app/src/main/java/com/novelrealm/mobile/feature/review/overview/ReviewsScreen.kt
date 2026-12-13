@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
@@ -59,7 +63,8 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
         Scaffold(Modifier.weight(1f), bars = ScaffoldBars(topBar = { AppBar(page.title(editing), options =
             AppBarOptions(navigateUp = back)) }, floatingActionButton = {
             if (!editing && page.hasLoaded) {
-                ScrollFloatingActionButton(page.editButton.label, Icons.Outlined.RateReview, { editing = true }, list)
+                ScrollFloatingActionButton(stringResource(page.editButtonLabel), Icons.Outlined.RateReview,
+                    { editing = true }, list)
             }
         })) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -95,10 +100,12 @@ private fun reviewsViewModel(navigation: ReviewsNavigation): ReviewsViewModel {
     )
 }
 
+@Composable
+@ReadOnlyComposable
 private fun ReviewsUiState.title(editing: Boolean): String = when {
-    !editing -> "Avis"
-    myReview == null -> "Écrire un avis"
-    else -> "Modifier mon avis"
+    !editing -> stringResource(R.string.review_overview_title)
+    myReview == null -> stringResource(R.string.review_overview_write_label)
+    else -> stringResource(R.string.review_overview_edit_label)
 }
 
 @Composable
@@ -126,12 +133,14 @@ private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -
 @Composable
 private fun editorFeedback(page: ReviewsUiState, onAction: (ReviewsAction) -> Unit): NrScreenFeedback {
     val retry = { onAction(ReviewsAction.Retry) }
-    val message = NrMessage("Avis indisponibles", page.error.orEmpty(), NrMessageActionSpec("Réessayer", retry))
+    val message = NrMessage(stringResource(R.string.review_overview_unavailable_title), page.error?.resolve().orEmpty(),
+        NrMessageActionSpec(stringResource(R.string.common_retry), retry))
     val offline = page.connectionFailed &&
         !networkAvailable()
     val phase = when {
         page.isLoading -> NrPhase.Loading(NrSkeletonPattern.Text)
-        offline -> NrPhase.Offline(message.copy(title = "Hors connexion"), hasContent = page.hasLoaded)
+        offline -> NrPhase.Offline(message.copy(title = stringResource(R.string.review_overview_offline_title)),
+            hasContent = page.hasLoaded)
         page.error != null && !page.hasLoaded -> NrPhase.Error(message)
         else -> NrPhase.Content
     }

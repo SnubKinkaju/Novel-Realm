@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
 import com.novelrealm.client.model.DirectMessageRequest
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.withoutStatusText
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -56,9 +58,9 @@ internal class SendDelivery(private val conversations: ConversationRepository,
 private const val TOO_MANY_REQUESTS = 429
 
 /** Short enough to sit under a name: what kept the item from this person. */
-private fun ApiResult.Error.reason(): String = when (code) {
-    null -> withoutStatus("Connexion impossible", undecoded = "Réponse inattendue du serveur")
-    HTTP_FORBIDDEN -> "N'accepte pas vos messages"
-    TOO_MANY_REQUESTS -> "Trop de demandes, réessayez plus tard"
-    else -> message
+private fun ApiResult.Error.reason(): UiText = when (code) {
+    null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
+    HTTP_FORBIDDEN -> UiText.Resource(R.string.messages_send_closed)
+    TOO_MANY_REQUESTS -> UiText.Resource(R.string.messages_feedback_too_many_requests)
+    else -> UiText.Raw(message)
 }

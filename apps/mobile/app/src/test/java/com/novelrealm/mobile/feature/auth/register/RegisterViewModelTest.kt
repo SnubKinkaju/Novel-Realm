@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.account.loginResponse
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
@@ -68,7 +69,7 @@ class RegisterViewModelTest {
         val conflict = httpError(HTTP_CONFLICT, body = """{"message":"$SERVER_CONFLICT_MESSAGE"}""")
         register.complete(Result.failure(conflict))
 
-        assertEquals(SERVER_CONFLICT_MESSAGE, viewModel.uiState.value.error)
+        assertEquals(UiText.Raw(SERVER_CONFLICT_MESSAGE), viewModel.uiState.value.error)
         assertEquals(AuthField.Pseudo, viewModel.uiState.value.errorField)
     }
 

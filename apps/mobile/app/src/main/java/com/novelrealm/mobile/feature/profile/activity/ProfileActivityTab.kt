@@ -20,13 +20,17 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.designsystem.row.NrStickySection
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
 import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
 
@@ -38,7 +42,7 @@ import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
 @Composable
 internal fun ProfileActivityTab(state: ProfileActivityUiState, onAction: (ProfileActivityAction) -> Unit,
     contentPadding: PaddingValues, list: LazyListState = rememberLazyListState()) {
-    val months = state.months
+    val months = state.months(LocalConfiguration.current.locales[0])
     val last = months.lastOrNull()?.posts?.lastOrNull()
     val closed = state.complete && state.memberSince != null
 
@@ -52,7 +56,8 @@ internal fun ProfileActivityTab(state: ProfileActivityUiState, onAction: (Profil
         if (closed && months.isNotEmpty()) item(key = "joined") { JoinedNode(state.memberSince) }
 
         if (state.page.empty) {
-            item(key = "empty") { TabPlaceholder(Icons.Outlined.RateReview, "Aucune publication") }
+            item(key = "empty") { TabPlaceholder(Icons.Outlined.RateReview,
+                stringResource(R.string.profile_activity_empty)) }
         }
 
         // Unkeyed: a keyed footer would hold the scroll on itself when the first page arrives above it.
@@ -69,7 +74,7 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
             below = post != context.last || context.closed || state.page.cursor != null)
         val error = state.page.revealErrors[post.id]
         val place = TimelinePlace(span, SpoilerStatus(post.id in state.page.revealing,
-            error?.memberMessage()))
+            error?.toUiText()?.resolve()))
 
         ActivityTimelineItem(post, place, TimelineEvents(
             onOpen = { onAction(ProfileActivityAction.Open(post)) },
@@ -85,6 +90,7 @@ private fun JoinedNode(since: String) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = NrSpace.sm, end = NrSpace.lg),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         ActivityRail(Icons.Outlined.Cake, RailSpan(above = true, below = false))
-        Muted { NrText(NrTextRole.Meta, "A rejoint Novel Realm en $since", Modifier.padding(top = NrSpace.sm)) }
+        Muted { NrText(NrTextRole.Meta, stringResource(R.string.profile_activity_joined_message, since),
+            Modifier.padding(top = NrSpace.sm)) }
     }
 }

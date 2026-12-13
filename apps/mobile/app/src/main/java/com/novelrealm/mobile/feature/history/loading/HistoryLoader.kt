@@ -6,7 +6,7 @@ import com.novelrealm.mobile.core.data.history.HistorySnapshotStore
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerMessage
-import com.novelrealm.mobile.core.network.presentationMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.history.overview.HistoryUiState
 import com.novelrealm.mobile.feature.history.overview.firstPage
 import com.novelrealm.mobile.feature.history.overview.loadedNovels
@@ -95,7 +95,7 @@ internal class HistoryLoader(
             when (result) {
                 is ApiResult.Success -> show(result.data, replace = numbers.first == 0, mark)
                 is ApiResult.Error -> change {
-                    val message = result.presentationMessage(ServerMessage)
+                    val message = result.toUiText(ServerMessage)
 
                     if (it.isLoadingMore) it.copy(isLoadingMore = false, pageError = message)
                     else it.copy(isLoading = false, isRefreshing = false, error = message)

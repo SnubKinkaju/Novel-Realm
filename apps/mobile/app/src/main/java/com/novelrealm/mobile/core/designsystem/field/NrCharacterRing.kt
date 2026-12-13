@@ -16,8 +16,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -54,7 +56,9 @@ fun NrCharacterRing(spec: NrBudgetSpec, modifier: Modifier = Modifier) {
         appearance.motion.effect(), label = "budget")
     val track = colors.outline
 
-    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "$left caractères restants" },
+    val remaining = pluralStringResource(R.plurals.kit_character_remaining_count, left, left)
+
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = remaining },
         Arrangement.spacedBy(NrSpace.xs), Alignment.CenterVertically) {
         if (near) {
             CompositionLocalProvider(LocalContentColor provides ink) { NrText(NrTextRole.Meta, "$left") }

@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.sheet
 
 import androidx.compose.foundation.background
@@ -18,8 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -44,7 +47,8 @@ fun NrAppearance.NrSheet(sheet: NrSheetSpec, onDismiss: () -> Unit, modifier: Mo
         Column(Modifier.fillMaxWidth().semantics { paneTitle = sheet.title }) {
             if (sheet.titled) {
                 AppBar(sheet.title, options = AppBarOptions(actions = {
-                    if (sheet.dismissible) IconButton(onDismiss) { Icon(Icons.Rounded.Close, "Fermer") }
+                    if (sheet.dismissible) IconButton(
+                        onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) }
                 }, windowInsets = WindowInsets(0)))
             }
 

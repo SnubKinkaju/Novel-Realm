@@ -15,11 +15,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Rule
 import org.junit.Test
 
 class NrChoiceGateTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -37,10 +41,10 @@ class NrChoiceGateTest {
 
         compose.onNodeWithText("Étagère marine").assert(SemanticsMatcher.expectValue(
             SemanticsProperties.ToggleableState, ToggleableState.Indeterminate))
-        compose.onNodeWithContentDescription("Rechercher").performTextInput("marine")
+        compose.onNodeWithContentDescription(resources.getString(R.string.common_search)).performTextInput("marine")
         compose.onNodeWithText("Favoris").assertDoesNotExist()
         compose.onNodeWithText("Étagère marine").performClick().assertIsOn()
-        compose.onNodeWithContentDescription("Effacer la recherche").performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_search_clear_query_description)).performClick()
         compose.onNodeWithText("Favoris").assertExists()
         compose.onNodeWithText("Étagère marine").assertIsOn()
     }

@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -25,7 +27,9 @@ internal fun SendButton(content: ComposerBarContent, onSend: () -> Unit) {
 
     val icon = if (content.editing) Icons.Filled.Check else Icons.Filled.ArrowUpward
 
-    NrIconButton(NrIconButtonSpec(content.sendLabel, icon, NrIconKind.Tonal, status), onSend)
+    NrIconButton(
+        NrIconButtonSpec(content.sendLabel ?: stringResource(R.string.common_publish), icon, NrIconKind.Tonal, status),
+        onSend)
 }
 
 @Composable

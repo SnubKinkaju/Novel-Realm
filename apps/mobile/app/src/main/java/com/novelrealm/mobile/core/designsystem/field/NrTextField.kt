@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -86,13 +88,15 @@ private fun NrAppearance.FieldButtons(field: NrFieldModel, revealed: Boolean, on
 
     Row {
         if (field.canClear) {
-            NrIconButton(NrIconButtonSpec("Effacer le champ", Icons.Outlined.Close), onClear, owner = appearance)
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.kit_field_clear_description), Icons.Outlined.Close),
+                onClear, owner = appearance)
         }
 
         if (field.kind == NrFieldKind.Password) {
             val icon = if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility
-            val verb = if (revealed) "Masquer" else "Afficher"
-            NrIconButton(NrIconButtonSpec("$verb le mot de passe", icon), onTogglePassword, owner = appearance)
+            val label = stringResource(if (revealed) R.string.kit_field_hide_password_description
+            else R.string.kit_field_show_password_description)
+            NrIconButton(NrIconButtonSpec(label, icon), onTogglePassword, owner = appearance)
         }
     }
 }
@@ -123,7 +127,8 @@ fun NrAppearance.NrSearchField(query: TextFieldValue, events: NrSearchEvents, mo
         placeholder = { Text(events.label, style = MaterialTheme.typography.bodyMedium) },
         leadingIcon = { appearance.SearchLeading(events.onClose, state.enabled) },
         trailingIcon = if (query.text.isEmpty() || !state.editable) null else ({
-            NrIconButton(NrIconButtonSpec("Effacer la recherche", Icons.Outlined.Close), {
+            NrIconButton(
+                NrIconButtonSpec(stringResource(R.string.kit_search_clear_query_description), Icons.Outlined.Close), {
                 events.onChange(TextFieldValue())
                 focus.requestFocus()
             }, owner = appearance)
@@ -142,7 +147,8 @@ fun NrAppearance.NrSearchField(query: TextFieldValue, events: NrSearchEvents, mo
 private fun NrAppearance.SearchLeading(close: (() -> Unit)?, enabled: Boolean) {
     if (close == null) Icon(Icons.Outlined.Search, null) else {
         val status = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
-        val button = NrIconButtonSpec("Quitter la recherche", Icons.AutoMirrored.Outlined.ArrowBack, state = status)
+        val button = NrIconButtonSpec(stringResource(R.string.kit_search_exit_description),
+            Icons.AutoMirrored.Outlined.ArrowBack, state = status)
         NrIconButton(button, close, owner = this@SearchLeading)
     }
 }

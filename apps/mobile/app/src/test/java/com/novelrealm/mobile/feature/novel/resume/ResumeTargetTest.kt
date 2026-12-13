@@ -4,6 +4,8 @@ import com.novelrealm.client.model.NovelResumeResponse
 import com.novelrealm.client.model.ResumeChapter
 import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,13 +21,16 @@ class ResumeTargetTest {
 
     @Test
     fun aFirstVisitStartsAtTheFirstChapter() {
-        assertEquals(ResumeTarget(Chapters[0], "Commencer"), target(ResumeMode.START, 0))
+        assertEquals(ResumeTarget(Chapters[0], UiText.Resource(R.string.novel_resume_start_label)),
+            target(ResumeMode.START, 0))
     }
 
     @Test
     fun theServerCanResumeALaterChapter() {
-        assertEquals(ResumeTarget(Chapters[2], "Reprendre ch. 3"), target(ResumeMode.RESUME, 2))
-        assertEquals(ResumeTarget(Chapters[2], "Reprendre ch. 3 · 42 %"), target(ResumeMode.RESUME, 2, 42))
+        assertEquals(ResumeTarget(Chapters[2], UiText.Resource(R.string.novel_resume_chapter_label, listOf(3))),
+            target(ResumeMode.RESUME, 2))
+        assertEquals(ResumeTarget(Chapters[2], UiText.Resource(R.string.novel_resume_chapter_progress_label,
+            listOf(3, 42))), target(ResumeMode.RESUME, 2, 42))
     }
 
     @Test

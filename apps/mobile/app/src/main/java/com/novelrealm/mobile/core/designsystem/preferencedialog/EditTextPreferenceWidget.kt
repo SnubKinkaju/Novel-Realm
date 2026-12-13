@@ -1,6 +1,9 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.preferencedialog
 
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -22,8 +25,9 @@ fun EditTextPreferenceWidget(title: String, value: String, onChange: (String) ->
     draft?.let { text ->
         AlertDialog(onDismissRequest = { draft = null }, title = { Text(title) }, text = {
             OutlinedTextField(text, { draft = it }, label = { Text(title) }, singleLine = true)
-        }, dismissButton = { TextButton({ draft = null }) { Text("Annuler") } }, confirmButton = {
-            TextButton({ draft = null; onChange(text) }) { Text("Enregistrer") }
+        }, dismissButton = { TextButton({ draft = null }) { Text(stringResource(R.string.common_cancel)) } },
+            confirmButton = {
+            TextButton({ draft = null; onChange(text) }) { Text(stringResource(R.string.common_save)) }
         })
     }
 }

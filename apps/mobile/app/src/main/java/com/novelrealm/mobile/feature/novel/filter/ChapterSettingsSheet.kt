@@ -18,6 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.client.model.ChapterViewRequest
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
@@ -37,27 +40,34 @@ internal fun ChapterSettingsSheet(page: NovelDetailUiState, onAction: (NovelDeta
         keepOpen = true)) }
     TabbedDialog(onDismissRequest = { onAction(NovelDetailAction.ShowFilters(false)) },
         tabOverflowMenuContent = { close ->
-            DropdownMenuItem(text = { Text("Définir par défaut") }, enabled = saved != null,
+            DropdownMenuItem(text = { Text(stringResource(R.string.novel_chapter_settings_set_default_label)) },
+                enabled = saved != null,
                 onClick = { close(); confirm = true })
-            DropdownMenuItem(text = { Text("Réinitialiser") }, onClick = { close(); write(InheritedView) })
-            DropdownMenuItem(text = { Text("Gestes de balayage") }, onClick = { close(); gestures = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.common_reset)) },
+                onClick = { close(); write(InheritedView) })
+            DropdownMenuItem(text = { Text(stringResource(R.string.novel_chapter_swipe_settings_label)) },
+                onClick = { close(); gestures = true })
         }) { index ->
 
         ChapterSettingsPage(page, index, write, onAction)
     }
 
     if (confirm) {
-        NrConfirmDialog(NrConfirmation("Paramètres des chapitres",
-            "Utiliser ces paramètres par défaut pour vos romans ?", "OK"), NrConfirmEvents({
+        NrConfirmDialog(NrConfirmation(stringResource(R.string.novel_chapter_settings_title),
+            stringResource(R.string.novel_chapter_settings_confirm),
+            stringResource(R.string.novel_chapter_settings_ok_label)), NrConfirmEvents({
             confirm = false
             saved?.let { onAction(NovelDetailAction.ApplyView(true, it.effective, keepOpen = true)) }
         }, { confirm = false }))
     }
 
-    if (gestures) AlertDialog(onDismissRequest = { gestures = false }, title = { Text("Gestes de balayage") },
+    if (gestures) AlertDialog(onDismissRequest = { gestures = false },
+        title = { Text(stringResource(R.string.novel_chapter_swipe_settings_label)) },
         text = { Column { ChapterSwipeMode.entries.forEach {
-            RadioItem(it.label, it == page.swipes) { onAction(NovelDetailAction.SetSwipes(it)); gestures = false }
-        } } }, confirmButton = { TextButton({ gestures = false }) { Text("Fermer") } })
+            RadioItem(stringResource(it.label), it == page.swipes) {
+                onAction(NovelDetailAction.SetSwipes(it)); gestures = false
+            }
+        } } }, confirmButton = { TextButton({ gestures = false }) { Text(stringResource(R.string.common_close)) } })
 }
 
 @Composable
@@ -73,10 +83,12 @@ private fun ChapterSettingsPage(page: NovelDetailUiState, index: Int, write: (Ch
         } else if (page.viewError == null) LinearProgressIndicator(Modifier.fillMaxWidth())
 
         page.viewError?.let {
-            Text(it, Modifier.padding(horizontal = TabbedDialogPaddings.Horizontal),
+            Text(it.resolve(), Modifier.padding(horizontal = TabbedDialogPaddings.Horizontal),
                 color = MaterialTheme.colorScheme.error)
 
-            if (saved == null) TextButton({ onAction(NovelDetailAction.ShowFilters(true)) }) { Text("Réessayer") }
+            if (saved == null) TextButton({ onAction(NovelDetailAction.ShowFilters(true)) }) {
+                Text(stringResource(R.string.common_retry))
+            }
         }
     }
 }

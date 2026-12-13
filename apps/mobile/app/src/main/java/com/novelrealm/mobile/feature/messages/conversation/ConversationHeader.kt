@@ -15,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -33,9 +35,10 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
     onInfo: () -> Unit) {
     val peer = chat.member
     val colors = MaterialTheme.colorScheme
+    val viewProfile = stringResource(R.string.messages_conversation_view_profile_description)
 
     AppBar(titleContent = {
-        Row(Modifier.heightIn(min = NrSize.touch).clickable(onClickLabel = "Voir le profil") { nav.onMember(peer.id) },
+        Row(Modifier.heightIn(min = NrSize.touch).clickable(onClickLabel = viewProfile) { nav.onMember(peer.id) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
             UserAvatar(peer.avatar(), NrSize.iconState)
             Column {
@@ -43,13 +46,16 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
                     style = MaterialTheme.typography.titleSmall)
 
                 when {
-                    typing -> Text("écrit…", color = colors.primary, style = MaterialTheme.typography.labelMedium)
-                    chat.muted -> Text("En sourdine", color = colors.onSurfaceVariant,
+                    typing -> Text(stringResource(R.string.messages_conversation_typing_state), color = colors.primary,
+                        style = MaterialTheme.typography.labelMedium)
+                    chat.muted -> Text(stringResource(R.string.messages_conversation_muted_state),
+                        color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }, options = AppBarOptions(navigateUp = nav.onBack, actions = {
-        NrIconButton(NrIconButtonSpec("Infos de la conversation", Icons.Outlined.Info), onInfo)
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.messages_conversation_info_description),
+            Icons.Outlined.Info), onInfo)
     }, windowInsets = WindowInsets(0)))
 }

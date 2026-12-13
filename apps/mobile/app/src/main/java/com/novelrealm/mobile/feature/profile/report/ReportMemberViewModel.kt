@@ -7,9 +7,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +21,7 @@ import kotlinx.coroutines.launch
 internal const val MAX_REPORT_REASON = 1000
 
 data class ReportMemberUiState(val reason: String = "", val busy: Boolean = false, val sent: Boolean = false,
-    val error: String? = null)
+    val error: UiText? = null)
 
 sealed interface ReportMemberAction {
     data class Edit(val reason: String) : ReportMemberAction
@@ -53,7 +54,7 @@ class ReportMemberViewModel(private val memberId: Long, private val handle: Save
         viewModelScope.launch {
             when (val result = relationships.report(memberId, reason)) {
                 is ApiResult.Success -> state.update { it.copy(busy = false, sent = true) }
-                is ApiResult.Error -> state.update { it.copy(busy = false, error = result.memberMessage()) }
+                is ApiResult.Error -> state.update { it.copy(busy = false, error = result.toUiText()) }
             }
         }
     }

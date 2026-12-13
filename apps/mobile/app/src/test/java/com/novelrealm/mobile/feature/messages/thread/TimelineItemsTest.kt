@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.messages.thread
 
 import com.novelrealm.client.model.DeliveryStatus
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import java.time.Instant
@@ -25,7 +27,8 @@ class TimelineItemsTest {
 
         assertEquals(TimelineItem.Start, items.last())
         assertTrue(items[items.size - 2] is TimelineItem.Divider)
-        assertEquals(TimelineItem.Status("Envoyé", SendStatus.Sent, items.filterIsInstance<TimelineItem.Status>()
+        assertEquals(TimelineItem.Status(UiText.Resource(R.string.messages_status_sent), SendStatus.Sent,
+            items.filterIsInstance<TimelineItem.Status>()
             .single().clientId), items.first())
         assertEquals(listOf(2L, 1L), items.filterIsInstance<TimelineItem.Message>().map { it.message.id })
     }
@@ -36,7 +39,7 @@ class TimelineItemsTest {
         val yours = timelineItems(TimelineInput(listOf(message(1, peer, 0), seen), peer), ZoneOffset.UTC)
         val theirs = timelineItems(TimelineInput(listOf(seen, message(3, peer, 60)), peer), ZoneOffset.UTC)
 
-        assertEquals("Vu", (yours.first() as TimelineItem.Status).text)
+        assertEquals(UiText.Resource(R.string.messages_status_seen), (yours.first() as TimelineItem.Status).text)
         assertFalse(theirs.any { it is TimelineItem.Status })
     }
 
@@ -51,7 +54,8 @@ class TimelineItemsTest {
             (items.first() as TimelineItem.Status).text
         }
 
-        assertEquals(listOf("Envoi…", "En attente", "Non envoyé · Réessayer"), texts)
+        assertEquals(listOf(R.string.messages_status_sending, R.string.messages_status_waiting,
+            R.string.messages_status_failed).map { UiText.Resource(it) }, texts)
     }
 
     @Test

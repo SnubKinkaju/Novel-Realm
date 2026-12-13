@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
 import com.novelrealm.mobile.core.designsystem.badge.Badge
@@ -32,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.grid.ContinueSize
 import com.novelrealm.mobile.core.designsystem.grid.CoverBadges
 import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.catalogcover.CoverListRow
 import com.novelrealm.mobile.core.ui.catalogcover.CoverRowContent
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
@@ -41,6 +43,8 @@ import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.unreadDescription
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 import com.novelrealm.mobile.feature.library.resume.coverPlayLabel
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 private const val READ_ALPHA = 0.6f
 
@@ -63,7 +67,7 @@ internal data class LibraryCoverUiState(
     val resume: CoverResume? = null,
 )
 
-internal data class CoverResume(val chapterId: Long, val label: String)
+internal data class CoverResume(val chapterId: Long, val label: UiText)
 
 internal fun LibraryUiState.coverOf(item: LibraryItemResponse): LibraryCoverUiState {
     val unread = item.unreadCount()
@@ -87,9 +91,10 @@ internal fun LibraryCover(cover: LibraryCoverUiState, layout: LibraryLayout, onE
             cover.resume?.let { target -> { onEvent(PageEvent.Resume(cover.id, target.chapterId)) } })
     }
 
+    val unread = unreadDescription(cover.unread).resolve()
     val describe = modifier.semantics {
         selected = cover.selected
-        stateDescription = unreadDescription(cover.unread)
+        stateDescription = unread
 
         if (layout == LibraryLayout.COVER_ONLY) contentDescription = cover.title
     }
@@ -98,7 +103,8 @@ internal fun LibraryCover(cover: LibraryCoverUiState, layout: LibraryLayout, onE
     val badge: @Composable RowScope.() -> Unit = { CountBadges(cover) }
 
     val artwork = GridArtwork(art, cover.title.takeUnless { layout == LibraryLayout.COVER_ONLY }, cover.alpha,
-        CoverBadges(badge), actions.resume, resumeLabel = cover.resume?.label ?: "Reprendre")
+        CoverBadges(badge), actions.resume, resumeLabel = cover.resume?.label?.resolve()
+            ?: stringResource(R.string.common_resume))
     val selection = GridSelection(cover.selected, actions.click, actions.hold)
 
     when (layout) {
@@ -120,7 +126,8 @@ private fun CoverRow(cover: LibraryCoverUiState, actions: CoverActions, modifier
         BadgeGroup { CountBadges(cover) }
         actions.resume?.let { resume ->
             Box(Modifier.padding(start = 8.dp)) {
-                ContinueReadingButton(ContinueSize.Small, resume, label = cover.resume?.label ?: "Reprendre")
+                ContinueReadingButton(ContinueSize.Small, resume,
+                    label = cover.resume?.label?.resolve() ?: stringResource(R.string.common_resume))
             }
         }
     }

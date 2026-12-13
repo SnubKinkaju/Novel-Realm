@@ -1,9 +1,11 @@
 package com.novelrealm.mobile.feature.profile.quotes.grid
 
-import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
 import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesUiState
@@ -15,9 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-private const val WITHDRAWN = "Citation retirée du profil"
-private const val PIN_FAILED = "Impossible d’épingler la citation."
-private const val REMOVED = "Citation supprimée"
 
 /**
  * The state of the grid, which [change] edits, and its two lists: the edits change them in place, not load them
@@ -36,7 +35,7 @@ internal class QuoteGrid(
 /**
  * What the owner changes from the grid: the pin, the publications, the deletions. Each shows at once, the pinned card
  * moving first or back in its place and the counts of the profile following, so that nothing loads again. A deletion
- * waits for its « Annuler », and is sent when [scope] ends if it still waits.
+ * waits for its Undo action, and is sent when [scope] ends if it still waits.
  */
 internal class QuoteEdits(
     private val scope: CoroutineScope,
@@ -46,7 +45,11 @@ internal class QuoteEdits(
 ) {
     private val state = grid.state
     private var pinnedPost: Long? = null
-    private val removals = DeferredCommits<QuoteTile>(scope) { pending -> grid.change { it.copy(removals = pending) } }
+    private val removals = DeferredCommits<QuoteTile>(scope) { pending -> grid.change { current ->
+        current.copy(removals = pending.map { commit -> commit.copy(notice = commit.notice.copy(
+            message = UiText.Resource(R.string.profile_quote_removed_message),
+            actionLabel = UiText.Resource(R.string.common_undo))) })
+    } }
 
     /** Follows the pin the profile reports, which may come from the Fil or from the page of the pinned quote. */
     fun pinned(postId: Long?) {
@@ -90,7 +93,7 @@ internal class QuoteEdits(
         if (result is ApiResult.Success) return grid.edited()
 
         pinnedPost = before?.postId
-        grid.change { it.copy(pinned = before, message = PIN_FAILED) }
+        grid.change { it.copy(pinned = before, message = UiText.Resource(R.string.profile_quote_pin_failed)) }
     }
 
     fun withdraw(tiles: List<QuoteTile>) {
@@ -101,11 +104,15 @@ internal class QuoteEdits(
             posts.forEach { post ->
                 when (val result = content.withdraw(post)) {
                     is ApiResult.Success -> withdrawn(post)
-                    is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
+                    is ApiResult.Error -> grid.change { it.copy(message = result.toUiText()) }
                 }
             }
 
-            if (posts.isNotEmpty()) grid.change { it.copy(message = it.message ?: WITHDRAWN) }
+            if (posts.isNotEmpty()) {
+                grid.change {
+                    it.copy(message = it.message ?: UiText.Resource(R.string.profile_quote_withdrawn_message))
+                }
+            }
         }
     }
 
@@ -120,7 +127,7 @@ internal class QuoteEdits(
 
     fun remove(tiles: List<QuoteTile>) {
         grid.change { it.copy(selection = emptySet()) }
-        tiles.forEach { tile -> removals.stage(tile, REMOVED) { delete(tile) } }
+        tiles.forEach { tile -> removals.stage(tile, "") { delete(tile) } }
     }
 
     /** The undo of a deletion ran out, or was used. */
@@ -133,7 +140,7 @@ internal class QuoteEdits(
 
         when (val result = quotes.delete(quote)) {
             is ApiResult.Success -> deleted(quote, tile.postId != null)
-            is ApiResult.Error -> grid.change { it.copy(message = result.memberMessage()) }
+            is ApiResult.Error -> grid.change { it.copy(message = result.toUiText()) }
         }
     }
 

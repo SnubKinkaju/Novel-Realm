@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 
@@ -39,10 +41,14 @@ internal sealed interface ShelfRowCommand {
 @Composable
 internal fun ShelfRow(model: ShelfRowModel, onCommand: (ShelfRowCommand) -> Unit, modifier: Modifier = Modifier,
     handleModifier: Modifier = Modifier) {
+    val moveUpLabel = stringResource(R.string.library_shelf_move_up_description)
+    val moveDownLabel = stringResource(R.string.library_shelf_move_down_description)
     val reorder = buildList {
-        if (model.index > 0) add(CustomAccessibilityAction("Monter") { onCommand(ShelfRowCommand.Move(-1)); true })
+        if (model.index > 0) add(CustomAccessibilityAction(moveUpLabel) {
+            onCommand(ShelfRowCommand.Move(-1)); true
+        })
 
-        if (model.index + 1 < model.size) add(CustomAccessibilityAction("Descendre") { onCommand(ShelfRowCommand
+        if (model.index + 1 < model.size) add(CustomAccessibilityAction(moveDownLabel) { onCommand(ShelfRowCommand
             .Move(1)); true })
     }
 
@@ -58,8 +64,12 @@ internal fun ShelfRow(model: ShelfRowModel, onCommand: (ShelfRowCommand) -> Unit
             }
 
             Text(model.shelf.name, Modifier.weight(1f))
-            IconButton({ onCommand(ShelfRowCommand.Rename) }) { Icon(Icons.Rounded.Edit, "Renommer la catégorie") }
-            IconButton({ onCommand(ShelfRowCommand.Delete) }) { Icon(Icons.Rounded.Delete, "Supprimer") }
+            IconButton({ onCommand(ShelfRowCommand.Rename) }) {
+                Icon(Icons.Rounded.Edit, stringResource(R.string.library_shelf_rename_description))
+            }
+
+            IconButton({ onCommand(ShelfRowCommand.Delete) }) { Icon(Icons.Rounded.Delete,
+                stringResource(R.string.common_delete)) }
         }
     }
 }

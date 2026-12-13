@@ -2,17 +2,19 @@ package com.novelrealm.mobile.feature.quote.gallery.viewer
 
 import android.content.Intent
 import android.graphics.Bitmap
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.quote.stage.aspect
 
 /** What can be done with the item shown: the four of the bottom row, then the post of a profile's card. */
 internal enum class GalleryCommand { SHARE, SEND, SAVE, NOVEL, EDIT, POST }
 
 /** The notices of the viewer, each shown once. */
-internal enum class GalleryNotice(val message: String) {
-    SAVED("Image enregistrée dans la galerie"),
-    SAVE_FAILED("Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez."),
-    SHARE_FAILED("Impossible de partager la carte."),
+internal enum class GalleryNotice(val message: UiText) {
+    SAVED(UiText.Resource(R.string.quote_gallery_saved_message)),
+    SAVE_FAILED(UiText.Resource(R.string.quote_gallery_save_failed_message)),
+    SHARE_FAILED(UiText.Resource(R.string.quote_gallery_share_failed_message)),
 }
 
 /**

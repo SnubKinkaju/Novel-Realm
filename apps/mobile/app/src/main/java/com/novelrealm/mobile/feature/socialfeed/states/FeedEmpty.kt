@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
@@ -32,7 +33,9 @@ import com.novelrealm.mobile.feature.socialfeed.suggestions.SuggestionLinks
 /** An empty « Communauté »: one icon and one line; « Publier » keeps its place at the bottom. */
 @Composable
 fun CommunityEmpty(modifier: Modifier = Modifier) {
-    EmptyContent("Soyez le premier à publier", modifier) { StateIcon(Icons.Outlined.EditNote) }
+    EmptyContent(stringResource(com.novelrealm.mobile.R.string.feed_empty_first_post), modifier) {
+        StateIcon(Icons.Outlined.EditNote)
+    }
 }
 
 /**
@@ -50,7 +53,11 @@ fun FollowingEmpty(elsewhere: FeedElsewhere, modifier: Modifier = Modifier) {
 /** A tab that could not load anything: the reason and « Réessayer », as on the other screens of the app. */
 @Composable
 fun FeedError(message: String, retry: () -> Unit, modifier: Modifier = Modifier) {
-    EmptyContent(message, modifier, listOf(EmptyScreenCommand("Réessayer", Icons.Outlined.Refresh, retry))) {
+    val retryCommand = EmptyScreenCommand(
+        stringResource(com.novelrealm.mobile.R.string.common_retry), Icons.Outlined.Refresh, retry,
+    )
+
+    EmptyContent(message, modifier, listOf(retryCommand)) {
         StateIcon(Icons.Outlined.CloudOff)
     }
 }
@@ -62,10 +69,19 @@ fun CaughtUpRow(elsewhere: FeedElsewhere, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(NrSize.iconAction),
             tint = materialAppearance().colors.inkMuted)
-        NrText(NrTextRole.Secondary, "Vous êtes à jour")
+        NrText(NrTextRole.Secondary, stringResource(com.novelrealm.mobile.R.string.feed_caught_up_state))
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-            NrPillButton(NrPillSpec("Voir la Communauté", NrPillStyle.Outlined), elsewhere.community)
-            NrPillButton(NrPillSpec("Trouver des lecteurs", NrPillStyle.Outlined), elsewhere.readers)
+            NrPillButton(
+                NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_view_community_label),
+                    NrPillStyle.Outlined),
+                elsewhere.community,
+            )
+
+            NrPillButton(
+                NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_find_readers_label),
+                    NrPillStyle.Outlined),
+                elsewhere.readers,
+            )
         }
     }
 }

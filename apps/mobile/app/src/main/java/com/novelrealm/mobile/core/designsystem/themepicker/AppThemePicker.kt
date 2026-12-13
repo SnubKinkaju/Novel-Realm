@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -45,8 +46,9 @@ fun AppThemePicker(choice: PaletteOptions, onSelect: (ThemePalette) -> Unit, mod
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.bodyMedium
-    val columnWidth = remember(themes, measurer, labelStyle, density) {
-        val words = themes.flatMap { it.label.split(' ', '-') }
+    val labels = themes.associateWith { stringResource(it.label) }
+    val columnWidth = remember(labels, measurer, labelStyle, density) {
+        val words = labels.values.flatMap { it.split(' ', '-') }
         val widest = words.maxOf { measurer.measure(it, labelStyle, maxLines = 1).size.width }
         maxOf(PreviewWidth, with(density) { widest.toDp() })
     }
@@ -61,7 +63,7 @@ fun AppThemePicker(choice: PaletteOptions, onSelect: (ThemePalette) -> Unit, mod
                     choice.copy(theme = theme))
                 NovelRealmTheme(preview) { AppThemePreviewItem(active, Modifier.width(PreviewWidth)) }
                 Spacer(Modifier.height(8.dp))
-                Text(theme.label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, minLines = 2,
+                Text(labels.getValue(theme), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, minLines = 2,
                     style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

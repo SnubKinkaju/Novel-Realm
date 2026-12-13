@@ -24,8 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.toColorInt
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.quotecard.CardTint
 import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
@@ -82,6 +84,7 @@ private fun pictureChoices(context: StageContext, onPickPhoto: () -> Unit): List
 }
 
 /** The cover of the novel, its retry once it failed to load, or a faint swatch for a novel without one. */
+@Composable
 private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): BackdropChoice {
     val context = swatches.context
     val state = context.state
@@ -89,7 +92,9 @@ private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): Backdro
     val failed = state.cover == CoverStatus.Failed
     val usable = swatches.enabled && !coverless
     val chosen = swatches.card.picture.source == PictureSource.COVER && usable
-    val spec = NrSwatchSpec(if (failed) "Réessayer la couverture" else "Couverture", chosen, usable, picture = true)
+    val retry = stringResource(R.string.quote_backdrop_retry_cover_label)
+    val coverLabel = stringResource(R.string.quote_backdrop_cover_label)
+    val spec = NrSwatchSpec(if (failed) retry else coverLabel, chosen, usable, picture = true)
     val tap = {
         swatches.guard {
             when {
@@ -111,10 +116,13 @@ private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): Backdro
 }
 
 /** The reader's photo, chosen again from the swatch once picked, or the picker before. */
+@Composable
 private fun photoChoice(swatches: PictureSwatches, photo: ImageBitmap?, onPickPhoto: () -> Unit): BackdropChoice {
     val picture = swatches.card.picture
     val chosen = picture.source == PictureSource.PHOTO
-    val spec = NrSwatchSpec(if (photo == null) "Choisir une photo" else "Photo", chosen && swatches.enabled,
+    val choosePhoto = stringResource(R.string.quote_backdrop_choose_photo_label)
+    val photoLabel = stringResource(R.string.quote_backdrop_photo_label)
+    val spec = NrSwatchSpec(if (photo == null) choosePhoto else photoLabel, chosen && swatches.enabled,
         swatches.enabled, picture = true)
     val tap = {
         swatches.guard {
@@ -132,20 +140,23 @@ private fun photoChoice(swatches: PictureSwatches, photo: ImageBitmap?, onPickPh
     }, tap)
 }
 
+@Composable
 private fun tintChoices(context: StageContext): List<BackdropChoice> {
     val state = context.state
     val card = state.card ?: return emptyList()
     val colors = state.scenes.current?.scene?.frame?.catalogue?.colors
     val palette = state.swatches.palette.map(::Color)
     val fixed = listOf(
-        Triple(CardTint.PAPER, "Papier", colors?.paper?.let(::parsed)),
-        Triple(CardTint.NIGHT, "Nuit", colors?.night?.let(::parsed)),
-        Triple(CardTint.PALETTE_1, "Couleur de la couverture 1", palette.getOrNull(0)),
-        Triple(CardTint.PALETTE_2, "Couleur de la couverture 2", palette.getOrNull(1)),
-        Triple(CardTint.PALETTE_3, "Couleur de la couverture 3", palette.getOrNull(2)),
+        Triple(CardTint.PAPER, stringResource(R.string.quote_backdrop_paper_label), colors?.paper?.let(::parsed)),
+        Triple(CardTint.NIGHT, stringResource(R.string.quote_backdrop_night_label), colors?.night?.let(::parsed)),
+        Triple(CardTint.PALETTE_1, stringResource(R.string.quote_backdrop_cover_color_one_label), palette.getOrNull(0)),
+        Triple(CardTint.PALETTE_2, stringResource(R.string.quote_backdrop_cover_color_two_label), palette.getOrNull(1)),
+        Triple(CardTint.PALETTE_3, stringResource(R.string.quote_backdrop_cover_color_three_label),
+            palette.getOrNull(2)),
     )
 
-    val auto = BackdropChoice(CardTint.AUTO.name, NrSwatchSpec("Automatique", card.look.tint == CardTint.AUTO), {
+    val auto = BackdropChoice(CardTint.AUTO.name, NrSwatchSpec(
+        stringResource(R.string.quote_backdrop_auto_label), card.look.tint == CardTint.AUTO), {
         SplitCircle(palette.getOrElse(0) { Color.DarkGray }, palette.getOrElse(1) { Color.Gray })
     }) { context.onAction(ForgeAction.Edit(CardEdit.Tint(CardTint.AUTO))) }
 

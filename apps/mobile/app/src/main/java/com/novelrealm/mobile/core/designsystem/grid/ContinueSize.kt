@@ -13,8 +13,10 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 
 internal enum class ContinueSize(val button: Dp, val icon: Dp) { Small(28.dp, 16.dp), Large(32.dp, 20.dp) }
 
@@ -28,7 +30,7 @@ internal fun ContinueReadingButton(
     size: ContinueSize,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Reprendre",
+    label: String = stringResource(R.string.common_resume),
 ) {
     Box(modifier = modifier) {
         FilledIconButton(

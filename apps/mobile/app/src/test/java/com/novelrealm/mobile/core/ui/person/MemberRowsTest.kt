@@ -6,6 +6,8 @@ import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.client.model.NovelFaceResponse
 import com.novelrealm.client.model.SuggestionKind
 import com.novelrealm.client.model.SuggestionReasonResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,20 +34,27 @@ class MemberRowsTest {
 
     @Test
     fun aCompactRowSaysTheRelationInOneWord() {
-        assertEquals("Abonné", relationLabel(MemberRelationStatus.FOLLOWING, followsYou = true))
-        assertEquals("En attente", relationLabel(MemberRelationStatus.REQUESTED, followsYou = false))
-        assertEquals("Vous suit", relationLabel(MemberRelationStatus.NONE, followsYou = true))
+        assertEquals(UiText.Resource(R.string.ui_follow_following_label),
+            relationLabel(MemberRelationStatus.FOLLOWING, followsYou = true))
+        assertEquals(UiText.Resource(R.string.ui_follow_pending_label),
+            relationLabel(MemberRelationStatus.REQUESTED, followsYou = false))
+        assertEquals(UiText.Resource(R.string.ui_person_follows_you_label),
+            relationLabel(MemberRelationStatus.NONE, followsYou = true))
         assertNull(relationLabel(MemberRelationStatus.NONE, followsYou = false))
     }
 
     @Test
     fun eachReasonReadsAsAFrenchSentence() {
-        assertEquals("Lit aussi Dune", reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()?.text()?.text)
-        assertEquals("3 romans en commun", reason(SuggestionKind.SHARED_NOVELS, 3).toPersonReason()?.text()?.text)
-        assertEquals("lit aussi Dune",
-            reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()?.text(capital = false)?.text)
-        assertEquals("Suivi par Marc et Ilyas", reason(SuggestionKind.FOLLOWED_BY, 2).toPersonReason()?.text()?.text)
-        assertEquals("Suivi par Marc et 4 autres", reason(SuggestionKind.FOLLOWED_BY, 5).toPersonReason()?.text()?.text)
+        assertEquals(UiText.Resource(R.string.ui_person_also_reads_label, listOf("Dune")),
+            reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()?.text())
+        assertEquals(UiText.Plural(R.plurals.ui_person_shared_count, 3, listOf(3L)),
+            reason(SuggestionKind.SHARED_NOVELS, 3).toPersonReason()?.text())
+        assertEquals(listOf("Dune"),
+            (reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()?.text() as UiText.Resource).args)
+        assertEquals(UiText.Resource(R.string.ui_person_followed_two_label, listOf("Marc", "Ilyas")),
+            reason(SuggestionKind.FOLLOWED_BY, 2).toPersonReason()?.text())
+        assertEquals(UiText.Plural(R.plurals.ui_person_other_followers_count, 4, listOf("Marc", 4L)),
+            reason(SuggestionKind.FOLLOWED_BY, 5).toPersonReason()?.text())
         assertNull(reason(SuggestionKind.FOLLOWS_YOU, 0).toPersonReason())
     }
 
@@ -54,11 +63,16 @@ class MemberRowsTest {
         val follower = member(MemberRelationStatus.NONE, followsYou = true)
         val reason = reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()
 
-        assertEquals("Vous suit · lit aussi Dune", follower.toPersonRow(MemberRowLook(reason = reason)).detail()?.text)
-        assertEquals("Lit aussi Dune",
-            member(MemberRelationStatus.NONE).toPersonRow(MemberRowLook(reason = reason)).detail()?.text)
-        assertEquals("Vous suit", member(MemberRelationStatus.NONE, followsYou = true).toCompactRow().detail()?.text)
-        assertEquals("Abonné", member(MemberRelationStatus.FOLLOWING).toCompactRow().detail()?.text)
+        assertEquals(
+            listOf(UiText.Resource(R.string.ui_person_follows_you_label),
+                UiText.Resource(R.string.ui_person_also_reads_label, listOf("Dune"))),
+                    follower.toPersonRow(MemberRowLook(reason = reason)).detail())
+        assertEquals(listOf(UiText.Resource(R.string.ui_person_also_reads_label, listOf("Dune"))),
+            member(MemberRelationStatus.NONE).toPersonRow(MemberRowLook(reason = reason)).detail())
+        assertEquals(listOf(UiText.Resource(R.string.ui_person_follows_you_label)),
+            member(MemberRelationStatus.NONE, followsYou = true).toCompactRow().detail())
+        assertEquals(listOf(UiText.Resource(R.string.ui_follow_following_label)),
+            member(MemberRelationStatus.FOLLOWING).toCompactRow().detail())
         assertNull(member(MemberRelationStatus.NONE).toCompactRow().detail())
     }
 }

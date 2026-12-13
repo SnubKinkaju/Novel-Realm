@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,7 +67,8 @@ internal fun SharedShelfContent(state: SharedShelfUiState, padding: PaddingValue
     }
 
     if (page.empty) {
-        EmptyScreen("Étagère vide", Modifier.fillMaxSize().padding(padding), actions = null)
+        EmptyScreen(stringResource(R.string.profile_shelf_empty),
+            Modifier.fillMaxSize().padding(padding), actions = null)
 
         return
     }

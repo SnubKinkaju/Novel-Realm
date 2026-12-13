@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.novelrealm.mobile.core.ui.download
@@ -30,8 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 
 private val StateLayerSize = 40.dp
@@ -63,7 +66,8 @@ fun ChapterDownloadIndicator(indication: ChapterDownloadIndication, enabled: Boo
     when (indication.state) {
         ChapterDownloadPhase.NOT_DOWNLOADED -> IndicatorBox(IndicatorClicks(enabled,
             { onTap(ChapterDownloadTap.START) }, { onTap(ChapterDownloadTap.START_NOW) }), modifier) {
-            Icon(Icons.Outlined.ArrowCircleDown, "Télécharger", Modifier.size(IndicatorSize).alpha(SECONDARY_ALPHA),
+            Icon(Icons.Outlined.ArrowCircleDown, stringResource(R.string.common_download),
+                Modifier.size(IndicatorSize).alpha(SECONDARY_ALPHA),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ChapterDownloadPhase.QUEUED, ChapterDownloadPhase.DOWNLOADING ->
@@ -71,7 +75,8 @@ fun ChapterDownloadIndicator(indication: ChapterDownloadIndication, enabled: Boo
         ChapterDownloadPhase.DOWNLOADED -> DownloadedIndicator(enabled, onTap, modifier)
         ChapterDownloadPhase.ERROR -> IndicatorBox(IndicatorClicks(enabled, { onTap(ChapterDownloadTap.START) },
             { onTap(ChapterDownloadTap.START) }), modifier) {
-            Icon(Icons.Rounded.ErrorOutline, "Échec du téléchargement", Modifier.size(IndicatorSize),
+            Icon(Icons.Rounded.ErrorOutline, stringResource(R.string.ui_download_failed_state),
+                Modifier.size(IndicatorSize),
                 tint = MaterialTheme.colorScheme.error)
         }
     }
@@ -88,12 +93,12 @@ private fun DownloadingIndicator(indication: ChapterDownloadIndication, enabled:
         DownloadRing(indication, color)
         Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(ArrowSize), tint = color)
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text("Télécharger maintenant") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.ui_download_now_label)) }, {
                 menu = false
                 onTap(ChapterDownloadTap.START_NOW)
             })
 
-            DropdownMenuItem({ Text("Annuler") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.common_cancel)) }, {
                 menu = false
                 onTap(ChapterDownloadTap.CANCEL)
             })
@@ -125,10 +130,11 @@ private fun DownloadedIndicator(enabled: Boolean, onTap: (ChapterDownloadTap) ->
     var menu by remember { mutableStateOf(false) }
 
     IndicatorBox(IndicatorClicks(enabled, { menu = true }, { menu = true }), modifier) {
-        Icon(Icons.Filled.CheckCircle, "Téléchargé", Modifier.size(IndicatorSize),
+        Icon(Icons.Filled.CheckCircle, stringResource(R.string.ui_download_complete_state),
+            Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text("Supprimer") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.common_delete)) }, {
                 menu = false
                 onTap(ChapterDownloadTap.DELETE)
             })

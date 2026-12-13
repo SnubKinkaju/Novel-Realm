@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.preference
 
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 
 data class ListPreference<T>(val title: String, val entries: Map<T, String>, val options: PreferenceOptions =
@@ -51,7 +54,7 @@ fun <T> ListPreferenceWidget(preference: ListPreference<T>, value: T, onValueCha
                     }
                 }
             }
-        }, confirmButton = { TextButton({ open = false }) { Text("Annuler") } })
+        }, confirmButton = { TextButton({ open = false }) { Text(stringResource(R.string.common_cancel)) } })
     }
 }
 

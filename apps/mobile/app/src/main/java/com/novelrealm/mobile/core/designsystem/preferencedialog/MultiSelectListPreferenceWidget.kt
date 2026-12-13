@@ -1,6 +1,9 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.preferencedialog
 
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
@@ -31,8 +34,9 @@ fun MultiSelectListPreferenceWidget(title: String, selected: Set<String>, entrie
                     }
                 }
             }
-        }, dismissButton = { TextButton({ draft = null }) { Text("Annuler") } }, confirmButton = {
-            TextButton({ draft = null; onChange(choices.toSet()) }) { Text("Appliquer") }
+        }, dismissButton = { TextButton({ draft = null }) { Text(stringResource(R.string.common_cancel)) } },
+            confirmButton = {
+            TextButton({ draft = null; onChange(choices.toSet()) }) { Text(stringResource(R.string.common_apply)) }
         })
     }
 }

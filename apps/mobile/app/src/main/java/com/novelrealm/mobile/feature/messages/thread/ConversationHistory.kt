@@ -9,6 +9,8 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -105,7 +107,7 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
         while (!loaded() && pages < JUMP_PAGES && older()) pages++
 
         if (loaded()) updates.submit { it.copy(jumpTo = messageId) }
-        else updates.notify(ConversationNotice("Message trop ancien"))
+        else updates.notify(ConversationNotice(UiText.Resource(R.string.messages_thread_too_old_message)))
     }
 
     private fun fail(error: ApiResult.Error) = updates.submit {

@@ -28,14 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.rememberDiscussionHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private val Anchor = TransformOrigin(pivotFractionX = 0.1f, pivotFractionY = 1f)
 
@@ -77,7 +80,9 @@ fun MentionSuggestions(
 
 @Composable
 private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
-    val announcement = suggestionsAnnouncement(state)
+    val title = stringResource(R.string.ui_mention_readers_title)
+
+    val announcement = suggestionsAnnouncement(state).resolve()
 
     Surface(
         shape = MentionPickerStyle.Shape,
@@ -92,7 +97,7 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
             .fillMaxWidth()
             .then(if (rememberReducedMotion()) Modifier else Modifier.animateContentSize())
             .semantics {
-                paneTitle = "Lecteurs à mentionner"
+                paneTitle = title
                 stateDescription = announcement
                 liveRegion = LiveRegionMode.Polite
             },

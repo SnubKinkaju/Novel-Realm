@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -45,7 +46,8 @@ private fun CategoryTab(category: EmojiCategory, selected: Boolean, onClick: () 
         contentAlignment = Alignment.Center,
         modifier = modifier.height(NrSize.touch).selectable(selected, role = Role.Tab, onClick = onClick),
     ) {
-        Icon(category.icon, contentDescription = category.label, tint = tint, modifier = Modifier.size(TabIconSize))
+        Icon(category.icon, contentDescription = stringResource(category.label), tint = tint,
+            modifier = Modifier.size(TabIconSize))
 
         if (selected) {
             Box(

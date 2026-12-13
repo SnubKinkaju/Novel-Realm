@@ -16,6 +16,8 @@ sealed interface NovelDetailAction {
     /** The page shows again, back from the reader, where the progress may have changed. */
     data object RefreshProgress : NovelDetailAction
 
+    data class ChapterTitlePattern(val pattern: String) : NovelDetailAction
+
     data class SetSwipes(val mode: ChapterSwipeMode) : NovelDetailAction
 
     data class ShowFilters(val open: Boolean) : ChapterViewAction

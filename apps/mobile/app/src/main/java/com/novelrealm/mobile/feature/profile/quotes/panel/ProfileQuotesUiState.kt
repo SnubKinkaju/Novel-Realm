@@ -9,17 +9,19 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteFacts
 
-/** "Toutes" lists every saved quote of the owner; "Publiées" the quotes members see, the only list of a visitor. */
+/** “All” lists every saved quote of the owner; “Published” lists the quotes visitors see. */
 enum class QuoteSegment { All, Published }
 
 /**
- * A quote of the grid. A [saved] quote, in "Toutes", has the quote's [id]; a publication, in "Publiées",
+ * A quote of the grid. A [saved] quote, in “All”, has the quote's [id]; a publication, in “Published”,
  * the publication's. [postId] is set once the quote is published. A publication past the viewer's progress
  * arrives [spoilerHidden], without its text; a quote its owner marked as a [spoiler] stays veiled for a visitor until
  * revealed. [design] is the card the server keeps for the quote, drawn on the photo at [photoUrl] when it has one.
@@ -72,7 +74,7 @@ data class ProfileQuotesUiState(
     val removals: List<PendingCommit<QuoteTile>> = emptyList(),
     /** The keys of the tiles marked as spoilers that the visitor revealed. */
     val unveiled: Set<String> = emptySet(),
-    val message: String? = null,
+    val message: UiText? = null,
     val send: Intent? = null,
     /** Counts the edits that changed the profile's counts, which the profile then reads again. */
     val edits: Int = 0,
@@ -98,8 +100,8 @@ data class ProfileQuotesUiState(
     /** The first page loads with nothing to keep on screen; a pull over the cards keeps them instead. */
     val firstPageLoading: Boolean get() = page.loading && !page.refreshing && page.items.isEmpty()
 
-    val emptyMessage: String get() =
-        if (owner && segment == QuoteSegment.Published) "Aucune citation publiée" else "Aucune citation"
+    val emptyMessage: Int get() = if (owner && segment == QuoteSegment.Published)
+        R.string.profile_published_quotes_empty else R.string.profile_quotes_empty
 
     /** The veil of a tile, null once it shows: the owner's quotes never wear one. */
     fun veil(tile: QuoteTile): NrVeilReason? = veilOf(tile.spoilerHidden, tile.spoiler, owner, tile.key in unveiled)

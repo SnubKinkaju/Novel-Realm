@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.states
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,15 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
+import com.novelrealm.mobile.core.data.outbox.PostFailure
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -41,22 +45,36 @@ import java.io.File
 @Composable
 fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
     when (val phase = post.phase) {
-        OutboxPhase.Queued -> OutboxLine(post.draft, "Publication en attente…", modifier)
+        OutboxPhase.Queued -> OutboxLine(
+            post.draft, stringResource(com.novelrealm.mobile.R.string.feed_outbox_queued_state), modifier,
+        )
         is OutboxPhase.Sending -> Column(modifier.fillMaxWidth()) {
             val progress = phase.progress
 
             if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
 
-            val label = progress?.let { "Envoi de votre publication · ${(it * PERCENT).toInt()} %" }
-            OutboxLine(post.draft, label ?: "Envoi de votre publication…")
+            val label = progress?.let {
+                stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_state, (it * PERCENT).toInt())
+            }
+
+            OutboxLine(post.draft, label ?: stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_message))
         }
-        is OutboxPhase.Failed -> Row(modifier.clickable(onClickLabel = "Modifier la publication",
+        is OutboxPhase.Failed -> Row(modifier.clickable(
+            onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { OutboxLine(post.draft, "Échec de l’envoi · ${phase.message}") }
-            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh), { commands.retry(post.key) })
-            NrIconButton(NrIconButtonSpec("Abandonner la publication", Icons.Outlined.Close),
-                { commands.abandon(post.key) })
+            Box(Modifier.weight(1f)) {
+                val reason = stringResource(phase.reason.label())
+                OutboxLine(post.draft, stringResource(R.string.ui_post_send_failure_message, reason))
+            }
+
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.common_retry), Icons.Outlined.Refresh,
+            ), { commands.retry(post.key) })
+
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.feed_abandon_post_description), Icons.Outlined.Close,
+            ), { commands.abandon(post.key) })
         }
     }
 }
@@ -86,3 +104,13 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
 }
 
 private const val PERCENT = 100
+
+@StringRes
+private fun PostFailure.label(): Int = when (this) {
+    PostFailure.Connection -> R.string.ui_post_connection_message
+    PostFailure.DuplicateQuote -> R.string.ui_post_duplicate_message
+    PostFailure.DailyLimit -> R.string.ui_post_limit_message
+    PostFailure.Forbidden -> R.string.ui_post_forbidden_message
+    PostFailure.Interrupted -> R.string.ui_post_interrupted_message
+    PostFailure.Unknown -> R.string.ui_post_unknown_message
+}

@@ -5,6 +5,8 @@ import com.novelrealm.mobile.core.data.cardprint.drafting.SceneText
 import com.novelrealm.mobile.core.data.cardprint.export.CardExporter
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeLaunch
 import com.novelrealm.mobile.feature.quote.forge.ForgeUiState
@@ -16,7 +18,7 @@ import kotlinx.coroutines.launch
 /** Notices whose id starts so make the screen buzz: a success, or a failure. */
 internal const val CONFIRMED = "ok-"
 internal const val REJECTED = "fail-"
-private const val WRITE_FAILED = "Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez."
+private val WRITE_FAILED = UiText.Resource(R.string.quote_share_image_write_failed_message)
 
 /** What the sharing needs of the forge: its state, a way to change it, the words of the card, and the snackbar. */
 internal class ForgeHost(
@@ -33,7 +35,7 @@ internal class ForgeHost(
 internal data class ShareHooks(val onSave: () -> Unit, val onOpenPost: (Long) -> Unit, val onPublish: (() -> Unit)?)
 
 /**
- * The destinations of the share lane that leave the app or the forge's hands. Each runs once at a time; « Publier »
+ * The destinations of the share lane that leave the app or the forge's hands. Each runs once at a time; “Publish”
  * goes to the composer instead, with the card attached.
  */
 internal class ForgeSharing(
@@ -68,7 +70,7 @@ internal class ForgeSharing(
 
         run(SendTarget.GALLERY) {
             exporter.gallery(card, host.text(), uri)
-            notify(CONFIRMED, "Image enregistrée")
+            notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_saved_message))
         }
     }
 
@@ -80,9 +82,11 @@ internal class ForgeSharing(
                 host.update { it.copy(launch = ForgeLaunch(intent)) }
             }
             SendTarget.GALLERY -> exporter.gallery(card, text, null).also {
-                notify(CONFIRMED, "Image enregistrée dans la galerie")
+                notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_gallery_saved_message))
             }
-            SendTarget.COPY -> exporter.copy(card, text, page).also { notify(CONFIRMED, "Image copiée") }
+            SendTarget.COPY -> exporter.copy(card, text, page).also {
+                notify(CONFIRMED, UiText.Resource(R.string.quote_share_image_copied_message))
+            }
             SendTarget.MORE, SendTarget.PUBLISH -> exporter.more(card, text).let { intent ->
                 host.update { it.copy(launch = ForgeLaunch(intent)) }
             }
@@ -104,7 +108,7 @@ internal class ForgeSharing(
         }
     }
 
-    private fun notify(kind: String, message: String, action: String? = null, undo: (() -> Unit)? = null) {
+    private fun notify(kind: String, message: UiText, action: UiText? = null, undo: (() -> Unit)? = null) {
         notices++
         host.post(NrNotice("${kind}share-$notices", message, action), undo)
     }

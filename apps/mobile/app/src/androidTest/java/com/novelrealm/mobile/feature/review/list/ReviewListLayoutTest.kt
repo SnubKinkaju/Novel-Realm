@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.review.overview.ReviewsUiState
 import org.junit.Rule
@@ -26,7 +28,10 @@ class ReviewListLayoutTest {
             }
         }
 
-        compose.onNodeWithText("Aucun avis pour le moment").assertExists()
-        compose.onNodeWithText("Écrire un avis").assertDoesNotExist()
+        compose.onNodeWithText(appText(R.string.review_list_empty)).assertExists()
+        compose.onNodeWithText(appText(R.string.review_overview_write_label)).assertDoesNotExist()
     }
+
+    private fun appText(resourceId: Int): String =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(resourceId)
 }

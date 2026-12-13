@@ -19,8 +19,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -99,6 +101,7 @@ private fun toolbarActions(
     val range = quote.drawn
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val passageLabel = stringResource(R.string.reader_quote_toolbar_passage_label)
     val length = text.trim(Character::isWhitespace).length
     val block = range?.start?.block?.takeIf { showComments && it == range.end.block }
 
@@ -114,7 +117,7 @@ private fun toolbarActions(
         },
         onCopy = {
             scope.launch {
-                clipboard.setClipEntry(ClipData.newPlainText("Passage", text).toClipEntry())
+                clipboard.setClipEntry(ClipData.newPlainText(passageLabel, text).toClipEntry())
                 quote.clear()
             }
         },

@@ -7,6 +7,7 @@ import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.SelectedEntryRequest
 import com.novelrealm.client.model.ShelfDestinationType
 import com.novelrealm.client.model.ShelfPreferenceResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.library.FIXTURE_INSTANT
 import com.novelrealm.mobile.core.data.library.FakeCategoryApi
 import com.novelrealm.mobile.core.data.library.FakeLibraryEntryApi
@@ -16,6 +17,7 @@ import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.followedNovel
 import com.novelrealm.mobile.core.data.library.libraryEntry
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -142,7 +144,8 @@ class BrowseLibraryViewModelTest {
 
         assertTrue(novel.id in model.uiState.value.ids)
         assertTrue(writes.isEmpty())
-        assertTrue(model.uiState.value.notices.single().message.contains("annuler"))
+        assertEquals(UiText.Resource(R.string.ui_shelf_placement_changed_message),
+            model.uiState.value.notices.single().message)
     }
 
     @Test

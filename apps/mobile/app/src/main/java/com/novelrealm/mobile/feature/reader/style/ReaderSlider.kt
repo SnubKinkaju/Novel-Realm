@@ -54,6 +54,6 @@ enum class ReaderSlider(val range: ClosedFloatingPointRange<Float>, val steps: I
 }
 
 /** A multiplier shown with one decimal, in the format of the device's locale. */
-fun oneDecimal(value: Float): String = String.format(Locale.getDefault(), ONE_DECIMAL, value)
+fun oneDecimal(value: Float, locale: Locale): String = String.format(locale, ONE_DECIMAL, value)
 
 private fun roundToTenth(value: Float): Float = (value * TENTHS).roundToInt() / TENTHS.toFloat()

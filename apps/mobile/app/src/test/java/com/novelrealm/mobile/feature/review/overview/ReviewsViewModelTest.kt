@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.review.overview
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
@@ -147,14 +148,14 @@ class ReviewsViewModelTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Un avis")
 
         val model = viewModel()
-        assertEquals("Modifier mon avis", model.uiState.value.editButton.label)
+        assertEquals(R.string.review_overview_edit_label, model.uiState.value.editButtonLabel)
         model.onAction(ReviewsAction.Delete)
-        assertEquals("Écrire un avis", model.uiState.value.editButton.label)
+        assertEquals(R.string.review_overview_write_label, model.uiState.value.editButtonLabel)
         assertNull(mine)
 
         model.onAction(ReviewsAction.Save)
 
-        assertEquals("Modifier mon avis", model.uiState.value.editButton.label)
+        assertEquals(R.string.review_overview_edit_label, model.uiState.value.editButtonLabel)
         assertEquals("Un avis", mine?.body)
     }
 

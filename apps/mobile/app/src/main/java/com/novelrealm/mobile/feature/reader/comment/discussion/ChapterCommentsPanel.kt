@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -36,6 +37,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.comment.thread.CommentThread
@@ -104,23 +107,27 @@ internal fun NrAppearance.ChapterCommentsContent(uiState: ChapterCommentsUiState
 
     val roots = rememberThreads(uiState.threads) { it.toThreadComment() }
     val post = uiState.pendingPost()
+    val gifDescription = stringResource(R.string.reader_comment_gif_attachment_description)
     // The draft shares this state: each key typed would otherwise give every thread a new instance, and recompose it.
     val shown = remember(roots, uiState.arrivals, uiState.removals, post) {
         visibleDiscussion(roots, uiState.arrivals + uiState.removals.keys(), post, newestFirst = true)
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrText(NrTextRole.Section, commentsTitle(uiState.total))
+        NrText(NrTextRole.Section, commentsTitle(uiState.total).resolve())
 
         if (!uiState.isSending) {
-            val kept = uiState.draft.ifBlank { uiState.attachedGif?.let { "GIF joint" }.orEmpty() }
+            val kept = uiState.draft.ifBlank {
+                uiState.attachedGif?.let { gifDescription }.orEmpty()
+            }
+
             ComposerPrompt(kept.takeIf { uiState.target == ComposerTarget.NewThread },
                 onOpen = { onAction(ChapterCommentsAction.StartNewThread) })
         }
 
         appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
 
-        uiState.actionError?.let { appearance.DiscussionError(it) }
+        uiState.actionError?.let { appearance.DiscussionError(it.resolve()) }
 
         appearance.ChapterPagination(uiState, onAction, Modifier.align(Alignment.CenterHorizontally))
     }
@@ -132,7 +139,7 @@ private fun NrAppearance.ChapterPagination(uiState: ChapterCommentsUiState, onAc
     if (uiState.threads.isEmpty() || uiState.endReached) return
 
     val status = if (uiState.isLoadingMore) NrButtonStatus.Loading else NrButtonStatus.Ready
-    NrButton(NrButtonSpec("Voir plus de commentaires", NrButtonKind.Text, status),
+    NrButton(NrButtonSpec(stringResource(R.string.reader_comment_more_label), NrButtonKind.Text, status),
         { onAction(ChapterCommentsAction.LoadMore) }, modifier, owner = this@ChapterPagination)
 }
 
@@ -148,9 +155,9 @@ private fun NrAppearance.ChapterRows(uiState: ChapterCommentsUiState, shown: Lis
 
     when {
         uiState.isLoading && shown.isEmpty() -> NrSkeleton(NrSkeletonPattern.Row, owner = appearance)
-        uiState.error != null -> appearance.DiscussionError(uiState.error, onRetry =
+        uiState.error != null -> appearance.DiscussionError(uiState.error.resolve(), onRetry =
             { onAction(ChapterCommentsAction.Retry) })
-        shown.isEmpty() && uiState.arrivals.isEmpty() -> EmptyScreen("Aucun commentaire",
+        shown.isEmpty() && uiState.arrivals.isEmpty() -> EmptyScreen(stringResource(R.string.reader_comment_empty),
             Modifier.fillMaxWidth().height(NrSize.expandedBar * 2))
         else -> ReactionPalettePanel(content = { palette ->
             val favorites = uiState.gifFavorites

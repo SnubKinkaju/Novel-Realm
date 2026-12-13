@@ -11,12 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
@@ -43,7 +46,8 @@ internal fun PassageThreadSheet(uiState: PassageSocialUiState, showComments: Boo
 @Composable
 private fun ThreadSheetBody(uiState: PassageSocialUiState, showComments: Boolean,
     onAction: (PassageSocialAction) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = "Commentaires" }) {
+    val title = stringResource(R.string.reader_passage_title)
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = title }) {
         val frame = if (uiState.editing) Modifier.fillMaxHeight().statusBarsPadding()
             else Modifier.fillMaxHeight(RESTING_HEIGHT)
         val accessories = maxHeight * ACCESSORY_HEIGHT
@@ -73,14 +77,15 @@ private fun ThreadFooter(uiState: PassageSocialUiState, onAction: (PassageSocial
         })
 
         if (!uiState.threadLoadFailed) uiState.error?.let {
-            DiscussionError(it, Modifier.padding(horizontal = NrSpace.lg))
+            DiscussionError(it.resolve(), Modifier.padding(horizontal = NrSpace.lg))
         }
 
         if (uiState.isSending) return@Column
 
         if (uiState.editing) PassageComposerSection(uiState, onAction, attachmentsHeight = accessories)
         else {
-            val kept = uiState.draft.ifBlank { uiState.attachedGif?.let { "GIF joint" }.orEmpty() }
+            val gifAttached = stringResource(R.string.reader_comment_gif_attachment_description)
+            val kept = uiState.draft.ifBlank { uiState.attachedGif?.let { gifAttached }.orEmpty() }
             ComposerPrompt(kept, { onAction(PassageSocialAction.SetEditing(true)) },
                 Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
         }

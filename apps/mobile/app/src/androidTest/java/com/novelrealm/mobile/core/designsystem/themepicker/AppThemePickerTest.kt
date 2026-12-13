@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.designsystem.themepicker
 
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import android.os.Build
 import android.view.Window
 import androidx.compose.foundation.layout.Column
@@ -115,9 +117,11 @@ class AppThemePickerTest {
             }
         }
 
-        compose.onNodeWithTag("themes").performScrollToNode(hasText("Catppuccin"))
-        compose.onNodeWithText("Catppuccin").performClick()
-        compose.onNodeWithText("Catppuccin").assertIsSelected()
+        val themeName = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.kit_theme_catppuccin_label)
+
+        compose.onNodeWithTag("themes").performScrollToNode(hasText(themeName))
+        compose.onNodeWithText(themeName).performClick()
+        compose.onNodeWithText(themeName).assertIsSelected()
 
         val violet = Color(0xFFCBA6F7)
         compose.runOnIdle {

@@ -14,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.novelrealm.client.model.MemberProfileResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
@@ -27,21 +29,23 @@ import androidx.compose.material3.Text
 
 /**
  * Says in words why a profile shows nothing past its identity: the lock sits next to the sentence it stands for. A
- * member the viewer blocked shows « Débloquer » under it, as X does.
+ * member the viewer blocked shows “Unblock” under it, as X does.
  */
 @Composable
 internal fun PrivateProfileNotice(profile: MemberProfileResponse, onUnblock: () -> Unit,
     modifier: Modifier = Modifier) {
     val pseudo = profile.member.pseudo
     val (icon, title, detail) = when {
-        profile.blocked -> Triple(Icons.Outlined.Block, "Vous avez bloqué @$pseudo",
-            "@$pseudo ne voit plus votre profil ni vos messages, et ne peut plus vous écrire.")
-        profile.muted -> Triple(Icons.AutoMirrored.Outlined.VolumeOff, "Profil en sourdine",
-            "Désactivez la sourdine pour revoir les citations et l'activité de @$pseudo.")
-        profile.reported -> Triple(Icons.Outlined.Lock, "Profil signalé",
-            "Vous ne voyez plus les citations et l'activité de @$pseudo.")
-        else -> Triple(Icons.Outlined.Lock, "Ce profil est privé",
-            "Suivez @$pseudo pour voir ses citations et son activité.")
+        profile.blocked -> Triple(Icons.Outlined.Block,
+            stringResource(R.string.profile_blocked_notice_title, pseudo),
+            stringResource(R.string.profile_blocked_notice_message, pseudo))
+        profile.muted -> Triple(Icons.AutoMirrored.Outlined.VolumeOff,
+            stringResource(R.string.profile_muted_notice_title),
+            stringResource(R.string.profile_muted_notice_message, pseudo))
+        profile.reported -> Triple(Icons.Outlined.Lock, stringResource(R.string.profile_reported_notice_title),
+            stringResource(R.string.profile_reported_notice_message, pseudo))
+        else -> Triple(Icons.Outlined.Lock, stringResource(R.string.member_private_profile_title),
+            stringResource(R.string.profile_private_notice_message, pseudo))
     }
 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -55,7 +59,8 @@ internal fun PrivateProfileNotice(profile: MemberProfileResponse, onUnblock: () 
         Text(detail, style = MaterialTheme.typography.bodyMedium, color = muted, textAlign = TextAlign.Center)
 
         if (profile.blocked) {
-            NrPillButton(NrPillSpec("Débloquer", NrPillStyle.Outlined, clickLabel = "Débloquer @$pseudo"), onUnblock,
+            NrPillButton(NrPillSpec(stringResource(R.string.profile_unblock_label), NrPillStyle.Outlined,
+                clickLabel = stringResource(R.string.profile_unblock_member_label, pseudo)), onUnblock,
                 Modifier.padding(top = NrSpace.sm))
         }
     }

@@ -9,7 +9,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.comment.actions.CompactAction
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.reaction.EmojiStack
@@ -35,14 +38,15 @@ internal fun CommentReactionSummary(reactions: List<ReactionCount>, ink: Color, 
         fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Medium,
     )
 
+    val label = UiText.Plural(R.plurals.ui_comment_reactions_count, total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        listOf(total)).resolve()
+
     CompactAction(
         onClick = onClick,
-        modifier = modifier.semantics { contentDescription = reactionsLabel(total) },
+        modifier = modifier.semantics { contentDescription = label },
     ) {
         EmojiStack(topReactions(reactions), Color.Unspecified)
         Spacer(Modifier.width(NrSpace.xs))
         RollingCount(total, countStyle)
     }
 }
-
-private fun reactionsLabel(total: Long): String = if (total == 1L) "1 réaction" else "$total réactions"

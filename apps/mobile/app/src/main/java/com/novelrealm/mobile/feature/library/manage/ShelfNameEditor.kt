@@ -18,20 +18,25 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.feature.library.overview.LibraryAction
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 
 private const val MAX_NAME_LENGTH = 100
 
-internal data class ShelfNameRequest(val title: String, val initial: String = "", val taken: List<String> = emptyList())
+internal data class ShelfNameRequest(val title: UiText, val initial: String = "", val taken: List<String> = emptyList())
 
-internal fun shelfNameProblem(name: String, request: ShelfNameRequest): String? {
+internal fun shelfNameProblem(name: String, request: ShelfNameRequest): UiText? {
     val trimmed = name.trim()
 
     return when {
-        trimmed.length > MAX_NAME_LENGTH -> "Utilisez au maximum $MAX_NAME_LENGTH caractères."
+        trimmed.length > MAX_NAME_LENGTH -> UiText.Plural(R.plurals.library_shelf_name_too_long, MAX_NAME_LENGTH)
         trimmed.isBlank() || trimmed == request.initial -> null
-        request.taken.any { it.trim().equals(trimmed, ignoreCase = true) } -> "Une étagère porte déjà ce nom"
+        request.taken.any { it.trim().equals(trimmed, ignoreCase = true) } ->
+            UiText.Resource(R.string.library_shelf_name_taken_error)
         else -> null
     }
 }
@@ -41,7 +46,8 @@ internal fun ShelfNameEditor(id: Long?, state: LibraryUiState, onAction: (Librar
     onClose: (Long?) -> Unit) {
     val shelves = state.summary?.categories.orEmpty()
     val original = rememberSaveable(id) { shelves.firstOrNull { it.id == id }?.name.orEmpty() }
-    val request = ShelfNameRequest(if (id == null) "Ajouter une catégorie" else "Renommer la catégorie", original,
+    val request = ShelfNameRequest(UiText.Resource(
+        if (id == null) R.string.library_shelf_add_title else R.string.library_shelf_rename_title), original,
         shelves.filter { it.id != id }.map { it.name })
     var draft by rememberSaveable(id, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(original, TextRange(original.length)))
@@ -53,17 +59,23 @@ internal fun ShelfNameEditor(id: Long?, state: LibraryUiState, onAction: (Librar
 
     val submitEnabled = !state.writingShelf && problem == null && draft.text.isNotBlank() &&
         draft.text.trim() != original
-    val submitLabel = if (id == null) "Ajouter" else "Renommer"
+    val submitId = if (id == null) R.string.library_shelf_add_label else R.string.library_shelf_rename_label
+    val submitLabel = stringResource(submitId)
     val close by rememberUpdatedState(onClose)
     SideEffect(saved?.id, sent) { saved?.let { close(it.id) } }
 
     val focus = remember { FocusRequester() }
     SideEffect(Unit) { focus.requestFocus() }
-    AlertDialog(onDismissRequest = { onClose(null) }, title = { Text(request.title) }, text = {
-        OutlinedTextField(draft, { draft = it; sent = null }, Modifier.focusRequester(focus), label = { Text("Nom") },
-            isError = problem != null, supportingText = { Text(problem ?: state.shelfError ?: "Obligatoire") },
+    AlertDialog(onDismissRequest = { onClose(null) }, title = { Text(request.title.resolve()) }, text = {
+        OutlinedTextField(draft, { draft = it; sent = null }, Modifier.focusRequester(focus),
+            label = { Text(stringResource(R.string.library_shelf_name_label)) },
+            isError = problem != null, supportingText = {
+                Text((problem ?: state.shelfError)?.resolve() ?: stringResource(R.string.library_shelf_required))
+            },
             singleLine = true)
-    }, dismissButton = { TextButton({ onClose(null) }) { Text("Annuler") } }, confirmButton = {
+    }, dismissButton = {
+        TextButton({ onClose(null) }) { Text(stringResource(R.string.common_cancel)) }
+    }, confirmButton = {
         TextButton({
             submitShelfName(draft.text, request, { onClose(id) }) { name ->
                 sent = name

@@ -17,7 +17,7 @@ import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
-import com.novelrealm.mobile.core.network.presentationMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.selection.ChapterMark
@@ -129,7 +129,7 @@ class NovelDetailViewModel(
 
             if (!refresh && detail is ApiResult.Error) {
                 edit {
-                    it.copy(isLoading = false, error = detail.pageMessage(),
+                    it.copy(isLoading = false, error = detail.toUiText(ServerUnavailable),
                         connectionFailed = detail.isConnectionFailure)
                 }
 
@@ -212,4 +212,3 @@ class NovelDetailViewModel(
     }
 }
 
-internal fun ApiResult.Error.pageMessage(): String = presentationMessage(ServerUnavailable)

@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
@@ -39,7 +41,7 @@ private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
 private const val FIRE = "🔥"
 private const val MENTION_SEARCH_PAUSE_MILLIS = 250L
-private const val NETWORK_ERROR = "Impossible de joindre le serveur. Vérifiez votre connexion."
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PassageSocialViewModelThreadTest {
@@ -129,7 +131,7 @@ class PassageSocialViewModelThreadTest {
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        assertEquals(NETWORK_ERROR, viewModel.uiState.value.error)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
         assertEquals(false, viewModel.uiState.value.threadLoading)
     }
 
@@ -215,7 +217,7 @@ class PassageSocialViewModelThreadTest {
         val state = viewModel.uiState.value
         assertEquals("Superbe", state.draft)
         assertEquals(false, state.isSending)
-        assertEquals(NETWORK_ERROR, state.error)
+        assertEquals(OFFLINE_MESSAGE, state.error)
     }
 
     @Test

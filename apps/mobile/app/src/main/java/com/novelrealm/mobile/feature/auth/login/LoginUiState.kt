@@ -4,11 +4,12 @@ import com.novelrealm.mobile.feature.auth.form.AuthError
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.feature.auth.form.AuthFormState
 import com.novelrealm.mobile.feature.auth.form.credentialError
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 /** [sessionExpired] is true when the last session ended on a 401, so that the screen can say why. */
 data class LoginUiState(
     override val isSubmitting: Boolean = false,
-    override val error: String? = null,
+    override val error: UiText? = null,
     val sessionExpired: Boolean = false,
     override val errorField: AuthField? = null,
 ) : AuthFormState {

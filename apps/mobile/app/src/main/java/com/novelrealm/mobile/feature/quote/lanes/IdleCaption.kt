@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -35,11 +37,13 @@ private val DOT = NrSpace.xs + NrSpace.hair
 internal fun IdleCaption(context: StageContext, modifier: Modifier = Modifier) {
     val state = context.state
     val colors = context.appearance.colors
+    val failureLabel = stringResource(R.string.quote_card_not_saved_message)
+    val retryLabel = stringResource(R.string.common_retry)
 
     if (state.quote is QuoteLink.Failed) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            NrText(NrTextRole.Label, "Citation non enregistrée")
-            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh),
+            NrText(NrTextRole.Label, failureLabel)
+            NrIconButton(NrIconButtonSpec(retryLabel, Icons.Outlined.Refresh),
                 { context.onAction(ForgeAction.Retry(RetryTarget.QUOTE)) })
         }
 
@@ -47,10 +51,13 @@ internal fun IdleCaption(context: StageContext, modifier: Modifier = Modifier) {
     }
 
     val lit = state.pagerIndex.takeIf { it < CardTemplateId.entries.size }
+    val templateId = state.scenes.current?.scene?.frame?.template?.id
+    val template = CardTemplateId.entries.firstOrNull { it.key == templateId } ?: CardTemplateId.PAGE
+    val templateLabel = stringResource(template.label)
 
     Column(modifier, Arrangement.spacedBy(NrSpace.sm), Alignment.CenterHorizontally) {
         CompositionLocalProvider(LocalContentColor provides colors.inkMuted) {
-            NrText(NrTextRole.Label, state.scenes.current?.scene?.frame?.template?.label.orEmpty())
+            NrText(NrTextRole.Label, templateLabel)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {

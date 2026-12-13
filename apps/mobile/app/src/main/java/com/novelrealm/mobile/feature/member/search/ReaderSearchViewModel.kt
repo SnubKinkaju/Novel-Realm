@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.member.search
 
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -8,7 +11,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.data.readersearch.RecentReader
 import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.network.ApiResult
@@ -136,7 +138,7 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
         viewModelScope.launch {
             when (val result = relationships.change(id, command)) {
                 is ApiResult.Error -> state.update { it.copy(busy = it.busy - id,
-                    notices = it.notices + ReaderNotice(result.memberMessage())) }
+                    notices = it.notices + ReaderNotice(result.toUiText())) }
                 is ApiResult.Success -> state.update {
                     val relation = result.data ?: MemberRelationStatus.NONE
                     it.withRelation(id, relation).copy(busy = it.busy - id)
@@ -151,7 +153,8 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
 
         if (index < 0) return
 
-        val notice = ReaderNotice("Suggestion masquée", ReaderUndo.Suggestion(rows[index], index))
+        val notice = ReaderNotice(UiText.Resource(R.string.ui_member_hidden_message),
+            ReaderUndo.Suggestion(rows[index], index))
         state.update {
             it.copy(suggestions = it.suggestions.copy(rows = rows - rows[index]), notices = it.notices + notice)
         }
@@ -163,7 +166,9 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
         val cleared = recents.clear()
 
         if (cleared.isEmpty()) return
-        state.update { it.copy(recents = emptyList(), notices = it.notices + ReaderNotice("Récents effacés",
+        state.update { it
+            .copy(recents = emptyList(),
+                notices = it.notices + ReaderNotice(UiText.Resource(R.string.ui_reader_recents_cleared_message),
             ReaderUndo.Recents(cleared))) }
     }
 

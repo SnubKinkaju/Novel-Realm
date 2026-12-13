@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.previewmenu.NrPreviewEvents
@@ -42,7 +44,8 @@ internal fun ProfileCommentsTab(state: ProfileCommentsUiState, onAction: (Profil
         items(state.rows, key = { it.comment.rowKey }) { row -> CommentListItem(row, state, onAction) }
 
         if (state.page.empty) {
-            item(key = "empty") { TabPlaceholder(Icons.Outlined.ChatBubbleOutline, "Aucun commentaire") }
+            item(key = "empty") { TabPlaceholder(Icons.Outlined.ChatBubbleOutline,
+                stringResource(R.string.profile_comments_empty)) }
         }
 
         // Unkeyed: a keyed footer would hold the scroll on itself when the first page arrives above it.
@@ -74,12 +77,12 @@ private fun CommentListItem(row: CommentRow, state: ProfileCommentsUiState, onAc
 @Composable
 private fun OwnCommentItem(row: CommentRow, events: CommentEvents, delete: () -> Unit) {
     var menu by remember(row.comment.rowKey) { mutableStateOf(false) }
-    val remove = NrMenuItemSpec("Supprimer", {
+    val remove = NrMenuItemSpec(stringResource(R.string.common_delete), {
         menu = false
         delete()
     }, Icons.Outlined.Delete, destructive = true)
 
-    NrPreviewMenu(NrMenuSpec(menu, listOf(remove), "Options du commentaire"),
+    NrPreviewMenu(NrMenuSpec(menu, listOf(remove), stringResource(R.string.profile_comment_options_title)),
         NrPreviewEvents(events.onOpen, { menu = true }, { menu = false })) {
         ProfileCommentItem(row, mine = true, events)
     }

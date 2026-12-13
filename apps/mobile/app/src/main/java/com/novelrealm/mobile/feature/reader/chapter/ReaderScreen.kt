@@ -18,13 +18,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -163,7 +166,7 @@ private fun ReaderFrame(
 ) {
     val phase = readerPhase(uiState, onAction)
     val visible = screen.chrome.barsVisible && !screen.quote.presented
-    val bars = ReaderBarsContent(uiState.book?.title ?: uiState.chapter?.displayTitle.orEmpty(),
+    val bars = ReaderBarsContent(uiState.book?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
         chapterSubtitle(uiState), uiState.isFavorite, uiState.hasPrevious, uiState.hasNext,
         MaterialTheme.colorScheme.surface)
     val saved = if (uiState.isRead) FINISHED_PERCENT else uiState.initialPercent
@@ -229,7 +232,8 @@ private fun NrAppearance.ReaderPageArea(
 ) {
     val chapter = uiState.chapter ?: return
     val tap = { if (screen.quote.active) screen.quote.clear() else screen.chrome.toggleBars() }
-    val barsLabel = if (screen.chrome.barsVisible) "Masquer les commandes" else "Afficher les commandes"
+    val barsLabel = stringResource(if (screen.chrome.barsVisible) R.string.reader_bar_hide_controls_description
+        else R.string.reader_bar_show_controls_description)
 
     this.ChapterSwipeLayout(
         swipe = ChapterSwipe(
@@ -287,8 +291,10 @@ private fun ReaderUiState.chapterShare(): MessageShareResponse? {
         quoteText = null, spoiler = false, spoilerHidden = false)
 }
 
+@Composable
 private fun chapterSubtitle(uiState: ReaderUiState): String {
     val number = uiState.chapter?.chapterNumber ?: return ""
 
-    return if (uiState.position == number) "Chapitre $number sur ${uiState.chapters.size}" else "Chapitre $number"
+    return if (uiState.position == number) stringResource(R.string.reader_chapter_position_label, number,
+        uiState.chapters.size) else stringResource(R.string.reader_chapter_number_label, number)
 }

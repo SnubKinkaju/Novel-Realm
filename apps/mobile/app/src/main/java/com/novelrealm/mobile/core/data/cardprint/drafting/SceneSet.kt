@@ -1,12 +1,13 @@
 package com.novelrealm.mobile.core.data.cardprint.drafting
 
-import android.content.res.AssetManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.core.graphics.get
 import androidx.core.graphics.toColorInt
 import com.novelrealm.mobile.core.data.cardprint.artwork.CoverPalette
 import com.novelrealm.mobile.core.data.cardprint.artwork.coverPalette
 import com.novelrealm.mobile.core.data.cardprint.composition.CardCatalogue
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFit
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFonts
 import com.novelrealm.mobile.core.data.cardprint.printing.CardPrinter
@@ -42,9 +43,10 @@ internal data class SceneText(val passage: CardPassage, val pseudo: String?)
  * The scenes of one forge: the catalogue, the fonts and the pictures, and every scene, fit and print made from them.
  * Its functions block: the ViewModel calls them on the worker.
  */
-internal class SceneSet(assets: AssetManager) {
-    val catalogue = CardCatalogue.open(assets)
-    private val builder = SceneBuilder(catalogue, CardFonts(assets))
+internal class SceneSet(resources: Resources) {
+    val wording = CardWording(resources)
+    val catalogue = CardCatalogue.open(resources.assets)
+    private val builder = SceneBuilder(catalogue, CardFonts(resources.assets), wording)
     private val printer = CardPrinter()
 
     @Volatile

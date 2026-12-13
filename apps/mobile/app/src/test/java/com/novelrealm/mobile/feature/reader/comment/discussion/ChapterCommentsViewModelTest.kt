@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
@@ -35,7 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 
 private const val CHAPTER_ID = 7L
-private const val OFFLINE_MESSAGE = "Impossible de joindre le serveur. Vérifiez votre connexion."
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
 private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, pseudo = "Moi", mine = true)

@@ -24,7 +24,6 @@ import com.novelrealm.mobile.core.data.cardprint.composition.CardMeasure
 import com.novelrealm.mobile.core.data.cardprint.composition.CardRole
 import com.novelrealm.mobile.core.data.cardprint.composition.CardRun
 import com.novelrealm.mobile.core.data.cardprint.composition.CardWords
-import com.novelrealm.mobile.core.data.cardprint.composition.WORDMARK
 
 private const val SHORT_LINES = 5
 private const val TITLE_WEIGHT = 600
@@ -134,7 +133,7 @@ internal class CardLettering(
     }
 
     private fun signed(text: String): CharSequence = SpannableString(text).apply {
-        val start = text.length - WORDMARK.length
+        val start = text.length - words.wordmark.length
         val size = frame.typography.wordmark.toFloat()
         val mark = WordmarkSpan(fonts.face("figtree", TITLE_WEIGHT, false), size, alpha(ink, WORDMARK_ALPHA))
 

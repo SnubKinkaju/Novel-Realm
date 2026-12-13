@@ -93,7 +93,8 @@ class FeedViewModel(
                 }
                 is ApiResult.Error -> {
                     state.update { it.hearted(post.id, post.reacted, post.reactionCount) }
-                    moderation.say("Impossible d’enregistrer votre j’aime.")
+                    moderation.say(com.novelrealm.mobile.core.designsystem.text.UiText.Resource(
+                        com.novelrealm.mobile.R.string.feed_like_failed_message))
                 }
             }
 

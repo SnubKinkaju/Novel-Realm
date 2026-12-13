@@ -13,10 +13,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.TextFieldValue
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
@@ -42,8 +44,8 @@ data class NrPickerRow(val id: String, val label: String, val state: ToggleableS
     val singleChoice: Boolean = false)
 
 data class NrPickerSpec(val title: String, val rows: List<NrPickerRow>, val query: TextFieldValue,
-    val mode: NrPickerMode = NrPickerMode.Multiple, val apply: NrButtonSpec = NrButtonSpec("Appliquer"),
-    val searchLabel: String = "Rechercher", val summary: String? = null,
+    val mode: NrPickerMode = NrPickerMode.Multiple, val apply: NrButtonSpec? = null,
+    val searchLabel: String? = null, val summary: String? = null,
     val feedback: NrScreenFeedback = NrScreenFeedback.Ready)
 
 data class NrPickerEvents(val onQuery: (TextFieldValue) -> Unit, val onToggle: (String) -> Unit,
@@ -77,12 +79,14 @@ fun NrAppearance.NrPickerScreen(picker: NrPickerSpec, events: NrPickerEvents, mo
     NrScreen(NrFrame.Detail(NrTopBarSpec(picker.title, events.onBack)), picker.feedback.copy(appearance = appearance),
         modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            appearance.NrSearchField(picker.query, NrSearchEvents(picker.searchLabel, events.onQuery),
+            appearance.NrSearchField(picker.query,
+                NrSearchEvents(picker.searchLabel ?: stringResource(R.string.common_search), events.onQuery),
                 Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
             if (rows.isEmpty() && emptyContent != null) emptyContent(Modifier.weight(1f))
             else PickerRows(rows, picker.mode, events.onToggle, Modifier.weight(1f))
             NrDivider()
-            NrButton(picker.apply, events.onApply, Modifier.fillMaxWidth()
+            NrButton(picker.apply ?: NrButtonSpec(stringResource(R.string.common_apply)), events.onApply,
+                Modifier.fillMaxWidth()
                 .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm)
                 .semantics { picker.summary?.let { stateDescription = it } }, owner = appearance)
         }
@@ -95,7 +99,10 @@ private fun PickerRows(rows: List<NrPickerRow>, mode: NrPickerMode, toggle: (Str
     val groups = remember(rows) { rows.groupBy { it.section } }
     val group = if (mode == NrPickerMode.Single) Modifier.selectableGroup() else Modifier
     LazyColumn(modifier.fillMaxWidth().then(group)) {
-        if (rows.isEmpty()) item { NrText(NrTextRole.Body, "Aucun résultat", Modifier.padding(NrSpace.lg)) }
+        if (rows.isEmpty()) item {
+            NrText(NrTextRole.Body, stringResource(R.string.kit_picker_no_results_empty), Modifier.padding(NrSpace.lg))
+        }
+
         groups.forEach { (section, entries) -> pickerSection(section, entries, mode, toggle) }
     }
 }

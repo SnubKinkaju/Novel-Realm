@@ -14,6 +14,8 @@ import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerPickers
 import java.io.File
@@ -143,7 +145,7 @@ internal class ComposerViewModel(
         val current = state.value
 
         if (!current.imagesAllowed) {
-            state.update { it.copy(message = "Les images sont possibles 24 h après votre inscription.") }
+            state.update { it.copy(message = UiText.Resource(R.string.feed_image_account_limit_message)) }
 
             return
         }
@@ -154,7 +156,7 @@ internal class ComposerViewModel(
         viewModelScope.launch {
             val wanted = uris.take(PostDraft.MAX_IMAGES - current.draft.images.size)
             val encoded = wanted.mapNotNull { composer.encodeImage(it) }
-            val failed = "Une image n’a pas pu être lue.".takeIf { encoded.size < wanted.size }
+            val failed = UiText.Resource(R.string.feed_image_read_failed_message).takeIf { encoded.size < wanted.size }
 
             change { it.withImages(encoded) }
             state.update { it.copy(encoding = false, message = failed) }
@@ -168,7 +170,7 @@ internal class ComposerViewModel(
                 is ApiResult.Success -> state.update {
                     it.copy(accepting = false, sheet = null, context = it.context?.copy(termsAccepted = true))
                 }
-                is ApiResult.Error -> state.update { it.copy(accepting = false, message = result.message) }
+                is ApiResult.Error -> state.update { it.copy(accepting = false, message = UiText.Raw(result.message)) }
             }
         }
     }

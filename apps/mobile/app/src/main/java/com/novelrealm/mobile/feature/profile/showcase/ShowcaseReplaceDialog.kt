@@ -19,8 +19,11 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import com.novelrealm.client.model.ShowcaseNovelResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -44,17 +47,18 @@ internal data class ShowcaseReplacement(val incoming: ShowcaseNovelResponse, val
 /** Says why a fourth novel does not go in, and lets the owner trade it for one of the three in a single tap. */
 @Composable
 internal fun ShowcaseReplaceDialog(replacement: ShowcaseReplacement, onReplace: (Long) -> Unit, onCancel: () -> Unit) {
-    val title = "$MAX_SHOWCASE romans maximum"
+    val title = pluralStringResource(R.plurals.profile_showcase_limit_title, MAX_SHOWCASE, MAX_SHOWCASE)
+    val prompt = stringResource(R.string.profile_showcase_replace_prompt, replacement.incoming.title)
 
     Dialog(onDismissRequest = onCancel) {
         NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal),
             Modifier.semantics { paneTitle = title }) {
             Column(Modifier.padding(vertical = NrSpace.xl), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
                 NrText(NrTextRole.Title, title, Modifier.padding(horizontal = NrSpace.xl))
-                NrText(NrTextRole.Body, "Choisissez le roman que « ${replacement.incoming.title} » remplace.",
+                NrText(NrTextRole.Body, prompt,
                     Modifier.padding(horizontal = NrSpace.xl))
                 replacement.chosen.forEach { novel -> ReplaceRow(novel) { onReplace(novel.id) } }
-                NrButton(NrButtonSpec("Annuler", NrButtonKind.Text), onCancel,
+                NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text), onCancel,
                     Modifier.align(Alignment.End).padding(end = NrSpace.md))
             }
         }
@@ -63,8 +67,9 @@ internal fun ShowcaseReplaceDialog(replacement: ShowcaseReplacement, onReplace: 
 
 @Composable
 private fun ReplaceRow(novel: ShowcaseNovelResponse, replace: () -> Unit) {
+    val replaceLabel = stringResource(R.string.profile_showcase_replace_description, novel.title)
     Row(Modifier.fillMaxWidth().heightIn(min = NrSize.row).clickable(role = Role.Button,
-        onClickLabel = "Remplacer ${novel.title}", onClick = replace)
+        onClickLabel = replaceLabel, onClick = replace)
         .padding(horizontal = NrSpace.xl, vertical = NrSpace.xs), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         NovelCover(novel.coverImageUrl, null, Modifier.width(COVER_WIDTH).clip(NrShape.tiny),

@@ -7,11 +7,13 @@ import com.novelrealm.client.model.ComposerContextResponse
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.DraftBook
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.novel.chapterLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.BookCardLine
@@ -32,7 +34,7 @@ data class ComposerUiState(
     val quotes: List<QuoteResponse>? = null,
     val encoding: Boolean = false,
     val accepting: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     val closed: Boolean = false,
     val me: UserResponse? = null,
     val loaded: Boolean = false,
@@ -61,8 +63,10 @@ data class ComposerUiState(
 
     /** One quiet line under the post says who will see it: nobody else while declared a spoiler, else the readers. */
     val audience: AudienceLine? get() = when {
-        draft.spoiler -> AudienceLine("Spoiler · masqué pour tous, jusqu’à « Afficher »", declared = true)
-        else -> draft.book?.veilingChapter?.let { AudienceLine("Masqué pour ceux qui n’ont pas lu le ch. $it") }
+        draft.spoiler -> AudienceLine(UiText.Resource(R.string.feed_spoiler_audience), declared = true)
+        else -> draft.book?.veilingChapter?.let {
+            AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(it)))
+        }
     }
 
     /** The novels the sheet lists: those read last while nothing is typed, else those the search finds. */
@@ -70,8 +74,9 @@ data class ComposerUiState(
 }
 
 /** « Ch. 9 · Le phare », « Ch. 9 » while its title is unknown, or « Roman entier ». */
-internal fun bookLine(book: DraftBook): String =
-    book.veilingChapter?.let { chapterLine(book.chapterTitle.orEmpty(), it, prefix = "Ch. ") } ?: "Roman entier"
+internal fun bookLine(book: DraftBook): UiText =
+    book.veilingChapter?.let { chapterLine(book.chapterTitle.orEmpty(), it, short = true) }
+        ?: UiText.Resource(R.string.ui_chapter_whole_novel_label)
 
 sealed interface ComposerAction {
     data class Write(val text: String) : ComposerAction

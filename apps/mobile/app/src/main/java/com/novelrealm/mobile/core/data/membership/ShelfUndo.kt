@@ -7,53 +7,53 @@ import com.novelrealm.client.model.ShelfPlacementRequest
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import java.net.HttpURLConnection.HTTP_CONFLICT
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.util.UUID
 
 data class ShelfUndo(val before: LibraryItemResponse, val after: LibraryItemResponse?,
     val id: String = UUID.randomUUID().toString(), val retrying: Boolean = false)
 
-private val changed = ApiResult.Error(HTTP_CONFLICT, "Le rangement a changé. Impossible d’annuler.")
-
 internal class ShelfUndoWriter(private val shelves: ShelfFilingRepository, private val library: LibraryRepository) {
     suspend fun restore(novelId: Long, undo: ShelfUndo,
-        placed: (LibraryItemResponse) -> Unit): ApiResult<LibraryItemResponse?> {
+        placed: (LibraryItemResponse) -> Unit): ShelfRestoration<LibraryItemResponse> {
         val found = shelves.entry(novelId)
 
-        if (found is ApiResult.Error && found.code != HTTP_NOT_FOUND) return found
+        if (found is ApiResult.Error && found.code != HTTP_NOT_FOUND) return ShelfRestoration.Failure(found)
 
         val current = (found as? ApiResult.Success)?.data
         val before = undo.before
 
         return when {
             undo.retrying && current?.categoryIds == before.categoryIds && current.status == before.status ->
-                ApiResult.Success(current)
+                ShelfRestoration.Restored(current)
             current?.membershipVersion != undo.after?.membershipVersion || current?.status != undo.after?.status ->
-                changed
+                ShelfRestoration.Conflict.PlacementChanged
             else -> restoreEntry(novelId, before, current, placed)
         }
     }
 
     private suspend fun restoreEntry(novelId: Long, before: LibraryItemResponse, current: LibraryItemResponse?,
-        placed: (LibraryItemResponse) -> Unit): ApiResult<LibraryItemResponse> {
+        placed: (LibraryItemResponse) -> Unit): ShelfRestoration<LibraryItemResponse> {
         val result = if (current != null && current.categoryIds == before.categoryIds) ApiResult.Success(current)
             else restorePlacement(novelId, before, current)
 
-        if (result !is ApiResult.Success) return result
-
-        val restored = result.data
+        val restored = when (result) {
+            is ApiResult.Error -> return ShelfRestoration.Failure(result)
+            is ApiResult.Success -> result.data
+        }
 
         return when {
-            restored.categoryIds != before.categoryIds -> changed
-            restored.status == before.status -> result
-            current == null && restored.status != ReadingStatus.PLAN_TO_READ -> changed
+            restored.categoryIds != before.categoryIds -> ShelfRestoration.Conflict.PlacementChanged
+            restored.status == before.status -> ShelfRestoration.Restored(restored)
+            current == null && restored.status != ReadingStatus.PLAN_TO_READ ->
+                ShelfRestoration.Conflict.PlacementChanged
             else -> {
                 placed(restored)
 
                 when (val status = library.updateStatus(novelId, before.status)) {
-                    is ApiResult.Error -> status
-                    is ApiResult.Success -> ApiResult.Success(restored.copy(status = before.status))
+                    is ApiResult.Error -> ShelfRestoration.Failure(status)
+                    is ApiResult.Success -> ShelfRestoration.Restored(restored.copy(status = before.status))
                 }
             }
         }

@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.CommonNovelsResponse
@@ -43,6 +46,7 @@ import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.feature.messages.preview.avatar
 import java.time.ZoneId
+import java.util.Locale
 
 private const val CONTEXT_LINES = 2
 private val CoverSize = DpSize(28.dp, 40.dp)
@@ -61,11 +65,13 @@ internal fun ConversationStartCard(spec: StartCardSpec, onProfile: () -> Unit, m
     // The light raised surface is as white as the page under it: the light theme raises on the subtle grey.
     val fill = if (materialAppearance().dark) colors.surfaceContainerHigh else colors.surfaceVariant
     val common = spec.common?.takeIf { it.count > 0 && it.novels.isNotEmpty() }
+    val profileDescription = stringResource(com.novelrealm.mobile.R.string.messages_start_open_profile,
+        spec.peer.pseudo)
 
     Column(modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.sm,
         bottom = NrSpace.xl)) {
         Column(Modifier.fillMaxWidth().clip(NrShape.large).background(fill)
-            .clickable(onClickLabel = "Ouvrir le profil de ${spec.peer.pseudo}", role = Role.Button,
+            .clickable(onClickLabel = profileDescription, role = Role.Button,
                 onClick = onProfile).semantics(mergeDescendants = true) {}.padding(NrLayout.cardInset),
             verticalArrangement = Arrangement.spacedBy(CardGap)) {
             PeerLine(spec)
@@ -81,7 +87,12 @@ internal fun ConversationStartCard(spec: StartCardSpec, onProfile: () -> Unit, m
 @Composable
 private fun PeerLine(spec: StartCardSpec) {
     val colors = MaterialTheme.colorScheme
-    val context = spec.profile?.let { startContext(it, ZoneId.systemDefault()) }.orEmpty()
+    val locale = Locale.forLanguageTag(LocalConfiguration.current.locales[0].toLanguageTag())
+    val context = spec.profile?.let { startContext(it, ZoneId.systemDefault(), locale) }.orEmpty()
+    val contextOne = context.getOrNull(0)?.resolve()
+    val contextTwo = context.getOrNull(1)?.resolve()
+    val contextThree = context.getOrNull(2)?.resolve()
+    val contextText = listOfNotNull(contextOne, contextTwo, contextThree).joinToString(" · ")
 
     Row(horizontalArrangement = Arrangement.spacedBy(CardGap), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(spec.peer.avatar(), NrAvatarSize.feature)
@@ -91,7 +102,7 @@ private fun PeerLine(spec: StartCardSpec) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
 
             if (context.isNotEmpty()) {
-                Text(context, color = colors.onSurfaceVariant, maxLines = CONTEXT_LINES,
+                Text(contextText, color = colors.onSurfaceVariant, maxLines = CONTEXT_LINES,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -113,8 +124,8 @@ private fun CommonLine(common: CommonNovelsResponse, ring: Color) {
         }
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            Text(commonCount(common.count), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Text(commonTitles(common), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            Text(commonCount(common.count).resolve(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(commonTitles(common).resolve(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
         }
     }

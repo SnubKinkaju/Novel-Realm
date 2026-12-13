@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.quote.forge
 
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,29 +43,20 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.data.cardprint.arrangement.CardArrangement
-import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropCache
-import com.novelrealm.mobile.core.data.cardprint.artwork.BlurArea
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFit
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
@@ -83,11 +72,7 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private val SIDE_COLUMN = 360.dp
 private val WIDE = 600.dp
@@ -170,47 +155,6 @@ private fun WideBody(slots: ForgeSlots, rewriting: Boolean, modifier: Modifier =
     }
 }
 
-/**
- * The room around the card: its picture blurred under the night, so that the card is the only saturated thing. It
- * dims further while the words are written, [dim], as a story editor dims its canvas. The blur is made once per
- * picture and size off the main thread, a few pixels the room scales up, the last one staying until the next is ready.
- */
-@Composable
-internal fun ForgeAmbient(picture: Bitmap?, appearance: NrAppearance, dim: Boolean, modifier: Modifier = Modifier) {
-    val colors = appearance.colors
-    val veil = animateFloatAsState(if (dim) 1f else 0f, appearance.motion.effect(), label = "veil")
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val room by rememberRoom(picture, size)
-
-    Box(modifier.background(colors.canvas).onSizeChanged { size = it }) {
-        room?.let { image ->
-            Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(colors.overlay))
-        }
-
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(colors.scrim))
-    }
-}
-
-/** The blur of [picture] for a room of [size], null without a picture; the cache lives as long as the room. */
-@Composable
-private fun rememberRoom(picture: Bitmap?, size: IntSize,
-    worker: CoroutineDispatcher = Dispatchers.Default): State<ImageBitmap?> {
-    val cache = remember { BackdropCache() }
-    val radius = with(LocalDensity.current) { NrSpace.hero.roundToPx() }
-
-    return produceState<ImageBitmap?>(null, picture, size, radius) {
-        if (picture == null) {
-            value = null
-        } else if (size != IntSize.Zero) {
-            value = withContext(worker) {
-                cache.picture(picture, BlurArea(radius, size.width.toFloat(), size.height.toFloat(), averaged = true))
-                    .asImageBitmap()
-            }
-        }
-    }
-}
-
 /** The ratio of the card, whether a story would hold its text better, and the change a tap makes. */
 internal data class RatioModel(val ratio: CardRatio, val hint: Boolean, val next: CardEdit.Ratio)
 
@@ -245,29 +189,37 @@ private fun ForgeUiState.pinnedLayout(): Map<CardLayer, LayerPlacement>? {
 internal fun ForgeTopBar(model: TopBarModel, onAction: (ForgeAction) -> Unit, onClose: () -> Unit,
     modifier: Modifier = Modifier) {
     val history by animateFloatAsState(if (model.canUndo || model.canRedo) 1f else 0f, label = "history")
+    val closeLabel = stringResource(R.string.common_close)
+    val undoLabel = stringResource(R.string.common_undo)
+    val redoLabel = stringResource(R.string.quote_forge_redo_label)
+    val shareLabel = stringResource(R.string.common_share)
 
     Row(modifier.padding(horizontal = NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-        NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), onClose)
-        NrIconButton(NrIconButtonSpec("Annuler", Icons.AutoMirrored.Outlined.Undo, state = status(model.canUndo)),
+        NrIconButton(NrIconButtonSpec(closeLabel, Icons.Outlined.Close), onClose)
+        NrIconButton(NrIconButtonSpec(undoLabel, Icons.AutoMirrored.Outlined.Undo, state = status(model.canUndo)),
             { onAction(ForgeAction.History(back = true)) }, Modifier.alpha(history))
-        NrIconButton(NrIconButtonSpec("Rétablir", Icons.AutoMirrored.Outlined.Redo, state = status(model.canRedo)),
+        NrIconButton(NrIconButtonSpec(redoLabel, Icons.AutoMirrored.Outlined.Redo, state = status(model.canRedo)),
             { onAction(ForgeAction.History(back = false)) }, Modifier.alpha(history))
         Spacer(Modifier.weight(1f))
         Row(Modifier.padding(end = NrSpace.xs), Arrangement.spacedBy(NrSpace.sm)) {
             RatioChip(model.ratio, onAction)
             SaveButton(model.save, onAction)
-            NrDestination(NrDestinationSpec("Partager", Icons.Outlined.Share, enabled = model.canShare,
+            NrDestination(NrDestinationSpec(shareLabel, Icons.Outlined.Share, enabled = model.canShare,
                 compact = true, accent = true), { onAction(ForgeAction.Tool(ForgeTool.PARTAGE)) })
         }
     }
 }
 
-/** "Enregistrer" while the card has changes not saved, a spinner while it is written, then a check, "Enregistrée". */
+/** The Save label while the card has unsaved changes, then a spinner while it is written, then the Saved label. */
 @Composable
 private fun SaveButton(save: SaveStatus, onAction: (ForgeAction) -> Unit) {
     val haptics = rememberNrHaptics()
     var previous by remember { mutableStateOf(save) }
     val saved = save == SaveStatus.SAVED
+    val savedLabel = stringResource(R.string.quote_forge_save_saved_label)
+    val saveLabel = stringResource(R.string.common_save)
+    val savedState = stringResource(R.string.quote_forge_save_saved_state)
+    val unsavedState = stringResource(R.string.quote_forge_save_unsaved_state)
 
     SideEffect(save) {
         if (saved && previous == SaveStatus.SAVING) haptics.confirm()
@@ -275,10 +227,10 @@ private fun SaveButton(save: SaveStatus, onAction: (ForgeAction) -> Unit) {
         previous = save
     }
 
-    NrDestination(NrDestinationSpec(if (saved) "Enregistrée" else "Enregistrer",
+    NrDestination(NrDestinationSpec(if (saved) savedLabel else saveLabel,
         if (saved) Icons.Outlined.Check else Icons.Outlined.Save, busy = save == SaveStatus.SAVING, compact = true),
         { onAction(ForgeAction.Save) }, Modifier.semantics {
-            stateDescription = if (saved) "Carte enregistrée" else "Modifications non enregistrées"
+            stateDescription = if (saved) savedState else unsavedState
         })
 }
 

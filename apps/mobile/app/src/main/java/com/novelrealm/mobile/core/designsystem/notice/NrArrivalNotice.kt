@@ -4,9 +4,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -18,7 +20,7 @@ fun NrArrivalNotice(count: Int, onShow: () -> Unit, modifier: Modifier = Modifie
     materialAppearance()) {
     if (count <= 0) return
 
-    val label = if (count == 1) "1 nouvelle publication" else "$count nouvelles publications"
+    val label = pluralStringResource(R.plurals.kit_arrival_post_count, count, count)
     NrButton(NrButtonSpec(label, NrButtonKind.Tonal, icon = Icons.Outlined.ArrowUpward), onShow,
         modifier.semantics { liveRegion = LiveRegionMode.Polite }, owner = owner)
 }

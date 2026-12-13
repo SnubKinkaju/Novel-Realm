@@ -13,10 +13,10 @@ import com.novelrealm.mobile.core.data.account.MemberNotice
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -130,7 +130,10 @@ class ProfileViewModel(
         viewModelScope.launch {
             when (val result = relationships.change(id, command)) {
                 is ApiResult.Error -> {
-                    state.update { it.copy(busy = false, notices = it.notices + MemberNotice(result.memberMessage())) }
+                    state.update {
+                        it.copy(busy = false, notices = it.notices + MemberNotice(MemberFeedback.Failure(result)))
+                    }
+
                     refresh()
                 }
                 is ApiResult.Success -> {

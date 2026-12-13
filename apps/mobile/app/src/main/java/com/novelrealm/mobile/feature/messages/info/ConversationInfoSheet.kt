@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.ConversationStatus
@@ -56,7 +57,8 @@ internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, e
         events.close()
     }
 
-    NrSheet(NrSheetSpec("Conversation", initiallyExpanded = true, allowPartial = false), close, modifier) {
+    NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_conversation_title),
+        initiallyExpanded = true, allowPartial = false), close, modifier) {
         when (step) {
             InfoStep.Menu -> InfoRows(chat, events)
             InfoStep.Report -> ReportContent(state.reportStep ?: ReportStep(), peer, ReportEvents(
@@ -78,22 +80,27 @@ private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) 
     Column {
         PeerRow(chat, leave(events.profile))
 
-        if (started) ToggleRow("Mettre en sourdine", Icons.Outlined.NotificationsOff, chat.muted) {
-            send(ConversationAction.Mute(it))
+        if (started) ToggleRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_mute_label),
+            Icons.Outlined.NotificationsOff, chat.muted) {
+                send(ConversationAction.Mute(it))
         }
 
         if (sorted) SortingRows(chat, events)
 
-        InfoRow("Paramètres des messages", Icons.Outlined.Settings, leave(events.settings))
+        InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_settings_label),
+            Icons.Outlined.Settings, leave(events.settings))
 
-        if (started) InfoRow("Signaler la conversation", Icons.Outlined.OutlinedFlag, {
-            send(ConversationAction.OpenReport(null))
-            events.step(InfoStep.Report)
-        })
+        if (started) InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_report_label),
+            Icons.Outlined.OutlinedFlag, {
+                send(ConversationAction.OpenReport(null))
+                events.step(InfoStep.Report)
+            })
 
-        InfoRow("Bloquer ${chat.member.pseudo}", Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
+        InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_block_member_label,
+            chat.member.pseudo), Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
 
-        if (sorted) InfoRow("Supprimer la conversation", Icons.Outlined.DeleteOutline,
+        if (sorted) InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_delete_label),
+            Icons.Outlined.DeleteOutline,
             leave { send(ConversationAction.DeleteConversation) }, true)
     }
 }
@@ -103,8 +110,10 @@ private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) 
 private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvents) {
     val send = events.send
 
-    ToggleRow("Épingler", Icons.Outlined.PushPin, chat.pinned) { send(ConversationAction.Pin(it)) }
-    InfoRow(if (chat.archived) "Désarchiver" else "Archiver",
+    ToggleRow(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_pin_label), Icons.Outlined.PushPin,
+        chat.pinned) { send(ConversationAction.Pin(it)) }
+    InfoRow(stringResource(if (chat.archived) com.novelrealm.mobile.R.string.messages_mailbox_unarchive_label
+        else com.novelrealm.mobile.R.string.messages_mailbox_archive_label),
         if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, {
             events.close()
             send(ConversationAction.Archive(!chat.archived))
@@ -113,7 +122,8 @@ private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvent
 
 @Composable
 private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Voir le profil", onClick = open)
+    val profileLabel = stringResource(com.novelrealm.mobile.R.string.messages_conversation_view_profile_description)
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = profileLabel, onClick = open)
         .heightIn(min = NrSize.twoLineRow).padding(horizontal = NrSpace.lg, vertical = NrSpace.md)
         .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
@@ -121,7 +131,7 @@ private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
         Column {
             Text(chat.member.pseudo, color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleSmall)
-            Text("Voir le profil", color = MaterialTheme.colorScheme.primary,
+            Text(profileLabel, color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium)
         }
     }

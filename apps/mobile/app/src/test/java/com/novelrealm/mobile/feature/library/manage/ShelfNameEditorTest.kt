@@ -1,15 +1,19 @@
 package com.novelrealm.mobile.feature.library.manage
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ShelfNameEditorTest {
-    private val request = ShelfNameRequest(title = "Nouvelle étagère", taken = listOf("Fantasy", "À relire"))
+    private val request = ShelfNameRequest(title = UiText.Resource(R.string.library_shelf_add_title),
+        taken = listOf("Fantasy", "À relire"))
 
     @Test
     fun aNameAlreadyTakenIsRefusedWhateverItsCase() {
-        assertEquals("Une étagère porte déjà ce nom", shelfNameProblem(" fantasy ", request))
+        assertEquals(UiText.Resource(R.string.library_shelf_name_taken_error),
+            shelfNameProblem(" fantasy ", request))
     }
 
     @Test

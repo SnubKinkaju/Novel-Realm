@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +45,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryItem
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryUiState
@@ -84,14 +86,16 @@ private fun CardPage(state: GalleryUiState, page: Int, card: GalleryItem.Card, m
     val print = state.prints[page]
     val image = remember(print) { print?.asImageBitmap() }
     val outline = materialAppearance().colors.outline
+    val quoteDescription = stringResource(R.string.quote_gallery_quote_image_description, card.passage.novel)
+    val unavailableDescription = stringResource(R.string.quote_gallery_card_unavailable_description)
     val edge = Modifier.shadow(NrElevation.modal, NrShape.medium).clip(NrShape.medium)
         .border(NrLayout.hairline, outline, NrShape.medium)
 
     Box(modifier, Alignment.Center) {
         when {
-            image != null -> Image(image, "Citation de ${card.passage.novel}",
+            image != null -> Image(image, quoteDescription,
                 Modifier.aspectRatio(image.width.toFloat() / image.height).then(edge), contentScale = ContentScale.Fit)
-            page in state.prints -> Icon(Icons.Outlined.BrokenImage, "Carte indisponible",
+            page in state.prints -> Icon(Icons.Outlined.BrokenImage, unavailableDescription,
                 Modifier.size(NrSize.iconState))
             else -> CardSkeleton(state.aspect(page), page == state.index, edge)
         }

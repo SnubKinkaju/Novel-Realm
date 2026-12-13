@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
@@ -21,7 +23,10 @@ fun NrPreviewMenu(menu: NrMenuSpec, events: NrPreviewEvents, modifier: Modifier 
 fun NrAppearance.NrPreviewMenu(menu: NrMenuSpec, events: NrPreviewEvents, modifier: Modifier = Modifier,
     anchor: @Composable () -> Unit) {
     this.NrMenu(menu, events.onDismiss, modifier) {
-        Box(Modifier.nrPress(NrPressActions("Ouvrir", events.onClick, menu.title, events.onOpenMenu))
+        Box(
+            Modifier.nrPress(
+                NrPressActions(stringResource(R.string.common_open), events.onClick,
+                    menu.title ?: stringResource(R.string.kit_menu_options_title), events.onOpenMenu))
             .sizeIn(minWidth = NrSize.touch, minHeight = NrSize.touch)) { anchor() }
     }
 }

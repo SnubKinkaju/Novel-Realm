@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,18 +47,24 @@ internal fun ComposerSheets(state: ComposerUiState, navigation: ComposerNavigati
 
     when (state.sheet) {
         ComposerSheet.Rules -> RulesSheet(state.accepting, { send(ComposerAction.AcceptTerms) }, navigation.back)
-        ComposerSheet.Book -> NrSheet(NrSheetSpec("Lier un roman", initiallyExpanded = true), close) {
+        ComposerSheet.Book -> NrSheet(NrSheetSpec(
+            stringResource(com.novelrealm.mobile.R.string.feed_link_novel_title), initiallyExpanded = true,
+        ), close) {
             NovelLinkPicker(NovelLinkChoices(state.recent, state.linkable), NovelLinkEvents(
                 { send(ComposerAction.SearchNovels(it)) }, { send(ComposerAction.PickRecent(it)) },
                 { send(ComposerAction.PickBook(it)) }))
         }
-        ComposerSheet.Chapter -> NrSheet(NrSheetSpec("Chapitre lié", initiallyExpanded = true), close) {
+        ComposerSheet.Chapter -> NrSheet(NrSheetSpec(
+            stringResource(com.novelrealm.mobile.R.string.feed_linked_chapter_title), initiallyExpanded = true,
+        ), close) {
             val book = state.draft.book
 
             ChapterPicker(ChapterChoices(state.chapters, book?.chapterId?.takeUnless { book.wholeNovel }),
                 { send(ComposerAction.PickChapter(it)) })
         }
-        ComposerSheet.Cards -> NrSheet(NrSheetSpec("Mes citations", initiallyExpanded = true), close) {
+        ComposerSheet.Cards -> NrSheet(NrSheetSpec(
+            stringResource(com.novelrealm.mobile.R.string.feed_my_quotes_title), initiallyExpanded = true,
+        ), close) {
             CardPicker(state.quotes, navigation) { send(ComposerAction.PickCard(it)) }
         }
         null -> Unit
@@ -67,13 +74,22 @@ internal fun ComposerSheets(state: ComposerUiState, navigation: ComposerNavigati
 /** The rules shown once, before the first post: four lines and « J’accepte », as Google Play asks of user content. */
 @Composable
 private fun RulesSheet(accepting: Boolean, accept: () -> Unit, leave: () -> Unit) {
-    NrSheet(NrSheetSpec("Règles de la communauté", initiallyExpanded = true, dismissible = false), leave) {
+    val rules = listOf(stringResource(com.novelrealm.mobile.R.string.feed_rule_kindness),
+        stringResource(com.novelrealm.mobile.R.string.feed_rule_spoilers),
+        stringResource(com.novelrealm.mobile.R.string.feed_rule_content),
+        stringResource(com.novelrealm.mobile.R.string.feed_rule_reports))
+    NrSheet(NrSheetSpec(
+        stringResource(com.novelrealm.mobile.R.string.feed_community_rules_title),
+        initiallyExpanded = true, dismissible = false,
+    ), leave) {
         Column(Modifier.padding(horizontal = NrSpace.lg).padding(bottom = NrSpace.lg),
             verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            RULES.forEach { NrText(NrTextRole.Body, it) }
+            rules.forEach { NrText(NrTextRole.Body, it) }
             Row(Modifier.fillMaxWidth().padding(top = NrSpace.sm), Arrangement.spacedBy(NrSpace.sm, Alignment.End)) {
-                NrPillButton(NrPillSpec("Plus tard", NrPillStyle.Muted), leave)
-                NrPillButton(NrPillSpec("J’accepte", busy = accepting), accept)
+                NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_rules_later_label),
+                    NrPillStyle.Muted), leave)
+                NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_rules_accept_label),
+                    busy = accepting), accept)
             }
         }
     }
@@ -85,7 +101,7 @@ private fun CardPicker(quotes: List<QuoteResponse>?, navigation: ComposerNavigat
     when {
         quotes == null -> NrSkeleton(NrSkeletonPattern.MediaGrid)
         quotes.isEmpty() -> NrText(NrTextRole.Secondary,
-            "Aucune citation à publier. Sélectionnez un passage dans le lecteur pour en créer une.",
+            stringResource(com.novelrealm.mobile.R.string.feed_quote_picker_empty),
             Modifier.padding(NrSpace.lg))
         else -> LazyVerticalGrid(GridCells.Fixed(COLUMNS), Modifier.padding(horizontal = NrSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
@@ -102,19 +118,13 @@ private fun CardTile(quote: QuoteResponse, navigation: ComposerNavigation, pick:
     }
 
     val tile = Modifier.fillMaxWidth().aspectRatio(TILE_RATIO).clip(NrShape.small)
-        .clickable(onClickLabel = "Joindre la carte", onClick = pick)
+        .clickable(onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_attach_card_description),
+            onClick = pick)
     val image = printed
 
     if (image == null) NrSkeletonBlock(tile)
     else Image(image, quote.quotedText, tile, contentScale = ContentScale.Crop)
 }
-
-private val RULES = listOf(
-    "Restez bienveillant : ni harcèlement, ni haine.",
-    "Liez vos spoilers au bon chapitre : ceux qui ne l’ont pas lu ne les verront pas.",
-    "Ni contenu choquant, ni spam.",
-    "Une publication signalée peut être retirée.",
-)
 
 private const val COLUMNS = 3
 private const val TILE_WIDTH_PX = 360

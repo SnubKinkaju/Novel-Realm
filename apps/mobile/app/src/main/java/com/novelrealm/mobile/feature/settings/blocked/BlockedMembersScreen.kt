@@ -7,10 +7,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberSummaryResponse
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -19,6 +20,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
@@ -42,7 +45,7 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
 
     if (state.cursor != null && !state.loading) LoadMoreEffect(list) { send(BlockedMembersAction.More) }
 
-    NrScreen(NrFrame.Detail(NrTopBarSpec("Membres bloqués", navigation.onBack)),
+    NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.settings_blocked_members_title), navigation.onBack)),
         NrScreenFeedback(blockedPhase(state) { send(BlockedMembersAction.Load) }, notices = queue), modifier) {
         LazyColumn(Modifier.fillMaxSize(), list, it) {
             items(state.members, key = { member -> member.id }) { member ->
@@ -56,20 +59,22 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
 
 @Composable
 private fun BlockedRow(member: MemberSummaryResponse, open: () -> Unit, unblock: () -> Unit) {
-    val trailing = PersonTrailing.Pill("Débloquer", "Débloquer @${member.pseudo}")
+    val trailing = PersonTrailing.Pill(stringResource(R.string.settings_unblock_label),
+        stringResource(R.string.settings_unblock_member_label, member.pseudo))
 
     PersonRow(PersonRowSpec(member.identity(), trailing = trailing), PersonRowEvents(open, follow = unblock))
 }
 
+@Composable
 private fun blockedPhase(state: BlockedMembersUiState, retry: () -> Unit): NrPhase {
     val error = state.error
 
     return when {
         state.members.isNotEmpty() -> NrPhase.Content
         state.loading -> NrPhase.Loading(NrSkeletonPattern.Row)
-        error != null -> NrPhase.Error(NrMessage("Impossible de charger la liste", error.memberMessage(),
-            NrMessageActionSpec("Réessayer", retry)))
-        else -> NrPhase.Empty(NrMessage("Aucun membre bloqué",
-            "Les membres que vous bloquez ne voient plus votre profil et ne peuvent plus vous écrire."))
+        error != null -> NrPhase.Error(NrMessage(stringResource(R.string.settings_blocked_load_error),
+            error.toUiText().resolve(), NrMessageActionSpec(stringResource(R.string.common_retry), retry)))
+        else -> NrPhase.Empty(NrMessage(stringResource(R.string.settings_blocked_empty_title),
+            stringResource(R.string.settings_blocked_empty_message)))
     }
 }

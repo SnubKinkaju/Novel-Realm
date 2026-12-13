@@ -13,8 +13,8 @@ import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
 import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.network.presentationMessage
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -94,7 +94,7 @@ class ReviewsViewModel(
                 nextPage = page.data.page + 1
                 mutableUiState.update { it.loaded(page.data, aggregate.dataOrNull(), personal.dataOrNull()) }
             } else if (error != null) {
-                mutableUiState.update { it.copy(isLoading = false, error = error.presentationMessage(ServerUnavailable),
+                mutableUiState.update { it.copy(isLoading = false, error = error.toUiText(ServerUnavailable),
                     connectionFailed = error.isConnectionFailure) }
             }
         }
@@ -107,7 +107,7 @@ class ReviewsViewModel(
         request = viewModelScope.launch {
             when (val page = reviewRepository.getReviews(novelId, page = nextPage)) {
                 is ApiResult.Error -> mutableUiState.update { it.copy(isLoadingMore = false,
-                    pageError = page.presentationMessage(ServerUnavailable)) }
+                    pageError = page.toUiText(ServerUnavailable)) }
                 is ApiResult.Success -> {
                     nextPage += 1
                     mutableUiState.update { it.nextPageLoaded(page.data) }
@@ -162,7 +162,7 @@ class ReviewsViewModel(
     }
 
     private fun failWrite(error: ApiResult.Error) {
-        mutableUiState.update { it.copy(isSaving = false, formError = error.presentationMessage(ServerUnavailable)) }
+        mutableUiState.update { it.copy(isSaving = false, formError = error.toUiText(ServerUnavailable)) }
     }
 
     private suspend fun finishWrite(keepDraft: Boolean = false) = coroutineScope {

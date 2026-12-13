@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.shell
 
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,8 @@ class TopLevelDestinationTest {
     fun theBarListsTheFiveTabsWithProfilAfterFil() {
         val labels = TopLevelDestination.entries.map { it.label }
 
-        assertEquals(listOf("Bibliothèque", "Récents", "Explorer", "Fil", "Profil"), labels)
+        assertEquals(listOf(R.string.common_library_title, R.string.common_recents_title,
+            R.string.common_explore_title, R.string.common_feed_title, R.string.common_profile_title), labels)
     }
 
     @Test

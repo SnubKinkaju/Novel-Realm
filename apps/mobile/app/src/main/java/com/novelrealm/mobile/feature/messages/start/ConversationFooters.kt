@@ -14,18 +14,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 /** In place of the field while a request waits for its answer. */
 @Composable
 internal fun OutgoingFooter(peer: String, modifier: Modifier = Modifier) =
-    FooterLine("Demande envoyée. $peer verra votre message dans ses demandes.", modifier)
+    FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_start_outgoing_request, peer), modifier)
 
 /** In place of the field for a member who accepts no message from the reader. */
 @Composable
 internal fun ClosedFooter(peer: String, modifier: Modifier = Modifier) =
-    FooterLine("$peer n'accepte pas de messages pour le moment.", modifier)
+    FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_start_closed_member, peer), modifier)
 
 /** Above the field of a first message to a member who does not follow the reader: where it will arrive. */
 @Composable
@@ -36,7 +37,8 @@ internal fun RequestNotice(peer: String, modifier: Modifier = Modifier) {
         .padding(top = NrSpace.sm), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Inbox, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
-        Text("$peer ne vous suit pas : ce message arrivera dans ses demandes.", color = colors.onSurfaceVariant,
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_start_request_notice, peer),
+            color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium)
     }
 }

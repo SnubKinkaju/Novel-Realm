@@ -31,13 +31,15 @@ class DirectMessageNotifierTest {
         val display = DirectMessageNotifier(context)
         display.dismiss(chat)
 
-        val push = DirectPush(chat, id, recipient, 129, "QaVoisin", "Nouveau message")
+        val senderName = "QaVoisin"
+        val preview = "Nouveau message"
+        val push = DirectPush(chat, id, recipient, 129, senderName, preview)
 
         if (args.containsKey("conversation")) {
             val components = (context as PushComponentsOwner).pushComponents
             components.onMessage(mapOf("payloadType" to "DIRECT_MESSAGE", "conversationId" to chat.toString(),
                 "recipientId" to recipient.toString(), "messageId" to id.toString(), "senderId" to "129",
-                "senderName" to push.sender, "preview" to push.preview))
+                "senderName" to senderName, "preview" to preview))
         } else {
             display.show(push)
             display.show(push.copy(messageId = id + 1))

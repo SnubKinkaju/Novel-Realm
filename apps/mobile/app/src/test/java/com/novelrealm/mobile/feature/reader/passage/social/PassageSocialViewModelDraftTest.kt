@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
@@ -110,7 +112,7 @@ class PassageSocialViewModelDraftTest {
         model.onAction(PassageSocialAction.OpenThread(BLOCK))
         assertEquals("Dans le premier passage", model.uiState.value.draft)
         assertEquals(true, model.uiState.value.spoiler)
-        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", model.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), model.uiState.value.error)
     }
 
     @Test

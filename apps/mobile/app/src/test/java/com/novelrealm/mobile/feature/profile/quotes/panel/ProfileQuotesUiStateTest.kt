@@ -5,6 +5,8 @@ import com.novelrealm.mobile.core.data.quotecard.CardLook
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
@@ -16,7 +18,8 @@ import org.junit.Test
 private const val PINNED_POST = 40L
 
 private fun removal(tile: QuoteTile) =
-    PendingCommit(tile, NrNotice("removal/${tile.key}", "Citation supprimée", "Annuler"))
+    PendingCommit(tile, NrNotice("removal/${tile.key}", UiText.Resource(R.string.profile_quote_removed_message),
+        UiText.Resource(R.string.common_undo)))
 
 class ProfileQuotesUiStateTest {
     @Test

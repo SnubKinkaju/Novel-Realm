@@ -25,8 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -69,7 +71,11 @@ internal fun NrAppearance.CommentActionRow(spec: CommentActionRowSpec, modifier:
     ) {
         appearance.VoteButton(VoteDirection.Up, spec)
         appearance.VoteButton(VoteDirection.Down, spec)
-        spec.onReply?.let { reply -> IconAction(Icons.Outlined.ChatBubbleOutline, "Répondre", ink.idle, reply) }
+        spec.onReply?.let { reply ->
+            IconAction(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.ui_comment_reply_label),
+                ink.idle, reply)
+        }
+
         spec.reactions?.let { slot -> ReactAction(slot, ink.idle) }
     }
 }
@@ -78,7 +84,8 @@ internal fun NrAppearance.CommentActionRow(spec: CommentActionRowSpec, modifier:
 @Composable
 private fun ReactAction(slot: ReactionSlot, tint: Color) {
     Box {
-        IconAction(Icons.Outlined.AddReaction, "Réagir", tint) { slot.onOpenChange(!slot.open) }
+        IconAction(Icons.Outlined.AddReaction, stringResource(R.string.ui_comment_react_label),
+            tint) { slot.onOpenChange(!slot.open) }
 
         if (slot.open) QuickReactionPopup(slot.request(), slot.palette)
     }

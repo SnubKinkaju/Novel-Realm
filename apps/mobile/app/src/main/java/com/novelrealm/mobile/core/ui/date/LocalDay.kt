@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 internal data class LocalDay(val date: LocalDate, val zone: ZoneId, val formatter: DateTimeFormatter =
-    longDateFormatter) {
+    longDateFormatter, val patterns: DatePatterns = defaultPatterns(formatter.locale)) {
     companion object {
         fun from(clock: Clock) = LocalDay(LocalDate.now(clock), clock.zone)
     }
@@ -53,8 +53,9 @@ internal fun rememberLocalDay(): LocalDay {
     }
 
     val formatter = rememberDateFormatter()
+    val patterns = rememberDatePatterns()
 
-    return remember(day, formatter) { day.copy(formatter = formatter) }
+    return remember(day, formatter, patterns) { day.copy(formatter = formatter, patterns = patterns) }
 }
 
 @Composable

@@ -27,12 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
@@ -65,13 +67,15 @@ fun PersonCard(spec: PersonRowSpec, events: PersonCardEvents, modifier: Modifier
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val person = spec.person
-    val line = spec.reason?.text() ?: spec.bio?.foldedBio()?.let { AnnotatedString(it) }
+    val line = spec.reason?.text()?.personDetail() ?: spec.bio?.foldedBio()?.let { AnnotatedString(it) }
 
     Box(modifier.width(PersonCardWidth)) {
         Column(Modifier.fillMaxWidth().heightIn(min = PersonCardHeight).clip(NrShape.large)
             .border(BorderStroke(NrLayout.hairline, if (pressed) colors.outline else colors.outlineVariant),
                 NrShape.large)
-            .nrPress(NrPressActions("Ouvrir le profil", events.row.open, "Plus d’actions", events.row.hold), source)
+            .nrPress(
+                NrPressActions(stringResource(R.string.ui_person_open_description), events.row.open,
+                    stringResource(R.string.ui_person_more_description), events.row.hold), source)
             .padding(NrSpace.md), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             UserAvatar(AvatarIdentity(person.id, person.pseudo, person.avatarUrl), NrAvatarSize.card)
@@ -87,9 +91,11 @@ fun PersonCard(spec: PersonRowSpec, events: PersonCardEvents, modifier: Modifier
 
         Box(Modifier.align(Alignment.TopEnd).offset(DismissReach, -DismissReach)
             .compactTouchTarget(DismissTarget, DismissTarget)
-            .clickable(role = Role.Button, onClickLabel = "Masquer la suggestion", onClick = events.dismiss),
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_person_hide_description),
+                onClick = events.dismiss),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Close, "Masquer la suggestion", Modifier.size(NrSize.iconMeta),
+            Icon(Icons.Outlined.Close, stringResource(R.string.ui_person_hide_description),
+                Modifier.size(NrSize.iconMeta),
                 tint = colors.onSurfaceVariant)
         }
     }

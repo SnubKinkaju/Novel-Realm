@@ -28,11 +28,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
@@ -81,8 +84,10 @@ internal fun NrAppearance.CommentDialog(menu: CommentDialogState, comment: Threa
     anchor: @Composable () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val entries = commentMenuItems(comment, actions) {
-        scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Commentaire", comment.body).toClipEntry()) }
+    val context = LocalContext.current
+    val title = stringResource(R.string.ui_comment_title)
+    val entries = commentMenuItems(comment, actions, context::getString) {
+        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(title, comment.body).toClipEntry()) }
     }
 
     val target = comment.reactionTarget(actions.onToggleReaction)
@@ -90,7 +95,7 @@ internal fun NrAppearance.CommentDialog(menu: CommentDialogState, comment: Threa
     val close = { menu.current = null }
 
     // The message stays composed under the picker: leaving it out emptied its place in the list behind the sheet.
-    this@CommentDialog.NrMenu(NrMenuSpec(menu.current == CommentDialogKind.ActionMenu, entries, "Commentaire",
+    this@CommentDialog.NrMenu(NrMenuSpec(menu.current == CommentDialogKind.ActionMenu, entries, title,
         preview = strip), onDismissRequest = close, anchor = anchor)
 
     if (menu.current == CommentDialogKind.EmojiPicker) {
@@ -121,14 +126,18 @@ private fun CommentDialogState.quickReactions(
 }
 
 /** Reacting sits on top of the menu and both thumbs on the message itself, so the list keeps the rest only. */
-internal fun commentMenuItems(comment: ThreadComment, actions: CommentActions, copy: () -> Unit): List<NrMenuItemSpec> =
+internal fun commentMenuItems(comment: ThreadComment, actions: CommentActions, label: (Int) -> String,
+    copy: () -> Unit): List<NrMenuItemSpec> =
     buildList {
-        add(NrMenuItemSpec("Répondre", actions.onReply, Icons.AutoMirrored.Outlined.Reply))
+        add(NrMenuItemSpec(label(R.string.ui_comment_reply_label), actions.onReply, Icons.AutoMirrored.Outlined.Reply))
 
-        if (comment.body.isNotBlank()) add(NrMenuItemSpec("Copier le texte", copy, Icons.Outlined.ContentCopy))
+        if (comment.body.isNotBlank()) add(
+            NrMenuItemSpec(label(R.string.ui_comment_copy_text_label), copy, Icons.Outlined.ContentCopy))
 
-        actions.onEdit?.let { add(NrMenuItemSpec("Modifier", it, Icons.Outlined.Edit)) }
-        actions.onDelete?.let { add(NrMenuItemSpec("Supprimer", it, Icons.Outlined.Delete, destructive = true)) }
+        actions.onEdit?.let { add(NrMenuItemSpec(label(R.string.common_edit), it, Icons.Outlined.Edit)) }
+        actions.onDelete?.let {
+            add(NrMenuItemSpec(label(R.string.common_delete), it, Icons.Outlined.Delete, destructive = true))
+        }
     }
 
 /** What pressing the message itself does; a null gesture is not listened to. */
@@ -161,15 +170,21 @@ internal fun CommentDialogState.gestures(comment: ThreadComment, actions: Commen
     )
 }
 
+@Composable
 private fun CommentDialogState.accessibilityActions(actions: CommentActions): List<CustomAccessibilityAction> =
     buildList {
         actions.onVote?.let { vote ->
-            add(CustomAccessibilityAction("J'aime") { vote(1); true })
-            add(CustomAccessibilityAction("Je n'aime pas") { vote(-1); true })
+            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_like_description)) { vote(1); true })
+            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_dislike_description)) { vote(-1); true })
         }
 
-        add(CustomAccessibilityAction("Répondre") { actions.onReply(); true })
-        actions.onToggleReaction?.let { add(CustomAccessibilityAction("Réagir") { reactionsOpen = true; true }) }
+        add(CustomAccessibilityAction(stringResource(R.string.ui_comment_reply_label)) { actions.onReply(); true })
+        actions.onToggleReaction?.let {
+            add(CustomAccessibilityAction(stringResource(R.string.ui_comment_react_label)) {
+                reactionsOpen = true
+                true
+            })
+        }
     }
 
 /** A long press opens the menu, a double tap likes, as on Instagram and Threads; a single tap does nothing. */
@@ -177,11 +192,12 @@ private fun CommentDialogState.accessibilityActions(actions: CommentActions): Li
 internal fun Modifier.commentGestures(gestures: CommentGestures, press: (Boolean) -> Unit): Modifier {
     val currentOnLongPress by rememberUpdatedState(gestures.onLongPress)
     val currentOnDoubleTap by rememberUpdatedState(gestures.onDoubleTap)
+    val menuLabel = stringResource(R.string.ui_comment_actions_description)
     val listensToDoubleTap = gestures.onDoubleTap != null
 
     return if (gestures.onLongPress == null) this else {
         focusable().semantics {
-            onLongClick("Actions du commentaire") { currentOnLongPress?.invoke(); true }
+            onLongClick(menuLabel) { currentOnLongPress?.invoke(); true }
             customActions = gestures.accessibilityActions
         }.onPreviewKeyEvent { event ->
             val menu = event.isMenuRelease()

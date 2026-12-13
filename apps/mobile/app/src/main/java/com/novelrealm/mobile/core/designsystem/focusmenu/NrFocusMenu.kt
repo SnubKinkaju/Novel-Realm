@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -135,6 +137,8 @@ private fun openingSpec(motion: NrMotion): AnimationSpec<Float> = when (motion) 
 
 @Composable
 private fun FocusOverlay(frame: FocusFrame, progress: Animatable<Float, *>, content: FocusContent) {
+    val actionsTitle = stringResource(R.string.kit_menu_actions_title)
+
     val (spec, dismiss, target) = content
     val scale = materialAppearance().motion == NrMotion.Full
     val grow = Modifier.graphicsLayer {
@@ -149,10 +153,11 @@ private fun FocusOverlay(frame: FocusFrame, progress: Animatable<Float, *>, cont
 
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ClearWindowDim()
-        Box(Modifier.fillMaxSize().semantics { paneTitle = spec.header ?: "Actions" }) {
+        Box(Modifier.fillMaxSize().semantics { paneTitle = spec.header ?: actionsTitle }) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                 .background(materialColors().scrim)
-                .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Fermer", onClick = dismiss))
+                .clickable(remember { MutableInteractionSource() }, null,
+                    onClickLabel = stringResource(R.string.common_close), onClick = dismiss))
             FocusLayout(frame) {
                 LiftedCopy(frame, progress, scale, target)
                 Box(grow) { spec.accessory?.invoke() }

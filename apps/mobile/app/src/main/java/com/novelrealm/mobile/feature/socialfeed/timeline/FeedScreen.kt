@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -139,6 +140,7 @@ private fun TabMemory(tabs: FeedTabs) {
 @Composable
 private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -> Unit,
     modifier: Modifier = Modifier) {
+    val scopeLabels = listOf(stringResource(FeedScope.Following.label), stringResource(FeedScope.Community.label))
     val header = tabs.header
     val page = tabs.pager.currentPage
     val state = tabs.states[page]
@@ -157,7 +159,7 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
             FeedPages(tabs, navigation)
         }
 
-        FeedHeader(FeedHeaderSpec(FeedScope.entries.map { it.label }, tabs.pager, navigation.messages,
+        FeedHeader(FeedHeaderSpec(scopeLabels, tabs.pager, navigation.messages,
             navigation.unreadMessages, navigation.bell) { merge(page) },
             Modifier.offset { IntOffset(0, header.offset.roundToInt()) })
         ArrivalsPill(Arrivals(state.pending.size, state.pending.map { it.author }) { merge(page) },

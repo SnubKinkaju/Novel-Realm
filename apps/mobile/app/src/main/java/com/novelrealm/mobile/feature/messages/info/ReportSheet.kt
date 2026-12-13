@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
@@ -25,8 +26,6 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
-private val Reasons = listOf("Harcèlement", "Contenu inapproprié", "Spam", "Autre motif")
-
 /** A report on its way: of the conversation when [messageId] is null; [sending] is the reason being sent. */
 internal data class ReportStep(val messageId: Long? = null, val sending: String? = null, val sent: Boolean = false,
     val failed: Boolean = false)
@@ -36,7 +35,9 @@ internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: ()
 /** The report as a sheet of its own, from a message or from a request of the list. */
 @Composable
 internal fun ReportSheet(step: ReportStep, peer: String, events: ReportEvents) {
-    NrSheet(NrSheetSpec("Signaler"), events.onClose) { ReportContent(step, peer, events) }
+    NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_report_title)), events.onClose) {
+        ReportContent(step, peer, events)
+    }
 }
 
 /** The reasons, sent at the first tap, then the thanks with the way to block. */
@@ -49,16 +50,23 @@ internal fun ReportContent(step: ReportStep, peer: String, events: ReportEvents)
     }
 
     Column(Modifier.fillMaxWidth()) {
-        val subject = if (step.messageId == null) "cette conversation" else "ce message"
-        SheetLine("Pourquoi signalez-vous $subject ?")
+        val question = stringResource(
+            if (step.messageId == null) com.novelrealm.mobile.R.string.messages_report_conversation_question
+            else com.novelrealm.mobile.R.string.messages_report_message_question)
+        SheetLine(question)
 
-        Reasons.forEach { reason ->
+        val reasons = listOf(stringResource(com.novelrealm.mobile.R.string.messages_report_harassment),
+            stringResource(com.novelrealm.mobile.R.string.messages_report_inappropriate),
+            stringResource(com.novelrealm.mobile.R.string.messages_report_spam),
+            stringResource(com.novelrealm.mobile.R.string.messages_report_other))
+
+        reasons.forEach { reason ->
             NrListRow(NrRowSpec(reason, onClick = { events.onReason(reason) }, enabled = step.sending == null),
                 trailing = { if (step.sending == reason) NrProgress(Modifier.size(NrSize.iconCompact)) })
         }
 
         if (step.failed) {
-            SheetLine("Le signalement n'a pas pu être envoyé. Touchez un motif pour réessayer.", error = true)
+            SheetLine(stringResource(com.novelrealm.mobile.R.string.messages_report_failed_message), error = true)
         }
     }
 }
@@ -68,13 +76,17 @@ private fun ReportThanks(peer: String, events: ReportEvents) {
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         Icon(Icons.Outlined.CheckCircle, null, Modifier.size(NrSize.iconState), MaterialTheme.colorScheme.primary)
-        Text("Merci, c'est signalé.", color = MaterialTheme.colorScheme.onSurface,
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_report_thanks_title),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium)
-        Text("Notre équipe va examiner ce signalement.", style = MaterialTheme.typography.bodyMedium,
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_report_thanks_message),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         PillRow {
-            NrPillButton(NrPillSpec("Bloquer $peer", NrPillStyle.Outlined), events.onBlock)
-            NrPillButton(NrPillSpec("Fermer"), events.onClose)
+            NrPillButton(NrPillSpec(
+                stringResource(com.novelrealm.mobile.R.string.messages_block_confirm_title, peer),
+                NrPillStyle.Outlined), events.onBlock)
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.common_close)), events.onClose)
         }
     }
 }

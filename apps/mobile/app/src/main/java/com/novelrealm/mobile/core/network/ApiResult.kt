@@ -6,14 +6,10 @@ import retrofit2.HttpException
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
-import java.net.HttpURLConnection.HTTP_VERSION
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
-private const val UNREACHABLE_NETWORK = "Réseau injoignable"
-private const val UNKNOWN_ERROR = "Erreur inconnue"
-private const val UNREACHABLE_SERVER_MESSAGE = "Impossible de joindre le serveur. Vérifiez votre connexion."
-private const val EXPIRED_SESSION_MESSAGE = "Session expirée — reconnectez-vous."
-private const val UNEXPECTED_ANSWER_MESSAGE = "Réponse inattendue du serveur. Mettez à jour l’application."
+private const val UNREACHABLE_NETWORK = "Network unreachable"
+private const val UNKNOWN_ERROR = "Unknown error"
 private const val HTTP_TOO_MANY_REQUESTS = 429
 
 /** How a call failed: the server answered with an error status, no answer arrived, or the answer did not decode. */
@@ -81,33 +77,8 @@ suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> =
         ApiResult.Error(null, error.message ?: UNKNOWN_ERROR, ApiErrorKind.Decode)
     }
 
-/**
- * The words of a failure without an HTTP status: [unreached] when no answer arrived, and [undecoded] when the answer
- * did not decode, which no connection would fix.
- */
-fun ApiResult.Error.withoutStatus(unreached: String, undecoded: String = UNEXPECTED_ANSWER_MESSAGE): String =
-    if (kind == ApiErrorKind.Decode) undecoded else unreached
-
-fun ApiResult.Error.userMessage(): String = when {
-    kind == ApiErrorKind.Decode -> UNEXPECTED_ANSWER_MESSAGE
-    code == null -> UNREACHABLE_SERVER_MESSAGE
-    code == HTTP_UNAUTHORIZED -> EXPIRED_SESSION_MESSAGE
-    else -> message.ifBlank { "Une erreur est survenue ($code)." }
-}
-
+/** How an HTTP error is worded: the server's own message, a generic one, or a generic one for a 5xx only. */
 internal enum class HttpMessagePolicy { ServerMessage, Sanitized, ServerUnavailable }
-
-internal fun ApiResult.Error.presentationMessage(policy: HttpMessagePolicy): String = when {
-    kind == ApiErrorKind.Decode -> "Réponse inattendue du serveur. Mettez à jour l’application."
-    code == null -> "Impossible de joindre le serveur. Vérifiez votre connexion."
-    code == HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."
-    else -> when {
-        policy == HttpMessagePolicy.Sanitized -> "Le serveur n’a pas pu traiter votre demande."
-        policy == HttpMessagePolicy.ServerUnavailable && code in HTTP_INTERNAL_ERROR..HTTP_VERSION ->
-            "Le serveur est indisponible pour le moment. Réessayez."
-        else -> userMessage()
-    }
-}
 
 /** The `message` of the server's error body, which says what went wrong better than the HTTP status line. */
 private fun serverMessage(error: HttpException): String? =

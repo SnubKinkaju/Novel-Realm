@@ -10,7 +10,7 @@ import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -70,7 +70,7 @@ class GifPickerViewModel(
         viewModelScope.launch {
             val result = favoritesRepository.toggle(gif)
 
-            if (result is ApiResult.Error) browsing.update { it.copy(notice = result.discussionMessage()) }
+            if (result is ApiResult.Error) browsing.update { it.copy(notice = result.toUiText()) }
         }
     }
 
@@ -142,7 +142,7 @@ class GifPickerViewModel(
     private fun replacePage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
         when (result) {
             is ApiResult.Success -> picker.copy(results = result.data.results, nextPosition = result.data.next)
-            is ApiResult.Error -> picker.copy(error = result.discussionMessage())
+            is ApiResult.Error -> picker.copy(error = result.toUiText())
         }
 
     private fun appendPage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =

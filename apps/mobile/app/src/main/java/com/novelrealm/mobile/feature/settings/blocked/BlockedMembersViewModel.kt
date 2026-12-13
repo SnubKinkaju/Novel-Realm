@@ -8,8 +8,8 @@ import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberNotice
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +56,7 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
 
         if (index < 0) return
 
-        val notice = MemberNotice("@${member.pseudo} débloqué", member.id, MemberCommand.Block)
+        val notice = MemberNotice(MemberFeedback.Unblocked(member.pseudo), member.id, MemberCommand.Block)
         unblocked[notice.id] = Unblocked(member, index)
         state.update { it.copy(members = it.members - member, notices = it.notices + notice) }
         send(member.id, MemberCommand.Unblock) {
@@ -97,7 +97,7 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
 
             if (result is ApiResult.Error) {
                 undone()
-                state.update { it.copy(notices = it.notices + MemberNotice(result.memberMessage())) }
+                state.update { it.copy(notices = it.notices + MemberNotice(MemberFeedback.Failure(result))) }
             }
         }
     }

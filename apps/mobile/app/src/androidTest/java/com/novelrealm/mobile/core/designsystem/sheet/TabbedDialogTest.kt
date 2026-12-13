@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.settingsitem.RadioItem
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
@@ -20,6 +22,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class TabbedDialogTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -29,7 +33,7 @@ class TabbedDialogTest {
             DisplayChoiceSheet()
         }
 
-        compose.onNodeWithText("Affichage").performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_display_label)).performClick()
         compose.onNodeWithText("Confortable").performClick()
         Espresso.pressBack()
         compose.onNodeWithText("Grille confortable").assertIsDisplayed()
@@ -52,10 +56,10 @@ class TabbedDialogTest {
             }
         }
 
-        compose.onNodeWithText("Affichage").performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_display_label)).performClick()
         compose.onNodeWithText("Confortable").performClick()
-        compose.onNodeWithText("Tri").performClick()
-        compose.onNodeWithText("Affichage").performClick()
+        compose.onNodeWithText(resources.getString(R.string.kit_sort_tab_label)).performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_display_label)).performClick()
         compose.onNodeWithText("Confortable").assertIsSelected()
         compose.runOnIdle { assertEquals(1, applications) }
     }

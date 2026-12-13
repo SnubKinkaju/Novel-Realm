@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.ui.comment.thread
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.message.commentMenuItems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,14 +15,14 @@ class CommentThreadTest {
 
     @Test
     fun theTogglePagesTheRepliesByFiveThenTenThenFoldsThemAll() {
-        assertEquals("Afficher 1 réponse", ReplyPaging(total = 1, shown = 0).label)
-        assertEquals("Afficher 18 réponses", ReplyPaging(total = 18, shown = 0).label)
+        assertEquals(UiText.Plural(R.plurals.ui_thread_show_count, 1), ReplyPaging(total = 1, shown = 0).label)
+        assertEquals(UiText.Plural(R.plurals.ui_thread_show_count, 18), ReplyPaging(total = 18, shown = 0).label)
         assertEquals(5, ReplyPaging(total = 18, shown = 0).next())
-        assertEquals("Afficher 13 autres réponses", ReplyPaging(total = 18, shown = 5).label)
+        assertEquals(UiText.Plural(R.plurals.ui_thread_more_count, 13), ReplyPaging(total = 18, shown = 5).label)
         assertEquals(15, ReplyPaging(total = 18, shown = 5).next())
-        assertEquals("Afficher 1 autre réponse", ReplyPaging(total = 16, shown = 15).label)
+        assertEquals(UiText.Plural(R.plurals.ui_thread_more_count, 1), ReplyPaging(total = 16, shown = 15).label)
         assertEquals(18, ReplyPaging(total = 18, shown = 15).next())
-        assertEquals("Masquer les réponses", ReplyPaging(total = 18, shown = 18).label)
+        assertEquals(UiText.Resource(R.string.ui_thread_hide_label), ReplyPaging(total = 18, shown = 18).label)
         assertEquals(0, ReplyPaging(total = 18, shown = 18).next())
     }
 
@@ -95,9 +97,10 @@ class CommentThreadTest {
             onVote = { _, _, _ -> },
         ).boundTo(myReply, root)
 
-        val labels = commentMenuItems(myReply, actions) {}.map { it.label }
+        val labels = commentMenuItems(myReply, actions, Int::toString) {}.map { it.label.toInt() }
 
-        assertEquals(listOf("Répondre", "Copier le texte", "Modifier", "Supprimer"), labels)
+        assertEquals(listOf(R.string.ui_comment_reply_label, R.string.ui_comment_copy_text_label, R.string.common_edit,
+            R.string.common_delete), labels)
     }
 
     @Test

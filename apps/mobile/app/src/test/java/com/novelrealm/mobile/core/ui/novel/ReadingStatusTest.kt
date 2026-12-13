@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.novel
 
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -21,7 +22,8 @@ class ReadingStatusTest {
     @Test
     fun statusesKeepTheDisplayOrderOfTheLibrary() {
         assertEquals(
-            listOf("À lire", "En cours", "En pause", "Terminé"),
+            listOf(R.string.ui_reading_status_planned_label, R.string.ui_reading_status_reading_label,
+                R.string.ui_reading_status_paused_label, R.string.ui_reading_status_completed_label),
             ReadingStatus.entries.map { it.label },
         )
     }

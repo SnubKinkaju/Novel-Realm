@@ -20,12 +20,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.Badge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
@@ -41,6 +43,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
@@ -50,8 +53,8 @@ data class NovelGridCard(val title: String, val coverUrl: String?, val author: S
     val inLibrary: Boolean = false)
 
 data class NovelGridActions(val onClick: () -> Unit, val onLongClick: (() -> Unit)? = null,
-    val onToggleLibrary: (() -> Unit)? = null, val clickLabel: String = "Ouvrir",
-    val longClickLabel: String = "Sélectionner")
+    val onToggleLibrary: (() -> Unit)? = null, val clickLabel: String? = null,
+    val longClickLabel: String? = null)
 
 enum class NrNovelLayout { Grid, Dense, List }
 
@@ -68,10 +71,12 @@ fun NrNovelCard(card: NrNovelCardSpec, actions: NovelGridActions, modifier: Modi
     }
 
     val book = card.book
+    val open = actions.clickLabel ?: stringResource(R.string.common_open)
+    val select = actions.longClickLabel ?: stringResource(R.string.common_select)
     val target = modifier.semantics {
-        onClick(label = actions.clickLabel, action = null)
+        onClick(label = open, action = null)
 
-        if (actions.onLongClick != null) onLongClick(label = actions.longClickLabel, action = null)
+        if (actions.onLongClick != null) onLongClick(label = select, action = null)
     }
     val cover: @Composable BoxScope.() -> Unit = {
         owner.NovelArtwork(book.coverUrl, null, Modifier.fillMaxSize(), CoverFrame(shape =
@@ -101,7 +106,8 @@ private fun NrAppearance.NovelListCard(card: NrNovelCardSpec, actions: NovelGrid
 
     val book = card.book
     val target = modifier.semantics { card.selected?.let { selected = it } }
-        .nrPress(NrPressActions(actions.clickLabel, actions.onClick, actions.longClickLabel, actions.onLongClick))
+        .nrPress(NrPressActions(actions.clickLabel ?: stringResource(R.string.common_open), actions.onClick,
+            actions.longClickLabel ?: stringResource(R.string.common_select), actions.onLongClick))
     Row(target.fillMaxWidth().padding(vertical = NrSpace.sm), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         appearance.CardJacket(card, Modifier.width(NrSize.row))
@@ -117,7 +123,7 @@ private fun NrAppearance.NovelListCard(card: NrNovelCardSpec, actions: NovelGrid
 
 @Composable
 private fun NovelUnreadBadge(count: Long) {
-    val badge = unreadBadge(count)
+    val badge = unreadBadge(count, unreadDescription(count).resolve())
     val text = badge.display() ?: return
 
     Badge(text, Modifier.semantics { contentDescription = badge.description })

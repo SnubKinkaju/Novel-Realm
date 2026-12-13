@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.library.shelves
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -55,14 +57,14 @@ class LibraryTaskRouteTest {
         }
 
         compose.runOnIdle { navigation.push(LibraryTaskRoute(LibraryTask.Destination)) }
-        compose.onNodeWithText("Toujours demander").assertIsDisplayed()
+        compose.onNode(isNotSelected() and hasClickAction()).assertIsDisplayed()
         compose.runOnIdle { navigation.push(MemberListsRoute(17, tab = MemberListTab.Following)) }
         compose.onNodeWithText("Following").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Following").assertIsDisplayed()
         compose.runOnIdle { navigation.pop() }
-        compose.onNodeWithText("Toujours demander").assertIsDisplayed()
-        compose.onNodeWithText("Toujours demander").performClick()
+        compose.onNode(isNotSelected() and hasClickAction()).assertIsDisplayed()
+        compose.onNode(isNotSelected() and hasClickAction()).performClick()
         compose.onNodeWithText("Manage").assertIsDisplayed()
         assertEquals(ShelfPreferenceResponse(null, ShelfDestinationType.ASK), saved)
     }

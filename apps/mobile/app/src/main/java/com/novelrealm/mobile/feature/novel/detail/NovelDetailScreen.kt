@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -29,9 +32,15 @@ fun NovelDetailScreen(navigation: NovelDetailNavigation, modifier: Modifier = Mo
     libraryViewModel: NovelLibraryViewModel = viewModel(factory = NovelLibraryViewModel.Factory)) {
     val page by viewModel.uiState.collectAsStateWithLifecycle()
     val library by libraryViewModel.uiState.collectAsStateWithLifecycle()
-    val select: (ChapterSelectionChange) -> Unit = { viewModel.onAction(NovelDetailAction.ChangeSelection(it)) }
+    val onAction = viewModel::onAction
+    val select: (ChapterSelectionChange) -> Unit = { onAction(NovelDetailAction.ChangeSelection(it)) }
 
-    ReloadEffect(returnsOnly = true) { viewModel.onAction(NovelDetailAction.RefreshProgress) }
+    val chapterPattern = stringResource(R.string.common_chapter_number)
+    SideEffect(onAction, chapterPattern) {
+        onAction(NovelDetailAction.ChapterTitlePattern(chapterPattern))
+    }
+
+    ReloadEffect(returnsOnly = true) { onAction(NovelDetailAction.RefreshProgress) }
     ReportOpened(Opening.Novel, ready = page.novel != null)
 
     NovelDownloadPanel { downloads, onDownload ->
@@ -51,7 +60,7 @@ fun NovelDetailScreen(navigation: NovelDetailNavigation, modifier: Modifier = Mo
 
                     if (action.request.endsSelection) select(ChapterSelectionChange.Clear)
                 }
-                else -> viewModel.onAction(action)
+                else -> onAction(action)
             }
         }, modifier)
     }

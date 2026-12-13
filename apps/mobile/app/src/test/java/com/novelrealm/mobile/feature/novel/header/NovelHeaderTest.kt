@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.outlined.Schedule
 import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -18,8 +19,8 @@ class NovelHeaderTest {
 
     @Test
     fun statusUsesThePublicationStateOnly() {
-        assertEquals("Inconnu", statusLine(NovelStatus.UNKNOWN_DEFAULT_OPEN_API))
-        assertEquals("En cours", statusLine(NovelStatus.ONGOING))
-        assertEquals("Terminé", statusLine(NovelStatus.COMPLETED))
+        assertEquals(R.string.novel_status_unknown, statusLine(NovelStatus.UNKNOWN_DEFAULT_OPEN_API))
+        assertEquals(R.string.novel_status_ongoing, statusLine(NovelStatus.ONGOING))
+        assertEquals(R.string.novel_status_completed, statusLine(NovelStatus.COMPLETED))
     }
 }

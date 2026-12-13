@@ -4,10 +4,12 @@ import com.novelrealm.client.model.ShelfSummaryResponse
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.library.overview.LibraryAction
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 import com.novelrealm.mobile.feature.library.overview.libraryMessage
-import com.novelrealm.mobile.feature.library.overview.withNotice
+import com.novelrealm.mobile.feature.library.selection.withNotice
 import com.novelrealm.mobile.feature.library.selection.BatchReceipt
 import com.novelrealm.mobile.feature.library.selection.LibraryUndo
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +65,8 @@ internal class ShelfWrites(
                 snapshot.preference?.categoryId == shelf.id)
         )
 
-        write(receipt = BatchReceipt("Étagère supprimée".takeIf { undo.isNotEmpty() }, undo)) {
+        write(receipt = BatchReceipt(UiText.Resource(R.string.library_shelf_deleted_message)
+            .takeIf { undo.isNotEmpty() }, undo)) {
             filing.delete(shelf.id, onlyIfEmpty = !action.confirmedOccupied)
         }
     }

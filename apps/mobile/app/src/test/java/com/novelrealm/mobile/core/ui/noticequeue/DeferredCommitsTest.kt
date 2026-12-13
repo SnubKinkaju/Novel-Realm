@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.ui.noticequeue
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -31,7 +33,7 @@ class DeferredCommitsTest {
 
         removals.remove(5)
         assertEquals(listOf(5L), pending.map { it.key })
-        assertEquals("Annuler", pending.single().notice.actionLabel)
+        assertEquals(UiText.Resource(R.string.common_undo), pending.single().notice.actionLabel)
         assertTrue(removals.resolve(pending.single().notice.id, undo = false))
 
         assertEquals(listOf(5L), committed)

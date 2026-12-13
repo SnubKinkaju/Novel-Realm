@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.member.search
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSuggestionResponse
@@ -61,7 +63,7 @@ class ReaderSearchViewModelTest {
         val notice = model.uiState.value.notices.single()
 
         assertEquals(listOf(2L, 4L), model.uiState.value.suggestions.rows.map { it.member.id })
-        assertEquals("Suggestion masquée", notice.message)
+        assertEquals(UiText.Resource(R.string.ui_member_hidden_message), notice.message)
 
         model.onAction(ReaderSearchAction.NoticeHandled(notice.id, undo = true))
         advanceUntilIdle()

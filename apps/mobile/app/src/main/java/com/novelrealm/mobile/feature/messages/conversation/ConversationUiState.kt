@@ -9,6 +9,8 @@ import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
@@ -20,13 +22,14 @@ import java.util.UUID
 internal data class MessageRemoval(val messageId: Long, val everyone: Boolean)
 
 /** A snackbar of the conversation, with the action its button takes back when there is one. */
-internal data class ConversationNotice(val message: String, val undo: ConversationAction? = null,
-    val actionLabel: String? = "Annuler".takeIf { undo != null }, val id: String = UUID.randomUUID().toString()) {
+internal data class ConversationNotice(val message: UiText, val undo: ConversationAction? = null,
+    val actionLabel: UiText? = UiText.Resource(R.string.common_undo).takeIf { undo != null },
+    val id: String = UUID.randomUUID().toString()) {
     val notice get() = NrNotice(id, message, actionLabel)
 }
 
 /** Where the conversation sends the reader away: back to the list, with a note for it when there is one. */
-internal data class ConversationExit(val note: String? = null, val delete: Boolean = false,
+internal data class ConversationExit(val note: UiText? = null, val delete: Boolean = false,
     val refuse: Boolean = false)
 
 internal data class ConversationUiState(
@@ -37,7 +40,7 @@ internal data class ConversationUiState(
     val loading: Boolean = true,
     val loadingOlder: Boolean = false,
     val olderFailed: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val draft: MessageDraft = MessageDraft(),
     val stash: MessageDraft? = null,
     val author: DirectMemberResponse? = null,

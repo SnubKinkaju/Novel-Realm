@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
@@ -79,6 +80,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import kotlinx.coroutines.delay
 
@@ -123,10 +125,12 @@ internal fun NrAppearance.ReaderTopBar(
                 Modifier.height(readerTopBarHeight()), options = AppBarOptions(navigateUp = { onAction(
                 ReaderAction.Back) }, windowInsets = WindowInsets(0), backgroundColor = content.surface, actions = {
                 val bookmark = if (content.isFavorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
-                val label = if (content.isFavorite) "Retirer le signet" else "Ajouter un signet"
+                val label = stringResource(if (content.isFavorite) R.string.reader_bar_bookmark_remove_description
+                    else R.string.reader_bar_bookmark_add_description)
                 NrIconButton(NrIconButtonSpec(label, bookmark, checked = content.isFavorite),
                     { onAction(ReaderAction.ToggleFavorite) }, owner = appearance)
-                NrIconButton(NrIconButtonSpec("Réglages de lecture", Icons.Outlined.Tune),
+                NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_bar_settings_description),
+                    Icons.Outlined.Tune),
                     { onAction(ReaderAction.ToggleSettings) }, owner = appearance)
                 appearance.ReaderOverflow(onAction)
             }))
@@ -134,17 +138,18 @@ internal fun NrAppearance.ReaderTopBar(
     }
 }
 
-/** Mihon's overflow of the reader, where its « Partager » sits: here « Envoyer en message » for the chapter. */
+/** Mihon’s overflow of the reader, where its “Share” sits: here “Send in a message” for the chapter. */
 @Composable
 private fun NrAppearance.ReaderOverflow(onAction: (ReaderAction) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val send = NrMenuItemSpec("Envoyer en message", {
+    val send = NrMenuItemSpec(stringResource(R.string.reader_bar_send_message_description), {
         open = false
         onAction(ReaderAction.SendTo)
     }, Icons.AutoMirrored.Outlined.Send)
 
     NrMenu(NrMenuSpec(open, listOf(send)), { open = false }) {
-        NrIconButton(NrIconButtonSpec("Plus d’options", Icons.Outlined.MoreVert), { open = true },
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_bar_more_options_description),
+            Icons.Outlined.MoreVert), { open = true },
             owner = this@ReaderOverflow)
     }
 }
@@ -164,6 +169,7 @@ internal fun NrAppearance.ReaderBottomBar(
 
     val motion = appearance.motion
     val bottom = WindowInsets.navigationBars.getBottom(LocalDensity.current).toFloat()
+    val progressDescription = stringResource(R.string.reader_bar_progress_description)
 
     AnimatedVisibility(
         visible,
@@ -180,12 +186,13 @@ internal fun NrAppearance.ReaderBottomBar(
                 val seek = remember { SliderState() }
                 seek.value = percentFraction(percent())
                 Slider(seek, { onAction(ReaderAction.Seek(it)) },
-                    Modifier.weight(1f).semantics { contentDescription = "Progression du chapitre" })
+                    Modifier.weight(1f).semantics { contentDescription = progressDescription })
                 appearance.ChapterArrow(next = true, enabled = content.hasNext) { onAction(ReaderAction.OpenNext) }
             }
 
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                NrText(NrTextRole.Meta, "${percent().coerceAtLeast(0)} %", Modifier.align(Alignment.CenterHorizontally))
+                NrText(NrTextRole.Meta, stringResource(R.string.reader_progress_percent_label,
+                    percent().coerceAtLeast(0)), Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -194,7 +201,7 @@ internal fun NrAppearance.ReaderBottomBar(
 @Composable
 private fun NrAppearance.ChapterArrow(next: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val icon = if (next) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft
-    val label = if (next) "Chapitre suivant" else "Chapitre précédent"
+    val label = stringResource(if (next) R.string.reader_chapter_next_label else R.string.reader_chapter_previous_label)
 
     NrIconButton(NrIconButtonSpec(label, icon, state = availability(enabled)), onClick, owner = this@ChapterArrow)
 }
@@ -205,7 +212,8 @@ private fun availability(enabled: Boolean) = if (enabled) NrButtonStatus.Ready e
 internal fun NrAppearance.ReaderBackBar(background: Color, onBack: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = readerTopBarHeight()).background(background)
         .padding(horizontal = NrSpace.xs), contentAlignment = Alignment.CenterStart) {
-        NrIconButton(NrIconButtonSpec("Retour", Icons.AutoMirrored.Filled.ArrowBack), onBack, owner =
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_back),
+            Icons.AutoMirrored.Filled.ArrowBack), onBack, owner =
             this@ReaderBackBar)
     }
 }
@@ -245,7 +253,7 @@ internal fun NrAppearance.ReaderAdjacentLoading(modifier: Modifier = Modifier) {
                 Row(Modifier.padding(NrSpace.xxl), horizontalArrangement = Arrangement.spacedBy(NrSpace.lg),
                     verticalAlignment = Alignment.CenterVertically) {
                     NrProgress(decorative = true, owner = this@ReaderAdjacentLoading)
-                    NrText(NrTextRole.Body, "Chargement…")
+                    NrText(NrTextRole.Body, stringResource(R.string.reader_bar_loading_label))
                 }
             }
         }
@@ -254,6 +262,6 @@ internal fun NrAppearance.ReaderAdjacentLoading(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun NrAppearance.ReaderEmptyFooter(hasNext: Boolean, onNext: () -> Unit) {
-    if (hasNext) NrButton(NrButtonSpec("Chapitre suivant"), onNext,
+    if (hasNext) NrButton(NrButtonSpec(stringResource(R.string.reader_chapter_next_label)), onNext,
         Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm), owner = this@ReaderEmptyFooter)
 }

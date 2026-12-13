@@ -7,12 +7,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.error.toUiText
 
 /**
  * The end of a paged list: the skeleton while the first page loads, a spinner while the next one does, and nothing
@@ -26,7 +27,7 @@ internal fun ProfilePageFooter(page: ProfilePage<*>, load: (Boolean) -> Unit) {
 
     when {
         page.loading && page.items.isNotEmpty() -> NrLoadingFooter()
-        page.error != null -> NrPageError(page.error.memberMessage(), { load(page.cursor == null) })
+        page.error != null -> NrPageError(page.error.toUiText().resolve(), { load(page.cursor == null) })
         page.loading -> NrSkeleton(NrSkeletonPattern.Row, Modifier.fillMaxWidth().padding(NrSpace.lg))
         page.cursor != null -> SideEffect(page.cursor) { request(false) }
     }

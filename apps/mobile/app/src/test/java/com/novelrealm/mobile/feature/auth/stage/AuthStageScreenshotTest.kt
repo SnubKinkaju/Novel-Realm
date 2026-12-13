@@ -61,7 +61,8 @@ class AuthStageScreenshotTest {
 
         type(AuthField.Email.label, EMAIL)
         type(AuthField.Password.label, PASSWORD)
-        state = LoginUiState(error = "Adresse e-mail ou mot de passe incorrect.", errorField = AuthField.Password)
+        state = LoginUiState(error = com.novelrealm.mobile.core.designsystem.text.UiText.Resource(
+            com.novelrealm.mobile.R.string.auth_email_or_password_error), errorField = AuthField.Password)
         screenshots.record("auth-login-error-dark")
     }
 
@@ -78,14 +79,14 @@ class AuthStageScreenshotTest {
         screenshots.show(light) { Room(registering = true) { RegisterContent(state, {}, it) } }
 
         type(AuthField.Email.label, EMAIL)
-        type("Mot de passe (8 caractères min.)", PASSWORD)
+        type(com.novelrealm.mobile.R.string.auth_password_minimum_label, PASSWORD)
         type(AuthField.Pseudo.label, PSEUDO)
         state = RegisterUiState(isSubmitting = true)
         screenshots.record("auth-register-loading")
     }
 
-    private fun type(label: String, text: String) {
-        screenshots.compose.onNodeWithText(label).performTextInput(text)
+    private fun type(label: Int, text: String) {
+        screenshots.compose.onNodeWithText(screenshots.compose.activity.getString(label)).performTextInput(text)
     }
 }
 

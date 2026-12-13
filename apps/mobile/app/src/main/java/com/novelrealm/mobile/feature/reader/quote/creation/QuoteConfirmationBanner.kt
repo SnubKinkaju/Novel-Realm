@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +57,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
@@ -96,6 +99,7 @@ fun BoxScope.QuoteConfirmationBanner(
 ) {
     val accessibility = LocalAccessibilityManager.current
     val message = quote.uiState.confirmation
+    val confirmationText = message?.resolve()
     val motion = quote.motion
     val haptic = rememberNrHaptics()
     val travel = remember { Animatable(0f) }
@@ -103,12 +107,12 @@ fun BoxScope.QuoteConfirmationBanner(
     var landed by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
 
-    LaunchedEffect(message, quote.uiState.savedQuote?.id) {
+    LaunchedEffect(confirmationText, quote.uiState.savedQuote?.id) {
         landed = false
 
-        if (message == null) return@LaunchedEffect
+        if (confirmationText == null) return@LaunchedEffect
 
-        text = message
+        text = confirmationText
         motion.launch?.takeIf { motion.level.decorated }?.let { from ->
             flight = Flight(from) { travel.value }
             travel.snapTo(0f)
@@ -144,7 +148,7 @@ fun BoxScope.QuoteConfirmationBanner(
     }
 }
 
-/** « Citation enregistrée », the eye that marks it as a spoiler, and the way to its card. */
+/** “Quote saved”, the eye that marks it as a spoiler, and the way to its card. */
 @Composable
 private fun ConfirmationChip(text: String, spoiler: Boolean, onToggleSpoiler: () -> Unit, onCreateCard: () -> Unit) {
     QuoteSurface(Modifier.padding(horizontal = NrSpace.lg)) {
@@ -161,7 +165,8 @@ private fun ConfirmationChip(text: String, spoiler: Boolean, onToggleSpoiler: ()
             NrText(NrTextRole.Label, text,
                 Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite })
             NrSpoilerToggle(spoiler, onToggleSpoiler)
-            NrIconButton(NrIconButtonSpec("Créer une carte", Icons.Outlined.Style), onCreateCard)
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_quote_create_card_label),
+                Icons.Outlined.Style), onCreateCard)
         }
     }
 }

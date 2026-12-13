@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
@@ -86,12 +88,13 @@ internal data class TileEvents(
 @Composable
 internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, modifier: Modifier = Modifier) {
     val forget by rememberUpdatedState(events.onForget)
-    val label = "${tile.passage.novel}, chapitre ${tile.passage.chapter}"
+    val label = stringResource(R.string.profile_quote_passage_label, tile.passage.novel, tile.passage.chapter)
+    val openLabel = stringResource(R.string.profile_quote_open_description)
 
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(TILE_RATIO)
         .clip(NrShape.medium).semantics { selected = look.selected }
         .then(events.lift?.let { Modifier.nrLift(it.state, it.target) }
-            ?: Modifier.nrPress(NrPressActions("Ouvrir la citation", events.onClick, "", null)))) {
+            ?: Modifier.nrPress(NrPressActions(openLabel, events.onClick, "", null)))) {
         val width = constraints.maxWidth.coerceAtMost(TILE_MAX_WIDTH)
 
         SideEffect(tile.key, width) { events.onPrint(width) }
@@ -120,7 +123,9 @@ private fun PrintedQuote(tile: QuoteTile, card: QuoteCard, label: String) {
     val motion = materialAppearance().motion
 
     if (motion == NrMotion.Full) {
-        Crossfade(card.bitmap, label = "quote card") { bitmap -> QuoteFace(tile, card.copy(bitmap = bitmap), label) }
+        Crossfade(card.bitmap, label = stringResource(R.string.profile_quote_card_description)) { bitmap ->
+            QuoteFace(tile, card.copy(bitmap = bitmap), label)
+        }
     } else {
         QuoteFace(tile, card, label)
     }
@@ -130,7 +135,8 @@ private fun PrintedQuote(tile: QuoteTile, card: QuoteCard, label: String) {
 @Composable
 internal fun LiftedQuote(tile: QuoteTile, look: TileLook) {
     Box {
-        QuoteFace(tile, look.card, "${tile.passage.novel}, chapitre ${tile.passage.chapter}")
+        QuoteFace(tile, look.card, stringResource(R.string.profile_quote_passage_label,
+            tile.passage.novel, tile.passage.chapter))
         TileMarks(tile, look)
     }
 }
@@ -140,7 +146,8 @@ private fun QuoteFace(tile: QuoteTile, card: QuoteCard, label: String) {
     val bitmap = card.bitmap
 
     when {
-        bitmap != null -> Image(bitmap.asImageBitmap(), "${tile.passage.original}. $label", Modifier.fillMaxSize(),
+        bitmap != null -> Image(bitmap.asImageBitmap(), stringResource(R.string.profile_quote_image_description,
+            tile.passage.original, label), Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop)
         card.unprinted -> TextQuote(tile, label)
         else -> NrSkeletonBlock(Modifier.fillMaxSize())
@@ -151,14 +158,15 @@ private fun QuoteFace(tile: QuoteTile, card: QuoteCard, label: String) {
 private fun TextQuote(tile: QuoteTile, label: String) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(NrSpace.md)
         .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.SpaceBetween) {
-        Text("« ${tile.passage.original} »", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
+        Text(stringResource(R.string.profile_quote_text, tile.passage.original),
+            style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
             maxLines = FALLBACK_LINES, overflow = TextOverflow.Ellipsis)
         NrText(NrTextRole.Meta, label)
     }
 }
 
 /**
- * The pin of the pinned card, the globe of a published quote in "Toutes", the crossed eye of a quote marked as a
+ * The pin of the pinned card, the globe of a published quote in All, the crossed eye of a quote marked as a
  * spoiler, the check of a selected one.
  */
 @Composable
@@ -176,10 +184,16 @@ private fun TileMarks(tile: QuoteTile, look: TileLook) {
             else -> null
         }
 
-        mark?.let { TileBadge(it, if (look.pinned) "Épinglée" else "Publiée", Modifier.align(Alignment.TopStart)) }
+        mark?.let {
+            TileBadge(it,
+                stringResource(if (look.pinned) R.string.profile_quote_pinned_label
+                    else R.string.profile_quote_published_label),
+                Modifier.align(Alignment.TopStart))
+        }
 
         if (tile.spoiler && look.veil == null && !look.selected) {
-            TileBadge(Icons.Outlined.VisibilityOff, "Spoiler", Modifier.align(Alignment.TopEnd))
+            TileBadge(Icons.Outlined.VisibilityOff, stringResource(R.string.profile_quote_spoiler_label),
+                Modifier.align(Alignment.TopEnd))
         }
     }
 }

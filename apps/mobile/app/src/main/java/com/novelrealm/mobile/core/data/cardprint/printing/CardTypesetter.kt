@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.cardprint.composition.CardComposition
 import com.novelrealm.mobile.core.data.cardprint.composition.CardLayout
 import com.novelrealm.mobile.core.data.cardprint.composition.CardPlan
 import com.novelrealm.mobile.core.data.cardprint.composition.CardType
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.cardprint.composition.CardWords
 import com.novelrealm.mobile.core.data.cardprint.composition.paragraphPages
 
@@ -30,7 +31,7 @@ internal data class CardSetting(val letters: CardLettering, val plan: CardPlan, 
 private data class SettingKey(val words: CardWords, val ink: Int, val template: String, val format: String,
     val type: CardType, val page: Int)
 
-internal class CardTypesetter(private val fonts: CardFonts) {
+internal class CardTypesetter(private val fonts: CardFonts, private val wording: CardWording) {
     private val cache = LruCache<SettingKey, CardSetting>(CACHE_COUNT)
 
     fun set(frame: CardComposition, words: CardWords, ink: Int, page: Int): CardSetting {
@@ -53,14 +54,15 @@ internal class CardTypesetter(private val fonts: CardFonts) {
         if (plan.fits) return CardSetting(letters, plan, words, CardFit.Fits).aligned()
 
         val storyFits = frame.formatKey != STORY && fits(frame.with(STORY), words, ink)
-        val pages = paragraphPages(words, layout)
+        val pages = paragraphPages(words, layout, wording::page)
 
         return if (pages.isEmpty()) {
             CardSetting(letters, plan, words, CardFit.Overflow(storyFits)).aligned()
         } else {
             val index = page.coerceIn(0, pages.lastIndex)
 
-            pageSetting(frame, ink, words.page(pages[index], index, pages.size), CardFit.Paged(pages.size, storyFits))
+            pageSetting(frame, ink, words.page(pages[index], wording.page(index + 1, pages.size)),
+                CardFit.Paged(pages.size, storyFits))
         }
     }
 

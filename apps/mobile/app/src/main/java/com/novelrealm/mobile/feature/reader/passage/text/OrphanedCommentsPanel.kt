@@ -14,8 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -38,8 +40,8 @@ internal fun ColumnScope.OrphanedCommentsPanel(chapterId: Long, foreground: Colo
             horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             NrIcon(NrIconSpec(Icons.Outlined.LinkOff, size = NrSize.iconMeta))
 
-            val label = if (count == 1L) "1 commentaire sans passage" else "$count commentaires sans passage"
-        NrText(NrTextRole.Secondary, label)
+            val label = pluralStringResource(R.plurals.reader_orphan_comment_count, count.toInt(), count)
+            NrText(NrTextRole.Secondary, label)
         }
     }
 }

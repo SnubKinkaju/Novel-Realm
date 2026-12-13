@@ -29,12 +29,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -46,9 +49,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import kotlin.math.roundToInt
+import java.text.NumberFormat
 
-private const val PERCENT_SCALE = 100
 private const val PANORAMA_RATIO = 2f
 private const val SHADE_MIX = 0.74f
 private const val TEXT_SHADE = 0.94f
@@ -64,7 +66,8 @@ fun BookRail(rail: BookRailSpec, modifier: Modifier = Modifier, owner: NrAppeara
         Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.xs),
             verticalAlignment = Alignment.CenterVertically) {
             NrText(NrTextRole.Section, rail.title, Modifier.weight(1f))
-            rail.onSeeAll?.let { NrIconButton(NrIconButtonSpec("Tout voir, ${rail.title}",
+            rail.onSeeAll?.let { NrIconButton(
+                NrIconButtonSpec(stringResource(R.string.ui_rail_see_all_description, rail.title),
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight), it, owner = owner) }
         }
 
@@ -82,16 +85,21 @@ fun BookRail(rail: BookRailSpec, modifier: Modifier = Modifier, owner: NrAppeara
 }
 
 data class ResumeHeroSpec(val book: NovelGridCard, val chapter: String, val chapterFraction: Float? = null,
-    val actionLabel: String = "Reprendre", val artworkKey: String = book.title)
+    val actionLabel: String? = null, val artworkKey: String = book.title)
 
 @Composable
 fun ResumeHero(hero: ResumeHeroSpec, onResume: () -> Unit, modifier: Modifier = Modifier, owner: NrAppearance =
     materialAppearance()) {
     val ink = owner.colors.onMedia
     val fraction = hero.chapterFraction?.takeIf(Float::isFinite)?.coerceIn(0f, 1f)
+    val locale = LocalConfiguration.current.locales[0]
+    val progress = fraction?.let { stringResource(R.string.ui_chapter_progress_state,
+        NumberFormat.getPercentInstance(locale).format(it)) }
+
     BoxWithConstraints(modifier.fillMaxWidth().clip(NrShape.hero)
-        .semantics { fraction?.let { stateDescription = "${(it * PERCENT_SCALE).roundToInt()} % du chapitre" } }
-        .clickable(onClickLabel = hero.actionLabel, role = Role.Button, onClick = onResume)) {
+        .semantics { progress?.let { stateDescription = it } }
+        .clickable(onClickLabel = hero.actionLabel ?: stringResource(R.string.common_resume), role = Role.Button,
+            onClick = onResume)) {
         val tall = LocalDensity.current.fontScale >= 1.8f
         val minimum = (maxWidth / PANORAMA_RATIO).coerceIn(NrSize.gridMin, NrSize.expandedBar * 3)
         owner.NovelArtwork(hero.book.coverUrl, null, Modifier.matchParentSize(),

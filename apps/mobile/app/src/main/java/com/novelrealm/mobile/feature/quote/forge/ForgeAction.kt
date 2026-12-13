@@ -8,6 +8,8 @@ import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import java.io.IOException
 
 /** What the saved looks of the template strip do: save the current look, remove one, or put one back. */
@@ -61,13 +63,15 @@ internal suspend fun CardMediaRepository.changed(store: QuoteCardStore, command:
     null
 }
 
-/** The snackbar a command on the saved looks shows, and what its "Annuler" does; [current] is the look saved. */
+/** The snackbar a command on the saved looks shows, and what its undo action does; [current] is the look saved. */
 internal fun lookNotice(command: LookCommand, current: CardLook, count: Int, onAction: (ForgeAction) -> Unit):
     Pair<NrNotice, () -> Unit>? = when (command) {
-    LookCommand.Save -> NrNotice("look-$count", "Style enregistré", "Annuler") to {
+    LookCommand.Save -> NrNotice("look-$count", UiText.Resource(R.string.quote_style_saved_message),
+        UiText.Resource(R.string.common_undo)) to {
         onAction(ForgeAction.Looks(LookCommand.Remove(current, 0)))
     }
-    is LookCommand.Remove -> NrNotice("look-$count", "Style retiré", "Annuler") to {
+    is LookCommand.Remove -> NrNotice("look-$count", UiText.Resource(R.string.quote_style_removed_message),
+        UiText.Resource(R.string.common_undo)) to {
         onAction(ForgeAction.Looks(LookCommand.Restore(command.look, command.index)))
     }
     is LookCommand.Restore -> null

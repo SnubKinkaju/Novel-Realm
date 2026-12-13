@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
@@ -21,7 +23,7 @@ fun PostVeil(reason: NrVeilReason, reveal: () -> Unit, modifier: Modifier = Modi
 /** A run of veiled posts folded into one line, « 3 publications au-delà de votre lecture · Afficher ». */
 @Composable
 fun VeiledRun(count: Int, expand: () -> Unit, modifier: Modifier = Modifier) {
-    NrSpoilerLine("$count publications au-delà de votre lecture", expand,
+    NrSpoilerLine(pluralStringResource(R.plurals.ui_post_beyond_count, count, count), expand,
         modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md), MaterialTheme.typography.post)
 }
 

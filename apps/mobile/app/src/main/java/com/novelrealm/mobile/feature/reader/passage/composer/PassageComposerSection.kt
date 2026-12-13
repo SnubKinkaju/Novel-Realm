@@ -12,8 +12,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
@@ -34,13 +36,17 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
     attachmentsHeight: Dp, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val reply = uiState.replyTo
+    val placeholder = stringResource(if (reply == null) R.string.reader_passage_comment_hint
+        else R.string.reader_passage_reply_hint)
+    val replyTitle = if (reply?.pseudo == null) stringResource(R.string.reader_passage_reply_default_label)
+        else stringResource(R.string.reader_passage_reply_label, reply.pseudo)
     SideEffect(reply?.id, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
 
     Column(modifier.padding(horizontal = NrSpace.md)) {
         Column(Modifier.heightIn(max = attachmentsHeight).verticalScroll(rememberScrollState())) {
             reply?.let {
                 ComposerContextBar(ComposerContextContent(Icons.AutoMirrored.Filled.Reply,
-                    "Réponse à ${it.pseudo ?: "ce message"}", it.replySnippet()),
+                    replyTitle, it.replySnippet()),
                     { onAction(PassageSocialAction.CancelReply) })
             }
 
@@ -52,7 +58,7 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
         ReactionPalettePanel(content = { palette ->
             ComposerBar(
                 ComposerBarContent(uiState.draft,
-                    if (reply == null) "Ajouter un commentaire…" else "Écrire une réponse…",
+                    placeholder,
                     AvatarIdentity(uiState.myUserId, uiState.myPseudo, uiState.myAvatarUrl),
                     PassageRepository.MAX_BODY_LENGTH,
                     canSend = uiState.canSend, sending = uiState.isSending, quickEmoji = !uiState.mentions.isOpen,

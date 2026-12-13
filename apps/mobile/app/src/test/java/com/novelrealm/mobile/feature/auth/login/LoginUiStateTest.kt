@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import com.novelrealm.mobile.core.designsystem.text.UiText
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +19,6 @@ class LoginUiStateTest {
     @Test
     fun anErrorReplacesTheExpiryNotice() {
         assertTrue(LoginUiState(sessionExpired = true).showsExpiryNotice)
-        assertFalse(LoginUiState(sessionExpired = true, error = "Email ou mot de passe incorrect.").showsExpiryNotice)
+        assertFalse(LoginUiState(sessionExpired = true, error = UiText.Raw("server error")).showsExpiryNotice)
     }
 }

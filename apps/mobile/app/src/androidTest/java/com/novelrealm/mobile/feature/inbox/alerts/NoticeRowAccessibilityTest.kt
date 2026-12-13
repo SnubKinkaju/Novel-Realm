@@ -12,7 +12,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.SocialNoticeResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -29,7 +31,8 @@ class NoticeRowAccessibilityTest {
         read = false, createdAt = "2026-12-05T08:00:00Z", actorId = 9L, actorPseudo = "Camille", eventCount = 1,
         actorAvatarUrl = null, novelId = null, novelTitle = null, chapterId = null, chapterNumber = null,
         commentKind = null, commentId = null, blockIndex = null, excerpt = null)
-    private val unread = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Non lue")
+    private fun unread() = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
+        text(R.string.inbox_notice_unread_state))
 
     @Test
     fun theUnreadStateAndTheOpenActionBelongToOneFullSizeTarget() {
@@ -40,7 +43,7 @@ class NoticeRowAccessibilityTest {
             }
         }
 
-        compose.onNode(unread).assertHasClickAction().assertHeightIsAtLeast(NrSize.touch).performClick()
+        compose.onNode(unread()).assertHasClickAction().assertHeightIsAtLeast(NrSize.touch).performClick()
         compose.runOnIdle { assertEquals(1, opens) }
     }
 
@@ -56,9 +59,9 @@ class NoticeRowAccessibilityTest {
 
         val actions = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        compose.runOnIdle { assertTrue(actions.single { it.label == "Marquer comme lue" }.action()) }
+        compose.runOnIdle { assertTrue(actions.single { it.label == text(R.string.inbox_notice_mark_read_label) }.action()) }
 
-        compose.onNode(unread).assertDoesNotExist()
+        compose.onNode(unread()).assertDoesNotExist()
     }
 
     @Test
@@ -72,11 +75,13 @@ class NoticeRowAccessibilityTest {
             }
         }
 
-        compose.onNodeWithText("Accepter").performClick()
-        compose.onNodeWithText("Refuser").performClick()
+        compose.onNodeWithText(text(R.string.inbox_notice_accept_label)).performClick()
+        compose.onNodeWithText(text(R.string.inbox_notice_decline_label)).performClick()
         compose.runOnIdle {
             assertEquals(listOf(true, false), answers)
             assertEquals(0, opens)
         }
     }
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 }

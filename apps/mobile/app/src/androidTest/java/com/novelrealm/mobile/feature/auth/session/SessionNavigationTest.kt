@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -59,7 +61,7 @@ class SessionNavigationTest {
         compose.runOnIdle { account.value = SECOND_ACCOUNT }
 
         compose.onNodeWithText("Ouvrir").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Se déconnecter").performClick()
+        compose.onNodeWithText(text(R.string.account_sign_out_label)).performClick()
         compose.onNodeWithText("Connexion").assertIsDisplayed()
         compose.runOnIdle { account.value = SECOND_ACCOUNT }
         compose.onNodeWithText("Ouvrir").assertIsDisplayed()
@@ -81,7 +83,7 @@ class SessionNavigationTest {
                             entry<ChapterKey> { chapter ->
                                 Column {
                                     NrText(NrTextRole.Title, "Chapitre ${chapter.id}")
-                                    NrButton(NrButtonSpec("Se déconnecter"), {
+                                    NrButton(NrButtonSpec(text(R.string.account_sign_out_label)), {
                                         discard()
                                         account.value = null
                                     })
@@ -98,3 +100,5 @@ class SessionNavigationTest {
         return restoration
     }
 }
+
+private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

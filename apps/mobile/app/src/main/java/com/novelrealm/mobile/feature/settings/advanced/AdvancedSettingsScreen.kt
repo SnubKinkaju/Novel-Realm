@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -28,20 +30,22 @@ internal data class BackgroundActivity(val optimized: Boolean, val onBattery: ()
 
 @Composable
 internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
-    PreferenceScaffold(NrTopBarSpec("Avancé", onBack), advancedPreferences(backgroundActivity()), modifier)
+    PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_advanced_title), onBack),
+        advancedPreferences(backgroundActivity()), modifier)
 }
 
 @Composable
 internal fun advancedSearchScreen(): List<Preference> = advancedPreferences(backgroundActivity())
 
+@Composable
 internal fun advancedPreferences(background: BackgroundActivity): List<Preference> = listOf(
-    Preference.Group("Activité en arrière-plan", listOf(
-        Preference.Text("Désactiver l’optimisation de la batterie", PreferenceOptions(
-            if (background.optimized) "Facilite les téléchargements et les notifications en arrière-plan"
-            else "Déjà désactivée pour NovelRealm"), onClick = background.onBattery),
-        Preference.Text("Restrictions des fabricants", PreferenceOptions(
-            "Certains fabricants arrêtent les applications en arrière-plan : le site Don’t kill my app! explique " +
-                "comment l’éviter"), onClick = background.onHelp),
+    Preference.Group(stringResource(R.string.settings_background_activity_title), listOf(
+        Preference.Text(stringResource(R.string.settings_disable_battery_optimization_label), PreferenceOptions(
+            if (background.optimized) stringResource(R.string.settings_battery_optimization_summary)
+            else stringResource(R.string.settings_battery_optimization_disabled_state)),
+            onClick = background.onBattery),
+        Preference.Text(stringResource(R.string.settings_manufacturer_restrictions_title), PreferenceOptions(
+            stringResource(R.string.settings_manufacturer_restrictions_message)), onClick = background.onHelp),
     )),
 )
 

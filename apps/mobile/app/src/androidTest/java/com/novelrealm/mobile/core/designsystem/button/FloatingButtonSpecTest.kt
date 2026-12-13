@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +26,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class FloatingButtonSpecTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -33,7 +37,7 @@ class FloatingButtonSpecTest {
             NovelRealmTheme {
                 val list = rememberLazyListState()
                 Scaffold(floatingActionButton = {
-                    ScrollFloatingActionButton("Reprendre", Icons.Rounded.PlayArrow, {}, list)
+                    ScrollFloatingActionButton(resources.getString(R.string.common_resume), Icons.Rounded.PlayArrow, {}, list)
                 }) { padding ->
                     LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("chapters"), state = list) {
                         items(60) { Text(it.toString(), Modifier.height(48.dp)) }
@@ -42,7 +46,7 @@ class FloatingButtonSpecTest {
             }
         }
 
-        val button = compose.onNodeWithContentDescription("Reprendre")
+        val button = compose.onNodeWithContentDescription(resources.getString(R.string.common_resume))
         button.assertIsDisplayed()
 
         val expanded = button.fetchSemanticsNode().boundsInRoot.width.toInt()

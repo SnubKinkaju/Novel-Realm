@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.frame.NrBarMode
@@ -43,7 +45,6 @@ import com.novelrealm.mobile.feature.profile.pager.ProfileBody
 import com.novelrealm.mobile.feature.profile.pager.ProfileBodySpec
 import com.novelrealm.mobile.feature.profile.pager.ProfileRefreshes
 
-private const val PREVIEW_NOTICE = "Aperçu : votre profil tel que le voient les membres"
 
 @Composable
 fun ProfileScreen(
@@ -73,7 +74,7 @@ internal fun ProfileContent(
     var consumed by remember { mutableStateOf(WindowInsets(0)) }
     val statusBar = WindowInsets.statusBars.exclude(consumed).asPaddingValues().calculateTopPadding()
     val chrome = ProfileChrome(rememberNrCollapsingState(state.profile?.member?.id), statusBar)
-    val bar = NrTopBarSpec(state.profile?.member?.pseudo ?: "Profil", navigation.onBack,
+    val bar = NrTopBarSpec(state.profile?.member?.pseudo ?: stringResource(R.string.profile_title), navigation.onBack,
         heroMode(state, chrome)) { ProfileTopActions(state, navigation) { onAction(ProfileAction.Change(it)) } }
 
     val frame = if (navigation.onBack == null) NrFrame.Tab(bar) else NrFrame.Detail(bar)
@@ -115,10 +116,13 @@ private fun heroMode(state: ProfileUiState, chrome: ProfileChrome): NrBarMode? {
 /** The pull indicator turns until the profile and the first page of its current tab have both arrived. */
 @Composable
 private fun profileFeedback(state: ProfileUiState, tabRefreshing: Boolean, refresh: () -> Unit): NrScreenFeedback {
-    if (state.unavailable) return NrScreenFeedback(NrPhase.Empty(NrMessage("Profil indisponible", "")))
+    if (state.unavailable) {
+        return NrScreenFeedback(NrPhase.Empty(NrMessage(stringResource(R.string.profile_unavailable), "")))
+    }
 
     val base = accountFeedback(state.error, state.profile != null, refresh)
-    val preview = NrMessage(PREVIEW_NOTICE, "").takeIf { state.preview && state.profile != null }
+    val preview = NrMessage(stringResource(R.string.profile_preview_notice), "")
+        .takeIf { state.preview && state.profile != null }
 
     return base.copy(banner = base.banner ?: preview,
         refresh = NrRefresh(state.refreshing || tabRefreshing, refresh).takeIf { state.profile != null })

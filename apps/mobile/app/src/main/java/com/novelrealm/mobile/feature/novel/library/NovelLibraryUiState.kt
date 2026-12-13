@@ -3,9 +3,11 @@ package com.novelrealm.mobile.feature.novel.library
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.ShelfPlacementRequest
 import com.novelrealm.client.model.ShelfSummaryResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.feature.novel.detail.pageMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.membership.ShelfUndo
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
@@ -15,9 +17,9 @@ data class NovelLibraryUiState(
     val summary: ShelfSummaryResponse? = null,
     val picker: Boolean = false,
     val busy: Boolean = false,
-    val notice: String? = null,
+    val notice: UiText? = null,
     val undo: ShelfUndo? = null,
-    val error: String? = null,
+    val error: UiText? = null,
     val loaded: Boolean = false,
 ) {
     val status get() = entry?.status?.value
@@ -44,13 +46,13 @@ internal fun NovelLibraryUiState.withLibraryResults(
     val failure = (shelves as? ApiResult.Error) ?: membershipError?.takeUnless { it.code == HTTP_NOT_FOUND }
     val member = if (membershipError?.code == HTTP_NOT_FOUND) null else membership.dataOrNull() ?: entry
 
-    return copy(summary = shelves.dataOrNull() ?: summary, entry = member, error = failure?.pageMessage(),
+    return copy(summary = shelves.dataOrNull() ?: summary, entry = member, error = failure?.toUiText(),
         loaded = true)
 }
 
 internal fun NovelLibraryUiState.openPicker(found: Boolean): NovelLibraryUiState =
     if (found) copy(picker = true)
-    else copy(picker = false, error = error ?: "Ce roman n’est plus dans votre bibliothèque.")
+    else copy(picker = false, error = error ?: UiText.Resource(R.string.ui_shelf_book_missing_message))
 
 internal fun NovelLibraryUiState.withPlacement(
     item: LibraryItemResponse,
@@ -64,10 +66,11 @@ internal fun NovelLibraryUiState.afterFiling(previous: NovelLibraryUiState): Nov
     val shelfName = previous.categories.firstOrNull { it.id == removed.singleOrNull() }?.name
     val message = when {
         !inLibrary || removed.isEmpty() -> null
-        shelfName != null -> "Retiré de « $shelfName »"
-        else -> "Roman retiré de " + if (removed.size == 1) "l’étagère" else "${removed.size} étagères"
+        shelfName != null -> UiText.Resource(R.string.novel_removed_from_shelf_message, listOf(shelfName))
+        else -> UiText.Plural(R.plurals.novel_removed_from_shelves_message, removed.size)
     }
 
     return copy(picker = false,
-        notice = message, undo = previous.entry?.takeIf { !inLibrary || message != null }?.let { ShelfUndo(it, entry) })
+        notice = message,
+            undo = previous.entry?.takeIf { !inLibrary || message != null }?.let { ShelfUndo(it, entry) })
 }

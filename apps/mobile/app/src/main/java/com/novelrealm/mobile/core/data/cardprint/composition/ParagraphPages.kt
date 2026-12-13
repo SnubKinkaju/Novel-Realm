@@ -1,11 +1,11 @@
 package com.novelrealm.mobile.core.data.cardprint.composition
 
-internal fun paragraphPages(words: CardWords, layout: CardLayout): List<IntRange> {
+internal fun paragraphPages(words: CardWords, layout: CardLayout, pageLabel: (Int, Int) -> String): List<IntRange> {
     if (words.body.length > CARD_LIMIT || "\n\n" !in words.body) return emptyList()
 
     val ends = Regex("\n\n").findAll(words.body).map { it.range.first }.toList() + words.body.length
     val ranges = mutableListOf<IntRange>()
-    val detail = words.details + "\nCarte ${ends.size} / ${ends.size}"
+    val detail = words.details + "\n" + pageLabel(ends.size, ends.size)
     var start = 0
     var previous = 0
 

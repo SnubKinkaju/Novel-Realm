@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsDetails
@@ -79,11 +80,12 @@ internal fun rememberOverlayState(): OverlayState {
 @Composable
 internal fun rememberCopy(send: (ConversationAction) -> Unit): (String) -> Unit {
     val clipboard = LocalClipboard.current
+    val label = stringResource(com.novelrealm.mobile.R.string.messages_compose_message_hint)
     val scope = rememberCoroutineScope()
     val haptics = rememberNrHaptics()
 
     return { text ->
-        scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Message", text).toClipEntry()) }
+        scope.launch { clipboard.setClipEntry(ClipData.newPlainText(label, text).toClipEntry()) }
         haptics.confirm()
         send(ConversationAction.Copied(text))
     }
@@ -131,7 +133,8 @@ private fun MessageReactorsSheet(state: ConversationUiState, id: Long, events: B
     val message = state.messages.firstOrNull { it.id == id } ?: return
     val peer = state.chat?.member ?: return
 
-    ReactorsSheet(ReactorsDetails(message.reactors(peer, state.author)), ReactorsSheetActions({ member ->
+    val meLabel = stringResource(com.novelrealm.mobile.R.string.messages_bubble_you_label)
+    ReactorsSheet(ReactorsDetails(message.reactors(peer, state.author, meLabel)), ReactorsSheetActions({ member ->
         close()
         events.nav.onMember(member)
     }, {}, close))

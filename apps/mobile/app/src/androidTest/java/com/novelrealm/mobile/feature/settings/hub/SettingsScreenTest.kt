@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
@@ -45,8 +47,8 @@ class SettingsScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Rechercher").performClick()
-        compose.onNodeWithText("Sécurité et confidentialité").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(text(R.string.common_search)).performClick()
+        compose.onNodeWithText(text(R.string.settings_privacy_title)).assertIsDisplayed().performClick()
         assertEquals(listOf("search", Page.Privacy), opened)
     }
 
@@ -79,3 +81,5 @@ class SettingsScreenTest {
         compose.onNodeWithContentDescription("Retour").assertIsDisplayed()
     }
 }
+
+private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

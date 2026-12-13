@@ -20,9 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
@@ -88,5 +90,9 @@ fun NrIconButton(action: NrIconButtonSpec, onClick: () -> Unit, modifier: Modifi
     }
 }
 
-private fun Modifier.busyDescription(state: NrButtonStatus): Modifier =
-    if (state == NrButtonStatus.Loading) semantics { stateDescription = "En cours" } else this
+@Composable
+private fun Modifier.busyDescription(state: NrButtonStatus): Modifier {
+    val busy = stringResource(R.string.kit_button_busy_state)
+
+    return if (state == NrButtonStatus.Loading) semantics { stateDescription = busy } else this
+}

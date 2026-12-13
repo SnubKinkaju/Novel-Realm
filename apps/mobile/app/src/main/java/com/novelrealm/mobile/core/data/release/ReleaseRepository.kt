@@ -17,7 +17,6 @@ import java.io.OutputStream
 import kotlin.coroutines.coroutineContext
 
 private const val BUFFER_BYTES = 64 * 1024
-private const val FAILED_DOWNLOAD = "Le téléchargement de la mise à jour a échoué."
 
 /**
  * The releases of the app: the version installed, the one the server runs, and the download of its APK. The APK comes
@@ -54,10 +53,10 @@ class ReleaseRepository(
 
             try {
                 download(url, partial, onProgress)
-                    ?.let { code -> ApiResult.Error(code, FAILED_DOWNLOAD) }
+                    ?.let { code -> ApiResult.Error(code, "") }
                     ?: ApiResult.Success(target.also { partial.renameTo(it) })
             } catch (error: IOException) {
-                ApiResult.Error(null, error.message ?: FAILED_DOWNLOAD)
+                ApiResult.Error(null, error.message.orEmpty())
             } finally {
                 partial.delete()
             }

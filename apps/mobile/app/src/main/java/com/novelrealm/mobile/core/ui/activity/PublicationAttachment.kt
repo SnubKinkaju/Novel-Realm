@@ -31,12 +31,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.CardRatio
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -80,9 +82,10 @@ private fun PostText(text: String, focused: Boolean, modifier: Modifier = Modifi
             onTextLayout = { overflows = it.hasVisualOverflow })
 
         if (overflows && !expanded) {
-            Text("Afficher plus", Modifier.padding(top = NrSpace.hair).clip(NrShape.small)
-                .clickable(onClickLabel = "Afficher tout le texte") { expanded = true }, colors.accentInk,
-                style = type.post)
+            Text(stringResource(R.string.ui_post_show_more_label),
+                Modifier.padding(top = NrSpace.hair).clip(NrShape.small)
+                    .clickable(onClickLabel = stringResource(R.string.ui_post_expand_description)) { expanded = true },
+                colors.accentInk, style = type.post)
         }
     }
 }
@@ -109,12 +112,13 @@ private fun PostCard(post: SocialPostResponse, events: ArticleEvents, focused: B
 
         val box = Modifier.height(height).aspectRatio(ratio).clip(NrShape.medium)
             .border(NrLayout.hairline, colors.outline, NrShape.medium)
-            .mediaTap("Ouvrir la carte", events) { events.media(0) }
+            .mediaTap(stringResource(R.string.ui_card_open_description), events) { events.media(0) }
 
         when (val print = printed) {
             CardPrint.Printing -> NrSkeletonBlock(box)
             CardPrint.Failed -> Box(box.background(colors.surfaceSubtle), Alignment.Center) {
-                Icon(Icons.Outlined.BrokenImage, "Carte indisponible", Modifier.size(NrSize.iconAction))
+                Icon(Icons.Outlined.BrokenImage, stringResource(R.string.ui_card_unavailable_description),
+                    Modifier.size(NrSize.iconAction))
             }
             is CardPrint.Printed -> Image(print.image, "« $quoted »", box, contentScale = ContentScale.Crop)
         }

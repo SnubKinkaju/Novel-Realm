@@ -1,10 +1,14 @@
 package com.novelrealm.mobile.feature.auth.form
 
-enum class AuthField(val label: String) {
-    Pseudo("Pseudo (3 à 30 caractères)"), Email("Email"), Password("Mot de passe"),
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+
+enum class AuthField(@StringRes val label: Int) {
+    Pseudo(R.string.auth_username_label), Email(R.string.auth_email_label), Password(R.string.auth_password_label),
 }
 
-internal data class AuthError(val message: String, val field: AuthField? = null)
+internal data class AuthError(val message: UiText, val field: AuthField? = null)
 
 private val PSEUDO_LENGTH = 3..30
 private const val MINIMUM_PASSWORD_LENGTH = 8
@@ -14,14 +18,14 @@ private const val MAXIMUM_PASSWORD_BYTES = 72
 
 internal fun credentialError(email: String, password: String, pseudo: String? = null): AuthError? = when {
     pseudo != null && pseudo.trim().length !in PSEUDO_LENGTH ->
-        AuthError("Choisissez un pseudo de 3 à 30 caractères.", AuthField.Pseudo)
-    email.isBlank() -> AuthError("Saisissez votre adresse e-mail.", AuthField.Email)
+        AuthError(UiText.Resource(R.string.auth_username_hint), AuthField.Pseudo)
+    email.isBlank() -> AuthError(UiText.Resource(R.string.auth_email_hint), AuthField.Email)
     !plausibleEmail(email.trim()) -> invalidEmail()
-    password.isBlank() -> AuthError("Saisissez votre mot de passe.", AuthField.Password)
+    password.isBlank() -> AuthError(UiText.Resource(R.string.auth_password_hint), AuthField.Password)
     pseudo != null && password.length < MINIMUM_PASSWORD_LENGTH ->
-        AuthError("Utilisez au moins 8 caractères.", AuthField.Password)
+        AuthError(UiText.Resource(R.string.auth_password_minimum_hint), AuthField.Password)
     pseudo != null && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES ->
-        AuthError("Mot de passe trop long : 72 caractères au plus, moins avec des accents.", AuthField.Password)
+        AuthError(UiText.Resource(R.string.auth_password_too_long_hint), AuthField.Password)
     else -> null
 }
 
@@ -32,4 +36,4 @@ private fun plausibleEmail(email: String): Boolean {
     return separator > 0 && separator < email.lastIndex && email.substring(separator + 1).none(Char::isWhitespace)
 }
 
-internal fun invalidEmail() = AuthError("Saisissez une adresse e-mail valide.", AuthField.Email)
+internal fun invalidEmail() = AuthError(UiText.Resource(R.string.auth_email_invalid_hint), AuthField.Email)

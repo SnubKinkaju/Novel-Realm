@@ -1,17 +1,20 @@
 package com.novelrealm.mobile.feature.messages.mailbox
 
+import androidx.annotation.StringRes
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.data.messages.Mailbox
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.time.Instant
 import java.util.UUID
 
-internal enum class MailboxCommand(val active: String, val inactive: String) {
-    Archive("Désarchiver", "Archiver"),
-    Mute("Réactiver les notifications", "Mettre en sourdine"),
-    Pin("Désépingler", "Épingler");
+internal enum class MailboxCommand(@StringRes val active: Int, @StringRes val inactive: Int) {
+    Archive(R.string.messages_mailbox_unarchive_label, R.string.messages_mailbox_archive_label),
+    Mute(R.string.messages_mailbox_unmute_label, R.string.messages_mailbox_mute_label),
+    Pin(R.string.messages_mailbox_unpin_label, R.string.messages_mailbox_pin_label);
 
     fun isActive(chat: DirectConversationResponse) = when (this) {
         Archive -> chat.archived
@@ -34,16 +37,17 @@ internal enum class MailboxNoticeKind { Archive, Accepted, Blocked }
 internal data class MailboxUndo(val chatId: Long, val previous: Boolean,
     val kind: MailboxNoticeKind = MailboxNoticeKind.Archive, val pseudo: String = "",
     val id: String = UUID.randomUUID().toString()) {
-    val label = when (kind) {
-        MailboxNoticeKind.Accepted -> "Demande acceptée"
-        MailboxNoticeKind.Blocked -> "Vous avez bloqué $pseudo."
-        MailboxNoticeKind.Archive -> if (previous) "Conversation désarchivée" else "Conversation archivée"
+    val label: UiText = when (kind) {
+        MailboxNoticeKind.Accepted -> UiText.Resource(R.string.messages_mailbox_request_accepted_message)
+        MailboxNoticeKind.Blocked -> UiText.Resource(R.string.messages_mailbox_member_blocked_message, listOf(pseudo))
+        MailboxNoticeKind.Archive -> UiText.Resource(if (previous) R.string.messages_conversation_unarchive_message
+            else R.string.messages_conversation_archive_message)
     }
 
-    val actionLabel = when (kind) {
-        MailboxNoticeKind.Accepted -> "Ouvrir"
+    val actionLabel: UiText? = when (kind) {
+        MailboxNoticeKind.Accepted -> UiText.Resource(R.string.messages_mailbox_open_notice_label)
         MailboxNoticeKind.Blocked -> null
-        MailboxNoticeKind.Archive -> "Annuler"
+        MailboxNoticeKind.Archive -> UiText.Resource(R.string.common_undo)
     }
 }
 
@@ -56,11 +60,11 @@ internal data class MailboxSummary(val requestCount: Long = 0, val requestUnread
     val unreadConversations: Long = 0)
 
 /** A filter of the mailbox: the folder its list reads, and whether it keeps only the unread conversations. */
-internal enum class MailboxFilter(val label: String, val folder: Mailbox, val unreadOnly: Boolean = false) {
-    All("Toutes", Mailbox.Inbox),
-    Unread("Non lues", Mailbox.Inbox, unreadOnly = true),
-    Requests("Demandes", Mailbox.Requests),
-    Archived("Archivées", Mailbox.Archived);
+internal enum class MailboxFilter(@StringRes val label: Int, val folder: Mailbox, val unreadOnly: Boolean = false) {
+    All(R.string.messages_mailbox_filter_all_label, Mailbox.Inbox),
+    Unread(R.string.messages_mailbox_filter_unread_label, Mailbox.Inbox, unreadOnly = true),
+    Requests(R.string.messages_mailbox_filter_requests_label, Mailbox.Requests),
+    Archived(R.string.messages_mailbox_filter_archived_label, Mailbox.Archived);
 
     companion object {
         /** The filter a route names by its folder, « Toutes » for the inbox. */
@@ -81,8 +85,8 @@ internal data class MailboxUiState(
     val next: String? = null,
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
-    val error: String? = null,
-    val writeError: String? = null,
+    val error: UiText? = null,
+    val writeError: UiText? = null,
     val notices: List<MailboxUndo> = emptyList(),
     val typingUntil: Map<Long, Instant> = emptyMap(),
     val summary: MailboxSummary = MailboxSummary(),

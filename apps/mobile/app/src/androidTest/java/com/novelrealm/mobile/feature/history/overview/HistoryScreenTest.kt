@@ -20,15 +20,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +53,8 @@ class HistoryScreenTest {
         show(state, actions::add, 2f)
 
         compose.onNodeWithText(NOVEL).performClick()
-        compose.onNodeWithContentDescription("Couverture de $NOVEL").performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.history_cover_description, NOVEL))
+            .performClick()
 
         assertEquals(listOf(HistoryAction.OpenReader(NOVEL_ID, 2), HistoryAction.OpenNovel(NOVEL_ID)), actions)
     }
@@ -60,8 +64,9 @@ class HistoryScreenTest {
         val actions = mutableListOf<HistoryAction>()
         show(state.copy(libraryIds = emptySet()), actions::add)
 
-        compose.onNodeWithContentDescription("Ajouter à la bibliothèque").performClick()
-        compose.onNodeWithContentDescription("Supprimer").performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.history_add_to_library_description))
+            .performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.common_delete)).performClick()
 
         val hidden = HistoryAction.Hide(2, state.entries.first { it.chapterId == 2L }.readAt)
         assertEquals(listOf(HistoryAction.AddToLibrary(NOVEL_ID), hidden), actions)
@@ -72,7 +77,8 @@ class HistoryScreenTest {
         val actions = mutableListOf<HistoryAction>()
         show(state.copy(deletion = HistoryDeletion.Entry(2)), actions::add)
 
-        compose.onNode(hasText("Supprimer") and hasClickAction()).performClick()
+        compose.onNode(hasText(appString(com.novelrealm.mobile.R.string.common_delete)) and hasClickAction())
+            .performClick()
 
         assertEquals(listOf(HistoryAction.ConfirmClear(true)), actions)
     }
@@ -82,13 +88,13 @@ class HistoryScreenTest {
         val actions = mutableListOf<HistoryAction>()
         show(state.copy(entries = emptyList()), actions::add)
 
-        compose.onNodeWithText("Rien de lu récemment").assertIsDisplayed()
-        compose.onNodeWithText("Explorer").performClick()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.history_empty)).assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_explore_title)).performClick()
         assertEquals(listOf(HistoryAction.OpenExplore), actions)
-        compose.onNodeWithContentDescription("Rechercher").performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.common_search)).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("introuvable")
-        compose.onNodeWithText("Aucun résultat trouvé").assertIsDisplayed()
-        compose.onNodeWithText("Explorer").assertDoesNotExist()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_no_results_empty)).assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_explore_title)).assertDoesNotExist()
     }
 
     @Test
@@ -96,8 +102,8 @@ class HistoryScreenTest {
         val actions = mutableListOf<HistoryAction>()
         show(state.copy(deletion = HistoryDeletion.All), actions::add)
 
-        compose.onNodeWithText("Tout retirer").assertIsDisplayed()
-        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.history_clear_all_title)).assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_cancel)).performClick()
 
         assertEquals(listOf(HistoryAction.CancelClear), actions)
     }
@@ -105,10 +111,11 @@ class HistoryScreenTest {
     @Test
     fun aFailedDeletionDisplaysItsErrorInTheDialog() {
         val actions = mutableListOf<HistoryAction>()
-        show(state.copy(deletion = HistoryDeletion.Entry(2), error = "Service indisponible."), actions::add)
+        show(state.copy(deletion = HistoryDeletion.Entry(2), error = UiText.Raw("Service unavailable.")), actions::add)
 
-        compose.onNodeWithText("Service indisponible.").assertIsDisplayed()
-        compose.onNode(hasText("Supprimer") and hasClickAction()).performClick()
+        compose.onNodeWithText("Service unavailable.").assertIsDisplayed()
+        compose.onNode(hasText(appString(com.novelrealm.mobile.R.string.common_delete)) and hasClickAction())
+            .performClick()
 
         assertEquals(listOf(HistoryAction.ConfirmClear(true)), actions)
     }
@@ -119,12 +126,13 @@ class HistoryScreenTest {
         val actions = mutableListOf<HistoryAction>()
         compose.setContent { NovelRealmTheme { HostedHistory(current.value, actions::add) } }
 
-        compose.onNodeWithContentDescription("Chargement").assertIsDisplayed()
-        compose.runOnIdle { current.value = HistoryUiState(isLoading = false, error = "Service indisponible.") }
-        compose.onNodeWithText("Service indisponible.").assertIsDisplayed()
-        compose.onNodeWithText("Réessayer").performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.kit_loading_state)).assertIsDisplayed()
+        compose.runOnIdle { current.value = HistoryUiState(isLoading = false,
+            error = UiText.Raw("Service unavailable.")) }
+        compose.onNodeWithText("Service unavailable.").assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).performClick()
         compose.runOnIdle { current.value = state.copy(isOffline = true) }
-        compose.onNodeWithText("Hors connexion").assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_offline_title)).assertIsDisplayed()
         compose.onNodeWithText(NOVEL).performClick()
 
         assertEquals(listOf(HistoryAction.Refresh, HistoryAction.OpenReader(NOVEL_ID, 2)), actions)
@@ -139,7 +147,7 @@ class HistoryScreenTest {
         }
     }
 
-    /** The history under the bar it hands to the screen that holds it, as « Récents » draws it. */
+    /** The history under the bar it hands to the screen that holds it. */
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun HostedHistory(state: HistoryUiState, dispatch: (HistoryAction) -> Unit) {
@@ -148,7 +156,8 @@ class HistoryScreenTest {
         Column {
             val mode = bar.mode
 
-            if (mode != null) mode() else AppBar("Récents", options = AppBarOptions(actions = bar.actions))
+            if (mode != null) mode() else AppBar(appString(com.novelrealm.mobile.R.string.common_recents_title),
+                options = AppBarOptions(actions = bar.actions))
             HistoryContent(state, dispatch, chrome = HistoryChrome(onBar = { bar = it }))
         }
     }
@@ -158,4 +167,9 @@ class HistoryScreenTest {
         novelTitle = NOVEL, novelCoverImageUrl = null, read = false, scrollPosition = 37,
         readAt = day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toString(),
     )
+
+    private fun appString(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun appString(id: Int, vararg args: Any) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 }

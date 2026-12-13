@@ -5,6 +5,8 @@ import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import java.util.UUID
 
@@ -34,7 +36,7 @@ internal data class Delivery(
     val conversationId: Long? = null,
     val shareSent: Boolean = false,
     val textSent: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     fun done(withText: Boolean) = shareSent && (textSent || !withText)
 }
@@ -42,7 +44,8 @@ internal data class Delivery(
 /** What the snackbar says once everything went: « Envoyé », or « Envoyé à 3 personnes ». */
 internal data class SendReceipt(val count: Int, val conversationId: Long?, val id: String = UUID.randomUUID()
     .toString()) {
-    val message get() = if (count > 1) "Envoyé à $count personnes" else "Envoyé"
+    val message get() = if (count > 1) UiText.Plural(R.plurals.messages_send_receipt_many, count)
+        else UiText.Resource(R.string.messages_send_receipt_one)
 }
 
 internal data class SendToUiState(
@@ -52,7 +55,7 @@ internal data class SendToUiState(
     val people: List<Recipient> = emptyList(),
     val next: String? = null,
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val picked: List<Recipient> = emptyList(),
     val note: String = "",
     val deliveries: Map<Long, Delivery> = emptyMap(),
@@ -100,43 +103,45 @@ internal fun SendToUiState.rows(): List<Recipient> {
     return picked.filterNot { it.id in shown } + listed
 }
 
-internal fun SendToUiState.buttonLabel(): String = when {
-    sending -> "Envoi…"
-    failed.isNotEmpty() -> "Réessayer"
-    picked.size > 1 -> "Envoyer à ${picked.size} personnes"
-    else -> "Envoyer"
+internal fun SendToUiState.buttonLabel(): UiText = when {
+    sending -> UiText.Resource(R.string.messages_send_progress)
+    failed.isNotEmpty() -> UiText.Resource(R.string.messages_send_retry)
+    picked.size > 1 -> UiText.Plural(R.plurals.messages_send_many, picked.size)
+    else -> UiText.Resource(R.string.messages_send_label)
 }
 
 /** The reach line of New message, for the people picked whose message will wait in their requests. */
-internal fun SendToUiState.reachLine(): String? {
+internal fun SendToUiState.reachLine(): UiText? {
     val requests = picked.filter { it.request && !sent(it) }
 
     return when {
         requests.isEmpty() -> null
-        picked.size == 1 -> "Votre message arrivera dans ses demandes"
-        else -> "Arrivera dans les demandes de ${names(requests)}"
+        picked.size == 1 -> UiText.Resource(R.string.messages_send_request_one)
+        else -> UiText.Resource(R.string.messages_send_request_many, listOf(names(requests)))
     }
 }
 
 /** A request holds a single message: the people it goes to get the item without the note. */
-internal fun SendToUiState.noteLine(): String? =
+internal fun SendToUiState.noteLine(): UiText? =
     if (note.isNotBlank() && picked.any { it.request && !sent(it) }) {
-        "Une demande tient en un message : votre texte n'y sera pas joint."
+        UiText.Resource(R.string.messages_send_request_note)
     } else null
 
-internal fun SendToUiState.failureLine(): String? {
+internal fun SendToUiState.failureLine(): UiText? {
     val failed = failed.takeIf { it.isNotEmpty() } ?: return null
     val reason = deliveries[failed.first().id]?.error
 
-    return "Non envoyé à ${names(failed)}" + reason?.let { " · $it" }.orEmpty()
+    return UiText.Resource(R.string.messages_send_failed, listOf(names(failed), reason ?: ""))
 }
 
 private const val NAMED = 2
 
-private fun names(people: List<Recipient>): String = when {
-    people.size == 1 -> people.single().pseudo
-    people.size == NAMED -> "${people[0].pseudo} et ${people[1].pseudo}"
-    else -> "${people[0].pseudo}, ${people[1].pseudo} et ${people.size - NAMED} autres"
+private fun names(people: List<Recipient>): UiText = when {
+    people.size == 1 -> UiText.Raw(people.single().pseudo)
+    people.size == NAMED -> UiText.Resource(R.string.messages_send_names_two,
+        listOf(people[0].pseudo, people[1].pseudo))
+    else -> UiText.Plural(R.plurals.messages_send_names_many, people.size - NAMED,
+        listOf(people[0].pseudo, people[1].pseudo, people.size - NAMED))
 }
 
 /** The kind of message the card makes: a quote, a chapter, else the novel. */

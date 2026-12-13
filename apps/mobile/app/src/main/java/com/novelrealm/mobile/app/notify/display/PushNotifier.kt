@@ -11,8 +11,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
-private const val APP_NAME = "Novel Realm"
 private const val SUMMARY_TAG_PREFIX = "summary:"
 private const val OPEN_FLAGS =
     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -27,7 +27,7 @@ private const val NOTIFICATION_ID = 0
  */
 class PushNotifier(context: Context) {
 
-    private val appContext: Context = context.applicationContext
+    private val appContext: Context = context
     private val manager: NotificationManagerCompat = NotificationManagerCompat.from(appContext)
 
     @Synchronized
@@ -67,8 +67,8 @@ class PushNotifier(context: Context) {
         val text = pushTextOf(message)
 
         return baseOf(channel)
-            .setContentTitle(text.title)
-            .setContentText(text.body)
+            .setContentTitle(text.title.resolve(appContext))
+            .setContentText(text.body?.resolve(appContext))
             .setContentIntent(openIntent(message.target))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersionOf(channel))
@@ -76,7 +76,7 @@ class PushNotifier(context: Context) {
     }
 
     private fun summaryOf(channel: PushChannel): Notification = baseOf(channel)
-        .setContentTitle(channel.title)
+        .setContentTitle(appContext.getString(channel.title))
         .setGroupSummary(true)
         .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
         .setContentIntent(openIntent(target = null))
@@ -86,8 +86,8 @@ class PushNotifier(context: Context) {
 
     private fun publicVersionOf(channel: PushChannel): Notification = NotificationCompat.Builder(appContext, channel.id)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(APP_NAME)
-        .setContentText(channel.publicText)
+        .setContentTitle(appContext.getString(R.string.app_name))
+        .setContentText(appContext.getString(channel.publicText))
         .build()
 
     private fun baseOf(channel: PushChannel): NotificationCompat.Builder =

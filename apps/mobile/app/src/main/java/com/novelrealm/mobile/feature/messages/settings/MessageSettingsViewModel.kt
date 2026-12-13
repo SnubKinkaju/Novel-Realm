@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MessagingSettingsRequest
 import com.novelrealm.client.model.MessagingSettingsResponse
 import com.novelrealm.mobile.core.data.messages.MessagingSettingsRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal data class MessageSettingsUiState(val settings: MessagingSettingsResponse? = null,
-    val busy: Boolean = true, val error: String? = null)
+    val busy: Boolean = true, val error: UiText? = null)
 
 internal sealed interface MessageSettingsAction {
     data object Retry : MessageSettingsAction

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.data.composer.DraftCard
@@ -78,13 +79,14 @@ private fun AttachedCard(card: DraftCard, navigation: ComposerNavigation, remove
 
     Box(modifier.height(CARD_HEIGHT).aspectRatio(ratio).clip(NrShape.medium)
         .border(NrLayout.hairline, materialAppearance().colors.outline, NrShape.medium)
-        .clickable(onClickLabel = "Modifier la carte dans La Forge") {
+        .clickable(onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_card_description)) {
             navigation.editCard(card.quoteId, card.passage)
         }) {
         if (image == null) NrSkeletonBlock(Modifier.fillMaxSize())
-        else Image(image, "Carte de la citation", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Image(image, stringResource(com.novelrealm.mobile.R.string.feed_post_image_description),
+            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
 
-        RemoveBadge("Retirer la carte", remove)
+        RemoveBadge(stringResource(com.novelrealm.mobile.R.string.feed_remove_card_description), remove)
     }
 }
 
@@ -93,7 +95,9 @@ private fun AttachedImages(images: List<DraftImage>, modifier: Modifier = Modifi
     MediaGrid(imagesRatio(images.map { it.width to it.height }), images.size, modifier) { index, place ->
         Box(place) {
             AsyncImage(File(images[index].path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            RemoveBadge("Retirer l’image ${index + 1}") { remove(index) }
+            RemoveBadge(stringResource(com.novelrealm.mobile.R.string.feed_remove_image_description, index + 1)) {
+                remove(index)
+            }
         }
     }
 }

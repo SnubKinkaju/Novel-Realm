@@ -17,13 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialNoticeResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
@@ -32,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
 import com.novelrealm.mobile.core.designsystem.highlight.animateUnreadFill
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
@@ -43,13 +44,16 @@ import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 @Composable
 internal fun NoticeRow(row: NoticeRowSpec, events: NoticeEvents, modifier: Modifier = Modifier) {
     val group = row.group
-    val swipe = if (group.read) NrSwipeCommand("Marquer comme non lue", Icons.Outlined.RemoveDone, events.changeRead)
-        else NrSwipeCommand("Marquer comme lue", Icons.Outlined.Done, events.changeRead)
+    val unreadLabel = stringResource(R.string.inbox_notice_mark_unread_label)
+    val readLabel = stringResource(R.string.inbox_notice_mark_read_label)
+    val unreadState = stringResource(R.string.inbox_notice_unread_state)
+    val swipe = if (group.read) NrSwipeCommand(unreadLabel, Icons.Outlined.RemoveDone, events.changeRead)
+        else NrSwipeCommand(readLabel, Icons.Outlined.Done, events.changeRead)
     val fill = animateUnreadFill(!group.read)
 
     NrSwipeRow(NrSwipeSpec(group.lead.id, end = swipe), modifier) {
         Row(Modifier.fillMaxWidth().background(fill)
-            .semantics { if (!group.read) stateDescription = "Non lue" }
+            .semantics { if (!group.read) stateDescription = unreadState }
             .clickable(role = Role.Button, onClick = events.open)
             .padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
@@ -67,14 +71,20 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
     val lead = row.group.lead
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val time = relativeTimeLabel(lead.createdAt, formatter = rememberDateFormatter())
+    val time = relativeTimeLabel(lead.createdAt, formatter = rememberDateFormatter()).resolve()
+    val meta = lead.metaLine(time)
+    val metaParts = mutableListOf<String>()
+
+    for (part in meta) metaParts += part.resolve()
+
+    val metaLine = metaParts.joinToString(" · ")
 
     Column(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            Text(headlineText(row.group.headline()), style = type.bodyMedium, color = colors.onSurface, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+            NoticeHeadlineText(row.group.headline(), type.bodyMedium, colors.onSurface)
             NoticePreviewLine(lead, events.open)
-            Text(lead.metaLine(time), style = type.labelMedium, color = colors.onSurfaceVariant, maxLines = 1,
+            Text(metaLine, style = type.labelMedium,
+                color = colors.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
         }
 
@@ -86,7 +96,7 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
 @Composable
 private fun NoticePreviewLine(notice: SocialNoticeResponse, open: () -> Unit) {
     when (val preview = notice.preview()) {
-        is NoticePreview.Text -> Text(preview.text, style = MaterialTheme.typography.bodyMedium,
+        is NoticePreview.Text -> Text(preview.text.resolve(), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         NoticePreview.Masked -> SpoilerGuard(open) {}
         NoticePreview.None -> Unit
@@ -95,16 +105,39 @@ private fun NoticePreviewLine(notice: SocialNoticeResponse, open: () -> Unit) {
 
 @Composable
 private fun RequestAnswers(answering: Boolean, answer: (Boolean) -> Unit) {
+    val accept = stringResource(R.string.inbox_notice_accept_label)
+    val acceptDescription = stringResource(R.string.inbox_notice_accept_description)
+    val decline = stringResource(R.string.inbox_notice_decline_label)
+    val declineDescription = stringResource(R.string.inbox_notice_decline_description)
+
     Row(Modifier.padding(top = NrSpace.xs), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrPillButton(NrPillSpec("Accepter", busy = answering, clickLabel = "Accepter la demande"), { answer(true) })
-        NrPillButton(NrPillSpec("Refuser", NrPillStyle.Outlined, clickLabel = "Refuser la demande"),
+        NrPillButton(NrPillSpec(accept, busy = answering, clickLabel = acceptDescription), { answer(true) })
+        NrPillButton(NrPillSpec(decline, NrPillStyle.Outlined, clickLabel = declineDescription),
             { if (!answering) answer(false) })
     }
 }
 
-internal fun headlineText(parts: List<HeadlinePart>): AnnotatedString = buildAnnotatedString {
-    parts.forEach { part ->
-        if (part.strong) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(part.text) }
-        else append(part.text)
+@Composable
+private fun NoticeHeadlineText(headline: NoticeHeadline, style: androidx.compose.ui.text.TextStyle,
+    color: androidx.compose.ui.graphics.Color) {
+    val text = headline.text.resolve()
+    val emphasized = mutableListOf<String>()
+
+    for (part in headline.strong) emphasized += part.resolve()
+
+    val annotated = buildAnnotatedString {
+        append(text)
+
+        var fromIndex = 0
+        emphasized.forEach { value ->
+            val start = text.indexOf(value, fromIndex)
+
+            if (start >= 0) {
+                addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), start, start + value.length)
+                fromIndex = start + value.length
+            }
+        }
     }
+
+    Text(annotated, style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }

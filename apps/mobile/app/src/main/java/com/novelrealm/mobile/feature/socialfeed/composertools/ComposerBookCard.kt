@@ -20,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,13 +38,13 @@ import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
 import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
 
 /** The novel a post names, as its card shows it: the title, the cover, and « Ch. 9 · Le phare » or « Roman entier ». */
-data class BookCardLine(val title: String, val cover: String?, val line: String)
+data class BookCardLine(val title: String, val cover: String?, val line: UiText)
 
 /** What the card does: a tap on it changes the chapter, its cross removes the novel. */
 data class BookCardEvents(val changeChapter: () -> Unit, val remove: () -> Unit)
 
 /** Who will see the post, said quietly under it; in the accent when the member [declared] it a spoiler. */
-data class AudienceLine(val text: String, val declared: Boolean = false)
+data class AudienceLine(val text: UiText, val declared: Boolean = false)
 
 /**
  * The novel under the words of the post, in the frame of the book cards of posts and messages: the cover, the title,
@@ -58,13 +61,15 @@ fun ComposerBookCard(card: BookCardLine, events: BookCardEvents, modifier: Modif
                 Text(card.title, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(card.line, Modifier.weight(1f, fill = false), colors.onSurfaceVariant, maxLines = 1,
+                    Text(card.line.resolve(), Modifier.weight(1f, fill = false), colors.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     Icon(Icons.Outlined.ExpandMore, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
                 }
             }
 
-            NrIconButton(NrIconButtonSpec("Retirer le roman", Icons.Outlined.Close), events.remove)
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.feed_remove_novel_description), Icons.Outlined.Close,
+            ), events.remove)
         }
     }
 }
@@ -91,6 +96,6 @@ fun ComposerAudience(line: AudienceLine, modifier: Modifier = Modifier) {
 
     Row(modifier, Arrangement.spacedBy(NrSpace.xs), Alignment.CenterVertically) {
         Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint)
-        Text(line.text, color = tint, style = MaterialTheme.typography.bodySmall)
+        Text(line.text.resolve(), color = tint, style = MaterialTheme.typography.bodySmall)
     }
 }

@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconKind
@@ -32,10 +34,13 @@ fun AttachedGifPreview(gif: GifResponse, onRemove: () -> Unit, modifier: Modifie
     Box(modifier) {
         Box(Modifier.height(NrSize.expandedBar).aspectRatio(ratio)
             .clip(NrShape.medium).background(colors.surfaceVariant)) {
-            AnimatedGif(GifSource(gif.url, gif.previewUrl.ifBlank { gif.url }), stillDescription = "GIF joint")
+            AnimatedGif(GifSource(gif.url, gif.previewUrl.ifBlank { gif.url }),
+                stillDescription = stringResource(R.string.ui_composer_gif_description))
         }
 
-        NrIconButton(NrIconButtonSpec("Retirer le GIF", Icons.Filled.Close, NrIconKind.Tonal), onRemove,
+        NrIconButton(
+            NrIconButtonSpec(stringResource(R.string.ui_composer_remove_gif_description), Icons.Filled.Close,
+                NrIconKind.Tonal), onRemove,
             Modifier.align(Alignment.TopEnd))
     }
 }

@@ -63,6 +63,7 @@ import com.novelrealm.mobile.core.data.catalog.CatalogDisplayStore
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.catalog.RecentQueryStore
+import com.novelrealm.mobile.core.data.language.AppLanguageStore
 import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.data.catalog.SearchRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
@@ -388,6 +389,8 @@ class AppContainer(context: Context) {
     val releaseStore: ReleaseStore by lazy { ReleaseStore(appContext) }
 
     val pushStore: PushStore by lazy { PushStore(appContext) }
+
+    val appLanguageStore: AppLanguageStore by lazy { AppLanguageStore(appContext) }
 
     val pushDeviceRepository: PushDeviceRepository by lazy {
         PushDeviceRepository(

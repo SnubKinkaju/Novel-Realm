@@ -22,6 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.client.model.MemberAudience
@@ -89,6 +91,7 @@ internal data class ProfileBodySpec(
 @Composable
 internal fun ProfileBody(spec: ProfileBodySpec, chrome: ProfileChrome, padding: PaddingValues) {
     val profile = spec.state.profile ?: return
+    val locale = LocalConfiguration.current.locales[0]
     val pages = remember(profile.tabs, profile.ownerOnlyTabs) { profile.pages() }
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -121,24 +124,29 @@ internal fun ProfileBody(spec: ProfileBodySpec, chrome: ProfileChrome, padding: 
         return
     }
 
-    val tabs = pages.map { CountedTab(it.tab.title) }
+    val tabs = pages.map { CountedTab(stringResource(it.tab.title)) }
     val staging = rememberPagerStaging()
 
     NrCollapsingPager(collapsing, NrCollapsingSlots(header, {
         NrPagerTabRow(NrPagerTabs(tabs, pager, Color.Unspecified, collapsing.collapsed) { spec.refreshes.top(it) })
     }, { bottom ->
-        if (staging.pages) ProfilePager(PagerSlot(spec, profile, pages, pager), staging.ahead, bottom)
+        if (staging.pages) {
+            ProfilePager(PagerSlot(spec, pages, pager, locale), staging.ahead, bottom)
+        }
         else Box(Modifier.fillMaxSize())
     }, pinned), padding.calculateBottomPadding(), Modifier.profilePadding(padding))
 }
 
 /** What the pager of a profile shows: the profile and its pages. */
-private data class PagerSlot(val spec: ProfileBodySpec, val profile: MemberProfileResponse,
-    val pages: List<ProfileTabPage>, val pager: PagerState)
+private data class PagerSlot(val spec: ProfileBodySpec, val pages: List<ProfileTabPage>, val pager: PagerState,
+    val locale: java.util.Locale)
 
 @Composable
 private fun ProfilePager(slot: PagerSlot, ahead: Int, bottom: PaddingValues) {
-    val (spec, profile, pages, pager) = slot
+    val spec = slot.spec
+    val profile = spec.state.profile ?: return
+    val pages = slot.pages
+    val pager = slot.pager
 
     HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = ahead,
         key = { pages[it].tab.kind }, verticalAlignment = Alignment.Top) { index ->
@@ -149,7 +157,7 @@ private fun ProfilePager(slot: PagerSlot, ahead: Int, bottom: PaddingValues) {
             }
         }
 
-        val args = tabArgs(spec, profile, bottom, requests).copy(onRefreshing = requests.report)
+        val args = tabArgs(slot, profile, bottom, requests).copy(onRefreshing = requests.report)
         ProfilePageContent(pages[index], args, profile.sharedShelves, Modifier.fillMaxSize())
     }
 }
@@ -193,13 +201,15 @@ private fun ClosedProfile(profile: MemberProfileResponse, header: @Composable ()
     }
 }
 
-private fun tabArgs(spec: ProfileBodySpec, profile: MemberProfileResponse, bottom: PaddingValues,
+private fun tabArgs(slot: PagerSlot, profile: MemberProfileResponse, bottom: PaddingValues,
     requests: ProfilePageRequests): ProfileTabArgs {
+    val spec = slot.spec
+    val locale = slot.locale
     val state = spec.state
     val navigation = spec.navigation
     val member = ProfileTabMember(profile.member.id, profile.member.pseudo, state.owner && !state.preview,
         state.preview, profile.pinnedPostId, profile.accent,
-        memberSinceLabel(profile.memberSince, ZoneId.systemDefault()))
+        memberSinceLabel(profile.memberSince, ZoneId.systemDefault(), locale))
 
     val tabs = ProfileTabNavigation(navigation.onOpen, navigation.onNovel, navigation.onCustomize) {
         spec.onAction(ProfileAction.Refresh)

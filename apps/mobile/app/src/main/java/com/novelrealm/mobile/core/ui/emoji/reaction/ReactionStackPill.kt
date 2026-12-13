@@ -27,12 +27,14 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
@@ -73,7 +75,7 @@ fun ReactionStackPill(reactions: List<ReactionCount>, style: StackStyle, onOpen:
             .heightIn(min = NrSize.touch)
             .onGloballyPositioned { coordinates.value = it }
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "Réagir") {
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_comment_react_label)) {
                 coordinates.value?.let { onOpen(it.toReactionAnchor()) }
             }
             .padding(horizontal = NrSpace.sm),

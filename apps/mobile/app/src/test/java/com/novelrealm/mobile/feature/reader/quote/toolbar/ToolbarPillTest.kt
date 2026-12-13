@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.quote.toolbar
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,11 +15,13 @@ class ToolbarPillTest {
 
     @Test
     fun aQuoteOverTheLimitSaysSoWithItsCount() {
-        assertEquals(ToolbarNotice("Trop long pour une citation", "612 / 500"), toolbarNotice(null, 612))
+        assertEquals(ToolbarNotice(UiText.Resource(R.string.reader_quote_too_long_error),
+            UiText.Resource(R.string.reader_quote_length_count, listOf(612, 500))), toolbarNotice(null, 612))
     }
 
     @Test
     fun aFailedSaveSpeaksBeforeTheLimit() {
-        assertEquals(ToolbarNotice("Connexion perdue", null), toolbarNotice("Connexion perdue", 612))
+        assertEquals(ToolbarNotice(UiText.Raw("Connexion perdue"), null),
+            toolbarNotice(UiText.Raw("Connexion perdue"), 612))
     }
 }

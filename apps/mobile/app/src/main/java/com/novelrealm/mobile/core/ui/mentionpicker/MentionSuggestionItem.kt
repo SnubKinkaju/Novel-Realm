@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,28 +43,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 
-internal const val NO_MATCH_TEXT = "Aucun lecteur trouvé"
-
-internal fun roleLabel(role: ConversationRole?): String? = when (role) {
-    ConversationRole.REPLIED_AUTHOR -> "Auteur du commentaire"
-    ConversationRole.THREAD_PARTICIPANT -> "Dans la discussion"
-    ConversationRole.PASSAGE_COMMENTER -> "A commenté ce passage"
-    ConversationRole.CHAPTER_COMMENTER -> "A commenté ce chapitre"
+internal fun roleLabel(role: ConversationRole?): Int? = when (role) {
+    ConversationRole.REPLIED_AUTHOR -> R.string.ui_mention_author_label
+    ConversationRole.THREAD_PARTICIPANT -> R.string.ui_mention_participant_label
+    ConversationRole.PASSAGE_COMMENTER -> R.string.ui_mention_passage_label
+    ConversationRole.CHAPTER_COMMENTER -> R.string.ui_mention_chapter_label
     ConversationRole.UNKNOWN_DEFAULT_OPEN_API, null -> null
 }
 
-internal fun suggestionsAnnouncement(state: MentionSuggestionsUiState): String {
+internal fun suggestionsAnnouncement(state: MentionSuggestionsUiState): UiText {
     val count = state.suggestions.size
 
     return when {
-        count == 1 -> "1 lecteur suggéré"
-        count > 1 -> "$count lecteurs suggérés"
-        state.loading -> "Recherche de lecteurs"
-        else -> NO_MATCH_TEXT
+        count > 0 -> UiText.Plural(R.plurals.ui_mention_suggested_count, count)
+        state.loading -> UiText.Resource(R.string.ui_mention_searching_state)
+        else -> UiText.Resource(R.string.ui_mention_no_match_empty)
     }
 }
 
@@ -81,7 +81,7 @@ internal fun MentionSuggestionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val role = roleLabel(suggestion.role)
+    val role = roleLabel(suggestion.role)?.let { stringResource(it) }
     val accent = MaterialTheme.colorScheme.primary
     val pseudo = remember(suggestion.pseudo, query, accent) { emphasised(suggestion.pseudo, query, accent) }
     val description = listOfNotNull(suggestion.pseudo, role).joinToString(", ")
@@ -91,7 +91,8 @@ internal fun MentionSuggestionItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MentionPickerStyle.RowHeight)
-            .clickable(onClickLabel = "Mentionner ${suggestion.pseudo}", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = stringResource(R.string.ui_mention_member_description, suggestion.pseudo),
+                role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = MentionPickerStyle.RowPadding),
     ) {
@@ -184,7 +185,7 @@ internal fun MentionNoMatch(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.width(MentionPickerStyle.AvatarGap))
         Text(
-            text = NO_MATCH_TEXT,
+            text = stringResource(R.string.ui_mention_no_match_empty),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

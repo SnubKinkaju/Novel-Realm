@@ -4,12 +4,24 @@ import com.novelrealm.client.model.ShelfDestinationType
 import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.mobile.core.data.library.entry.flatMap
 import com.novelrealm.mobile.core.network.ApiResult
-import java.net.HttpURLConnection.HTTP_CONFLICT
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
 
-internal suspend fun ShelfFilingRepository.recreateShelf(name: String): ApiResult<Long> = summary().flatMap { before ->
-    if (before.categories.any { it.name.equals(name, ignoreCase = true) }) {
-        ApiResult.Error(HTTP_CONFLICT, "Une étagère porte déjà ce nom.")
-    } else create(name, before.shelfVersion).flatMap { ApiResult.Success(it.id) }
+internal fun <T> ApiResult<T>.restoration(): ShelfRestoration<T> = when (this) {
+    is ApiResult.Success -> ShelfRestoration.Restored(data)
+    is ApiResult.Error -> ShelfRestoration.Failure(this)
+}
+
+internal suspend fun ShelfFilingRepository.recreateShelf(name: String): ShelfRestoration<Long> {
+    val before = when (val result = summary()) {
+        is ApiResult.Error -> return ShelfRestoration.Failure(result)
+        is ApiResult.Success -> result.data
+    }
+
+    return if (before.categories.any { it.name.equals(name, ignoreCase = true) }) {
+        ShelfRestoration.Conflict.NameTaken
+    } else {
+        create(name, before.shelfVersion).flatMap { ApiResult.Success(it.id) }.restoration()
+    }
 }
 
 internal suspend fun ShelfFilingRepository.restoreDestination(id: Long): ApiResult<*> =
@@ -19,16 +31,23 @@ internal suspend fun ShelfFilingRepository.restoreDestination(id: Long): ApiResu
         } else ApiResult.Success(current)
     }
 
-internal suspend fun ShelfFilingRepository.restoreOrder(id: Long, nextId: Long): ApiResult<*> =
-    summary().flatMap { current ->
-        val ids = current.categories.map { it.id }.toMutableList()
+internal suspend fun ShelfFilingRepository.restoreOrder(id: Long, nextId: Long): ShelfRestoration<*> {
+    val current = when (val result = summary()) {
+        is ApiResult.Error -> return ShelfRestoration.Failure(result)
+        is ApiResult.Success -> result.data
+    }
 
-        if (!ids.remove(id)) return@flatMap ApiResult.Error(HTTP_CONFLICT, "Cette étagère a été supprimée.")
+    val ids = current.categories.map { it.id }.toMutableList()
 
-        val index = ids.indexOf(nextId)
+    val removed = ids.remove(id)
+    val index = ids.indexOf(nextId)
 
-        if (index < 0) ApiResult.Success(current) else {
+    return when {
+        !removed -> ShelfRestoration.Conflict.ShelfDeleted
+        index < 0 -> ShelfRestoration.Restored(current)
+        else -> {
             ids.add(index, id)
-            reorder(ids, current.shelfVersion)
+            reorder(ids, current.shelfVersion).restoration()
         }
     }
+}

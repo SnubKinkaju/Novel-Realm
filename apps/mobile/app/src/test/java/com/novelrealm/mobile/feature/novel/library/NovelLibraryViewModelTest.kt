@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.novel.library
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.api.LibraryBatchApi
 import com.novelrealm.client.api.LibraryFilingApi
 import com.novelrealm.client.api.ShelfOrderApi
@@ -77,8 +79,7 @@ class NovelLibraryViewModelTest {
     private val preferences = object : ShelfPreferenceApi {
         override suspend fun get() = error("Unexpected preference read")
 
-        override suspend fun set(shelfPreferenceResponse: ShelfPreferenceResponse) =
-            error("Unexpected preference write")
+        override suspend fun set(shelfPreferenceResponse: ShelfPreferenceResponse) = error("Unexpected write")
     }
 
     private val library = FakeLibraryEntryApi().apply {
@@ -164,7 +165,8 @@ class NovelLibraryViewModelTest {
         model.onAction(NovelLibraryAction.ApplyShelves(emptySet()))
 
         val removal = requireNotNull(model.uiState.value.undo)
-        assertEquals("Retiré de « Favoris »", model.uiState.value.notice)
+        assertEquals(UiText.Resource(R.string.novel_removed_from_shelf_message, listOf("Favoris")),
+            model.uiState.value.notice)
         model.onAction(NovelLibraryAction.FinishNotice(removal.id, true))
         assertEquals(listOf(5L), current?.categoryIds)
         assertFalse(model.uiState.value.picker)

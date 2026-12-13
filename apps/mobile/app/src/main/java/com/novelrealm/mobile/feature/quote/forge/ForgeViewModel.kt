@@ -27,6 +27,8 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -55,7 +57,6 @@ import kotlinx.serialization.json.Json
 private const val CARD = "card"
 private const val QUOTE_ID = "quoteId"
 private const val REWRITE = "rewrite"
-private const val PHOTO_FAILED = "Impossible d’ouvrir cette photo."
 
 /**
  * La Forge: one card, edited live. Every change is applied, kept on this device as a draft a moment later and
@@ -120,7 +121,7 @@ internal class ForgeViewModel(
     }
 
     private suspend fun open() {
-        scenes = mediaRepository.prepare { SceneSet(mediaRepository.assets) }
+        scenes = mediaRepository.prepare { SceneSet(mediaRepository.resources) }
         sharing = ForgeSharing(viewModelScope, CardExporter(mediaRepository, scenes), host)
 
         val archive = try {
@@ -191,7 +192,7 @@ internal class ForgeViewModel(
     }
 
     /**
-     * Saves the card as it stands, the one the profile shows, awaiting the server before the composer; « Enregistrer »
+     * Saves the card as it stands, the one the profile shows, awaiting the server before the composer; “Save”
      * then closes the forge, at once when the card is saved already. The quote being kept is awaited first, so that the
      * card is saved under it, which the server then receives, even once the forge has closed.
      */
@@ -208,7 +209,8 @@ internal class ForgeViewModel(
             val done = autosave.save(card, awaitServer = compose)
             state.update { it.saved(card, done, compose) }
 
-            if (!done) host.post(NrNotice("${REJECTED}save-${++notices}", "Impossible d’enregistrer la carte."), null)
+            if (!done) host.post(NrNotice("${REJECTED}save-${++notices}",
+                UiText.Resource(R.string.quote_card_save_failed_message)), null)
         }
     }
 
@@ -249,7 +251,8 @@ internal class ForgeViewModel(
         viewModelScope.launch {
             val photo = artwork.importPhoto(uri)
 
-            if (photo == null) return@launch host.post(NrNotice("photo-${++notices}", PHOTO_FAILED), null)
+            if (photo == null) return@launch host.post(NrNotice("photo-${++notices}",
+                UiText.Resource(R.string.quote_photo_open_failed_message)), null)
 
             mediaRepository.prepare { scenes.show(artwork.cover, photo.bitmap) }
             state.update { it.copy(swatches = it.swatches.copy(photo = photo.bitmap)) }

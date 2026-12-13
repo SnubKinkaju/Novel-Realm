@@ -32,6 +32,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
@@ -49,7 +50,8 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 internal fun AuthAction(mode: AuthFormMode, notice: AuthNotice?, primary: NrButtonStatus, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         AuthNoticeSlot(notice)
-        NrButton(NrButtonSpec(mode.submitLabel, state = primary), onClick, Modifier.fillMaxWidth().height(NrSize.field))
+        NrButton(NrButtonSpec(stringResource(mode.submitLabel), state = primary), onClick,
+            Modifier.fillMaxWidth().height(NrSize.field))
     }
 }
 
@@ -87,11 +89,16 @@ private fun NoticeRow(notice: AuthNotice, modifier: Modifier = Modifier) {
 internal fun AuthSwitch(mode: AuthFormMode, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val alpha = if (enabled) 1f else Opacity.disabledInk
+    val prompt = stringResource(mode.switchPrompt)
+    val action = stringResource(mode.switchAction)
     val label = buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.onSurfaceVariant.copy(alpha = alpha))) { append(mode.switchPrompt) }
+        withStyle(SpanStyle(color = colors.onSurfaceVariant.copy(alpha = alpha))) {
+            append(prompt)
+        }
+
         append(' ')
         withStyle(SpanStyle(color = colors.primary.copy(alpha = alpha), fontWeight = FontWeight.SemiBold)) {
-            append(mode.switchAction)
+            append(action)
         }
     }
 

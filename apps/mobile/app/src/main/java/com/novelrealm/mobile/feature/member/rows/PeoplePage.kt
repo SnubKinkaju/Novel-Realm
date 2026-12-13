@@ -7,7 +7,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.novelrealm.mobile.core.data.account.memberMessage
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrCompactMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
@@ -16,10 +17,12 @@ import com.novelrealm.mobile.core.designsystem.frame.NrMessageState
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.error.toUiText
 
 /**
  * A list of people read page by page. [loaded] says the first page arrived; [appending] that a later page is on its
@@ -55,19 +58,19 @@ data class PeoplePage<T>(
 @Composable
 internal fun PeopleFailure(error: ApiResult.Error, title: String, retry: () -> Unit, modifier: Modifier = Modifier) {
     val offline = error.isConnectionFailure && !networkAvailable()
-    val action = NrMessageActionSpec("Réessayer", retry)
+    val action = NrMessageActionSpec(stringResource(R.string.common_retry), retry)
 
-    if (offline) NrCompactMessage(NrMessage("Hors connexion", "", action), modifier)
-    else NrMessageState(NrMessage(title, error.memberMessage(), action), Icons.Outlined.Refresh, modifier)
+    if (offline) NrCompactMessage(NrMessage(stringResource(R.string.common_offline_title), "", action), modifier)
+    else NrMessageState(NrMessage(title, error.toUiText().resolve(), action), Icons.Outlined.Refresh, modifier)
 }
 
-/** The end of [page] in a list: a spinner while its next page loads, the reason and « Réessayer » when it failed. */
+/** The end of [page] in a list: a spinner while its next page loads, the reason and “Retry” when it failed. */
 internal fun LazyListScope.nextPageItem(page: PeoplePage<*>, key: String, retry: () -> Unit) {
     val error = page.error
 
     when {
         page.appending -> item(key = key) { NrLoadingFooter() }
-        page.pageError && error != null -> item(key = key) { NrPageError(error.memberMessage(), retry) }
+        page.pageError && error != null -> item(key = key) { NrPageError(error.toUiText().resolve(), retry) }
     }
 }
 

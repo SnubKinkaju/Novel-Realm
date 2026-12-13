@@ -11,12 +11,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.chapterLine
 
 /**
@@ -37,12 +39,13 @@ fun ChapterPicker(choices: ChapterChoices, pick: (ChapterResponse?) -> Unit, mod
 
     LazyColumn(modifier.fillMaxWidth(), list) {
         item(key = WHOLE) {
-            NrListRow(NrRowSpec("Roman entier", onClick = { pick(null) }),
+            NrListRow(NrRowSpec(stringResource(com.novelrealm.mobile.R.string.feed_whole_novel_label),
+                onClick = { pick(null) }),
                 trailing = { Picked(choices.current == null) })
         }
 
         items(chapters, key = { it.id }) { chapter ->
-            NrListRow(NrRowSpec(chapterLine(chapter.title, chapter.chapterNumber, prefix = "Ch. "),
+            NrListRow(NrRowSpec(chapterLine(chapter.title, chapter.chapterNumber, short = true).resolve(),
                 onClick = { pick(chapter) }), trailing = { Picked(chapter.id == choices.current) })
         }
     }
@@ -54,7 +57,8 @@ data class ChapterChoices(val chapters: List<ChapterResponse>?, val current: Lon
 @Composable
 private fun Picked(picked: Boolean) {
     if (picked) {
-        Icon(Icons.Outlined.Check, "Sélectionné", Modifier.size(NrSize.iconAction), MaterialTheme.colorScheme.primary)
+        Icon(Icons.Outlined.Check, stringResource(com.novelrealm.mobile.R.string.common_selected_state),
+            Modifier.size(NrSize.iconAction), MaterialTheme.colorScheme.primary)
     }
 }
 

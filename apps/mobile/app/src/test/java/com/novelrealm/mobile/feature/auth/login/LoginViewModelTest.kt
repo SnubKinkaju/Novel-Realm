@@ -11,6 +11,8 @@ import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.feature.auth.form.AuthField
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -88,7 +90,7 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(IOException("timeout")))
 
-        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
         assertNull(viewModel.uiState.value.errorField)
         assertFalse(session.isAuthenticated.value)
     }
@@ -98,7 +100,7 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(httpError(HTTP_UNAUTHORIZED)))
 
-        assertEquals("Adresse e-mail ou mot de passe incorrect.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.auth_email_or_password_error), viewModel.uiState.value.error)
         assertEquals(AuthField.Password, viewModel.uiState.value.errorField)
         viewModel.onAction(LoginAction.Edit(AuthField.Email))
         assertNull(viewModel.uiState.value.error)
@@ -109,7 +111,7 @@ class LoginViewModelTest {
         viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
         login.complete(Result.failure(httpError(HTTP_TOO_MANY_REQUESTS)))
 
-        assertEquals("Trop de tentatives. Réessayez dans quelques minutes.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.auth_too_many_attempts_error), viewModel.uiState.value.error)
         assertNull(viewModel.uiState.value.errorField)
     }
 

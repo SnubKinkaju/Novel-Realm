@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.comment.actions
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -21,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.rememberDiscussionHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberPopScale
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
@@ -48,11 +51,11 @@ internal enum class VoteDirection(
     val value: Int,
     val icon: ImageVector,
     val activeIcon: ImageVector,
-    val description: String,
+    @param:StringRes val description: Int,
     val showsCount: Boolean,
 ) {
-    Up(1, Icons.Outlined.ThumbUp, Icons.Filled.ThumbUp, "J'aime", showsCount = true),
-    Down(-1, Icons.Outlined.ThumbDown, Icons.Filled.ThumbDown, "Je n'aime pas", showsCount = true),
+    Up(1, Icons.Outlined.ThumbUp, Icons.Filled.ThumbUp, R.string.ui_vote_like_description, showsCount = true),
+    Down(-1, Icons.Outlined.ThumbDown, Icons.Filled.ThumbDown, R.string.ui_vote_dislike_description, showsCount = true),
     ;
 
     fun countOf(comment: ThreadComment): Long = if (this == Up) comment.likeCount else comment.dislikeCount
@@ -92,7 +95,7 @@ internal fun NrAppearance.VoteButton(direction: VoteDirection, spec: CommentActi
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (active) direction.activeIcon else direction.icon,
-                contentDescription = direction.description,
+                contentDescription = stringResource(direction.description),
                 tint = tint,
                 modifier = Modifier
                     .size(NrSize.iconCompact)

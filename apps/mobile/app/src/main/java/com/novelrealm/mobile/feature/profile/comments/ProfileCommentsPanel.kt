@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 
 /**
  * The "Commentaires" tab of a profile. While the profile's header shows, the tab runs below the screen: its snackbar
- * rises by the part hidden, so that « Annuler » stays in sight.
+ * rises by the part hidden, so that Undo stays in sight.
  */
 @Composable
 fun ProfileCommentsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,

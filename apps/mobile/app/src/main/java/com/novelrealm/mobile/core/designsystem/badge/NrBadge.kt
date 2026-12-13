@@ -8,8 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -17,9 +19,11 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 @Composable
 fun NrBadge(badge: NrBadgeSpec, modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
+    val unread = stringResource(R.string.common_unread_state)
+
     when (badge) {
         is NrBadgeSpec.Dot -> Box(
-            modifier.clearAndSetSemantics { contentDescription = badge.description }.size(NrSpace.sm)
+            modifier.clearAndSetSemantics { contentDescription = badge.description ?: unread }.size(NrSpace.sm)
                 .background(if (badge.muted) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.primary, NrShape.circle),
         )

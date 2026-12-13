@@ -18,10 +18,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
@@ -36,7 +38,8 @@ import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
 /** A shared novel or chapter: its cover, its title, and « Roman » or « Chapitre 12 ». No bubble, on both sides. */
 @Composable
 internal fun ShareCard(share: MessageShareResponse, modifier: Modifier = Modifier) {
-    val line = share.chapterNumber?.let { "Chapitre $it" } ?: "Roman"
+    val line = if (share.chapterNumber != null) stringResource(R.string.messages_share_chapter_number_label,
+        share.chapterNumber) else stringResource(R.string.messages_share_novel_label)
 
     BookCard(BookCardContent(share.coverUrl, share.novelTitle, line), modifier.width(ShareWidth))
 }
@@ -70,7 +73,8 @@ internal fun PostShareCard(post: MessagePostResponse, modifier: Modifier = Modif
 
     BookCardFrame(modifier) {
         if (!post.available || author == null) {
-            Text("Publication indisponible", color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic,
+            Text(stringResource(R.string.messages_share_post_unavailable_message), color = colors.onSurfaceVariant,
+                fontStyle = FontStyle.Italic,
                 style = MaterialTheme.typography.bodyMedium)
 
             return@BookCardFrame

@@ -1,68 +1,52 @@
 package com.novelrealm.mobile.feature.inbox.alerts
 
-import com.novelrealm.client.model.SocialNoticeResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
-private const val SOMEONE = "Quelqu’un"
-private const val SOMETHING_NEW = "Nouvelle notification"
+internal data class NoticeHeadline(val text: UiText, val strong: List<UiText> = emptyList())
 
-/** A piece of a headline: the names are [strong], the action is not. */
-internal data class HeadlinePart(val text: String, val strong: Boolean = false)
+/** A notice headline is one translated sentence; the actor arguments are styled by range in the screen. */
+internal fun NoticeGroup.headline(): NoticeHeadline {
+    if (lead.kind == KIND_CHAPTER) return chapterHeadline()
 
-/** What a row shows under its headline: the text acted on, the spoiler line in its place, or nothing. */
-internal sealed interface NoticePreview {
-    data class Text(val text: String) : NoticePreview
-    data object Masked : NoticePreview
-    data object None : NoticePreview
-}
+    val actors = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
+    val actor = UiText.Resource(R.string.inbox_notice_someone_name)
+    val first = actors.firstOrNull()?.let { UiText.Raw(it) } ?: actor
 
-/** « Léa et 3 autres ont réagi à votre commentaire »: who, in bold, then what, in the « vous » of the app. */
-internal fun NoticeGroup.headline(): List<HeadlinePart> {
-    if (lead.kind == KIND_CHAPTER) return listOf(HeadlinePart(lead.novelTitle ?: "Roman", strong = true))
-
-    val plural = people > 1
-    val action = when (lead.kind) {
-        KIND_REPLY -> " a répondu à votre commentaire"
-        KIND_MENTION -> " vous mentionne"
-        KIND_REACTION -> if (plural) " ont réagi à votre commentaire" else " a réagi à votre commentaire"
-        KIND_FOLLOWER -> if (plural) " vous suivent" else " vous suit"
-        KIND_REQUEST -> " souhaite vous suivre"
-        KIND_ACCEPTED -> " a accepté votre demande d’abonnement"
-        else -> null
+    return when (lead.kind) {
+        KIND_REPLY -> headline(R.string.inbox_notice_reply_headline, first)
+        KIND_MENTION -> headline(R.string.inbox_notice_mention_headline, first)
+        KIND_REACTION -> groupedHeadline(first, GroupedHeadlineResources(R.string.inbox_notice_reaction_one_headline,
+            R.string.inbox_notice_reaction_two_headline, R.plurals.inbox_notice_reaction_many_headline))
+        KIND_FOLLOWER -> groupedHeadline(first, GroupedHeadlineResources(R.string.inbox_notice_follower_one_headline,
+            R.string.inbox_notice_follower_two_headline, R.plurals.inbox_notice_follower_many_headline))
+        KIND_REQUEST -> headline(R.string.inbox_notice_request_headline, first)
+        KIND_ACCEPTED -> headline(R.string.inbox_notice_accepted_headline, first)
+        else -> NoticeHeadline(UiText.Resource(R.string.inbox_notice_generic_headline))
     }
-
-    return if (action == null) listOf(HeadlinePart(SOMETHING_NEW)) else names() + HeadlinePart(action)
 }
 
-/** One name, two names, or the latest name and how many others. */
-private fun NoticeGroup.names(): List<HeadlinePart> {
-    val named = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
-    val first = HeadlinePart(named.firstOrNull() ?: SOMEONE, strong = true)
+private fun headline(id: Int, actor: UiText) = NoticeHeadline(UiText.Resource(id, listOf(actor)), listOf(actor))
+
+private data class GroupedHeadlineResources(val one: Int, val two: Int, val many: Int)
+
+private fun NoticeGroup.groupedHeadline(first: UiText, resources: GroupedHeadlineResources): NoticeHeadline {
+    val names = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
+    val second = names.getOrNull(1)?.let { UiText.Raw(it) }
     val others = people - 1
 
     return when {
-        others <= 0 -> listOf(first)
-        others == 1 && named.size > 1 -> listOf(first, HeadlinePart(" et "), HeadlinePart(named[1], strong = true))
-        else -> listOf(first, HeadlinePart(" et "), HeadlinePart(if (others == 1) "1 autre" else "$others autres",
-            strong = true))
+        people <= 1 -> headline(resources.one, first)
+        people == 2 && second != null ->
+            NoticeHeadline(UiText.Resource(resources.two, listOf(first, second)), listOf(first, second))
+        else -> NoticeHeadline(UiText.Plural(resources.many, others, listOf(first, others)), listOf(first))
     }
 }
 
-internal fun SocialNoticeResponse.preview(): NoticePreview = when {
-    kind == KIND_CHAPTER -> NoticePreview.Text(chapters())
-    kind !in COMMENT_KINDS -> NoticePreview.None
-    excerpt.isNullOrBlank() -> if (chapterId != null) NoticePreview.Masked else NoticePreview.None
-    else -> NoticePreview.Text(excerpt)
+private fun NoticeGroup.chapterHeadline(): NoticeHeadline {
+    val title = lead.novelTitle?.takeIf(String::isNotBlank)?.let { UiText.Raw(it) }
+        ?: UiText.Resource(R.string.inbox_notice_novel_fallback)
+
+    return NoticeHeadline(title, listOf(title))
 }
 
-private fun SocialNoticeResponse.chapters(): String = when {
-    eventCount > 1 -> "$eventCount nouveaux chapitres"
-    chapterNumber != null -> "Chapitre $chapterNumber"
-    else -> "Nouveau chapitre"
-}
-
-/** « Les Marées d'Ardent · Ch. 10 · il y a 2 h »: where a comment was, then when. */
-internal fun SocialNoticeResponse.metaLine(time: String): String {
-    val place = if (kind in COMMENT_KINDS) listOfNotNull(novelTitle, chapterNumber?.let { "Ch. $it" }) else emptyList()
-
-    return (place + time).filter(String::isNotBlank).joinToString(" · ")
-}

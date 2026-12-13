@@ -18,7 +18,7 @@ data object ProfileRoute : NavKey, TracedRoute {
 data class ReadersRequest(val memberId: Long, val pseudo: String, val tab: MemberListTab, val owner: Boolean,
     val known: Boolean = false)
 
-/** [onFindReaders] opens « Rechercher des lecteurs ». In the shell, the bar shows the shell's [bell]. */
+/** [onFindReaders] opens “Search for readers”. In the shell, the bar shows the shell's [bell]. */
 data class ProfileNavigation(
     val onOpen: (Any) -> Unit,
     val onReaders: (ReadersRequest) -> Unit,

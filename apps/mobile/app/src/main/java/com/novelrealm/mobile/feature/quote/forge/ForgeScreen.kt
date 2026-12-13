@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.editor.NrToolDock
 import com.novelrealm.mobile.core.designsystem.editor.NrToolItem
 import com.novelrealm.mobile.core.designsystem.editor.NrToolLane
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
@@ -29,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.feature.quote.ambient.ForgeAmbient
 import com.novelrealm.mobile.feature.quote.arrangement.ArrangeLane
 import com.novelrealm.mobile.feature.quote.lanes.BackdropLane
 import com.novelrealm.mobile.feature.quote.lanes.IdleCaption
@@ -46,15 +49,6 @@ import com.novelrealm.mobile.feature.quote.stage.CardStage
 import com.novelrealm.mobile.feature.quote.stage.StageContext
 
 private const val ENTRY_SCALE = 0.08f
-private const val CARD_SAVED = "Carte enregistrée"
-
-private val DOCK = listOf(
-    NrToolItem("Modèle", Icons.Outlined.AutoAwesomeMosaic),
-    NrToolItem("Texte", Icons.Outlined.TextFields),
-    NrToolItem("Fond", Icons.Outlined.Wallpaper),
-    NrToolItem("Signature", Icons.Outlined.Badge),
-    NrToolItem("Disposition", Icons.Outlined.OpenWith),
-)
 
 /**
  * La Forge: the card as large as the screen allows, the lane of the open tool under it and the dock of the five
@@ -85,12 +79,13 @@ internal fun ForgeScreen(
     }
 
     NovelRealmTheme(appearance.inTheDark()) {
+        val savedNotice = stringResource(R.string.quote_forge_card_saved_message)
         val context = StageContext(state, this, viewModel::onAction)
         val launchers = rememberForgeLaunchers(state.launch, state.passage.chapter, viewModel::onAction)
 
         NoticeHaptics(state)
         Composing(state, navigation, viewModel::onAction)
-        Closing(state, navigation, viewModel::onAction)
+        Closing(state, navigation, viewModel::onAction, savedNotice)
         Surface(modifier, color = colors.canvas, contentColor = colors.ink) {
             ForgeFrame(slots(context, launchers, navigation.copy(onBack = leave)), state.rewriting,
                 context.appearance.motion)
@@ -104,6 +99,14 @@ private fun slots(context: StageContext, launchers: ForgeLaunchers, navigation: 
     val onAction = context.onAction
     val entrance = rememberEntrance(arriving = true, context.appearance)
     val rise = with(LocalDensity.current) { NrSpace.xxl.toPx() }
+    val dock = listOf(
+        NrToolItem(stringResource(R.string.quote_forge_tool_template_label), Icons.Outlined.AutoAwesomeMosaic),
+        NrToolItem(stringResource(R.string.quote_forge_tool_text_label), Icons.Outlined.TextFields),
+        NrToolItem(stringResource(R.string.quote_forge_tool_background_label), Icons.Outlined.Wallpaper),
+        NrToolItem(stringResource(R.string.quote_forge_tool_signature_label), Icons.Outlined.Badge),
+        NrToolItem(stringResource(R.string.quote_forge_tool_layout_label), Icons.Outlined.OpenWith),
+    )
+
     val entering = Modifier.graphicsLayer {
         alpha = entrance.value
         translationY = (1f - entrance.value) * rise
@@ -124,7 +127,7 @@ private fun slots(context: StageContext, launchers: ForgeLaunchers, navigation: 
         },
         lane = { ForgeLane(context, launchers, navigation, it.then(entering)) },
         dock = {
-            NrToolDock(DOCK, state.tool?.ordinal?.takeIf { index -> index < DOCK.size },
+            NrToolDock(dock, state.tool?.ordinal?.takeIf { index -> index < dock.size },
                 { index -> onAction(ForgeAction.Tool(ForgeTool.entries[index])) }, it.then(entering))
         },
         rewrite = { RewriteBar(context, it) },
@@ -152,7 +155,7 @@ private fun ForgeLane(context: StageContext, launchers: ForgeLaunchers, navigati
     }
 }
 
-/** « Publier » saves the card on screen first; the forge opened from the composer has none. */
+/** “Publish” saves the card on screen first; the forge opened from the composer has none. */
 private fun ForgeNavigation.publisher(onAction: (ForgeAction) -> Unit): (() -> Unit)? =
     onCompose?.let { { onAction(ForgeAction.Publish) } }
 
@@ -165,13 +168,14 @@ private fun Composing(state: ForgeUiState, navigation: ForgeNavigation, onAction
     }
 }
 
-/** Closes the forge once « Enregistrer » saved the card, the screen under it saying so. */
+/** Closes the forge once “Save” saved the card, the screen under it saying so. */
 @Composable
-private fun Closing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit) {
+private fun Closing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit,
+    savedNotice: String) {
     MoveWhenResumed(state.closing) {
         onAction(ForgeAction.Consumed(ForgeEvent.CLOSE))
         onAction(ForgeAction.Leave)
-        navigation.onSaved(CARD_SAVED)
+        navigation.onSaved(savedNotice)
     }
 }
 

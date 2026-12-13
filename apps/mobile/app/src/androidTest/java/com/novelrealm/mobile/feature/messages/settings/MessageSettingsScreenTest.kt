@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.api.MessagingSettingsApi
 import com.novelrealm.client.model.EffectiveAudience
 import com.novelrealm.client.model.MessagingSettingsRequest
@@ -21,6 +22,7 @@ import org.junit.Test
 class MessageSettingsScreenTest {
     @get:Rule
     val compose = createComposeRule()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun inheritedAudienceAndFailedReceiptUpdatesKeepTheirRetryPath() {
@@ -49,16 +51,16 @@ class MessageSettingsScreenTest {
             }
         }
 
-        compose.onNodeWithText("Vos abonnés · profil privé").assertIsDisplayed()
-        compose.onNodeWithText("Qui peut vous écrire").assertIsEnabled()
-        compose.onNodeWithText("Confirmations de lecture").performClick()
-        compose.onNodeWithText("Confirmations de lecture").assertIsNotEnabled()
-        compose.onNodeWithText("Qui peut vous écrire").assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_followers_private)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_who_can_write)).assertIsEnabled()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_read_receipts)).performClick()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_read_receipts)).assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_who_can_write)).assertIsNotEnabled()
         compose.runOnIdle { saving.completeExceptionally(IOException("disconnected")) }
-        compose.onNodeWithText("Réessayer").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Confirmations de lecture").assertIsEnabled()
-        compose.onNodeWithText("Qui peut vous écrire").performClick()
-        compose.onNodeWithText("Tout le monde").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.common_retry)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_read_receipts)).assertIsEnabled()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_who_can_write)).performClick()
+        compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_everyone)).assertIsDisplayed()
         assertEquals(MessagingSettingsRequest(readReceipts = false), patch)
         assertEquals(2, reads)
     }

@@ -18,6 +18,8 @@ import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.reading.FakeHistoryApi
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import java.lang.reflect.Proxy
@@ -76,18 +78,22 @@ class SharePickerViewModelTest {
 
     @Test
     fun aChapterTitleLosesTheNumberItRepeats() {
-        assertEquals("Chapitre 2 · Slave Caravan", chapterLabel(2, "Chapter 2 - 2: Slave Caravan"))
-        assertEquals("Chapitre 1 · La marée 1", chapterLabel(1, "Chapitre 1 — La marée 1"))
-        assertEquals("Chapitre 12", chapterLabel(12, "Chapitre 12"))
-        assertEquals("Chapitre 2 · 2001", chapterLabel(2, "2001"))
-        assertEquals("Chapitre 3", chapterLabel(3, null))
+        assertEquals(UiText.Resource(R.string.messages_share_chapter_with_title, listOf(2, "Slave Caravan")),
+            chapterLabel(2, "Chapter 2 - 2: Slave Caravan"))
+        assertEquals(UiText.Resource(R.string.messages_share_chapter_with_title, listOf(1, "La marée 1")),
+            chapterLabel(1, "Chapitre 1 — La marée 1"))
+        assertEquals(UiText.Resource(R.string.messages_share_chapter_number_label, listOf(12)),
+            chapterLabel(12, "Chapitre 12"))
+        assertEquals(UiText.Resource(R.string.messages_share_chapter_with_title, listOf(2, "2001")),
+            chapterLabel(2, "2001"))
+        assertEquals(UiText.Resource(R.string.messages_share_chapter_number_label, listOf(3)), chapterLabel(3, null))
     }
 
     @Test
     fun theSearchOfAChosenBookLooksForAChapter() {
-        assertEquals("Rechercher un roman", searchLabel(MessageKind.CHAPTER, null))
-        assertEquals("Rechercher un chapitre", searchLabel(MessageKind.CHAPTER, Book))
-        assertEquals("Rechercher une citation", searchLabel(MessageKind.QUOTE, null))
+        assertEquals(R.string.messages_share_search_novel, searchLabel(MessageKind.CHAPTER, null))
+        assertEquals(R.string.messages_share_search_chapter, searchLabel(MessageKind.CHAPTER, Book))
+        assertEquals(R.string.messages_share_search_quote, searchLabel(MessageKind.QUOTE, null))
     }
 
     @Test
@@ -96,9 +102,11 @@ class SharePickerViewModelTest {
             read(1, 4, "2026-12-04T10:00:00Z"))
         val chapters = recentReads(history, MessageKind.CHAPTER)
 
-        assertEquals(listOf("Roman 1 · Ch. 4", "Roman 2 · Ch. 5"), chapters.map { it.label })
+        assertEquals(listOf(UiText.Resource(R.string.messages_share_recent_chapter, listOf("Roman 1", 4)),
+            UiText.Resource(R.string.messages_share_recent_chapter, listOf("Roman 2", 5))), chapters.map { it.label })
         assertEquals(listOf(40L, 50L), chapters.map { it.card.chapterId })
-        assertEquals(listOf("Roman 1", "Roman 2"), recentReads(history, MessageKind.NOVEL).map { it.label })
+        assertEquals(listOf(UiText.Raw("Roman 1"), UiText.Raw("Roman 2")),
+            recentReads(history, MessageKind.NOVEL).map { it.label })
     }
 
     @Test
@@ -114,7 +122,8 @@ class SharePickerViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(NOVEL_ID), listsAsked)
-        assertEquals(listOf("Chapitre 12"), model.uiState.value.rows.map { it.label })
+        assertEquals(listOf(UiText.Resource(R.string.messages_share_chapter_number_label, listOf(12))),
+            model.uiState.value.rows.map { it.label })
     }
 
     @Test
@@ -136,7 +145,8 @@ class SharePickerViewModelTest {
 
         assertEquals(12, held)
         assertEquals(listOf(NOVEL_ID, NOVEL_ID), listsAsked)
-        assertEquals(listOf("Chapitre 13"), model.uiState.value.rows.map { it.label })
+        assertEquals(listOf(UiText.Resource(R.string.messages_share_chapter_number_label, listOf(13))),
+            model.uiState.value.rows.map { it.label })
     }
 
     @Test
@@ -162,7 +172,9 @@ class SharePickerViewModelTest {
         model.onAction(SharePickerAction.Book(Book))
         advanceUntilIdle()
 
-        assertEquals(listOf("Chapitre 1", "Chapitre 2"), model.uiState.value.rows.map { it.label })
+        assertEquals(listOf(UiText.Resource(R.string.messages_share_chapter_number_label, listOf(1)),
+            UiText.Resource(R.string.messages_share_chapter_number_label, listOf(2))),
+            model.uiState.value.rows.map { it.label })
     }
 
     @Test

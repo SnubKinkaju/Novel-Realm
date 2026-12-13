@@ -201,7 +201,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
 
         return writes.withLock {
             val previous = synchronized(this) {
-                if (started != session) return@withLock ApiResult.Error(HTTP_UNAUTHORIZED, "Session expirée")
+                if (started != session) return@withLock ApiResult.Error(HTTP_UNAUTHORIZED, "")
 
                 val count = badge.value
                 badge.value = optimisticCount(count)

@@ -19,12 +19,16 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 class NrTextFieldTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -42,12 +46,12 @@ class NrTextFieldTest {
         val field = compose.onNode(hasSetTextAction())
         field.performClick().performTextInput("essai")
         field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
-        compose.onNodeWithContentDescription("Afficher le mot de passe").performClick()
-        compose.onNodeWithContentDescription("Masquer le mot de passe").assertExists()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_field_show_password_description)).performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_field_hide_password_description)).assertExists()
         field.performImeAction()
-        compose.onNodeWithContentDescription("Effacer le champ").performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_field_clear_description)).performClick()
         field.assertIsFocused()
-        compose.onNodeWithContentDescription("Effacer le champ").assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_field_clear_description)).assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, submits) }
     }
 
@@ -55,13 +59,13 @@ class NrTextFieldTest {
     fun aDisabledSearchKeepsItsErrorWithoutOfferingToClearTheQuery() {
         compose.setContent {
             NovelRealmTheme {
-                NrSearchField(TextFieldValue("mer"), NrSearchEvents("Rechercher", {}),
+                NrSearchField(TextFieldValue("mer"), NrSearchEvents(resources.getString(R.string.common_search), {}),
                     state = NrSearchOptions(enabled = false, error = "Recherche indisponible"))
             }
         }
 
-        compose.onNodeWithContentDescription("Rechercher").assertIsNotEnabled()
+        compose.onNodeWithContentDescription(resources.getString(R.string.common_search)).assertIsNotEnabled()
         compose.onNodeWithText("Recherche indisponible").assertExists()
-        compose.onNodeWithContentDescription("Effacer la recherche").assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_search_clear_query_description)).assertDoesNotExist()
     }
 }

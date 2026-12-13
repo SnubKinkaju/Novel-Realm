@@ -15,7 +15,6 @@ import java.io.IOException
 
 private const val SEGMENT_BYTES = 8 * 1024L
 private const val COMPLETE = 100
-private const val FAILED_DOWNLOAD = "Le chapitre n’a pas pu être téléchargé."
 
 /**
  * Reads a chapter from `GET /api/chapters/{id}` as the API returns it, a segment at a time, so that the queue shows its
@@ -33,15 +32,15 @@ class ChapterFetcher(
             try {
                 request(baseUrl.newBuilder().addPathSegments("api/chapters/$chapterId").build(), onProgress)
             } catch (error: IOException) {
-                ApiResult.Error(null, error.message ?: FAILED_DOWNLOAD)
+                ApiResult.Error(null, error.message.orEmpty())
             } catch (_: SerializationException) {
-                ApiResult.Error(DECODING_FAILED, FAILED_DOWNLOAD)
+                ApiResult.Error(DECODING_FAILED, "")
             }
         }
 
     private fun request(url: HttpUrl, onProgress: (Int) -> Unit): ApiResult<ChapterDetailResponse> =
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) return ApiResult.Error(response.code, FAILED_DOWNLOAD)
+            if (!response.isSuccessful) return ApiResult.Error(response.code, "")
 
             val text = read(response.body.source(), response.body.contentLength(), onProgress)
 

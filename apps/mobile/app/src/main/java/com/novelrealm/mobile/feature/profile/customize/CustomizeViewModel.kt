@@ -7,8 +7,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +45,7 @@ class CustomizeViewModel(private val members: MemberRepository, private val user
             state.update {
                 it.loaded((preferences as? ApiResult.Success)?.data).copy(
                     profile = (profile as? ApiResult.Success)?.data ?: it.profile,
-                    pinned = (pinned as? ApiResult.Success)?.data, error = failure?.memberMessage())
+                    pinned = (pinned as? ApiResult.Success)?.data, error = failure?.toUiText())
             }
         }
     }
@@ -64,7 +64,7 @@ class CustomizeViewModel(private val members: MemberRepository, private val user
                     it.copy(preferences = result.data, draft = CustomizeDraft.of(result.data), saving = false,
                         saved = true)
                 }
-                is ApiResult.Error -> state.update { it.copy(saving = false, error = result.memberMessage()) }
+                is ApiResult.Error -> state.update { it.copy(saving = false, error = result.toUiText()) }
             }
         }
     }

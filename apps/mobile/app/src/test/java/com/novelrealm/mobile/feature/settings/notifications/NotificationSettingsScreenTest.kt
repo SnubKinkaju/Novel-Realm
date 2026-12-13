@@ -6,9 +6,11 @@ import org.junit.Test
 
 class NotificationSettingsScreenTest {
     private val device = DeviceNotifications(true, emptyList()) {}
+    private val labels = NotificationSettingsLabels("Device", "Allow notifications", "Enabled", "Disabled",
+        "On", "Off", "Direct messages", "Show preview")
 
     private fun previewRow(state: NotificationSettingsUiState): Preference.Switch {
-        val group = notificationPreferences(device, state) {}.last() as Preference.Group
+        val group = notificationPreferences(device, state, labels) {}.last() as Preference.Group
 
         return group.items.single() as Preference.Switch
     }

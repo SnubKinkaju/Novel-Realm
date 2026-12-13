@@ -25,7 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
@@ -56,25 +60,32 @@ data class ChapterRowUiState(
     val read: Boolean get() = progress?.read == true
     val startedPercent get() = progress?.scrollPosition?.takeIf { !read && it in 1 until COMPLETE_PERCENT }
 
-    internal val accessibilityState: String get() = listOfNotNull(if (read) "Lu" else "Non lu",
-        "Signet".takeIf { bookmarked }, startedPercent?.let { "$it %" }).joinToString(", ")
-
-    internal val listTitle get() = if (numberOnly) "Chapitre ${chapter.chapterNumber}"
-        else chapter.displayTitle
+    internal val listTitle: UiText get() = if (numberOnly) {
+        UiText.Resource(R.string.common_chapter_number, listOf(chapter.chapterNumber))
+    } else chapter.displayTitle
 }
 
 @Composable
 internal fun ChapterRow(row: ChapterRowUiState, onAction: (NovelDetailAction) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberNrHaptics()
+    val readLabel = stringResource(if (row.read) R.string.novel_chapter_read_state else R.string.common_unread_state)
+    val bookmarkLabel = stringResource(R.string.novel_chapter_bookmarked_state)
+    val startedPercent = row.startedPercent
+    val clickLabel = stringResource(if (row.selectionActive) R.string.common_select
+        else R.string.novel_read_chapter_description)
+    val longClickLabel = stringResource(if (row.selectionActive) R.string.novel_select_through_description
+        else R.string.common_select)
+    val progressLabel = startedPercent?.let { stringResource(R.string.novel_chapter_progress_state, it) }
+    val stateParts = listOfNotNull(readLabel, bookmarkLabel.takeIf { row.bookmarked }, progressLabel).joinToString(", ")
     val input = modifier.combinedClickable(role = Role.Button,
-        onClickLabel = if (row.selectionActive) "Sélectionner" else "Lire le chapitre",
+        onClickLabel = clickLabel,
         onClick = { onAction(NovelDetailAction.OpenChapter(row.chapter.id)) },
-        onLongClickLabel = if (row.selectionActive) "Sélectionner jusqu’ici" else "Sélectionner",
+        onLongClickLabel = longClickLabel,
         onLongClick = {
             haptics.longPress()
             onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(row.chapter.id)))
         }).semantics {
-            stateDescription = row.accessibilityState
+            stateDescription = stateParts
 
             if (row.selectionActive) selected = row.selected
         }
@@ -91,7 +102,7 @@ internal fun ChapterLine(row: ChapterRowUiState, onDownload: (ChapterDownloadTap
         Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (row.bookmarked) Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = colors.primary)
-                Text(row.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(row.listTitle.resolve(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurface.copy(alpha = if (row.read) ContentAlpha.DISABLED else 1f))
             }
@@ -111,14 +122,15 @@ private fun ChapterSubtitle(row: ChapterRowUiState) {
     val style = MaterialTheme.typography.bodySmall
     Row(verticalAlignment = Alignment.CenterVertically) {
         val dateColor = color.copy(alpha = if (row.read) ContentAlpha.DISABLED else ContentAlpha.SECONDARY)
-        Text(row.dateLabel ?: relativeDayLabel(row.chapter.createdAt), style = style, color = dateColor)
+        Text(row.dateLabel ?: relativeDayLabel(row.chapter.createdAt).resolve(), style = style, color = dateColor)
         row.startedPercent?.let {
-            Text(" · $it %", style = style, color = color.copy(alpha = ContentAlpha.DISABLED))
+            Text(stringResource(R.string.novel_chapter_progress_short, it), style = style,
+                color = color.copy(alpha = ContentAlpha.DISABLED))
         }
     }
 }
 
 data class ChapterListSummary(val shown: Int, val total: Int, val filtered: Boolean,
     val ascending: Boolean, val failed: Boolean) {
-    val countLabel: String get() = chapterCountLabel(total, shown.takeIf { filtered })
+    val countLabel: UiText get() = chapterCountLabel(total, shown.takeIf { filtered })
 }

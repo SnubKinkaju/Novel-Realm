@@ -12,6 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -21,17 +24,19 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
-import java.util.Locale
+import com.novelrealm.mobile.R
 
 @Composable
 internal fun ReviewSummarySection(average: Double?, count: Long, modifier: Modifier = Modifier) {
-    val score = average?.let { "%.1f".format(Locale.FRENCH, it) }
-    val total = "$count avis"
+    val locale = LocalConfiguration.current.locales[0]
+    val score = average?.let { "%.1f".format(locale, it) }
+    val total = pluralStringResource(R.plurals.review_summary_count, count.toInt(), count)
+    val description = if (score == null) total else stringResource(R.string.review_summary_description, score, total)
     val colors = materialColors()
     val scheme = MaterialTheme.colorScheme
 
     Row(modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.md)
-        .clearAndSetSemantics { contentDescription = if (score == null) total else "$score sur 5, $total" },
+        .clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         if (score != null) {
             CompositionLocalProvider(LocalContentColor provides scheme.primary) {

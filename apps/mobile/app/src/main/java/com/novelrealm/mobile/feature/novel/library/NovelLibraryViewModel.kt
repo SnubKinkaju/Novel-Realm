@@ -15,10 +15,12 @@ import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
+import com.novelrealm.mobile.core.ui.shelfchoice.toUiText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
-import com.novelrealm.mobile.feature.novel.detail.pageMessage
 import com.novelrealm.mobile.core.data.membership.ShelfUndoWriter
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,13 +117,17 @@ class NovelLibraryViewModel(
         }
 
         when (result) {
-            is ApiResult.Success -> state.update {
-                it.copy(entry = result.data, picker = it.picker && result.data != null,
+            is ShelfRestoration.Restored -> state.update {
+                it.copy(entry = result.value, picker = it.picker,
                     notice = null, undo = null)
             }
-            is ApiResult.Error -> {
-                val message = result.pageMessage()
-                val transient = result.code?.let { it >= java.net.HttpURLConnection.HTTP_INTERNAL_ERROR } != false
+            is ShelfRestoration.Conflict -> {
+                reload()
+                state.update { it.copy(error = result.toUiText(), notice = null, undo = null) }
+            }
+            is ShelfRestoration.Failure -> {
+                val message = result.error.toUiText()
+                val transient = result.error.code?.let { it >= java.net.HttpURLConnection.HTTP_INTERNAL_ERROR } != false
 
                 if (!transient) reload()
 
@@ -162,20 +168,20 @@ class NovelLibraryViewModel(
         when (error.code) {
             HTTP_CONFLICT -> {
                 reload()
-                state.update { it.copy(picker = true, error = if (it.picker) error.pageMessage() else null) }
+                state.update { it.copy(picker = true, error = if (it.picker) error.toUiText() else null) }
             }
             null -> {
                 val entry = reload()
                 state.update {
                     if (entry != null && it.matchesPlacement(expected)) it.withPlacement(entry, it.summary)
-                    else it.copy(error = error.pageMessage())
+                    else it.copy(error = error.toUiText())
                 }
             }
             else -> fail(error)
         }
     }
 
-    private fun fail(result: ApiResult.Error) = state.update { it.copy(error = result.pageMessage()) }
+    private fun fail(result: ApiResult.Error) = state.update { it.copy(error = result.toUiText()) }
 
     private suspend fun remove() {
         val item = state.value.entry ?: return

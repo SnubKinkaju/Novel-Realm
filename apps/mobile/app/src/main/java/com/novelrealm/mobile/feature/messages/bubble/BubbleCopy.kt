@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.OutlinedFlag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -26,16 +27,35 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import java.time.Instant
 import kotlin.math.abs
 
 /** The actions of a long press on a message, in their order, each only where it applies. */
-internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, now: Instant = Instant.now()):
+internal data class BubbleCopy(private val labels: Map<Int, String>) {
+    operator fun get(id: Int) = labels.getValue(id)
+}
+
+@Composable
+internal fun bubbleCopy() = BubbleCopy(mapOf(
+    R.string.messages_bubble_remove_for_me_label to stringResource(R.string.messages_bubble_remove_for_me_label),
+    R.string.messages_bubble_reply_label to stringResource(R.string.messages_bubble_reply_label),
+    R.string.messages_bubble_copy_label to stringResource(R.string.messages_bubble_copy_label),
+    R.string.messages_bubble_edit_label to stringResource(R.string.messages_bubble_edit_label),
+    R.string.messages_bubble_remove_for_everyone_label to
+        stringResource(R.string.messages_bubble_remove_for_everyone_label),
+    R.string.messages_bubble_report_label to stringResource(R.string.messages_bubble_report_label),
+    R.string.messages_bubble_actions_description to stringResource(R.string.messages_bubble_actions_description),
+    R.string.messages_bubble_react_label to stringResource(R.string.messages_bubble_react_label),
+))
+
+internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, now: Instant = Instant.now()):
     List<NrMenuItemSpec> {
     val msg = item.message
     val send = events.send
-    val forMe = NrMenuItemSpec("Supprimer pour moi", { send(ConversationAction.Remove(msg.id, false)) },
+    val forMe = NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_me_label],
+        { send(ConversationAction.Remove(msg.id, false)) },
         Icons.Outlined.DeleteOutline, destructive = true)
 
     if (msg.removed) return listOf(forMe)
@@ -43,15 +63,20 @@ internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, now: Instant 
     val text = msg.text?.takeIf { it.isNotBlank() } ?: msg.share?.quoteText?.takeIf { it.isNotBlank() }
 
     return listOfNotNull(
-        NrMenuItemSpec("Répondre", { send(ConversationAction.Reply(msg)) }, Icons.AutoMirrored.Outlined.Reply)
+        NrMenuItemSpec(copy[R.string.messages_bubble_reply_label], { send(ConversationAction.Reply(msg)) },
+            Icons.AutoMirrored.Outlined.Reply)
             .takeIf { item.canInteract },
-        text?.let { NrMenuItemSpec("Copier", { events.copy(it) }, Icons.Outlined.ContentCopy) },
-        NrMenuItemSpec("Modifier", { send(ConversationAction.Edit(msg)) }, Icons.Outlined.Edit)
+        text?.let { NrMenuItemSpec(copy[R.string.messages_bubble_copy_label], { events.copy(it) },
+            Icons.Outlined.ContentCopy) },
+        NrMenuItemSpec(copy[R.string.messages_bubble_edit_label], { send(ConversationAction.Edit(msg)) },
+            Icons.Outlined.Edit)
             .takeIf { item.mine && item.canInteract && msg.editable(now) },
-        NrMenuItemSpec("Retirer pour tout le monde", { send(ConversationAction.Remove(msg.id, true)) },
+        NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_everyone_label],
+            { send(ConversationAction.Remove(msg.id, true)) },
             Icons.AutoMirrored.Outlined.Undo, destructive = true).takeIf { item.mine },
         forMe,
-        NrMenuItemSpec("Signaler", { send(ConversationAction.OpenReport(msg.id)) }, Icons.Outlined.OutlinedFlag)
+        NrMenuItemSpec(copy[R.string.messages_bubble_report_label],
+            { send(ConversationAction.OpenReport(msg.id)) }, Icons.Outlined.OutlinedFlag)
             .takeIf { !item.mine },
     )
 }
@@ -60,7 +85,8 @@ internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, now: Instant 
 @Composable
 internal fun SwipeToReply(item: BubbleItem, events: BubbleEvents, modifier: Modifier = Modifier,
     content: @Composable () -> Unit) {
-    val reply = NrSwipeCommand("Répondre", Icons.AutoMirrored.Outlined.Reply) {
+    val reply = NrSwipeCommand(stringResource(R.string.messages_bubble_reply_label),
+        Icons.AutoMirrored.Outlined.Reply) {
         events.send(ConversationAction.Reply(item.message))
     }
 

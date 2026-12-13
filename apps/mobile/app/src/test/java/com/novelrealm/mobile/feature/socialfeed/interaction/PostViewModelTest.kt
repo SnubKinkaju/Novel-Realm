@@ -16,6 +16,8 @@ import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
@@ -153,7 +155,7 @@ class PostViewModelTest {
 
         assertEquals(listOf(reply.id to ReportReason.SPAM), reportedReplies)
         assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals("Réponse signalée", model.uiState.value.notice)
+        assertEquals(UiText.Resource(R.string.feed_reply_reported_message), model.uiState.value.notice)
         assertEquals(0L, model.uiState.value.post?.replyCount)
     }
 
@@ -181,7 +183,7 @@ class PostViewModelTest {
         model.onAction(PostAction.React(post, true))
 
         assertEquals(false to 0L, model.uiState.value.post?.let { it.reacted to it.reactionCount })
-        assertEquals("Impossible d’enregistrer votre j’aime.", model.uiState.value.notice)
+        assertEquals(UiText.Resource(R.string.feed_like_failed_message), model.uiState.value.notice)
         assertEquals(emptyList<PostAction>(), calls)
     }
 

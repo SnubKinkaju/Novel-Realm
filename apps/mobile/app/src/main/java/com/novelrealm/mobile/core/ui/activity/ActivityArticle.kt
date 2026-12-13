@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.activity
 
+import androidx.compose.runtime.ReadOnlyComposable
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
@@ -24,14 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.theme.postName
@@ -42,6 +47,7 @@ import com.novelrealm.mobile.core.ui.bookcard.BookCard
 import com.novelrealm.mobile.core.ui.bookcard.BookCardContent
 import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
 import com.novelrealm.mobile.core.ui.date.compactTimeLabel
+import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import com.novelrealm.mobile.core.ui.novel.chapterLine
 
 /**
@@ -112,12 +118,14 @@ data class ArticleEvents(
  * the first line of the words opened the profile.
  */
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+@ReadOnlyComposable
 private fun Modifier.articleGestures(events: ArticleEvents, press: MutableInteractionSource,
     indication: Indication?): Modifier = combinedClickable(
     interactionSource = press,
     indication = indication,
-    onClickLabel = "Ouvrir la publication",
-    onLongClickLabel = events.menu?.let { "Actions de la publication" },
+    onClickLabel = stringResource(R.string.ui_post_open_description),
+    onLongClickLabel = events.menu?.let { stringResource(R.string.ui_post_actions_description) },
     onLongClick = events.menu,
     onClick = events.open,
 )
@@ -128,7 +136,8 @@ fun PostAvatar(post: SocialPostResponse, size: Dp, open: () -> Unit, modifier: M
     val author = post.author
 
     UserAvatar(AvatarIdentity(author.id, author.pseudo, author.avatarUrl), size,
-        modifier.clip(NrShape.circle).clickable(onClickLabel = "Voir le profil", onClick = open))
+        modifier.clip(NrShape.circle).clickable(onClickLabel = stringResource(R.string.common_view_profile),
+            onClick = open))
 }
 
 /** « LinaMoreau · 12 min » on one line: the pseudo, which opens the profile, cut before the age is. */
@@ -139,9 +148,11 @@ private fun NameLine(post: SocialPostResponse, open: () -> Unit, modifier: Modif
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(post.author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small)
-            .clickable(onClickLabel = "Voir le profil", onClick = open), colors.ink, style = type.postName,
+            .clickable(onClickLabel = stringResource(R.string.common_view_profile), onClick = open), colors.ink,
+                style = type.postName,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(" · " + compactTimeLabel(post.publishedAt), color = colors.inkMuted, style = type.post, maxLines = 1)
+        Text(" · " + compactTimeLabel(post.publishedAt, rememberDatePatterns()).resolve(), color = colors.inkMuted,
+            style = type.post, maxLines = 1)
     }
 }
 
@@ -155,13 +166,15 @@ fun SocialPostResponse.bookCard(): PostBookResponse? = book.takeUnless { kind ==
  */
 @Composable
 fun PostBookCard(book: PostBookResponse, rating: Int?, open: () -> Unit, modifier: Modifier = Modifier) {
-    BookCard(BookCardContent(book.coverImageUrl, book.title, bookCardLine(book), rating), modifier.fillMaxWidth(),
+    BookCard(BookCardContent(book.coverImageUrl, book.title, bookCardLine(book).resolve(), rating),
+        modifier.fillMaxWidth(),
         BookCardSize.Inline, open)
 }
 
 /** « Chapitre 12 · L'éveil » for a chapter, « Chapitre 12 » while veiled, else the novel's author, else « Roman ». */
-internal fun bookCardLine(book: PostBookResponse): String =
-    book.chapterNumber?.let { chapterLine(book.chapterTitle.orEmpty(), it) } ?: book.author ?: "Roman"
+internal fun bookCardLine(book: PostBookResponse): UiText =
+    book.chapterNumber?.let { chapterLine(book.chapterTitle.orEmpty(), it) } ?: book.author?.let { UiText.Raw(it) }
+        ?: UiText.Resource(R.string.common_novel_label)
 
 /** The avatar of a post in a timeline, on its page and in the composer. */
 internal val AVATAR = 40.dp

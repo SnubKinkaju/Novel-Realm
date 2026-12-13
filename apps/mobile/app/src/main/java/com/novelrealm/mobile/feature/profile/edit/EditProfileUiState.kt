@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.profile.edit
 
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.ImageKind
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 
 internal const val PSEUDO_MIN_LENGTH = 3
 internal const val PSEUDO_MAX_LENGTH = 30
@@ -13,10 +15,12 @@ data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
 
     val pseudoLength: Int get() = pseudo.trim().length
 
-    val pseudoError: String?
+    val pseudoError: UiText?
         get() = when {
-            pseudoLength < PSEUDO_MIN_LENGTH -> "Au moins $PSEUDO_MIN_LENGTH caractères"
-            pseudoLength > PSEUDO_MAX_LENGTH -> "$PSEUDO_MAX_LENGTH caractères maximum"
+            pseudoLength < PSEUDO_MIN_LENGTH -> UiText.Resource(R.string.profile_pseudo_min_length_error,
+                listOf(PSEUDO_MIN_LENGTH))
+            pseudoLength > PSEUDO_MAX_LENGTH -> UiText.Resource(R.string.profile_pseudo_max_length_error,
+                listOf(PSEUDO_MAX_LENGTH))
             else -> null
         }
 
@@ -37,8 +41,8 @@ data class EditProfileUiState(
     val pending: Map<ImageKind, PendingImage> = emptyMap(),
     val isSaving: Boolean = false,
     val savedSuccessfully: Boolean = false,
-    val error: String? = null,
-    val pseudoError: String? = null,
+    val error: UiText? = null,
+    val pseudoError: UiText? = null,
 ) {
     /** Something the save would send. */
     val dirty: Boolean get() = user != null && (draft.differsFrom(user) || pending.isNotEmpty())
@@ -98,5 +102,5 @@ internal fun EditProfileUiState.stored(account: UserResponse, kind: ImageKind? =
 
 internal fun EditProfileUiState.saved(): EditProfileUiState = copy(isSaving = false, savedSuccessfully = true)
 
-internal fun EditProfileUiState.saveFailed(message: String): EditProfileUiState =
+internal fun EditProfileUiState.saveFailed(message: UiText): EditProfileUiState =
     copy(isSaving = false, error = message)

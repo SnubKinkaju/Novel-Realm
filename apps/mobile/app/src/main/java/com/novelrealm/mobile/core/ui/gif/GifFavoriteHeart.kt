@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.gif
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -20,11 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -36,7 +39,9 @@ private val HeartSize = 13.dp
 private val BadgeSize = NrSize.iconInline + NrSpace.hair
 private val BadgeInset = NrSpace.xs + NrSpace.hair
 
-fun favoriteLabel(favorite: Boolean): String = if (favorite) "Retirer des favoris" else "Ajouter aux favoris"
+@StringRes
+fun favoriteLabel(favorite: Boolean): Int =
+    if (favorite) R.string.common_remove_favorite else R.string.ui_gif_add_favorite_label
 
 /**
  * The favourite GIFs of the reader. A GIF counts by the provider's id, or by its URL: a GIF saved from a message
@@ -76,7 +81,7 @@ fun GifHeartBadge(favorite: Boolean, dark: Boolean, modifier: Modifier = Modifie
 @Composable
 fun GifHeartButton(heart: GifHeart, dark: Boolean, modifier: Modifier = Modifier) {
     val haptics = rememberNrHaptics()
-    val label = favoriteLabel(heart.favorite)
+    val label = stringResource(favoriteLabel(heart.favorite))
     val source = remember { MutableInteractionSource() }
 
     Box(

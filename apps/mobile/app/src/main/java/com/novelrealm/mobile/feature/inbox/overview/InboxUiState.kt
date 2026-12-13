@@ -2,13 +2,15 @@ package com.novelrealm.mobile.feature.inbox.overview
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.feature.inbox.feed.inboxMessage
+import com.novelrealm.mobile.core.network.HttpMessagePolicy
+import com.novelrealm.mobile.core.ui.error.toUiText
 import java.util.UUID
 
 data class InboxUiState(
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val offline: Boolean = false,
     val notifications: List<SocialNoticeResponse> = emptyList(),
     val unreadOnly: Boolean = false,
@@ -19,7 +21,7 @@ data class InboxUiState(
     val covers: Map<Long, String> = emptyMap(),
     val readingAll: Boolean = false,
     val notices: List<NrNotice> = emptyList(),
-    val pageError: String? = null,
+    val pageError: UiText? = null,
     val answering: Set<String> = emptySet(),
     val viewerId: Long? = null,
 ) {
@@ -31,7 +33,7 @@ data class InboxUiState(
     }.filter { !unreadOnly || !it.read }
 }
 
-internal fun InboxUiState.withMessage(text: String) = copy(notices = notices + NrNotice(UUID.randomUUID().toString(),
+internal fun InboxUiState.withMessage(text: UiText) = copy(notices = notices + NrNotice(UUID.randomUUID().toString(),
     text))
 
 private fun difference(row: SocialNoticeResponse, read: Boolean?): Long = when {
@@ -43,7 +45,7 @@ private fun difference(row: SocialNoticeResponse, read: Boolean?): Long = when {
 internal fun InboxUiState.afterRead(id: String?, read: Boolean, result: ApiResult<Unit>): InboxUiState {
     val finished = if (id == null) copy(readingAll = false) else copy(reading = reading - id)
 
-    if (result is ApiResult.Error) return finished.withMessage(result.inboxMessage())
+    if (result is ApiResult.Error) return finished.withMessage(result.toUiText(HttpMessagePolicy.Sanitized))
 
     val delta = notifications.firstOrNull { it.id == id }?.let { difference(it, read) } ?: 0L
 

@@ -4,10 +4,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +30,7 @@ class AccountFeedbackTest {
         }
 
         composeRule.onNodeWithText(error.message).assertExists()
-        composeRule.onNodeWithText("Réessayer").performClick()
+        composeRule.onNodeWithText(appString(R.string.common_retry)).performClick()
 
         assertEquals(1, retries)
     }
@@ -39,6 +41,9 @@ class AccountFeedbackTest {
             NovelRealmTheme { NrScreen(NrFrame.Detail(), accountFeedback(null, false, online = true) {}) {} }
         }
 
-        composeRule.onNodeWithText("Réessayer").assertDoesNotExist()
+        composeRule.onNodeWithText(appString(R.string.common_retry)).assertDoesNotExist()
     }
+
+    private fun appString(resource: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(resource)
 }

@@ -23,7 +23,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.BlockActivityResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -65,13 +68,14 @@ internal fun ParagraphMarks(
 
 @Composable
 internal fun PassageMarker(count: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val label = if (count == 1L) "1 commentaire" else "$count commentaires"
+    val label = pluralStringResource(R.plurals.reader_passage_comment_count, count.toInt(), count)
+    val actionLabel = stringResource(R.string.reader_passage_comments_description)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
         Row(modifier.heightIn(min = NrSize.touch).clip(CircleShape)
             .clickable(role = Role.Button, onClick = onOpen).clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
-                onClick("Ouvrir les commentaires") { onOpen(); true }
+                onClick(actionLabel) { onOpen(); true }
             }.padding(horizontal = NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
             NrIcon(NrIconSpec(Icons.Outlined.ChatBubbleOutline, size = NrSize.iconMeta))
             Spacer(Modifier.width(NrSpace.xs))

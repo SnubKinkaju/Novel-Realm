@@ -5,24 +5,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PrivacyScreenTest {
+    private val labels = PrivacySettingsLabels("Profile", "Private profile", "Follower-only visibility",
+        "View as a member", "Profile visibility", "Profile sections", "Members", "Blocked members")
+
     @Test
     fun theProfileRowsAppearOnceTheirDataIsKnown() {
-        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}, {}))
+        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}, {}), labels)
         val rows = (groups.first() as Preference.Group).items
 
         assertEquals(listOf(false, false, true), rows.map { it.visible })
-        assertEquals("Visibilité du profil", rows.last().title)
+        assertEquals(labels.visibility, rows.last().title)
     }
 
     @Test
     fun theBlockedMembersRowOpensTheirList() {
         var opened = false
-        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}) { opened = true })
+        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}) { opened = true }, labels)
         val row = (groups.last() as Preference.Group).items.single() as Preference.Text
 
         row.onClick?.invoke()
 
-        assertEquals("Membres bloqués", row.title)
+        assertEquals(labels.blockedMembers, row.title)
         assertEquals(true, opened)
     }
 }

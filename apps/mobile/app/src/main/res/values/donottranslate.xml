@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Novel Realm</string>
+    <string name="kit_theme_catppuccin_label" translatable="false">Catppuccin</string>
+    <string name="kit_theme_nord_label" translatable="false">Nord</string>
+    <string name="kit_theme_tako_label" translatable="false">Tako</string>
+    <string name="kit_theme_yin_yang_label" translatable="false">Yin &amp; Yang</string>
+    <string name="kit_theme_yotsuba_label" translatable="false">Yotsuba</string>
+    <string name="kit_theme_tokyo_night_label" translatable="false">Tokyo Night</string>
+    <string-array name="kit_error_faces" translatable="false">
+        <item>"(･o･;)"</item>
+        <item>"Σ(ಠ_ಠ)"</item>
+        <item>"ಥ_ಥ"</item>
+        <item>"(˘･_･˘)"</item>
+        <item>"(；￣Д￣)"</item>
+        <item>"(･Д･。"</item>
+        <item>"(╬ಠ益ಠ)"</item>
+        <item>"(╥﹏╥)"</item>
+        <item>"(⋟﹏⋞)"</item>
+        <item>"Ò︵Ó"</item>
+        <item>" ˙ᯅ˙)"</item>
+        <item>"(¬_¬)"</item>
+    </string-array>
+</resources>

@@ -45,10 +45,12 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
@@ -96,7 +98,8 @@ internal fun NovelHeader(novel: NovelDetailResponse, topPadding: Dp, search: (St
 
 @Composable
 private fun HeaderCover(novel: NovelDetailResponse, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    NovelCover(novel.coverImageUrl, "Couverture du roman", modifier.clickable(onClick = onClick),
+    NovelCover(novel.coverImageUrl, stringResource(R.string.novel_cover_description),
+        modifier.clickable(onClick = onClick),
         CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title,
             artworkKey = novel.id.toString()))
 }
@@ -105,22 +108,25 @@ private fun HeaderCover(novel: NovelDetailResponse, modifier: Modifier = Modifie
 private fun NovelIdentity(novel: NovelDetailResponse, search: (String) -> Unit, centered: Boolean = false) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val titleLabel = stringResource(R.string.novel_title_label)
+    val authorLabel = stringResource(R.string.novel_author_label)
+    val unknownAuthor = stringResource(R.string.novel_unknown_author_label)
     val copy = { label: String, value: String ->
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText(label, value).toClipEntry()) }
     }
 
-    val author = novel.author.ifBlank { "Auteur inconnu" }
+    val author = novel.author.ifBlank { unknownAuthor }
     val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = alignment) {
         Text(novel.title, style = MaterialTheme.typography.titleLarge,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.combinedClickable(onClick = { search(novel.title) },
-                onLongClick = { copy("Titre", novel.title) }))
+                onLongClick = { copy(titleLabel, novel.title) }))
         Spacer(Modifier.height(2.dp))
         HeaderFact(Icons.Outlined.PersonOutline, author, Modifier.combinedClickable(enabled = novel.author.isNotBlank(),
-            onClick = { search(author) }, onLongClick = { copy("Auteur", author) }))
+            onClick = { search(author) }, onLongClick = { copy(authorLabel, author) }))
         Spacer(Modifier.height(2.dp))
-        HeaderFact(statusIcon(novel.status), statusLine(novel.status))
+        HeaderFact(statusIcon(novel.status), stringResource(statusLine(novel.status)))
     }
 }
 
@@ -139,8 +145,8 @@ internal fun statusIcon(status: NovelStatus): ImageVector = when (status) {
     NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> Icons.AutoMirrored.Filled.MenuBook
 }
 
-internal fun statusLine(status: NovelStatus): String = when (status) {
-    NovelStatus.COMPLETED -> "Terminé"
-    NovelStatus.ONGOING -> "En cours"
-    NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> "Inconnu"
+internal fun statusLine(status: NovelStatus): Int = when (status) {
+    NovelStatus.COMPLETED -> R.string.novel_status_completed
+    NovelStatus.ONGOING -> R.string.novel_status_ongoing
+    NovelStatus.UNKNOWN_DEFAULT_OPEN_API -> R.string.novel_status_unknown
 }

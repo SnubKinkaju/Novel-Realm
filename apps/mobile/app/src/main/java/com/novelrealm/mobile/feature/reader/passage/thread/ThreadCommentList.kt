@@ -12,11 +12,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.comment.thread.CommentThread
 import com.novelrealm.mobile.core.ui.comment.thread.CommentThreadActions
@@ -93,11 +96,11 @@ private fun ThreadRows(content: ThreadRowsContent, list: LazyListState, onAction
             when {
                 uiState.threadLoading -> item { NrSkeleton(NrSkeletonPattern.Row) }
                 uiState.threadLoadFailed -> item {
-                    DiscussionError(uiState.error.orEmpty(), Modifier.padding(NrSpace.lg),
+                    DiscussionError(uiState.error?.resolve().orEmpty(), Modifier.padding(NrSpace.lg),
                         onRetry = { uiState.threadBlock?.let { onAction(PassageSocialAction.OpenThread(it)) } })
                 }
                 shown.isEmpty() && uiState.arrivals.isEmpty() -> item {
-                    EmptyScreen("Aucun commentaire", Modifier.fillParentMaxHeight(EMPTY_AREA))
+                    EmptyScreen(stringResource(R.string.reader_comment_empty), Modifier.fillParentMaxHeight(EMPTY_AREA))
                 }
                 else -> items(shown, key = { it.id }) { root ->
                     CommentThread(rememberHighlighted(root, uiState.highlightedCommentId), actions)

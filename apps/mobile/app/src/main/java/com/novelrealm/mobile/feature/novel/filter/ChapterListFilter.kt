@@ -1,20 +1,23 @@
 package com.novelrealm.mobile.feature.novel.filter
 
+import java.util.Locale
+import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.ChapterSort
-import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.feature.novel.chapters.ChapterRowUiState
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
 
-enum class ReadFilter(val label: String) {
-    ALL("Tous"),
-    UNREAD("Non lus"),
-    STARTED("En cours"),
-    READ("Lus"),
+enum class ReadFilter(@param:StringRes val label: Int) {
+    ALL(R.string.novel_chapter_filter_all_label),
+    UNREAD(R.string.novel_chapter_filter_unread_label),
+    STARTED(R.string.novel_chapter_filter_started_label),
+    READ(R.string.novel_chapter_filter_read_label),
 }
 
-enum class ChapterSwipeMode(val label: String) {
-    STANDARD("Droite : lecture, gauche : signet"),
-    REVERSED("Droite : signet, gauche : lecture"),
-    DISABLED("Désactivés");
+enum class ChapterSwipeMode(@param:StringRes val label: Int) {
+    STANDARD(R.string.novel_chapter_swipe_standard_label),
+    REVERSED(R.string.novel_chapter_swipe_reversed_label),
+    DISABLED(R.string.novel_chapter_swipe_disabled_label);
 
     companion object {
         internal fun stored(value: String?): ChapterSwipeMode = entries.firstOrNull { it.name == value } ?: STANDARD
@@ -31,15 +34,15 @@ data class ChapterListFilter(
 ) {
     val isActive: Boolean get() = query.isNotBlank() || read != ReadFilter.ALL || bookmarkedOnly
 
-    fun matches(row: ChapterRowUiState): Boolean =
-        matchesQuery(row) && matchesRead(row) && (!bookmarkedOnly || row.bookmarked)
+    fun matches(row: ChapterRowUiState, titlePattern: String = "%s"): Boolean =
+        matchesQuery(row, titlePattern) && matchesRead(row) && (!bookmarkedOnly || row.bookmarked)
 
-    private fun matchesQuery(row: ChapterRowUiState): Boolean {
+    private fun matchesQuery(row: ChapterRowUiState, titlePattern: String): Boolean {
         val needle = query.trim()
 
         return needle.isEmpty() ||
             row.chapter.chapterNumber.toString().contains(needle) ||
-            row.chapter.displayTitle.contains(needle, ignoreCase = true)
+            row.chapter.searchTitle(titlePattern).contains(needle, ignoreCase = true)
     }
 
     private fun matchesRead(row: ChapterRowUiState): Boolean = when (read) {
@@ -49,3 +52,6 @@ data class ChapterListFilter(
         ReadFilter.READ -> row.read
     }
 }
+
+internal fun ChapterResponse.searchTitle(pattern: String): String =
+    title.ifBlank { String.format(Locale.ROOT, pattern, chapterNumber.toString()) }

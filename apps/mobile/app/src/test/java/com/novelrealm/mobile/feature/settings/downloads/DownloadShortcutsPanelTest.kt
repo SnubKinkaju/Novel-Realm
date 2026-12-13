@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.settings.downloads
 
 import com.novelrealm.mobile.core.data.download.ChapterDownload
 import com.novelrealm.mobile.core.data.download.DownloadQueue
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,7 +16,10 @@ class DownloadShortcutsPanelTest {
     @Test
     fun summarisesTheQueueAsMihonsMoreTab() {
         assertNull(queueSummary(DownloadQueue()))
-        assertEquals("2 restants", queueSummary(queue))
-        assertEquals("En pause • 2 restants", queueSummary(queue.copy(paused = true)))
+
+        val remaining = UiText.Plural(R.plurals.settings_download_remaining, 2)
+        assertEquals(remaining, queueSummary(queue))
+        assertEquals(UiText.Resource(R.string.settings_download_paused_message, listOf(remaining)),
+            queueSummary(queue.copy(paused = true)))
     }
 }

@@ -1,8 +1,8 @@
 package com.novelrealm.mobile.feature.profile.quotes.grid
 
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -23,7 +23,7 @@ internal class QuoteSpoilers(
 
             if (result is ApiResult.Error) {
                 marked(quote, !spoiler)
-                grid.change { it.copy(message = result.memberMessage()) }
+                grid.change { it.copy(message = result.toUiText()) }
             }
         }
     }

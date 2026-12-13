@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 
 private data class StripLook(val text: String, val container: Color, val content: Color)
@@ -33,8 +35,10 @@ private data class StripLook(val text: String, val container: Color, val content
 internal fun AppStateBanners(offline: Boolean, downloadedOnly: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val strips = listOf(
-        offline to StripLook("Hors connexion", colors.inverseSurface, colors.inverseOnSurface),
-        downloadedOnly to StripLook("Téléchargés uniquement", colors.tertiary, colors.onTertiary),
+        offline to StripLook(stringResource(R.string.app_state_offline_label), colors.inverseSurface,
+            colors.inverseOnSurface),
+        downloadedOnly to StripLook(stringResource(R.string.app_state_downloaded_only_label), colors.tertiary,
+            colors.onTertiary),
     )
 
     val statusBars = WindowInsets.statusBars

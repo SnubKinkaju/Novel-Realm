@@ -14,21 +14,19 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ForegroundInfo
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.ChapterDownload
 import com.novelrealm.mobile.core.data.download.DownloadQueue
 import com.novelrealm.mobile.core.data.download.DownloadWait
 
 private const val PROGRESS_CHANNEL = "downloader_progress"
-private const val PROGRESS_CHANNEL_NAME = "Téléchargements"
 private const val WARNING_CHANNEL = "downloader_error"
-private const val WARNING_CHANNEL_NAME = "Erreurs de téléchargement"
 private const val PROGRESS_ID = -201
 private const val PAUSED_ID = -202
 private const val WARNING_ID = -203
 private const val COMPLETE = 100
 private const val TITLE_LENGTH = 15
 private const val LINE_LENGTH = 30
-private const val TITLE = "Téléchargement"
 
 /**
  * The notifications of the queue, as Mihon's DownloadNotifier: the progress of the chapter downloading, with Pause; the
@@ -36,15 +34,15 @@ private const val TITLE = "Téléchargement"
  */
 class DownloadNotifier(context: Context) {
 
-    private val appContext: Context = context.applicationContext
+    private val appContext: Context = context
     private val manager = NotificationManagerCompat.from(appContext)
 
     init {
         manager.createNotificationChannelsCompat(listOf(
             NotificationChannelCompat.Builder(PROGRESS_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(PROGRESS_CHANNEL_NAME).build(),
+                .setName(appContext.getString(R.string.notification_downloads_channel_title)).build(),
             NotificationChannelCompat.Builder(WARNING_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(WARNING_CHANNEL_NAME).build(),
+                .setName(appContext.getString(R.string.notification_download_errors_channel_title)).build(),
         ))
     }
 
@@ -71,20 +69,23 @@ class DownloadNotifier(context: Context) {
 
         if (queue.items.isEmpty()) return
 
-        post(PAUSED_ID, builder(PROGRESS_CHANNEL).setContentTitle("En pause")
-            .setContentText("Téléchargement en pause")
+        post(PAUSED_ID, builder(PROGRESS_CHANNEL)
+            .setContentTitle(appContext.getString(R.string.notification_download_paused_title))
+            .setContentText(appContext.getString(R.string.notification_download_paused_message))
             .setSmallIcon(android.R.drawable.ic_media_pause)
-            .addAction(0, "Reprendre", DownloadActionReceiver.pending(appContext, DownloadActionReceiver.ACTION_RESUME))
-            .addAction(0, "Tout annuler", DownloadActionReceiver.pending(appContext,
-                DownloadActionReceiver.ACTION_CLEAR))
+            .addAction(0, appContext.getString(R.string.notification_download_resume_label),
+                DownloadActionReceiver.pending(appContext, DownloadActionReceiver.ACTION_RESUME))
+            .addAction(0, appContext.getString(R.string.notification_download_cancel_all_label),
+                DownloadActionReceiver.pending(appContext, DownloadActionReceiver.ACTION_CLEAR))
             .build())
     }
 
     fun showWarning(reason: DownloadWait) {
-        val text = reason.message()
+        val text = reason.message(appContext)
 
         dismissProgress()
-        post(WARNING_ID, builder(WARNING_CHANNEL).setContentTitle(TITLE).setContentText(text)
+        post(WARNING_ID, builder(WARNING_CHANNEL)
+            .setContentTitle(appContext.getString(R.string.notification_download_title)).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setAutoCancel(true)
@@ -99,11 +100,14 @@ class DownloadNotifier(context: Context) {
 
         return builder(PROGRESS_CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(current?.notificationTitle() ?: TITLE)
-            .setContentText("En téléchargement · ${queue.items.size} restant${if (queue.items.size > 1) "s" else ""}")
+            .setContentTitle(current?.notificationTitle(appContext)
+                ?: appContext.getString(R.string.notification_download_title))
+            .setContentText(appContext.resources.getQuantityString(R.plurals.notification_download_progress_message,
+                queue.items.size, queue.items.size))
             .setProgress(COMPLETE, progress, progress == 0)
             .setOngoing(true)
-            .addAction(0, "Pause", DownloadActionReceiver.pending(appContext, DownloadActionReceiver.ACTION_PAUSE))
+            .addAction(0, appContext.getString(R.string.notification_download_pause_label),
+                DownloadActionReceiver.pending(appContext, DownloadActionReceiver.ACTION_PAUSE))
             .build()
     }
 
@@ -129,14 +133,16 @@ class DownloadNotifier(context: Context) {
 }
 
 /** What the queue and the notification say of a wait, as Mihon's warnings. */
-fun DownloadWait.message(): String = when (this) {
-    DownloadWait.NO_NETWORK -> "Aucune connexion disponible"
-    DownloadWait.NO_WIFI -> "Aucune connexion Wi-Fi disponible"
+fun DownloadWait.message(context: Context): String = when (this) {
+    DownloadWait.NO_NETWORK -> context.getString(R.string.notification_download_no_network_message)
+    DownloadWait.NO_WIFI -> context.getString(R.string.notification_download_no_wifi_message)
 }
 
 /** Mihon's « Titre - chapitre », each part cut short so that the line fits. */
-private fun ChapterDownload.notificationTitle(): String {
-    val chapter = if (chapterTitle.isBlank()) "Chapitre $chapterNumber" else chapterTitle
+private fun ChapterDownload.notificationTitle(context: Context): String {
+    val chapter = if (chapterTitle.isBlank()) {
+        context.getString(R.string.notification_download_chapter_title, chapterNumber)
+    } else chapterTitle
 
     return "${novelTitle.chop(TITLE_LENGTH)} - $chapter".chop(LINE_LENGTH)
 }

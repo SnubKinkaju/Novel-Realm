@@ -7,7 +7,10 @@ import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.withoutStatusText
+import com.novelrealm.mobile.R
+import androidx.annotation.StringRes
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.core.ui.noticequeue.notices
@@ -15,7 +18,9 @@ import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
-enum class FeedScope(val label: String) { Following("Abonnements"), Community("Communauté") }
+enum class FeedScope(@StringRes val label: Int) {
+    Following(R.string.feed_following_label), Community(R.string.feed_community_label),
+}
 
 /** The page after the posts shown: nothing asked, on its way, or failed, which the end of the list says. */
 enum class OlderPage { Idle, Loading, Failed }
@@ -34,7 +39,7 @@ data class FeedUiState(
     val cursor: String? = null,
     val loaded: Boolean = false,
     val busy: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val opened: Set<Long> = emptySet(),
     val removed: Set<Long> = emptySet(),
     val silenced: Set<Long> = emptySet(),
@@ -147,10 +152,10 @@ internal fun FeedUiState.applied(change: PostChange): FeedUiState = when (change
     is PostChange.Deleted -> copy(removed = removed + change.id)
 }
 
-internal fun ApiResult.Error.feedMessage() = when (code) {
-    null -> withoutStatus("Impossible de joindre le serveur. Vérifiez votre connexion.")
-    HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE -> "Publication indisponible"
-    else -> "La demande a échoué. Réessayez."
+internal fun ApiResult.Error.feedMessage(): UiText = when (code) {
+    null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
+    HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE -> UiText.Resource(R.string.feed_post_unavailable_message)
+    else -> UiText.Resource(R.string.error_request_failed_message)
 }
 
 internal fun SocialPostResponse.isLaterThan(other: SocialPostResponse): Boolean {
@@ -194,7 +199,7 @@ sealed interface FeedAction {
     data class Reveal(val post: SocialPostResponse) : FeedAction
     data object Pull : FeedAction
     data class Shown(val scope: FeedScope) : FeedAction
-    data class Say(val message: String) : FeedAction
+    data class Say(val message: UiText) : FeedAction
 }
 
 private const val RUN_FROM = 2

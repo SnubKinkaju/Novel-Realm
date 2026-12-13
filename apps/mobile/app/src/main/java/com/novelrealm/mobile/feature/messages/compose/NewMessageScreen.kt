@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,6 +58,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.opening.Opening
@@ -76,7 +79,8 @@ internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifi
     }
 
     ReportOpened(Opening.NewMessage, ready = true)
-    NrScreen(NrFrame.Detail(NrTopBarSpec("Nouveau message", navigation.onBack)), feedback, modifier) { padding ->
+    NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.messages_compose_new_title), navigation.onBack)),
+        feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             RecipientField(state.query) { viewModel.onAction(NewMessageAction.Search(it)) }
             PickerList(state, rows, navigation) { viewModel.onAction(NewMessageAction.More) }
@@ -91,6 +95,9 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
     val style = MaterialTheme.typography.bodyLarge
     val field = rememberDraftFieldState(query)
     val focus = remember { FocusRequester() }
+    val recipientPrefix = stringResource(R.string.messages_compose_recipient_prefix)
+    val recipientLabel = stringResource(R.string.messages_compose_recipient_label)
+    val searchReader = stringResource(R.string.messages_compose_search_reader_hint)
     var focused by rememberSaveable { mutableStateOf(false) }
 
     FocusWhenResumed(focus, asked = !focused) { focused = true }
@@ -98,16 +105,16 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch + NrSpace.xs).padding(horizontal = NrSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            Text("À :", color = colors.onSurfaceVariant, style = style)
+            Text(recipientPrefix, color = colors.onSurfaceVariant, style = style)
             BasicTextField(field.value, { field.edit(it)?.let(search) },
-                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Destinataire" },
+                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = recipientLabel },
                 textStyle = style.copy(color = colors.onSurface), singleLine = true,
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (field.value.text.isEmpty()) {
-                            Text("Rechercher un lecteur", color = colors.outline, style = style)
+                            Text(searchReader, color = colors.outline, style = style)
                         }
 
                         inner()
@@ -134,7 +141,7 @@ private fun PickerList(state: NewMessageUiState, rows: List<NewMessageRow>, nav:
 @Composable
 private fun PickerRow(row: NewMessageRow, nav: NewMessageNavigation) {
     when (row) {
-        is NewMessageRow.Header -> ListGroupHeader(row.title)
+        is NewMessageRow.Header -> ListGroupHeader(row.title.resolve())
         is NewMessageRow.Person -> CandidateRow(row) { nav.onOpen(row.conversationId, row.id) }
     }
 }
@@ -144,8 +151,8 @@ private fun LazyListScope.pickerStatus(state: NewMessageUiState, empty: Boolean)
     if (state.loading || state.loadingMore) item(key = "loading") { NrLoadingFooter() }
 
     if (!state.loading && empty && state.error == null) item(key = "empty") {
-        val message = if (state.query.isBlank()) "Recherchez un lecteur par son pseudo."
-        else "Aucun lecteur trouvé. Vérifiez l'orthographe du pseudo."
+        val message = stringResource(if (state.query.isBlank()) R.string.messages_compose_search_reader_message
+            else R.string.messages_compose_search_no_reader_message)
 
         EmptyContent(message, Modifier.fillParentMaxSize())
     }
@@ -158,9 +165,11 @@ private fun LazyListScope.pickerStatus(state: NewMessageUiState, empty: Boolean)
 @Composable
 private fun CandidateRow(row: NewMessageRow.Person, open: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val inert = Modifier.alpha(Opacity.disabledInk).semantics { stateDescription = "Indisponible" }
+    val unavailable = stringResource(R.string.messages_compose_unavailable_state)
+    val writeTo = stringResource(R.string.messages_compose_write_to_description, row.pseudo)
+    val inert = Modifier.alpha(Opacity.disabledInk).semantics { stateDescription = unavailable }
 
-    Row(Modifier.fillMaxWidth().clickable(enabled = row.enabled, onClickLabel = "Écrire à ${row.pseudo}",
+    Row(Modifier.fillMaxWidth().clickable(enabled = row.enabled, onClickLabel = writeTo,
         onClick = open).then(if (row.enabled) Modifier else inert).heightIn(min = RowHeight)
         .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
@@ -175,11 +184,11 @@ private fun CandidateRow(row: NewMessageRow.Person, open: () -> Unit) {
 }
 
 @Composable
-private fun CandidateLine(text: String, toRequests: Boolean, ink: Color) {
+private fun CandidateLine(text: com.novelrealm.mobile.core.designsystem.text.UiText, toRequests: Boolean, ink: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs + NrSpace.hair / 2),
         verticalAlignment = Alignment.CenterVertically) {
         if (toRequests) Icon(Icons.Outlined.Inbox, null, Modifier.size(NrSize.iconMeta - NrSpace.hair), ink)
-        Text(text, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(text.resolve(), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium)
     }
 }

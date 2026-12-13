@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.core.ui.activity
 
 import com.novelrealm.client.model.PostBookResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,24 +11,26 @@ class ActivityArticleTest {
     fun aChapterShowsItsNumberAndTitle() {
         val line = bookCardLine(book(chapterNumber = 12, chapterTitle = "L'éveil"))
 
-        assertEquals("Chapitre 12 · L'éveil", line)
+        assertEquals(
+            UiText.Resource(R.string.ui_chapter_title_label,
+                listOf(UiText.Resource(R.string.common_chapter_number, listOf(12)), "L'éveil")), line)
     }
 
     @Test
     fun aVeiledChapterWithoutTitleShowsItsNumberAlone() {
         val line = bookCardLine(book(chapterNumber = 40, chapterTitle = null))
 
-        assertEquals("Chapitre 40", line)
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(40)), line)
     }
 
     @Test
     fun theWholeNovelShowsItsAuthor() {
-        assertEquals("Guiltythree", bookCardLine(book(author = "Guiltythree")))
+        assertEquals(UiText.Raw("Guiltythree"), bookCardLine(book(author = "Guiltythree")))
     }
 
     @Test
     fun theWholeNovelWithoutAuthorShowsRoman() {
-        assertEquals("Roman", bookCardLine(book()))
+        assertEquals(UiText.Resource(R.string.common_novel_label), bookCardLine(book()))
     }
 
     private fun book(chapterNumber: Int? = null, chapterTitle: String? = null, author: String? = null) =

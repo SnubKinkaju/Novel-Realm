@@ -24,6 +24,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
@@ -43,6 +44,8 @@ import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
@@ -55,7 +58,10 @@ fun UpdatesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     val selecting = state.selectionActive
-    val bar = remember(selecting) { updatesBar(selecting, { state }) { viewModel.onAction(it) } }
+    val refreshLabel = stringResource(R.string.updates_refresh_label)
+    val bar = remember(selecting, refreshLabel) {
+        updatesBar(selecting, { state }, refreshLabel) { viewModel.onAction(it) }
+    }
 
     ReloadEffect { viewModel.onAction(UpdatesAction.Resume) }
     TabSelectionEffect(navigation.selection, { selecting }) { viewModel.onAction(UpdatesAction.ClearSelection) }
@@ -78,10 +84,11 @@ fun UpdatesScreen(
  * The part of « Nouveautés » in the bar it shares: Mihon's refresh, or its selection bar while chapters are selected.
  * The bar reads [state] when it draws, so the count follows the selection without handing a new part each time.
  */
-private fun updatesBar(selecting: Boolean, state: () -> UpdatesUiState, onAction: (UpdatesAction) -> Unit) = NrPageBar(
+private fun updatesBar(selecting: Boolean, state: () -> UpdatesUiState, refreshLabel: String,
+    onAction: (UpdatesAction) -> Unit) = NrPageBar(
     actions = {
         IconButton({ onAction(UpdatesAction.Refresh) }) {
-            Icon(Icons.Rounded.Refresh, "Mettre à jour la bibliothèque")
+            Icon(Icons.Rounded.Refresh, refreshLabel)
         }
     },
     mode = if (selecting) {
@@ -119,25 +126,35 @@ private fun UpdatesBody(state: UpdatesUiState, list: LazyListState, onAction: (U
     when {
         state.isLoading -> LoadingScreen()
         state.items.isNotEmpty() -> UpdatesList(state.items, state.selectionActive, list, onAction)
-        state.error != null -> EmptyScreen(state.error, actionLabel = "Réessayer") {
+        state.error != null -> EmptyScreen(state.error.resolve(), actionLabel = stringResource(R.string.common_retry)) {
             onAction(UpdatesAction.Refresh)
         }
-        else -> EmptyScreen("Pas de mises à jour récentes", actions = null)
+        else -> EmptyScreen(stringResource(R.string.updates_empty), actions = null)
     }
 }
 
 /** Mihon's MangaBottomActionMenu for the updates: each action shows only when it changes something selected. */
-private fun selectionCommands(summary: UpdatesSelectionSummary, send: (UpdatesAction) -> Unit) = buildList {
-    if (summary.bookmark) add(SelectionCommand("Marquer le chapitre", Icons.Outlined.BookmarkAdd,
+@Composable
+private fun selectionCommands(summary: UpdatesSelectionSummary, send: (UpdatesAction) -> Unit): List<SelectionCommand> {
+    val bookmark = stringResource(R.string.novel_bookmark_chapter_label)
+    val removeBookmark = stringResource(R.string.novel_remove_bookmark_label)
+    val markRead = stringResource(R.string.common_mark_read)
+    val markUnread = stringResource(R.string.common_mark_unread)
+    val download = stringResource(R.string.common_download)
+    val delete = stringResource(R.string.common_delete)
+
+    return buildList {
+    if (summary.bookmark) add(SelectionCommand(bookmark, Icons.Outlined.BookmarkAdd,
         { send(UpdatesAction.BookmarkSelected(true)) }))
-    if (summary.removeBookmark) add(SelectionCommand("Retirer des favoris", Icons.Outlined.BookmarkRemove,
+    if (summary.removeBookmark) add(SelectionCommand(removeBookmark, Icons.Outlined.BookmarkRemove,
         { send(UpdatesAction.BookmarkSelected(false)) }))
-    if (summary.markRead) add(SelectionCommand("Marquer comme lu", Icons.Outlined.DoneAll,
+    if (summary.markRead) add(SelectionCommand(markRead, Icons.Outlined.DoneAll,
         { send(UpdatesAction.MarkSelectedRead(true)) }))
-    if (summary.markUnread) add(SelectionCommand("Marquer comme non lu", Icons.Outlined.RemoveDone,
+    if (summary.markUnread) add(SelectionCommand(markUnread, Icons.Outlined.RemoveDone,
         { send(UpdatesAction.MarkSelectedRead(false)) }))
-    if (summary.download) add(SelectionCommand("Télécharger", Icons.Outlined.Download,
+    if (summary.download) add(SelectionCommand(download, Icons.Outlined.Download,
         { send(UpdatesAction.DownloadSelected) }))
-    if (summary.delete) add(SelectionCommand("Supprimer", Icons.Outlined.Delete,
+    if (summary.delete) add(SelectionCommand(delete, Icons.Outlined.Delete,
         { send(UpdatesAction.DeleteSelected) }))
+    }
 }

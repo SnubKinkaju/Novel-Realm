@@ -11,7 +11,7 @@ sealed interface OutboxPhase {
     /** [progress], from 0 to 1, counts the bytes of the images sent; null while there is nothing to count. */
     data class Sending(val progress: Float? = null) : OutboxPhase
 
-    data class Failed(val message: String) : OutboxPhase
+    data class Failed(val reason: PostFailure) : OutboxPhase
 }
 
 /** A post the outbox holds until the server has it, known by the key of its draft. */
@@ -29,13 +29,14 @@ class OutboxServers(
     val cards: suspend (Long) -> Unit = {},
 )
 
-/** The words of a refused publication; a missing code is a lost connection. */
-fun publishMessage(code: Int?): String = when (code) {
-    null -> "Publication impossible : vérifiez votre connexion."
-    HTTP_CONFLICT -> "Cette citation est déjà publiée."
-    HTTP_TOO_MANY -> "Limite de publications atteinte pour aujourd’hui."
-    HTTP_FORBIDDEN -> "Publication refusée."
-    else -> "Publication impossible."
+enum class PostFailure { Connection, DuplicateQuote, DailyLimit, Forbidden, Interrupted, Unknown }
+
+fun publishFailure(code: Int?): PostFailure = when (code) {
+    null -> PostFailure.Connection
+    HTTP_CONFLICT -> PostFailure.DuplicateQuote
+    HTTP_TOO_MANY -> PostFailure.DailyLimit
+    HTTP_FORBIDDEN -> PostFailure.Forbidden
+    else -> PostFailure.Unknown
 }
 
 private const val HTTP_FORBIDDEN = 403

@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
@@ -33,9 +35,6 @@ import com.novelrealm.mobile.feature.library.shelves.LibraryTaskNavigation
 import com.novelrealm.mobile.feature.library.shelves.shelfFeedback
 
 private const val NEW_SHELF = -1L
-private const val EMPTY_CATEGORIES = "Vous n’avez aucune catégorie. Appuyez sur le bouton « + » " +
-    "pour en créer une afin d’organiser votre bibliothèque."
-
 @Composable
 internal fun ShelfManager(state: LibraryUiState, navigation: LibraryTaskNavigation, onAction: (LibraryAction) -> Unit,
     modifier: Modifier = Modifier) {
@@ -49,13 +48,15 @@ internal fun ShelfManager(state: LibraryUiState, navigation: LibraryTaskNavigati
     }
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
-        AppBar("Modifier les catégories", options = AppBarOptions(navigateUp = navigation.onBack, windowInsets =
-            WindowInsets(0), scrollBehavior = scroll))
+        AppBar(stringResource(R.string.library_manage_shelves_label), options = AppBarOptions(
+            navigateUp = navigation.onBack, windowInsets = WindowInsets(0), scrollBehavior = scroll))
     }, floatingActionButton = {
-        ScrollFloatingActionButton("Ajouter", Icons.Rounded.Add, { editing = NEW_SHELF }, listState)
+        ScrollFloatingActionButton(stringResource(R.string.library_shelf_add_label), Icons.Rounded.Add,
+            { editing = NEW_SHELF }, listState)
     }), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0))) { outer ->
         NrScreen(NrFrame.Tab(), state.shelfFeedback(onAction), Modifier.padding(outer)) { pad ->
-            if (shelves.isEmpty()) EmptyScreen(EMPTY_CATEGORIES, Modifier.padding(pad)) else {
+            if (shelves.isEmpty()) EmptyScreen(stringResource(R.string.library_shelf_manager_empty),
+                Modifier.padding(pad)) else {
                 ReorderableShelves(ShelfList(shelves, state.writingShelf), listState, { shelf, command ->
                     when (command) {
                         ShelfRowCommand.Rename -> editing = shelf.id
@@ -73,7 +74,8 @@ internal fun ShelfManager(state: LibraryUiState, navigation: LibraryTaskNavigati
 
     editing?.let { ShelfNameEditor(it.takeUnless { id -> id == NEW_SHELF }, state, onAction) { editing = null } }
     shelves.firstOrNull { it.id == deleting }?.let { shelf ->
-        NrConfirmDialog(NrConfirmation("Supprimer la catégorie", "Supprimer « ${shelf.name} » ?", "Supprimer",
+        NrConfirmDialog(NrConfirmation(stringResource(R.string.library_shelf_delete_title),
+            stringResource(R.string.library_shelf_delete_confirm, shelf.name), stringResource(R.string.common_delete),
             destructive = true), NrConfirmEvents({
             deleting = null
             onAction(LibraryAction.DeleteShelf(shelf.id, confirmedOccupied = shelf.count > 0))

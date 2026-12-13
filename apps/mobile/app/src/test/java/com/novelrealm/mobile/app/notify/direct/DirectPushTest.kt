@@ -7,11 +7,18 @@ import org.junit.Test
 class DirectPushTest {
     private val payload = mapOf("payloadType" to "DIRECT_MESSAGE", "recipientId" to "128",
         "conversationId" to "4294967297", "messageId" to "91", "senderId" to "129",
-        "senderName" to "Reader", "preview" to "Nouveau message")
+        "senderName" to "Reader", "preview" to "Salut !")
 
     @Test
     fun aDirectNotificationPreservesItsGroupAndPrivatePreview() {
-        assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", "Nouveau message"), DirectPush.parse(payload, 128))
+        assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", "Salut !"), DirectPush.parse(payload, 128))
+    }
+
+    @Test
+    fun theServerTextForAHiddenPreviewCarriesNoPreview() {
+        val hidden = DirectPush.parse(payload + ("preview" to "Nouveau message"), 128)
+
+        assertEquals(DirectPush(4294967297, 91, 128, 129, "Reader", null), hidden)
     }
 
     @Test

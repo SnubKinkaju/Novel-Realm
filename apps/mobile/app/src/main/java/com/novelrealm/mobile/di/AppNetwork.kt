@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
+import com.novelrealm.mobile.core.network.LanguageInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
 import java.io.File
 import java.util.UUID
@@ -68,6 +69,7 @@ internal class AppNetwork(
         transport.newBuilder()
             .cache(Cache(File(cacheDirectory, "network_cache"), HTTP_CACHE_BYTES))
             .addInterceptor(UncaughtExceptionInterceptor())
+            .addInterceptor(LanguageInterceptor())
             .addInterceptor(
                 AuthInterceptor(
                     readToken = tokenStore::getToken,

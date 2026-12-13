@@ -20,7 +20,7 @@ sealed interface ReaderAction {
 
     data object ToggleFavorite : ReaderAction
 
-    /** « Envoyer en message » for the chapter read. */
+    /** “Send in a message” for the chapter read. */
     data object SendTo : ReaderAction
 
     data class DismissNotice(val id: Long) : ReaderAction

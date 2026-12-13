@@ -15,8 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -29,11 +31,12 @@ fun ComposerPrompt(keptDraft: String?, onOpen: () -> Unit, modifier: Modifier = 
     val colors = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().heightIn(min = NrSize.touch).clip(NrShape.pill)
         .border(NrLayout.hairline, colors.outline, NrShape.pill)
-        .clickable(role = Role.Button, onClickLabel = "Écrire un commentaire", onClick = onOpen)
+        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_composer_write_description),
+            onClick = onOpen)
         .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
         NrIcon(NrIconSpec(Icons.Outlined.ChatBubbleOutline, size = NrSize.iconMeta))
-        Text(keptDraft?.takeIf(String::isNotBlank) ?: "Ajouter un commentaire…",
+        Text(keptDraft?.takeIf(String::isNotBlank) ?: stringResource(R.string.ui_composer_add_hint),
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2,
             overflow = TextOverflow.Ellipsis)
     }

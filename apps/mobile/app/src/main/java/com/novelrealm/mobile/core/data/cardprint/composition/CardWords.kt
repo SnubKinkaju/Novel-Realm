@@ -1,14 +1,16 @@
 package com.novelrealm.mobile.core.data.cardprint.composition
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
 import com.novelrealm.mobile.core.data.quotecard.CardRange
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
-import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
 
 internal const val ELLIPSIS_BEFORE = "[…] "
 internal const val ELLIPSIS_AFTER = " […]"
-internal const val PLACEHOLDER = "Votre citation"
 private val SENTENCE_ENDS = setOf('.', '!', '?', '…', '»', '"', ':', ';')
 
 /**
@@ -23,70 +25,85 @@ internal data class CardWords(
     val ghosts: List<IntRange> = emptyList(),
     val placeholder: Boolean = false,
     val detailLayers: List<CardLayer> = listOf(CardLayer.CHAPTER),
+    val wordmark: String = "",
 ) {
-    /** One page of a paginated card: its share of the body and the runs inside it, and "Carte i / N" in the details. */
-    fun page(range: IntRange, index: Int, count: Int): CardWords = copy(
+    /** Keeps the text and runs for this page and appends the page counter to its details. */
+    fun page(range: IntRange, pageLabel: String): CardWords = copy(
         body = body.substring(range),
-        details = "$details\nCarte ${index + 1} / $count",
+        details = listOf(details, pageLabel).joinToString("\n"),
         marks = marks.shiftedInto(range),
         ghosts = ghosts.shiftedInto(range),
     )
+}
 
-    companion object {
-        /** [whole] lays out the whole passage, the words left out of the excerpt faint, as the text tool shows it. */
-        fun of(passage: CardPassage, card: QuoteCard, pseudo: String?, whole: Boolean = false): CardWords {
-            val rewrite = card.rewrite
-            val body = when {
-                rewrite != null -> rewritten(rewrite, card.marks.ranges())
-                whole -> wholePassage(passage.original, card)
-                else -> excerpt(passage.original, card.kept, card.marks)
-            }
+internal class CardWording(private val format: (Int, Array<out Any>) -> String) {
+    constructor(resources: Resources) : this(resources::getString)
 
-            val faithful = rewrite == null || passage.original.contains(rewrite.trim())
-            val title = if (faithful) passage.novel else "D’après ${passage.novel}"
+    fun text(@StringRes id: Int, vararg args: Any) = format(id, args)
 
-            val details = details(passage, card, pseudo)
+    fun page(current: Int, count: Int) = text(R.string.ui_card_page_label, current, count)
 
-            return body.copy(title = title, details = details.joinToString("\n") { it.second },
-                detailLayers = details.map { it.first })
+    /** [whole] lays out the whole passage, the words left out of the excerpt faint, as the text tool shows it. */
+    fun words(passage: CardPassage, card: QuoteCard, pseudo: String?, whole: Boolean = false): CardWords {
+        val rewrite = card.rewrite
+        val body = when {
+            rewrite != null -> rewritten(rewrite, card.marks.ranges())
+            whole -> wholePassage(passage.original, card)
+            else -> excerpt(passage.original, card.kept, card.marks)
         }
 
-        private fun rewritten(text: String, marks: List<IntRange>): CardWords =
-            if (text.isBlank()) CardWords(PLACEHOLDER, "", "", placeholder = true) else CardWords(text, "", "", marks)
+        val faithful = rewrite == null || passage.original.contains(rewrite.trim())
+        val title = if (faithful) passage.novel else text(R.string.ui_card_adapted_label, passage.novel)
 
-        private fun wholePassage(original: String, card: QuoteCard): CardWords {
-            val kept = card.kept?.range(original.length)
-            val ghosts = if (kept == null) {
-                emptyList()
-            } else {
-                listOf(0 until kept.first, kept.last + 1 until original.length)
-            }
+        val details = details(passage, card, pseudo)
 
-            return CardWords(original, "", "", card.marks.ranges(), ghosts.filterNot(IntRange::isEmpty))
+        return body.copy(title = title, details = details.joinToString("\n") { it.second },
+            detailLayers = details.map { it.first }, wordmark = text(R.string.app_name))
+    }
+
+    private fun rewritten(body: String, marks: List<IntRange>): CardWords =
+        if (body.isBlank()) CardWords(text(R.string.ui_card_placeholder), "", "",
+            placeholder = true) else CardWords(body, "", "", marks)
+
+    private fun wholePassage(original: String, card: QuoteCard): CardWords {
+        val kept = card.kept?.range(original.length)
+        val ghosts = if (kept == null) {
+            emptyList()
+        } else {
+            listOf(0 until kept.first, kept.last + 1 until original.length)
         }
 
-        private fun excerpt(original: String, kept: CardRange?, marks: List<CardRange>): CardWords {
-            val range = kept?.range(original.length)?.trimmedIn(original)
+        return CardWords(original, "", "", card.marks.ranges(), ghosts.filterNot(IntRange::isEmpty))
+    }
 
-            if (range == null || range.isEmpty()) return CardWords(original, "", "", marks.ranges())
+    private fun excerpt(original: String, kept: CardRange?, marks: List<CardRange>): CardWords {
+        val range = kept?.range(original.length)?.trimmedIn(original)
 
-            val before = if (startsSentence(original, range.first)) "" else ELLIPSIS_BEFORE
-            val after = if (endsSentence(original, range.last + 1)) "" else ELLIPSIS_AFTER
-            val shifted = marks.ranges().shiftedInto(range).map { it.first + before.length..it.last + before.length }
+        if (range == null || range.isEmpty()) return CardWords(original, "", "", marks.ranges())
 
-            return CardWords(before + original.substring(range) + after, "", "", shifted)
+        val before = if (startsSentence(original, range.first)) "" else ELLIPSIS_BEFORE
+        val after = if (endsSentence(original, range.last + 1)) "" else ELLIPSIS_AFTER
+        val shifted = marks.ranges().shiftedInto(range).map { it.first + before.length..it.last + before.length }
+
+        return CardWords(before + original.substring(range) + after, "", "", shifted)
+    }
+
+    private fun details(passage: CardPassage, card: QuoteCard, pseudo: String?): List<Pair<CardLayer, String>> {
+        val options = card.signature
+        val title = passage.chapterTitle.takeIf { options.chapterTitle }.orEmpty().trim()
+        val number = text(R.string.common_chapter_number, passage.chapter)
+        val chapter = when {
+            title.isEmpty() -> number
+            titleNamesNumber(title, passage.chapter) -> title
+            else -> text(R.string.ui_chapter_title_label, number, title)
         }
 
-        private fun details(passage: CardPassage, card: QuoteCard, pseudo: String?): List<Pair<CardLayer, String>> {
-            val options = card.signature
-            val chapter = chapterLine(passage.chapterTitle.takeIf { options.chapterTitle }.orEmpty(), passage.chapter)
-
-            return listOfNotNull(
-                CardLayer.CHAPTER to chapter,
-                passage.author?.takeIf { options.author && it.isNotBlank() }?.let { CardLayer.AUTHOR to it },
-                pseudo?.takeIf { options.reader && it.isNotBlank() }?.let { CardLayer.READER to "Choisi par $it" },
-            )
-        }
+        return listOfNotNull(
+            CardLayer.CHAPTER to chapter,
+            passage.author?.takeIf { options.author && it.isNotBlank() }?.let { CardLayer.AUTHOR to it },
+            pseudo?.takeIf { options.reader && it.isNotBlank() }?.let { CardLayer.READER to text(
+                R.string.ui_card_chosen_by_label, it) },
+        )
     }
 }
 

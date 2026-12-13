@@ -15,6 +15,9 @@ import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +104,7 @@ class ReaderViewModel(
         }
     }
 
-    private fun notice(message: String) {
+    private fun notice(message: UiText) {
         val next = ReaderNotice(++noticeId, message)
         reading.update { it.copy(notices = it.notices + next) }
     }
@@ -167,7 +170,7 @@ class ReaderViewModel(
             when (result) {
                 is ApiResult.Success -> showChapter(chapterId, result.data)
                 is ApiResult.Error -> reading.update {
-                    it.copy(isLoading = false, loadingAdjacent = false, error = result.readerMessage())
+                    it.copy(isLoading = false, loadingAdjacent = false, error = result.toUiText(ServerUnavailable))
                 }
             }
         }

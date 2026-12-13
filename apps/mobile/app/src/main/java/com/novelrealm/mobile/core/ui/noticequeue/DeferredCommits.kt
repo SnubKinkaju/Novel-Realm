@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.core.ui.noticequeue
 
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -29,10 +31,13 @@ class DeferredCommits<K>(private val scope: CoroutineScope, private val changed:
     private val entries = mutableListOf<Entry<K>>()
 
     /** Hides [key] under [message] until its notice ends; a key already waiting stays as it is, sent once. */
-    fun stage(key: K, message: String, commit: suspend () -> Unit) {
+    fun stage(key: K, message: String, commit: suspend () -> Unit) = stage(key, UiText.Raw(message), commit)
+
+    fun stage(key: K, message: UiText, commit: suspend () -> Unit) {
         if (entries.any { it.pending.key == key }) return
 
-        val entry = Entry(PendingCommit(key, NrNotice(UUID.randomUUID().toString(), message, "Annuler")))
+        val entry = Entry(
+            PendingCommit(key, NrNotice(UUID.randomUUID().toString(), message, UiText.Resource(R.string.common_undo))))
         entries += entry
         publish()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {

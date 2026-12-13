@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenu
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenuSpec
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
@@ -20,7 +22,7 @@ import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
 
 /**
  * The menu of the GIF a long press lifted, the one of the quotes of a profile: the GIF larger at its proportions, then
- * « Ajouter aux favoris » or « Retirer des favoris », and « Envoyer ». The GIF and whether it was a favourite are kept
+ * “Add to favorites” or “Remove from favorites”, and “Send”. The GIF and whether it was a favourite are kept
  * from the lift: removing it from the favourites takes it out of the grid at once, while its copy fades.
  */
 @Composable
@@ -35,10 +37,13 @@ internal fun NrAppearance.GifLiftMenu(uiState: GifPickerUiState, lift: NrLiftSta
     val gif = held ?: return
     val favorite = remember(key) { uiState.isFavorite(gif) }
     val heart = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
+    val sendLabel = stringResource(R.string.reader_gif_send_description)
+    val menuLabel = stringResource(R.string.reader_gif_actions_description)
+    val favoriteDescription = stringResource(favoriteLabel(favorite))
     val items = listOf(
-        NrMenuItemSpec(favoriteLabel(favorite), { onAction(GifPickerAction.ToggleFavorite(gif)) }, heart),
-        NrMenuItemSpec(SEND_LABEL, { onAction(GifPickerAction.Pick(gif)) }, Icons.AutoMirrored.Outlined.Send),
+        NrMenuItemSpec(favoriteDescription, { onAction(GifPickerAction.ToggleFavorite(gif)) }, heart),
+        NrMenuItemSpec(sendLabel, { onAction(GifPickerAction.Pick(gif)) }, Icons.AutoMirrored.Outlined.Send),
     )
 
-    this.NrLiftMenu(lift, NrLiftMenuSpec(items, MENU_LABEL)) { LiftedGif(gif, motion) }
+    this.NrLiftMenu(lift, NrLiftMenuSpec(items, menuLabel)) { LiftedGif(gif, motion) }
 }

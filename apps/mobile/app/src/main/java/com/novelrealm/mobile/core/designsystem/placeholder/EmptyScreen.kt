@@ -22,11 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.ActionButton
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
@@ -93,26 +95,16 @@ fun EmptyContent(message: String, modifier: Modifier = Modifier, actions: List<E
     }
 }
 
-private val ErrorFaces = listOf(
-    "(･o･;)",
-    "Σ(ಠ_ಠ)",
-    "ಥ_ಥ",
-    "(˘･_･˘)",
-    "(；￣Д￣)",
-    "(･Д･。",
-    "(╬ಠ益ಠ)",
-    "(╥﹏╥)",
-    "(⋟﹏⋞)",
-    "Ò︵Ó",
-    " ˙ᯅ˙)",
-    "(¬_¬)",
-)
-
 /**
  * One of Mihon's faces, which Mihon draws at random: here the message picks it, so that each empty state keeps its face
  * from one run to the next, and its screenshot with it.
  */
-internal fun errorFace(message: String): String = ErrorFaces[message.hashCode().mod(ErrorFaces.size)]
+@Composable
+internal fun errorFace(message: String): String {
+    val faces = stringArrayResource(R.array.kit_error_faces)
+
+    return faces[message.hashCode().mod(faces.size)]
+}
 
 @Composable
 fun EmptyScreen(message: String, modifier: Modifier = Modifier, actionLabel: String? = null,

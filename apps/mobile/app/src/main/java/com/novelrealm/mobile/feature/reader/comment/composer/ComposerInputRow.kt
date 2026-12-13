@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.reader.comment.composer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
@@ -26,7 +27,7 @@ internal fun ComposerInputRow(
             content = ComposerBarContent(
                 draft = uiState.draft,
                 caret = uiState.caret,
-                placeholder = composerPlaceholder(uiState.target),
+                placeholder = composerPlaceholder(uiState.target).resolve(),
                 author = AvatarIdentity(uiState.myUserId, uiState.myPseudo, uiState.myAvatarUrl),
                 maxLength = MAX_COMMENT_LENGTH,
                 canSend = uiState.canSend,

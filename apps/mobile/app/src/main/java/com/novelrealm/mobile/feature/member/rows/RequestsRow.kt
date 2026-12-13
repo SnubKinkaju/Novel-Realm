@@ -19,7 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.FollowRequestSummaryResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
@@ -28,33 +31,36 @@ import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val NAMED = 2
 
-/** « Ilyas, Bastien et 1 autre » for the requests received, else « 2 demandes envoyées »; singular under two. */
-internal fun requestsLine(summary: FollowRequestSummaryResponse): String {
+/** Names the requesters when requests arrived, otherwise returns the number of requests sent. */
+internal fun requestsLine(summary: FollowRequestSummaryResponse): UiText {
     if (summary.received == 0L) {
-        val plural = if (summary.sent > 1) "s" else ""
-
-        return "${summary.sent} demande$plural envoyée$plural"
+        return UiText.Plural(R.plurals.member_sent_requests_count, summary.sent.toInt())
     }
 
     val names = summary.faces.take(NAMED).map { it.pseudo }
     val others = summary.received - names.size
 
     return when {
-        others <= 0 && names.size > 1 -> "${names.dropLast(1).joinToString(", ")} et ${names.last()}"
-        others <= 0 -> names.joinToString(", ")
-        else -> "${names.joinToString(", ")} et $others autre${if (others > 1) "s" else ""}"
+        others <= 0 && names.size > 1 -> UiText.Resource(R.string.member_request_names_pair,
+            listOf(names.dropLast(1).joinToString(", "), names.last()))
+        others <= 0 -> UiText.Raw(names.joinToString(", "))
+        else -> UiText.Plural(R.plurals.member_request_names_and_others, others.toInt(),
+            listOf(names.joinToString(", "), others.toInt()))
     }
 }
 
-/** The first row of the owner's « Abonnés » while requests wait, received or sent: it opens them. */
+/** The first row of the owner's Followers tab while requests wait, received or sent: it opens them. */
 @Composable
 internal fun RequestsRow(summary: FollowRequestSummaryResponse, open: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
 
-    Row(modifier.fillMaxWidth().nrPress(NrPressActions("Voir les demandes", open, "", null))
+    Row(modifier.fillMaxWidth().nrPress(NrPressActions(
+        stringResource(R.string.member_view_requests_description), open, "", null))
         .padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md),
         verticalAlignment = Alignment.CenterVertically) {
@@ -64,16 +70,18 @@ internal fun RequestsRow(summary: FollowRequestSummaryResponse, open: () -> Unit
         }
 
         Column(Modifier.weight(1f)) {
-            Text("Demandes d’abonnement", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            Text(stringResource(R.string.member_requests_title), style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(requestsLine(summary), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+            Text(requestsLine(summary).resolve(), style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         if (summary.received > 0) {
-            val plural = if (summary.received > 1) "s" else ""
-
-            NrBadge(NrBadgeSpec.Count(summary.received, description = "${summary.received} demande$plural en attente"))
+            val description = pluralStringResource(R.plurals.member_pending_requests_count,
+                summary.received.toInt(), summary.received.toInt())
+            NrBadge(NrBadgeSpec.Count(summary.received, description = description))
         }
 
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(NrSize.iconInline),

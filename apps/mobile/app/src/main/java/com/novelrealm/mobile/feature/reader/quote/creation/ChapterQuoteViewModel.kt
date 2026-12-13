@@ -7,7 +7,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.feature.reader.chapter.readerMessage
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-private const val SAVED_CONFIRMATION = "Citation enregistrée"
 
 internal fun quotesKey(chapterId: Long): String = "quotes-$chapterId"
 
@@ -76,12 +77,12 @@ class ChapterQuoteViewModel(
                     is ApiResult.Success -> state.copy(
                         isSaving = false,
                         selection = state.selection.takeUnless { it === range },
-                        confirmation = SAVED_CONFIRMATION,
+                        confirmation = UiText.Resource(R.string.reader_quote_saved_message),
                         savedQuote = result.data,
                     )
                     is ApiResult.Error -> state.copy(
                         isSaving = false,
-                        error = result.readerMessage().takeIf { state.selection === range },
+                        error = result.toUiText(ServerUnavailable).takeIf { state.selection === range },
                     )
                 }
             }

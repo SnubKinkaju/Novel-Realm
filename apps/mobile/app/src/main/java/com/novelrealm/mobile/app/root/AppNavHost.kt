@@ -53,6 +53,9 @@ import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
+import com.novelrealm.mobile.feature.appearance.language.AppLanguageNavigation
+import com.novelrealm.mobile.feature.appearance.language.AppLanguageRoute
+import com.novelrealm.mobile.feature.appearance.language.AppLanguageScreen
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
@@ -217,8 +220,11 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
     }
 
     screen<AppearanceRoute>(stack) { nav ->
-        AppearanceScreen(AppearanceNavigation(nav.back), appearance = inputs.value.appearance)
+        AppearanceScreen(AppearanceNavigation(nav.back) { nav.navigate(AppLanguageRoute) },
+            appearance = inputs.value.appearance)
     }
+
+    screen<AppLanguageRoute>(stack) { nav -> AppLanguageScreen(AppLanguageNavigation(nav.back)) }
 
     screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
     composerDestinations(stack, { inputs.value.appearance }, { inputs.value.notify(it) }) { nav ->

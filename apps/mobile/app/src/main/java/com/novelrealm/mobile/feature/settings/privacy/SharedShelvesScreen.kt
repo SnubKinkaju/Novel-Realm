@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,7 +55,7 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
 
     Surface(modifier, shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor) {
         Column(Modifier.padding(24.dp)) {
-            Text("Étagères partagées", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.settings_shared_shelves_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(16.dp))
             ShelfChoices(shelves, selected, ready) { id ->
                 draft = selected.toggleShelf(id)
@@ -61,10 +63,10 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
 
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-            if (state.error != null) TextButton(onClick = reload) { Text("Réessayer") }
+            if (state.error != null) TextButton(onClick = reload) { Text(stringResource(R.string.common_retry)) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = navigation.onBack) { Text("Annuler") }
-                TextButton(enabled = canApply, onClick = apply) { Text("Appliquer") }
+                TextButton(onClick = navigation.onBack) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(enabled = canApply, onClick = apply) { Text(stringResource(R.string.common_apply)) }
             }
         }
     }

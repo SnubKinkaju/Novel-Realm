@@ -41,8 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.GenreResponse
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import kotlinx.coroutines.launch
@@ -62,7 +64,7 @@ internal fun NovelDescriptionSection(novel: NovelDetailResponse, initiallyExpand
 private fun DescriptionText(description: String, expanded: Boolean, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
         .animateContentSize().clipToBounds().clickable(onClick = onClick)) {
-        Text(description.ifBlank { "Aucune description" },
+        Text(description.ifBlank { stringResource(R.string.novel_description_empty) },
             Modifier.padding(bottom = if (expanded) 24.dp else 0.dp),
             color = LocalContentColor.current.copy(alpha = ContentAlpha.SECONDARY),
             style = MaterialTheme.typography.bodyMedium,
@@ -79,7 +81,8 @@ private fun DescriptionChevron(expanded: Boolean, modifier: Modifier = Modifier)
         .background(Brush.verticalGradient(listOf(Color.Transparent, background))),
         contentAlignment = Alignment.Center) {
         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-            if (expanded) "Réduire la description" else "Développer la description",
+            stringResource(if (expanded) R.string.novel_description_collapse_description
+                else R.string.novel_description_expand_description),
             Modifier.background(Brush.radialGradient(listOf(background, Color.Transparent))))
     }
 }
@@ -103,6 +106,7 @@ private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val genreLabel = stringResource(R.string.novel_genre_label)
     Box {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             SuggestionChip(onClick = { open = true }, modifier = Modifier.padding(vertical = 4.dp),
@@ -110,11 +114,15 @@ private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
         }
 
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Rechercher") }, onClick = { open = false; search(genre) })
-            DropdownMenuItem(text = { Text("Copier dans le presse-papiers") },
+            DropdownMenuItem(text = { Text(stringResource(R.string.common_search)) }, onClick = {
+                open = false
+                search(genre)
+            })
+
+            DropdownMenuItem(text = { Text(stringResource(R.string.novel_copy_genre_label)) },
                 onClick = {
                     open = false
-                    scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Genre", genre.name).toClipEntry()) }
+                    scope.launch { clipboard.setClipEntry(ClipData.newPlainText(genreLabel, genre.name).toClipEntry()) }
                 })
         }
     }

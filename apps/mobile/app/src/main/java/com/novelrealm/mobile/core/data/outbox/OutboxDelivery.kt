@@ -39,7 +39,7 @@ internal class OutboxDelivery(
 
     private suspend fun publish(post: PostDraft) {
         when (val result = servers.publications.publishPost(post.key, post.request())) {
-            is ApiResult.Error -> track.phase(OutboxPhase.Failed(publishMessage(result.code)))
+            is ApiResult.Error -> track.phase(OutboxPhase.Failed(publishFailure(result.code)))
             is ApiResult.Success -> track.published(result.data)
         }
     }
@@ -61,7 +61,7 @@ internal class OutboxDelivery(
             } else null
 
             if (upload !is ApiResult.Success) {
-                if (upload is ApiResult.Error) track.phase(OutboxPhase.Failed(publishMessage(upload.code)))
+                if (upload is ApiResult.Error) track.phase(OutboxPhase.Failed(publishFailure(upload.code)))
 
                 return null
             }

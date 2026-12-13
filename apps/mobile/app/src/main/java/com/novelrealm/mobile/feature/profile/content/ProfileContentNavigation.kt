@@ -26,9 +26,9 @@ sealed interface ProfileContentNavigation {
     data class QuoteGallery(val cards: List<CardSource>, val index: Int, val ownerId: Long?, val pseudo: String) :
         ProfileContentNavigation
 
-    /** The composer of the Fil with the card of the owner's quote attached, as La Forge's « Publier » opens it. */
+    /** The Feed composer with the owner's quote card attached, opened by “Publish” in the Forge. */
     data class Compose(val quoteId: Long, val passage: CardPassage) : ProfileContentNavigation
 
-    /** « Envoyer en message » for one of the owner's quotes, in the sheet the root draws over every screen. */
+    /** “Send in a message” for one of the owner's quotes, in the sheet the root draws over every screen. */
     data class SendTo(val card: MessageShareResponse) : ProfileContentNavigation
 }

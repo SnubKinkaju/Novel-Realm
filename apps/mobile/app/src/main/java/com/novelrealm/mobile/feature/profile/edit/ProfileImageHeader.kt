@@ -17,9 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -80,28 +82,29 @@ private fun ImageButton(kind: ImageKind, state: EditProfileUiState, choices: Ima
     val shown = state.shownImage(kind) != null
     val status = if (state.isSaving) NrButtonStatus.Disabled else NrButtonStatus.Ready
     val actions = listOf(
-        NrMenuItemSpec(kind.changeLabel, { choices.pick(kind) }, Icons.Outlined.PhotoLibrary),
-        NrMenuItemSpec("Recadrer", { choices.crop(kind) }, Icons.Outlined.Crop),
-        NrMenuItemSpec(kind.removeLabel, { choices.remove(kind) }, Icons.Outlined.Delete),
+        NrMenuItemSpec(stringResource(kind.changeLabel), { choices.pick(kind) }, Icons.Outlined.PhotoLibrary),
+        NrMenuItemSpec(stringResource(R.string.profile_crop_image_label), { choices.crop(kind) }, Icons.Outlined.Crop),
+        NrMenuItemSpec(stringResource(kind.removeLabel), { choices.remove(kind) }, Icons.Outlined.Delete),
     )
 
     NrMenu(NrMenuSpec(expanded, actions), { expanded = false }) {
-        NrIconButton(NrIconButtonSpec(kind.changeLabel, Icons.Outlined.PhotoCamera, NrIconKind.Tonal, status), {
+        NrIconButton(NrIconButtonSpec(stringResource(kind.changeLabel), Icons.Outlined.PhotoCamera,
+            NrIconKind.Tonal, status), {
             if (shown) expanded = true else choices.pick(kind)
         })
     }
 }
 
-private val ImageKind.changeLabel: String
+private val ImageKind.changeLabel: Int
     get() = when (this) {
-        ImageKind.AVATAR -> "Changer la photo"
-        ImageKind.BANNER -> "Changer la bannière"
+        ImageKind.AVATAR -> R.string.profile_change_avatar_label
+        ImageKind.BANNER -> R.string.profile_change_banner_label
     }
 
-private val ImageKind.removeLabel: String
+private val ImageKind.removeLabel: Int
     get() = when (this) {
-        ImageKind.AVATAR -> "Retirer la photo"
-        ImageKind.BANNER -> "Retirer la bannière"
+        ImageKind.AVATAR -> R.string.profile_remove_avatar_label
+        ImageKind.BANNER -> R.string.profile_remove_banner_label
     }
 
 /** The avatar is cut to a circle, the banner to the shape the header gives it on this screen. */

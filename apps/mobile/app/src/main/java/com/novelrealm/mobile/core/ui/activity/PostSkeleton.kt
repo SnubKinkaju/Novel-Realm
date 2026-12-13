@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -27,7 +29,9 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
  */
 @Composable
 fun PostSkeleton(modifier: Modifier = Modifier, rows: Int = ROWS) {
-    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Chargement" }) {
+    val loading = stringResource(R.string.kit_loading_state)
+
+    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = loading }) {
         repeat(rows) { index -> SkeletonRow(withMedia = index % MEDIA_EVERY == MEDIA_EVERY - 1) }
     }
 }

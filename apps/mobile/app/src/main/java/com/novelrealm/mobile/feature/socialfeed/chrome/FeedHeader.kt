@@ -8,6 +8,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
@@ -44,7 +45,8 @@ data class FeedHeaderSpec(
 @Composable
 fun FeedHeader(spec: FeedHeaderSpec, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(pageChromeColor())) {
-        AppBar("Fil", options = AppBarOptions(windowInsets = WindowInsets(0), actions = {
+        AppBar(stringResource(com.novelrealm.mobile.R.string.feed_title), options = AppBarOptions(
+            windowInsets = WindowInsets(0), actions = {
             MessagesButton(spec.unreadMessages, spec.messages)
 
             NotificationBell(spec.bell)

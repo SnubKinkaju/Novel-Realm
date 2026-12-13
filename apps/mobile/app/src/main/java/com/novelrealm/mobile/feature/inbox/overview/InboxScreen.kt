@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
@@ -32,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_CHAPTER
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_FOLLOWER
@@ -45,11 +47,6 @@ import com.novelrealm.mobile.feature.inbox.feed.FeedList
 import com.novelrealm.mobile.feature.inbox.feed.FeedPage
 import com.novelrealm.mobile.feature.inbox.feed.FeedSpec
 import com.novelrealm.mobile.feature.inbox.feed.notificationDestination
-
-private val Filters = listOf(NrChoice(false, "Toutes"), NrChoice(true, "Non lues"))
-private const val EMPTY_ALL = "Aucune notification\nLes réponses, mentions et réactions à vos commentaires, " +
-    "et vos nouveaux abonnés, apparaîtront ici."
-private const val EMPTY_UNREAD = "Aucune notification non lue\nVous êtes à jour."
 
 @Composable
 fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
@@ -88,6 +85,8 @@ private fun InboxNavigation.open(row: InboxAction.Open, viewer: Long?): Boolean 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit, modifier: Modifier = Modifier) {
+    val filters = listOf(NrChoice(false, stringResource(R.string.inbox_overview_filter_all_label)),
+        NrChoice(true, stringResource(R.string.inbox_overview_filter_unread_label)))
     val queue = NrNoticeQueue(uiState.notices) { id, _ -> onAction(InboxAction.MessageShown(id)) }
     val day = rememberLocalDay()
     val rows = uiState.visibleNotifications
@@ -97,7 +96,7 @@ internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit
         snackbarHost = { NrSnackbarHost(queue) }), options = ScaffoldOptions(containerColor =
         MaterialTheme.colorScheme.surface)) { insets ->
         Column(Modifier.padding(insets)) {
-            NrFilterPills(NrChoiceGroup(Filters, uiState.unreadOnly), { onAction(InboxAction.ShowUnreadOnly(it)) },
+            NrFilterPills(NrChoiceGroup(filters, uiState.unreadOnly), { onAction(InboxAction.ShowUnreadOnly(it)) },
                 Modifier.padding(horizontal = NrSpace.lg))
             val pull = PullRefreshSpec(uiState.isLoading && rows.isNotEmpty(), true, { onAction(InboxAction.Retry) })
 
@@ -111,10 +110,11 @@ internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InboxBar(unread: Boolean, onAction: (InboxAction) -> Unit, scroll: TopAppBarScrollBehavior) {
-    AppBar("Notifications", options = AppBarOptions(navigateUp = { onAction(InboxAction.Back) },
+    AppBar(stringResource(R.string.inbox_overview_title), options = AppBarOptions(
+        navigateUp = { onAction(InboxAction.Back) },
         scrollBehavior = scroll, actions = {
             IconButton({ onAction(InboxAction.MarkAllRead) }, enabled = unread) {
-                Icon(Icons.Outlined.DoneAll, "Tout marquer comme lu")
+                Icon(Icons.Outlined.DoneAll, stringResource(R.string.inbox_overview_mark_all_read_description))
             }
         }))
 }
@@ -123,10 +123,11 @@ private data class InboxRowsData(val groups: List<NoticeGroup>, val day: LocalDa
 
 @Composable
 private fun InboxRows(state: InboxUiState, data: InboxRowsData, onAction: (InboxAction) -> Unit) {
+    val empty = stringResource(if (state.unreadOnly) R.string.inbox_feed_unread_empty else R.string.inbox_feed_empty)
     val page = FeedPage(data.groups, state.isLoading, state.error, state.offline && !networkAvailable(),
         state.isLoadingMore, state.nextCursor != null && !state.readingAll, state.pageError)
     val spec = FeedSpec<NoticeGroup>({ it.lead.id }, { it.lead.createdAt },
-        if (state.unreadOnly) EMPTY_UNREAD else EMPTY_ALL, { onAction(InboxAction.Retry) },
+        empty, { onAction(InboxAction.Retry) },
         { onAction(InboxAction.LoadMore) }, emptyIcon = Icons.Outlined.NotificationsNone)
 
     FeedList(page, spec, data.day) { group ->

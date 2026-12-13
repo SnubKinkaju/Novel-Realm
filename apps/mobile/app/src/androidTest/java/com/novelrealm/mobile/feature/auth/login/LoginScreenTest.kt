@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,9 +39,9 @@ import org.junit.runner.RunWith
 
 private const val EMAIL = "lectrice@example.com"
 private const val PASSWORD = "motdepasse"
-private const val SUBMIT_LABEL = "Se connecter"
-private const val EXPIRED_NOTICE = "Votre session a expiré."
-private const val EMAIL_LABEL = "Email"
+private val SUBMIT_LABEL get() = text(R.string.auth_login_label)
+private val EXPIRED_NOTICE get() = text(R.string.error_session_expired_message)
+private val EMAIL_LABEL get() = text(R.string.auth_email_label)
 
 @RunWith(AndroidJUnit4::class)
 class LoginScreenTest {
@@ -54,7 +56,7 @@ class LoginScreenTest {
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsNotEnabled()
 
         composeRule.onNodeWithText(EMAIL_LABEL).performTextInput(EMAIL)
-        composeRule.onNodeWithText("Mot de passe").performTextInput(PASSWORD)
+        composeRule.onNodeWithText(text(R.string.auth_password_label)).performTextInput(PASSWORD)
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsEnabled().performClick()
 
         assertEquals(listOf(LoginAction.Submit(EMAIL, PASSWORD)), actions)
@@ -69,10 +71,11 @@ class LoginScreenTest {
 
     @Test
     fun anErrorReplacesTheExpiryNotice() {
-        val message = "Adresse e-mail ou mot de passe incorrect."
-        showLoginContent(LoginUiState(error = message, sessionExpired = true, errorField = AuthField.Password))
+        val message = text(R.string.auth_email_or_password_error)
+        showLoginContent(LoginUiState(error = UiText.Resource(R.string.auth_email_or_password_error),
+            sessionExpired = true, errorField = AuthField.Password))
 
-        composeRule.onNodeWithText("Mot de passe")
+        composeRule.onNodeWithText(text(R.string.auth_password_label))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, message))
         composeRule.onNodeWithText(EXPIRED_NOTICE).assertDoesNotExist()
     }
@@ -90,7 +93,7 @@ class LoginScreenTest {
 
         address.performImeAction()
 
-        val password = composeRule.onNodeWithText("Mot de passe")
+        val password = composeRule.onNodeWithText(text(R.string.auth_password_label))
         password.assertIsFocused()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Password))
 
@@ -130,7 +133,8 @@ class LoginScreenTest {
         composeRule.onNode(hasText(SUBMIT_LABEL) and buttonRole).assertIsDisplayed().assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "En cours"))
             .performTouchInput { click() }
-        composeRule.onNodeWithText("Pas encore de compte ? S'inscrire").assertIsNotEnabled()
+        composeRule.onNodeWithText("${text(R.string.auth_register_prompt)} ${text(R.string.auth_register_label)}")
+            .assertIsNotEnabled()
             .performTouchInput { click() }
 
         composeRule.runOnIdle { assertEquals(emptyList<LoginAction>(), actions) }
@@ -144,3 +148,5 @@ class LoginScreenTest {
         }
     }
 }
+
+private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

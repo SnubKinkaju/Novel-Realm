@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.designsystem.appbar
 
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
 import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
@@ -18,6 +20,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class SelectionBarsGateTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -32,7 +36,7 @@ class SelectionBarsGateTest {
             NovelRealmTheme {
                 Column {
                     SelectionAppBar(2, {}) {
-                        SelectionOverflow(listOf(NrMenuItemSpec("Tout sélectionner", { chosen = "all" })))
+                        SelectionOverflow(listOf(NrMenuItemSpec(resources.getString(R.string.kit_selection_all_label), { chosen = "all" })))
                     }
 
                     SelectionActionBar(true, actions)
@@ -41,12 +45,12 @@ class SelectionBarsGateTest {
         }
 
         actions.forEach { compose.onAllNodesWithContentDescription(it.title).assertCountEquals(1) }
-        compose.onAllNodesWithContentDescription("Autres actions").assertCountEquals(1)
-        compose.onNodeWithContentDescription("Autres actions").performClick()
-        compose.onNodeWithText("Tout sélectionner").performClick()
+        compose.onAllNodesWithContentDescription(resources.getString(R.string.kit_selection_more_description)).assertCountEquals(1)
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_selection_more_description)).performClick()
+        compose.onNodeWithText(resources.getString(R.string.kit_selection_all_label)).performClick()
         compose.runOnIdle { assertEquals("all", chosen) }
-        compose.onNodeWithContentDescription("2 sélectionnés").assertExists()
-        compose.onNodeWithContentDescription("Quitter la sélection").assertExists()
+        compose.onNodeWithContentDescription(resources.getQuantityString(R.plurals.kit_selection_count, 2, 2)).assertExists()
+        compose.onNodeWithContentDescription(resources.getString(R.string.kit_selection_exit_description)).assertExists()
         compose.onNodeWithContentDescription("Retirer").performClick()
         compose.runOnIdle { assertEquals("Retirer", chosen) }
     }

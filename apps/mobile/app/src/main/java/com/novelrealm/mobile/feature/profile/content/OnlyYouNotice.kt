@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -31,9 +33,9 @@ internal fun OnlyYouNotice(onShow: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = muted)
         CompositionLocalProvider(LocalContentColor provides muted) {
-            NrText(NrTextRole.Secondary, "Visible par vous seul", Modifier.weight(1f))
+            NrText(NrTextRole.Secondary, stringResource(R.string.profile_only_you_notice), Modifier.weight(1f))
         }
 
-        NrButton(NrButtonSpec("Afficher sur mon profil", NrButtonKind.Text), onShow)
+        NrButton(NrButtonSpec(stringResource(R.string.profile_show_tab_label), NrButtonKind.Text), onShow)
     }
 }

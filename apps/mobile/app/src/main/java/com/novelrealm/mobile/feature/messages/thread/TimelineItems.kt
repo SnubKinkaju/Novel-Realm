@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.novelrealm.client.model.DeliveryStatus
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrCompactControl
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
@@ -27,7 +29,9 @@ import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.typing.NrTypingDots
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.chatDividerLabel
 import com.novelrealm.mobile.feature.messages.bubble.clusterPositions
@@ -54,7 +58,7 @@ internal sealed interface TimelineItem {
         override val key = "divider-$before"
     }
 
-    data class Status(val text: String, val send: SendStatus, val clientId: String?) : TimelineItem {
+    data class Status(val text: UiText, val send: SendStatus, val clientId: String?) : TimelineItem {
         override val key = "status"
     }
 
@@ -105,10 +109,11 @@ private fun statusLine(input: TimelineInput): TimelineItem.Status? {
     val newest = input.messages.lastOrNull()?.takeIf { it.senderId != input.peerId } ?: return null
     val send = input.sends[newest.rowKey()] ?: SendStatus.Sent
     val text = when (send) {
-        SendStatus.Sending -> "Envoi…"
-        SendStatus.Waiting -> "En attente"
-        SendStatus.Failed -> "Non envoyé · Réessayer"
-        SendStatus.Sent -> if (newest.status == DeliveryStatus.SEEN) "Vu" else "Envoyé"
+        SendStatus.Sending -> UiText.Resource(R.string.messages_status_sending)
+        SendStatus.Waiting -> UiText.Resource(R.string.messages_status_waiting)
+        SendStatus.Failed -> UiText.Resource(R.string.messages_status_failed)
+        SendStatus.Sent -> UiText.Resource(if (newest.status == DeliveryStatus.SEEN) R.string.messages_status_seen
+            else R.string.messages_status_sent)
     }
 
     return TimelineItem.Status(text, send, newest.clientId?.toString())
@@ -116,7 +121,7 @@ private fun statusLine(input: TimelineInput): TimelineItem.Status? {
 
 @Composable
 internal fun TimeDivider(at: String?, day: LocalDay, modifier: Modifier = Modifier) {
-    Text(chatDividerLabel(at, day), modifier.fillMaxWidth().padding(top = NrSpace.lg, bottom = NrSpace.sm),
+    Text(chatDividerLabel(at, day).resolve(), modifier.fillMaxWidth().padding(top = NrSpace.lg, bottom = NrSpace.sm),
         MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         style = MaterialTheme.typography.labelMedium)
 }
@@ -127,13 +132,15 @@ internal fun StatusLine(item: TimelineItem.Status, retry: (UUID) -> Unit, modifi
     val colors = MaterialTheme.colorScheme
     val failed = item.send == SendStatus.Failed
     val key = item.clientId?.let(UUID::fromString)
-    val tap = if (failed && key != null) Modifier.heightIn(min = NrSize.touch).clickable(onClickLabel = "Réessayer") {
+    val retryLabel = stringResource(R.string.common_retry)
+    val tap = if (failed && key != null) Modifier.heightIn(min = NrSize.touch).clickable(onClickLabel = retryLabel) {
         retry(key)
     } else Modifier
 
     Box(modifier.fillMaxWidth().then(tap).padding(horizontal = NrSpace.lg)
         .semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterEnd) {
-        Text(item.text, Modifier.padding(top = NrSpace.xs), if (failed) colors.error else colors.onSurfaceVariant,
+        Text(item.text.resolve(), Modifier.padding(top = NrSpace.xs),
+            if (failed) colors.error else colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -142,9 +149,10 @@ internal fun StatusLine(item: TimelineItem.Status, retry: (UUID) -> Unit, modifi
 @Composable
 internal fun TypingBubble(pseudo: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val description = stringResource(R.string.messages_typing_accessibility_description, pseudo)
 
     Box(modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.md).semantics {
-        contentDescription = "$pseudo écrit"
+        contentDescription = description
         liveRegion = LiveRegionMode.Polite
     }) {
         Box(Modifier.height(NrCompactControl).clip(nrBubbleShape(NrClusterPosition.Single, false))
@@ -157,6 +165,6 @@ internal fun TypingBubble(pseudo: String, modifier: Modifier = Modifier) {
 /** Older messages load by themselves; a failure leaves the reason and « Réessayer ». */
 @Composable
 internal fun OlderLoader(state: ConversationUiState, retry: () -> Unit, modifier: Modifier = Modifier) {
-    if (state.olderFailed) NrPageError("Impossible de charger les messages précédents", retry, modifier)
+    if (state.olderFailed) NrPageError(stringResource(R.string.messages_older_load_failure_message), retry, modifier)
     else NrLoadingFooter(modifier)
 }

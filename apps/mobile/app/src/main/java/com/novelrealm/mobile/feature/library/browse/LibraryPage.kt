@@ -24,6 +24,7 @@ import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.grid.LibraryGridLayout
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.feature.library.cache.keptItems
@@ -88,7 +89,7 @@ private fun LazyGridScope.moreFooter(state: LibraryUiState, onEvent: (PageEvent)
     when {
         state.loadingMore -> item(key = "more", span = { GridItemSpan(maxLineSpan) }) { NrLoadingFooter() }
         error != null -> item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-            NrPageError(error, { onEvent(PageEvent.LoadMore) })
+            NrPageError(error.resolve(), { onEvent(PageEvent.LoadMore) })
         }
     }
 }

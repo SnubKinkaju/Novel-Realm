@@ -1,6 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.novel.bars
 
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
@@ -37,6 +38,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailUiState
 import com.novelrealm.mobile.feature.novel.library.NovelLibraryAction
@@ -61,7 +63,8 @@ internal fun NovelTopBar(page: NovelDetailUiState, library: NovelLibraryUiState,
     if (page.searchOpen) {
         SearchToolbar(page.filter.query, { query ->
                 onAction(NovelDetailAction.ChangeFilter(page.filter.copy(query = query.orEmpty())))
-            }, options = SearchToolbarOptions(placeholderText = "Numéro ou titre du chapitre", onClickCloseSearch = {
+            }, options = SearchToolbarOptions(placeholderText = stringResource(R.string.novel_chapter_search_hint),
+                onClickCloseSearch = {
                 onAction(NovelDetailAction.ShowSearch(false)) }))
         return
     }
@@ -80,7 +83,7 @@ internal fun NovelTopBar(page: NovelDetailUiState, library: NovelLibraryUiState,
         navigateUp = { onAction(NovelDetailAction.Back) }, backgroundColor = Color.Transparent, actions = {
             DownloadMenu { onAction(NovelDetailAction.Download(it)) }
             IconButton({ onAction(NovelDetailAction.ShowFilters(true)) }) {
-                Icon(Icons.Outlined.FilterList, "Filtre", tint = filterColor)
+                Icon(Icons.Outlined.FilterList, stringResource(R.string.common_filter_label), tint = filterColor)
             }
 
             NovelOverflow(page, library, onAction)
@@ -95,24 +98,26 @@ private fun NovelOverflow(page: NovelDetailUiState, library: NovelLibraryUiState
     val context = LocalContext.current
     val book = page.novel ?: return
     Box {
-        IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert, "Plus d’options") }
+        IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert,
+            stringResource(R.string.common_more_options_description)) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text("Actualiser") },
+            DropdownMenuItem(text = { Text(stringResource(R.string.novel_refresh_label)) },
                 onClick = { open = false; onAction(NovelDetailAction.Refresh) })
 
             if (library.inLibrary) {
-                DropdownMenuItem(text = { Text("Modifier les étagères") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.novel_manage_shelves_label)) }, onClick = {
                     open = false; onAction(NovelDetailAction.Library(NovelLibraryAction.Manage))
                 })
 
-                DropdownMenuItem(text = { Text("Statut de lecture") }, onClick = { open = false; status = true })
+                DropdownMenuItem(text = { Text(stringResource(R.string.novel_reading_status_label)) },
+                    onClick = { open = false; status = true })
             }
 
-            DropdownMenuItem(text = { Text("Envoyer en message") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.common_send_in_message)) }, onClick = {
                 open = false; onAction(NovelDetailAction.SendTo)
             })
 
-            DropdownMenuItem(text = { Text("Partager") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.common_share)) }, onClick = {
                 open = false
 
                 val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, book.title)
@@ -121,15 +126,17 @@ private fun NovelOverflow(page: NovelDetailUiState, library: NovelLibraryUiState
                 context.startActivity(Intent.createChooser(share, null))
             })
 
-            DropdownMenuItem(text = { Text("Rechercher un chapitre") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.novel_search_chapter_label)) }, onClick = {
                 open = false; onAction(NovelDetailAction.ShowSearch(true))
             })
         }
 
         DropdownMenu(status, { status = false }) {
             ReadingStatus.entries.forEach { value ->
-                DropdownMenuItem(text = { Text(value.label) }, leadingIcon = { Icon(value.icon, null) },
-                    trailingIcon = { if (library.status == value.id) Icon(Icons.Outlined.Check, "Sélectionné") },
+                DropdownMenuItem(text = { Text(stringResource(value.label)) },
+                    leadingIcon = { Icon(value.icon, null) },
+                    trailingIcon = { if (library.status == value.id) Icon(Icons.Outlined.Check,
+                        stringResource(R.string.common_selected_state)) },
                     onClick = { status = false; onAction(NovelDetailAction.Library(NovelLibraryAction
                         .SelectStatus(value.id))) })
             }

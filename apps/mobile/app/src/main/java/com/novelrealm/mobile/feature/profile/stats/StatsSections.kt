@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.stats
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,12 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.novelrealm.mobile.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -38,8 +45,13 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.TimeZone
 
 private val CoverWidth = 40.dp
+private const val MILLIS_PER_HOUR = 60 * 60 * 1000L
+private const val HOURS_LABELLED_EVERY = 6
 
 /** A titled block of the stats, with the gutters of the page. */
 @Composable
@@ -55,13 +67,18 @@ internal fun StatsSection(title: String, content: @Composable () -> Unit) {
 @Composable
 internal fun StatsOverview(stats: MemberStatsResponse) {
     val figures = listOfNotNull(
-        NrStat(stats.chaptersRead.toString(), "Chapitres lus"),
-        NrStat(stats.novelsCompleted.toString(), "Romans terminés"),
-        NrStat(stats.readingDays.toString(), "Jours de lecture"),
+        NrStat(stats.chaptersRead.toString(), stringResource(R.string.profile_stats_chapters_read)),
+        NrStat(stats.novelsCompleted.toString(), stringResource(R.string.profile_stats_novels_completed)),
+        NrStat(stats.readingDays.toString(), stringResource(R.string.profile_stats_reading_days)),
         stats.currentStreak?.let {
-            NrStat(days(it), "Série en cours", Icons.Outlined.LocalFireDepartment, MaterialTheme.colorScheme.tertiary)
+            val count = pluralStringResource(R.plurals.profile_stats_day_count, it.toInt(), it)
+            val label = stringResource(R.string.profile_stats_current_streak)
+            NrStat(count, label, Icons.Outlined.LocalFireDepartment, MaterialTheme.colorScheme.tertiary)
         },
-        stats.longestStreak?.let { NrStat(days(it), "Record", Icons.Outlined.EmojiEvents) },
+        stats.longestStreak?.let {
+            val count = pluralStringResource(R.plurals.profile_stats_day_count, it.toInt(), it)
+            NrStat(count, stringResource(R.string.profile_stats_record), Icons.Outlined.EmojiEvents)
+        },
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
@@ -84,7 +101,19 @@ private fun FigureTile(stat: NrStat, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun StatsMonths(stats: MemberStatsResponse) {
-    StatsSection("Chaque mois") { NrBarChart(monthBars(stats), monthsSummary(stats)) }
+    val locale = LocalConfiguration.current.locales[0]
+    val bars = monthBars(stats, locale).map { bar ->
+        val (month, year, chapters) = bar.description.split('|')
+        val count = chapters.toInt()
+        bar.copy(description = stringResource(R.string.profile_stats_month_bar_description, month, year.toInt(),
+            pluralStringResource(R.plurals.profile_stats_chapter_count, count, count)))
+    }
+
+    val best = bestMonth(stats, locale)
+    val summary = if (best == null) stringResource(R.string.profile_stats_no_reading) else stringResource(
+        R.string.profile_stats_best_month_description, best.first,
+        pluralStringResource(R.plurals.profile_stats_chapter_count, best.second.toInt(), best.second))
+    StatsSection(stringResource(R.string.profile_stats_each_month)) { NrBarChart(bars, summary) }
 }
 
 /** The last six months day by day; only the owner sees it. */
@@ -93,8 +122,11 @@ internal fun StatsCalendar(stats: MemberStatsResponse) {
     val days = stats.days ?: return
     val active = days.count { it.chapters > 0 }
 
-    StatsSection("Calendrier") {
-        NrHeatmap(calendar(days), "Lecture sur six mois : ${days(active.toLong())} sur ${days.size}")
+    val activeLabel = pluralStringResource(R.plurals.profile_stats_day_count, active, active)
+    val description = pluralStringResource(R.plurals.profile_stats_calendar_description,
+        days.size, activeLabel, days.size)
+    StatsSection(stringResource(R.string.profile_stats_calendar)) {
+        NrHeatmap(calendar(days), description)
     }
 }
 
@@ -102,14 +134,14 @@ internal fun StatsCalendar(stats: MemberStatsResponse) {
 internal fun StatsGenres(stats: MemberStatsResponse) {
     if (stats.genres.isEmpty()) return
 
-    StatsSection("Genres") { NrShareBar(genreShares(stats)) }
+    StatsSection(stringResource(R.string.profile_stats_genres)) { NrShareBar(genreShares(stats)) }
 }
 
 @Composable
 internal fun StatsNovels(stats: MemberStatsResponse, onNovel: (Long) -> Unit) {
     if (stats.topNovels.isEmpty()) return
 
-    StatsSection("Romans les plus lus") {
+    StatsSection(stringResource(R.string.profile_stats_top_novels)) {
         stats.topNovels.forEachIndexed { rank, novel -> TopNovel(rank + 1, novel) { onNovel(novel.novelId) } }
     }
 }
@@ -124,7 +156,8 @@ private fun TopNovel(rank: Int, novel: StatsNovelResponse, onClick: () -> Unit) 
         Column(Modifier.weight(1f)) {
             Text(novel.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
-            NrText(NrTextRole.Meta, chapters(novel.chapters))
+            NrText(NrTextRole.Meta, pluralStringResource(R.plurals.profile_stats_chapter_count,
+                novel.chapters.toInt(), novel.chapters))
         }
     }
 }
@@ -135,8 +168,27 @@ internal fun StatsMoment(stats: MemberStatsResponse) {
     val hours = stats.hours ?: return
     val moment = readingMoment(hours) ?: return
 
-    StatsSection("Moment de lecture") {
-        NrText(NrTextRole.Body, moment.verdict)
-        NrBarChart(hourBars(hours), "Chapitres lus par heure, ${moment.verdict.lowercase()}")
+    val locale = LocalConfiguration.current.locales[0]
+    val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+    val timeFormat = remember(locale, is24Hour) {
+        val skeleton = if (is24Hour) "Hm" else "hm"
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    }
+
+    val verdict = stringResource(moment.verdict)
+    val bars = hourBars(hours).map { bar ->
+        val (hour, chapters) = bar.description.split('|').map(String::toInt)
+        val time = timeFormat.format(Date(hour * MILLIS_PER_HOUR))
+        bar.copy(label = if (hour % HOURS_LABELLED_EVERY == 0) time else "",
+            description = stringResource(R.string.profile_stats_hour_bar_description, time,
+                pluralStringResource(R.plurals.profile_stats_chapter_count, chapters, chapters)))
+    }
+
+    StatsSection(stringResource(R.string.profile_stats_reading_moment)) {
+        NrText(NrTextRole.Body, verdict)
+        NrBarChart(bars, stringResource(R.string.profile_stats_hour_chart_description, verdict.lowercase(locale)))
     }
 }

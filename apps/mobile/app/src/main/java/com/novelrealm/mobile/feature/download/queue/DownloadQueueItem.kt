@@ -27,10 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.ChapterDownload
 import com.novelrealm.mobile.core.data.download.DownloadPhase
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 
 private const val PERCENT = 100f
@@ -55,11 +59,12 @@ internal fun DownloadQueueItem(download: ChapterDownload, place: QueueRowPlace, 
         shadowElevation = if (place.dragged) NrElevation.modal else NrElevation.flat) {
         Row(Modifier.padding(start = MaterialTheme.padding.small, end = MaterialTheme.padding.extraSmall),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.DragHandle, "Déplacer", place.handle.padding(MaterialTheme.padding.small))
+            Icon(Icons.Rounded.DragHandle, stringResource(R.string.download_queue_move_description),
+                place.handle.padding(MaterialTheme.padding.small))
             Column(Modifier.weight(1f).padding(vertical = MaterialTheme.padding.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                 QueueItemTitle(download)
-                Text(download.chapterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(download.chapterLabel.resolve(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall)
                 DownloadProgress(download)
             }
@@ -76,7 +81,7 @@ private fun QueueItemTitle(download: ChapterDownload) {
             style = MaterialTheme.typography.bodyMedium)
 
         val status = when {
-            download.state == DownloadPhase.ERROR -> "Erreur"
+            download.state == DownloadPhase.ERROR -> stringResource(R.string.download_queue_error_label)
             download.state == DownloadPhase.DOWNLOADING && download.progress > 0 -> "${download.progress} %"
             else -> null
         }
@@ -108,17 +113,22 @@ private fun QueueItemMenu(download: ChapterDownload, place: QueueRowPlace, onAct
     val chapter = download.chapterId
     val novel = download.novelId
     val entries = buildList {
-        if (!place.first) add("Déplacer au début" to DownloadQueueAction.Move(chapter, toTop = true))
-        add("Déplacer la série vers le haut" to DownloadQueueAction.MoveSeries(novel, toTop = true))
+        if (!place.first) add(stringResource(R.string.download_queue_move_first_label) to
+            DownloadQueueAction.Move(chapter, toTop = true))
+        add(stringResource(R.string.download_queue_move_series_up_label) to
+            DownloadQueueAction.MoveSeries(novel, toTop = true))
 
-        if (!place.last) add("Déplacer à la fin" to DownloadQueueAction.Move(chapter, toTop = false))
-        add("Déplacer la série vers le bas" to DownloadQueueAction.MoveSeries(novel, toTop = false))
-        add("Annuler" to DownloadQueueAction.Cancel(chapter))
-        add("Tout annuler pour cette série" to DownloadQueueAction.CancelSeries(novel))
+        if (!place.last) add(stringResource(R.string.download_queue_move_last_label) to
+            DownloadQueueAction.Move(chapter, toTop = false))
+        add(stringResource(R.string.download_queue_move_series_down_label) to
+            DownloadQueueAction.MoveSeries(novel, toTop = false))
+        add(stringResource(R.string.common_cancel) to DownloadQueueAction.Cancel(chapter))
+        add(stringResource(R.string.download_queue_cancel_series_label) to DownloadQueueAction.CancelSeries(novel))
     }
 
     Box {
-        IconButton({ expanded = true }) { Icon(Icons.Rounded.MoreVert, "Menu") }
+        IconButton({ expanded = true }) { Icon(Icons.Rounded.MoreVert,
+            stringResource(R.string.common_more_options_description)) }
         DropdownMenu(expanded, { expanded = false }) {
             entries.forEach { (label, action) ->
                 DropdownMenuItem({ Text(label) }, {
@@ -130,5 +140,5 @@ private fun QueueItemMenu(download: ChapterDownload, place: QueueRowPlace, onAct
     }
 }
 
-private val ChapterDownload.chapterLabel: String
+private val ChapterDownload.chapterLabel: UiText
     get() = chapterDisplayTitle(chapterTitle, chapterNumber)

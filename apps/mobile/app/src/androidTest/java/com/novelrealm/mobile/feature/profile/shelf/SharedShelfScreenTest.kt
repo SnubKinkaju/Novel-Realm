@@ -13,10 +13,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.ShowcaseNovelResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,7 +75,7 @@ class SharedShelfScreenTest {
 
         assertEquals(bounds(0).top, bounds(2).top)
 
-        val retry = compose.onNodeWithText("Réessayer")
+        val retry = compose.onNodeWithText(appString(R.string.common_retry))
         val center = retry.getUnclippedBoundsInRoot().let { (it.left + it.right) / 2 }
         assertTrue(center in bounds(1).left..bounds(1).right)
         retry.performClick()
@@ -85,4 +87,7 @@ class SharedShelfScreenTest {
         assertTrue(retry.getUnclippedBoundsInRoot().top > bounds(2).bottom)
         assertEquals(center, retry.getUnclippedBoundsInRoot().let { (it.left + it.right) / 2 })
     }
+
+    private fun appString(resource: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(resource)
 }

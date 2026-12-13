@@ -6,6 +6,8 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import org.junit.Assert.assertEquals
@@ -24,31 +26,41 @@ class MessagePreviewTest {
             thumbnailUrl = null, bookTitle = null, spoilerHidden = false, spoiler = false)
         val shared = text.copy(kind = MessageKind.POST, post = post)
 
-        assertEquals("Publication · Margaux", shared.preview())
-        assertEquals("Publication indisponible", shared.copy(post = post.copy(available = false)).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_post_by, listOf("Margaux")), shared.preview())
+        assertEquals(UiText.Resource(R.string.messages_share_post_unavailable_message),
+            shared.copy(post = post.copy(available = false)).preview())
     }
 
     @Test
     fun eachKindOfMessageReadsOnOneLine() {
-        assertEquals("Tu as lu le dernier ?", text.preview().messageExcerpt())
-        assertEquals("Message retiré", text.copy(removed = true).preview())
-        assertEquals("GIF", text.copy(kind = MessageKind.GIF).preview())
-        assertEquals("Roman · Le Nom du vent", text.copy(kind = MessageKind.NOVEL, share = book).preview())
-        assertEquals("Chapitre 12 · Le Nom du vent", text.copy(kind = MessageKind.CHAPTER, share = book).preview())
-        assertEquals("Citation · Le Nom du vent", text.copy(kind = MessageKind.QUOTE, share = book).preview())
-        assertEquals("Spoiler masqué", text.copy(kind = MessageKind.QUOTE,
+        assertEquals(UiText.Raw("Tu as lu\n\nle  dernier ?"), text.preview())
+        assertEquals("Tu as lu le dernier ?", text.text.orEmpty().messageExcerpt())
+        assertEquals(UiText.Resource(R.string.messages_bubble_removed_message), text.copy(removed = true).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_gif_label), text.copy(kind = MessageKind.GIF).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_novel_title, listOf("Le Nom du vent")),
+            text.copy(kind = MessageKind.NOVEL, share = book).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_numbered_chapter_title,
+            listOf(12, "Le Nom du vent")), text.copy(kind = MessageKind.CHAPTER, share = book).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_quote_title, listOf("Le Nom du vent")),
+            text.copy(kind = MessageKind.QUOTE, share = book).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_spoiler_hidden), text.copy(kind = MessageKind.QUOTE,
             share = book.copy(spoilerHidden = true)).preview())
     }
 
     @Test
     fun yourLastMessageSaysVousAndAWaitingRequestSaysSo() {
-        assertEquals("Tu as lu le dernier ?", chat.previewLine())
-        assertEquals("Vous : Tu as lu le dernier ?", chat.copy(lastMessage = text.copy(senderId = 1)).previewLine())
-        assertEquals("Demande envoyée · Vous : Tu as lu le dernier ?", chat.copy(lastMessage = text.copy(senderId = 1),
+        val body = UiText.Raw("Tu as lu\n\nle  dernier ?")
+        val own = UiText.Resource(R.string.messages_preview_own_message_line,
+            listOf(UiText.Resource(R.string.messages_bubble_you_label), body))
+
+        assertEquals(listOf(body), chat.previewLine())
+        assertEquals(listOf(own), chat.copy(lastMessage = text.copy(senderId = 1)).previewLine())
+        assertEquals(listOf(UiText.Resource(R.string.messages_preview_request_sent), own),
+            chat.copy(lastMessage = text.copy(senderId = 1), status = ConversationStatus.OUTGOING_REQUEST)
+                .previewLine())
+        assertEquals(listOf(UiText.Resource(R.string.messages_preview_request_sent)), chat.copy(lastMessage = null,
             status = ConversationStatus.OUTGOING_REQUEST).previewLine())
-        assertEquals("Demande envoyée", chat.copy(lastMessage = null,
-            status = ConversationStatus.OUTGOING_REQUEST).previewLine())
-        assertEquals("", chat.copy(lastMessage = null).previewLine())
+        assertEquals(emptyList<UiText>(), chat.copy(lastMessage = null).previewLine())
     }
 
     @Test
@@ -56,7 +68,9 @@ class MessagePreviewTest {
         val shared = text.copy(kind = MessageKind.CHAPTER, share = book)
 
         assertEquals("Le Nom du vent", chat.copy(lastMessage = shared).sharedTitle())
-        assertEquals("Vous : ", chat.copy(lastMessage = shared.copy(senderId = 1)).ownPrefix())
+        assertEquals(UiText.Resource(R.string.messages_preview_own_prefix),
+            chat.copy(lastMessage = shared.copy(senderId = 1)).ownPrefix())
+        assertNull(chat.copy(lastMessage = shared).ownPrefix())
         assertNull(chat.copy(lastMessage = shared.copy(share = book.copy(spoilerHidden = true))).sharedTitle())
         assertNull(chat.copy(lastMessage = shared.copy(removed = true)).sharedTitle())
         assertNull(chat.sharedTitle())

@@ -4,6 +4,7 @@ import com.novelrealm.client.model.FollowRequestSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
@@ -12,9 +13,9 @@ import java.util.UUID
 
 /**
  * One tab of the member lists. [privateList] says the member's lists are closed to the viewer; [summary] is the
- * requests row of the owner's « Abonnés »; [ownerPseudo] names the signed-in member when a route has no pseudo;
- * [suggestions] fill the owner's « Abonnements » when it is empty or short; [removals] are the rows taken away whose
- * notice still offers « Annuler ».
+ * requests row of the owner's Followers tab; [ownerPseudo] names the signed-in member when a route has no username;
+ * [suggestions] fill the owner's Following tab when it is empty or short; [removals] are the rows taken away whose
+ * notice still offers Undo.
  */
 data class MemberListUiState(
     val page: PeoplePage<MemberSummaryResponse> = PeoplePage(),
@@ -38,14 +39,14 @@ data class MemberListUiState(
 
 /**
  * An act the member cannot undo alone, removing a follower or refusing a request: the row leaves at once and [command]
- * goes to the server only once the notice ends without « Annuler », or once the page is gone.
+ * goes to the server only once the notice ends without Undo, or once the page is gone.
  */
 data class ListRemoval(val memberId: Long, val command: MemberCommand)
 
-/** A row muted already, which « Annuler » unmutes and puts back at [index]. */
+/** A row muted already, which Undo unmutes and puts back at [index]. */
 data class MutedRow(val row: MemberSummaryResponse, val index: Int)
 
-data class ListNotice(val message: String, val undo: MutedRow? = null, val id: String = UUID.randomUUID().toString())
+data class ListNotice(val message: UiText, val undo: MutedRow? = null, val id: String = UUID.randomUUID().toString())
 
 /** The requests received the tab row counts: a refusal waiting for its notice to end has already left the list. */
 internal val MemberListUiState.receivedCount: Long

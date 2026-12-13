@@ -2,32 +2,30 @@ package com.novelrealm.mobile.core.ui.novel
 
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
-
-private const val UNTITLED_CHAPTER_PREFIX = "Chapitre "
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 private val LeadingNumber = Regex("""^\s*(?:\p{L}+\.?\s*)?0*(\d+)(?!\d|[.,]\d)""")
 
-/** The title to show: a chapter's title is sometimes blank, and every screen falls back the same way. */
-val ChapterResponse.displayTitle: String
+val ChapterResponse.displayTitle: UiText
     get() = chapterDisplayTitle(title, chapterNumber)
 
-val ChapterDetailResponse.displayTitle: String
+val ChapterDetailResponse.displayTitle: UiText
     get() = chapterDisplayTitle(title, chapterNumber)
 
-fun chapterDisplayTitle(title: String, chapterNumber: Int): String =
-    title.takeIf { it.isNotBlank() } ?: "$UNTITLED_CHAPTER_PREFIX$chapterNumber"
+fun chapterDisplayTitle(title: String, chapterNumber: Int): UiText =
+    if (title.isNotBlank()) UiText.Raw(title)
+    else UiText.Resource(R.string.common_chapter_number, listOf(chapterNumber))
 
-/**
- * « Chapitre 12 · L'éveil », or the title alone when it names the number already, or the number alone. [prefix] names
- * the number: « Ch. » where the line is short.
- */
-fun chapterLine(title: String, chapterNumber: Int, prefix: String = UNTITLED_CHAPTER_PREFIX): String {
+fun chapterLine(title: String, chapterNumber: Int, short: Boolean = false): UiText {
     val shown = title.trim()
+    val resource = if (short) R.string.common_chapter_number_short else R.string.common_chapter_number
+    val number = UiText.Resource(resource, listOf(chapterNumber))
 
     return when {
-        shown.isEmpty() -> "$prefix$chapterNumber"
-        titleNamesNumber(shown, chapterNumber) -> shown
-        else -> "$prefix$chapterNumber · $shown"
+        shown.isEmpty() -> number
+        titleNamesNumber(shown, chapterNumber) -> UiText.Raw(shown)
+        else -> UiText.Resource(R.string.ui_chapter_title_label, listOf(number, shown))
     }
 }
 
@@ -38,7 +36,6 @@ fun chapterLine(title: String, chapterNumber: Int, prefix: String = UNTITLED_CHA
 fun titleNamesNumber(title: String, chapterNumber: Int): Boolean =
     LeadingNumber.find(title)?.groupValues?.get(1) == chapterNumber.toString()
 
-internal fun chapterCountLabel(total: Int, visible: Int? = null): String = when (visible) {
-    null -> "$total " + if (total > 1) "chapitres" else "chapitre"
-    else -> "$visible " + (if (visible > 1) "visibles" else "visible") + " sur $total"
-}
+internal fun chapterCountLabel(total: Int, visible: Int? = null): UiText =
+    if (visible == null) UiText.Plural(R.plurals.ui_chapter_total_count, total)
+    else UiText.Plural(R.plurals.ui_chapter_visible_count, visible, listOf(visible, total))

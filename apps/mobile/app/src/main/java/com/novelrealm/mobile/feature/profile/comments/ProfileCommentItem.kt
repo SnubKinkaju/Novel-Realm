@@ -32,18 +32,23 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
@@ -102,7 +107,7 @@ private fun CommentText(row: CommentRow, veil: NrVeilReason?, events: CommentEve
     Column(Modifier.padding(start = TextInset, end = NrSpace.lg, top = top, bottom = NrSpace.md),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         // Under the same chapter, a comment has no header of its own: its time tells it from the one above.
-        if (!row.context) Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt)) }
+        if (!row.context) Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt).resolve()) }
 
         if (veil != null) {
             NrSpoilerLine(veil, onUnveil)
@@ -145,7 +150,7 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
                 overflow = TextOverflow.Ellipsis) }
         }
 
-        Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt)) }
+        Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt).resolve()) }
     }
 }
 
@@ -165,7 +170,7 @@ private fun CommentQuote(comment: MemberCommentResponse) {
             Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Outlined.Reply, null, Modifier.size(NrSize.iconMeta))
-                NrText(NrTextRole.Meta, "En réponse à un commentaire")
+                NrText(NrTextRole.Meta, stringResource(R.string.profile_comment_replying_to_label))
             }
         }
     }
@@ -208,17 +213,21 @@ private fun CommentFooter(comment: MemberCommentResponse) {
     Muted {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            if (comment.likes > 0) Counter(Icons.Outlined.FavoriteBorder, comment.likes, "j’aime")
+            if (comment.likes > 0) Counter(Icons.Outlined.FavoriteBorder, comment.likes, R.plurals.profile_like_count)
 
-            if (comment.replyCount > 0) Counter(Icons.Outlined.ChatBubbleOutline, comment.replyCount, "réponses")
+            if (comment.replyCount > 0) Counter(Icons.Outlined.ChatBubbleOutline, comment.replyCount,
+                R.plurals.profile_reply_count)
         }
     }
 }
 
 @Composable
-private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Long, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        Icon(icon, label, Modifier.size(NrSize.iconMeta))
+private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Long,
+    @androidx.annotation.PluralsRes label: Int) {
+    val description = pluralStringResource(label, count.toInt(), count.toInt())
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
+        Icon(icon, description, Modifier.size(NrSize.iconMeta))
         NrText(NrTextRole.Meta, count.toString())
     }
 }
@@ -227,9 +236,10 @@ private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count
 private fun Muted(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = content)
 
+@Composable
 private fun chapterLabel(comment: MemberCommentResponse): String {
     val title = comment.chapterTitle.trim()
-    val number = "Ch. ${comment.chapterNumber}"
+    val number = stringResource(R.string.common_chapter_number_short, comment.chapterNumber)
 
     return when {
         title.isEmpty() -> number

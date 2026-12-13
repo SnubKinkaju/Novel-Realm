@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.CreateSocialPostRequest
@@ -29,9 +30,9 @@ internal fun PublishScreen(reviewId: Long, onOpen: (Long) -> Unit,
     val page by model.uiState.collectAsStateWithLifecycle()
     val published = page.published
     val label = when {
-        published != null -> "Voir la publication"
-        page.error != null -> "Réessayer de publier"
-        else -> "Publier dans le Fil"
+        published != null -> stringResource(com.novelrealm.mobile.R.string.feed_published_view_label)
+        page.error != null -> stringResource(com.novelrealm.mobile.R.string.feed_publish_retry_label)
+        else -> stringResource(com.novelrealm.mobile.R.string.feed_publish_to_feed_label)
     }
 
     val status = if (page.busy) NrButtonStatus.Loading else NrButtonStatus.Ready

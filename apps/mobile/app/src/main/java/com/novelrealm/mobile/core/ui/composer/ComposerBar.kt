@@ -56,7 +56,7 @@ data class ComposerBarContent(
     val palette: ReactionPalette = ReactionPalette(),
     val maxLines: Int = DRAFT_MAX_LINES,
     val mentionButton: Boolean = true,
-    val sendLabel: String = "Publier",
+    val sendLabel: String? = null,
     val editing: Boolean = false,
 )
 

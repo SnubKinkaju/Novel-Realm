@@ -25,12 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -140,10 +142,15 @@ private fun PillLabel(spec: NrPillSpec, label: String, modifier: Modifier = Modi
     }
 }
 
-private fun Modifier.pillSemantics(spec: NrPillSpec): Modifier = semantics {
-    spec.clickLabel?.let { onClick(label = it, action = null) }
+@Composable
+private fun Modifier.pillSemantics(spec: NrPillSpec): Modifier {
+    val busy = stringResource(R.string.kit_button_busy_state)
 
-    if (spec.busy) stateDescription = "En cours"
+    return semantics {
+        spec.clickLabel?.let { onClick(label = it, action = null) }
+
+        if (spec.busy) stateDescription = busy
+    }
 }
 
 /** A round icon button ringed with a hairline, the size of [NrCompactControl], beside a pill. */

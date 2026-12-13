@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiChoice
 
@@ -54,7 +56,7 @@ internal fun EmojiSearchGrid(query: String, choices: List<EmojiChoice>?, actions
         choices == null -> Unit
         choices.isEmpty() -> Box(Modifier.fillMaxWidth().padding(NrSpace.xxl), contentAlignment = Alignment.Center) {
             Text(
-                text = "Aucun emoji pour « ${query.trim()} »",
+                text = stringResource(R.string.ui_emoji_search_empty, query.trim()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

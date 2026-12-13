@@ -6,6 +6,8 @@ import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.client.model.SelectedEntryRequest
 import com.novelrealm.mobile.core.data.library.followedNovel
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfDraft
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.library.shelves.shelfState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,9 +18,9 @@ class LibrarySelectionGateTest {
 
     @Test
     fun shelfCountsUseTheFrenchSingularUpToOne() {
-        assertEquals("0 roman", novelCount(0))
-        assertEquals("1 roman", novelCount(1))
-        assertEquals("3 romans", novelCount(3))
+        assertEquals(UiText.Plural(R.plurals.library_novels_count, 0), novelCount(0))
+        assertEquals(UiText.Plural(R.plurals.library_novels_count, 1), novelCount(1))
+        assertEquals(UiText.Plural(R.plurals.library_novels_count, 3), novelCount(3))
     }
 
     @Test

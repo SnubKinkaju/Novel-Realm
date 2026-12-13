@@ -25,12 +25,14 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.motion.rememberPopScale
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -55,25 +57,29 @@ fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Mod
 
     Row(modifier.fillMaxWidth().bleed(scale.bleed).height(scale.row), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            PostAction(ActionLook(Icons.Outlined.ChatBubbleOutline, "Répondre", muted), post.replyCount, scale,
-                events.reply)
+            PostAction(
+                ActionLook(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.ui_comment_reply_label), muted),
+                post.replyCount, scale, events.reply)
         }
 
         Box(Modifier.weight(1f)) {
+            val label = if (post.reacted) R.string.ui_post_unlike_description else R.string.ui_post_like_description
             PostAction(ActionLook(if (post.reacted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                if (post.reacted) "Retirer le j’aime" else "J’aime", heart, pop), post.reactionCount, scale,
+                stringResource(label), heart, pop), post.reactionCount, scale,
                 events.react.takeIf { open })
         }
 
         Box(Modifier.weight(1f)) {
             events.send?.takeIf { open }?.let {
-                ActionGlyph(ActionLook(Icons.AutoMirrored.Outlined.Send, "Envoyer en message", muted), scale, it)
+                ActionGlyph(
+                    ActionLook(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.common_send_in_message),
+                        muted), scale, it)
             }
         }
 
         Box(Modifier.width(scale.row)) {
             events.share?.takeIf { open }?.let {
-                ActionGlyph(ActionLook(Icons.Outlined.Share, "Partager", muted), scale, it)
+                ActionGlyph(ActionLook(Icons.Outlined.Share, stringResource(R.string.common_share), muted), scale, it)
             }
         }
     }

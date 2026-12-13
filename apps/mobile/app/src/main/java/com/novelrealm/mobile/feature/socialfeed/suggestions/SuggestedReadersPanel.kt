@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -83,9 +84,12 @@ private fun FollowingIntro(community: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.xxl),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
         Icon(Icons.Outlined.PersonSearch, null, Modifier.size(NrSize.iconState), tint = colors.onSurfaceVariant)
-        Text("Les publications des lecteurs que vous suivez arriveront ici.", Modifier.padding(top = NrSpace.sm),
+        Text(stringResource(com.novelrealm.mobile.R.string.feed_following_empty_message),
+            Modifier.padding(top = NrSpace.sm),
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-        NrButton(NrButtonSpec("Voir la Communauté", NrButtonKind.Text), community)
+        NrButton(NrButtonSpec(
+            stringResource(com.novelrealm.mobile.R.string.feed_view_community_label), NrButtonKind.Text,
+        ), community)
     }
 }
 

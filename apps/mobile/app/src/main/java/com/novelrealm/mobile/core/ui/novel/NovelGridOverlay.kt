@@ -15,9 +15,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -27,28 +29,30 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 private const val MAX_UNREAD_SHOWN = 999L
 
-internal fun unreadBadge(count: Long) = NrBadgeSpec.Count(count, MAX_UNREAD_SHOWN,
-    description = unreadDescription(count))
+internal fun unreadBadge(count: Long, description: String) = NrBadgeSpec.Count(count, MAX_UNREAD_SHOWN,
+    description = description)
 
 internal fun unreadDescription(count: Long) =
-    if (count == 1L) "1 chapitre non lu" else "$count chapitres non lus"
+    UiText.Plural(R.plurals.ui_novel_unread_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), listOf(count))
 
 internal fun partialReadFraction(readFraction: Float?): Float? = readFraction?.takeIf { it > 0f && it < 1f }
 
-internal fun libraryHeartDescription(inLibrary: Boolean, actionable: Boolean): String = when {
-    !actionable -> "Dans votre bibliothèque"
-    inLibrary -> "Retirer de votre bibliothèque"
-    else -> "Ajouter à votre bibliothèque"
+internal fun libraryHeartDescription(inLibrary: Boolean, actionable: Boolean): Int = when {
+    !actionable -> R.string.ui_novel_in_library_description
+    inLibrary -> R.string.ui_novel_remove_description
+    else -> R.string.ui_novel_add_description
 }
 
 @Composable
 internal fun CoverCount(count: Long, modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
-    NrBadge(unreadBadge(count), modifier, owner = owner)
+    NrBadge(unreadBadge(count, unreadDescription(count).resolve()), modifier, owner = owner)
 }
 
 @Composable
@@ -66,7 +70,7 @@ internal fun LibraryHeart(inLibrary: Boolean, onToggle: (() -> Unit)?, modifier:
     owner: NrAppearance = materialAppearance()) {
     val colors = owner.colors
     val icon = if (inLibrary) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder
-    val label = libraryHeartDescription(inLibrary, onToggle != null)
+    val label = stringResource(libraryHeartDescription(inLibrary, onToggle != null))
 
     if (onToggle != null) {
         NrIconButton(NrIconButtonSpec(label, icon, NrIconKind.Tonal, checked = inLibrary), onToggle, modifier, owner =

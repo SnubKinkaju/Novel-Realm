@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
@@ -35,14 +37,17 @@ class ReaderSettingsSheetTest {
             }
         }
 
-        compose.onNodeWithText("Sépia").performScrollTo().performClick()
-        compose.onNodeWithText("Serif").performScrollTo().performClick()
-        changeSlider("Taille du texte", 22f)
-        changeSlider("Interligne", 2f)
-        changeSlider("Espace entre les paragraphes", 1.8f)
-        changeSlider("Marges latérales", 32f)
-        listOf("Justifier le texte", "Garder l’écran allumé", "Plein écran", "Commentaires dans le texte",
-            "Réactions sous les paragraphes").forEach { label ->
+        compose.onNodeWithText(appText(R.string.reader_theme_sepia_label)).performScrollTo().performClick()
+        compose.onNodeWithText(appText(R.string.reader_font_serif_label)).performScrollTo().performClick()
+        changeSlider(R.string.reader_settings_text_size_label, 22f)
+        changeSlider(R.string.reader_settings_line_spacing_label, 2f)
+        changeSlider(R.string.reader_settings_paragraph_spacing_label, 1.8f)
+        changeSlider(R.string.reader_settings_margins_label, 32f)
+        listOf(R.string.reader_settings_justify_label, R.string.reader_settings_keep_screen_on_label,
+            R.string.reader_settings_fullscreen_label, R.string.reader_settings_inline_comments_label,
+            R.string.reader_settings_paragraph_reactions_label).forEach { resourceId ->
+
+            val label = appText(resourceId)
             compose.onNodeWithText(label).performScrollTo().performClick()
         }
 
@@ -51,16 +56,22 @@ class ReaderSettingsSheetTest {
             fullscreen = false, margin = 32, inTextComments = false, inTextReactions = false)
         compose.runOnIdle { assertEquals(expected, preferences) }
 
-        val reset = compose.onNodeWithText("Rétablir les réglages par défaut").performScrollTo()
-        val sheet = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Réglages de lecture"))
+        val resetLabel = appText(R.string.reader_settings_reset_label)
+        val title = appText(R.string.reader_style_title)
+        val reset = compose.onNodeWithText(resetLabel).performScrollTo()
+        val sheet = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title))
         assertEquals(sheet.fetchSemanticsNode().boundsInRoot.bottom, reset.fetchSemanticsNode().boundsInRoot.bottom, 1f)
         reset.performClick()
-        compose.onNodeWithText("Réglages de lecture").assertIsDisplayed()
+        compose.onNodeWithText(title).assertIsDisplayed()
         compose.runOnIdle { assertEquals(ReaderPreferences.DEFAULT, preferences) }
     }
 
-    private fun changeSlider(label: String, value: Float) {
+    private fun changeSlider(resourceId: Int, value: Float) {
+        val label = appText(resourceId)
         compose.onNodeWithContentDescription(label).performScrollTo().performSemanticsAction(
             SemanticsActions.SetProgress) { it(value) }
     }
+
+    private fun appText(resourceId: Int): String =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(resourceId)
 }

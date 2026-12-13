@@ -7,6 +7,8 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -17,7 +19,9 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
  */
 @Composable
 fun NrPageError(message: String, retry: () -> Unit, modifier: Modifier = Modifier) {
-    val commands = remember(retry) { listOf(EmptyScreenCommand("Réessayer", Icons.Rounded.Refresh, retry)) }
+    val retryLabel = stringResource(R.string.common_retry)
+
+    val commands = remember(retry, retryLabel) { listOf(EmptyScreenCommand(retryLabel, Icons.Rounded.Refresh, retry)) }
 
     EmptyContent(message, modifier.fillMaxWidth().padding(vertical = NrSpace.lg), commands, decoration = {})
 }

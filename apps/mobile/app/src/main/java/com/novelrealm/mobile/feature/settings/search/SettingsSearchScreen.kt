@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -41,7 +42,7 @@ import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
-import com.novelrealm.mobile.feature.settings.hub.settingsDirectory
+import com.novelrealm.mobile.feature.settings.hub.settingsEntry
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -62,7 +63,15 @@ internal fun SettingsSearchScreen(navigation: SettingsSearchNavigation, modifier
     Scaffold(modifier, bars = ScaffoldBars(topBar = {
         SearchBar(query, { value -> query = value }, navigation.onBack, focus::clearFocus)
     })) { inset ->
-        val index = settingsIndex(settingsDirectory.map { SettingsSection(it.page, it.label, preferences(it.page)) })
+        val sections = listOf(
+            searchSection(Page.Appearance, preferences), searchSection(Page.Library, preferences),
+            searchSection(Page.Reader, preferences), searchSection(Page.Downloads, preferences),
+            searchSection(Page.Account, preferences), searchSection(Page.Notifications, preferences),
+            searchSection(Page.Storage, preferences), searchSection(Page.Privacy, preferences),
+            searchSection(Page.Advanced, preferences), searchSection(Page.About, preferences),
+        )
+
+        val index = settingsIndex(sections)
         val results by produceState<List<SettingsSearchResult>?>(null, index) {
             snapshotFlow { query }.collectLatest { value = if (it.isBlank()) null else index.search(it) }
         }
@@ -70,11 +79,19 @@ internal fun SettingsSearchScreen(navigation: SettingsSearchNavigation, modifier
         Crossfade(results, label = "results") { found ->
             when {
                 found == null -> Unit
-                found.isEmpty() -> EmptyScreen("Aucun résultat trouvé")
+                found.isEmpty() -> EmptyScreen(
+                    stringResource(com.novelrealm.mobile.R.string.settings_search_no_results))
                 else -> SettingsSearchResults(found, list, inset) { navigation.onOpen(it.page, it.key) }
             }
         }
     }
+}
+
+@Composable
+private fun searchSection(page: Page, preferences: @Composable (Page) -> List<Preference>): SettingsSection {
+    val entry = settingsEntry(page)
+
+    return SettingsSection(page, stringResource(entry.label), preferences(page))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +101,9 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onBack: () -> Un
         AppBar(titleContent = { SearchField(query, onQuery, onDone) }, options = AppBarOptions(
             navigateUp = onBack, actions = {
                 if (query.isNotEmpty()) {
-                    NrIconButton(NrIconButtonSpec("Effacer", Icons.Rounded.Close), { onQuery("") })
+                    NrIconButton(NrIconButtonSpec(
+                        stringResource(com.novelrealm.mobile.R.string.settings_search_clear_label),
+                        Icons.Rounded.Close), { onQuery("") })
                 }
             }))
         HorizontalDivider()
@@ -104,7 +123,8 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> 
         keyboardActions = KeyboardActions(onSearch = { onDone() }),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), decorationBox = { field ->
             if (query.isEmpty()) {
-                Text("Rechercher les paramètres", color = MaterialTheme.colorScheme.onSurfaceVariant, style = style)
+                Text(stringResource(com.novelrealm.mobile.R.string.settings_search_hint),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = style)
             }
 
             field()

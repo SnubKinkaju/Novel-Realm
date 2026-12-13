@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.GifAvailabilityResponse
@@ -156,7 +158,7 @@ class ChapterCommentsViewModelComposerTest {
         viewModel.onAction(ChapterCommentsAction.StartNewThread)
         viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo"))
         viewModel.onAction(ChapterCommentsAction.Send)
-        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.sendError)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.sendError)
 
         viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo !"))
 
