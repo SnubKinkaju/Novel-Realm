@@ -26,7 +26,7 @@ import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNotice
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryUiState
 
 /**
- * « Télécharger »: on Android 8 and 9 the gallery needs the storage permission, asked at the gesture; refused, the
+ * “Download”: on Android 8 and 9 the gallery needs the storage permission, asked at the gesture; refused, the
  * item is saved in a file the member chooses.
  */
 @Composable

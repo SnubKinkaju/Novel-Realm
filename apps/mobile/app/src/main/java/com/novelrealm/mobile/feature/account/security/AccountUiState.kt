@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.account.security
 
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 internal const val PASSWORD_MIN_LENGTH = 8
 
@@ -30,26 +31,26 @@ data class AccountUiState(
     val isGoogleAccount: Boolean = false,
     val passwordForm: PasswordForm = PasswordForm(),
     val isChangingPassword: Boolean = false,
-    val passwordError: String? = null,
+    val passwordError: UiText? = null,
     val passwordChanged: Boolean = false,
     val isDeleting: Boolean = false,
-    val deleteError: String? = null,
+    val deleteError: UiText? = null,
     val accountDeleted: Boolean = false,
     val email: String? = null,
     val loadError: ApiResult.Error? = null,
+    val newPasswordError: UiText? = null,
 ) {
 
     val canChangePassword: Boolean get() = passwordForm.isComplete && !isChangingPassword
 }
 
 internal fun AccountUiState.withPasswordForm(form: PasswordForm): AccountUiState =
-    copy(passwordForm = form, passwordError = null, passwordChanged = false)
+    copy(passwordForm = form, passwordChanged = false,
+        passwordError = passwordError.takeIf { form.currentPassword == passwordForm.currentPassword },
+        newPasswordError = newPasswordError.takeIf { form.newPassword == passwordForm.newPassword })
 
 internal fun AccountUiState.changingPassword(): AccountUiState =
-    copy(isChangingPassword = true, passwordError = null, passwordChanged = false)
+    copy(isChangingPassword = true, passwordError = null, newPasswordError = null, passwordChanged = false)
 
 internal fun AccountUiState.passwordChanged(): AccountUiState =
     copy(isChangingPassword = false, passwordChanged = true, passwordForm = PasswordForm())
-
-internal fun AccountUiState.passwordRefused(message: String): AccountUiState =
-    copy(isChangingPassword = false, passwordError = message)

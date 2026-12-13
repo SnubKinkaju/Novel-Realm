@@ -1,22 +1,23 @@
 package com.novelrealm.module.messaging.conversation;
 
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.projection.MemberProjectionClient;
 import com.novelrealm.module.messaging.projection.MemberProjectionClient.FollowProjection;
 import com.novelrealm.module.messaging.settings.MessagingSettingsResponse.EffectiveAudience;
 import com.novelrealm.module.messaging.settings.MessagingSettingsService;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class ConversationService {
@@ -101,7 +102,7 @@ public class ConversationService {
                     """).param(context.viewer()).query(Long.class).single();
 
             if (starts >= MAX_STRANGER_STARTS_PER_DAY) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Vous avez atteint la limite de nouvelles demandes sur 24 heures.");
+                throw new ApiException(MessagingErrorKind.MESSAGE_REQUEST_DAILY_LIMIT);
             }
 
             jdbc.sql("UPDATE dm_member SET state = 'REQUEST' WHERE conversation_id = ? AND user_id = ?")
@@ -118,7 +119,7 @@ public class ConversationService {
                 .params(sender, recipient).query(Boolean.class).single());
 
         if (!allowed) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce membre ne reçoit pas vos messages.");
+            throw new ApiException(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
         }
     }
 
@@ -140,7 +141,7 @@ public class ConversationService {
         var context = access.lock(viewer, conversation);
 
         if (context.state().equals("REQUEST")) {
-            throw MessagingAccessService.conflict("Refusez la demande.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.REQUEST_DECLINE_REQUIRED);
         }
 
         jdbc.sql("""
@@ -161,7 +162,7 @@ public class ConversationService {
         }
 
         if (!context.state().equals("REQUEST")) {
-            throw MessagingAccessService.conflict("Aucune demande à traiter.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.NO_PENDING_REQUEST);
         }
 
         jdbc.sql("UPDATE dm_member SET state = ? WHERE conversation_id = ? AND user_id = ?")
@@ -174,7 +175,7 @@ public class ConversationService {
         var context = access.lock(viewer, conversation);
 
         if (context.firstSender() == null || (!context.state().equals("ACTIVE") && (request.archived() != null || request.pinned() != null))) {
-            throw MessagingAccessService.conflict("Acceptez la demande avant de classer la conversation.");
+            throw MessagingAccessService.conflict(MessagingErrorKind.CONVERSATION_SORT_REQUIRES_ACCEPTANCE);
         }
 
         if (Boolean.TRUE.equals(request.pinned())) {
@@ -187,7 +188,7 @@ public class ConversationService {
                     .params(viewer, conversation).query(Long.class).single();
 
             if (others >= 3) {
-                throw MessagingAccessService.conflict("Vous pouvez épingler trois conversations.");
+                throw new ApiException(MessagingErrorKind.PIN_LIMIT, Map.of("max", 3));
             }
         }
 

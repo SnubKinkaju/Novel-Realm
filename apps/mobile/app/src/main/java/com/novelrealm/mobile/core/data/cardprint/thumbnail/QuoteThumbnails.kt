@@ -46,7 +46,7 @@ class QuoteThumbnails internal constructor(
     private val store: QuoteCardStore?,
 ) {
     private val printing = Mutex()
-    private var scenes: SceneSet? = null
+    private var scenes: LocalizedScenes? = null
     private val cards = object : LruCache<String, Bitmap>(CARD_CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -56,7 +56,8 @@ class QuoteThumbnails internal constructor(
     suspend fun print(request: ThumbnailRequest): Bitmap? = printing.withLock {
         val set = scenes() ?: return null
         val card = design(request)
-        val key = "${request.width}/${request.format}/$card/${request.photoUrl}/${request.passage}"
+        val locale = media.resources.configuration.locales.toLanguageTags()
+        val key = "$locale/${request.width}/${request.format}/$card/${request.photoUrl}/${request.passage}"
 
         cards[key]?.let { return it }
 
@@ -80,7 +81,7 @@ class QuoteThumbnails internal constructor(
             set.pages(card, text)
         }
 
-        CardShipment(pages, request.passage.chapter, CardExporter.caption(card, text))
+        CardShipment(pages, request.passage.chapter, CardExporter.caption(card, text, set.wording))
     }
 
     /**
@@ -133,11 +134,24 @@ class QuoteThumbnails internal constructor(
         return covers.get(key) ?: media.image(resolved, enlarge = full)?.also { covers.put(key, it) }
     }
 
-    private suspend fun scenes(): SceneSet? = scenes ?: try {
-        media.prepare { SceneSet(media.assets) }.also { scenes = it }
-    } catch (_: IOException) {
-        null
+    /**
+     * The scenes in the app's current language. The printer outlives a change of language, its ViewModel surviving the
+     * recreation, so scenes worded in the former language are made again rather than kept.
+     */
+    private suspend fun scenes(): SceneSet? {
+        val resources = media.resources
+        val locale = resources.configuration.locales.toLanguageTags()
+
+        scenes?.takeIf { it.locale == locale }?.let { return it.set }
+
+        return try {
+            media.prepare { SceneSet(resources) }.also { scenes = LocalizedScenes(locale, it) }
+        } catch (_: IOException) {
+            null
+        }
     }
+
+    private class LocalizedScenes(val locale: String, val set: SceneSet)
 
     companion object {
         private const val CARD_CACHE_BYTES = 16 * 1024 * 1024

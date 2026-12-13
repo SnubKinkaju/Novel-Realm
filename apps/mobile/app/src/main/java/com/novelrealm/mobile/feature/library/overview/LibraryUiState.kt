@@ -9,18 +9,18 @@ import com.novelrealm.client.model.ShelfScopeType
 import com.novelrealm.client.model.ShelfSummaryResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.network.userMessage
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.error.withoutStatusText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.library.cache.LibraryTabPage
 import com.novelrealm.mobile.feature.library.cache.keptFor
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
-import com.novelrealm.mobile.feature.library.selection.LibraryUndo
+import com.novelrealm.mobile.feature.library.selection.LibraryNotice
 import com.novelrealm.mobile.feature.library.tabs.tabKey
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
-import java.util.UUID
 
 data class LibraryRangeAnchor(val scope: ShelfScopeType, val categoryId: Long?, val novelId: Long)
 
@@ -38,20 +38,20 @@ data class LibraryUiState(
     val busy: Boolean = false,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val overviewError: String? = null,
-    val error: String? = null,
+    val overviewError: UiText? = null,
+    val error: UiText? = null,
     val offline: Boolean = false,
     val overviewOffline: Boolean = false,
-    val pageError: String? = null,
+    val pageError: UiText? = null,
     val refreshing: Boolean = false,
     val lastSyncMillis: Long? = null,
     val writingShelf: Boolean = false,
-    val shelfError: String? = null,
+    val shelfError: UiText? = null,
     val notices: List<LibraryNotice> = emptyList(),
     val downloads: LibraryDownloadUiState = LibraryDownloadUiState(),
     val tabPages: Map<String, LibraryTabPage> = emptyMap(),
 ) {
-    val message: String? get() = notices.firstOrNull()?.text
+    val message: UiText? get() = notices.firstOrNull()?.text
     val filtered: Boolean get() = criteria.query.isNotBlank() || criteria.status != null || criteria.unread ||
         criteria.excludeUnread
     val selecting: Boolean get() = selection.isNotEmpty() || filingShelfId != null
@@ -63,9 +63,6 @@ data class LibraryUiState(
 
     val selectedItems: List<LibraryItemResponse> get() = visibleItems.filter { it.novel.id in selection }
 }
-
-data class LibraryNotice(val id: String, val text: String, val undo: List<LibraryUndo> = emptyList(),
-    val retry: Boolean = false)
 
 /** The library with its downloads: a novel the « Téléchargés » filter now hides leaves the selection. */
 internal fun LibraryUiState.withDownloads(downloads: LibraryDownloadUiState): LibraryUiState =
@@ -95,15 +92,13 @@ internal fun LibraryUiState.withOverview(shelves: ApiResult<ShelfSummaryResponse
 internal fun LibraryUiState.withResumeTarget(id: Long, target: ResumeChapter?) =
     copy(resumeTargets = if (target == null) resumeTargets - id else resumeTargets + (id to target))
 
-internal fun LibraryUiState.withNotice(text: String, undo: List<LibraryUndo> = emptyList(),
-    retry: Boolean = false): LibraryUiState =
-    copy(notices = notices + LibraryNotice(UUID.randomUUID().toString(), text, undo, retry))
-
-internal fun ApiResult.Error.libraryMessage(): String = when (code) {
-    null -> withoutStatus("Vérifiez votre connexion et réessayez.")
-    HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."
-    else -> userMessage()
+internal fun ApiResult.Error.libraryMessage(): UiText = when {
+    reason == LIBRARY_SELECTION_CHANGED -> UiText.Resource(R.string.library_selection_changed_message)
+    code == null -> withoutStatusText(UiText.Resource(R.string.library_connection_retry_message))
+    else -> toUiText()
 }
+
+internal const val LIBRARY_SELECTION_CHANGED = "library.selection.changed"
 
 internal fun LibraryUiState.select(novelId: Long, range: Boolean = false): LibraryUiState {
     val anchor = LibraryRangeAnchor(criteria.scope, criteria.categoryId, novelId)

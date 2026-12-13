@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val LARGEST_SHOWN_COUNT = 99L
 
@@ -23,7 +26,7 @@ private const val LARGEST_SHOWN_COUNT = 99L
 @Composable
 fun MessagesButton(unread: () -> Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val count = unread()
-    val description = messagesDescription(count)
+    val description = messagesDescription(count).resolve()
 
     IconButton(onOpen, modifier.semantics { contentDescription = description }) {
         BadgedBox(badge = { messagesBadge(count)?.let { Badge { Text(it) } } }, Modifier.clearAndSetSemantics {}) {
@@ -38,8 +41,7 @@ internal fun messagesBadge(unread: Long): String? = when {
     else -> unread.toString()
 }
 
-internal fun messagesDescription(unread: Long): String = when {
-    unread <= 0 -> "Messages"
-    unread == 1L -> "Messages, 1 conversation non lue"
-    else -> "Messages, $unread conversations non lues"
-}
+internal fun messagesDescription(unread: Long): UiText =
+    if (unread <= 0) UiText.Resource(R.string.ui_messages_title)
+    else UiText.Plural(R.plurals.ui_messages_unread_count, unread.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        listOf(unread))

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
@@ -32,9 +33,12 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import kotlinx.coroutines.launch
 
-private data class MenuRow(val label: String, val icon: ImageVector, val action: () -> Unit,
+private data class MenuRow(val label: UiText, val icon: ImageVector, val action: () -> Unit,
     val destructive: Boolean = false)
 
 /**
@@ -46,19 +50,20 @@ private data class MenuRow(val label: String, val icon: ImageVector, val action:
 internal fun PostMenuSheet(post: SocialPostResponse, events: PostMenuEvents, onDismiss: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val clipLabel = stringResource(R.string.common_post_label)
     val copy = post.copyableText()?.let { text ->
-        MenuRow("Copier le texte", Icons.Outlined.ContentCopy, {
-            scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Publication", text).toClipEntry()) }
+        MenuRow(UiText.Resource(R.string.feed_copy_text_label), Icons.Outlined.ContentCopy, {
+            scope.launch { clipboard.setClipEntry(ClipData.newPlainText(clipLabel, text).toClipEntry()) }
         })
     }
 
     val download = events.download?.takeIf { post.downloadable }
-        ?.let { MenuRow("Télécharger", Icons.Outlined.Download, it) }
+        ?.let { MenuRow(UiText.Resource(R.string.common_download), Icons.Outlined.Download, it) }
 
-    NrSheet(NrSheetSpec("Actions de la publication", titled = false), onDismiss) {
+    NrSheet(NrSheetSpec(stringResource(R.string.feed_post_actions_description), titled = false), onDismiss) {
         Spacer(Modifier.height(NrSpace.sm))
         menuRows(post, events, download, copy).forEach { row ->
-            NrListRow(NrRowSpec(row.label, onClick = {
+        NrListRow(NrRowSpec(row.label.resolve(), onClick = {
                 onDismiss()
                 row.action()
             }, destructive = row.destructive), leading = { Icon(row.icon, null, Modifier.size(NrSize.iconAction)) })
@@ -86,25 +91,28 @@ private fun menuRows(post: SocialPostResponse, events: PostMenuEvents, download:
     val pin = events.pin?.takeIf { post.kind == SocialPostKind.QUOTE }
 
     return if (post.mine) listOfNotNull(
-        pin?.let { MenuRow("Épingler au profil", Icons.Outlined.PushPin, it) },
+        pin?.let { MenuRow(UiText.Resource(R.string.feed_pin_profile_label), Icons.Outlined.PushPin, it) },
         download,
         copy,
-        MenuRow("Supprimer", Icons.Outlined.Delete, events.delete, destructive = true),
+        MenuRow(UiText.Resource(R.string.common_delete), Icons.Outlined.Delete, events.delete, destructive = true),
     ) else listOfNotNull(
         download,
         copy,
-        MenuRow("Masquer", Icons.Outlined.VisibilityOff, events.hide),
-        MenuRow("Mettre en sourdine $pseudo", Icons.AutoMirrored.Outlined.VolumeOff, events.mute),
-        MenuRow("Signaler", Icons.Outlined.Flag, events.report),
-        MenuRow("Bloquer $pseudo", Icons.Outlined.Block, events.block, destructive = true),
+        MenuRow(UiText.Resource(R.string.feed_hide_label), Icons.Outlined.VisibilityOff, events.hide),
+        MenuRow(UiText.Resource(R.string.feed_mute_member_label, listOf(pseudo)),
+            Icons.AutoMirrored.Outlined.VolumeOff, events.mute),
+        MenuRow(UiText.Resource(R.string.common_report), Icons.Outlined.Flag, events.report),
+        MenuRow(UiText.Resource(R.string.feed_block_member_label, listOf(pseudo)),
+            Icons.Outlined.Block, events.block, destructive = true),
     )
 }
 
 /** « Bloquer », the only dialog of the Fil: it ends the follows both ways. */
 @Composable
 internal fun BlockDialog(post: SocialPostResponse, busy: Boolean, confirm: () -> Unit, cancel: () -> Unit) {
-    NrConfirmDialog(NrConfirmation("Bloquer ${post.author.pseudo} ?", "Vos abonnements réciproques seront supprimés.",
-        "Bloquer", destructive = true, busy = busy), NrConfirmEvents(confirm, cancel))
+    NrConfirmDialog(NrConfirmation(stringResource(R.string.feed_block_confirm, post.author.pseudo),
+        stringResource(R.string.feed_block_consequence), stringResource(R.string.common_block), destructive = true,
+        busy = busy), NrConfirmEvents(confirm, cancel))
 }
 
 /** A post whose card or images can be saved: one not veiled that carries them. */

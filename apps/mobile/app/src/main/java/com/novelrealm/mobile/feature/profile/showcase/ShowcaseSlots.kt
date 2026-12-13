@@ -36,6 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ShowcaseNovelResponse
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -78,8 +81,9 @@ private fun SlotsHeader(count: Int) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("$MAX_SHOWCASE romans maximum", style = MaterialTheme.typography.titleSmall)
-            Text("Ils s’affichent en tête de votre profil, dans cet ordre.",
+            Text(pluralStringResource(R.plurals.profile_showcase_limit_title, MAX_SHOWCASE, MAX_SHOWCASE),
+                style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.profile_showcase_order_help),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
 
@@ -93,7 +97,8 @@ private fun SlotsHeader(count: Int) {
 
 @Composable
 private fun ChosenPlace(novel: ShowcaseNovelResponse, remove: () -> Unit) {
-    Box(Modifier.width(SLOT_WIDTH).clickable(role = Role.Button, onClickLabel = "Retirer ${novel.title}",
+    val removeLabel = stringResource(R.string.profile_showcase_remove_description, novel.title)
+    Box(Modifier.width(SLOT_WIDTH).clickable(role = Role.Button, onClickLabel = removeLabel,
         onClick = remove)) {
         NovelCover(novel.coverImageUrl, novel.title, Modifier.fillMaxWidth(), CoverFrame(shape = NrShape.small,
             fallbackTitle = novel.title, artworkKey = novel.title))
@@ -126,9 +131,10 @@ internal fun ShowcaseChoiceRow(choice: ShowcaseChoice, onToggle: () -> Unit) {
     val novel = choice.novel
 
     val dim = if (choice.blocked) ContentAlpha.DISABLED else 1f
+    val blockedDescription = pluralStringResource(R.plurals.profile_showcase_limit_reached, MAX_SHOWCASE, MAX_SHOWCASE)
     Row(Modifier.fillMaxWidth().heightIn(min = NrSize.twoLineRow).toggleable(choice.chosen, role = Role.Checkbox) {
         onToggle()
-    }.semantics { if (choice.blocked) stateDescription = "$MAX_SHOWCASE romans déjà choisis" }
+    }.semantics { if (choice.blocked) stateDescription = blockedDescription }
         .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm).alpha(dim),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
         NovelCover(novel.coverImageUrl, null, Modifier.width(ROW_COVER_WIDTH).clip(NrShape.tiny),

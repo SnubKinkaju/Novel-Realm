@@ -91,6 +91,16 @@ class SocialPublicationControllerIntegrationTest {
     }
 
     @Test
+    void oversizedPostsIdentifyTheFieldAndItsLimit() throws Exception {
+        var error = publish(author, "long-post", Map.of("text", "x".repeat(1001)), 400);
+
+        assertThat(error.at("/code").asString()).isEqualTo("VALIDATION_FAILED");
+        assertThat(error.at("/args")).isEqualTo(JSON.createObjectNode());
+        assertThat(error.at("/violations/0/code").asString()).isEqualTo("POST_TOO_LONG");
+        assertThat(error.at("/violations/0/args/max").asString()).isEqualTo("1000");
+    }
+
+    @Test
     void imagesAreReencodedBoundToOnePostAndVeiledByTheirShape() throws Exception {
         call(author, "PUT", "/api/me/community-terms", null, 204);
         upload(author, png(3000, 1500), 403);
@@ -144,7 +154,10 @@ class SocialPublicationControllerIntegrationTest {
         jdbc.sql("INSERT INTO social_post(author_id, kind, body) SELECT ?, 'NOTE', 'Note ' || i FROM generate_series(1, 20) i")
                 .param(author.id()).update();
 
-        publish(author, "twenty-first", Map.of("text", "One more"), 429);
+        var error = publish(author, "twenty-first", Map.of("text", "One more"), 429);
+        assertThat(error.at("/code").asString()).isEqualTo("POST_DAILY_LIMIT");
+        assertThat(error.at("/args/limit").asString()).isEqualTo("20");
+
         jdbc.sql("UPDATE social_post SET published_at = now() - interval '2 days' WHERE author_id = ?").param(author.id()).update();
 
         assertThat(publish(author, "tomorrow", Map.of("text", "One more"), 201).get("kind").asString()).isEqualTo("NOTE");

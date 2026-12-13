@@ -27,6 +27,24 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 class OpenApiSchemaConfigTest {
 
     @Test
+    void errorCodesAreOpenStringsWithTheirStatusesAndNamedArguments() {
+        OpenAPI openApi = api(Map.of());
+        new OpenApiSchemaConfig().schemaConventions().customise(openApi);
+        Map<String, Map<String, Object>> expected = new LinkedHashMap<>();
+        ErrorCatalog.codes().forEach((name, code) -> expected.put(name,
+                Map.of("status", code.status().value(), "args", code.args())));
+
+        for (String body : List.of("ErrorResponse", "ValidationErrorResponse", "FieldViolation")) {
+            Schema<?> component = schema(openApi, body);
+            Schema<?> code = Objects.requireNonNull(component.getProperties().get("code"));
+            assertThat(code.getType()).isEqualTo("string");
+            assertThat(code.getEnum()).isNull();
+            assertThat(code.getExtensions()).containsEntry("x-error-codes", expected);
+            assertThat(component.getRequired()).contains("code", "args");
+        }
+    }
+
+    @Test
     void everyPropertyOfAnAnsweredBodyIsRequiredEvenANullableOne() {
         OpenAPI openApi = api(Map.of(
                 "PageResponseNoteResponse", new ObjectSchema()

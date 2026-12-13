@@ -15,6 +15,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -25,12 +28,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.novelrealm.client.model.ChapterDetailResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
@@ -50,11 +55,12 @@ internal fun NrAppearance.ChapterHeading(
 ) {
     val colors = this.colors
     val scheme = MaterialTheme.colorScheme
-    val title = chapter.displayTitle
+    val title = chapter.displayTitle.resolve()
+    val locale = LocalConfiguration.current.locales[0]
     Column {
         if (!titleNamesNumber(title, chapter.chapterNumber)) {
             BasicText(
-                text = "CHAPITRE ${chapter.chapterNumber}",
+                text = stringResource(R.string.reader_chapter_end_heading, chapter.chapterNumber).uppercase(locale),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                     color = scheme.primary),
             )
@@ -87,7 +93,8 @@ internal fun NrAppearance.ChapterHeading(
         if (wordCount > 0) {
             Spacer(Modifier.height(NrSpace.md))
             CompositionLocalProvider(LocalContentColor provides foreground.copy(alpha = 0.74f)) {
-                NrText(NrTextRole.Meta, "${readingMinutes(wordCount)} min de lecture")
+                NrText(NrTextRole.Meta, pluralStringResource(R.plurals.reader_chapter_reading_time,
+                    readingMinutes(wordCount), readingMinutes(wordCount)))
             }
         }
     }

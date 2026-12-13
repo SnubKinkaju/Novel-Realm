@@ -11,17 +11,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.annotation.RequestScope;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 @Component
 @RequestScope
@@ -98,10 +98,10 @@ public class MemberProjectionClient {
         } catch (HttpClientErrorException.NotFound gone) {
             throw MessagingAccessService.unavailable();
         } catch (RestClientException unavailable) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La lecture du profil est indisponible.", unavailable);
+            throw new ApiException(MessagingErrorKind.PROFILE_UNAVAILABLE);
         }
 
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Lecture indisponible.");
+        throw new ApiException(MessagingErrorKind.MESSAGE_PROJECTION_UNAVAILABLE);
     }
 
     public record FollowProjection(boolean senderFollows, boolean recipientFollows) {}

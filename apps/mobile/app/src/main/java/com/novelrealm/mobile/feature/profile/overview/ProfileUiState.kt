@@ -89,9 +89,7 @@ private fun MemberCommand.supersedes(undo: MemberCommand?): Boolean = when (this
     else -> undo == MemberCommand.Follow || undo == MemberCommand.Unfollow || undo == MemberCommand.CancelRequest
 }
 
-private val memberSinceFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH)
-
-/** The month and year a member joined, "mars 2026", in the device's zone; null when the server hides the date. */
-internal fun memberSinceLabel(memberSince: String?, zone: ZoneId): String? = memberSince
+/** The month and year a member joined, in the app locale and device zone; null when the server hides the date. */
+internal fun memberSinceLabel(memberSince: String?, zone: ZoneId, locale: Locale): String? = memberSince
     ?.let { runCatching { Instant.parse(it) }.getOrNull() }
-    ?.let { memberSinceFormat.format(it.atZone(zone)) }
+    ?.let { DateTimeFormatter.ofPattern("MMMM yyyy", locale).format(it.atZone(zone)) }

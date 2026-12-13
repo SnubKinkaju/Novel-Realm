@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.window.Dialog
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -46,7 +48,7 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
  * the server must carry out while the device is offline.
  */
 data class NrConfirmation(val title: String, val message: String, val confirmLabel: String,
-    val cancelLabel: String = "Annuler", val destructive: Boolean = false, val requiredText: String? = null,
+    val cancelLabel: String? = null, val destructive: Boolean = false, val requiredText: String? = null,
     val input: TextFieldValue = TextFieldValue(), val busy: Boolean = false, val error: String? = null,
     val enabled: Boolean = true) {
     internal val canConfirm get() = enabled && !busy && (requiredText == null || input.text == requiredText)
@@ -91,7 +93,9 @@ private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (Tex
     val token = prompt.requiredText
 
     if (token != null) {
-        NrTextField(NrFieldModel(prompt.input, "Saisir « $token »", error = prompt.error, readOnly = prompt.busy,
+        NrTextField(
+            NrFieldModel(prompt.input, stringResource(R.string.kit_confirm_token_hint, token), error = prompt.error,
+                readOnly = prompt.busy,
             imeAction = ImeAction.Done), NrFieldEvents(onInput, KeyboardActions(onDone = { submit() })),
             Modifier.focusRequester(focus), owner = this@ConfirmationInput)
     } else {
@@ -105,7 +109,8 @@ private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (Tex
 private fun NrAppearance.CancelButton(prompt: NrConfirmation, cancel: () -> Unit, focus: FocusRequester) {
     val initial = if (prompt.requiredText == null) Modifier.focusRequester(focus) else Modifier
     val status = if (prompt.busy) NrButtonStatus.Disabled else NrButtonStatus.Ready
-    NrButton(NrButtonSpec(prompt.cancelLabel, NrButtonKind.Text, status), cancel, initial.fillMaxWidth(), owner =
+    NrButton(NrButtonSpec(prompt.cancelLabel ?: stringResource(R.string.common_cancel), NrButtonKind.Text, status),
+        cancel, initial.fillMaxWidth(), owner =
         this@CancelButton)
 }
 

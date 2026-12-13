@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.ChapterDirection
 import com.novelrealm.mobile.feature.novel.filter.InheritedView
 import com.novelrealm.mobile.feature.novel.filter.ChapterSwipeMode
@@ -28,7 +30,6 @@ import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.data.reading.chapterFavorite
 import com.novelrealm.mobile.core.data.reading.chapterProgress
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -120,7 +121,7 @@ class NovelDetailViewModelTest {
 
         val viewModel = backend.viewModel()
 
-        assertEquals(ApiResult.Error(code = null, message = "").pageMessage(), viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
 
         backend.novelFailure = null
         viewModel.onAction(NovelDetailAction.Retry)

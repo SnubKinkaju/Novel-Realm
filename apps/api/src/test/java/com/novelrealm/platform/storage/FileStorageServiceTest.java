@@ -16,6 +16,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
+
 class FileStorageServiceTest {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0};
@@ -66,12 +69,10 @@ class FileStorageServiceTest {
     @Test
     void aMissingOrUnknownFileIsRefused() {
         assertThatThrownBy(() -> storage.storeImage(file(new byte[0]), 7L, AVATARS, AVATAR_MEGABYTES))
-                .isInstanceOf(InvalidUploadException.class)
-                .hasMessage(FileStorageService.MISSING_FILE);
+                .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.UPLOAD_MISSING));
         byte[] gif = {'G', 'I', 'F', '8'};
         assertThatThrownBy(() -> storage.storeImage(file(gif), 7L, AVATARS, AVATAR_MEGABYTES))
-                .isInstanceOf(InvalidUploadException.class)
-                .hasMessage(FileStorageService.UNSUPPORTED_FORMAT);
+                .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.UPLOAD_UNSUPPORTED_FORMAT));
     }
 
     @Test
@@ -80,9 +81,17 @@ class FileStorageServiceTest {
         System.arraycopy(PNG, 0, large, 0, PNG.length);
 
         assertThatThrownBy(() -> storage.storeImage(file(large), 7L, AVATARS, AVATAR_MEGABYTES))
-                .isInstanceOf(InvalidUploadException.class)
-                .hasMessage("Fichier trop volumineux (max 2 Mo)");
+                .isInstanceOfSatisfying(ApiException.class, failure -> {
+                    assertThat(failure.code()).isEqualTo(Platform.UPLOAD_TOO_LARGE);
+                    assertThat(failure.args().get("maxMegabytes")).isEqualTo(AVATAR_MEGABYTES);
+                });
         assertThat(storage.storeImage(file(large), 7L, BANNERS, BANNER_MEGABYTES)).endsWith(".png");
+    }
+
+    @Test
+    void anImageWithASignatureButNoPixelsHasItsOwnError() {
+        assertThatThrownBy(() -> storage.readEncodedImage(file(PNG), AVATAR_MEGABYTES))
+                .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.IMAGE_UNREADABLE));
     }
 
     @Test

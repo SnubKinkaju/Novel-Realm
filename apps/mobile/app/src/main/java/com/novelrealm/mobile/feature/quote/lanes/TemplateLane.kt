@@ -22,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.quotecard.CardArchive
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
@@ -99,12 +101,13 @@ private fun lookEvents(context: StageContext, position: Int, haptics: NrHaptics)
 private fun AddLook(context: StageContext, haptics: NrHaptics) {
     val full = context.state.looks.size >= CardArchive.MAX_LOOKS
     val colors = context.appearance.colors
+    val description = stringResource(R.string.quote_template_save_description)
 
     Box(Modifier.sizeIn(minWidth = NrSize.touch, minHeight = NrSize.touch).clip(NrShape.circle)
         .clickable(role = Role.Button) {
             if (full) haptics.reject() else context.onAction(ForgeAction.Looks(LookCommand.Save))
         }
-        .semantics { contentDescription = "Enregistrer ce style" }, contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(ADD).alpha(if (full) FAINT else 1f).background(colors.surfaceRaised, NrShape.circle),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Add, null, tint = colors.ink)
@@ -112,17 +115,19 @@ private fun AddLook(context: StageContext, haptics: NrHaptics) {
     }
 }
 
+@Composable
 private fun label(position: Int, template: CardTemplateId): String {
     val saved = position - CardTemplateId.entries.size
 
-    return if (saved >= 0) "Style enregistré ${saved + 1}" else template.label
+    return if (saved >= 0) stringResource(R.string.quote_template_saved_label, saved + 1)
+    else stringResource(template.label)
 }
 
-/** The name of a template, as the reader reads it. */
-internal val CardTemplateId.label: String get() = when (this) {
-    CardTemplateId.VOILE -> "Voile"
-    CardTemplateId.FENETRE -> "Fenêtre"
-    CardTemplateId.LUEUR -> "Lueur"
-    CardTemplateId.CONTREJOUR -> "Contre-jour"
-    CardTemplateId.PAGE -> "Page"
+/** The resource id of the name of a card template. */
+internal val CardTemplateId.label: Int get() = when (this) {
+    CardTemplateId.VOILE -> R.string.quote_template_veil_label
+    CardTemplateId.FENETRE -> R.string.quote_template_window_label
+    CardTemplateId.LUEUR -> R.string.quote_template_glow_label
+    CardTemplateId.CONTREJOUR -> R.string.quote_template_backlight_label
+    CardTemplateId.PAGE -> R.string.quote_template_page_label
 }

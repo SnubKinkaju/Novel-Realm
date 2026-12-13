@@ -19,7 +19,7 @@ import com.novelrealm.mobile.core.designsystem.gesture.selectedRange
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.Sanitized
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.presentationMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.di.appContainer
 import java.time.ZoneId
@@ -97,7 +97,7 @@ class UpdatesViewModel(
                     freshness.loaded()
                     content.update { it.loaded(result.data) }
                 }
-                is ApiResult.Error -> content.update { it.failed(result.presentationMessage(Sanitized)) }
+                is ApiResult.Error -> content.update { it.failed(result.toUiText(Sanitized)) }
             }
         }
     }

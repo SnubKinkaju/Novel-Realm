@@ -7,4 +7,4 @@ import kotlinx.serialization.Serializable
 data object AppearanceRoute : NavKey
 
 /** [onBack] is null beside the list of the settings on a tablet, which has no way back. */
-data class AppearanceNavigation(val onBack: (() -> Unit)?)
+data class AppearanceNavigation(val onBack: (() -> Unit)?, val onLanguage: (() -> Unit)? = null)

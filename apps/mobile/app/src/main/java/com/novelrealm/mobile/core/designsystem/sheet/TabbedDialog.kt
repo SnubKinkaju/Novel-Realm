@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.sheet
 
 import androidx.compose.animation.animateContentSize
@@ -27,7 +28,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.util.fastForEachIndexed
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.tabs.TabText
 import kotlinx.coroutines.launch
 
@@ -49,7 +52,8 @@ fun TabbedDialog(onDismissRequest: () -> Unit, tabOverflowMenuContent: @Composab
 @Composable
 fun TabbedDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     options: TabbedDialogOptions = TabbedDialogOptions(), content: @Composable (Int) -> Unit) {
-    val tabTitles = options.tabTitles
+    val tabTitles = options.tabTitles ?: listOf(stringResource(R.string.common_filter_label),
+        stringResource(R.string.kit_sort_tab_label), stringResource(R.string.common_display_label))
     val pagerState = options.pagerState ?: rememberPagerState { tabTitles.size }
 
     if (tabTitles.isEmpty()) return
@@ -98,7 +102,7 @@ private fun MoreMenu(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = Icons.Rounded.MoreVert,
-                contentDescription = "Autres options",
+                contentDescription = stringResource(R.string.common_more_options_description),
             )
         }
 

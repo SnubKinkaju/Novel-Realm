@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
@@ -136,7 +138,8 @@ private fun QuickSlotButton(slot: QuickSlot, index: Int, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, label = "quickPress")
     val entrance = rememberStaggeredEntrance(index)
-    val label = if (slot.mine) "Retirer ${slot.name}" else "Réagir avec ${slot.name}"
+    val description = if (slot.mine) R.string.ui_reaction_remove_description else R.string.ui_reaction_add_description
+    val label = stringResource(description, slot.name)
 
     Box(
         modifier = Modifier
@@ -200,7 +203,8 @@ private fun MoreButton(index: Int, onMore: () -> Unit) {
                 .background(colors.surfaceContainerHigh, CircleShape)
                 .clickable(role = Role.Button, onClick = onMore),
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Plus de réactions", tint = colors.onSurfaceVariant,
+            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.ui_reactions_more_description),
+                tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(NrSize.iconInline))
         }
     }

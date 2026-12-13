@@ -32,6 +32,7 @@ import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 import java.time.ZoneId
+import java.util.Locale
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 class ProfileViewModelTest {
@@ -269,8 +270,8 @@ class ProfileViewModelTest {
 
     @Test
     fun theJoiningDateReadsAsAMonthAndAYearInTheDevicesZone() {
-        assertEquals("mars 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("UTC")))
-        assertEquals("avril 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("Europe/Paris")))
-        assertNull(memberSinceLabel(null, ZoneId.of("UTC")))
+        assertEquals("March 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("UTC"), Locale.ENGLISH))
+        assertEquals("avril 2026", memberSinceLabel("2026-03-31T23:30:00Z", ZoneId.of("Europe/Paris"), Locale.FRENCH))
+        assertNull(memberSinceLabel(null, ZoneId.of("UTC"), Locale.ENGLISH))
     }
 }

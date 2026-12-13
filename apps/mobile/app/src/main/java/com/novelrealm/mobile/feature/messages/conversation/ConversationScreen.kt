@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.messages.conversation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,16 +12,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
@@ -132,19 +137,39 @@ private fun ConversationFrame(state: ConversationUiState, events: BubbleEvents, 
         events.send(ConversationAction.Refresh)
     }
 
-    val notices = state.notices.map { it.notice } + state.removals.map { it.notice }
-    val queue = NrNoticeQueue(notices) { id, result -> events.send(ConversationAction.ResolveNotice(id, result)) }
-    val bar = if (chat == null) NrTopBarSpec(state.profile?.member?.pseudo ?: "Conversation", events.nav.onBack)
-        else null
-    val frame = NrFrame.Detail(bar, bottomBar = { BottomBar(state, events, bars) })
+    val queue = NrNoticeQueue(state.noticeItems()) { id, result ->
+        events.send(ConversationAction.ResolveNotice(id, result))
+    }
+
+    val frame = NrFrame.Detail(conversationTopBar(state, events.nav), bottomBar = { BottomBar(state, events, bars) })
 
     NrScreen(frame, feedback.copy(notices = queue)) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            if (chat != null) ConversationHeader(chat, state.typing, events.nav, bars.info)
+        ConversationContent(state, events, bars, pad)
+    }
+}
 
-            if (chat != null) MessageTimeline(state, events, TimelineSlots { StartCard(state, events) },
-                Modifier.weight(1f))
-        }
+private fun ConversationUiState.noticeItems(): List<NrNotice> = notices.map { it.notice } + removals.map { pending ->
+    val text = if (pending.key.everyone) R.string.messages_bubble_removed_message
+        else R.string.messages_bubble_deleted_message
+    NrNotice(pending.notice.id, UiText.Resource(text), UiText.Resource(R.string.common_undo))
+}
+
+@Composable
+private fun conversationTopBar(state: ConversationUiState, nav: ConversationNavigation): NrTopBarSpec? {
+    if (state.chat != null) return null
+
+    return NrTopBarSpec(state.profile?.member?.pseudo ?: stringResource(R.string.messages_conversation_title),
+        nav.onBack)
+}
+
+@Composable
+private fun ConversationContent(state: ConversationUiState, events: BubbleEvents, bars: ConversationBars,
+    pad: PaddingValues) {
+    val chat = state.chat ?: return
+
+    Column(Modifier.fillMaxSize().padding(pad)) {
+        ConversationHeader(chat, state.typing, events.nav, bars.info)
+        MessageTimeline(state, events, TimelineSlots { StartCard(state, events) }, Modifier.weight(1f))
     }
 }
 

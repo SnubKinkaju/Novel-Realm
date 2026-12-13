@@ -9,11 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.round
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteAction
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteBoundary
@@ -26,6 +28,8 @@ internal fun HandleAccessibility(viewport: SelectionViewportState) {
     val quote = viewport.quote
     val range = quote.range ?: return
     val density = LocalDensity.current
+    val previousWord = stringResource(R.string.reader_quote_previous_word_action)
+    val nextWord = stringResource(R.string.reader_quote_next_word_action)
     Box(Modifier.fillMaxSize()) {
         QuoteBoundary.entries.forEach { boundary ->
             val target = with(density) {
@@ -36,7 +40,7 @@ internal fun HandleAccessibility(viewport: SelectionViewportState) {
             if (target != null) {
                 val steps = listOf(false, true).mapNotNull { forward ->
                     val moved = range.byWord(quote.blocks, boundary, forward) ?: return@mapNotNull null
-                    CustomAccessibilityAction(if (forward) "Mot suivant" else "Mot précédent") {
+                    CustomAccessibilityAction(if (forward) nextWord else previousWord) {
                         quote.onAction(ChapterQuoteAction.Select(moved))
                         true
                     }
@@ -50,8 +54,10 @@ internal fun HandleAccessibility(viewport: SelectionViewportState) {
 
 @Composable
 private fun AccessibleHandle(boundary: QuoteBoundary, corner: Offset, steps: List<CustomAccessibilityAction>) {
+    val description = stringResource(if (boundary == QuoteBoundary.START)
+        R.string.reader_quote_selection_start_description else R.string.reader_quote_selection_end_description)
     Spacer(Modifier.offset { corner.round() }.size(NrSize.touch).semantics {
-        contentDescription = if (boundary == QuoteBoundary.START) "Début de la sélection" else "Fin de la sélection"
+        contentDescription = description
         customActions = steps
     })
 }

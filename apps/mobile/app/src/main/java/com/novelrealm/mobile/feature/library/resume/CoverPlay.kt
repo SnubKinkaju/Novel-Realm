@@ -2,6 +2,10 @@
 package com.novelrealm.mobile.feature.library.resume
 
 import com.novelrealm.client.model.ResumeChapter
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
-internal fun coverPlayLabel(title: String, chapter: ResumeChapter): String =
-    "Reprendre « $title », chapitre ${chapter.chapterNumber}, ${chapter.scrollPosition} % du chapitre"
+internal fun coverPlayLabel(title: String, chapter: ResumeChapter): UiText = UiText.Resource(
+    R.string.library_resume_cover_description,
+    listOf(title, chapter.chapterNumber, chapter.scrollPosition),
+)

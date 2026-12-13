@@ -6,6 +6,8 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 
 private const val PREVIEW_LENGTH = 72
@@ -23,40 +25,65 @@ internal fun String.messageExcerpt(): String {
 }
 
 /** What a message says on one line, without who sent it. */
-internal fun DirectMessageResponse.preview(): String {
+internal fun DirectMessageResponse.preview(): UiText {
     val title = share?.novelTitle
 
     return when {
-        removed -> "Message retiré"
-        share?.spoilerHidden == true -> "Spoiler masqué"
-        kind == MessageKind.GIF -> "GIF"
-        kind == MessageKind.NOVEL -> listOfNotNull("Roman", title).joinToString(" · ")
-        kind == MessageKind.CHAPTER -> listOfNotNull(share?.chapterNumber?.let { "Chapitre $it" } ?: "Chapitre",
-            title).joinToString(" · ")
-        kind == MessageKind.QUOTE -> listOfNotNull("Citation", title).joinToString(" · ")
-        kind == MessageKind.POST -> post?.postPreview() ?: "Publication"
-        else -> text.orEmpty()
+        removed -> UiText.Resource(R.string.messages_bubble_removed_message)
+        share?.spoilerHidden == true -> UiText.Resource(R.string.messages_preview_spoiler_hidden)
+        kind == MessageKind.GIF -> UiText.Resource(R.string.messages_preview_gif_label)
+        kind == MessageKind.NOVEL -> title?.let { UiText.Resource(R.string.messages_preview_novel_title, listOf(it)) }
+            ?: UiText.Resource(R.string.messages_share_novel_label)
+        kind == MessageKind.CHAPTER -> chapterPreview(title)
+        kind == MessageKind.QUOTE -> title?.let { UiText.Resource(R.string.messages_preview_quote_title, listOf(it)) }
+            ?: UiText.Resource(R.string.messages_preview_quote_label)
+        kind == MessageKind.POST -> post?.postPreview() ?: UiText.Resource(R.string.messages_preview_post_label)
+        else -> UiText.Raw(text.orEmpty())
     }
 }
 
-/** « Publication · LinaMoreau », or « Publication indisponible » once it is gone or out of reach. */
-private fun MessagePostResponse.postPreview(): String =
-    if (available) listOfNotNull("Publication", author?.pseudo).joinToString(" · ") else "Publication indisponible"
+private fun DirectMessageResponse.chapterPreview(title: String?): UiText {
+    val number = share?.chapterNumber
+
+    return when {
+        number != null && title != null -> UiText.Resource(R.string.messages_preview_numbered_chapter_title,
+            listOf(number, title))
+        number != null -> UiText.Resource(R.string.messages_share_chapter_number_label, listOf(number))
+        title != null -> UiText.Resource(R.string.messages_preview_chapter_title, listOf(title))
+        else -> UiText.Resource(R.string.messages_preview_chapter_label)
+    }
+}
+
+/** A shared post names its author, or says it is unavailable. */
+private fun MessagePostResponse.postPreview(): UiText = when {
+    !available -> UiText.Resource(R.string.messages_share_post_unavailable_message)
+    author?.pseudo != null -> UiText.Resource(R.string.messages_preview_post_by, listOf(author.pseudo))
+    else -> UiText.Resource(R.string.messages_preview_post_label)
+}
 
 private val SharedKinds = setOf(MessageKind.NOVEL, MessageKind.CHAPTER, MessageKind.QUOTE)
 
 /** The second line of a conversation row: « Demande envoyée » first while a request waits, « Vous : » before yours. */
-internal fun DirectConversationResponse.previewLine(): String {
-    val waiting = "Demande envoyée".takeIf { status == ConversationStatus.OUTGOING_REQUEST }
-    val message = lastMessage ?: return waiting.orEmpty()
-    val line = (ownPrefix() + message.preview()).messageExcerpt()
+internal fun DirectConversationResponse.previewLine(): List<UiText> {
+    val waiting = if (status == ConversationStatus.OUTGOING_REQUEST) {
+        listOf(UiText.Resource(R.string.messages_preview_request_sent))
+    } else emptyList()
 
-    return listOfNotNull(waiting, line).joinToString(" · ")
+    val message = lastMessage ?: return waiting
+    val preview = message.preview()
+    val line = if (message.senderId != member.id) ownMessageLine(preview) else preview
+
+    return waiting + listOf(line)
 }
 
-/** « Vous : » when the last message is the viewer's, else nothing. */
-internal fun DirectConversationResponse.ownPrefix(): String =
-    if (lastMessage?.senderId?.let { it != member.id } == true) "Vous : " else ""
+/** A complete preview sentence for the viewer’s own message. */
+private fun ownMessageLine(body: UiText): UiText = UiText.Resource(
+    R.string.messages_preview_own_message_line, listOf(UiText.Resource(R.string.messages_bubble_you_label), body))
+
+/** « Vous : » alone, which a row puts before the book of a novel the viewer shared; null when the other one sent it. */
+internal fun DirectConversationResponse.ownPrefix(): UiText? =
+    if (lastMessage?.senderId?.let { it != member.id } != true) null
+    else UiText.Resource(R.string.messages_preview_own_prefix)
 
 /** The title of the novel the last message shares, which a row shows after a book; null for any other message. */
 internal fun DirectConversationResponse.sharedTitle(): String? {

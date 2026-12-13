@@ -15,7 +15,9 @@ import com.novelrealm.mobile.core.data.reading.HistoryRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerMessage
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.presentationMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.history.loading.HistoryLoader
 import java.io.File
@@ -127,7 +129,8 @@ class HistoryViewModel internal constructor(
         viewModelScope.launch {
             val reading = hiddenStore.hide(action.chapterId, action.readAt)
             mutableUiState.update {
-                if (reading == null) it.copy(deleting = false, error = "Impossible de retirer cette lecture.")
+                if (reading == null) it.copy(deleting = false,
+                    error = UiText.Resource(R.string.history_remove_failed_message))
                 else it.copy(hidden = it.hidden + (reading.chapterId to reading.readAt), deleting = false,
                     removals = it.removals + reading)
             }
@@ -147,7 +150,7 @@ class HistoryViewModel internal constructor(
             val restored = hiddenStore.restore(reading)
             mutableUiState.update {
                 when {
-                    !restored -> it.copy(error = "Impossible de rétablir cette lecture.", removals =
+                    !restored -> it.copy(error = UiText.Resource(R.string.history_restore_failed_message), removals =
                         it.removals + reading)
                     it.hidden[reading.chapterId] == reading.readAt -> it.copy(hidden = it.hidden - reading.chapterId)
                     else -> it
@@ -173,7 +176,7 @@ class HistoryViewModel internal constructor(
                 pages.cleared()
             }
             is ApiResult.Error -> mutableUiState.update {
-                it.copy(deleting = false, error = result.presentationMessage(ServerMessage))
+                it.copy(deleting = false, error = result.toUiText(ServerMessage))
             }
         }
     }
@@ -194,7 +197,7 @@ class HistoryViewModel internal constructor(
                     it.copy(libraryIds = it.libraryIds.orEmpty() + id, adding = it.adding - id)
                 }
                 is ApiResult.Error -> mutableUiState.update {
-                    it.copy(error = result.presentationMessage(ServerMessage), adding = it.adding - id)
+                    it.copy(error = result.toUiText(ServerMessage), adding = it.adding - id)
                 }
             }
         }

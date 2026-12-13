@@ -8,25 +8,21 @@ import com.novelrealm.client.model.AuthProviderType
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.userMessage
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.core.ui.error.fieldText
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal const val WRONG_PASSWORD_MESSAGE = "Mot de passe actuel incorrect."
-private const val GOOGLE_PASSWORD_MESSAGE =
-    "Ce compte utilise la connexion Google : le mot de passe se gère chez Google."
-private const val SHORT_PASSWORD_MESSAGE =
-    "Le nouveau mot de passe doit faire au moins $PASSWORD_MIN_LENGTH caractères."
-private const val TOO_MANY_ATTEMPTS_MESSAGE = "Trop de tentatives. Réessayez dans quelques minutes."
 private const val HTTP_TOO_MANY_REQUESTS = 429
 
 class AccountViewModel(
@@ -76,7 +72,7 @@ class AccountViewModel(
             mutableUiState.update { state ->
                 when (result) {
                     is ApiResult.Success -> state.passwordChanged()
-                    is ApiResult.Error -> state.passwordRefused(passwordMessage(result))
+                    is ApiResult.Error -> state.passwordRefused(result)
                 }
             }
         }
@@ -108,18 +104,26 @@ class AccountViewModel(
     }
 }
 
-/** The API answers 403 to a wrong current password, so that it is never read as an expired session. */
-private fun passwordMessage(error: ApiResult.Error): String = when (error.code) {
-    HTTP_FORBIDDEN -> WRONG_PASSWORD_MESSAGE
-    HTTP_CONFLICT -> error.message.ifBlank { GOOGLE_PASSWORD_MESSAGE }
-    HTTP_BAD_REQUEST -> error.message.ifBlank { SHORT_PASSWORD_MESSAGE }
-    HTTP_TOO_MANY_REQUESTS -> error.message.ifBlank { TOO_MANY_ATTEMPTS_MESSAGE }
+private fun AccountUiState.passwordRefused(error: ApiResult.Error): AccountUiState {
+    val current = error.fieldText("currentPassword")
+    val updated = error.fieldText("newPassword") ?: when (error.reason) {
+        "NEW_PASSWORD_REQUIRED", "PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG" -> error.toUiText()
+        else -> null
+    }
+
+    return copy(isChangingPassword = false, newPasswordError = updated,
+        passwordError = current ?: if (updated == null) passwordMessage(error) else null)
+}
+
+private fun passwordMessage(error: ApiResult.Error): UiText = error.catalogueText() ?: when (error.code) {
+    HTTP_FORBIDDEN -> UiText.Resource(R.string.account_password_wrong_current_error)
+    HTTP_CONFLICT -> error.message.takeIf(String::isNotBlank)?.let(UiText::Raw)
+        ?: UiText.Resource(R.string.account_password_google_error)
+    HTTP_BAD_REQUEST -> error.message.takeIf(String::isNotBlank)?.let(UiText::Raw)
+        ?: UiText.Plural(R.plurals.account_password_too_short_error, PASSWORD_MIN_LENGTH)
+    HTTP_TOO_MANY_REQUESTS -> error.message.takeIf(String::isNotBlank)?.let(UiText::Raw)
+        ?: UiText.Resource(R.string.account_password_attempts_error)
     else -> error.accountMessage()
 }
 
-
-internal fun ApiResult.Error.accountMessage(): String = when (code) {
-    null -> withoutStatus("Impossible de joindre le serveur. Vérifiez votre connexion.")
-    HTTP_UNAUTHORIZED -> "Votre session a expiré."
-    else -> userMessage()
-}
+internal fun ApiResult.Error.accountMessage(): UiText = toUiText()

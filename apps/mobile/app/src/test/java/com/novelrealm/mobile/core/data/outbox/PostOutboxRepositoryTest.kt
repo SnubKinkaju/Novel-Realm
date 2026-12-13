@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import com.novelrealm.mobile.core.network.ApiResult
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +89,8 @@ class PostOutboxRepositoryTest {
         val left = outbox.posts.value
         outbox.retry(first.key)
 
-        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(publishMessage(null)))), left)
+        val failure = PostFailure.Request(ApiResult.Error(null, "offline"))
+        assertEquals(listOf(OutboxPost(first, OutboxPhase.Failed(failure))), left)
         assertEquals(listOf("A" to "Premier", "A" to "Second", "A" to "Premier"), received)
         assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
     }
@@ -104,7 +106,7 @@ class PostOutboxRepositoryTest {
         val restored = restarted.posts.value
         restarted.abandon(first.key)
 
-        val interrupted = OutboxPhase.Failed("Publication interrompue.")
+        val interrupted = OutboxPhase.Failed(PostFailure.Interrupted)
         assertEquals(listOf(OutboxPost(first, interrupted), OutboxPost(second, interrupted)), restored)
         assertEquals(listOf(OutboxPost(second, interrupted)), restarted.posts.value)
         assertEquals(listOf(second), slotOf("A").loadQueue("A"))
@@ -161,7 +163,7 @@ class PostOutboxRepositoryTest {
         offline = false
         outbox.retry(draft.key)
 
-        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed(PostFailure.Interrupted))), restored)
         assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
         assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
     }
@@ -209,7 +211,7 @@ class PostOutboxRepositoryTest {
         signIn("A")
 
         assertEquals(emptyList<OutboxPost>(), signedOut)
-        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), outbox.posts.value)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed(PostFailure.Interrupted))), outbox.posts.value)
     }
 
     @Test
@@ -226,7 +228,7 @@ class PostOutboxRepositoryTest {
         outbox.retry(draft.key)
 
         assertEquals(emptyList<OutboxPost>(), expired)
-        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed("Publication interrompue."))), restored)
+        assertEquals(listOf(OutboxPost(draft, OutboxPhase.Failed(PostFailure.Interrupted))), restored)
         assertEquals(listOf("A" to "Le texte de A", "A" to "Le texte de A"), received)
         assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
     }

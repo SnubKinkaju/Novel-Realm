@@ -15,9 +15,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -35,7 +37,7 @@ private val Levels = listOf(0f, 0.3f, 0.55f, 0.8f, 1f)
  */
 data class NrHeatmapData(val values: List<Long>, val leadingBlank: Int)
 
-/** A calendar of activity, like the contribution graph of a code forge, with a legend from "Moins" to "Plus". */
+/** A calendar of activity with a legend showing the scale from least to most active. */
 @Composable
 fun NrHeatmap(data: NrHeatmapData, summary: String, modifier: Modifier = Modifier) {
     val cells = List(data.leadingBlank) { null } + data.values
@@ -67,7 +69,7 @@ fun NrHeatmap(data: NrHeatmapData, summary: String, modifier: Modifier = Modifie
 private fun Legend(color: Color, empty: Color) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs, Alignment.End),
         verticalAlignment = Alignment.CenterVertically) {
-        NrText(NrTextRole.Meta, "Moins")
+        NrText(NrTextRole.Meta, stringResource(R.string.kit_heatmap_less_label))
         Levels.forEach { level ->
             Canvas(Modifier.size(LegendCell)) {
                 drawRoundRect(if (level == 0f) empty else color.copy(alpha = level),
@@ -75,7 +77,7 @@ private fun Legend(color: Color, empty: Color) {
             }
         }
 
-        NrText(NrTextRole.Meta, "Plus")
+        NrText(NrTextRole.Meta, stringResource(R.string.kit_heatmap_more_label))
     }
 }
 

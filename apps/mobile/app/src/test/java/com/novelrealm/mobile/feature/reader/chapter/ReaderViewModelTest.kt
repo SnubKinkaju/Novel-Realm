@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterProgressResponse
@@ -40,7 +42,7 @@ private const val UNKNOWN_CHAPTER_ID = 99L
 private const val SAVED_PERCENT = 40
 private const val END_PERCENT = 100
 private const val LARGE_FONT_SIZE = 24
-private const val OFFLINE_MESSAGE = "Impossible de charger les données. Vérifiez votre connexion et réessayez."
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 private val First = chapterResponse(id = 11L, novelId = NOVEL_ID, chapterNumber = 1)
 private val Second = chapterResponse(id = 12L, novelId = NOVEL_ID, chapterNumber = 2)

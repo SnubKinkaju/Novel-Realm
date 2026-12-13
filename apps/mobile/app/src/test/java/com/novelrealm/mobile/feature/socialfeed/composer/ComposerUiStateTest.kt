@@ -5,9 +5,11 @@ import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.ComposerContextResponse
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.SuggestedChapter
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.foundLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.openingIndex
@@ -15,6 +17,8 @@ import com.novelrealm.mobile.feature.socialfeed.composertools.readLabel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,10 +53,17 @@ class ComposerUiStateTest {
         val card = ComposerUiState(recent).bookCard
 
         assertEquals("Les Marées d'Ardent", card?.title)
-        assertEquals("Ch. 9 · Le phare", card?.line)
-        assertEquals("Ch. 14 · La tempête", ComposerUiState(recent.withChapter(chapter)).bookCard?.line)
-        assertEquals("Roman entier", ComposerUiState(recent.withChapter(null)).bookCard?.line)
-        assertEquals("Ch. 12", ComposerUiState(PostDraft().withBook(novel)).bookCard?.line)
+        assertEquals(
+            UiText.Resource(R.string.ui_chapter_title_label,
+                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf(9)), "Le phare")), card?.line)
+        assertEquals(
+            UiText.Resource(R.string.ui_chapter_title_label,
+                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf(14)), "La tempête")),
+                    ComposerUiState(recent.withChapter(chapter)).bookCard?.line)
+        assertEquals(UiText.Resource(R.string.ui_chapter_whole_novel_label),
+            ComposerUiState(recent.withChapter(null)).bookCard?.line)
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(12)),
+            ComposerUiState(PostDraft().withBook(novel)).bookCard?.line)
         assertTrue(PostDraft().withBook(novel.copy(chapterId = null, chapterNumber = null)).book!!.wholeNovel)
     }
 
@@ -107,11 +118,11 @@ class ComposerUiStateTest {
     fun oneLineSaysWhoWillSeeThePost() {
         val chapterLinked = PostDraft().withRecent(read)
 
-        assertEquals(AudienceLine("Masqué pour ceux qui n’ont pas lu le ch. 9"),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
             ComposerUiState(chapterLinked).audience)
-        assertEquals(AudienceLine("Masqué pour ceux qui n’ont pas lu le ch. 12"),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(12))),
             ComposerUiState(PostDraft().withCard(9, passage)).audience)
-        assertEquals(AudienceLine("Spoiler · masqué pour tous, jusqu’à « Afficher »", declared = true),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_audience), declared = true),
             ComposerUiState(chapterLinked.copy(spoiler = true)).audience)
         assertNull(ComposerUiState(chapterLinked.withChapter(null)).audience)
         assertNull(ComposerUiState(PostDraft(text = "Hm")).audience)
@@ -128,7 +139,7 @@ class ComposerUiStateTest {
         assertNull(listed.linkable)
         assertEquals(listOf(novel), listed.copy(query = "mar").linkable)
         assertEquals(listOf(novel), listed.copy(recent = emptyList()).linkable)
-        assertEquals("Ch. 12 · Auteur", foundLine(novel))
+        assertEquals(UiText.Resource(R.string.feed_novel_chapter_author_line, listOf(12, "Auteur")), foundLine(novel))
         assertNull(foundLine(novel.copy(author = null, chapterNumber = null)))
     }
 
@@ -137,9 +148,16 @@ class ComposerUiStateTest {
         val clock = Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC)
         val chapters = List(10) { chapter.copy(id = it.toLong(), chapterNumber = it + 1) }
 
-        assertEquals("lu il y a 2 h", readLabel("2026-12-06T10:00:00Z", clock))
-        assertEquals("lu hier", readLabel("2026-12-05T08:00:00Z", clock))
-        assertEquals("lu le 2 déc.", readLabel("2026-12-02T08:00:00Z", clock))
+        val dateFormat = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
+
+        assertEquals(
+            UiText.Resource(R.string.ui_read_relative_label,
+                listOf(UiText.Plural(R.plurals.ui_date_relative_hour_count, 2))),
+                    readLabel("2026-12-06T10:00:00Z", dateFormat, clock))
+        assertEquals(UiText.Resource(R.string.ui_read_yesterday_label),
+            readLabel("2026-12-05T08:00:00Z", dateFormat, clock))
+        assertEquals(UiText.Resource(R.string.ui_read_date_label, listOf("2 déc.")),
+            readLabel("2026-12-02T08:00:00Z", dateFormat, clock))
         assertEquals(6, openingIndex(chapters, current = 7))
         assertEquals(0, openingIndex(chapters, current = null))
     }

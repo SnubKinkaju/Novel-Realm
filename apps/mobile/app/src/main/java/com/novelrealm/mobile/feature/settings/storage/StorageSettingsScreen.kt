@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.offline.StorageSpace
@@ -27,16 +30,19 @@ import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsViewMode
 internal fun StorageSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
     viewModel: DownloadSettingsViewModel = viewModel(factory = DownloadSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val format = LocalContext.current::fileSize
     var confirm by rememberSaveable { mutableStateOf(false) }
     ReloadEffect { viewModel.onAction(DownloadSettingsAction.Refresh) }
 
-    PreferenceScaffold(NrTopBarSpec("Données et stockage", onBack), storagePreferences(state.space, ::fileSize) {
+    PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_storage_title), onBack),
+        storagePreferences(state.space, format) {
         confirm = true
     }, modifier)
 
     if (confirm) {
-        NrConfirmDialog(NrConfirmation("Supprimer tous les téléchargements ?",
-            "Les chapitres téléchargés ne seront plus lisibles sans connexion.", "Supprimer", destructive = true),
+        NrConfirmDialog(NrConfirmation(stringResource(R.string.settings_delete_downloads_confirm),
+            stringResource(R.string.settings_delete_downloads_warning), stringResource(R.string.common_delete),
+            destructive = true),
             NrConfirmEvents({
                 confirm = false
                 viewModel.onAction(DownloadSettingsAction.DeleteAll)
@@ -50,15 +56,23 @@ internal fun storageSearchScreen(
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    return storagePreferences(state.space, ::fileSize) {}
+    return storagePreferences(state.space, LocalContext.current::fileSize) {}
 }
 
+@Composable
 internal fun storagePreferences(space: StorageSpace?, format: (Long) -> String, onDeleteAll: () -> Unit):
-    List<Preference> = listOf(
-    Preference.Group("Utilisation du stockage", listOf(
-        Preference.Custom("Stockage interne", "Espace disponible") { StorageInfo(space, format) },
-        Preference.Text("Supprimer tous les téléchargements", PreferenceOptions(
-            subtitle = space?.let { "Utilisé : ${format(it.used)}" }, enabled = (space?.used ?: 0L) > 0L),
+    List<Preference> {
+    val used = space?.used?.let(format)
+    val usedSubtitle = if (used == null) null else stringResource(R.string.settings_storage_used_message, used)
+
+    return listOf(
+    Preference.Group(stringResource(R.string.settings_storage_usage_title), listOf(
+        Preference.Custom(stringResource(R.string.settings_storage_internal_label),
+            stringResource(R.string.settings_storage_available_label)) { StorageInfo(space, format) },
+        Preference.Text(stringResource(R.string.settings_delete_downloads_label), PreferenceOptions(
+            subtitle = usedSubtitle,
+            enabled = (space?.used ?: 0L) > 0L),
             onClick = onDeleteAll),
     )),
-)
+    )
+}

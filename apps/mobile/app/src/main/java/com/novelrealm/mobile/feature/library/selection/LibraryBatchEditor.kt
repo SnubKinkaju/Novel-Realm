@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.library.selection
 import com.novelrealm.client.model.LibraryItemResponse
 import com.novelrealm.client.model.SelectedEntryRequest
 import com.novelrealm.client.model.ShelfScopeType
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
@@ -12,22 +13,28 @@ import com.novelrealm.mobile.core.data.library.shelf.recreateShelf
 import com.novelrealm.mobile.core.data.library.shelf.restoreDestination
 import com.novelrealm.mobile.core.data.library.shelf.restoreOrder
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
+import com.novelrealm.mobile.core.ui.shelfchoice.toUiText
+import com.novelrealm.mobile.feature.library.overview.LIBRARY_SELECTION_CHANGED
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.time.Duration
 import java.time.Instant
 
-internal data class BatchReceipt(val message: String? = null, val undo: List<LibraryUndo> = emptyList())
+internal data class BatchReceipt(val message: UiText? = null,
+    val undo: List<LibraryUndo> = emptyList())
 
 internal data class SelectionOutcome(val completed: Set<Long>, val receipt: BatchReceipt, val error: ApiResult.Error?)
 
-internal data class UndoFailure(val error: ApiResult.Error, val retry: LibraryUndo?)
+internal data class UndoFailure(val message: UiText, val retry: LibraryUndo?)
 
 private fun ApiResult<*>.failure(step: LibraryUndo): UndoFailure? {
     if (this !is ApiResult.Error) return null
 
-    return UndoFailure(this, step.takeIf { code == null || code >= HTTP_INTERNAL_ERROR })
+    return UndoFailure(toUiText(), step.takeIf { code == null || code >= HTTP_INTERNAL_ERROR })
 }
 
 internal class LibraryBatchEditor(
@@ -60,9 +67,10 @@ internal class LibraryBatchEditor(
 
         val message = when {
             undo.isEmpty() -> null
-            action is LibrarySelectionAction.Remove ->
-                if (completed.size == 1) "Roman retiré" else "${novelCount(completed.size)} retirés"
-            else -> if (completed.size == 1) "Roman déplacé" else "${novelCount(completed.size)} déplacés"
+            action is LibrarySelectionAction.Remove -> UiText.Plural(
+                R.plurals.library_removed_novels_message, completed.size)
+            else -> UiText.Plural(
+                R.plurals.library_moved_novels_message, completed.size)
         }
 
         return SelectionOutcome(completed, BatchReceipt(message, undo), failure)
@@ -95,7 +103,7 @@ internal class LibraryBatchEditor(
         val originals = before.associateBy { it.novel.id }
         val undo = action.targets.map { target ->
             val original = originals[target.novelId]?.takeIf { it.membershipVersion == target.membershipVersion }
-                ?: return ApiResult.Error(HTTP_CONFLICT, "La sélection a changé. Réessayez.")
+                ?: return ApiResult.Error(HTTP_CONFLICT, "", reason = LIBRARY_SELECTION_CHANGED)
             LibraryUndo.Removal(original)
         }.sortedBy { it.entry.addedAt }
 
@@ -156,7 +164,7 @@ internal class LibraryBatchEditor(
                 if (current) {
                     val target = SelectedEntryRequest(entry.membershipVersion, original.novel.id)
                     undo(FilingUndo(target, original.categoryIds, emptyList()))
-                } else UndoFailure(ApiResult.Error(HTTP_CONFLICT, "Le rangement de ce roman a changé."), null)
+                } else UndoFailure(UiText.Resource(R.string.ui_shelf_novel_changed_message), null)
             }
         }
 }
@@ -164,14 +172,25 @@ internal class LibraryBatchEditor(
 private const val POSTGRES_MICROSECOND = 1_000L
 
 private suspend fun ShelfFilingRepository.restoreShelf(step: LibraryUndo.EmptyShelf): UndoFailure? {
-    val id = step.restoredId ?: when (val created = recreateShelf(step.name)) {
-        is ApiResult.Error -> return created.failure(step)
-        is ApiResult.Success -> created.data
-    }
+    val shelf = step.restoredId?.let { ShelfRestoration.Restored(it) } ?: recreateShelf(step.name)
 
+    return when (shelf) {
+        is ShelfRestoration.Conflict -> UndoFailure(shelf.toUiText(), null)
+        is ShelfRestoration.Failure -> shelf.error.failure(step)
+        is ShelfRestoration.Restored -> restoreShelfSettings(step, shelf.value)
+    }
+}
+
+private suspend fun ShelfFilingRepository.restoreShelfSettings(step: LibraryUndo.EmptyShelf, id: Long): UndoFailure? {
     val restored = step.copy(restoredId = id)
 
-    val orderFailure = step.nextId?.let { restoreOrder(id, it).failure(restored) }
+    val orderFailure = step.nextId?.let { next ->
+        when (val result = restoreOrder(id, next)) {
+            is ShelfRestoration.Restored -> null
+            is ShelfRestoration.Conflict -> UndoFailure(result.toUiText(), null)
+            is ShelfRestoration.Failure -> result.error.failure(restored)
+        }
+    }
 
     return orderFailure ?: if (step.defaultDestination) {
         restoreDestination(id).failure(restored.copy(nextId = null))

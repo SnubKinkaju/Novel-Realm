@@ -15,6 +15,8 @@ import com.novelrealm.mobile.core.data.passage.isLastPage
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
@@ -85,7 +87,7 @@ class ProfileQuotesViewModel(
         }
     }
 
-    /** « Publier » leaves for the composer and « Envoyer en message » for the root's sheet, which the panel opens. */
+    /** Publish leaves for the composer and Send in a message opens the root's sheet. */
     private fun command(action: ProfileQuotesAction.Command) {
         if (!member.owner) return
 
@@ -155,7 +157,10 @@ class ProfileQuotesViewModel(
                 null
             }
 
-            local.update { it.copy(send = send, message = SHARE_FAILED.takeIf { send == null } ?: it.message) }
+            local.update {
+                val message = UiText.Resource(R.string.profile_quote_share_failed).takeIf { send == null }
+                it.copy(send = send, message = message ?: it.message)
+            }
         }
     }
 
@@ -177,8 +182,6 @@ class ProfileQuotesViewModel(
     }
 
     companion object {
-        private const val SHARE_FAILED = "Impossible de partager la carte."
-
         internal fun factory(member: ProfileTabKey) = viewModelFactory {
             initializer {
                 val container = appContainer()

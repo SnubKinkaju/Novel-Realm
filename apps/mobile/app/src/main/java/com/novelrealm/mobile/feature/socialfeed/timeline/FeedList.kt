@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,9 @@ internal fun FeedList(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) ->
     LazyColumn(Modifier.fillMaxSize(), page.list, PaddingValues(top = page.top, bottom = LIST_END)) {
         when {
             !state.loaded && state.error == null -> item(key = "loading") { PostSkeleton() }
-            !state.loaded -> filling("error") { FeedError(state.error.orEmpty(), { send(FeedAction.Retry) }, it) }
+            !state.loaded -> filling("error") {
+                FeedError(state.error?.resolve().orEmpty(), { send(FeedAction.Retry) }, it)
+            }
             state.visible.isEmpty() && !state.sending -> filling("empty") {
                 if (page.scope == FeedScope.Community) CommunityEmpty(it) else FollowingEmpty(hooks.elsewhere, it)
             }
@@ -102,7 +105,9 @@ private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (Feed
 
     when (state.older) {
         OlderPage.Loading -> item(key = OLDER_KEY) { NrLoadingFooter() }
-        OlderPage.Failed -> item(key = OLDER_KEY) { NrPageError(state.error.orEmpty(), { send(FeedAction.Retry) }) }
+        OlderPage.Failed -> item(key = OLDER_KEY) {
+            NrPageError(state.error?.resolve().orEmpty(), { send(FeedAction.Retry) })
+        }
         OlderPage.Idle -> Unit
     }
 

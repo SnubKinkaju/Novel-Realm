@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.comments
 
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
@@ -14,7 +15,7 @@ data class ProfileCommentsUiState(
     val onlyYou: Boolean = false,
     val page: ProfilePage<MemberCommentResponse> = ProfilePage(),
     val removals: List<PendingCommit<MemberCommentResponse>> = emptyList(),
-    val message: String? = null,
+    val message: UiText? = null,
 ) {
     val rows: List<CommentRow> get() {
         val removed = removals.keys()

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.designsystem.button.NrButton
@@ -39,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -59,7 +61,8 @@ internal fun SendToSheet(state: SendToUiState, onAction: (SendToAction) -> Unit,
     val item = state.item ?: return
     val place = Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.xs)
 
-    NrSheet(NrSheetSpec("Envoyer", initiallyExpanded = true, allowPartial = false), onDismiss) {
+    val sendLabel = stringResource(com.novelrealm.mobile.R.string.messages_send_label)
+    NrSheet(NrSheetSpec(sendLabel, initiallyExpanded = true, allowPartial = false), onDismiss) {
         when (item) {
             is SendItem.Share -> SharePreview(item.card, place)
             is SendItem.Post -> PostShareCard(item.post, place.fillMaxWidth())
@@ -79,8 +82,9 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
     val quote = card.quoteText?.takeIf { card.quoteId != null }
     val detail = when {
         quote != null -> card.novelTitle
-        card.chapterNumber != null -> "Chapitre ${card.chapterNumber}"
-        else -> "Roman"
+        card.chapterNumber != null -> stringResource(
+            com.novelrealm.mobile.R.string.messages_share_chapter_number_label, card.chapterNumber)
+        else -> stringResource(com.novelrealm.mobile.R.string.messages_share_novel_label)
     }
 
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.md), Alignment.CenterVertically) {
@@ -92,8 +96,10 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
             }
         }
 
+    val quotePreview = if (quote == null) null else stringResource(
+        com.novelrealm.mobile.R.string.messages_send_quote_preview, quote)
         Column(Modifier.weight(1f)) {
-            Text(quote?.let { "« $it »" } ?: card.novelTitle, color = colors.onSurface, maxLines = 2,
+            Text(quotePreview ?: card.novelTitle, color = colors.onSurface, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
                 fontStyle = if (quote != null) FontStyle.Italic else null)
             Text(detail, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -106,7 +112,9 @@ private fun SharePreview(card: MessageShareResponse, modifier: Modifier = Modifi
 private fun RecipientSearch(query: String, search: (String) -> Unit) {
     val field = rememberDraftFieldState(query)
 
-    NrSearchField(field.value, NrSearchEvents("Rechercher", { field.edit(it)?.let(search) }),
+    NrSearchField(field.value, NrSearchEvents(
+        stringResource(com.novelrealm.mobile.R.string.messages_mailbox_search_description),
+        { field.edit(it)?.let(search) }),
         Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
 }
 
@@ -115,23 +123,28 @@ private fun RecipientSearch(query: String, search: (String) -> Unit) {
 private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val note = rememberDraftFieldState(state.note)
-    val lines = listOfNotNull(state.reachLine(), state.noteLine())
+    val reachLine = state.reachLine()?.resolve()
+    val noteLine = state.noteLine()?.resolve()
+    val lines = listOfNotNull(reachLine, noteLine)
+    val failureLine = state.failureLine()?.resolve()
     val status = if (state.sending) NrButtonStatus.Loading else NrButtonStatus.Ready
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrTextField(NrFieldModel(note.value, "Ajouter un message", imeAction = ImeAction.Done,
+        NrTextField(NrFieldModel(note.value,
+            stringResource(com.novelrealm.mobile.R.string.messages_send_note_hint), imeAction = ImeAction.Done,
             enabled = !state.sending), NrFieldEvents({ edited ->
             note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
         }))
 
         lines.forEach { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-        state.failureLine()?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error,
+
+        if (failureLine != null) {
+            Text(failureLine, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.error,
                 style = MaterialTheme.typography.bodySmall)
         }
 
-        NrButton(NrButtonSpec(state.buttonLabel(), state = status), { onAction(SendToAction.Send) },
+        NrButton(NrButtonSpec(state.buttonLabel().resolve(), state = status), { onAction(SendToAction.Send) },
             Modifier.fillMaxWidth())
     }
 }

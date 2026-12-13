@@ -8,6 +8,8 @@ import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -28,12 +30,14 @@ internal fun ShowcaseRows(state: CustomizeUiState, navigation: CustomizeNavigati
         { FavoriteCovers(novels.map { it.coverImageUrl to it.title }) }
     }
 
-    TextPreferenceWidget("Romans favoris", options = PreferenceOptions(subtitle = "Aucun".takeIf { novels.isEmpty() },
+    TextPreferenceWidget(stringResource(R.string.profile_favorite_novels_title), options = PreferenceOptions(
+        subtitle = stringResource(R.string.profile_none_label).takeIf { novels.isEmpty() },
         icon = Icons.Outlined.Bookmarks, widget = covers),
         onPreferenceClick = profile?.let { { navigation.onShowcase(it.member.id) } })
 
-    val quote = state.pinned?.content?.quotedText?.let(::excerpt)
-    TextPreferenceWidget("Citation épinglée", options = PreferenceOptions(subtitle = quote ?: "Aucune",
+    val quote = state.pinned?.content?.quotedText?.let { stringResource(R.string.profile_quote_text, excerpt(it)) }
+    TextPreferenceWidget(stringResource(R.string.profile_pinned_quote_title), options = PreferenceOptions(
+        subtitle = quote ?: stringResource(R.string.profile_none_label),
         icon = Icons.Outlined.PushPin), onPreferenceClick = navigation.onPinned)
 }
 
@@ -48,4 +52,4 @@ private fun FavoriteCovers(covers: List<Pair<String?, String>>) {
 }
 
 internal fun excerpt(text: String): String =
-    if (text.length <= EXCERPT_LENGTH) "« $text »" else "« ${text.take(EXCERPT_LENGTH).trimEnd()}… »"
+    if (text.length <= EXCERPT_LENGTH) text else "${text.take(EXCERPT_LENGTH).trimEnd()}…"

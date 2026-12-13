@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +44,9 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.pager.NrPageBar
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
@@ -98,10 +102,17 @@ internal fun HistoryContent(ui: HistoryUiState, onAction: (HistoryAction) -> Uni
     val query = search.value
     val list = rememberLazyListState()
     val rows = remember(ui.entries, ui.hidden, query) { historyMatches(ui.visibleEntries, query) }
+    val searchDescription = stringResource(R.string.common_search)
+    val recentTitle = stringResource(R.string.common_recents_title)
+    val searchHint = stringResource(R.string.history_search_hint)
     val dispatch by rememberUpdatedState(onAction)
     val fetch = ui.canPrefetch && (rows.isEmpty() || !query.isNullOrBlank())
-    val bar = remember(query != null) {
-        historyBar({ search.value }, { search.value = it }, chrome.bell) { dispatch(HistoryAction.AskClearAll) }
+    val bar = remember(query != null, searchDescription, recentTitle, searchHint, chrome.bell) {
+        historyBar(
+            HistoryBarControls({ search.value }, { search.value = it }, chrome.bell,
+                { dispatch(HistoryAction.AskClearAll) }),
+            HistoryBarLabels(searchDescription, recentTitle, searchHint),
+        )
     }
 
     LaunchedEffect(list, chrome.scrollToTop) { chrome.scrollToTop.collect { list.scrollToItem(0) } }
@@ -111,8 +122,11 @@ internal fun HistoryContent(ui: HistoryUiState, onAction: (HistoryAction) -> Uni
 
     Scaffold(modifier, bars = ScaffoldBars(snackbarHost = {
             val pending = ui.removals.associateBy { "${it.accountId}/${it.chapterId}/${it.readAt}" }
-            NrSnackbarHost(NrNoticeQueue(pending.keys.map { NrNotice(it, "Lecture retirée", "Annuler") }) { id,
-                result ->
+            val notices = pending.keys.map { id ->
+                NrNotice(id, UiText.Resource(R.string.history_removed_message), UiText.Resource(R.string.common_undo))
+            }
+
+            NrSnackbarHost(NrNoticeQueue(notices) { id, result ->
                 pending[id]?.let { onAction(HistoryAction.Resolve(it, result == NrNoticeResult.Performed)) }
             })
         }), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0, 0, 0, 0))) { padding ->
@@ -136,10 +150,12 @@ private fun HistoryPlaceholder(ui: HistoryUiState, query: String?, openExplore: 
         LoadingScreen()
     } else if (ui.error == null && ui.pageError == null) {
         val actions = if (query == null && !ui.isOffline) {
-            listOf(EmptyScreenCommand("Explorer", Icons.Rounded.Explore, openExplore))
+            listOf(EmptyScreenCommand(stringResource(R.string.common_explore_title), Icons.Rounded.Explore,
+                openExplore))
         } else null
 
-        EmptyScreen(if (query.isNullOrBlank()) "Rien de lu récemment" else "Aucun résultat trouvé", actions = actions)
+        val messageId = if (query.isNullOrBlank()) R.string.history_empty else R.string.common_no_results_empty
+        EmptyScreen(stringResource(messageId), actions = actions)
     }
 }
 
@@ -151,10 +167,10 @@ private fun HistoryStatus(ui: HistoryUiState, empty: Boolean, action: (HistoryAc
         val error = ui.error.takeIf { ui.deletion == null } ?: ui.pageError.takeIf { empty }
 
         if (error != null) {
-            Text(error, inset, color = MaterialTheme.colorScheme.error)
+            Text(error.resolve(), inset, color = MaterialTheme.colorScheme.error)
 
             val retry = if (ui.pageError != null) HistoryAction.LoadMore else HistoryAction.Refresh
-            TextButton(onClick = { action(retry) }) { Text("Réessayer") }
+            TextButton(onClick = { action(retry) }) { Text(stringResource(R.string.common_retry)) }
         }
     }
 }
@@ -164,39 +180,45 @@ private fun HistoryDialog(target: HistoryDeletion, ui: HistoryUiState, action: (
     val global = target == HistoryDeletion.All
     val wholeNovel = !global
     val cancel = { action(HistoryAction.CancelClear) }
-    val title = if (global) "Tout retirer" else "Supprimer"
-    val confirmLabel = if (global) "Valider" else "Supprimer"
-    val message = if (global) "Êtes-vous sûr(e) ? Tout l’historique et la progression seront effacés."
-        else "Réinitialiser tous les chapitres de ce roman et effacer leur progression ?"
+    val title = stringResource(if (global) R.string.history_clear_all_title else R.string.common_delete)
+    val confirmLabel = stringResource(if (global) R.string.history_clear_all_label else R.string.common_delete)
+    val messageId = if (global) R.string.history_clear_all_confirm else R.string.history_clear_novel_confirm
+    val message = stringResource(messageId)
 
     NrConfirmDialog(NrConfirmation(title, message, confirmLabel, destructive = true, busy = ui.deleting,
-        error = ui.error, enabled = ui.canConfirm(wholeNovel)),
+        error = ui.error?.resolve(), enabled = ui.canConfirm(wholeNovel)),
         NrConfirmEvents({ action(HistoryAction.ConfirmClear(wholeNovel)) }, cancel))
 }
 
 /**
- * Historique's part of the bar it shares: Mihon's search and « Effacer l'historique », or the open search. The bar
- * reads [query] when it draws, so typing reaches the field without handing a new part on each letter.
+ * History’s part of the shared bar: search and clear history, or the open search. The bar reads the query when it
+ * draws, so typing does not hand a new bar to the shell on every letter.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-private fun historyBar(query: () -> String?, change: (String?) -> Unit, bell: () -> NotificationBellSpec?,
-    onClear: () -> Unit) = NrPageBar(
+private fun historyBar(controls: HistoryBarControls, labels: HistoryBarLabels) = NrPageBar(
     actions = {
-        IconButton({ change("") }) { Icon(Icons.Rounded.Search, "Rechercher") }
-        ClearHistoryButton(onClear)
+        IconButton({ controls.change("") }) { Icon(Icons.Rounded.Search, labels.searchDescription) }
+        ClearHistoryButton(controls.clear)
     },
-    mode = if (query() == null) null else {
+    mode = if (controls.query() == null) null else {
         {
-            SearchToolbar(query(), change, options = SearchToolbarOptions(titleContent = { AppBarTitle("Récents") },
-                placeholderText = "Rechercher dans l’historique", windowInsets = WindowInsets(0, 0, 0, 0), actions = {
-                    ClearHistoryButton(onClear)
-                    NotificationBell(bell)
+            SearchToolbar(controls.query(), controls.change,
+                options = SearchToolbarOptions(titleContent = { AppBarTitle(labels.recentTitle) },
+                    placeholderText = labels.searchHint, windowInsets = WindowInsets(0, 0, 0, 0), actions = {
+                    ClearHistoryButton(controls.clear)
+                    NotificationBell(controls.bell)
                 }))
         }
     },
 )
 
+private data class HistoryBarControls(val query: () -> String?, val change: (String?) -> Unit,
+    val bell: () -> NotificationBellSpec?, val clear: () -> Unit)
+
+private data class HistoryBarLabels(val searchDescription: String, val recentTitle: String, val searchHint: String)
+
 @Composable
 private fun ClearHistoryButton(onClear: () -> Unit) {
-    IconButton(onClick = onClear) { Icon(Icons.Outlined.DeleteSweep, "Effacer l’historique") }
+    IconButton(onClick = onClear) { Icon(Icons.Outlined.DeleteSweep,
+        stringResource(R.string.history_clear_description)) }
 }

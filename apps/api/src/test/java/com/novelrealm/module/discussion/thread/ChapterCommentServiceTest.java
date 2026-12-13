@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -23,20 +24,19 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
-import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
-import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.message.CommentRateLimitedException;
-import com.novelrealm.module.discussion.message.InvalidCommentException;
+import com.novelrealm.module.discussion.mention.MentionService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReplyPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
+import com.novelrealm.platform.web.ApiException;
 
 class ChapterCommentServiceTest {
 
@@ -143,8 +143,10 @@ class ChapterCommentServiceTest {
         when(commentRepository.findById(10L)).thenReturn(Optional.of(elsewhere));
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("Hi", 10L)))
-                .isInstanceOf(ChapterCommentNotFoundException.class)
-                .hasMessage("Commentaire introuvable (id 10)");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -171,8 +173,10 @@ class ChapterCommentServiceTest {
     @Test
     void refusesAMessageWithNeitherTextNorGif() {
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("  ", null)))
-                .isInstanceOf(InvalidCommentException.class)
-                .hasMessage("Le message ne peut pas être vide");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.MESSAGE_EMPTY);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -180,8 +184,10 @@ class ChapterCommentServiceTest {
         when(commentRepository.existsByUserIdAndCreatedAtAfter(eq(AUTHOR.id()), any())).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, request("Hi", null)))
-                .isInstanceOf(CommentRateLimitedException.class)
-                .hasMessageContaining("15 secondes");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
+                    assertThat(error.args()).isEqualTo(Map.of("seconds", 15L));
+                });
         verify(commentRepository, never()).save(any());
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }

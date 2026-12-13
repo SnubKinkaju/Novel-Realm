@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
@@ -20,6 +22,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.network.isConnectionFailure
@@ -81,7 +84,7 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
         }
 
         BackHandler(onBack = close)
-        PreferencePage(NrTopBarSpec("Mot de passe", close), modifier) { pad ->
+        PreferencePage(NrTopBarSpec(stringResource(R.string.account_password_title), close), modifier) { pad ->
             PasswordSection(uiState, { onAction(AccountAction.EditPasswordForm(it)) },
                 { onAction(AccountAction.ChangePassword) }, Modifier.padding(pad))
         }
@@ -93,7 +96,8 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
             password = true
         }, onDelete = { delete = true })
 
-        PreferenceScaffold(NrTopBarSpec("Compte", onBack), accountPreferences(uiState, onAction, links), modifier,
+        PreferenceScaffold(NrTopBarSpec(stringResource(R.string.account_title), onBack),
+            accountPreferences(uiState, onAction, links), modifier,
             uiState.feedback(!networkAvailable(), onAction))
     }
 
@@ -102,7 +106,7 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
             onConfirm = { onAction(AccountAction.DeleteAccount) }, onCancel = {
                 delete = false
                 onAction(AccountAction.DismissDeleteError)
-            }), uiState.deleteError)
+            }), uiState.deleteError?.resolve())
     }
 }
 
@@ -110,35 +114,43 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
 internal data class AccountLinks(val onPassword: () -> Unit, val onDelete: () -> Unit)
 
 /** The identity of the member, how they sign in and out, then the deletion of the account, once it is loaded. */
+@Composable
 internal fun accountPreferences(state: AccountUiState, onAction: (AccountAction) -> Unit, links: AccountLinks):
     List<Preference> {
     val loaded = state.pseudo.isNotBlank()
     val google = state.isGoogleAccount
 
     return listOf(
-        Preference.Group("Identité", listOf(
-            Preference.Text("Pseudo", PreferenceOptions(state.pseudo),
+        Preference.Group(stringResource(R.string.account_identity_title), listOf(
+            Preference.Text(stringResource(R.string.account_pseudo_label), PreferenceOptions(state.pseudo),
                 onClick = { onAction(AccountAction.EditProfile) }),
-            Preference.Text("Adresse e-mail", PreferenceOptions(state.email), visible = state.email != null),
+            Preference.Text(stringResource(R.string.account_email_label), PreferenceOptions(state.email),
+                visible = state.email != null),
         ), loaded),
-        Preference.Group("Sécurité", listOf(
-            Preference.Text("Connexion", PreferenceOptions("Google"), visible = google),
-            Preference.Text("Changer le mot de passe", PreferenceOptions("Mot de passe modifié".takeIf {
+        Preference.Group(stringResource(R.string.account_security_title), listOf(
+            Preference.Text(stringResource(R.string.account_sign_in_label),
+                PreferenceOptions(stringResource(R.string.account_google_label)), visible = google),
+            Preference.Text(stringResource(R.string.account_change_password_label), PreferenceOptions(
+                stringResource(R.string.account_password_changed_message).takeIf {
                 state.passwordChanged }), visible = !google, onClick = links.onPassword),
-            Preference.Text("Se déconnecter", onClick = { onAction(AccountAction.Logout) }),
+            Preference.Text(stringResource(R.string.account_sign_out_label),
+                onClick = { onAction(AccountAction.Logout) }),
         ), loaded),
         dangerZonePreferences(links.onDelete).copy(visible = loaded),
     )
 }
 
 /** A failure to reach the server while the device is [offline] is told by the app's strip, not as the account's. */
+@Composable
 private fun AccountUiState.feedback(offline: Boolean, action: (AccountAction) -> Unit): NrScreenFeedback {
     val error = loadError
     val phase = when {
         error != null -> {
             val unreached = error.isConnectionFailure && offline
-            val message = NrMessage(if (unreached) "Hors connexion" else "Compte indisponible",
-                error.accountMessage(), NrMessageActionSpec("Réessayer", { action(AccountAction.Refresh) }))
+            val titleId = if (unreached) R.string.account_offline_title else R.string.account_unavailable_title
+            val title = stringResource(titleId)
+            val message = NrMessage(title, error.accountMessage().resolve(),
+                NrMessageActionSpec(stringResource(R.string.common_retry), { action(AccountAction.Refresh) }))
             if (unreached) NrPhase.Offline(message, false) else NrPhase.Error(message)
         }
         pseudo.isEmpty() -> NrPhase.Loading(NrSkeletonPattern.Row)

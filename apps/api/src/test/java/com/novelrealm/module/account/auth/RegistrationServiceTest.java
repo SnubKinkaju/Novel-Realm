@@ -14,6 +14,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mail.MailSendException;
@@ -56,7 +58,8 @@ class RegistrationServiceTest {
 
         assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
                 .isInstanceOf(EmailAlreadyUsedException.class)
-                .hasMessage("L'email alice@example.com est déjà utilisé");
+                .extracting(exception -> ((EmailAlreadyUsedException) exception).code().name())
+                .isEqualTo("EMAIL_TAKEN");
         verify(userRepository, never()).save(any());
     }
 
@@ -67,7 +70,8 @@ class RegistrationServiceTest {
 
         assertThatThrownBy(() -> service.register(variant, client))
                 .isInstanceOf(EmailAlreadyUsedException.class)
-                .hasMessage("L'email alice@example.com est déjà utilisé");
+                .extracting(exception -> ((EmailAlreadyUsedException) exception).code().name())
+                .isEqualTo("EMAIL_TAKEN");
         verify(userRepository, never()).save(any());
     }
 
@@ -80,7 +84,7 @@ class RegistrationServiceTest {
                 service.register(new RegisterRequest("Alice", " Alice@Example.COM ", PASSWORD), client);
 
         assertThat(response.email()).isEqualTo(EMAIL);
-        verify(welcomeMailService).send(EMAIL, "Alice");
+        verify(welcomeMailService).send(EMAIL, "Alice", null);
     }
 
     @Test
@@ -113,17 +117,35 @@ class RegistrationServiceTest {
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getLanguage()).isNull();
         assertThat(saved.getValue().getPassword()).isEqualTo(HASH);
         assertThat(response.email()).isEqualTo(EMAIL);
         assertThat(response.provider()).isEqualTo(AuthProviderType.LOCAL);
-        verify(welcomeMailService).send(EMAIL, "Alice");
+        verify(welcomeMailService).send(EMAIL, "Alice", null);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "'de, en-GB;q=0.8, fr;q=0.5', en",
+            "'fr-CA, en;q=0.8', fr",
+            "es-MX,",
+            "fr;q=0,"})
+    void registrationStoresThePreferredSupportedLanguage(String header, String language) {
+        client.addHeader("Accept-Language", header);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
+
+        UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client);
+
+        assertThat(response.language()).isEqualTo(language);
+        verify(welcomeMailService).send(EMAIL, "Alice", language);
     }
 
     @Test
     void aFailedWelcomeMailDoesNotFailTheRegistration() {
         when(passwordEncoder.encode(PASSWORD)).thenReturn(HASH);
         when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
-        doThrow(new MailSendException("down")).when(welcomeMailService).send(EMAIL, "Alice");
+        doThrow(new MailSendException("down")).when(welcomeMailService).send(EMAIL, "Alice", null);
 
         UserResponse response = service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client);
 
@@ -172,8 +194,9 @@ class RegistrationServiceTest {
 
         assertThat(created.getProvider()).isEqualTo(AuthProviderType.GOOGLE);
         assertThat(created.getPassword()).isNull();
+        assertThat(created.getLanguage()).isNull();
         assertThat(created.getAvatarUrl()).isEqualTo(PICTURE);
-        verify(welcomeMailService).send(EMAIL, "Alice G");
+        verify(welcomeMailService).send(EMAIL, "Alice G", null);
     }
 
     @Test

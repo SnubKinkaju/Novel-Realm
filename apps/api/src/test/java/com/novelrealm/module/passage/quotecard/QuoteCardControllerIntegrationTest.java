@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -100,13 +98,11 @@ class QuoteCardControllerIntegrationTest {
         Map<String, Object> zoom = Map.of("source", "COVER", "zoom", 3);
         Map<String, Object> title = Map.of("layer", "TITLE", "x", 0.5, "y", 0.2, "scale", 1);
 
-        assertThat(put(owner, design(Map.of("marks", four)), 400).toString()).contains("Trois mots soulignés au plus.");
-        assertThat(put(owner, design(Map.of("picture", zoom)), 400).toString()).contains("Cadrage invalide.");
-        assertThat(put(owner, design(Map.of("layout", List.of(title, title))), 400).toString())
-                .contains("Disposition invalide.");
-        assertThat(put(owner, design(Map.of("rewrite", "é".repeat(600))), 400).toString())
-                .contains("Texte réécrit trop long.");
-        assertThat(put(owner, design(Map.of("kept", range(4, 400))), 400).toString()).contains("Passage invalide.");
+        assertViolation(put(owner, design(Map.of("marks", four)), 400), "QUOTE_CARD_TOO_MANY_MARKS");
+        assertViolation(put(owner, design(Map.of("picture", zoom)), 400), "QUOTE_CARD_INVALID_PICTURE");
+        assertError(put(owner, design(Map.of("layout", List.of(title, title))), 400), "QUOTE_CARD_INVALID_LAYOUT");
+        assertError(put(owner, design(Map.of("rewrite", "é".repeat(600))), 400), "QUOTE_CARD_LONG_REWRITE");
+        assertError(put(owner, design(Map.of("kept", range(4, 400))), 400), "QUOTE_CARD_INVALID_PASSAGE");
     }
 
     @Test
@@ -126,6 +122,16 @@ class QuoteCardControllerIntegrationTest {
         String third = photo(200).get("photoUrl").asString();
         exchange(request(HttpMethod.DELETE, "/api/quotes/" + quote), owner, 204);
         assertThat(stored(third)).doesNotExist();
+    }
+
+    private static void assertViolation(JsonNode response, String code) {
+        assertError(response, "VALIDATION_FAILED");
+        assertError(response.at("/violations/0"), code);
+    }
+
+    private static void assertError(JsonNode response, String code) {
+        assertThat(response.at("/code").asString()).isEqualTo(code);
+        assertThat(response.at("/args").toString()).isEqualTo("{}");
     }
 
     private Map<String, Object> design(Map<String, Object> changes) {

@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
@@ -119,7 +121,8 @@ private fun PillFrame(spec: NrPillSearchSpec, input: PillInput, modifier: Modifi
         }
 
         if (text.isNotEmpty()) {
-            NrIconButton(NrIconButtonSpec("Effacer la recherche", Icons.Outlined.Close), {
+            NrIconButton(
+                NrIconButtonSpec(stringResource(R.string.kit_search_clear_query_description), Icons.Outlined.Close), {
                 input.onClear()
                 focus.requestFocus()
             })

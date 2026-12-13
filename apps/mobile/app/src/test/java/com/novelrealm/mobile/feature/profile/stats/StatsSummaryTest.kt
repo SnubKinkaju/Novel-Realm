@@ -7,6 +7,7 @@ import com.novelrealm.client.model.StatsPeriod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Locale
 
 private const val HOURS = 24
 private const val EVENING = 20
@@ -47,11 +48,11 @@ class StatsSummaryTest {
     fun eachMonthBarIsNamedByItsInitialAndSaysItsCount() {
         val stats = stats(listOf(StatsMonthResponse(1, "2026-03"), StatsMonthResponse(12, "2026-04")))
 
-        val bars = monthBars(stats)
+        val bars = monthBars(stats, Locale.FRENCH)
 
         assertEquals(listOf("M", "A"), bars.map { it.label })
-        assertEquals("mars 2026 : 1 chapitre", bars.first().description)
-        assertEquals("Chapitres lus par mois, le plus en avril : 12 chapitres", monthsSummary(stats))
+        assertEquals("mars|2026|1", bars.first().description)
+        assertEquals("avril" to 12L, bestMonth(stats, Locale.FRENCH))
     }
 
     private fun hours(vararg counts: Pair<Int, Long>): List<Long> {

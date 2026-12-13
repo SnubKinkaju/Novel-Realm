@@ -14,6 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -28,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 @Composable
 internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm) -> Unit, onSubmit: () -> Unit,
@@ -35,14 +39,18 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
     val form = state.passwordForm
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        val current = NrFieldModel(TextFieldValue(form.currentPassword), "Mot de passe actuel", NrFieldKind.Password,
-            error = state.passwordError, readOnly = state.isChangingPassword, clearable = false,
+        val current = NrFieldModel(TextFieldValue(form.currentPassword),
+            stringResource(R.string.account_password_current_hint), NrFieldKind.Password,
+            error = state.passwordError?.resolve(), readOnly = state.isChangingPassword, clearable = false,
             imeAction = ImeAction.Next, autofill = ContentType.Password)
-        val updated = current.copy(value = TextFieldValue(form.newPassword), label = "Nouveau mot de passe",
-            error = newPasswordError(form),
+        val updated = current.copy(value = TextFieldValue(form.newPassword),
+            label = stringResource(R.string.account_password_new_hint),
+            error = state.newPasswordError?.resolve() ?: newPasswordError(form),
             autofill = ContentType.NewPassword)
-        val confirmation = updated.copy(value = TextFieldValue(form.confirmation), label = "Confirmer le mot de passe",
-            error = "Les mots de passe diffèrent.".takeIf { form.isConfirmationMismatched }, imeAction = ImeAction.Done)
+        val confirmation = updated.copy(value = TextFieldValue(form.confirmation),
+            label = stringResource(R.string.account_password_confirm_hint),
+            error = stringResource(R.string.account_password_mismatch_message).takeIf { form.isConfirmationMismatched },
+            imeAction = ImeAction.Done)
         PasswordField(current, { onFormChange(form.copy(currentPassword = it)) })
         PasswordField(updated, { onFormChange(form.copy(newPassword = it)) })
         PasswordField(confirmation, { onFormChange(form.copy(confirmation = it)) },
@@ -54,18 +62,22 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
             else -> NrButtonStatus.Disabled
         }
 
-        NrButton(NrButtonSpec("Enregistrer", state = status), onSubmit, Modifier.align(Alignment.End))
+        NrButton(NrButtonSpec(stringResource(R.string.account_password_save_label), state = status), onSubmit,
+            Modifier.align(Alignment.End))
 
         var help by rememberSaveable { mutableStateOf(false) }
-        val recovery = "La réinitialisation par e-mail est indisponible. Contactez l’équipe NovelRealm."
-        NrListRow(NrRowSpec("Mot de passe oublié ?", supporting = recovery.takeIf { help },
+        val recovery = stringResource(R.string.account_password_reset_unavailable_message)
+        NrListRow(NrRowSpec(stringResource(R.string.account_password_forgot_label),
+            supporting = recovery.takeIf { help },
             onClick = { help = !help }))
     }
 }
 
+@Composable
 private fun newPasswordError(form: PasswordForm): String? = when {
-    form.isNewPasswordTooShort -> "$PASSWORD_MIN_LENGTH caractères minimum"
-    form.isNewPasswordTooLong -> "72 caractères au plus, moins avec des accents"
+    form.isNewPasswordTooShort ->
+        pluralStringResource(R.plurals.account_password_minimum_hint, PASSWORD_MIN_LENGTH, PASSWORD_MIN_LENGTH)
+    form.isNewPasswordTooLong -> stringResource(R.string.account_password_maximum_hint)
     else -> null
 }
 

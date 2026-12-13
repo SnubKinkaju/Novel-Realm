@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -69,11 +70,16 @@ internal fun LookupResults(term: String, page: ExploreUiState, navigation: Novel
             when {
                 page.isLoading -> LoadingScreen()
                 page.error != null || page.novels.isEmpty() ->
-                    ResultMessage(page.error, "Aucun résultat trouvé") { onAction(ExploreAction.Retry) }
+                    ResultMessage(page.error,
+                        stringResource(com.novelrealm.mobile.R.string.common_no_results_empty)) {
+                        onAction(ExploreAction.Retry)
+                    }
                 else -> LazyColumn(state = list) {
                     items(page.novels, key = { it.id }) { book ->
                         ThumbnailTextRow(ThumbnailText(book.title, book.author),
-                            Modifier.clickable(onClickLabel = "Ouvrir") { navigation.onOpen(book.id) }) {
+                            Modifier.clickable(
+                                onClickLabel = stringResource(com.novelrealm.mobile.R.string.common_open),
+                            ) { navigation.onOpen(book.id) }) {
                             val frame = CoverFrame(COVER_RATIO_SQUARE, MaterialTheme.shapes.extraSmall,
                                 artworkKey = book.id.toString())
                             NovelCover(book.coverImageUrl, null, Modifier.size(ThumbnailArtworkSize), frame)

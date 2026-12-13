@@ -3,6 +3,8 @@ package com.novelrealm.mobile
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.res.Configuration as DeviceConfiguration
+import android.os.LocaleList
 import android.provider.Settings
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
@@ -22,9 +24,13 @@ import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.app.notify.delivery.PushSources
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
 import com.novelrealm.mobile.app.notify.direct.MessageVisibility
+import com.novelrealm.mobile.app.notify.display.createPushChannels
 import com.novelrealm.mobile.app.startup.DeferredStart
 import com.novelrealm.mobile.app.startup.enableStrictMode
 import com.novelrealm.mobile.app.startup.warmTextStack
+import com.novelrealm.mobile.core.data.language.AppLocale
+import com.novelrealm.mobile.core.data.language.LocalizedContext
+import com.novelrealm.mobile.core.data.language.MemberLanguageSync
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
@@ -46,12 +52,14 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         private set
 
     private val visibility = MessageVisibility()
+    private val localized by lazy { LocalizedContext(this) }
+    private var locales: LocaleList? = null
     private lateinit var deferredStart: DeferredStart
 
     override val pushComponents: PushComponents by lazy {
         with(appContainer) {
             PushComponents(
-                context = this@NovelRealmApp,
+                context = localized,
                 sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository),
                 scope = appScope,
                 foreground = { visibility.foreground },
@@ -65,7 +73,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
             val sources = OfflineSources(downloadRepository, downloadSettingsStore, progressRepository,
                 pendingProgressStore, novelRepository, chapterRepository)
 
-            OfflineComponents(this@NovelRealmApp, sources, appScope)
+            OfflineComponents(localized, sources, appScope)
         }
     }
 
@@ -87,6 +95,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
     override fun onCreate() {
         enableStrictMode()
         super.onCreate()
+        AppLocale.applyDefault(this)
         initializeFirebase()
         appContainer = AppContainer(this)
         appContainer.appScope.launch { warmTextStack() }
@@ -101,9 +110,27 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
             pushComponents.start()
             offlineComponents.start()
             appContainer.cardDesignRepository.start(appContainer.sessionStore.isAuthenticated)
+            with(appContainer) {
+                sessionStore.register(MemberLanguageSync(appScope, appLanguageStore.language) { language ->
+                    userRepository.syncLanguage(language)
+                })
+            }
         }
 
         deferredStart.launch()
+    }
+
+    // Android keeps the name a channel was created with: a change of language, in the app or in the settings of
+    // Android, names the channels again. Their ids, which the server reads, never change.
+    override fun onConfigurationChanged(newConfig: DeviceConfiguration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.applyDefault(this)
+
+        if (newConfig.locales == locales) return
+
+        locales = newConfig.locales
+        appContainer.appLanguageStore.refresh()
+        createPushChannels(localized)
     }
 
     /** The activity drew its first frame: the push and the downloads may start. */

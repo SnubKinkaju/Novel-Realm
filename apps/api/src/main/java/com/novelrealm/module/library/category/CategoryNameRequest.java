@@ -4,9 +4,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record CategoryNameRequest(
-        @NotBlank(message = "Le nom de l'étagère est obligatoire")
+        @NotBlank(message = "{SHELF_NAME_REQUIRED}")
         @Size(max = CategoryNameRequest.MAX_NAME_LENGTH,
-                message = "Le nom ne doit pas dépasser " + CategoryNameRequest.MAX_NAME_LENGTH + " caractères")
+                message = "{SHELF_NAME_TOO_LONG}")
         String name
 ) {
     static final int MAX_NAME_LENGTH = 100;

@@ -17,12 +17,15 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
+import com.novelrealm.mobile.core.data.outbox.PostFailure
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -30,8 +33,13 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import java.io.File
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 /**
  * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
@@ -41,22 +49,36 @@ import java.io.File
 @Composable
 fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
     when (val phase = post.phase) {
-        OutboxPhase.Queued -> OutboxLine(post.draft, "Publication en attente…", modifier)
+        OutboxPhase.Queued -> OutboxLine(
+            post.draft, stringResource(com.novelrealm.mobile.R.string.feed_outbox_queued_state), modifier,
+        )
         is OutboxPhase.Sending -> Column(modifier.fillMaxWidth()) {
             val progress = phase.progress
 
             if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
 
-            val label = progress?.let { "Envoi de votre publication · ${(it * PERCENT).toInt()} %" }
-            OutboxLine(post.draft, label ?: "Envoi de votre publication…")
+            val label = progress?.let {
+                stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_state, (it * PERCENT).toInt())
+            }
+
+            OutboxLine(post.draft, label ?: stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_message))
         }
-        is OutboxPhase.Failed -> Row(modifier.clickable(onClickLabel = "Modifier la publication",
+        is OutboxPhase.Failed -> Row(modifier.clickable(
+            onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { OutboxLine(post.draft, "Échec de l’envoi · ${phase.message}") }
-            NrIconButton(NrIconButtonSpec("Réessayer", Icons.Outlined.Refresh), { commands.retry(post.key) })
-            NrIconButton(NrIconButtonSpec("Abandonner la publication", Icons.Outlined.Close),
-                { commands.abandon(post.key) })
+            Box(Modifier.weight(1f)) {
+                val reason = phase.reason.label().resolve()
+                OutboxLine(post.draft, stringResource(R.string.ui_post_send_failure_message, reason))
+            }
+
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.common_retry), Icons.Outlined.Refresh,
+            ), { commands.retry(post.key) })
+
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.feed_abandon_post_description), Icons.Outlined.Close,
+            ), { commands.abandon(post.key) })
         }
     }
 }
@@ -86,3 +108,16 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
 }
 
 private const val PERCENT = 100
+
+private const val TOO_MANY_REQUESTS = 429
+
+private fun PostFailure.label(): UiText = when (this) {
+    PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)
+    is PostFailure.Request -> error.catalogueText() ?: UiText.Resource(when (error.code) {
+        null -> R.string.ui_post_connection_message
+        HTTP_CONFLICT -> R.string.ui_post_duplicate_message
+        TOO_MANY_REQUESTS -> R.string.ui_post_limit_message
+        HTTP_FORBIDDEN -> R.string.ui_post_forbidden_message
+        else -> R.string.ui_post_unknown_message
+    })
+}

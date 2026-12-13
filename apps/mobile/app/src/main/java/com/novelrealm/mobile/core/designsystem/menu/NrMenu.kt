@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -54,7 +56,7 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 data class NrMenuItemSpec(val label: String, val onClick: () -> Unit, val icon: ImageVector? = null,
     val checked: Boolean? = null, val enabled: Boolean = true, val destructive: Boolean = false)
 
-data class NrMenuSpec(val expanded: Boolean, val actions: List<NrMenuItemSpec>, val title: String = "Options",
+data class NrMenuSpec(val expanded: Boolean, val actions: List<NrMenuItemSpec>, val title: String? = null,
     val preview: (@Composable () -> Unit)? = null)
 
 @Composable
@@ -91,8 +93,10 @@ private fun NrAppearance.MenuWindow(menu: NrMenuSpec, close: () -> Unit) {
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding()) {
                 Row(Modifier.padding(start = NrSpace.lg), verticalAlignment = Alignment.CenterVertically) {
-                    NrText(NrTextRole.Title, menu.title, Modifier.weight(1f))
-                    NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), close, owner = appearance)
+                    NrText(NrTextRole.Title, menu.title ?: stringResource(R.string.kit_menu_options_title),
+                        Modifier.weight(1f))
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close), close,
+                        owner = appearance)
                 }
 
                 appearance.MenuItems(menu, close, Modifier.fillMaxWidth())
@@ -110,7 +114,9 @@ private fun NrAppearance.MenuItems(menu: NrMenuSpec, close: () -> Unit, modifier
     val first = menu.actions.indexOfFirst { it.enabled }
     SideEffect(first) { if (first >= 0) focus.requestFocus() }
 
-    Column(modifier.semantics { paneTitle = menu.title }.onPreviewKeyEvent { event ->
+    val title = menu.title ?: stringResource(R.string.kit_menu_options_title)
+
+    Column(modifier.semantics { paneTitle = title }.onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) false else when (event.key) {
             Key.DirectionDown -> manager.moveFocus(FocusDirection.Next)
             Key.DirectionUp -> manager.moveFocus(FocusDirection.Previous)

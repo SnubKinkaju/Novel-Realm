@@ -1,49 +1,41 @@
 package com.novelrealm.mobile.core.ui.date
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private const val MINUTES_PER_HOUR = 60L
 private const val HOURS_PER_DAY = 24L
 private const val DAYS_PER_WEEK = 7L
 
-private val dayMonth = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
-private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH)
-private val clockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
-
 /**
- * The age of a post as X writes it beside the name: « à l'instant », « 12 min », « 3 h », « 2 j » within a week, then
- * « 5 déc. » this year and « 5 déc. 2025 » before. A clock ahead of the server's reads as « à l'instant ».
+ * A post shows its age in minutes, hours or days during the first week, then its date. Future posts show “just now”.
  */
-fun compactTimeLabel(instant: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+internal fun compactTimeLabel(instant: Instant, now: Instant, zone: ZoneId, patterns: DatePatterns): UiText {
     val minutes = Duration.between(instant, now).toMinutes()
     val hours = minutes / MINUTES_PER_HOUR
     val days = hours / HOURS_PER_DAY
     val date = instant.atZone(zone)
 
     return when {
-        minutes < 1 -> "à l'instant"
-        hours < 1 -> "$minutes min"
-        days < 1 -> "$hours h"
-        days < DAYS_PER_WEEK -> "$days j"
-        date.year == now.atZone(zone).year -> date.format(dayMonth)
-        else -> date.format(dayMonthYear)
+        minutes < 1 -> UiText.Resource(R.string.ui_date_just_now_label)
+        hours < 1 -> UiText.Plural(R.plurals.ui_date_compact_minute_count, minutes.toInt())
+        days < 1 -> UiText.Plural(R.plurals.ui_date_compact_hour_count, hours.toInt())
+        days < DAYS_PER_WEEK -> UiText.Plural(R.plurals.ui_date_compact_day_count, days.toInt())
+        date.year == now.atZone(zone).year -> UiText.Raw(date.format(patterns.day))
+        else -> UiText.Raw(date.format(patterns.year))
     }
 }
 
-fun compactTimeLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): String =
-    parseInstant(iso)?.let { compactTimeLabel(it, clock.instant(), clock.zone) }.orEmpty()
+internal fun compactTimeLabel(iso: String?, patterns: DatePatterns, clock: Clock = Clock.systemDefaultZone()): UiText =
+    parseInstant(iso)?.let { compactTimeLabel(it, clock.instant(), clock.zone, patterns) } ?: UiText.Raw("")
 
-/** The moment of a post in full, under the post its page is about: « 14:32 · 5 déc. 2026 ». */
-fun fullTimeLabel(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
-    val date = instant.atZone(zone)
+internal fun fullTimeLabel(iso: String?, patterns: DatePatterns, zone: ZoneId = ZoneId.systemDefault()): UiText {
+    val date = parseInstant(iso)?.atZone(zone) ?: return UiText.Raw("")
 
-    return date.format(clockTime) + " · " + date.format(dayMonthYear)
+    return UiText.Resource(R.string.ui_date_full_time_label,
+        listOf(date.format(patterns.time), date.format(patterns.year)))
 }
-
-fun fullTimeLabel(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String =
-    parseInstant(iso)?.let { fullTimeLabel(it, zone) }.orEmpty()

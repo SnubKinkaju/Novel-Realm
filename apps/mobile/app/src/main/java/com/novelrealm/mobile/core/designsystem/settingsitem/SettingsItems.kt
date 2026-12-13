@@ -1,6 +1,8 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.settingsitem
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -26,11 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.header
 
 @Composable
@@ -42,7 +46,12 @@ fun HeadingItem(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SortItem(label: String, sortDescending: Boolean?, modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null) {
-    val direction = when (sortDescending) { true -> "Décroissant"; false -> "Croissant"; null -> "Non sélectionné" }
+    val direction = stringResource(when (sortDescending) {
+        true -> R.string.kit_sort_descending_state
+        false -> R.string.kit_sort_ascending_state
+        null -> R.string.kit_sort_unselected_state
+    })
+
     val icon = when (sortDescending) {
         true -> Icons.Rounded.ArrowDownward
         false -> Icons.Rounded.ArrowUpward
@@ -76,8 +85,9 @@ fun RadioItem(label: String, selected: Boolean, modifier: Modifier = Modifier, o
     }
 }
 
-enum class FilterChoice(val description: String) {
-    Any("Tous"), Include("Inclus"), Exclude("Exclus");
+enum class FilterChoice(@param:StringRes val description: Int) {
+    Any(R.string.kit_filter_all_state), Include(R.string.kit_filter_included_state),
+        Exclude(R.string.kit_filter_excluded_state);
 
     fun next() = entries[(ordinal + 1) % entries.size]
 }
@@ -85,6 +95,7 @@ enum class FilterChoice(val description: String) {
 @Composable
 fun TriStateItem(label: String, state: FilterChoice, onClick: ((FilterChoice) -> Unit)?,
     modifier: Modifier = Modifier) {
+    val description = stringResource(state.description)
     val enabled = onClick != null
     val icon = when (state) {
         FilterChoice.Any -> Icons.Rounded.CheckBoxOutlineBlank
@@ -93,7 +104,7 @@ fun TriStateItem(label: String, state: FilterChoice, onClick: ((FilterChoice) ->
     }
 
     SettingsItem(label, modifier.clickable(enabled = enabled) { onClick?.invoke(state.next()) }
-        .semantics { stateDescription = state.description }) {
+        .semantics { stateDescription = description }) {
         Icon(icon, null, tint = if (enabled && state != FilterChoice.Any) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant)
     }

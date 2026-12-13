@@ -1,18 +1,21 @@
 package com.novelrealm.platform.web;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 public record CursorPageResponse<T>(List<T> items, @Nullable String nextCursor) {
 
+    private static final int MINIMUM_SIZE = 1;
+    private static final int MAXIMUM_SIZE = 50;
+
     public static int limit(int requested) {
-        if (requested < 1 || requested > 50) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choisissez entre 1 et 50 résultats.");
+        if (requested < MINIMUM_SIZE || requested > MAXIMUM_SIZE) {
+            throw new ApiException(Platform.PAGE_SIZE_OUT_OF_RANGE, Map.of("min", MINIMUM_SIZE, "max", MAXIMUM_SIZE));
         }
 
         return requested;
@@ -33,7 +36,7 @@ public record CursorPageResponse<T>(List<T> items, @Nullable String nextCursor) 
             // A malformed cursor is refused below, as an out-of-range one.
         }
 
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Curseur invalide.");
+        throw new ApiException(Platform.INVALID_CURSOR);
     }
 
     /** The cursor of a page read by rank rather than by id: the number of rows before it. */
@@ -52,7 +55,7 @@ public record CursorPageResponse<T>(List<T> items, @Nullable String nextCursor) 
             // A malformed cursor is refused below, as an out-of-range one.
         }
 
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Curseur invalide.");
+        throw new ApiException(Platform.INVALID_CURSOR);
     }
 
     /** {@code rows} holds one row past the page when another page follows. */

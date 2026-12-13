@@ -105,5 +105,5 @@ class DirectMessageController {
         interactions.reaction(access.viewer(auth.getName()), id, messageId, null);
     }
 
-    record DirectReactionRequest(@NotBlank(message = "Choisissez un emoji.") String emoji) {}
+    record DirectReactionRequest(@NotBlank(message = "{MESSAGE_EMOJI_REQUIRED}") String emoji) {}
 }

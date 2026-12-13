@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.appbar
 
 import androidx.compose.foundation.layout.Row
@@ -18,10 +19,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
@@ -42,7 +46,7 @@ data class SelectionBarOptions(val count: Int, val onCancel: () -> Unit, val ins
 @Composable
 fun SelectionAppBar(options: SelectionBarOptions, modifier: Modifier = Modifier, actions: @Composable RowScope.(
     ) -> Unit = {}) {
-    val label = if (options.count == 1) "1 sélectionné" else "${options.count} sélectionnés"
+    val label = pluralStringResource(R.plurals.kit_selection_count, options.count, options.count)
     AppBar(titleContent = { AppBarTitle(options.count.toString(), Modifier.semantics {
         liveRegion = LiveRegionMode.Polite
         contentDescription = label
@@ -54,9 +58,9 @@ fun SelectionAppBar(options: SelectionBarOptions, modifier: Modifier = Modifier,
 @Composable
 fun SelectionScopeActions(onSelectAll: () -> Unit, modifier: Modifier = Modifier, onInvert: (() -> Unit)? = null) {
     Row(modifier) {
-        IconButton(onSelectAll) { Icon(Icons.Outlined.SelectAll, "Tout sélectionner") }
+        IconButton(onSelectAll) { Icon(Icons.Outlined.SelectAll, stringResource(R.string.kit_selection_all_label)) }
         onInvert?.let { invert ->
-            IconButton(invert) { Icon(Icons.Outlined.FlipToBack, "Inverser la sélection") }
+            IconButton(invert) { Icon(Icons.Outlined.FlipToBack, stringResource(R.string.kit_selection_invert_label)) }
         }
     }
 }
@@ -65,6 +69,8 @@ fun SelectionScopeActions(onSelectAll: () -> Unit, modifier: Modifier = Modifier
 fun SelectionOverflow(actions: List<NrMenuItemSpec>, owner: NrAppearance = materialAppearance()) {
     var open by remember { mutableStateOf(false) }
     owner.NrMenu(NrMenuSpec(open, actions), { open = false }) {
-        NrIconButton(NrIconButtonSpec("Autres actions", Icons.Outlined.MoreHoriz), { open = true }, owner = owner)
+        NrIconButton(
+            NrIconButtonSpec(stringResource(R.string.kit_selection_more_description), Icons.Outlined.MoreHoriz),
+                { open = true }, owner = owner)
     }
 }

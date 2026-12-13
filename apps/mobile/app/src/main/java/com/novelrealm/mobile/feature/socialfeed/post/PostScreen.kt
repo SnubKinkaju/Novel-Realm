@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
@@ -38,6 +39,8 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
@@ -62,7 +65,7 @@ internal sealed interface PostOverlay {
 internal class PostPageState {
     var overlay by mutableStateOf<PostOverlay?>(null)
     var focusRequests by mutableIntStateOf(0)
-    var said by mutableStateOf<String?>(null)
+    var said by mutableStateOf<UiText?>(null)
 }
 
 @Composable
@@ -90,7 +93,8 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
 
     ThreadEffects(route, page, navigation, send)
 
-    val bar = NrTopBarSpec("Publication", navigation.back, actions = { PostActionsButton(page, local) })
+    val bar = NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.feed_post_title), navigation.back,
+        actions = { PostActionsButton(page, local) })
     val feedback = NrScreenFeedback(notices = postNotices(page, local, send, navigation))
 
     NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, local, send) }), feedback, modifier) { padding ->
@@ -115,7 +119,9 @@ internal class PostHooks(val navigation: PostNavigation, val sharing: PostSharin
 private fun PostActionsButton(page: PostUiState, local: PostPageState) {
     if (page.post == null || page.removed != null || page.deleting.isNotEmpty()) return
 
-    NrIconButton(NrIconButtonSpec("Actions de la publication", Icons.Outlined.MoreVert),
+    NrIconButton(NrIconButtonSpec(
+        stringResource(com.novelrealm.mobile.R.string.feed_post_actions_description), Icons.Outlined.MoreVert,
+    ),
         { local.overlay = PostOverlay.Menu })
 }
 
@@ -146,7 +152,9 @@ private fun PostThread(page: PostUiState, hooks: PostHooks, send: (PostAction) -
 
             page.nextCursor?.let { cursor ->
                 item(key = "more") {
-                    NrButton(NrButtonSpec("Plus de réponses", NrButtonKind.Text),
+                    NrButton(NrButtonSpec(
+                        stringResource(com.novelrealm.mobile.R.string.feed_more_replies_label), NrButtonKind.Text,
+                    ),
                         { send(PostAction.Replies(post.id, page.revealed, cursor)) })
                 }
             }
@@ -217,10 +225,13 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, navigation: PostN
 @Composable
 private fun PostFeedback(page: PostUiState, send: (PostAction) -> Unit) {
     page.error?.let { message ->
-        NrText(NrTextRole.Secondary, message, Modifier.padding(horizontal = NrSpace.lg))
+        NrText(NrTextRole.Secondary, message.resolve(), Modifier.padding(horizontal = NrSpace.lg))
 
         val failed = page.failed
-        val label = if (failed == null) "Fermer" else "Réessayer"
+        val label = stringResource(
+            if (failed == null) com.novelrealm.mobile.R.string.common_close
+            else com.novelrealm.mobile.R.string.common_retry,
+        )
 
         NrButton(NrButtonSpec(label, NrButtonKind.Text), { send(failed ?: PostAction.ClearError) })
     }

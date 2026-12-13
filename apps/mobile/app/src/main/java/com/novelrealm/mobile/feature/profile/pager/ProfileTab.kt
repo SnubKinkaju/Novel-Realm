@@ -3,12 +3,12 @@ package com.novelrealm.mobile.feature.profile.pager
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.ProfileTabKind
 
-enum class ProfileTab(val kind: ProfileTabKind, val title: String) {
-    Quotes(ProfileTabKind.QUOTES, "Citations"),
-    Comments(ProfileTabKind.COMMENTS, "Commentaires"),
-    Activity(ProfileTabKind.ACTIVITY, "Activité"),
-    Library(ProfileTabKind.LIBRARY, "Bibliothèque"),
-    Stats(ProfileTabKind.STATS, "Stats"),
+enum class ProfileTab(val kind: ProfileTabKind, @androidx.annotation.StringRes val title: Int) {
+    Quotes(ProfileTabKind.QUOTES, com.novelrealm.mobile.R.string.profile_quotes_tab_label),
+    Comments(ProfileTabKind.COMMENTS, com.novelrealm.mobile.R.string.profile_comments_tab_label),
+    Activity(ProfileTabKind.ACTIVITY, com.novelrealm.mobile.R.string.profile_activity_tab_label),
+    Library(ProfileTabKind.LIBRARY, com.novelrealm.mobile.R.string.profile_library_tab_label),
+    Stats(ProfileTabKind.STATS, com.novelrealm.mobile.R.string.profile_stats_tab_label),
 }
 
 /** A tab of the page, and whether only its owner sees it. */

@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
+
 import com.novelrealm.mobile.feature.explore.filters.ExploreFilters
 import com.novelrealm.mobile.feature.explore.filters.ExploreListing
 
@@ -26,4 +29,6 @@ sealed interface ExploreAction {
     data class Search(val open: Boolean) : ExploreAction
 }
 
-enum class SearchTab(val label: String) { Novels("Romans"), Readers("Lecteurs") }
+enum class SearchTab(@StringRes val label: Int) {
+    Novels(R.string.explore_tab_novels_label), Readers(R.string.explore_tab_readers_label),
+}

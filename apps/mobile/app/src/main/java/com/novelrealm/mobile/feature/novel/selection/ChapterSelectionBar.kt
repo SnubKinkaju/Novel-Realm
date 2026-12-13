@@ -16,11 +16,13 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.selection.SelectionActionBar
 import com.novelrealm.mobile.core.designsystem.selection.SelectionCommand
 import com.novelrealm.mobile.feature.novel.page.usesTwoNovelPanes
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 import com.novelrealm.mobile.feature.novel.download.ChapterDownloadRequest
+import com.novelrealm.mobile.R
 
 @Composable
 internal fun ChapterSelectionBar(summary: SelectionSummary, onAction: (NovelDetailAction) -> Unit) {
@@ -31,19 +33,21 @@ internal fun ChapterSelectionBar(summary: SelectionSummary, onAction: (NovelDeta
     SelectionActionBar(summary.count > 0, summary.commands(onAction), placement)
 }
 
+@Composable
 private fun SelectionSummary.commands(send: (NovelDetailAction) -> Unit) = listOfNotNull(
-    SelectionCommand("Marquer le chapitre", Icons.Outlined.BookmarkAdd,
+    SelectionCommand(stringResource(R.string.novel_bookmark_chapter_label), Icons.Outlined.BookmarkAdd,
         { send(NovelDetailAction.BookmarkSelected(true)) }).takeIf { !allBookmarked },
-    SelectionCommand("Retirer des favoris", Icons.Outlined.BookmarkRemove,
+    SelectionCommand(stringResource(R.string.novel_remove_bookmark_label), Icons.Outlined.BookmarkRemove,
         { send(NovelDetailAction.BookmarkSelected(false)) }).takeIf { anyBookmarked },
-    SelectionCommand("Marquer comme lu", Icons.Outlined.DoneAll,
+    SelectionCommand(stringResource(R.string.common_mark_read), Icons.Outlined.DoneAll,
         { send(NovelDetailAction.MarkSelectedRead(true)) }).takeIf { anyUnread },
-    SelectionCommand("Marquer comme non lu", Icons.Outlined.RemoveDone,
+    SelectionCommand(stringResource(R.string.common_mark_unread), Icons.Outlined.RemoveDone,
         { send(NovelDetailAction.MarkSelectedRead(false)) }).takeIf { anyRead },
-    SelectionCommand("Marquer les précédents comme lus", Icons.AutoMirrored.Outlined.PlaylistAddCheck,
+    SelectionCommand(stringResource(R.string.novel_mark_previous_as_read_label),
+        Icons.AutoMirrored.Outlined.PlaylistAddCheck,
         { send(NovelDetailAction.MarkPreviousAsRead) }).takeIf { count == 1 },
-    SelectionCommand("Télécharger", Icons.Outlined.Download,
+    SelectionCommand(stringResource(R.string.common_download), Icons.Outlined.Download,
         { send(NovelDetailAction.Download(ChapterDownloadRequest.Selected)) }).takeIf { anyToDownload },
-    SelectionCommand("Supprimer", Icons.Outlined.Delete,
+    SelectionCommand(stringResource(R.string.common_delete), Icons.Outlined.Delete,
         { send(NovelDetailAction.Download(ChapterDownloadRequest.DeleteSelected)) }).takeIf { anyDownloaded },
 )

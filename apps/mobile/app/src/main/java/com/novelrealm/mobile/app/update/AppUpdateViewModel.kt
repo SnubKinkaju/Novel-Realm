@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +75,7 @@ class AppUpdateViewModel(
                         pendingInstall = result.data.path,
                     )
 
-                    is ApiResult.Error -> state.copy(download = UpdateDownload.Failed(result.message))
+                    is ApiResult.Error -> state.copy(download = UpdateDownload.Failed(result.toUiText()))
                 }
             }
         }

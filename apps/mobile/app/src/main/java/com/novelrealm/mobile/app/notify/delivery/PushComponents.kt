@@ -46,7 +46,7 @@ class PushComponents(
     private val onNewChapters: (novelId: Long, count: Int) -> Unit,
 ) {
 
-    private val appContext: Context = context.applicationContext
+    private val appContext: Context = context
     private val session = sources.session
     private val notifications = sources.notifications
     private val store = sources.store

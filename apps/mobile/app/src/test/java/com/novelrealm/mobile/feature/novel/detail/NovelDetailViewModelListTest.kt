@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.ChapterDirection
 import com.novelrealm.mobile.feature.novel.filter.InheritedView
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -100,16 +102,19 @@ class NovelDetailViewModelListTest {
         val page = NovelDetailUiState(NOVEL_ID)
         val row = page.rowOf(Chapters.first().copy(title = "La vigie"))
 
-        assertEquals("La vigie", row.listTitle)
-        assertEquals("Chapitre 1", row.copy(numberOnly = true).listTitle)
-        assertEquals("Chapitre 1", row.copy(chapter = row.chapter.copy(title = "  ")).listTitle)
+        assertEquals(UiText.Raw("La vigie"), row.listTitle)
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(1)), row.copy(numberOnly = true).listTitle)
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(1)),
+            row.copy(chapter = row.chapter.copy(title = "  ")).listTitle)
 
         val summary = page.listSummary(0)
-        assertEquals("0 chapitre", summary.countLabel)
-        assertEquals("1 chapitre", summary.copy(total = 1).countLabel)
-        assertEquals("2 chapitres", summary.copy(total = 2).countLabel)
-        assertEquals("0 visible sur 2", summary.copy(filtered = true, total = 2).countLabel)
-        assertEquals("2 visibles sur 3", summary.copy(filtered = true, shown = 2, total = 3).countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_total_count, 0), summary.countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_total_count, 1), summary.copy(total = 1).countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_total_count, 2), summary.copy(total = 2).countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_visible_count, 0, listOf(0, 2)),
+            summary.copy(filtered = true, total = 2).countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_visible_count, 2, listOf(2, 3)),
+            summary.copy(filtered = true, shown = 2, total = 3).countLabel)
     }
 
     @Test
@@ -126,7 +131,8 @@ class NovelDetailViewModelListTest {
         assertEquals(listOf(40L), shownAfter(ChapterListFilter(query = "4")))
 
         val page = viewModel.uiState.value
-        assertEquals("1 visible sur 4", page.listSummary(page.shownChapters.size).countLabel)
+        assertEquals(UiText.Plural(R.plurals.ui_chapter_visible_count, 1, listOf(1, 4)),
+            page.listSummary(page.shownChapters.size).countLabel)
 
         viewModel.onAction(NovelDetailAction.ShowSearch(open = true))
         viewModel.onAction(NovelDetailAction.ShowSearch(open = false))
@@ -174,7 +180,7 @@ class NovelDetailViewModelListTest {
         val uiState = viewModel.uiState.value
         assertEquals(loaded, uiState.chapters)
         assertFalse(uiState.isRefreshing)
-        assertEquals("Actualisation impossible. Vérifiez votre connexion.", uiState.listError)
+        assertEquals(UiText.Resource(R.string.novel_refresh_failed_message), uiState.listError)
     }
 
     @Test
@@ -218,6 +224,7 @@ class NovelDetailViewModelListTest {
 
     @Test
     fun extendingByTitleSelectsTheVisibleInterval() = runTest {
+        viewModel.onAction(NovelDetailAction.ChapterTitlePattern("Chapitre %s"))
         viewModel.onAction(NovelDetailAction.ChangeFilter(ChapterListFilter(sortBy = ChapterSort.TITLE)))
         viewModel.onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Toggle(20L)))
         viewModel.onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(30L)))

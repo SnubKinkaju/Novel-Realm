@@ -27,7 +27,7 @@ class UserControllerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final UserResponse BOB = new UserResponse(
-            2L, "Bob", null, "Bio", null, null, AuthProviderType.LOCAL, null, Instant.parse("2026-01-01T00:00:00Z"),
+            2L, "Bob", null, null, "Bio", null, null, AuthProviderType.LOCAL, null, Instant.parse("2026-01-01T00:00:00Z"),
             false);
 
     @Autowired
@@ -75,7 +75,7 @@ class UserControllerTest {
         assertThat(mvc.get().uri("/api/users/99").with(user(EMAIL)))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"status\":404,\"message\":\"Aucun utilisateur trouvé avec l'id 99\"}");
+                .isLenientlyEqualTo("{\"status\":404,\"code\":\"USER_NOT_FOUND\"}");
     }
 
     @Test

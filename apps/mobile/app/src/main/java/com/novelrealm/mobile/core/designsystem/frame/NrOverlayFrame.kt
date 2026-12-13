@@ -29,9 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
@@ -119,7 +121,7 @@ private fun SheetHeading(frame: NrFrame.Sheet) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
         ) {
             NrText(NrTextRole.Title, frame.title, Modifier.weight(1f))
-            NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), frame.onDismiss)
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close), frame.onDismiss)
         }
     }
 }

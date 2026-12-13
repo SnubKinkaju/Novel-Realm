@@ -26,10 +26,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
-import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
-import com.novelrealm.module.discussion.message.CommentRateLimitedException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(controllers = ChapterCommentController.class, excludeFilters = @ComponentScan.Filter(
         type = FilterType.REGEX, pattern = "com\\.novelrealm\\.(module\\.account|platform\\.security)\\..*"))
@@ -55,6 +54,65 @@ class ChapterCommentControllerTest {
 
     @MockitoBean
     private OwnChapterCommentService ownCommentService;
+
+    @Test
+    @WithMockUser(EMAIL)
+    void anOversizedCommentReportsTheLimitOnTheBodyField() {
+        assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"" + "a".repeat(2001) + "\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"code":"VALIDATION_FAILED","args":{},
+                         "violations":[{"field":"body","code":"MESSAGE_TOO_LONG","args":{"max":"2000"}}]}
+                        """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void anInvalidMessageIsABadRequest() {
+        when(commentService.create(any(), any(), any())).thenThrow(
+                new ApiException(DiscussionErrorKind.INVALID_EMOJI));
+
+        assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
+                        .header("Accept-Language", "en")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Hello\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"status": 400, "code": "INVALID_EMOJI", "args": {}}
+                        """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void tooManyMentionsIsABadRequest() {
+        when(commentService.create(any(), any(), any())).thenThrow(
+                new ApiException(DiscussionErrorKind.TOO_MANY_MENTIONS, Map.of("max", 5)));
+
+        assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
+                        .header("Accept-Language", "en")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Hello\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"status": 400, "code": "TOO_MANY_MENTIONS", "args": {"max":"5"}}
+                        """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void aBurstOfMessagesIsTooManyRequests() {
+        when(commentService.create(any(), any(), any())).thenThrow(
+                new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 1)));
+
+        assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
+                        .header("Accept-Language", "en")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Hello\"}"))
+                .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"status": 429, "code": "COMMENT_RATE_LIMITED", "args": {"seconds":"1"},
+                         "message": "Please wait one second before posting again."}
+                        """);
+    }
 
     @Test
     @WithMockUser(EMAIL)
@@ -111,14 +169,13 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void slowsDownAnAuthorWhoPostsTooFast() {
-        when(commentService.create(any(), any(), any())).thenThrow(new CommentRateLimitedException(15));
+        when(commentService.create(any(), any(), any())).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 15)));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\":\"Hello\"}"))
                 .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
-                .bodyJson().extractingPath("$.message")
-                .isEqualTo("Doucement — attends 15 secondes avant de publier à nouveau");
+                .bodyJson().isLenientlyEqualTo("{\"code\": \"COMMENT_RATE_LIMITED\", \"args\": {\"seconds\": \"15\"}}");
     }
 
     @Test
@@ -135,14 +192,14 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void forbidsEditingTheMessageOfAnotherUser() {
-        when(ownCommentService.update(EMAIL, 10L, "New")).thenThrow(new CommentNotOwnedException());
+        when(ownCommentService.update(EMAIL, 10L, "New")).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED));
 
         assertThat(mvc.patch().uri("/api/comments/10").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\":\"New\"}"))
                 .hasStatus(HttpStatus.FORBIDDEN)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 403, "message": "Vous ne pouvez modifier que vos propres commentaires"}
+                        {"status": 403, "code": "COMMENT_NOT_OWNED", "args": {}}
                         """);
     }
 
@@ -158,11 +215,11 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForAMissingMessage() {
-        doThrow(new ChapterCommentNotFoundException(10L))
+        doThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND))
                 .when(ownCommentService).delete(EMAIL, 10L);
 
         assertThat(mvc.delete().uri("/api/comments/10").with(csrf()))
                 .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().extractingPath("$.message").isEqualTo("Commentaire introuvable (id 10)");
+                .bodyJson().isLenientlyEqualTo("{\"code\": \"COMMENT_NOT_FOUND\", \"args\": {}}");
     }
 }

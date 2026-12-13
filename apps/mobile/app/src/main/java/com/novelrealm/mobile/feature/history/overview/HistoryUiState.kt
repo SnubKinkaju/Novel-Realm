@@ -4,6 +4,7 @@ import com.novelrealm.mobile.core.data.history.HiddenReading
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.PageResponseHistoryEntryResponse
 import java.time.Instant
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 sealed interface HistoryDeletion {
     data object All : HistoryDeletion
@@ -12,13 +13,13 @@ sealed interface HistoryDeletion {
 
 data class HistoryUiState(
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val entries: List<HistoryEntryResponse> = emptyList(),
     val isLoadingMore: Boolean = false,
     val endReached: Boolean = false,
     val isRefreshing: Boolean = false,
     val isOffline: Boolean = false,
-    val pageError: String? = null,
+    val pageError: UiText? = null,
     val deletion: HistoryDeletion? = null,
     val deleting: Boolean = false,
     val removals: List<HiddenReading> = emptyList(),

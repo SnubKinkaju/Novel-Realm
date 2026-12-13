@@ -13,5 +13,6 @@ export function toSessionUser(login: LoginResponse): UserResponse {
     preferences: login.preferences,
     createdAt: login.createdAt,
     admin: login.admin,
+    language: login.language ?? null,
   }
 }

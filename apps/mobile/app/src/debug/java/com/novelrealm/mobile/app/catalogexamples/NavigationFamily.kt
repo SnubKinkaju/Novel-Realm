@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.app.catalog.CatalogChoices
 import com.novelrealm.mobile.app.catalog.CatalogFamily
 import com.novelrealm.mobile.app.shell.TopLevelDestination
@@ -31,7 +32,7 @@ internal val NavigationFamily = CatalogFamily("Navigation") {
 
         val destinations = TopLevelDestination.entries.map { tab ->
             val count = if (tab == TopLevelDestination.Feed) counts[badge] else 0L
-            NavigationDestination(tab, tab.label, tab.outline, tab.icon, count,
+            NavigationDestination(tab, stringResource(tab.label), tab.outline, tab.icon, count,
                 if (count > 0) "$count notifications non lues" else null)
         }
 

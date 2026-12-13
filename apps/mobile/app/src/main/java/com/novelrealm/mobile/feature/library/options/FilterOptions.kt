@@ -2,6 +2,8 @@
 package com.novelrealm.mobile.feature.library.options
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ReadingStatus
 import com.novelrealm.mobile.core.data.download.DownloadedFilter
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
@@ -21,15 +23,15 @@ internal fun FilterOptions(criteria: LibraryCriteria, change: (LibraryCriteria) 
         else -> FilterChoice.Any
     }
 
-    TriStateItem("Non lus", unread, { next ->
+    TriStateItem(stringResource(R.string.library_filter_unread_label), unread, { next ->
         change(criteria.copy(unread = next == FilterChoice.Include, excludeUnread = next == FilterChoice.Exclude,
             page = 0))
     })
 
-    HeadingItem("Statut de lecture")
+    HeadingItem(stringResource(R.string.library_filter_reading_status_heading))
     StatusLabel.entries.forEach { option ->
         val status = ReadingStatus.entries.first { it.name == option.id }
-        CheckboxItem(option.label, status == criteria.status) {
+        CheckboxItem(stringResource(option.label), status == criteria.status) {
             change(criteria.copy(status = status.takeUnless { it == criteria.status }, page = 0))
         }
     }
@@ -53,6 +55,7 @@ internal fun DownloadedFilterItem(downloads: LibraryDownloadUiState, send: (Libr
         send(LibraryDownloadAction.Filter(filter))
     }
 
-    TriStateItem("Téléchargés", choice, change.takeUnless { downloads.downloadedOnly })
+    TriStateItem(stringResource(R.string.library_filter_downloaded_label), choice,
+        change.takeUnless { downloads.downloadedOnly })
 }
 

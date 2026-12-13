@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.emoji.palette
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -12,17 +13,18 @@ import androidx.compose.material.icons.outlined.EmojiSymbols
 import androidx.compose.material.icons.outlined.EmojiTransportation
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.novelrealm.mobile.R
 
 /** The tabs of the picker: the reader's frequent emoji, then Unicode's groups in their order. */
-enum class EmojiCategory(val label: String, val icon: ImageVector) {
-    Frequent("Fréquents", Icons.Outlined.Schedule),
-    Smileys("Smileys et émotions", Icons.Outlined.EmojiEmotions),
-    People("Personnes", Icons.Outlined.EmojiPeople),
-    Nature("Animaux et nature", Icons.Outlined.EmojiNature),
-    Food("Nourriture et boissons", Icons.Outlined.EmojiFoodBeverage),
-    Travel("Voyages et lieux", Icons.Outlined.EmojiTransportation),
-    Activities("Activités", Icons.Outlined.EmojiEvents),
-    Objects("Objets", Icons.Outlined.EmojiObjects),
-    Symbols("Symboles", Icons.Outlined.EmojiSymbols),
-    Flags("Drapeaux", Icons.Outlined.EmojiFlags),
+enum class EmojiCategory(@param:StringRes val label: Int, val icon: ImageVector) {
+    Frequent(R.string.ui_emoji_frequently_used_label, Icons.Outlined.Schedule),
+    Smileys(R.string.ui_emoji_smileys_and_emotions_label, Icons.Outlined.EmojiEmotions),
+    People(R.string.ui_emoji_people_label, Icons.Outlined.EmojiPeople),
+    Nature(R.string.ui_emoji_animals_and_nature_label, Icons.Outlined.EmojiNature),
+    Food(R.string.ui_emoji_food_and_drink_label, Icons.Outlined.EmojiFoodBeverage),
+    Travel(R.string.ui_emoji_travel_and_places_label, Icons.Outlined.EmojiTransportation),
+    Activities(R.string.ui_emoji_activities_label, Icons.Outlined.EmojiEvents),
+    Objects(R.string.ui_emoji_objects_label, Icons.Outlined.EmojiObjects),
+    Symbols(R.string.ui_emoji_symbols_label, Icons.Outlined.EmojiSymbols),
+    Flags(R.string.ui_emoji_flags_label, Icons.Outlined.EmojiFlags),
 }

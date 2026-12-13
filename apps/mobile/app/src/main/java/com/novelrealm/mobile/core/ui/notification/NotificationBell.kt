@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val LARGEST_SHOWN_COUNT = 9L
 
@@ -35,7 +38,7 @@ fun NotificationBell(bell: () -> NotificationBellSpec?, modifier: Modifier = Mod
 @Composable
 fun NotificationBell(bell: NotificationBellSpec, modifier: Modifier = Modifier) {
     val unread = bell.unread
-    val description = bellDescription(unread)
+    val description = bellDescription(unread).resolve()
 
     IconButton(bell.onOpen, modifier.semantics { contentDescription = description }) {
         BadgedBox(badge = { badgeLabel(unread)?.let { Badge { Text(it) } } }, Modifier.clearAndSetSemantics {}) {
@@ -50,8 +53,7 @@ internal fun badgeLabel(unread: Long): String? = when {
     else -> unread.toString()
 }
 
-internal fun bellDescription(unread: Long): String = when {
-    unread <= 0 -> "Notifications"
-    unread == 1L -> "Notifications, 1 non lue"
-    else -> "Notifications, $unread non lues"
-}
+internal fun bellDescription(unread: Long): UiText =
+    if (unread <= 0) UiText.Resource(R.string.common_notifications_title)
+    else UiText.Plural(R.plurals.ui_notification_unread_count, unread.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        listOf(unread))

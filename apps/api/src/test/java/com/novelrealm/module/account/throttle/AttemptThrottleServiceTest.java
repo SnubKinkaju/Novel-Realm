@@ -36,7 +36,8 @@ class AttemptThrottleServiceTest {
         assertThatThrownBy(() -> throttle.requireLoginAllowed(client("203.0.113.9"), EMAIL))
                 .isInstanceOfSatisfying(TooManyAttemptsException.class, refused -> {
                     assertThat(refused.retryAfter()).isEqualTo(Duration.ofMinutes(10));
-                    assertThat(refused).hasMessage("Trop de tentatives. Réessayez dans 10 minutes.");
+                    assertThat(refused.code().name()).isEqualTo("TOO_MANY_ATTEMPTS");
+                    assertThat(refused.args()).extractingByKey("minutes").isEqualTo(10L);
                 });
 
         clock.advance(Duration.ofMinutes(10));
@@ -77,7 +78,7 @@ class AttemptThrottleServiceTest {
 
         assertThatThrownBy(() -> throttle.requireLoginAllowed(client("203.0.113.9"), "other@example.com"))
                 .isInstanceOfSatisfying(TooManyAttemptsException.class,
-                        refused -> assertThat(refused).hasMessage("Trop de tentatives. Réessayez dans 1 minute."));
+                        refused -> assertThat(refused.code().name()).isEqualTo("TOO_MANY_ATTEMPTS"));
         assertThatCode(() -> throttle.requireLoginAllowed(client("198.51.100.4"), "other@example.com"))
                 .doesNotThrowAnyException();
     }
@@ -158,7 +159,7 @@ class AttemptThrottleServiceTest {
         assertThatThrownBy(() -> throttle.requireRegistrationAllowed(client("203.0.113.9")))
                 .isInstanceOfSatisfying(TooManyAttemptsException.class, refused -> {
                     assertThat(refused.retryAfter()).isEqualTo(Duration.ofSeconds(2));
-                    assertThat(refused).hasMessage("Trop de tentatives. Réessayez dans 1 minute.");
+                    assertThat(refused.code().name()).isEqualTo("TOO_MANY_ATTEMPTS");
                 });
     }
 

@@ -14,9 +14,9 @@ import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
@@ -106,7 +106,7 @@ class ChapterCommentsViewModel internal constructor(
             is ChapterCommentsAction.Composer -> composer.edit(action)
             is ChapterCommentsAction.Reveal -> reveal(action.commentId)
             is ChapterCommentsAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
-                mutableUiState.update { it.copy(actionError = refusal.discussionMessage()) }
+                mutableUiState.update { it.copy(actionError = refusal.toUiText()) }
             }
             is ChapterCommentsAction.OpenUser -> Unit
         }
@@ -184,7 +184,7 @@ class ChapterCommentsViewModel internal constructor(
             when (val result = call()) {
                 is ApiResult.Success -> mutableUiState.update { onSuccess(it, result.data) }
                 is ApiResult.Error -> mutableUiState.update {
-                    onError(it).copy(actionError = result.discussionMessage())
+                    onError(it).copy(actionError = result.toUiText())
                 }
             }
         }
@@ -223,7 +223,7 @@ class ChapterCommentsViewModel internal constructor(
     }
 
     private fun showSendError(error: ApiResult.Error) {
-        mutableUiState.update { it.copy(isSending = false, sendError = error.discussionMessage()) }
+        mutableUiState.update { it.copy(isSending = false, sendError = error.toUiText()) }
     }
 
     companion object {
@@ -242,7 +242,7 @@ class ChapterCommentsViewModel internal constructor(
 private fun ChapterCommentsUiState.afterDeletion(action: ChapterCommentsAction.Delete, result: ApiResult<Unit>) =
     when (result) {
         is ApiResult.Success -> withDeleted(action.comment.id, action.rootId)
-        is ApiResult.Error -> copy(actionError = result.discussionMessage())
+        is ApiResult.Error -> copy(actionError = result.toUiText())
     }
 
 private val ChapterCommentsUiState.haltsSearch: Boolean

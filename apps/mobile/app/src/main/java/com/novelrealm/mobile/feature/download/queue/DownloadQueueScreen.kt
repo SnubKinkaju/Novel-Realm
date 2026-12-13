@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.download.ChapterDownload
@@ -55,6 +56,7 @@ import com.novelrealm.mobile.core.designsystem.reorder.reorderableItem
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.R
 
 private const val PILL_ALPHA_DARK = 0.12f
 private const val PILL_ALPHA_LIGHT = 0.08f
@@ -86,7 +88,7 @@ private fun DownloadQueueContent(state: DownloadQueueUiState, navigation: Downlo
             state.waiting?.let { WaitingNotice(it, navigation.onSettings) }
 
             if (state.isEmpty) {
-                EmptyScreen("Aucun téléchargement en cours", actions = null)
+                EmptyScreen(stringResource(R.string.download_queue_empty), actions = null)
             } else {
                 QueueList(state.items, list, onAction)
             }
@@ -97,7 +99,7 @@ private fun DownloadQueueContent(state: DownloadQueueUiState, navigation: Downlo
 @Composable
 private fun QueueTitle(count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("File de téléchargement", Modifier.weight(1f, fill = false), maxLines = 1,
+        Text(stringResource(R.string.download_queue_title), Modifier.weight(1f, fill = false), maxLines = 1,
             overflow = TextOverflow.Ellipsis)
 
         if (count > 0) {
@@ -120,14 +122,15 @@ private fun SortMenu(onAction: (DownloadQueueAction) -> Unit) {
     }
 
     Box {
-        IconButton({ sorting = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Trier") }
+        IconButton({ sorting = true }) { Icon(Icons.AutoMirrored.Rounded.Sort,
+            stringResource(R.string.download_queue_sort_description)) }
         DropdownMenu(sorting, { sorting = false }) {
-            SortGroup("Par date de téléversement") {
+            SortGroup(stringResource(R.string.download_queue_sort_date_label)) {
                 sorting = false
                 group = true
             }
 
-            SortGroup("Par numéro de chapitre") {
+            SortGroup(stringResource(R.string.download_queue_sort_chapter_label)) {
                 sorting = false
                 group = false
             }
@@ -135,8 +138,10 @@ private fun SortMenu(onAction: (DownloadQueueAction) -> Unit) {
 
         DropdownMenu(group != null, { group = null }) {
             val byDate = group == true
-            val choices = if (byDate) listOf("Plus récent" to QueueSort.NEWEST, "Plus ancien" to QueueSort.OLDEST)
-                else listOf("Croissant" to QueueSort.NUMBER_ASCENDING, "Décroissant" to QueueSort.NUMBER_DESCENDING)
+            val choices = if (byDate) listOf(stringResource(R.string.download_queue_newest_label) to QueueSort.NEWEST,
+                stringResource(R.string.download_queue_oldest_label) to QueueSort.OLDEST)
+                else listOf(stringResource(R.string.download_queue_ascending_label) to QueueSort.NUMBER_ASCENDING,
+                    stringResource(R.string.download_queue_descending_label) to QueueSort.NUMBER_DESCENDING)
 
             choices.forEach { (label, sort) -> DropdownMenuItem({ Text(label) }, { pick(sort) }) }
         }
@@ -149,9 +154,10 @@ private fun CancelMenu(onAction: (DownloadQueueAction) -> Unit) {
     var overflow by remember { mutableStateOf(false) }
 
     Box {
-        IconButton({ overflow = true }) { Icon(Icons.Rounded.MoreVert, "Plus d’options") }
+        IconButton({ overflow = true }) { Icon(Icons.Rounded.MoreVert,
+            stringResource(R.string.common_more_options_description)) }
         DropdownMenu(overflow, { overflow = false }) {
-            DropdownMenuItem({ Text("Tout annuler") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.download_queue_cancel_all_label)) }, {
                 overflow = false
                 onAction(DownloadQueueAction.CancelAll)
             })
@@ -168,9 +174,13 @@ private fun SortGroup(label: String, onClick: () -> Unit) {
 private fun PauseButton(state: DownloadQueueUiState, list: LazyListState, onAction: (DownloadQueueAction) -> Unit) {
     val pause = state.canPause
     val action = if (pause) {
-        FloatingButtonSpec("Pause", Icons.Rounded.Pause) { onAction(DownloadQueueAction.Pause) }
+        FloatingButtonSpec(stringResource(R.string.download_queue_pause_label), Icons.Rounded.Pause) {
+            onAction(DownloadQueueAction.Pause)
+        }
     } else {
-        FloatingButtonSpec("Reprendre", Icons.Rounded.PlayArrow) { onAction(DownloadQueueAction.Resume) }
+        FloatingButtonSpec(stringResource(R.string.common_resume), Icons.Rounded.PlayArrow) {
+            onAction(DownloadQueueAction.Resume)
+        }
     }
 
     AnimatedVisibility(!state.isEmpty, enter = scaleIn(), exit = scaleOut()) {
@@ -182,8 +192,8 @@ private fun PauseButton(state: DownloadQueueUiState, list: LazyListState, onActi
 @Composable
 private fun WaitingNotice(reason: DownloadWait, onSettings: () -> Unit) {
     val text = when (reason) {
-        DownloadWait.NO_NETWORK -> "Aucune connexion disponible"
-        DownloadWait.NO_WIFI -> "Aucune connexion Wi-Fi disponible · « Télécharger uniquement en Wi-Fi » est activé"
+        DownloadWait.NO_NETWORK -> stringResource(R.string.download_queue_wait_network)
+        DownloadWait.NO_WIFI -> stringResource(R.string.download_queue_wait_wifi)
     }
 
     Row(Modifier.fillMaxWidth().clickable(enabled = reason == DownloadWait.NO_WIFI, onClick = onSettings)

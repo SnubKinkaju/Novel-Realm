@@ -29,6 +29,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.novelrealm.mobile.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -50,26 +53,37 @@ import androidx.compose.ui.graphics.vector.ImageVector
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SearchControls(state: ExploreUiState, send: (ExploreAction) -> Unit) {
+    val tabLabels = listOf(stringResource(SearchTab.Novels.label), stringResource(SearchTab.Readers.label))
+
     if (state.searching) {
-        ScrollableTabRow(SearchTab.entries.map { CountedTab(it.label) }, state.tab.ordinal,
+        ScrollableTabRow(tabLabels.map(::CountedTab), state.tab.ordinal,
             { send(ExploreAction.SelectTab(SearchTab.entries[it])) }, Modifier.fillMaxWidth())
     } else {
         Column(Modifier.background(pageChromeColor())) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ListingChip("Populaire", Icons.Filled.Favorite, state.filter.listing == ExploreListing.POPULAR) {
+                ListingChip(stringResource(R.string.explore_listing_popular_label), Icons.Filled.Favorite,
+                    state.filter.listing == ExploreListing.POPULAR) {
                     send(ExploreAction.SelectListing(ExploreListing.POPULAR))
                 }
 
-                ListingChip("Récents", Icons.Outlined.Verified, state.filter.listing == ExploreListing.LATEST) {
+                ListingChip(stringResource(R.string.explore_listing_latest_label), Icons.Outlined.Verified,
+                    state.filter.listing == ExploreListing.LATEST) {
                     send(ExploreAction.SelectListing(ExploreListing.LATEST))
                 }
 
                 FilterChip(selected = state.filter.listing == ExploreListing.FILTERED,
-                    onClick = { send(ExploreAction.OpenFilters) }, label = { Text("Filtrer") },
+                    onClick = { send(ExploreAction.OpenFilters) },
+                    label = { Text(stringResource(R.string.explore_filter_label)) },
                     leadingIcon = { Icon(Icons.Filled.FilterList, null, Modifier.size(FilterChipDefaults.IconSize)) },
                     trailingIcon = state.filter.activeFilters.takeIf { it > 0 }?.let { count ->
-                        { NrBadge(NrBadgeSpec.Count(count.toLong(), description = "$count filtres actifs")) }
+                        {
+                            val description = pluralStringResource(
+                                R.plurals.explore_active_filter_count, count, count,
+                            )
+
+                            NrBadge(NrBadgeSpec.Count(count.toLong(), description = description))
+                        }
                     })
             }
 
@@ -87,6 +101,8 @@ private fun ListingChip(label: String, icon: ImageVector, selected: Boolean, sel
 @Composable
 internal fun DisplayMenu(layout: BrowseLayout, choose: (BrowseLayout) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val labels = listOf(stringResource(BrowseLayout.Comfortable.label), stringResource(BrowseLayout.Compact.label),
+        stringResource(BrowseLayout.List.label))
     val icon = when (layout) {
         BrowseLayout.List -> Icons.AutoMirrored.Filled.ViewList
         BrowseLayout.Compact -> Icons.Filled.ViewCompact
@@ -94,10 +110,11 @@ internal fun DisplayMenu(layout: BrowseLayout, choose: (BrowseLayout) -> Unit) {
     }
 
     Box {
-        IconButton(onClick = { open = true }) { Icon(icon, "Mode d’affichage") }
+        val description = stringResource(R.string.explore_display_mode_description)
+        IconButton(onClick = { open = true }) { Icon(icon, description) }
         DropdownMenu(open, { open = false }) {
-            BrowseLayout.entries.forEach { mode ->
-                RadioMenuItem(mode.label, mode == layout, {
+            BrowseLayout.entries.forEachIndexed { index, mode ->
+                RadioMenuItem(labels[index], mode == layout, {
                     choose(mode)
                     open = false
                 })

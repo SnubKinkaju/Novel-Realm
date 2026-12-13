@@ -42,7 +42,7 @@ interface OfflineComponentsOwner {
  */
 class OfflineComponents(context: Context, private val sources: OfflineSources, private val scope: CoroutineScope) {
 
-    private val appContext: Context = context.applicationContext
+    private val appContext: Context = context
     private val workerDeps by lazy {
         DownloadWorkerDeps(sources.downloads, sources.settings, DownloadNetwork(appContext,
             BuildConfig.BASE_URL.toUri().host), DownloadNotifier(appContext))

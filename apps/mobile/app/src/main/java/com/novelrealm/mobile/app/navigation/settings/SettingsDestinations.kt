@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.ui.settings.PREFERENCE_TARGET
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
+import com.novelrealm.mobile.feature.appearance.language.AppLanguageRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
@@ -116,7 +117,9 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
 @Composable
 private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onLogout: () -> Unit) {
     when (page) {
-        SettingsNavigation.Page.Appearance -> AppearanceScreen(AppearanceNavigation(null))
+        SettingsNavigation.Page.Appearance -> AppearanceScreen(AppearanceNavigation(null) {
+            nav.navigate(AppLanguageRoute)
+        })
         SettingsNavigation.Page.Library -> LibrarySettingsScreen(null)
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
         SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(null)

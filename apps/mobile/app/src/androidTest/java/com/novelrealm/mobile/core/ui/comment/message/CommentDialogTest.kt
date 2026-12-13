@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import org.junit.Assert.assertEquals
@@ -14,6 +16,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class CommentDialogTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule val compose = createComposeRule()
 
     @Test
@@ -35,16 +39,16 @@ class CommentDialogTest {
 
         compose.onNodeWithText("First").performClick()
         compose.runOnIdle { comment.value = comment.value.copy(body = "Edited") }
-        compose.onNodeWithText("Réagir").performClick()
-        compose.onNodeWithContentDescription("Fermer").performClick()
+        compose.onNodeWithText(resources.getString(R.string.ui_comment_react_label)).performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.common_close)).performClick()
         compose.onNodeWithText("Edited").performClick()
-        compose.onNodeWithText("Modifier").performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_edit)).performClick()
         compose.onNodeWithText("Edited").performClick()
-        compose.onNodeWithText("Réagir").performClick()
+        compose.onNodeWithText(resources.getString(R.string.ui_comment_react_label)).performClick()
         compose.runOnIdle { comment.value = comment.value.copy(id = 2, body = "Second") }
-        compose.onNodeWithText("Réactions").assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.ui_reactions_title)).assertDoesNotExist()
         compose.onNodeWithText("Second").performClick()
-        compose.onNodeWithText("Supprimer").performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_delete)).performClick()
         assertEquals(listOf(1L), edits)
         assertEquals(listOf(2L), deletions)
     }

@@ -22,7 +22,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
-import com.novelrealm.module.account.admin.AdminAccessDeniedException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 import com.novelrealm.module.ingestion.sync.IngestionStatusResponse;
 import com.novelrealm.module.ingestion.sync.IngestionStatusResponse.ActiveImport;
 import com.novelrealm.module.ingestion.sync.IngestionStatusResponse.QueuedImport;
@@ -48,12 +49,12 @@ class AdminIngestionControllerTest {
     @WithMockUser(ADMIN)
     void acceptsAnImport() {
         when(ingestionService.queueImport("saga"))
-                .thenReturn(new IngestionJobResponse(true, "chikari", "saga", "Queued"));
+                .thenReturn(new IngestionJobResponse(true, "chikari", "saga", "IMPORT_QUEUED", "Queued"));
 
         assertThat(mvc.post().uri("/api/admin/ingestion/novels/saga").with(csrf()))
                 .hasStatus(HttpStatus.ACCEPTED)
                 .bodyJson().isStrictlyEqualTo("""
-                        {"accepted": true, "source": "chikari", "target": "saga", "message": "Queued"}
+                        {"accepted": true, "source": "chikari", "target": "saga", "code": "IMPORT_QUEUED", "message": "Queued"}
                         """);
     }
 
@@ -61,7 +62,7 @@ class AdminIngestionControllerTest {
     @WithMockUser(ADMIN)
     void answers503WhenTheQueueIsFull() {
         when(ingestionService.queueImport("saga"))
-                .thenReturn(new IngestionJobResponse(false, "chikari", "saga", "Full"));
+                .thenReturn(new IngestionJobResponse(false, "chikari", "saga", "IMPORT_QUEUE_FULL", "Full"));
 
         assertThat(mvc.post().uri("/api/admin/ingestion/novels/saga").with(csrf()))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
@@ -88,7 +89,7 @@ class AdminIngestionControllerTest {
     @WithMockUser(ADMIN)
     void acceptsAFullRun() {
         when(ingestionService.startFullSync())
-                .thenReturn(new IngestionJobResponse(true, "chikari", "full-sync", "Started"));
+                .thenReturn(new IngestionJobResponse(true, "chikari", "full-sync", "FULL_SYNC_STARTED", "Started"));
 
         assertThat(mvc.post().uri("/api/admin/ingestion/sync").with(csrf()))
                 .hasStatus(HttpStatus.ACCEPTED)
@@ -99,7 +100,7 @@ class AdminIngestionControllerTest {
     @WithMockUser(ADMIN)
     void answers503WhenTheQueueIsFullForAFullRun() {
         when(ingestionService.startFullSync())
-                .thenReturn(new IngestionJobResponse(false, "chikari", "full-sync", "Full"));
+                .thenReturn(new IngestionJobResponse(false, "chikari", "full-sync", "IMPORT_QUEUE_FULL", "Full"));
 
         assertThat(mvc.post().uri("/api/admin/ingestion/sync").with(csrf()))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
@@ -109,11 +110,13 @@ class AdminIngestionControllerTest {
     @Test
     @WithMockUser("reader@example.com")
     void forbidsAUserWhoIsNotAnAdministrator() {
-        doThrow(new AdminAccessDeniedException()).when(adminAccess).require(any());
+        doThrow(new ApiException(Platform.ACCESS_FORBIDDEN)).when(adminAccess).require(any());
 
-        assertThat(mvc.post().uri("/api/admin/ingestion/sync").with(csrf()))
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson().extractingPath("$.message").isEqualTo("Accès réservé à l'administration.");
+        var result = mvc.post().uri("/api/admin/ingestion/sync").with(csrf()).exchange();
+
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_FORBIDDEN");
+        assertThat(result).bodyJson().extractingPath("$.args").isEqualTo(java.util.Map.of());
         verifyNoInteractions(ingestionService);
     }
 

@@ -13,6 +13,8 @@ import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -191,7 +193,8 @@ class InboxViewModelTest {
 
         assertEquals(FIRST.items, model.uiState.value.visibleNotifications)
         assertEquals(3L, model.uiState.value.visibleCount)
-        assertTrue(model.uiState.value.notices.single().message.contains("connexion"))
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message),
+            model.uiState.value.notices.single().message)
     }
 
     @Test
@@ -241,6 +244,7 @@ class InboxViewModelTest {
         model.onAction(InboxAction.AnswerRequest(REQUEST, accept = false))
 
         assertEquals(listOf(REQUEST), model.uiState.value.notifications)
-        assertTrue(model.uiState.value.notices.single().message.contains("connexion"))
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message),
+            model.uiState.value.notices.single().message)
     }
 }

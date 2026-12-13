@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.SocialActorResponse
@@ -63,7 +64,8 @@ data class Arrivals(val count: Int, val authors: List<SocialActorResponse>, val 
 private fun PillBody(arrivals: Arrivals) {
     val colors = materialAppearance().colors
     val haptics = rememberNrHaptics()
-    val label = if (arrivals.count == 1) "1 nouvelle publication" else "${arrivals.count} nouvelles publications"
+    val label = pluralStringResource(com.novelrealm.mobile.R.plurals.feed_new_post_count, arrivals.count,
+        arrivals.count)
     val faces = arrivals.authors.distinctBy { it.id }.take(MAX_FACES)
 
     Surface({

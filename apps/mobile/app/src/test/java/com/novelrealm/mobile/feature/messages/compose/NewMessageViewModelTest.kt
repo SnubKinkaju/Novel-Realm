@@ -5,6 +5,8 @@ import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,7 +27,7 @@ class NewMessageViewModelTest {
         val state = NewMessageUiState(recents = listOf(recent), candidates = listOf(
             candidate(margaux, MessagingReach.OPEN), candidate(kenji, MessagingReach.REQUEST)))
 
-        assertEquals(listOf("header-Récents", "person-2", "header-Abonnements", "person-3"),
+        assertEquals(listOf("header-recent", "person-2", "header-following", "person-3"),
             state.rows().map { it.key })
         assertEquals(9L, (state.rows()[1] as NewMessageRow.Person).conversationId)
     }
@@ -45,9 +47,9 @@ class NewMessageViewModelTest {
         val closed = open.copy(reach = MessagingReach.CLOSED, followsYou = true)
 
         assertNull(open.line)
-        assertEquals("Arrivera dans ses demandes", request.line)
+        assertEquals(UiText.Resource(R.string.messages_compose_request_delivery_state), request.line)
         assertTrue(request.toRequests)
-        assertEquals("N'accepte pas de messages", closed.line)
+        assertEquals(UiText.Resource(R.string.messages_compose_cannot_receive_state), closed.line)
         assertFalse(closed.enabled)
     }
 
@@ -55,10 +57,11 @@ class NewMessageViewModelTest {
     fun theLineNamesTheRelationThenFallsBackOnTheBio() {
         val person = NewMessageRow.Person(2, "Margaux", null, 0, bio = " Team Sunny ", reach = MessagingReach.OPEN)
 
-        assertEquals("Vous vous suivez", person.copy(following = true, followsYou = true).line)
-        assertEquals("Vous suit", person.copy(followsYou = true).line)
-        assertEquals("Dans vos abonnements", person.copy(following = true).line)
-        assertEquals("Team Sunny", person.line)
+        assertEquals(UiText.Resource(R.string.messages_compose_mutual_follow_state),
+            person.copy(following = true, followsYou = true).line)
+        assertEquals(UiText.Resource(R.string.messages_compose_follows_you_state), person.copy(followsYou = true).line)
+        assertEquals(UiText.Resource(R.string.messages_compose_following_state), person.copy(following = true).line)
+        assertEquals(UiText.Raw("Team Sunny"), person.line)
     }
 
     @Test

@@ -1860,6 +1860,992 @@
       },
       "ErrorResponse": {
         "properties": {
+          "args": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "code": {
+            "type": "string",
+            "x-error-codes": {
+              "ACCESS_FORBIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "ADMIN_ONLY": {
+                "args": [],
+                "status": 403
+              },
+              "ALT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "ANNOTATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "APP_VERSION_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "AUTHENTICATION_REQUIRED": {
+                "args": [],
+                "status": 401
+              },
+              "BIO_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "BLOCK_INDEX_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "BLOCK_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "CANNOT_REPORT_OWN_POST": {
+                "args": [],
+                "status": 400
+              },
+              "CATEGORY_NOT_EMPTY": {
+                "args": [],
+                "status": 409
+              },
+              "CATEGORY_SELECTION_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "CHAPTER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "CHAPTER_NOT_IN_POST_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "CHAPTER_OUTSIDE_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "COMMENT_NOT_OWNED": {
+                "args": [],
+                "status": 403
+              },
+              "COMMENT_RATE_LIMITED": {
+                "args": [
+                  "seconds"
+                ],
+                "status": 429
+              },
+              "COMMUNITY_TERMS_REQUIRED": {
+                "args": [],
+                "status": 403
+              },
+              "CONFLICTING_CHAPTER_STATES": {
+                "args": [],
+                "status": 400
+              },
+              "CONTENT_KIND_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "CONVERSATION_SORT_REQUIRES_ACCEPTANCE": {
+                "args": [],
+                "status": 409
+              },
+              "CONVERSATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "CURRENT_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "DUPLICATE_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "EDIT_WINDOW_OVER": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 409
+              },
+              "EMAIL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "EMAIL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FAVORITE_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "FAVORITE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FIELD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FILE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "FOLLOWED_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FULL_SYNC_STARTED": {
+                "args": [],
+                "status": 202
+              },
+              "GENRE_IDS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIFS_DISABLED": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_FAVORITES_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_IMPORT_TOO_LARGE": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "GIF_FAVORITE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "GIF_HEIGHT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_NOT_FROM_PICKER": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_SEARCH_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_SIZE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_TITLE_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_WIDTH_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "HTTP_ERROR": {
+                "args": [
+                  "status"
+                ],
+                "status": 500
+              },
+              "IMAGES_NOT_YET_ALLOWED": {
+                "args": [],
+                "status": 403
+              },
+              "IMAGE_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "IMAGE_EXPIRED": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_UNREADABLE": {
+                "args": [],
+                "status": 400
+              },
+              "IMPORT_QUEUED": {
+                "args": [
+                  "slug"
+                ],
+                "status": 202
+              },
+              "IMPORT_QUEUE_FULL": {
+                "args": [],
+                "status": 503
+              },
+              "INTERNAL_ERROR": {
+                "args": [],
+                "status": 500
+              },
+              "INVALID_COMMENT_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CONVERSATION_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CREDENTIALS": {
+                "args": [],
+                "status": 401
+              },
+              "INVALID_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_EMOJI": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_IDEMPOTENCY_KEY": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_GIF": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_MEMBER": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_NOTIFICATION_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "INVALID_POST_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SHARED_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_VOTE": {
+                "args": [],
+                "status": 400
+              },
+              "LANGUAGE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "LIBRARY_ENTRY_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "LIBRARY_ENTRY_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "MALFORMED_BODY": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_MEMBER_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_CLIENT_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_DELETED_BY_YOU": {
+                "args": [],
+                "status": 410
+              },
+              "MESSAGE_EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_GIF_ID_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_KIND_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_NOT_EDITABLE": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_PROJECTION_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "MESSAGE_REMOVED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_REPORT_REASON_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_REQUEST_DAILY_LIMIT": {
+                "args": [],
+                "status": 429
+              },
+              "MESSAGE_SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TEXT_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "METHOD_NOT_ALLOWED": {
+                "args": [],
+                "status": 405
+              },
+              "MISSING_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "NEW_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "NOTIFICATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOTIFICATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "NOVELS_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOVEL_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "NO_PENDING_REQUEST": {
+                "args": [],
+                "status": 409
+              },
+              "PAGE_SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PASSAGE_NOT_IN_CHAPTER": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_MANAGED_BY_GOOGLE": {
+                "args": [],
+                "status": 409
+              },
+              "PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_TOO_LONG": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "PASSWORD_TOO_SHORT": {
+                "args": [
+                  "min"
+                ],
+                "status": 400
+              },
+              "PERCENT_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PIN_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "POST_CHAPTER_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "POST_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "POST_DISCUSSION_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "POST_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "POST_PASSAGE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_REMOVED": {
+                "args": [],
+                "status": 410
+              },
+              "POST_SINGLE_ATTACHMENT": {
+                "args": [],
+                "status": 400
+              },
+              "POST_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "PREFERENCES_NOT_AN_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "PREFERENCES_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "PROFILE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "PSEUDO_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PSEUDO_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PSEUDO_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "PUSH_TOKEN_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PUSH_TOKEN_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_INVALID_CARD": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_LAYOUT": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PASSAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PICTURE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_LONG_REWRITE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_PHOTO_FIRST": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_TOO_MANY_MARKS": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_LOOK": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_RATIO": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_SCHEMA": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CHAPTER_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "RATING_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "RECIPIENT_REFUSES_MESSAGES": {
+                "args": [],
+                "status": 403
+              },
+              "REPLY_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_TARGET_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_CONFLICT": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_DECLINE_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_NOT_ACCEPTED": {
+                "args": [],
+                "status": 409
+              },
+              "RESOURCE_GONE": {
+                "args": [],
+                "status": 410
+              },
+              "RESOURCE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "RESOURCE_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "RESPONSE_NOT_ACCEPTABLE": {
+                "args": [],
+                "status": 406
+              },
+              "RESUME_LIMIT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "REVIEW_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "REVIEW_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SELECTION_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_SPLITS_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "SERVICE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "SHARED_QUOTE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "SHELF_NAME_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SHELF_NAME_TAKEN": {
+                "args": [
+                  "name"
+                ],
+                "status": 409
+              },
+              "SHELF_NAME_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SHELF_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELF_OR_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELVES_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "SOCIAL_ID_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_TEXT_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "STALE_SELECTION": {
+                "args": [],
+                "status": 409
+              },
+              "STATUS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "TOO_MANY_ATTEMPTS": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 429
+              },
+              "TOO_MANY_IMAGES": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MESSAGE_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_REQUESTS": {
+                "args": [],
+                "status": 429
+              },
+              "TOO_MANY_SHOWCASE_NOVELS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TYPING_SIGNAL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_ACCENT": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_FEED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_INBOX": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_MESSAGING_RULE": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_TIME_ZONE": {
+                "args": [],
+                "status": 400
+              },
+              "UNSAFE_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "UNSUPPORTED_MEDIA_TYPE": {
+                "args": [],
+                "status": 415
+              },
+              "UPLOAD_MISSING": {
+                "args": [],
+                "status": 400
+              },
+              "UPLOAD_TOO_LARGE": {
+                "args": [
+                  "maxMegabytes"
+                ],
+                "status": 400
+              },
+              "UPLOAD_UNSUPPORTED_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "USER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "VALIDATION_FAILED": {
+                "args": [],
+                "status": 400
+              },
+              "VALUE_TOO_LARGE": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VALUE_TOO_SMALL": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VOTE_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "WRONG_CURRENT_PASSWORD": {
+                "args": [],
+                "status": 403
+              }
+            }
+          },
           "message": {
             "type": "string"
           },
@@ -1873,6 +2859,8 @@
           }
         },
         "required": [
+          "args",
+          "code",
           "message",
           "status",
           "timestamp"
@@ -1889,6 +2877,1009 @@
           "REFRESH"
         ],
         "type": "string"
+      },
+      "FieldViolation": {
+        "properties": {
+          "args": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "code": {
+            "type": "string",
+            "x-error-codes": {
+              "ACCESS_FORBIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "ADMIN_ONLY": {
+                "args": [],
+                "status": 403
+              },
+              "ALT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "ANNOTATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "APP_VERSION_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "AUTHENTICATION_REQUIRED": {
+                "args": [],
+                "status": 401
+              },
+              "BIO_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "BLOCK_INDEX_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "BLOCK_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "CANNOT_REPORT_OWN_POST": {
+                "args": [],
+                "status": 400
+              },
+              "CATEGORY_NOT_EMPTY": {
+                "args": [],
+                "status": 409
+              },
+              "CATEGORY_SELECTION_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "CHAPTER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "CHAPTER_NOT_IN_POST_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "CHAPTER_OUTSIDE_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "COMMENT_NOT_OWNED": {
+                "args": [],
+                "status": 403
+              },
+              "COMMENT_RATE_LIMITED": {
+                "args": [
+                  "seconds"
+                ],
+                "status": 429
+              },
+              "COMMUNITY_TERMS_REQUIRED": {
+                "args": [],
+                "status": 403
+              },
+              "CONFLICTING_CHAPTER_STATES": {
+                "args": [],
+                "status": 400
+              },
+              "CONTENT_KIND_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "CONVERSATION_SORT_REQUIRES_ACCEPTANCE": {
+                "args": [],
+                "status": 409
+              },
+              "CONVERSATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "CURRENT_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "DUPLICATE_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "EDIT_WINDOW_OVER": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 409
+              },
+              "EMAIL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "EMAIL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FAVORITE_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "FAVORITE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FIELD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FILE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "FOLLOWED_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FULL_SYNC_STARTED": {
+                "args": [],
+                "status": 202
+              },
+              "GENRE_IDS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIFS_DISABLED": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_FAVORITES_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_IMPORT_TOO_LARGE": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "GIF_FAVORITE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "GIF_HEIGHT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_NOT_FROM_PICKER": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_SEARCH_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_SIZE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_TITLE_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_WIDTH_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "HTTP_ERROR": {
+                "args": [
+                  "status"
+                ],
+                "status": 500
+              },
+              "IMAGES_NOT_YET_ALLOWED": {
+                "args": [],
+                "status": 403
+              },
+              "IMAGE_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "IMAGE_EXPIRED": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_UNREADABLE": {
+                "args": [],
+                "status": 400
+              },
+              "IMPORT_QUEUED": {
+                "args": [
+                  "slug"
+                ],
+                "status": 202
+              },
+              "IMPORT_QUEUE_FULL": {
+                "args": [],
+                "status": 503
+              },
+              "INTERNAL_ERROR": {
+                "args": [],
+                "status": 500
+              },
+              "INVALID_COMMENT_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CONVERSATION_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CREDENTIALS": {
+                "args": [],
+                "status": 401
+              },
+              "INVALID_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_EMOJI": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_IDEMPOTENCY_KEY": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_GIF": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_MEMBER": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_NOTIFICATION_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "INVALID_POST_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SHARED_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_VOTE": {
+                "args": [],
+                "status": 400
+              },
+              "LANGUAGE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "LIBRARY_ENTRY_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "LIBRARY_ENTRY_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "MALFORMED_BODY": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_MEMBER_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_CLIENT_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_DELETED_BY_YOU": {
+                "args": [],
+                "status": 410
+              },
+              "MESSAGE_EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_GIF_ID_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_KIND_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_NOT_EDITABLE": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_PROJECTION_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "MESSAGE_REMOVED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_REPORT_REASON_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_REQUEST_DAILY_LIMIT": {
+                "args": [],
+                "status": 429
+              },
+              "MESSAGE_SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TEXT_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "METHOD_NOT_ALLOWED": {
+                "args": [],
+                "status": 405
+              },
+              "MISSING_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "NEW_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "NOTIFICATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOTIFICATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "NOVELS_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOVEL_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "NO_PENDING_REQUEST": {
+                "args": [],
+                "status": 409
+              },
+              "PAGE_SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PASSAGE_NOT_IN_CHAPTER": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_MANAGED_BY_GOOGLE": {
+                "args": [],
+                "status": 409
+              },
+              "PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_TOO_LONG": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "PASSWORD_TOO_SHORT": {
+                "args": [
+                  "min"
+                ],
+                "status": 400
+              },
+              "PERCENT_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PIN_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "POST_CHAPTER_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "POST_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "POST_DISCUSSION_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "POST_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "POST_PASSAGE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_REMOVED": {
+                "args": [],
+                "status": 410
+              },
+              "POST_SINGLE_ATTACHMENT": {
+                "args": [],
+                "status": 400
+              },
+              "POST_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "PREFERENCES_NOT_AN_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "PREFERENCES_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "PROFILE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "PSEUDO_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PSEUDO_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PSEUDO_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "PUSH_TOKEN_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PUSH_TOKEN_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_INVALID_CARD": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_LAYOUT": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PASSAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PICTURE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_LONG_REWRITE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_PHOTO_FIRST": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_TOO_MANY_MARKS": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_LOOK": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_RATIO": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_SCHEMA": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CHAPTER_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "RATING_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "RECIPIENT_REFUSES_MESSAGES": {
+                "args": [],
+                "status": 403
+              },
+              "REPLY_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_TARGET_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_CONFLICT": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_DECLINE_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_NOT_ACCEPTED": {
+                "args": [],
+                "status": 409
+              },
+              "RESOURCE_GONE": {
+                "args": [],
+                "status": 410
+              },
+              "RESOURCE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "RESOURCE_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "RESPONSE_NOT_ACCEPTABLE": {
+                "args": [],
+                "status": 406
+              },
+              "RESUME_LIMIT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "REVIEW_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "REVIEW_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SELECTION_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_SPLITS_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "SERVICE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "SHARED_QUOTE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "SHELF_NAME_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SHELF_NAME_TAKEN": {
+                "args": [
+                  "name"
+                ],
+                "status": 409
+              },
+              "SHELF_NAME_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SHELF_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELF_OR_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELVES_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "SOCIAL_ID_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_TEXT_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "STALE_SELECTION": {
+                "args": [],
+                "status": 409
+              },
+              "STATUS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "TOO_MANY_ATTEMPTS": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 429
+              },
+              "TOO_MANY_IMAGES": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MESSAGE_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_REQUESTS": {
+                "args": [],
+                "status": 429
+              },
+              "TOO_MANY_SHOWCASE_NOVELS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TYPING_SIGNAL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_ACCENT": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_FEED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_INBOX": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_MESSAGING_RULE": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_TIME_ZONE": {
+                "args": [],
+                "status": 400
+              },
+              "UNSAFE_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "UNSUPPORTED_MEDIA_TYPE": {
+                "args": [],
+                "status": 415
+              },
+              "UPLOAD_MISSING": {
+                "args": [],
+                "status": 400
+              },
+              "UPLOAD_TOO_LARGE": {
+                "args": [
+                  "maxMegabytes"
+                ],
+                "status": 400
+              },
+              "UPLOAD_UNSUPPORTED_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "USER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "VALIDATION_FAILED": {
+                "args": [],
+                "status": 400
+              },
+              "VALUE_TOO_LARGE": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VALUE_TOO_SMALL": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VOTE_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "WRONG_CURRENT_PASSWORD": {
+                "args": [],
+                "status": 403
+              }
+            }
+          },
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "args",
+          "code",
+          "field",
+          "message"
+        ],
+        "type": "object"
       },
       "FilingRequest": {
         "properties": {
@@ -2199,6 +4190,9 @@
           "accepted": {
             "type": "boolean"
           },
+          "code": {
+            "type": "string"
+          },
           "message": {
             "type": "string"
           },
@@ -2211,6 +4205,7 @@
         },
         "required": [
           "accepted",
+          "code",
           "message",
           "source",
           "target"
@@ -2545,6 +4540,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
           "preferences": {
             "nullable": true,
             "type": "object"
@@ -2567,6 +4566,7 @@
           "createdAt",
           "email",
           "id",
+          "language",
           "preferences",
           "provider",
           "pseudo",
@@ -5035,31 +7035,6 @@
         ],
         "type": "object"
       },
-      "SelectionConflictResponse": {
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "timestamp": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "status",
-          "timestamp"
-        ],
-        "type": "object"
-      },
       "SharedShelfResponse": {
         "properties": {
           "coverUrls": {
@@ -6133,6 +8108,13 @@
             "nullable": true,
             "type": "string"
           },
+          "language": {
+            "description": "Member language tag. Omitting it or sending null preserves the current language.",
+            "maxLength": 16,
+            "nullable": true,
+            "pattern": "^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+            "type": "string"
+          },
           "preferences": {
             "nullable": true,
             "type": "object"
@@ -6195,6 +8177,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
           "preferences": {
             "nullable": true,
             "type": "object"
@@ -6214,6 +8200,7 @@
           "createdAt",
           "email",
           "id",
+          "language",
           "preferences",
           "provider",
           "pseudo"
@@ -6285,6 +8272,992 @@
       },
       "ValidationErrorResponse": {
         "properties": {
+          "args": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "code": {
+            "type": "string",
+            "x-error-codes": {
+              "ACCESS_FORBIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "ADMIN_ONLY": {
+                "args": [],
+                "status": 403
+              },
+              "ALT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "ANNOTATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "APP_VERSION_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "AUTHENTICATION_REQUIRED": {
+                "args": [],
+                "status": 401
+              },
+              "BIO_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "BLOCK_INDEX_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "BLOCK_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "CANNOT_REPORT_OWN_POST": {
+                "args": [],
+                "status": 400
+              },
+              "CATEGORY_NOT_EMPTY": {
+                "args": [],
+                "status": 409
+              },
+              "CATEGORY_SELECTION_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "CHAPTER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "CHAPTER_NOT_IN_POST_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "CHAPTER_OUTSIDE_NOVEL": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "COMMENT_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "COMMENT_NOT_OWNED": {
+                "args": [],
+                "status": 403
+              },
+              "COMMENT_RATE_LIMITED": {
+                "args": [
+                  "seconds"
+                ],
+                "status": 429
+              },
+              "COMMUNITY_TERMS_REQUIRED": {
+                "args": [],
+                "status": 403
+              },
+              "CONFLICTING_CHAPTER_STATES": {
+                "args": [],
+                "status": 400
+              },
+              "CONTENT_KIND_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "CONVERSATION_SORT_REQUIRES_ACCEPTANCE": {
+                "args": [],
+                "status": 409
+              },
+              "CONVERSATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "CURRENT_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "DUPLICATE_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "EDIT_WINDOW_OVER": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 409
+              },
+              "EMAIL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "EMAIL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "EMAIL_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FAVORITE_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "FAVORITE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FIELD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "FILE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "FOLLOWED_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "FULL_SYNC_STARTED": {
+                "args": [],
+                "status": 202
+              },
+              "GENRE_IDS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIFS_DISABLED": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_FAVORITES_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_IMPORT_TOO_LARGE": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "GIF_FAVORITE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_FAVORITE_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "GIF_HEIGHT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_ID_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_NOT_FROM_PICKER": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_SEARCH_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "GIF_SIZE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_TITLE_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_URL_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "GIF_WIDTH_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "HTTP_ERROR": {
+                "args": [
+                  "status"
+                ],
+                "status": 500
+              },
+              "IMAGES_NOT_YET_ALLOWED": {
+                "args": [],
+                "status": 403
+              },
+              "IMAGE_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "IMAGE_EXPIRED": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "IMAGE_UNREADABLE": {
+                "args": [],
+                "status": 400
+              },
+              "IMPORT_QUEUED": {
+                "args": [
+                  "slug"
+                ],
+                "status": 202
+              },
+              "IMPORT_QUEUE_FULL": {
+                "args": [],
+                "status": 503
+              },
+              "INTERNAL_ERROR": {
+                "args": [],
+                "status": 500
+              },
+              "INVALID_COMMENT_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CONVERSATION_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_CREDENTIALS": {
+                "args": [],
+                "status": 401
+              },
+              "INVALID_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_EMOJI": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_IDEMPOTENCY_KEY": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_GIF": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_MESSAGE_MEMBER": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_NOTIFICATION_ID": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "INVALID_POST_CURSOR": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SELECTION": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_SHARED_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "INVALID_VOTE": {
+                "args": [],
+                "status": 400
+              },
+              "LANGUAGE_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "LIBRARY_ENTRY_EXISTS": {
+                "args": [],
+                "status": 409
+              },
+              "LIBRARY_ENTRY_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "MALFORMED_BODY": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_MEMBER_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MENTION_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_CLIENT_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_DELETED_BY_YOU": {
+                "args": [],
+                "status": 410
+              },
+              "MESSAGE_EMOJI_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_GIF_ID_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_PREVIEW_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_GIF_URL_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_KIND_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_NOT_EDITABLE": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_PROJECTION_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "MESSAGE_REMOVED": {
+                "args": [],
+                "status": 409
+              },
+              "MESSAGE_REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_REPORT_REASON_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "MESSAGE_REQUEST_DAILY_LIMIT": {
+                "args": [],
+                "status": 429
+              },
+              "MESSAGE_SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TEXT_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "MESSAGE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "METHOD_NOT_ALLOWED": {
+                "args": [],
+                "status": 405
+              },
+              "MISSING_PARAMETER": {
+                "args": [
+                  "name"
+                ],
+                "status": 400
+              },
+              "NEW_PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "NOTIFICATION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOTIFICATION_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "NOVELS_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "NOVEL_UNAVAILABLE": {
+                "args": [],
+                "status": 400
+              },
+              "NO_PENDING_REQUEST": {
+                "args": [],
+                "status": 409
+              },
+              "PAGE_SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PASSAGE_NOT_IN_CHAPTER": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_MANAGED_BY_GOOGLE": {
+                "args": [],
+                "status": 409
+              },
+              "PASSWORD_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PASSWORD_TOO_LONG": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "PASSWORD_TOO_SHORT": {
+                "args": [
+                  "min"
+                ],
+                "status": 400
+              },
+              "PERCENT_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PIN_LIMIT": {
+                "args": [
+                  "max"
+                ],
+                "status": 409
+              },
+              "POST_CHAPTER_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "POST_DAILY_LIMIT": {
+                "args": [
+                  "limit"
+                ],
+                "status": 429
+              },
+              "POST_DISCUSSION_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "POST_KEY_REUSED": {
+                "args": [],
+                "status": 409
+              },
+              "POST_PASSAGE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "POST_REMOVED": {
+                "args": [],
+                "status": 410
+              },
+              "POST_SINGLE_ATTACHMENT": {
+                "args": [],
+                "status": 400
+              },
+              "POST_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "PREFERENCES_NOT_AN_OBJECT": {
+                "args": [],
+                "status": 400
+              },
+              "PREFERENCES_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "PROFILE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "PSEUDO_LENGTH": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "PSEUDO_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PSEUDO_TAKEN": {
+                "args": [],
+                "status": 409
+              },
+              "PUSH_TOKEN_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "PUSH_TOKEN_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_INVALID_CARD": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_LAYOUT": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PASSAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_INVALID_PICTURE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_LONG_REWRITE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_PHOTO_FIRST": {
+                "args": [],
+                "status": 409
+              },
+              "QUOTE_CARD_TOO_MANY_MARKS": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_LOOK": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_RATIO": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CARD_UNKNOWN_SCHEMA": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_CHAPTER_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "RATING_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "RECIPIENT_REFUSES_MESSAGES": {
+                "args": [],
+                "status": 403
+              },
+              "REPLY_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_REASON_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REPORT_TARGET_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_CONFLICT": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_DECLINE_REQUIRED": {
+                "args": [],
+                "status": 409
+              },
+              "REQUEST_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REQUEST_NOT_ACCEPTED": {
+                "args": [],
+                "status": 409
+              },
+              "RESOURCE_GONE": {
+                "args": [],
+                "status": 410
+              },
+              "RESOURCE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "RESOURCE_UNAVAILABLE": {
+                "args": [],
+                "status": 404
+              },
+              "RESPONSE_NOT_ACCEPTABLE": {
+                "args": [],
+                "status": 406
+              },
+              "RESUME_LIMIT_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_ALREADY_POSTED": {
+                "args": [],
+                "status": 409
+              },
+              "REVIEW_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "REVIEW_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "REVIEW_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SELECTION_EMPTY": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_END_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_SPLITS_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SELECTION_START_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SELF_TARGET": {
+                "args": [],
+                "status": 400
+              },
+              "SERVICE_UNAVAILABLE": {
+                "args": [],
+                "status": 503
+              },
+              "SHARED_QUOTE_HIDDEN": {
+                "args": [],
+                "status": 403
+              },
+              "SHELF_NAME_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SHELF_NAME_TAKEN": {
+                "args": [
+                  "name"
+                ],
+                "status": 409
+              },
+              "SHELF_NAME_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "SHELF_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELF_OR_NOVEL_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "SHELVES_NOT_DISTINCT": {
+                "args": [],
+                "status": 400
+              },
+              "SIZE_OUT_OF_RANGE": {
+                "args": [
+                  "min",
+                  "max"
+                ],
+                "status": 400
+              },
+              "SOCIAL_ID_INVALID": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_ID_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "SOCIAL_TEXT_TOO_LONG": {
+                "args": [],
+                "status": 400
+              },
+              "STALE_SELECTION": {
+                "args": [],
+                "status": 409
+              },
+              "STATUS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "TOO_MANY_ATTEMPTS": {
+                "args": [
+                  "minutes"
+                ],
+                "status": 429
+              },
+              "TOO_MANY_IMAGES": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_MESSAGE_MENTIONS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TOO_MANY_REQUESTS": {
+                "args": [],
+                "status": 429
+              },
+              "TOO_MANY_SHOWCASE_NOVELS": {
+                "args": [
+                  "max"
+                ],
+                "status": 400
+              },
+              "TYPING_SIGNAL_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_ACCENT": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_FEED": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_INBOX": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_MESSAGING_RULE": {
+                "args": [],
+                "status": 400
+              },
+              "UNKNOWN_TIME_ZONE": {
+                "args": [],
+                "status": 400
+              },
+              "UNSAFE_CHARACTER": {
+                "args": [],
+                "status": 400
+              },
+              "UNSUPPORTED_MEDIA_TYPE": {
+                "args": [],
+                "status": 415
+              },
+              "UPLOAD_MISSING": {
+                "args": [],
+                "status": 400
+              },
+              "UPLOAD_TOO_LARGE": {
+                "args": [
+                  "maxMegabytes"
+                ],
+                "status": 400
+              },
+              "UPLOAD_UNSUPPORTED_FORMAT": {
+                "args": [],
+                "status": 400
+              },
+              "USER_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
+              "VALIDATION_FAILED": {
+                "args": [],
+                "status": 400
+              },
+              "VALUE_TOO_LARGE": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VALUE_TOO_SMALL": {
+                "args": [
+                  "value"
+                ],
+                "status": 400
+              },
+              "VOTE_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
+              "WRONG_CURRENT_PASSWORD": {
+                "args": [],
+                "status": 403
+              }
+            }
+          },
           "errors": {
             "additionalProperties": {
               "type": "string"
@@ -6301,13 +9274,22 @@
           "timestamp": {
             "format": "date-time",
             "type": "string"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/FieldViolation"
+            },
+            "type": "array"
           }
         },
         "required": [
+          "args",
+          "code",
           "errors",
           "message",
           "status",
-          "timestamp"
+          "timestamp",
+          "violations"
         ],
         "type": "object"
       },
@@ -6955,7 +9937,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -7018,7 +10000,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9093,7 +12075,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9149,7 +12131,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9570,7 +12552,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9644,7 +12626,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -14755,7 +17737,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SelectionConflictResponse"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },

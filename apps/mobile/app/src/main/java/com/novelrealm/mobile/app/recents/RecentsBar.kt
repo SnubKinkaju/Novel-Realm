@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
@@ -27,18 +29,22 @@ import com.novelrealm.mobile.core.ui.notification.NotificationBell
 @Composable
 internal fun RecentsBar(spec: RecentsBarSpec, modifier: Modifier = Modifier) {
     val idle = spec.mode == null
+    val pageLabels = listOf(stringResource(R.string.app_recents_new_chapters_label),
+        stringResource(R.string.app_recents_history_label))
 
     Column(modifier) {
         if (spec.mode != null) {
             spec.mode.invoke()
         } else {
-            AppBar("Récents", options = AppBarOptions(windowInsets = NoInsets, actions = {
-                SettledActions(spec)
-                NotificationBell(spec.bell)
-            }))
+            AppBar(stringResource(R.string.common_recents_title), options = AppBarOptions(
+                windowInsets = NoInsets, actions = {
+                    SettledActions(spec)
+                    NotificationBell(spec.bell)
+                }))
         }
 
-        NrPagerTabRow(NrPagerTabs(RecentsTab.entries.map { CountedTab(it.label, enabled = idle) }, spec.pager,
+        val tabs = RecentsTab.entries.mapIndexed { index, _ -> CountedTab(pageLabels[index], enabled = idle) }
+        NrPagerTabRow(NrPagerTabs(tabs, spec.pager,
             pinned = true, scrollable = true))
     }
 }

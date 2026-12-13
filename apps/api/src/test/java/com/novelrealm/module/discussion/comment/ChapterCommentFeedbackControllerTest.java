@@ -22,10 +22,12 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(controllers = ChapterCommentFeedbackController.class, excludeFilters = @ComponentScan.Filter(
         type = FilterType.REGEX, pattern = "com\\.novelrealm\\.(module\\.account|platform\\.security)\\..*"))
@@ -95,12 +97,14 @@ class ChapterCommentFeedbackControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForAReactionOnAMissingMessage() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new ChapterCommentNotFoundException(10L));
+        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
 
-        assertThat(mvc.put().uri("/api/comments/10/reactions").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"emoji\":\"🔥\"}"))
-                .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().extractingPath("$.message").isEqualTo("Commentaire introuvable (id 10)");
+        var result = mvc.put().uri("/api/comments/10/reactions").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"emoji\":\"🔥\"}").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND).bodyJson()
+                .extractingPath("$.code").isEqualTo("COMMENT_NOT_FOUND");
+        assertThat(result).bodyJson().extractingPath("$.args").asMap().isEmpty();
     }
 }

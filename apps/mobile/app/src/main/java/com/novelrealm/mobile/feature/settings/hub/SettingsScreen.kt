@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -34,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.settings.preferencePane
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.settings.downloads.DownloadShortcutsPanel
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
 
@@ -68,8 +70,9 @@ private fun SettingsList(navigation: SettingsNavigation, modifier: Modifier = Mo
     val twoPane = selected != null
     val container = if (twoPane) palerSurface() else Color.Unspecified
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
-        AppBar("Paramètres", options = AppBarOptions(navigateUp = navigation.onBack, scrollBehavior = scroll,
-            actions = { NrIconButton(NrIconButtonSpec("Rechercher", Icons.Rounded.Search), navigation.onSearch) }))
+        AppBar(stringResource(R.string.settings_title), options = AppBarOptions(navigateUp = navigation.onBack,
+            scrollBehavior = scroll, actions = { NrIconButton(NrIconButtonSpec(
+                stringResource(R.string.settings_search_label), Icons.Rounded.Search), navigation.onSearch) }))
     }), options = ScaffoldOptions(containerColor = container)) { inset ->
         LazyColumn(contentPadding = inset) {
             item(key = "downloads") {
@@ -95,7 +98,8 @@ private fun CategoryRow(entry: SettingsEntry, selected: Boolean?, onClick: () ->
         false -> Modifier.padding(horizontal = MaterialTheme.padding.small).clip(shape)
     }
 
-    TextPreferenceWidget(entry.label, modifier, PreferenceOptions(entry.subtitle, entry.icon), onClick)
+    TextPreferenceWidget(stringResource(entry.label), modifier,
+        PreferenceOptions(stringResource(entry.subtitle), entry.icon), onClick)
 }
 
 /** Mihon's list panel on a tablet: the surface a little darker in the dark, a little lighter in the light. */

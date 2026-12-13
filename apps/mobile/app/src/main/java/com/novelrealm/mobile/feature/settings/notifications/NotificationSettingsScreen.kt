@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -31,7 +33,8 @@ internal fun NotificationSettingsScreen(onBack: (() -> Unit)?, modifier: Modifie
     val reload = { viewModel.onAction(NotificationSettingsAction.Refresh) }
     val device = deviceNotifications(reload)
 
-    PreferenceScaffold(NrTopBarSpec("Notifications", onBack), notificationPreferences(device, state) {
+    PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_notifications_title), onBack),
+        notificationPreferences(device, state, notificationSettingsLabels()) {
         viewModel.onAction(NotificationSettingsAction.Preview(it))
     }, modifier, settingsFeedback(true, state.error, reload))
 }
@@ -47,20 +50,37 @@ internal fun notificationSearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     return notificationPreferences(deviceNotifications { viewModel.onAction(NotificationSettingsAction.Refresh) },
-        state) {}
+        state, notificationSettingsLabels()) {}
 }
 
+internal data class NotificationSettingsLabels(val device: String, val allow: String, val enabled: String,
+    val disabled: String, val enabledState: String, val disabledState: String, val directMessages: String,
+    val preview: String)
+
+@Composable
+private fun notificationSettingsLabels() = NotificationSettingsLabels(
+    stringResource(R.string.settings_notifications_device_title),
+    stringResource(R.string.settings_notifications_allow_label),
+    stringResource(R.string.settings_notifications_enabled_label),
+    stringResource(R.string.settings_notifications_disabled_label),
+    stringResource(R.string.settings_notifications_enabled_state),
+    stringResource(R.string.settings_notifications_disabled_state),
+    stringResource(R.string.settings_direct_messages_title), stringResource(R.string.settings_message_preview_label))
+
 internal fun notificationPreferences(device: DeviceNotifications, state: NotificationSettingsUiState,
-    onPreview: (Boolean) -> Unit): List<Preference> = listOf(
-    Preference.Group("Sur cet appareil", listOf(
-        Preference.Text("Autoriser les notifications", PreferenceOptions(if (device.enabled) "Activées" else
-            "Désactivées"), onClick = { device.open(null) }),
+    labels: NotificationSettingsLabels, onPreview: (Boolean) -> Unit): List<Preference> = listOf(
+    Preference.Group(labels.device, listOf(
+        Preference.Text(labels.allow,
+            PreferenceOptions(if (device.enabled) labels.enabledState else labels.disabledState),
+            onClick = { device.open(null) }),
     ) + device.channels.map { (name, enabled) ->
-        Preference.Text(name, PreferenceOptions(if (enabled) "Activé" else "Désactivé"), visible = device.enabled,
+        Preference.Text(name, PreferenceOptions(if (enabled) labels.enabled else labels.disabled),
+            visible = device.enabled,
             onClick = { device.open(name) })
     }),
-    Preference.Group("Messages privés", listOf(
-        Preference.Switch("Afficher un aperçu du message", state.previews ?: PUSH_PREVIEWS_BY_DEFAULT, onPreview,
+    Preference.Group(labels.directMessages, listOf(
+        Preference.Switch(labels.preview,
+            state.previews ?: PUSH_PREVIEWS_BY_DEFAULT, onPreview,
             PreferenceOptions(enabled = !state.busy && state.previews != null)),
     )),
 )

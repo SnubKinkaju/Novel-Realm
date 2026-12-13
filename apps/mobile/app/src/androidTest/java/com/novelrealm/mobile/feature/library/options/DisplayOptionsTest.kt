@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -37,11 +38,14 @@ class DisplayOptionsTest {
             }
         }
 
-        val compact = compose.onNodeWithText("Grille compacte").fetchSemanticsNode().boundsInRoot
-        val cover = compose.onNodeWithText("Grille avec seulement la couverture")
+        val compact = compose.onNodeWithText(text(LibraryLayout.labels.getValue(LibraryLayout.COMPACT)))
+            .fetchSemanticsNode().boundsInRoot
+        val cover = compose.onNodeWithText(text(LibraryLayout.labels.getValue(LibraryLayout.COVER_ONLY)))
         assertTrue(cover.fetchSemanticsNode().boundsInRoot.top >= compact.bottom)
         cover.performClick()
 
         assertEquals(LibraryLayout.COVER_ONLY, selected)
     }
 }
+
+private fun text(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

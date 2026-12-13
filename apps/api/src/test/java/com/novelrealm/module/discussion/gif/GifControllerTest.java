@@ -16,9 +16,11 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(GifController.class)
 @Import(SecurityConfig.class)
@@ -87,11 +89,11 @@ class GifControllerTest {
     @Test
     void anUnavailableProviderIsServiceUnavailable() {
         when(gifService.featured(DEFAULT_LIMIT, null))
-                .thenThrow(new GifUnavailableException("La recherche de GIF est indisponible pour le moment"));
+                .thenThrow(new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE));
 
         assertThat(mvc.get().uri("/api/gifs/featured").with(user(EMAIL)))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .bodyJson()
-                .isLenientlyEqualTo("{\"status\":503,\"message\":\"La recherche de GIF est indisponible pour le moment\"}");
+                .isLenientlyEqualTo("{\"status\":503,\"code\": \"GIF_SEARCH_UNAVAILABLE\", \"args\": {}}");
     }
 }

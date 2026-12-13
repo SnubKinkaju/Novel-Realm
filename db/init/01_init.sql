@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_url  VARCHAR(500),                          -- /uploads/avatars/… ou URL Google
     banner_url  VARCHAR(500),                          -- bannière de profil (optionnelle)
     preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
+    language    VARCHAR(16)
+                CONSTRAINT users_language_check CHECK (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)

@@ -11,7 +11,8 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.library.membership.LibraryMembershipService;
-import com.novelrealm.platform.web.SelectionConflictException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 /**
  * The categories of a reader. The reader is the signed-in email, and every category touched is first loaded as one
@@ -94,7 +95,7 @@ public class CategoryService {
         CategoryEntity category = requireOwnedCategory(email, categoryId);
 
         if (onlyIfEmpty && !category.getNovelIds().isEmpty()) {
-            throw new SelectionConflictException("CATEGORY_NOT_EMPTY", "Le contenu de l’étagère a changé.");
+            throw new ApiException(Platform.CATEGORY_NOT_EMPTY);
         }
 
         categoryRepository.delete(category);

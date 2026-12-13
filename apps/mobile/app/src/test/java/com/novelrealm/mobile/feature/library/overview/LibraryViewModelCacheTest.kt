@@ -15,9 +15,8 @@ import com.novelrealm.mobile.core.data.library.followedNovel
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.core.designsystem.frame.NrPhase
-import com.novelrealm.mobile.feature.library.browse.libraryFeedback
 import com.novelrealm.mobile.feature.library.cache.keptItems
+import com.novelrealm.mobile.feature.library.browse.feedbackState
 import com.novelrealm.mobile.feature.library.tabs.tabKey
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -90,9 +89,9 @@ class LibraryViewModelCacheTest {
         reopened.onAction(LibraryAction.Start(unreadNotifications = 0))
 
         assertEquals(listOf(1L, 2L), ids(cold))
-        assertEquals(NrPhase.Content, libraryFeedback(cold) {}.phase)
+        assertEquals(false, cold.feedbackState(false).firstLoad)
         assertEquals(listOf(1L, 2L), ids(reopened.uiState.value))
-        assertEquals(NrPhase.Loading(), libraryFeedback(model(reader = 6).uiState.value) {}.phase)
+        assertEquals(true, model(reader = 6).uiState.value.feedbackState(false).firstLoad)
     }
 
     @Test

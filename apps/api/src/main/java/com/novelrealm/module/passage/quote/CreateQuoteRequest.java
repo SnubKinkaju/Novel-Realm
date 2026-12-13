@@ -7,18 +7,18 @@ import org.jspecify.annotations.Nullable;
 
 /** The server extracts the quote from chapter text. UTF-16 offsets are block-local and the end is exclusive. */
 record CreateQuoteRequest(
-        @NotNull(message = "Le bloc est obligatoire")
-        @Min(value = 0, message = "Index de bloc invalide")
+        @NotNull(message = "{BLOCK_REQUIRED}")
+        @Min(value = 0, message = "{BLOCK_INDEX_INVALID}")
         Integer blockIndex,
 
-        @NotNull(message = "Le début de la sélection est obligatoire")
-        @Min(value = 0, message = "Début de sélection invalide")
+        @NotNull(message = "{SELECTION_START_REQUIRED}")
+        @Min(value = 0, message = "{SELECTION_START_INVALID}")
         Integer startOffset,
 
-        @NotNull(message = "La fin de la sélection est obligatoire")
-        @Min(value = 0, message = "Fin de sélection invalide")
+        @NotNull(message = "{SELECTION_END_REQUIRED}")
+        @Min(value = 0, message = "{SELECTION_END_INVALID}")
         Integer endOffset,
 
-        @Min(value = 0, message = "Index de bloc invalide")
+        @Min(value = 0, message = "{BLOCK_INDEX_INVALID}")
         @Nullable Integer endBlockIndex
 ) {}

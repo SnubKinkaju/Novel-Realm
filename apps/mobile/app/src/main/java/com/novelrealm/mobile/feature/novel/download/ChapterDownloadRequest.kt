@@ -4,19 +4,21 @@ package com.novelrealm.mobile.feature.novel.download
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.core.data.download.DownloadRequest
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailUiState
 
 private const val FEW_CHAPTERS = 5
 private const val MANY_CHAPTERS = 10
 
 /** The choices of the download menu of the top bar, as Mihon's DownloadAction. */
-enum class DownloadAmount(val label: String, val count: Int? = null) {
-    NEXT_1("Chapitre suivant", 1),
-    NEXT_5("$FEW_CHAPTERS chapitres suivants", FEW_CHAPTERS),
-    NEXT_10("$MANY_CHAPTERS chapitres suivants", MANY_CHAPTERS),
-    CUSTOM("Personnalisé"),
-    UNREAD("Non lus"),
-    ALL("Tous"),
+enum class DownloadAmount(val label: UiText, val count: Int? = null) {
+    NEXT_1(UiText.Plural(R.plurals.novel_download_next_chapters_count, 1), 1),
+    NEXT_5(UiText.Plural(R.plurals.novel_download_next_chapters_count, FEW_CHAPTERS), FEW_CHAPTERS),
+    NEXT_10(UiText.Plural(R.plurals.novel_download_next_chapters_count, MANY_CHAPTERS), MANY_CHAPTERS),
+    CUSTOM(UiText.Resource(R.string.novel_download_custom_label)),
+    UNREAD(UiText.Resource(R.string.novel_download_unread_label)),
+    ALL(UiText.Resource(R.string.novel_download_all_label)),
 }
 
 /** What the page asks to download or delete, before its chapters are chosen from what the page shows. */

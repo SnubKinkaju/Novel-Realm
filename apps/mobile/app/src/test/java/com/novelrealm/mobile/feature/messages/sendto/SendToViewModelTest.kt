@@ -15,6 +15,7 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -23,6 +24,7 @@ import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -78,7 +80,7 @@ class SendToViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(listOf("open 3", "send 103 NOVEL"), server.writes)
-        assertEquals("Envoyé", state.receipt?.message)
+        assertEquals(UiText.Resource(R.string.messages_send_receipt_one), state.receipt?.message)
         assertEquals(103L, state.receipt?.conversationId)
     }
 
@@ -94,7 +96,7 @@ class SendToViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(setOf("send 8 NOVEL", "send 8 TEXT", "open 3", "send 103 NOVEL", "send 103 TEXT"),
             server.writes.toSet())
-        assertEquals("Envoyé à 2 personnes", state.receipt?.message)
+        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), state.receipt?.message)
         assertNull(state.receipt?.conversationId)
     }
 
@@ -111,7 +113,7 @@ class SendToViewModelTest {
         assertNull(failed.receipt)
         assertEquals(listOf(kenji.id), failed.failed.map { it.id })
         assertTrue(failed.sent(margaux))
-        assertEquals("Réessayer", failed.buttonLabel())
+        assertEquals(UiText.Resource(R.string.messages_send_retry), failed.buttonLabel())
 
         val refusedKey = server.keys.last()
         server.failing.clear()
@@ -122,7 +124,7 @@ class SendToViewModelTest {
 
         assertEquals(listOf("send 103 NOVEL"), server.writes)
         assertEquals(listOf(refusedKey), server.keys)
-        assertEquals("Envoyé à 2 personnes", viewModel.uiState.value.receipt?.message)
+        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), viewModel.uiState.value.receipt?.message)
     }
 
     @Test
@@ -135,7 +137,7 @@ class SendToViewModelTest {
         settled()
 
         assertEquals(listOf("open 3", "send 103 POST 42"), server.writes)
-        assertEquals("Envoyé", viewModel.uiState.value.receipt?.message)
+        assertEquals(UiText.Resource(R.string.messages_send_receipt_one), viewModel.uiState.value.receipt?.message)
     }
 
     @Test
@@ -145,8 +147,8 @@ class SendToViewModelTest {
         viewModel.onAction(SendToAction.Toggle(stranger))
         viewModel.onAction(SendToAction.Note("Lisez-le"))
 
-        assertEquals("Votre message arrivera dans ses demandes", viewModel.uiState.value.reachLine())
-        assertEquals("Une demande tient en un message : votre texte n'y sera pas joint.",
+        assertEquals(UiText.Resource(R.string.messages_send_request_one), viewModel.uiState.value.reachLine())
+        assertEquals(UiText.Resource(R.string.messages_send_request_note),
             viewModel.uiState.value.noteLine())
 
         viewModel.onAction(SendToAction.Send)

@@ -6,8 +6,13 @@ import com.novelrealm.client.model.GenreResponse
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.PageResponseNovelResponse
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.error.withoutStatusText
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.explore.filters.ExploreFilter
 import com.novelrealm.mobile.feature.explore.filters.ExploreFilters
 
@@ -48,14 +53,15 @@ data class ExploreUiState(
         if (first) copy(isLoading = false, error = failure) else copy(isLoadingMore = false, pageError = failure)
 }
 
-internal fun ApiResult.Error.displayMessage() = when (code) {
-    null -> withoutStatus("Connexion indisponible", undecoded = "Chargement impossible")
-    java.net.HttpURLConnection.HTTP_UNAUTHORIZED -> "Veuillez vous reconnecter."
-    else -> "Chargement impossible"
+internal fun ApiResult.Error.displayMessage(): UiText = catalogueText() ?: when (code) {
+    null -> withoutStatusText(UiText.Resource(R.string.explore_connection_unavailable_message))
+    java.net.HttpURLConnection.HTTP_UNAUTHORIZED -> toUiText()
+    else -> UiText.Resource(R.string.explore_load_failed_message)
 }
 
-enum class BrowseLayout(val label: String) {
-    Comfortable("Grille espacée"), Compact("Grille compacte"), List("Liste"),
+enum class BrowseLayout(@StringRes val label: Int) {
+    Comfortable(R.string.explore_layout_comfortable_label), Compact(R.string.explore_layout_compact_label),
+    List(R.string.explore_layout_list_label),
 }
 
 /** The covers per row of the library, which Mihon's browse grids share: 0 fits as many as the width allows. */

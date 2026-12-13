@@ -6,8 +6,9 @@ import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.UserSearchResponse
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.discussion.heldArrivals
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mention.insertMentionTrigger
@@ -37,9 +38,9 @@ data class PassageSocialUiState(
     /** The emoji whose rain plays once: the screen resets it, or every recomposition would replay the rain. */
     val celebration: String? = null,
     /** The error of an action in the thread sheet, which shows it: it never clears what is already shown. */
-    val error: String? = null,
+    val error: UiText? = null,
     /** The error of a reaction to a block, made on the page and shown there, the thread sheet being closed. */
-    val reactionError: String? = null,
+    val reactionError: UiText? = null,
     val mentions: MentionSuggestionsUiState = MentionSuggestionsUiState.Closed,
     val gifAvailable: Boolean = false,
     val gifPickerOpen: Boolean = false,
@@ -154,5 +155,5 @@ internal fun PassageSocialUiState.afterLoad(result: ApiResult<List<PassageCommen
             copy(thread = fresh, threadLoading = false, threadLoadFailed = false, arrivals = held)
         }
         is ApiResult.Error -> if (initial) copy(threadLoading = false, threadLoadFailed = true,
-            error = result.discussionMessage()) else this
+            error = result.toUiText()) else this
     }

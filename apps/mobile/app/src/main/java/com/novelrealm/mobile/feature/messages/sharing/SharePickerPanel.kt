@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +51,7 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 
@@ -69,11 +71,14 @@ internal fun SharePickerPanel(kind: MessageKind, events: SharePickerEvents,
         if (state.kind != kind || state.rows.isEmpty()) viewModel.onAction(SharePickerAction.Kind(kind))
     }
 
-    NrSheet(NrSheetSpec(state.book?.novelTitle ?: shareTitle(kind), initiallyExpanded = true, allowPartial = false),
+    val title = state.book?.novelTitle ?: stringResource(shareTitle(kind))
+    NrSheet(NrSheetSpec(title, initiallyExpanded = true, allowPartial = false),
         events.onDismiss) {
         Row(Modifier.fillMaxWidth().padding(end = NrSpace.lg), verticalAlignment = Alignment.CenterVertically) {
-            NrIconButton(NrIconButtonSpec("Retour", Icons.AutoMirrored.Outlined.ArrowBack), back)
-            ShareSearch(searchLabel(kind, state.book), state.query) {
+            NrIconButton(NrIconButtonSpec(
+                stringResource(com.novelrealm.mobile.R.string.common_back), Icons.AutoMirrored.Outlined.ArrowBack),
+                back)
+            ShareSearch(stringResource(searchLabel(kind, state.book)), state.query) {
                 viewModel.onAction(SharePickerAction.Search(it))
             }
         }
@@ -85,17 +90,17 @@ internal fun SharePickerPanel(kind: MessageKind, events: SharePickerEvents,
 }
 
 private fun shareTitle(kind: MessageKind) = when (kind) {
-    MessageKind.CHAPTER -> "Partager un chapitre"
-    MessageKind.QUOTE -> "Partager une citation"
-    else -> "Partager un roman"
+    MessageKind.CHAPTER -> com.novelrealm.mobile.R.string.messages_share_chapter_title
+    MessageKind.QUOTE -> com.novelrealm.mobile.R.string.messages_share_quote_title
+    else -> com.novelrealm.mobile.R.string.messages_share_novel_title
 }
 
 private const val LIST_HEIGHT_CELLS = 4
 
-internal fun searchLabel(kind: MessageKind, book: MessageShareResponse?): String = when {
-    kind == MessageKind.QUOTE -> "Rechercher une citation"
-    book != null -> "Rechercher un chapitre"
-    else -> "Rechercher un roman"
+internal fun searchLabel(kind: MessageKind, book: MessageShareResponse?): Int = when {
+    kind == MessageKind.QUOTE -> com.novelrealm.mobile.R.string.messages_share_search_quote
+    book != null -> com.novelrealm.mobile.R.string.messages_share_search_chapter
+    else -> com.novelrealm.mobile.R.string.messages_share_search_novel
 }
 
 /** Choosing a book or leaving it empties the query, and the field follows. */
@@ -111,12 +116,15 @@ private fun ShareList(state: SharePickerUiState, choose: (ShareChoice) -> Unit, 
     val list = rememberLazyListState()
     val recent = state.recent.takeIf { state.query.isBlank() && state.book == null }.orEmpty()
     val current = state.rows.indexOfFirst { it.current }
+    val recentLabel = stringResource(if (state.kind == MessageKind.CHAPTER)
+        com.novelrealm.mobile.R.string.messages_share_resume_header
+        else com.novelrealm.mobile.R.string.messages_share_recent_header)
 
     LoadMoreEffect(list, more)
     LaunchedEffect(state.book, current) { if (current > 0) list.scrollToItem(current) }
     // A fixed height: the sheet does not follow its content when it grows after it has opened.
     LazyColumn(Modifier.fillMaxWidth().height(NrSize.gridMin * LIST_HEIGHT_CELLS), list) {
-        recentItems(recent, state.kind, choose)
+        recentItems(recent, recentLabel, choose)
         items(state.rows, key = { "row-${it.card.novelId}-${it.card.chapterId}-${it.card.quoteId}" }) {
             ShareRow(it, choose)
         }
@@ -126,10 +134,10 @@ private fun ShareList(state: SharePickerUiState, choose: (ShareChoice) -> Unit, 
 }
 
 /** « Reprendre » or « Lus récemment » over the reader's latest novels, when there are some. */
-private fun LazyListScope.recentItems(recent: List<ShareChoice>, kind: MessageKind, choose: (ShareChoice) -> Unit) {
+private fun LazyListScope.recentItems(recent: List<ShareChoice>, label: String, choose: (ShareChoice) -> Unit) {
     if (recent.isEmpty()) return
 
-    item(key = "recent") { ListGroupHeader(if (kind == MessageKind.CHAPTER) "Reprendre" else "Lus récemment") }
+    item(key = "recent") { ListGroupHeader(label) }
     items(recent, key = { "recent-${it.card.novelId}" }) { ShareRow(it, choose) }
 }
 
@@ -139,9 +147,10 @@ private fun LazyListScope.listStatus(state: SharePickerUiState, noRecent: Boolea
 
     when {
         state.loading -> item(key = "loading") { NrLoadingFooter() }
-        error != null -> item(key = "error") { NrPageError(error, retry) }
+        error != null -> item(key = "error") { NrPageError(error.resolve(), retry) }
         state.rows.isEmpty() && noRecent -> item(key = "empty") {
-            EmptyContent("Aucun résultat", Modifier.padding(vertical = NrSpace.section))
+            EmptyContent(stringResource(com.novelrealm.mobile.R.string.messages_share_no_results),
+                Modifier.padding(vertical = NrSpace.section))
         }
     }
 }
@@ -151,7 +160,7 @@ private fun ShareRow(row: ShareChoice, choose: (ShareChoice) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val highlight = if (row.current) Modifier.background(colors.primaryContainer) else Modifier
 
-    ThumbnailTextRow(ThumbnailText(row.label, row.detail), highlight.clickable { choose(row) }) {
+    ThumbnailTextRow(ThumbnailText(row.label.resolve(), row.detail.resolve()), highlight.clickable { choose(row) }) {
         Box(Modifier.width(NrSize.touch - NrSpace.sm).aspectRatio(NrLayout.coverRatio).clip(NrShape.tiny)
             .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)

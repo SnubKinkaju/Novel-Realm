@@ -9,6 +9,8 @@ import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import com.novelrealm.mobile.core.data.reading.NovelReadingShown
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListSummary
 import com.novelrealm.mobile.feature.novel.chapters.ChapterRowUiState
@@ -26,12 +28,12 @@ import com.novelrealm.mobile.feature.novel.resume.resumeTargetOf
 import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionUiState
 import com.novelrealm.mobile.feature.novel.selection.SelectionSummary
 
-internal const val REFRESH_FAILED = "Actualisation impossible. Vérifiez votre connexion."
+internal val REFRESH_FAILED = UiText.Resource(R.string.novel_refresh_failed_message)
 
 data class NovelDetailUiState(
     val novelId: Long,
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val novel: NovelDetailResponse? = null,
     val chapters: List<ChapterResponse> = emptyList(),
     val chaptersFailed: Boolean = false,
@@ -43,19 +45,20 @@ data class NovelDetailUiState(
     val ascending: Boolean = true,
     val searchOpen: Boolean = false,
     val isRefreshing: Boolean = false,
-    val listError: String? = null,
+    val listError: UiText? = null,
     val filtersOpen: Boolean = false,
     val viewSaving: Boolean = false,
-    val viewError: String? = null,
+    val viewError: UiText? = null,
     val connectionFailed: Boolean = false,
     val resume: NovelResumeResponse? = null,
     val savedView: ChapterListViewResponse? = null,
     /** The ordered chapters the ViewModel keeps until their key changes; see [orderedChapters]. */
     val listing: ChapterListing = ChapterListing(),
+    val chapterTitlePattern: String = "%s",
 ) {
     val orderKey: ChapterOrderKey
         get() = ChapterOrderKey(chapters, filter, ascending, progress.takeIf { filter.read != ReadFilter.ALL },
-            favoriteChapterIds.takeIf { filter.bookmarkedOnly })
+            favoriteChapterIds.takeIf { filter.bookmarkedOnly }, chapterTitlePattern)
 
     val shownChapters: List<ChapterResponse> get() = orderKey.shown()
 
@@ -145,6 +148,7 @@ internal fun NovelDetailUiState.withChapters(fetched: List<ChapterResponse>?): N
     if (fetched == null) copy(chaptersFailed = true) else copy(chapters = fetched, chaptersFailed = false)
 
 internal fun NovelDetailUiState.after(action: NovelDetailAction): NovelDetailUiState = when (action) {
+    is NovelDetailAction.ChapterTitlePattern -> copy(chapterTitlePattern = action.pattern).withFilter(filter)
     is NovelDetailAction.ChangeFilter -> withFilter(action.filter)
     is NovelDetailAction.ShowSearch -> if (action.open) {
         copy(searchOpen = true)

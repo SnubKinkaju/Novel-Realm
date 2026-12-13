@@ -222,7 +222,7 @@ class PostOutboxRepository(
 
 /** A queue found on the device was cut by a restart or a sign-out: each post waits for « Réessayer ». */
 private fun PostDraftStore.restored(account: String?): List<OutboxPost> =
-    loadQueue(account).map { OutboxPost(it, OutboxPhase.Failed(INTERRUPTED)) }
+    loadQueue(account).map { OutboxPost(it, OutboxPhase.Failed(PostFailure.Interrupted)) }
 
 private fun List<OutboxPost>.failed(key: String): PostDraft? =
     find { it.key == key && it.phase is OutboxPhase.Failed }?.draft
@@ -237,5 +237,4 @@ private fun forgetImages(before: PostDraft, after: PostDraft?) {
 private fun List<OutboxPost>.replaced(key: String, change: (OutboxPost) -> OutboxPost): List<OutboxPost> =
     map { if (it.key == key) change(it) else it }
 
-private const val INTERRUPTED = "Publication interrompue."
 private const val ARRIVALS_BUFFER = 16

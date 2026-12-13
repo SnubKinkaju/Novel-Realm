@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.grid.LibraryGridLayout
@@ -25,7 +26,10 @@ internal fun CatalogResults(state: ExploreUiState, display: BrowseDisplay, grid:
 
     if (state.novels.isEmpty()) {
         if (state.isLoading) LoadingScreen()
-        else ResultMessage(state.error, "Aucun résultat trouvé") { send(ExploreAction.Retry) }
+        else ResultMessage(state.error,
+            stringResource(com.novelrealm.mobile.R.string.common_no_results_empty)) {
+            send(ExploreAction.Retry)
+        }
 
         return
     }

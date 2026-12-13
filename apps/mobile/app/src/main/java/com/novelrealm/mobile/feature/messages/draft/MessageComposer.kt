@@ -39,6 +39,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -77,10 +78,12 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
             MessageMentionsPanel(MentionLookup(query, chat.member), { events.send(ConversationAction.Mention(it)) })
         }
 
-        val content = ComposerBarContent(draft.text, "Message", null, MESSAGE_LIMIT,
+        val content = ComposerBarContent(draft.text,
+            stringResource(com.novelrealm.mobile.R.string.messages_compose_message_hint), null, MESSAGE_LIMIT,
             canSend = draft.valid && !state.busy, sending = state.busy, quickEmoji = focused,
             quickEmojiWithKeyboard = true, palette = palette, maxLines = COMPOSER_LINES, mentionButton = false,
-            sendLabel = if (editing) "Enregistrer" else "Envoyer", editing = editing)
+            sendLabel = stringResource(if (editing) com.novelrealm.mobile.R.string.messages_compose_save_label
+                else com.novelrealm.mobile.R.string.messages_send_label), editing = editing)
         val actions = ComposerBarActions({ text, _ -> events.send(ConversationAction.Text(text)) },
             { events.send(ConversationAction.Send) }, leading = {
                 AttachButton(!editing, events.attach)
@@ -99,9 +102,19 @@ private fun DraftContext(state: ConversationUiState, events: ComposerEvents) {
     val reply = draft.reply
     val peer = state.chat?.member
     val context = when {
-        draft.editingId != null -> DraftContextLine("Modifier le message", null)
-        reply != null -> DraftContextLine(if (reply.senderId == peer?.id) "Réponse à ${peer.pseudo}"
-            else "Réponse à votre message", if (reply.removed) "Message retiré" else reply.excerpt)
+        draft.editingId != null -> DraftContextLine(
+            stringResource(com.novelrealm.mobile.R.string.messages_compose_editing), null)
+        reply != null -> {
+            val title = if (reply.senderId == peer?.id) {
+                stringResource(com.novelrealm.mobile.R.string.messages_compose_reply_to, peer.pseudo)
+            } else stringResource(com.novelrealm.mobile.R.string.messages_compose_reply_to_you)
+
+            val excerpt = if (reply.removed) {
+                stringResource(com.novelrealm.mobile.R.string.messages_bubble_removed_message)
+            } else reply.excerpt
+
+            DraftContextLine(title, excerpt)
+        }
         else -> null
     }
 
@@ -131,7 +144,8 @@ private fun ContextStrip(context: DraftContextLine, cancel: () -> Unit) {
             }
         }
 
-        NrIconButton(NrIconButtonSpec("Annuler", Icons.Outlined.Close), cancel)
+        NrIconButton(NrIconButtonSpec(stringResource(com.novelrealm.mobile.R.string.common_cancel),
+            Icons.Outlined.Close), cancel)
     }
 }
 
@@ -140,7 +154,9 @@ private fun ContextStrip(context: DraftContextLine, cancel: () -> Unit) {
 private fun AttachButton(ready: Boolean, attach: () -> Unit) {
     val colors = MaterialTheme.colorScheme
 
-    Surface(attach, Modifier.semantics { contentDescription = "Joindre" }.alpha(if (ready) 1f else Opacity.disabledInk),
+    val attachLabel = stringResource(com.novelrealm.mobile.R.string.messages_attachment_add_description)
+    Surface(attach, Modifier.semantics { contentDescription = attachLabel }
+        .alpha(if (ready) 1f else Opacity.disabledInk),
         enabled = ready, shape = NrShape.circle, color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer) {
         Box(Modifier.size(NrCompactControl), contentAlignment = Alignment.Center) {

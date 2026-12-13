@@ -15,6 +15,8 @@ import com.novelrealm.mobile.core.data.library.NoLibrarySnapshots
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
@@ -161,7 +163,7 @@ class LibraryViewModelTest {
         model.onAction(move)
 
         val notice = model.uiState.value.notices.single()
-        assertEquals("Roman déplacé", notice.text)
+        assertEquals(UiText.Plural(R.plurals.library_moved_novels_message, 1), notice.text)
         model.onAction(LibraryAction.ResolveNotice(notice.id, true))
         assertEquals(listOf(3L), api.file?.presentCategoryIds)
         assertEquals(listOf(7L), api.file?.absentCategoryIds)
@@ -294,7 +296,7 @@ class LibraryViewModelTest {
         model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
 
         assertNull(api.removed)
-        assertEquals("La sélection a changé. Réessayez.", model.uiState.value.message)
+        assertEquals(UiText.Resource(R.string.library_selection_changed_message), model.uiState.value.message)
     }
 
     @Test
@@ -316,7 +318,7 @@ class LibraryViewModelTest {
         model.onAction(LibraryAction.Select(12L))
         model.onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(selected)))
         assertEquals(emptySet<Long>(), model.uiState.value.selection)
-        assertEquals("Roman retiré", model.uiState.value.message)
+        assertEquals(UiText.Plural(R.plurals.library_removed_novels_message, 1), model.uiState.value.message)
         model.onAction(LibraryAction.DismissMessage)
         assertNull(model.uiState.value.message)
     }

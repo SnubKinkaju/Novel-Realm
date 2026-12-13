@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.ui.shelfchoice
 
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 
@@ -25,7 +28,8 @@ internal fun ShelfChoiceDialog(choice: ShelfChoice, onConfirm: (ShelfDraft) -> U
     var absent by rememberSaveable { mutableStateOf(longArrayOf()) }
     val ids = choice.shelves.map { it.id }.toSet()
     val draft = ShelfDraft(present.filter { it in ids }, absent.filter { it in ids })
-    AlertDialog(onDismissRequest = { if (choice.enabled) onDismiss() }, title = { Text("Définir la catégorie") },
+    AlertDialog(onDismissRequest = { if (choice.enabled) onDismiss() },
+        title = { Text(stringResource(R.string.ui_shelf_choice_title)) },
         text = {
             ShelfChoiceRows(choice, draft) { next ->
                 present = next.present.toLongArray()
@@ -34,13 +38,15 @@ internal fun ShelfChoiceDialog(choice: ShelfChoice, onConfirm: (ShelfDraft) -> U
         }, confirmButton = {
             Row {
                 if (onManage != null) {
-                    TextButton(enabled = choice.enabled, onClick = { onDismiss(); onManage() }) { Text("Modifier") }
+                    TextButton(enabled = choice.enabled,
+                        onClick = { onDismiss(); onManage() }) { Text(stringResource(R.string.common_edit)) }
                     Spacer(Modifier.weight(1f))
                 }
 
-                TextButton(enabled = choice.enabled, onClick = onDismiss) { Text("Annuler") }
+                TextButton(enabled = choice.enabled,
+                    onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
                 TextButton(enabled = choice.enabled && choice.shelves.isNotEmpty(), onClick = { onConfirm(draft) }) {
-                    Text("OK")
+                    Text(stringResource(R.string.ui_shelf_confirm_label))
                 }
             }
         })
@@ -56,7 +62,7 @@ private fun ShelfChoiceRows(choice: ShelfChoice, draft: ShelfDraft, change: (She
                 { change(draft.toggle(shelf.id, original)) })
         }
 
-        if (choice.shelves.isEmpty()) item { Text("Vous n’avez pas encore de catégories.") }
+        if (choice.shelves.isEmpty()) item { Text(stringResource(R.string.ui_shelf_choice_empty)) }
         choice.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
     }
 }

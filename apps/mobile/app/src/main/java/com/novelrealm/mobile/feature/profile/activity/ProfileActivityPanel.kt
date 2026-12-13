@@ -12,7 +12,7 @@ import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
 
-/** The "Activité" tab of a profile. */
+/** The Activity tab of a profile. */
 @Composable
 fun ProfileActivityPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     viewModel: ProfileActivityViewModel = viewModel(key = ProfileTabKey.viewModelKey("activity", args.member),

@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.loopsAnimations
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -54,6 +56,8 @@ private const val DIMMED = 0.72f
 
 @Composable
 fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
+    val loading = stringResource(R.string.kit_loading_state)
+
     val pulse = rememberSkeletonPulse(owner)
     val bone = Modifier.background(MaterialTheme.colorScheme.outlineVariant, NrShape.small)
     // The bones never overlap, so the pulse may fade each of them rather than a layer drawn off screen at every frame.
@@ -82,7 +86,7 @@ fun NrSkeleton(pattern: NrSkeletonPattern, modifier: Modifier = Modifier, owner:
                 NrSkeletonPattern.Text -> repeat(PARAGRAPH_COUNT) { SkeletonLines() }
             }
         }
-    }, modifier.clearAndSetSemantics { contentDescription = "Chargement" }.then(pulsing).fillMaxWidth(),
+    }, modifier.clearAndSetSemantics { contentDescription = loading }.then(pulsing).fillMaxWidth(),
         GutterPolicy)
 }
 

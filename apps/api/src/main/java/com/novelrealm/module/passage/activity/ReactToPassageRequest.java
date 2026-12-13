@@ -6,10 +6,10 @@ import jakarta.validation.constraints.NotNull;
 
 /** Toggles an emoji on a block: touching an emoji the reader already put removes it, another one adds it. */
 record ReactToPassageRequest(
-        @NotNull(message = "Le bloc est obligatoire")
-        @Min(value = 0, message = "Index de bloc invalide")
+        @NotNull(message = "{BLOCK_REQUIRED}")
+        @Min(value = 0, message = "{BLOCK_INDEX_INVALID}")
         Integer blockIndex,
 
-        @NotBlank(message = "L'emoji est obligatoire")
+        @NotBlank(message = "{EMOJI_REQUIRED}")
         String emoji
 ) {}

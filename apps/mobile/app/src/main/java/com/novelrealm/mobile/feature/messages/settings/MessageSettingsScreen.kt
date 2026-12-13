@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.AudienceChoice
@@ -27,7 +28,9 @@ internal fun MessageSettingsScreen(navigation: MessageSettingsNavigation, modifi
         viewModel.onAction(MessageSettingsAction.Retry) }
     val rows = messagePreferences(state) { viewModel.onAction(MessageSettingsAction.Change(it)) }.items
 
-    PreferenceScaffold(NrTopBarSpec("Messages", navigation.onBack), rows, modifier, feedback)
+    PreferenceScaffold(
+        NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_title), navigation.onBack),
+        rows, modifier, feedback)
 }
 
 /**
@@ -48,35 +51,58 @@ internal fun messagePrivacyScreen(privateProfile: Boolean?,
     return messagePreferences(state) { viewModel.onAction(MessageSettingsAction.Change(it)) }
 }
 
-private val writerChoices = linkedMapOf(AudienceChoice.EVERYONE.name to "Tout le monde",
-    AudienceChoice.FOLLOWING.name to "Personnes que vous suivez", AudienceChoice.NOBODY.name to "Personne")
+private val writerChoiceIds = linkedMapOf(
+    AudienceChoice.EVERYONE.name to com.novelrealm.mobile.R.string.messages_settings_everyone,
+    AudienceChoice.FOLLOWING.name to com.novelrealm.mobile.R.string.messages_settings_following,
+    AudienceChoice.NOBODY.name to com.novelrealm.mobile.R.string.messages_settings_nobody)
 
 /**
  * Who may write to the member, and the read receipts. A private profile with no choice of its own lets only its
  * followers write, which shows as a choice of its own the member cannot pick.
  */
+@Composable
 internal fun messagePreferences(state: MessageSettingsUiState, change: (MessagingSettingsRequest) -> Unit):
     Preference.Group {
     val settings = state.settings
     val followers = settings?.whoCanWrite == null && settings?.effectiveAudience == EffectiveAudience.FOLLOWERS
-    val entries = if (followers) mapOf(EffectiveAudience.FOLLOWERS.name to "Vos abonnés · profil privé") +
-        writerChoices else writerChoices
+    val followerLabel = stringResource(com.novelrealm.mobile.R.string.messages_settings_followers_private)
+    val choices = listOf(
+        AudienceChoice.EVERYONE.name to stringResource(com.novelrealm.mobile.R.string.messages_settings_everyone),
+        AudienceChoice.FOLLOWING.name to stringResource(com.novelrealm.mobile.R.string.messages_settings_following),
+        AudienceChoice.NOBODY.name to stringResource(com.novelrealm.mobile.R.string.messages_settings_nobody),
+    )
+
+    val entries = buildList {
+        if (followers) add(EffectiveAudience.FOLLOWERS.name to followerLabel)
+        addAll(choices)
+    }.toMap()
+
     val options = PreferenceOptions(enabled = !state.busy)
 
-    return Preference.Group("Messages", listOf(
-        Preference.Choice("Qui peut vous écrire", settings?.effectiveAudience?.name.orEmpty(), entries, { key ->
-            AudienceChoice.entries.firstOrNull { it.name == key }?.let { change(MessagingSettingsRequest(whoCanWrite =
-                it)) }
-        }, options, visible = settings != null),
-        Preference.Info("Avec « Tout le monde », les lecteurs que vous ne suivez pas arrivent dans vos demandes.",
+    return Preference.Group(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_title), listOf(
+        Preference.Choice(
+            stringResource(com.novelrealm.mobile.R.string.messages_settings_who_can_write),
+            settings?.effectiveAudience?.name.orEmpty(), entries, { key ->
+                AudienceChoice.entries.firstOrNull { it.name == key }?.let {
+                    change(MessagingSettingsRequest(whoCanWrite = it))
+                }
+            }, options, visible = settings != null),
+        Preference.Info(stringResource(com.novelrealm.mobile.R.string.messages_settings_everyone_info),
             visible = settings != null),
-        Preference.Switch("Confirmations de lecture", settings?.readReceipts == true,
+        Preference.Switch(stringResource(com.novelrealm.mobile.R.string.messages_settings_read_receipts),
+            settings?.readReceipts == true,
             { change(MessagingSettingsRequest(readReceipts = it)) },
-            options.copy(subtitle = "Si vous les désactivez, vous ne verrez pas non plus celles des autres."),
+            options.copy(subtitle = stringResource(
+                com.novelrealm.mobile.R.string.messages_settings_read_receipts_info)),
             visible = settings != null),
-        Preference.Switch("Aperçu dans les notifications", settings?.pushPreviews == true,
+        Preference.Switch(stringResource(com.novelrealm.mobile.R.string.messages_settings_notification_preview),
+            settings?.pushPreviews == true,
             { change(MessagingSettingsRequest(pushPreviews = it)) },
-            options.copy(subtitle = "Afficher le texte des messages dans les notifications."),
+            options.copy(subtitle = stringResource(
+                com.novelrealm.mobile.R.string.messages_settings_notification_preview_info)),
             visible = settings != null),
     ))
 }
+
+internal fun messageChoiceKeys(followers: Boolean): List<String> =
+    (if (followers) listOf(EffectiveAudience.FOLLOWERS.name) else emptyList()) + writerChoiceIds.keys

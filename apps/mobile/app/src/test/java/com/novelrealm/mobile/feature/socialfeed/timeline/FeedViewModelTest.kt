@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import com.novelrealm.mobile.R
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
@@ -74,7 +76,7 @@ class FeedViewModelTest {
         val removed = model.uiState.value.visible
         model.onAction(FeedAction.Noticed(model.uiState.value.shownNotices.single().id, NrNoticeResult.Expired))
 
-        assertEquals("Annuler", undone.actionLabel)
+        assertEquals(UiText.Resource(R.string.common_undo), undone.actionLabel)
         assertEquals(listOf(kept), removed)
         assertEquals(listOf(5L), withdrawn)
         assertEquals(emptyList<Any>(), model.uiState.value.shownNotices)
@@ -104,7 +106,8 @@ class FeedViewModelTest {
 
         assertEquals(listOf(arrival), waiting)
         assertEquals(listOf(arrival, first), model.uiState.value.posts)
-        assertEquals(listOf("Impossible d’actualiser le fil"), model.uiState.value.notices.map { it.message })
+        assertEquals(listOf(UiText.Resource(R.string.feed_refresh_failed_message)),
+            model.uiState.value.notices.map { it.message })
         assertEquals(false, model.uiState.value.pulling)
     }
 

@@ -13,12 +13,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.followCommand
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -50,7 +52,9 @@ internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions
     val writes = !profile.muted && !profile.reported && profile.audience != MemberAudience.LIMITED
 
     if (writes && state.reach?.reach != MessagingReach.CLOSED) {
-        NrOutlinedIconButton(NrIconButtonSpec("Message", Icons.Outlined.MailOutline), { message(state, actions) })
+        NrOutlinedIconButton(
+            NrIconButtonSpec(stringResource(R.string.profile_message_label), Icons.Outlined.MailOutline),
+            { message(state, actions) })
     }
 
     if (command != null && profile.actions.any { it in followActions }) {
@@ -89,12 +93,13 @@ internal fun AvatarEditBadge(tint: Color, onEdit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reach = (NrSize.touch - NrSize.iconState) / 2
 
-    Box(Modifier.offset(x = reach, y = reach).size(NrSize.touch).clickable(role = Role.Button,
-        onClickLabel = "Modifier le profil", onClick = onEdit), contentAlignment = Alignment.Center) {
+    Box(Modifier.offset(x = reach, y = reach).size(NrSize.touch).clickable(
+        role = Role.Button, onClickLabel = stringResource(R.string.profile_edit_label), onClick = onEdit),
+        contentAlignment = Alignment.Center) {
         Surface(Modifier.size(NrSize.iconState).border(NrLayout.focusStroke, colors.background, NrShape.circle),
             NrShape.circle, tint, colors.onPrimary) {
             Box(contentAlignment = Alignment.Center) {
-                NrIcon(NrIconSpec(Icons.Outlined.Edit, "Modifier le profil", NrSize.iconMeta))
+                NrIcon(NrIconSpec(Icons.Outlined.Edit, stringResource(R.string.profile_edit_label), NrSize.iconMeta))
             }
         }
     }

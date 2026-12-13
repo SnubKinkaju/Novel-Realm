@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A user as the clients show it. The public view of another user carries neither the email, the preferences nor the
+ * A user as the clients show it. The public view of another user carries neither the email, language, preferences nor the
  * administrator flag: only the user's own view does. {@code admin} drives the administration link of the clients; it is
  * named without the {@code is} prefix so that Jackson serializes it under that same name.
  */
@@ -17,6 +17,7 @@ public record UserResponse(
         Long id,
         String pseudo,
         @Nullable String email,
+        @Nullable String language,
         @Nullable String bio,
         @Nullable String avatarUrl,
         @Nullable String bannerUrl,
@@ -31,6 +32,7 @@ public record UserResponse(
                 user.getId(),
                 user.getPseudo(),
                 user.getEmail(),
+                user.getLanguage(),
                 user.getBio(),
                 user.getAvatarUrl(),
                 user.getBannerUrl(),
@@ -44,6 +46,7 @@ public record UserResponse(
         return new UserResponse(
                 user.getId(),
                 user.getPseudo(),
+                null,
                 null,
                 user.getBio(),
                 user.getAvatarUrl(),

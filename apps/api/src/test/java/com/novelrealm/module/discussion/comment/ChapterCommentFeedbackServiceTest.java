@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -29,6 +31,7 @@ import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.platform.web.ApiException;
 
 class ChapterCommentFeedbackServiceTest {
 
@@ -77,7 +80,11 @@ class ChapterCommentFeedbackServiceTest {
         deleted.softDelete();
         when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
 
-        assertThatThrownBy(() -> service.reactors(EMAIL, 10L)).isInstanceOf(ChapterCommentNotFoundException.class);
+        assertThatThrownBy(() -> service.reactors(EMAIL, 10L))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(reactors, never()).reactors(any(), anyLong(), anyLong());
     }
 
@@ -87,7 +94,11 @@ class ChapterCommentFeedbackServiceTest {
         deleted.softDelete();
         when(commentRepository.findById(10L)).thenReturn(Optional.of(deleted));
 
-        assertThatThrownBy(() -> service.react(EMAIL, 10L, "🔥")).isInstanceOf(ChapterCommentNotFoundException.class);
+        assertThatThrownBy(() -> service.react(EMAIL, 10L, "🔥"))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(reactions, never()).toggle(any(), anyLong(), anyLong(), anyString());
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
     }

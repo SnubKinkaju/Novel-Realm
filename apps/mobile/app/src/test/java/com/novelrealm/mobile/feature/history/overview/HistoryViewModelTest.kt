@@ -15,6 +15,8 @@ import com.novelrealm.mobile.core.data.reading.HistoryRepository
 import com.novelrealm.mobile.core.data.reading.historyEntry
 import com.novelrealm.mobile.core.data.reading.historyPage
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,7 +33,6 @@ import java.io.IOException
 private const val DUNE_ID = 1L
 private const val HYPERION_ID = 2L
 private const val TWO_PAGES = 2
-private const val UNREACHABLE_SERVER = "Impossible de joindre le serveur. Vérifiez votre connexion."
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
@@ -134,7 +135,7 @@ class HistoryViewModelTest {
 
         viewModel.onAction(HistoryAction.Refresh)
 
-        assertEquals(UNREACHABLE_SERVER, viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -250,7 +251,7 @@ class HistoryViewModelTest {
         failing = true
         viewModel.onAction(HistoryAction.AskClearEntry(10))
         viewModel.onAction(HistoryAction.ConfirmClear(true))
-        assertEquals(UNREACHABLE_SERVER, viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
         assertEquals(3, viewModel.uiState.value.visibleEntries.size)
         failing = false
         viewModel.onAction(HistoryAction.ConfirmClear(true))

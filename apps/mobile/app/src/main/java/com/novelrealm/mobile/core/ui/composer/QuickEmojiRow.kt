@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
@@ -51,7 +53,8 @@ internal fun QuickEmojiRow(palette: ReactionPalette, onInsert: (String) -> Unit,
             }
         }
 
-        NrIconButton(NrIconButtonSpec("Plus d'emoji", Icons.Rounded.Add), onClick = { picking = true })
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.ui_composer_more_emoji_description), Icons.Rounded.Add),
+            onClick = { picking = true })
     }
 
     if (picking) {
@@ -71,6 +74,7 @@ private fun EmojiKey(emoji: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(NrSize.touch)
-            .clickable(role = Role.Button, onClickLabel = "Insérer $emoji", onClick = onClick),
+            .clickable(role = Role.Button,
+                onClickLabel = stringResource(R.string.ui_composer_insert_description, emoji), onClick = onClick),
     ) { NrText(NrTextRole.Section, emoji) }
 }

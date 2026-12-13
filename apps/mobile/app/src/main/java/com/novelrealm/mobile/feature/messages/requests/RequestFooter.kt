@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
@@ -21,13 +22,18 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 internal fun RequestFooter(peer: String, busy: Boolean, events: RequestFooterEvents, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        Text("$peer ne verra pas que vous avez lu son message tant que vous n'aurez pas accepté.",
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_request_read_notice, peer),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.sm, Alignment.End)) {
-            NrPillButton(NrPillSpec("Bloquer", NrPillStyle.Muted), events.block)
-            NrPillButton(NrPillSpec("Refuser", NrPillStyle.Outlined, clickLabel = "Refuser la demande"),
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_block_label),
+                NrPillStyle.Muted), events.block)
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_decline_label),
+                NrPillStyle.Outlined,
+                clickLabel = stringResource(com.novelrealm.mobile.R.string.messages_request_decline_description)),
                 { if (!busy) events.answer(false) })
-            NrPillButton(NrPillSpec("Accepter", busy = busy, clickLabel = "Accepter la demande"),
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_accept_label),
+                busy = busy,
+                clickLabel = stringResource(com.novelrealm.mobile.R.string.messages_request_accept_description)),
                 { events.answer(true) })
         }
     }

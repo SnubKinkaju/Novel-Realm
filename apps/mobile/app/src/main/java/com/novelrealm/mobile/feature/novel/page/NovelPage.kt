@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -33,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.novel.bars.NovelTopBar
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 import com.novelrealm.mobile.feature.novel.download.summaryOf
@@ -65,7 +68,8 @@ internal fun NovelPage(data: NovelPageData, onAction: (NovelDetailAction) -> Uni
     if (data.opening) {
         LoadingScreen(modifier)
     } else if (page.novel == null) {
-        NrScreen(NrFrame.Detail(NrTopBarSpec("Roman", data.navigation.onBack)), feedback, modifier) {}
+        NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.common_novel_label), data.navigation.onBack)),
+            feedback, modifier) {}
     } else {
         Scaffold(modifier, bars = ScaffoldBars(topBar = { NovelTopBar(page, data.library, state.list, act) },
             bottomBar = {
@@ -103,8 +107,8 @@ private fun PageError(data: NovelPageData, act: (NovelDetailAction) -> Unit, mod
 
     Surface(modifier, color = MaterialTheme.colorScheme.errorContainer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(message, Modifier.weight(1f).padding(12.dp))
-            TextButton({ act(action) }) { Text("Fermer") }
+            Text(message.resolve(), Modifier.weight(1f).padding(12.dp))
+            TextButton({ act(action) }) { Text(stringResource(R.string.common_close)) }
         }
     }
 }

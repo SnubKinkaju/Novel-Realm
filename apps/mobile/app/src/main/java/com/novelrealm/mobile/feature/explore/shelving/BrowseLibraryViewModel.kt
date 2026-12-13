@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.data.library.shelf.missingShelfEntry
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.shelfchoice.ShelfRestoration
+import com.novelrealm.mobile.core.ui.shelfchoice.toUiText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.explore.catalog.displayMessage
 import com.novelrealm.mobile.core.data.membership.ShelfUndo
 import java.net.HttpURLConnection.HTTP_CONFLICT
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -166,28 +169,35 @@ internal class BrowseLibraryViewModel(private val shelves: BrowseShelfRepository
 
     private suspend fun restore(id: Long, undo: ShelfUndo) {
         when (val result = shelves.undoWriter.restore(id, undo) { placed -> removed[id] = undo.copy(after = placed) }) {
-            is ApiResult.Success -> {
+            is ShelfRestoration.Restored -> {
                 removed.remove(id)
                 state.mark(id, true)
             }
-            is ApiResult.Error -> {
-                if (result.code == HTTP_CONFLICT) removed.remove(id)
+            is ShelfRestoration.Conflict -> {
+                removed.remove(id)
+                refreshMembership(id)
+                state.notice(NrNotice(UUID.randomUUID().toString(), result.toUiText()))
+            }
+            is ShelfRestoration.Failure -> {
+                if (result.error.code == HTTP_CONFLICT) removed.remove(id)
                 else removed[id]?.let { removed[id] = it.copy(retrying = true) }
-                reportFailure(id, result)
+                reportFailure(id, result.error)
             }
         }
     }
 
     private suspend fun reportFailure(id: Long, result: ApiResult.Error) {
         if (result.code == HTTP_CONFLICT) {
-            when (val entry = shelves.entry(id)) {
-                is ApiResult.Success -> state.mark(id, true)
-                is ApiResult.Error -> if (entry.code == HTTP_NOT_FOUND) state.mark(id, false)
-            }
-        }
+            refreshMembership(id)
+            state.notice(NrNotice(UUID.randomUUID().toString(), result.toUiText()))
+        } else state.report(result)
+    }
 
-        if (result.code == HTTP_CONFLICT) state.notice(NrNotice(UUID.randomUUID().toString(), result.message))
-        else state.report(result)
+    private suspend fun refreshMembership(id: Long) {
+        when (val entry = shelves.entry(id)) {
+            is ApiResult.Success -> state.mark(id, true)
+            is ApiResult.Error -> if (entry.missingShelfEntry) state.mark(id, false)
+        }
     }
 
     companion object {

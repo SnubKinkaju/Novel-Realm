@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.button.NrButton
@@ -23,6 +25,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 @Composable
@@ -37,17 +40,21 @@ fun ReportMemberScreen(route: ReportMemberRoute, navigation: ReportMemberNavigat
     }
 
     MoveWhenResumed(state.sent) { navigation.onBack() }
-    NrScreen(NrFrame.Detail(NrTopBarSpec("Signaler @${route.pseudo}", navigation.onBack)), modifier) { padding ->
+    NrScreen(
+        NrFrame.Detail(NrTopBarSpec(stringResource(R.string.profile_report_title, route.pseudo), navigation.onBack)),
+        modifier,
+    ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(NrSpace.lg),
             verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
-            NrTextField(NrFieldModel(field.value, "Motif", NrFieldKind.Multiline, enabled = !state.busy,
-                error = state.error),
+            NrTextField(NrFieldModel(field.value, stringResource(R.string.profile_report_reason_label),
+                NrFieldKind.Multiline, enabled = !state.busy,
+                error = state.error?.resolve()),
                 NrFieldEvents({ value ->
                     if (value.text.length <= MAX_REPORT_REASON) {
                         field.edit(value)?.let { viewModel.onAction(ReportMemberAction.Edit(it)) }
                     }
                 }))
-            NrButton(NrButtonSpec("Envoyer le signalement", state = status),
+            NrButton(NrButtonSpec(stringResource(R.string.profile_report_submit_label), state = status),
                 { viewModel.onAction(ReportMemberAction.Send) }, Modifier.fillMaxWidth())
         }
     }

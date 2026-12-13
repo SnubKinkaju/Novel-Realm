@@ -1,21 +1,28 @@
 package com.novelrealm.mobile.app.notify.display
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.mobile.core.data.notification.DeviceChannels
+import com.novelrealm.mobile.R
 
 /**
  * The channels of the app in the settings of Android, where the user turns each kind of notification off. Their ids
  * are the server's: it skips a phone whose channel is off. [publicText] is what a secure lock screen shows, without
  * the names the notification carries.
  */
-enum class PushChannel(val id: String, val title: String, val importance: Int, val publicText: String) {
-    DIRECT("direct_messages", "Messages privés", NotificationManagerCompat.IMPORTANCE_HIGH, "Nouveau message"),
-    SOCIAL("social", "Réponses et mentions", NotificationManagerCompat.IMPORTANCE_HIGH, "Nouveau message"),
-    REACTIONS("reactions", "Réactions", NotificationManagerCompat.IMPORTANCE_DEFAULT, "Nouvelle réaction"),
-    CHAPTERS("chapters", "Nouveaux chapitres", NotificationManagerCompat.IMPORTANCE_DEFAULT, "Nouveaux chapitres"),
+enum class PushChannel(val id: String, @StringRes val title: Int, val importance: Int,
+    @StringRes val publicText: Int) {
+    DIRECT("direct_messages", R.string.notification_channel_direct_title, NotificationManagerCompat.IMPORTANCE_HIGH,
+        R.string.notification_direct_generic_title),
+    SOCIAL("social", R.string.notification_channel_social_title, NotificationManagerCompat.IMPORTANCE_HIGH,
+        R.string.notification_direct_generic_title),
+    REACTIONS("reactions", R.string.notification_channel_reactions_title, NotificationManagerCompat.IMPORTANCE_DEFAULT,
+        R.string.notification_unknown_title),
+    CHAPTERS("chapters", R.string.notification_channel_chapters_title, NotificationManagerCompat.IMPORTANCE_DEFAULT,
+        R.string.notification_new_chapters_title),
     ;
 
     /** The group the notifications of the channel gather under, with a summary, in the shade. */
@@ -33,7 +40,9 @@ internal fun channelOf(type: NotificationType): PushChannel = when (type) {
 /** Creating a channel again changes nothing the user set: Android keeps their importance. */
 fun createPushChannels(context: Context) {
     val channels = PushChannel.entries.map { channel ->
-        NotificationChannelCompat.Builder(channel.id, channel.importance).setName(channel.title).build()
+        NotificationChannelCompat.Builder(channel.id, channel.importance)
+            .setName(context.getString(channel.title))
+            .build()
     }
 
     NotificationManagerCompat.from(context).createNotificationChannelsCompat(channels)

@@ -4,9 +4,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.client.model.ShelfSummaryResponse
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,13 +31,15 @@ class CategoryPickerDialogTest {
         }
 
         compose.onNodeWithText(shelf.name).performClick()
-        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText(appString(R.string.common_cancel)).performClick()
         compose.runOnIdle { visible.value = true }
-        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(appString(R.string.novel_chapter_settings_ok_label)).performClick()
         compose.onNodeWithText(shelf.name).performClick()
-        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(appString(R.string.novel_chapter_settings_ok_label)).performClick()
 
         val expected = listOf(NovelLibraryAction.ApplyShelves(emptySet()), NovelLibraryAction.ApplyShelves(setOf(8L)))
         assertEquals(expected, sent)
     }
+
+    private fun appString(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 }

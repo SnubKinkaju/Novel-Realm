@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.printing.CardFit
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
@@ -32,6 +34,8 @@ internal fun StageChip(context: StageContext, modifier: Modifier = Modifier) {
     val state = context.state
     val fit = state.fit as? CardFit.Overflow ?: return
     val colors = context.appearance.colors
+    val portrait = stringResource(R.string.quote_stage_portrait_label)
+    val shorten = stringResource(R.string.quote_stage_shorten_label)
     val story = fit.storyFits && state.card?.ratio != CardRatio.STORY
     val opening = ForgeAction.Tool(ForgeTool.TEXTE).takeIf { state.tool != ForgeTool.TEXTE }
     val actions = when {
@@ -46,7 +50,7 @@ internal fun StageChip(context: StageContext, modifier: Modifier = Modifier) {
         .clickable(role = Role.Button) { actions.forEach(context.onAction) }
         .padding(horizontal = NrSpace.md), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
-            NrText(NrTextRole.Label, if (story) "Passer en 9:16" else "Raccourcir")
+            NrText(NrTextRole.Label, if (story) portrait else shorten)
         }
     }
 }

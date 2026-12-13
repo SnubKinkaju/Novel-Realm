@@ -21,10 +21,11 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(QuoteController.class)
 @Import(SecurityConfig.class)
@@ -111,13 +112,13 @@ class QuoteControllerTest {
     @WithMockUser(EMAIL)
     void answersBadRequestForAnEmptySelection() {
         when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 3, 4, null)))
-                .thenThrow(new InvalidPassageException("La sélection est vide"));
+                .thenThrow(new ApiException(PassageErrorKind.SELECTION_EMPTY));
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":1,\"startOffset\":3,\"endOffset\":4}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("{\"status\": 400, \"message\": \"La sélection est vide\"}");
+                .bodyJson().isLenientlyEqualTo("{\"status\": 400, \"code\": \"SELECTION_EMPTY\", \"args\": {}}");
     }
 
     @Test
@@ -170,11 +171,11 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForTheQuoteOfAnotherReader() {
-        when(quoteService.resolveAnchor(EMAIL, 9L)).thenThrow(new QuoteNotFoundException(9L));
+        when(quoteService.resolveAnchor(EMAIL, 9L)).thenThrow(new ApiException(PassageErrorKind.QUOTE_NOT_FOUND));
 
         assertThat(mvc.get().uri("/api/quotes/9/anchor"))
                 .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"message\": \"Citation introuvable (id 9)\"}");
+                .bodyJson().isLenientlyEqualTo("{\"status\": 404, \"code\": \"QUOTE_NOT_FOUND\", \"args\": {}}");
     }
 
     @Test
@@ -199,7 +200,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundWhenMarkingTheQuoteOfAnotherReader() {
-        doThrow(new QuoteNotFoundException(9L)).when(quoteService).markSpoiler(EMAIL, 9L, true);
+        doThrow(new ApiException(PassageErrorKind.QUOTE_NOT_FOUND)).when(quoteService).markSpoiler(EMAIL, 9L, true);
 
         assertThat(mvc.put().uri("/api/quotes/9/spoiler")).hasStatus(HttpStatus.NOT_FOUND);
     }

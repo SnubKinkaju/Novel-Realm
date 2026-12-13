@@ -10,10 +10,13 @@ import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.HttpMessagePolicy
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.inbox.feed.inboxMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +55,8 @@ class InboxViewModel(
             is InboxAction.Open -> change(action.ids, true)
             is InboxAction.ChangeRead -> change(action.ids, action.read)
             is InboxAction.AnswerRequest -> answer(action.notice, action.accept)
-            InboxAction.Unavailable -> state.update { it.withMessage("Contenu indisponible") }
+            InboxAction.Unavailable -> state.update { it.withMessage(
+                UiText.Resource(R.string.inbox_overview_content_unavailable_message)) }
             is InboxAction.MessageShown -> state.update { inbox -> inbox.copy(notices = inbox.notices.filterNot {
                 it.id == action.id }) }
         }
@@ -72,7 +76,8 @@ class InboxViewModel(
         state.update { it.copy(isLoading = true, isLoadingMore = false, error = null, pageError = null) }
         pageJob = viewModelScope.launch {
             when (val result = inboxRepository.firstPages(unreadOnly, loadedPages)) {
-                is ApiResult.Error -> state.update { it.copy(isLoading = false, error = result.inboxMessage(),
+                is ApiResult.Error -> state.update { it.copy(isLoading = false,
+                    error = result.toUiText(HttpMessagePolicy.Sanitized),
                     offline = result.isConnectionFailure) }
                 is ApiResult.Success -> {
                     val page = result.data.page
@@ -101,7 +106,8 @@ class InboxViewModel(
                         unreadCount = result.data.unreadCount) }
                     loadCovers(result.data.items)
                 }
-                is ApiResult.Error -> state.update { it.copy(isLoadingMore = false, pageError = result.inboxMessage()) }
+                is ApiResult.Error -> state.update { it.copy(isLoadingMore = false,
+                    pageError = result.toUiText(HttpMessagePolicy.Sanitized)) }
             }
         }
     }
@@ -133,7 +139,7 @@ class InboxViewModel(
             state.update { inbox ->
                 val answered = inbox.copy(answering = inbox.answering - notice.id)
 
-                if (result is ApiResult.Error) answered.withMessage(result.inboxMessage())
+                if (result is ApiResult.Error) answered.withMessage(result.toUiText(HttpMessagePolicy.Sanitized))
                 else answered.copy(notifications = answered.notifications.filterNot { it.id == notice.id })
             }
 

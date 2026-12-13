@@ -18,14 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.brand.NrBrandLockup
 import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import kotlin.math.roundToInt
-
-private const val TAGLINE = "Romans web & communauté"
 
 private const val FIELDS_LINE = 0.46f
 
@@ -81,7 +81,7 @@ internal fun AuthLayout(slots: AuthSlots, modifier: Modifier = Modifier) {
 private fun FormColumn(page: Dp, unfolded: () -> Float, slots: AuthSlots) {
     val brand: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().revealedBy(unfolded), horizontalAlignment = Alignment.CenterHorizontally) {
-            NrBrandLockup(TAGLINE)
+            NrBrandLockup(stringResource(R.string.auth_tagline))
             Spacer(Modifier.height(NrSpace.hero))
         }
     }

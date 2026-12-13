@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.member.search
 
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.client.model.MemberSummaryResponse
@@ -25,7 +26,7 @@ sealed interface ReaderUndo {
     data class Recents(val readers: List<RecentReader>) : ReaderUndo
 }
 
-data class ReaderNotice(val message: String, val undo: ReaderUndo? = null,
+data class ReaderNotice(val message: UiText, val undo: ReaderUndo? = null,
     val id: String = UUID.randomUUID().toString())
 
 /** The member as the page last saw them, in the results or the suggestions. */

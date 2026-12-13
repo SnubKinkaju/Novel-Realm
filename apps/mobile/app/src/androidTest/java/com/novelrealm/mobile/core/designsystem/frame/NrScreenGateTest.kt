@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
@@ -43,6 +45,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NrScreenGateTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -57,7 +61,7 @@ class NrScreenGateTest {
             NovelRealmTheme {
                 Column {
                     val state = if (busy) NrButtonStatus.Loading else NrButtonStatus.Ready
-                    NrButton(NrButtonSpec("Publier", state = state), { busy = true })
+                    NrButton(NrButtonSpec(resources.getString(R.string.common_publish), state = state), { busy = true })
                     NrIconButton(NrIconButtonSpec("Signet", Icons.Outlined.Bookmark, checked = marked),
                         { marked = !marked })
                 }
@@ -65,21 +69,21 @@ class NrScreenGateTest {
         }
 
         compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
-        compose.onNodeWithText("Publier").performSemanticsAction(SemanticsActions.RequestFocus)
-        compose.onNodeWithText("Publier").assertIsFocused().performClick()
-        compose.onNodeWithText("Publier").assertIsNotEnabled()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "En cours"))
+        compose.onNodeWithText(resources.getString(R.string.common_publish)).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithText(resources.getString(R.string.common_publish)).assertIsFocused().performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_publish)).assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, resources.getString(R.string.kit_button_busy_state)))
         compose.onNodeWithContentDescription("Signet").performClick().assertIsOn()
     }
 
     @Test
     fun offlineContentRemainsReadableAndUndoTargetsEachOperationOnce() {
         val performed = mutableListOf<String>()
-        val pending = listOf(NrNotice("first", "Lecture retirée", "Annuler"), NrNotice("second",
-            "Lecture retirée", "Annuler"))
+        val pending = listOf(NrNotice("first", "Lecture retirée", resources.getString(R.string.common_undo)), NrNotice("second",
+            "Lecture retirée", resources.getString(R.string.common_undo)))
         compose.setContent {
             val queue = NrNoticeQueue(pending) { id, result -> if (result == NrNoticeResult.Performed) performed += id }
-            val offline = NrPhase.Offline(NrMessage("Hors connexion", "Données conservées"), hasContent = true)
+            val offline = NrPhase.Offline(NrMessage(resources.getString(R.string.common_offline_title), "Données conservées"), hasContent = true)
             NovelRealmTheme {
                 NrScreen(NrFrame.Detail(), NrScreenFeedback(phase = offline, notices = queue)) { padding ->
                     NrText(NrTextRole.Item, "Chapitre 12", Modifier.padding(padding))
@@ -87,11 +91,11 @@ class NrScreenGateTest {
             }
         }
 
-        compose.onNodeWithText("Hors connexion").assertExists()
+        compose.onNodeWithText(resources.getString(R.string.common_offline_title)).assertExists()
         compose.onNodeWithText("Chapitre 12").assertExists()
-        compose.onNodeWithText("Annuler").performClick()
-        compose.onNodeWithText("Annuler").performClick()
-        compose.onNodeWithText("Annuler").assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_undo)).assertDoesNotExist()
         assertEquals(listOf("first", "second"), performed)
     }
 }

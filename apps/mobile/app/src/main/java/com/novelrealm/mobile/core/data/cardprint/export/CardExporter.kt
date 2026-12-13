@@ -3,8 +3,9 @@ package com.novelrealm.mobile.core.data.cardprint.export
 import android.content.Intent
 import android.net.Uri
 import androidx.core.graphics.toColorInt
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.cardprint.artwork.BackdropCache
-import com.novelrealm.mobile.core.data.cardprint.composition.CardWords
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.cardprint.drafting.SceneSet
 import com.novelrealm.mobile.core.data.cardprint.drafting.SceneText
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
@@ -28,7 +29,8 @@ internal class CardExporter(private val media: CardMediaRepository, private val 
             StoryWrap.wrap(parts, blurs)
         }
 
-        return media.share(CardShipment(listOf(story), text.passage.chapter, caption(card, text), INSTAGRAM))
+        return media.share(
+            CardShipment(listOf(story), text.passage.chapter, caption(card, text, scenes.wording), INSTAGRAM))
     }
 
     suspend fun gallery(card: QuoteCard, text: SceneText, document: Uri?) =
@@ -43,15 +45,15 @@ internal class CardExporter(private val media: CardMediaRepository, private val 
     suspend fun more(card: QuoteCard, text: SceneText): Intent {
         val pages = media.prepare { scenes.pages(card, text) }
 
-        return media.share(CardShipment(pages, text.passage.chapter, caption(card, text)))
+        return media.share(CardShipment(pages, text.passage.chapter, caption(card, text, scenes.wording)))
     }
 
     companion object {
         /** « text » — novel, chapitre N: the words that travel beside the image, and its description. */
-        fun caption(card: QuoteCard, text: SceneText): String {
-            val words = CardWords.of(text.passage, card, null)
+        fun caption(card: QuoteCard, text: SceneText, wording: CardWording): String {
+            val words = wording.words(text.passage, card, null)
 
-            return "« ${words.body} » — ${text.passage.novel}, chapitre ${text.passage.chapter}"
+            return wording.text(R.string.ui_card_share_caption, words.body, text.passage.novel, text.passage.chapter)
         }
     }
 }

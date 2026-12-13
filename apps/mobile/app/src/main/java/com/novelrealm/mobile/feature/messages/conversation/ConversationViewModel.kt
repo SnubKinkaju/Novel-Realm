@@ -16,10 +16,12 @@ import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.draft.ConversationOutbox
 import com.novelrealm.mobile.feature.messages.thread.ConversationAddress
@@ -209,11 +211,13 @@ internal class ConversationViewModel(
     }
 
     private fun archive(value: Boolean) = preferences(PreferencesRequest(archived = value)) {
-        val message = if (value) "Conversation archivée" else "Conversation désarchivée"
-        state.update { it.copy(notices = it.notices + ConversationNotice(message, ConversationAction.Archive(!value))) }
+        val message = if (value) R.string.messages_conversation_archive_message
+        else R.string.messages_conversation_unarchive_message
+        state.update { it.copy(notices = it.notices + ConversationNotice(UiText.Resource(message),
+            ConversationAction.Archive(!value))) }
     }
 
-    private fun notify(message: String) = state.update { it.copy(notices = it.notices + ConversationNotice(message)) }
+    private fun notify(message: UiText) = state.update { it.copy(notices = it.notices + ConversationNotice(message)) }
 
     companion object {
         val Factory = viewModelFactory { initializer {

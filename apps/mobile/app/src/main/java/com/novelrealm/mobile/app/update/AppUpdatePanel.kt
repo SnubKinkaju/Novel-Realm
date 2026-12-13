@@ -24,10 +24,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import java.io.File
+import com.novelrealm.mobile.R
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
@@ -74,21 +77,24 @@ private fun AppUpdateDialog(
         properties = DialogProperties(dismissOnBackPress = canPutOff, dismissOnClickOutside = canPutOff),
         modifier = modifier,
         icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
-        title = { Text(if (offer.required) "Mise à jour requise" else "Mise à jour disponible") },
+        title = { Text(stringResource(if (offer.required) R.string.app_update_required_title
+            else R.string.app_update_available_title)) },
         text = { AppUpdateMessage(offer = offer, download = download) },
         confirmButton = {
             when (download) {
                 UpdateDownload.Idle -> TextButton(onClick = { onAction(AppUpdateAction.Download) }) {
-                    Text("Mettre à jour")
+                    Text(stringResource(R.string.app_update_install_label))
                 }
 
-                is UpdateDownload.Running -> TextButton(onClick = {}, enabled = false) { Text("Téléchargement…") }
+                is UpdateDownload.Running -> TextButton(onClick = {}, enabled = false) {
+                    Text(stringResource(R.string.app_update_downloading_state))
+                }
                 is UpdateDownload.Ready -> TextButton(onClick = { onAction(AppUpdateAction.Install) }) {
-                    Text("Installer")
+                    Text(stringResource(R.string.app_update_installing_label))
                 }
 
                 is UpdateDownload.Failed -> TextButton(onClick = { onAction(AppUpdateAction.Download) }) {
-                    Text("Réessayer")
+                    Text(stringResource(R.string.common_retry))
                 }
             }
         },
@@ -107,15 +113,14 @@ private fun AppUpdateDialog(
 private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
     Column {
         Text(
-            text = "La version ${offer.version} de Novel Realm est disponible , " +
-                "vous avez la ${offer.installedVersion}.",
+            text = stringResource(R.string.app_update_version_available_message, offer.version, offer.installedVersion),
             style = MaterialTheme.typography.bodyMedium,
         )
 
         if (offer.required) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Cette version de l'app n'est plus prise en charge : mets-la à jour pour continuer.",
+                text = stringResource(R.string.app_update_unsupported_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -138,7 +143,7 @@ private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
             is UpdateDownload.Ready -> {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Téléchargée. Android demande de confirmer l'installation.",
+                    text = stringResource(R.string.app_update_downloaded_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -147,7 +152,7 @@ private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
             is UpdateDownload.Failed -> {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = download.message,
+                    text = download.message.resolve(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -165,11 +170,13 @@ private fun AppUpdateSecondaryButtons(
 ) {
     Row {
         if (notesUrl != null) {
-            TextButton(onClick = { onOpenNotes(notesUrl) }) { Text("Nouveautés") }
+            TextButton(onClick = { onOpenNotes(notesUrl) }) {
+                Text(stringResource(R.string.app_update_whats_new_title))
+            }
         }
 
         if (canPutOff) {
-            TextButton(onClick = onPutOff) { Text("Plus tard") }
+            TextButton(onClick = onPutOff) { Text(stringResource(R.string.app_update_later_label)) }
         }
     }
 }

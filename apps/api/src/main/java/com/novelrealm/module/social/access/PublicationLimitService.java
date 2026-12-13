@@ -1,9 +1,11 @@
 package com.novelrealm.module.social.access;
 
-import org.springframework.http.HttpStatus;
+import java.util.Map;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * What a member may publish: the community rules accepted first, then at most 20 posts and 40 images a day, and no
@@ -28,7 +30,7 @@ public class PublicationLimitService {
 
     public void requireTerms(long member) {
         if (!termsAccepted(member)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acceptez les règles de la communauté pour publier.");
+            throw new ApiException(SocialErrorKind.COMMUNITY_TERMS_REQUIRED);
         }
     }
 
@@ -37,8 +39,7 @@ public class PublicationLimitService {
                 .param(author).query(Long.class).single();
 
         if (today >= POSTS_PER_DAY) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Vous avez publié " + POSTS_PER_DAY + " fois aujourd’hui. Réessayez demain.");
+            throw new ApiException(SocialErrorKind.POST_DAILY_LIMIT, Map.of("limit", POSTS_PER_DAY));
         }
     }
 
@@ -56,13 +57,11 @@ public class PublicationLimitService {
                 .param(member).query(Boolean.class).optional().orElse(false);
 
         if (!seasoned) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Les images sont disponibles un jour après la création de votre compte.");
+            throw new ApiException(SocialErrorKind.IMAGES_NOT_YET_ALLOWED);
         }
 
         if (!imagesAllowed(member)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Vous avez ajouté " + IMAGES_PER_DAY + " images aujourd’hui. Réessayez demain.");
+            throw new ApiException(SocialErrorKind.IMAGE_DAILY_LIMIT, Map.of("limit", IMAGES_PER_DAY));
         }
     }
 }

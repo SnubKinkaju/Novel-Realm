@@ -14,25 +14,25 @@ import org.jspecify.annotations.Nullable;
  * @param title the provider's title of the GIF, when the client has one
  */
 record GifFavoriteRequest(
-        @NotBlank(message = "L'identifiant du GIF est obligatoire")
-        @Size(max = MAX_ID_LENGTH, message = "L'identifiant du GIF est trop long")
+        @NotBlank(message = "{GIF_FAVORITE_ID_REQUIRED}")
+        @Size(max = MAX_ID_LENGTH, message = "{GIF_FAVORITE_ID_TOO_LONG}")
         String id,
 
-        @NotBlank(message = "L'URL du GIF est obligatoire")
-        @Size(max = MAX_URL_LENGTH, message = "L'URL du GIF est trop longue")
+        @NotBlank(message = "{GIF_URL_REQUIRED}")
+        @Size(max = MAX_URL_LENGTH, message = "{GIF_URL_TOO_LONG}")
         String url,
 
-        @NotBlank(message = "L'URL de l'aperçu est obligatoire")
-        @Size(max = MAX_URL_LENGTH, message = "L'URL de l'aperçu est trop longue")
+        @NotBlank(message = "{GIF_PREVIEW_URL_REQUIRED}")
+        @Size(max = MAX_URL_LENGTH, message = "{GIF_PREVIEW_URL_TOO_LONG}")
         String previewUrl,
 
-        @PositiveOrZero(message = "La largeur du GIF est invalide")
+        @PositiveOrZero(message = "{GIF_WIDTH_INVALID}")
         int width,
 
-        @PositiveOrZero(message = "La hauteur du GIF est invalide")
+        @PositiveOrZero(message = "{GIF_HEIGHT_INVALID}")
         int height,
 
-        @Size(max = MAX_TITLE_LENGTH, message = "Le titre du GIF est trop long")
+        @Size(max = MAX_TITLE_LENGTH, message = "{GIF_TITLE_TOO_LONG}")
         @Nullable String title
 ) {
 

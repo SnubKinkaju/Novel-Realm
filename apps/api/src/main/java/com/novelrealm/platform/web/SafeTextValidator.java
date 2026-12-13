@@ -11,12 +11,10 @@ import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * The characters no text of a request may hold: the NUL, which PostgreSQL refuses in a text column, and half of a
- * surrogate pair, which its driver silently stores as "?". {@link SafeTextConfig} applies the rule to every JSON string
+ * surrogate pair, which its driver silently stores as "?". {@link WebConfig} applies the rule to every JSON string
  * and every request parameter before a module reads them, so that no module checks it again.
  */
 final class SafeTextValidator {
-
-    static final String UNSAFE_CHARACTER = "Caractère non autorisé.";
 
     private SafeTextValidator() {
     }
@@ -52,7 +50,7 @@ final class SafeTextValidator {
     static final class UnsafeJsonTextException extends MismatchedInputException {
 
         UnsafeJsonTextException(JsonParser parser) {
-            super(parser, UNSAFE_CHARACTER, String.class);
+            super(parser, "Disallowed character in JSON string", String.class);
         }
 
         /** The field as a client names it, such as {@code body} or {@code tags[1]}. */
@@ -65,14 +63,6 @@ final class SafeTextValidator {
                             : "[" + reference.getIndex() + "]")
                     .collect(Collectors.joining())
                     .replaceFirst("^\\.", "");
-        }
-    }
-
-    /** A request parameter that breaks the rule. */
-    static final class UnsafeParameterException extends RuntimeException {
-
-        UnsafeParameterException(String parameter) {
-            super("Parameter '" + parameter + "' holds a character the API refuses");
         }
     }
 }

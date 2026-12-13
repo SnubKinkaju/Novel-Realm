@@ -4,12 +4,13 @@ import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class PassageDraft(val text: String, val caret: Int, val gif: GifResponse?, val spoiler: Boolean,
-    val reply: PassageCommentResponse?, val mentions: Map<Long, String>, val error: String?) {
+    val reply: PassageCommentResponse?, val mentions: Map<Long, String>, val error: UiText?) {
     fun restore(state: PassageSocialUiState) = state.copy(draft = text, caret = caret, attachedGif = gif,
         spoiler = spoiler, replyTo = reply, error = error, editing = error != null)
 
@@ -94,7 +95,7 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
                 update { it.afterPost(block, result.data, parent) }
             }
             is ApiResult.Error -> {
-                val message = result.discussionMessage()
+                val message = result.toUiText()
 
                 if (current) update { it.copy(isSending = false, editing = true, error = message) }
                 else drafts[block]?.let { drafts[block] = it.copy(error = message) }

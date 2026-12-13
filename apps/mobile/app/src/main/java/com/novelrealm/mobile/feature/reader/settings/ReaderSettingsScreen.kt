@@ -4,14 +4,18 @@ package com.novelrealm.mobile.feature.reader.settings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
@@ -22,13 +26,15 @@ import com.novelrealm.mobile.feature.reader.style.ReaderPreferencesUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
 import com.novelrealm.mobile.feature.reader.style.ReaderSlider
 import com.novelrealm.mobile.feature.reader.style.SliderSetting
+import com.novelrealm.mobile.feature.reader.style.labelResource
 import kotlin.math.roundToInt
 
 @Composable
 fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifier = Modifier,
     viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PreferenceScaffold(NrTopBarSpec("Lecteur", navigation.onBack), readerPreferences(state, viewModel::onAction),
+    PreferenceScaffold(NrTopBarSpec(stringResource(R.string.reader_settings_title), navigation.onBack),
+        readerPreferences(state, viewModel::onAction),
         modifier)
 }
 
@@ -45,50 +51,60 @@ internal fun readerSearchScreen(
  * The page of the text and a preview of it, then the screen, the discussions and their spoilers, and the way back to
  * the defaults.
  */
+@Composable
 internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSettingsAction) -> Unit):
     List<Preference> {
     val prefs = state.preferences
+    val locale = LocalConfiguration.current.locales[0]
     val update: ReaderPreferencesUpdate = { onAction(ReaderSettingsAction.Update(it)) }
     val reset = state.resetId
-    val size = SliderSetting("Taille du texte", "${prefs.fontSize} sp", ReaderSlider.FONT_SIZE)
+    val size = SliderSetting(stringResource(R.string.reader_settings_text_size_label),
+        stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE)
 
     return listOf(
-        Preference.Group("Affichage", listOf(
-            Preference.Choice("Fond de lecture", prefs.theme, ReaderTheme.entries.associateWith { it.label },
+        Preference.Group(stringResource(R.string.reader_settings_display_heading), listOf(
+            Preference.Choice(stringResource(R.string.reader_settings_background_label), prefs.theme,
+                ReaderTheme.entries.associateWith { stringResource(it.labelResource()) },
                 { theme -> update { it.copy(theme = theme) } }),
-            Preference.Choice("Police", prefs.font, ReaderFont.entries.associateWith { it.label },
+            Preference.Choice(stringResource(R.string.reader_settings_font_label), prefs.font,
+                ReaderFont.entries.associateWith { stringResource(it.labelResource()) },
                 { font -> update { it.copy(font = font) } }),
-        ) + (listOf(size) + readerLayoutSliders(prefs)).map { slider(it, prefs, update) } + listOf(
-            Preference.Custom("Aperçu") {
+        ) + (listOf(size) + readerLayoutSliders(prefs, locale)).map { slider(it, prefs, update) } + listOf(
+            Preference.Custom(stringResource(R.string.reader_settings_preview_label)) {
                 ReaderPreview(prefs, Modifier.padding(vertical = MaterialTheme.padding.small))
             },
-            Preference.Switch("Justifier le texte", prefs.justify, { value -> update { it.copy(justify = value) } }),
+            Preference.Switch(stringResource(R.string.reader_settings_justify_label), prefs.justify,
+                { value -> update { it.copy(justify = value) } }),
         )),
-        Preference.Group("Écran", listOf(
-            Preference.Switch("Garder l’écran allumé", prefs.keepScreenOn,
+        Preference.Group(stringResource(R.string.reader_settings_screen_heading), listOf(
+            Preference.Switch(stringResource(R.string.reader_settings_keep_screen_on_label), prefs.keepScreenOn,
                 { value -> update { it.copy(keepScreenOn = value) } }),
-            Preference.Switch("Plein écran", prefs.fullscreen, { value -> update { it.copy(fullscreen = value) } }),
+            Preference.Switch(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
+                { value -> update { it.copy(fullscreen = value) } }),
         )),
-        Preference.Group("Discussions", listOf(
-            Preference.Switch("Commentaires dans le texte", prefs.inTextComments,
+        Preference.Group(stringResource(R.string.reader_settings_discussions_heading), listOf(
+            Preference.Switch(stringResource(R.string.reader_settings_inline_comments_label), prefs.inTextComments,
                 { value -> update { it.copy(inTextComments = value) } }),
-            Preference.Switch("Réactions sous les paragraphes", prefs.inTextReactions,
+            Preference.Switch(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
                 { value -> update { it.copy(inTextReactions = value) } }),
         ) + listOfNotNull(state.spoilers?.let { mode ->
-            Preference.Choice("Masquer les spoilers", mode, SPOILER_MODES,
+            Preference.Choice(stringResource(R.string.reader_settings_hide_spoilers_label), mode, spoilerModes(),
                 { onAction(ReaderSettingsAction.Spoilers(it)) })
         })),
-        Preference.Text(if (reset == null) "Rétablir les réglages par défaut" else "Annuler la réinitialisation",
+        Preference.Text(stringResource(if (reset == null) R.string.reader_settings_reset_label
+            else R.string.reader_settings_reset_cancel_label),
             PreferenceOptions(enabled = reset != null || !state.isDefault), onClick = {
                 onAction(reset?.let { ReaderSettingsAction.ResolveReset(it, true) } ?: ReaderSettingsAction.Reset)
             }),
     )
 }
 
-private val SPOILER_MODES = mapOf(
-    SpoilerMode.READING to "Selon ma lecture",
-    SpoilerMode.ALWAYS to "Toujours",
-    SpoilerMode.NEVER to "Jamais",
+@Composable
+@ReadOnlyComposable
+private fun spoilerModes() = mapOf(
+    SpoilerMode.READING to stringResource(R.string.reader_settings_progress_mode_reading_label),
+    SpoilerMode.ALWAYS to stringResource(R.string.reader_settings_progress_mode_always_label),
+    SpoilerMode.NEVER to stringResource(R.string.reader_settings_progress_mode_never_label),
 )
 
 /** A slider of the reader, on the positions of its steps, as the settings draw sliders. */

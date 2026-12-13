@@ -24,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -64,7 +66,7 @@ fun ProfilePhotoViewer(avatarUrl: String, description: String, onClose: () -> Un
 
             Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding()) {
                 CompositionLocalProvider(LocalContentColor provides materialColors().onMedia) {
-                    NrIconButton(NrIconButtonSpec("Fermer", Icons.Rounded.Close), onClose)
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Rounded.Close), onClose)
                 }
             }
         }

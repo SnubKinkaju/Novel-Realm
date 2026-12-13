@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.HistoryApi
@@ -133,10 +135,15 @@ class ComposerViewModelTest {
         model.onAction(ComposerAction.PickRecent(tides))
 
         assertEquals(listOf(tides, shadow), listed.recent)
+
+        val number = UiText.Resource(R.string.common_chapter_number_short, listOf(9))
+
         assertNull(listed.linkable)
         assertNull(model.uiState.value.sheet)
-        assertEquals("Ch. 9 · Le chapitre 9", model.uiState.value.bookCard?.line)
-        assertEquals(AudienceLine("Masqué pour ceux qui n’ont pas lu le ch. 9"), model.uiState.value.audience)
+        assertEquals(UiText.Resource(R.string.ui_chapter_title_label, listOf(number, "Le chapitre 9")),
+            model.uiState.value.bookCard?.line)
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
+            model.uiState.value.audience)
     }
 
     @Test
@@ -153,7 +160,8 @@ class ComposerViewModelTest {
         assertEquals(listOf(null, "kill"), queries)
         assertEquals(listOf(found), searched.linkable)
         assertEquals(400L, model.uiState.value.draft.book?.chapterId)
-        assertEquals("Ch. 40", model.uiState.value.bookCard?.line)
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(40)),
+            model.uiState.value.bookCard?.line)
     }
 
     @Test
@@ -169,9 +177,11 @@ class ComposerViewModelTest {
         val second = model.uiState.value.bookCard?.line
         model.onAction(ComposerAction.PickChapter(null))
 
+        val number = UiText.Resource(R.string.common_chapter_number_short, listOf(2))
+
         assertEquals(listOf(1, 2, 3), chapters.map { it.chapterNumber })
-        assertEquals("Ch. 2 · L'aube", second)
-        assertEquals("Roman entier", model.uiState.value.bookCard?.line)
+        assertEquals(UiText.Resource(R.string.ui_chapter_title_label, listOf(number, "L'aube")), second)
+        assertEquals(UiText.Resource(R.string.ui_chapter_whole_novel_label), model.uiState.value.bookCard?.line)
         assertNull(model.uiState.value.audience)
         assertNull(model.uiState.value.draft.request().chapterId)
     }

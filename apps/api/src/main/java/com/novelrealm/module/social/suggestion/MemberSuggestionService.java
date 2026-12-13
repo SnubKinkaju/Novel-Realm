@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.MemberFaceResponse;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.module.social.suggestion.SuggestionReasonResponse.SuggestionKind;
@@ -165,7 +166,7 @@ class MemberSuggestionService {
         long viewer = access.viewer(email);
 
         if (viewer == member) {
-            throw SocialAccessService.invalid("Choisissez un autre membre.");
+            throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
         }
 
         boolean known = jdbc.sql("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)").param(member).query(Boolean.class).single();

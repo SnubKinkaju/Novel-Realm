@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.reader.comment.discussion
 
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
@@ -17,11 +19,15 @@ sealed interface ComposerTarget {
 }
 
 /** The title of a list of comments, the chapter's or a paragraph's, with its count once there is one. */
-internal fun commentsTitle(count: Long): String = if (count > 0) "Commentaires · $count" else "Commentaires"
+internal fun commentsTitle(count: Long): UiText = if (count > 0) {
+    UiText.Plural(R.plurals.reader_comment_count_title, count.toInt())
+} else {
+    UiText.Resource(R.string.reader_passage_title)
+}
 
 data class ChapterCommentsUiState(
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val threads: List<ChapterCommentResponse> = emptyList(),
     /** Every message of the chapter, replies included: the count of the heading. */
     val total: Long = 0,
@@ -35,9 +41,9 @@ data class ChapterCommentsUiState(
     val target: ComposerTarget = ComposerTarget.NewThread,
     val isSending: Boolean = false,
     /** The failure of an action on the list (deleting, reacting, voting, seeing more), shown with the list. */
-    val actionError: String? = null,
+    val actionError: UiText? = null,
     /** The failure of sending, shown in the composer, which keeps the draft. */
-    val sendError: String? = null,
+    val sendError: UiText? = null,
     val mentions: MentionSuggestionsUiState = MentionSuggestionsUiState.Closed,
     val gifAvailable: Boolean = false,
     val gifPickerOpen: Boolean = false,

@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -60,8 +62,9 @@ internal fun NoticeLeading(group: NoticeGroup, cover: String?, events: NoticeEve
 @Composable
 private fun ChapterCover(group: NoticeGroup, cover: String?, openNovel: (Long) -> Unit) {
     val novel = group.lead.novelId
+    val openNovelLabel = stringResource(R.string.inbox_notice_open_novel_description)
     val open = if (novel == null) Modifier else
-        Modifier.clickable(role = Role.Button, onClickLabel = "Ouvrir le roman") { openNovel(novel) }
+        Modifier.clickable(role = Role.Button, onClickLabel = openNovelLabel) { openNovel(novel) }
 
     NovelCover(cover, group.lead.novelTitle, open.size(NoticeLeadingSize), CoverFrame(COVER_RATIO_SQUARE, NrShape.tiny,
         fallbackTitle = group.lead.novelTitle, artworkKey = novel?.toString()))
@@ -70,8 +73,9 @@ private fun ChapterCover(group: NoticeGroup, cover: String?, openNovel: (Long) -
 @Composable
 private fun ActorAvatar(actor: AvatarIdentity?, openMember: (Long) -> Unit) {
     val member = actor?.userId
+    val viewProfileLabel = stringResource(R.string.inbox_notice_open_profile_description)
     val open = if (member == null) Modifier else
-        Modifier.clickable(role = Role.Button, onClickLabel = "Voir le profil") { openMember(member) }
+        Modifier.clickable(role = Role.Button, onClickLabel = viewProfileLabel) { openMember(member) }
 
     UserAvatar(actor ?: AvatarIdentity(null, null, null), NoticeLeadingSize, open)
 }

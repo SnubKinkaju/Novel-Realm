@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,7 +57,7 @@ private fun ShowcaseContent(state: ShowcaseUiState, onAction: (ShowcaseAction) -
 
     BackHandler(guarded) { asking = true }
 
-    val frame = NrFrame.Detail(NrTopBarSpec("Romans favoris", leave), bottomBar = {
+    val frame = NrFrame.Detail(NrTopBarSpec(stringResource(R.string.profile_showcase_title), leave), bottomBar = {
         if (state.books != null) SaveButton(state) { onAction(ShowcaseAction.Save) }
     })
 
@@ -66,7 +68,7 @@ private fun ShowcaseContent(state: ShowcaseUiState, onAction: (ShowcaseAction) -
     NrScreen(frame, showcaseFeedback(state, onAction), modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             ShowcaseSlots(state.chosen) { onAction(ShowcaseAction.Toggle(it)) }
-            NrSearchField(query, NrSearchEvents("Rechercher un roman", { query = it }),
+            NrSearchField(query, NrSearchEvents(stringResource(R.string.profile_showcase_search_hint), { query = it }),
                 Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
             ShowcaseList(state, query.text, pick, Modifier.weight(1f))
         }
@@ -97,7 +99,9 @@ private fun ShowcaseList(state: ShowcaseUiState, query: String, onPick: (Showcas
     }
 
     if (shown.isEmpty()) {
-        EmptyScreen(if (query.isBlank()) "Aucun roman à choisir" else "Aucun roman trouvé", modifier, actions = null)
+        val emptyMessage = stringResource(
+            if (query.isBlank()) R.string.profile_showcase_empty_choose else R.string.profile_showcase_empty_search)
+        EmptyScreen(emptyMessage, modifier, actions = null)
 
         return
     }
@@ -131,6 +135,6 @@ private fun SaveButton(state: ShowcaseUiState, save: () -> Unit) {
         else -> NrButtonStatus.Ready
     }
 
-    NrButton(NrButtonSpec("Enregistrer", state = status), save,
+    NrButton(NrButtonSpec(stringResource(R.string.profile_showcase_save_label), state = status), save,
         Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
 }

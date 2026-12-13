@@ -8,15 +8,16 @@ import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.data.account.memberMessage
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.error.fieldText
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-private const val UNREADABLE_IMAGE_MESSAGE = "Image illisible. Choisissez un autre fichier."
 
 /**
  * The pseudo, the bio and the pictures wait for the save, which sends them in turn and stops at the first failure:
@@ -58,7 +59,7 @@ class EditProfileViewModel(
                     preferencesStore.hydrateAccount(account.data.id, account.data.preferences)
                     mutableUiState.update { it.withAccount(account.data) }
                 }
-                is ApiResult.Error -> mutableUiState.update { it.copy(error = account.memberMessage()) }
+                is ApiResult.Error -> mutableUiState.update { it.copy(error = account.toUiText()) }
             }
         }
     }
@@ -85,11 +86,7 @@ class EditProfileViewModel(
                 true
             }
             is ApiResult.Error -> {
-                mutableUiState.update {
-                    if (result.code == java.net.HttpURLConnection.HTTP_CONFLICT) {
-                        it.copy(isSaving = false, pseudoError = result.memberMessage())
-                    } else it.saveFailed(result.memberMessage())
-                }
+                mutableUiState.update { it.profileRefused(result) }
 
                 false
             }
@@ -105,7 +102,7 @@ class EditProfileViewModel(
             when (result) {
                 is ApiResult.Success -> mutableUiState.update { it.stored(result.data, kind) }
                 is ApiResult.Error -> {
-                    mutableUiState.update { it.saveFailed(result.memberMessage()) }
+                    mutableUiState.update { it.saveFailed(result.toUiText()) }
 
                     return false
                 }
@@ -130,14 +127,28 @@ class EditProfileViewModel(
     }
 }
 
-private fun imageRejection(kind: ImageKind, bytes: ByteArray): String? = when {
-    bytes.isEmpty() -> UNREADABLE_IMAGE_MESSAGE
-    bytes.size > kind.maxBytes -> "${kind.label} ne doit pas dépasser ${kind.maxMegabytes} Mo."
+private fun EditProfileUiState.profileRefused(error: ApiResult.Error): EditProfileUiState {
+    val pseudo = error.fieldText("pseudo") ?: when (error.reason) {
+        "PSEUDO_TAKEN", "PSEUDO_LENGTH", "PSEUDO_REQUIRED" -> error.toUiText()
+        null -> error.toUiText().takeIf { error.code == java.net.HttpURLConnection.HTTP_CONFLICT }
+        else -> null
+    }
+
+    val bio = error.fieldText("bio") ?: error.toUiText().takeIf { error.reason == "BIO_TOO_LONG" }
+
+    return if (pseudo != null || bio != null) copy(isSaving = false, pseudoError = pseudo, bioError = bio)
+    else saveFailed(error.toUiText())
+}
+
+private fun imageRejection(kind: ImageKind, bytes: ByteArray): UiText? = when {
+    bytes.isEmpty() -> UiText.Resource(R.string.profile_image_unreadable_error)
+    bytes.size > kind.maxBytes -> UiText.Resource(R.string.profile_image_too_large_error,
+        listOf(UiText.Resource(kind.label), kind.maxMegabytes))
     else -> null
 }
 
-private val ImageKind.label: String
+private val ImageKind.label: Int
     get() = when (this) {
-        ImageKind.AVATAR -> "La photo de profil"
-        ImageKind.BANNER -> "La bannière"
+        ImageKind.AVATAR -> R.string.profile_avatar_label
+        ImageKind.BANNER -> R.string.profile_banner_label
     }

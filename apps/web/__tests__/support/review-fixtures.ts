@@ -14,6 +14,7 @@ export function reader(id: number, pseudo: string): UserResponse {
     email: `${pseudo.toLowerCase()}@example.com`,
     preferences: null,
     provider: 'LOCAL',
+    language: null,
   }
 }
 

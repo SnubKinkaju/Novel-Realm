@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,11 +24,10 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import kotlin.math.roundToInt
+import java.text.NumberFormat
 
 private val BarHeight = 12.dp
 private val Dot = 10.dp
-private const val PERCENT = 100
 private const val FADED = 0.55f
 
 /** One part of a whole, such as the chapters read in one genre. */
@@ -37,6 +37,7 @@ data class NrShare(val label: String, val value: Long)
 @Composable
 fun NrShareBar(parts: List<NrShare>, modifier: Modifier = Modifier) {
     val total = parts.sumOf { it.value }.coerceAtLeast(1)
+    val formatter = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0])
     val colors = shareColors(parts.size)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
@@ -56,7 +57,7 @@ fun NrShareBar(parts: List<NrShare>, modifier: Modifier = Modifier) {
                 Canvas(Modifier.size(Dot).clip(NrShape.circle)) { drawRect(colors[index]) }
                 Text(part.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
-                NrText(NrTextRole.Meta, "${(part.value * PERCENT.toFloat() / total).roundToInt()} %")
+                NrText(NrTextRole.Meta, formatter.format(part.value.toDouble() / total))
             }
         }
     }

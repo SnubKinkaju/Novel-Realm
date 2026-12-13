@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,7 +92,11 @@ private fun BrowseToolbar(state: ExploreUiState, send: (ExploreAction) -> Unit,
             }
 
             send(action)
-        }, options = SearchToolbarOptions(titleContent = { AppBarTitle("Explorer") }, onSearch = { send(
-            ExploreAction.CommitQuery) }, onClickCloseSearch = { send(ExploreAction.Search(false)) }, windowInsets =
-            WindowInsets(0.dp), actions = actions))
+        }, options = SearchToolbarOptions(
+            titleContent = { AppBarTitle(stringResource(com.novelrealm.mobile.R.string.common_explore_title)) },
+            onSearch = { send(ExploreAction.CommitQuery) },
+            onClickCloseSearch = { send(ExploreAction.Search(false)) },
+            windowInsets = WindowInsets(0.dp),
+            actions = actions,
+        ))
 }

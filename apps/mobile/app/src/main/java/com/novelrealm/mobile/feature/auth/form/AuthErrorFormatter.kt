@@ -1,22 +1,42 @@
 package com.novelrealm.mobile.feature.auth.form
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.network.HttpMessagePolicy
+import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.core.ui.error.fieldText
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.error.withoutStatusText
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 private const val HTTP_TOO_MANY_REQUESTS = 429
 
-internal fun ApiResult.Error.authError(): AuthError = when (code) {
-    null -> AuthError(withoutStatus("Impossible de joindre le serveur. Vérifiez votre connexion."))
-    HTTP_UNAUTHORIZED -> AuthError("Adresse e-mail ou mot de passe incorrect.", AuthField.Password)
+internal fun ApiResult.Error.authError(): AuthError {
+    val fields = AuthField.entries.mapNotNull { field ->
+        fieldText(field.name.lowercase())?.let { field to it }
+    }.toMap()
+
+    if (fields.isNotEmpty()) return AuthError(null, fields.keys.first(), fields)
+
+    return catalogueText()?.let { AuthError(it, authField(reason)) } ?: legacyAuthError()
+}
+
+private fun authField(reason: String?): AuthField? = when (reason) {
+    "PSEUDO_TAKEN", "PSEUDO_REQUIRED", "PSEUDO_LENGTH" -> AuthField.Pseudo
+    "EMAIL_TAKEN", "EMAIL_REQUIRED", "EMAIL_INVALID", "EMAIL_LENGTH" -> AuthField.Email
+    "INVALID_CREDENTIALS", "PASSWORD_REQUIRED", "PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG" -> AuthField.Password
+    else -> null
+}
+
+private fun ApiResult.Error.legacyAuthError(): AuthError = when (code) {
+    null -> AuthError(withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message)))
+    HTTP_UNAUTHORIZED -> AuthError(UiText.Resource(R.string.auth_email_or_password_error), AuthField.Password)
     HTTP_BAD_REQUEST -> invalidEmail()
-    HTTP_CONFLICT -> if (message.startsWith("Ce pseudo", ignoreCase = true)) {
-        AuthError(message, AuthField.Pseudo)
-    } else {
-        AuthError("Cette adresse e-mail est déjà utilisée.", AuthField.Email)
-    }
-    HTTP_TOO_MANY_REQUESTS -> AuthError(message.ifBlank { "Trop de tentatives. Réessayez dans quelques minutes." })
-    else -> AuthError("Le serveur n’a pas pu traiter votre demande. Réessayez.")
+    HTTP_CONFLICT -> AuthError(UiText.Resource(R.string.auth_email_taken_error), AuthField.Email)
+    HTTP_TOO_MANY_REQUESTS -> AuthError(message.takeIf(String::isNotBlank)?.let(UiText::Raw)
+        ?: UiText.Resource(R.string.auth_too_many_attempts_error))
+    else -> AuthError(toUiText(HttpMessagePolicy.Sanitized))
 }

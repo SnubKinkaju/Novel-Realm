@@ -6,7 +6,10 @@ import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.ZoneOffset
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,20 +28,27 @@ class StartCardLinesTest {
 
     @Test
     fun theContextLineJoinsTheRelationTheFollowersAndTheSince() {
-        assertEquals("Dans vos abonnements · 12 abonnés · depuis nov. 2026", startContext(profile, ZoneOffset.UTC))
-        assertEquals("Vous vous suivez · 1 abonné", startContext(profile.copy(followsYou = true, followerCount = 1,
-            memberSince = null), ZoneOffset.UTC))
-        assertEquals("", startContext(profile.copy(followerCount = null, memberSince = null,
-            member = profile.member.copy(relation = MemberRelationStatus.NONE)), ZoneOffset.UTC))
+        assertEquals(listOf(UiText.Resource(R.string.messages_start_following),
+            UiText.Plural(R.plurals.messages_start_followers, 12), UiText.Resource(R.string.messages_start_since,
+                listOf("nov. 2026"))), startContext(profile, ZoneOffset.UTC, Locale.FRENCH))
+        assertEquals(listOf(UiText.Resource(R.string.messages_start_mutual_follow),
+            UiText.Plural(R.plurals.messages_start_followers, 1)), startContext(profile.copy(followsYou = true,
+            followerCount = 1,
+            memberSince = null), ZoneOffset.UTC, Locale.FRENCH))
+        assertEquals(emptyList<UiText>(), startContext(profile.copy(followerCount = null, memberSince = null,
+            member = profile.member.copy(relation = MemberRelationStatus.NONE)), ZoneOffset.UTC, Locale.FRENCH))
     }
 
     @Test
     fun theNovelsInCommonAreCountedThenNamed() {
-        assertEquals("1 roman en commun", commonCount(1))
-        assertEquals("3 romans en commun", commonCount(3))
-        assertEquals("Dune", commonTitles(common(1, "Dune")))
-        assertEquals("Dune et Hyperion", commonTitles(common(2, "Dune", "Hyperion")))
-        assertEquals("Dune, Hyperion et 1 autre", commonTitles(common(3, "Dune", "Hyperion", "Solaris")))
-        assertEquals("Dune, Hyperion et 5 autres", commonTitles(common(7, "Dune", "Hyperion", "Solaris")))
+        assertEquals(UiText.Plural(R.plurals.messages_start_common_novels, 1), commonCount(1))
+        assertEquals(UiText.Plural(R.plurals.messages_start_common_novels, 3), commonCount(3))
+        assertEquals(UiText.Raw("Dune"), commonTitles(common(1, "Dune")))
+        assertEquals(UiText.Resource(R.string.messages_start_two_titles, listOf("Dune", "Hyperion")),
+            commonTitles(common(2, "Dune", "Hyperion")))
+        assertEquals(UiText.Plural(R.plurals.messages_start_many_titles, 1, listOf("Dune", "Hyperion", 1)),
+            commonTitles(common(3, "Dune", "Hyperion", "Solaris")))
+        assertEquals(UiText.Plural(R.plurals.messages_start_many_titles, 5, listOf("Dune", "Hyperion", 5)),
+            commonTitles(common(7, "Dune", "Hyperion", "Solaris")))
     }
 }

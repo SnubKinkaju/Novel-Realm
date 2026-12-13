@@ -4,17 +4,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapSpec
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapStack
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.text.styledStringResource
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
@@ -37,36 +41,44 @@ private val MiniFace = 16.dp
 private val MiniFaceOverlap = 6.dp
 private val FaceOverlap = 8.dp
 
-/**
- * The sentence of a reason, the title of a novel in italics; [capital] is false when it follows « Vous suit · » on the
- * same line.
- */
-internal fun PersonReason.text(capital: Boolean = true): AnnotatedString = buildAnnotatedString {
-    val lead: (String) -> String = { if (capital) it else it.replaceFirstChar(Char::lowercaseChar) }
+internal fun PersonReason.text(): UiText = when (this) {
+    is PersonReason.SharedNovels -> {
+        val title = novels.firstOrNull()?.title
 
-    when (val reason = this@text) {
-        is PersonReason.SharedNovels -> {
-            val title = reason.novels.firstOrNull()?.title
+        if (count == 1L && title != null) UiText.Resource(R.string.ui_person_also_reads_label, listOf(title))
+        else UiText.Plural(R.plurals.ui_person_shared_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            listOf(count))
+    }
+    is PersonReason.FollowedBy -> followedBy(this)
+    PersonReason.Active -> UiText.Resource(R.string.ui_person_active_label)
+}
 
-            if (reason.count > 1 || title == null) append("${reason.count} romans en commun") else {
-                append(lead("Lit aussi "))
-                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(title) }
-            }
-        }
-        is PersonReason.FollowedBy -> append(lead(followedBy(reason)))
-        PersonReason.Active -> append(lead("Actif ce mois-ci"))
+private fun followedBy(reason: PersonReason.FollowedBy): UiText {
+    val first = reason.faces.firstOrNull()?.pseudo.orEmpty()
+    val second = reason.faces.getOrNull(1)?.pseudo
+    val others = reason.count - 1
+
+    return when {
+        others <= 0 -> UiText.Resource(R.string.ui_person_followed_one_label, listOf(first))
+        others == 1L && second != null -> UiText.Resource(R.string.ui_person_followed_two_label, listOf(first, second))
+        else -> UiText.Plural(R.plurals.ui_person_other_followers_count, others.coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt(), listOf(first, others))
     }
 }
 
-private fun followedBy(reason: PersonReason.FollowedBy): String {
-    val first = reason.faces.firstOrNull()?.pseudo.orEmpty()
-    val second = reason.faces.getOrNull(1)?.pseudo
+@Composable
+internal fun UiText.personDetail(lowercase: Boolean = false): AnnotatedString {
+    val styled = if (this is UiText.Resource && id == R.string.ui_person_also_reads_label) {
+        styledStringResource(id, args.single()) { SpanStyle(fontStyle = FontStyle.Italic) }
+    } else AnnotatedString(resolve())
 
-    return when {
-        reason.count <= 1 -> "Suivi par $first"
-        reason.count == 2L && second != null -> "Suivi par $first et $second"
-        reason.count == 2L -> "Suivi par $first et 1 autre"
-        else -> "Suivi par $first et ${reason.count - 1} autres"
+    if (!lowercase || styled.isEmpty()) return styled
+
+    val locale = LocalConfiguration.current.locales[0]
+
+    return buildAnnotatedString {
+        append(styled.subSequence(0, 1).text.lowercase(locale))
+        append(styled.subSequence(1, styled.length))
     }
 }
 

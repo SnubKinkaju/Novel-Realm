@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
@@ -37,12 +38,14 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.theme.postName
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.date.compactTimeLabel
+import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import kotlinx.coroutines.launch
 
 /**
@@ -55,9 +58,14 @@ internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: 
     val author = reply.author
     val colors = materialAppearance().colors
     val type = MaterialTheme.typography
-    val profile = Modifier.clickable(onClickLabel = "Voir le profil") { member(author.id) }
+    val profile = Modifier.clickable(
+        onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_view_profile_description),
+    ) { member(author.id) }
 
-    val press = Modifier.combinedClickable(onLongClickLabel = "Actions de la réponse", onLongClick = menu) {}
+    val press = Modifier.combinedClickable(
+        onLongClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_reply_actions_description),
+        onLongClick = menu,
+    ) {}
 
     Row(Modifier.fillMaxWidth().then(press).padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
@@ -67,7 +75,8 @@ internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(author.pseudo, Modifier.weight(1f, fill = false).clip(NrShape.small).then(profile), colors.ink,
                     style = type.postName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(" · " + compactTimeLabel(reply.publishedAt), color = colors.inkMuted, style = type.post,
+                Text(" · " + compactTimeLabel(reply.publishedAt, rememberDatePatterns()).resolve(),
+                    color = colors.inkMuted, style = type.post,
                     maxLines = 1)
             }
 
@@ -88,21 +97,25 @@ internal data class ReplyMenuEvents(val remove: () -> Unit, val report: (SocialR
 internal fun ReplyMenu(reply: SocialReplyResponse, onDismiss: () -> Unit, events: ReplyMenuEvents) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val clipLabel = stringResource(com.novelrealm.mobile.R.string.feed_reply_clip_label)
 
-    NrSheet(NrSheetSpec("Actions de la réponse", titled = false), onDismiss) {
+    NrSheet(NrSheetSpec(
+        stringResource(com.novelrealm.mobile.R.string.feed_reply_actions_description), titled = false,
+    ), onDismiss) {
         Spacer(Modifier.height(NrSpace.sm))
-        NrListRow(NrRowSpec("Copier le texte", onClick = {
+        NrListRow(NrRowSpec(stringResource(com.novelrealm.mobile.R.string.feed_copy_text_label), onClick = {
             onDismiss()
-            scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Réponse", reply.body).toClipEntry()) }
+            scope.launch { clipboard.setClipEntry(ClipData.newPlainText(clipLabel, reply.body).toClipEntry()) }
         }), leading = { MenuIcon(Icons.Outlined.ContentCopy) })
 
         if (!reply.mine) {
-            NrListRow(NrRowSpec("Signaler", onClick = { events.report(reply) }),
+            NrListRow(NrRowSpec(stringResource(com.novelrealm.mobile.R.string.common_report),
+                onClick = { events.report(reply) }),
                 leading = { MenuIcon(Icons.Outlined.Flag) })
         }
 
         if (reply.removable) {
-            NrListRow(NrRowSpec("Supprimer", onClick = {
+            NrListRow(NrRowSpec(stringResource(com.novelrealm.mobile.R.string.common_delete), onClick = {
                 onDismiss()
                 events.remove()
             }, destructive = true), leading = { MenuIcon(Icons.Outlined.Delete) })

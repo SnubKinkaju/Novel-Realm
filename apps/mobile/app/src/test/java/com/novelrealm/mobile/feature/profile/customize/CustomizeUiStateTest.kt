@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.profile.customize
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SpoilerMode
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,10 +17,10 @@ private val SERVER = SocialPreferencesResponse(accent = "azure", pinnedPostId = 
 class CustomizeUiStateTest {
     @Test
     fun eachSwitchSaysWhoSeesTheTab() {
-        assertEquals("Vous seul", audienceLabel(shown = false, privateProfile = false))
-        assertEquals("Vous seul", audienceLabel(shown = false, privateProfile = true))
-        assertEquals("Tous les membres", audienceLabel(shown = true, privateProfile = false))
-        assertEquals("Vos abonnés", audienceLabel(shown = true, privateProfile = true))
+        assertEquals(R.string.profile_audience_only_you, audienceLabel(shown = false, privateProfile = false))
+        assertEquals(R.string.profile_audience_only_you, audienceLabel(shown = false, privateProfile = true))
+        assertEquals(R.string.profile_audience_all_members, audienceLabel(shown = true, privateProfile = false))
+        assertEquals(R.string.profile_audience_followers, audienceLabel(shown = true, privateProfile = true))
     }
 
     @Test

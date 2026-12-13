@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -33,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.R
 
 /** The quotes picked: how many, whether any is published, and what the bar does with them. */
 data class QuoteSelection(
@@ -45,7 +48,7 @@ data class QuoteSelection(
 
 /**
  * The bar of a selection, over the profile's own at the top of the screen, as Mihon's library swaps its bar: close,
- * the count, then « Retirer du profil » when a quote picked is published, and « Supprimer ». It floats in a window of
+ * the count, then “Remove from profile” when a quote picked is published, and “Delete”. It floats in a window of
  * its own, which lets touches through to the grid, because the tab does not own the profile's bar. The count stays
  * while the bar fades out.
  */
@@ -65,17 +68,21 @@ fun QuoteSelectionBar(selection: QuoteSelection, visible: Boolean) {
 
     Popup(WindowTop, properties = PopupProperties(clippingEnabled = false)) {
         AnimatedVisibility(shown, enter = fadeIn(motion.effect()), exit = fadeOut(motion.effect())) {
-            val label = if (count > 1) "$count sélectionnées" else "1 sélectionnée"
+            val label = pluralStringResource(R.plurals.profile_quote_selected_count, count, count)
 
             AppBar(titleContent = { AppBarTitle(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
                 options = AppBarOptions(navigateUp = selection.onClear, isActionMode = true,
                     windowInsets = WindowInsets(top = statusBar), actions = {
                         if (selection.published) {
-                            NrIconButton(NrIconButtonSpec("Retirer du profil", Icons.Outlined.PublicOff),
+                            NrIconButton(
+                                NrIconButtonSpec(stringResource(R.string.profile_quote_withdraw_label),
+                                    Icons.Outlined.PublicOff),
                                 selection.onWithdraw)
                         }
 
-                        NrIconButton(NrIconButtonSpec("Supprimer", Icons.Outlined.Delete), selection.onDelete)
+                        NrIconButton(
+                            NrIconButtonSpec(stringResource(R.string.common_delete), Icons.Outlined.Delete),
+                            selection.onDelete)
                     }))
         }
     }

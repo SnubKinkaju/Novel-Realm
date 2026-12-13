@@ -24,10 +24,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberSuggestionResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -70,7 +72,7 @@ private fun SuggestionEvents.of(suggestion: MemberSuggestionResponse): PersonRow
 @Composable
 fun SuggestionsSection(view: SuggestionsView, events: SuggestionEvents, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        ListGroupHeader("Suggestions pour vous")
+        ListGroupHeader(stringResource(R.string.ui_person_suggestions_title))
 
         if (view.loading) {
             PersonSkeletonList(rows = view.skeletons)
@@ -83,7 +85,8 @@ fun SuggestionsSection(view: SuggestionsView, events: SuggestionEvents, modifier
             }
         }
 
-        NrButton(NrButtonSpec("Voir tout", NrButtonKind.Text), events.seeAll, Modifier.padding(start = NrSpace.sm))
+        NrButton(NrButtonSpec(stringResource(R.string.ui_person_see_all_label), NrButtonKind.Text), events.seeAll,
+            Modifier.padding(start = NrSpace.sm))
     }
 }
 
@@ -123,13 +126,16 @@ fun PersonCarousel(view: SuggestionsView, events: SuggestionEvents, modifier: Mo
 private fun CarouselHeader(seeAll: () -> Unit, close: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.sm, top = NrSpace.md, bottom = NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("Suggestions pour vous", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        Text(stringResource(R.string.ui_person_suggestions_title), Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
 
         if (close != null) {
-            IconButton(close) { Icon(Icons.Outlined.Close, "Fermer", Modifier.size(NrSize.iconInline)) }
+            IconButton(close) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.common_close), Modifier.size(NrSize.iconInline))
+            }
         } else {
-            NrButton(NrButtonSpec("Voir tout", NrButtonKind.Text), seeAll)
+            NrButton(NrButtonSpec(stringResource(R.string.ui_person_see_all_label), NrButtonKind.Text), seeAll)
         }
     }
 }
@@ -139,6 +145,7 @@ private fun SeeAllTile(seeAll: () -> Unit) {
     Column(Modifier.size(SeeAllWidth, PersonCardHeight).clickable(role = Role.Button, onClick = seeAll),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(NrSize.iconAction))
-        Text("Voir tout", Modifier.padding(top = NrSpace.sm), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.ui_person_see_all_label), Modifier.padding(top = NrSpace.sm),
+            style = MaterialTheme.typography.labelLarge)
     }
 }

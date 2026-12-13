@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.reader.style
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -43,13 +47,8 @@ private val OledBackground = Color(0xFF000000)
 private val OledText = Color(0xFFBFBFC6)
 
 private val PreviewShape = NrShape.large
+private const val PREVIEW_CHAPTER_NUMBER = 12
 
-private const val PREVIEW_TEXT =
-    "Le vent se leva sur les remparts, portant avec lui l'odeur âcre de la pluie à venir. " +
-        "Elle resserra sa cape et regarda l'horizon, là où les torches de l'armée ennemie " +
-        "traçaient une ligne orange dans la nuit."
-
-private const val PREVIEW_CLOSING_TEXT = "Elle savait qu'il ne restait plus beaucoup de temps."
 
 /**
  * The reading preferences turned into display values: colours, typography and spacing. Shared by the reader and its
@@ -70,6 +69,21 @@ fun readerColors(theme: ReaderTheme): Pair<Color, Color> = when (theme) {
     ReaderTheme.SEPIA -> SepiaBackground to SepiaText
     ReaderTheme.DARK -> DarkBackground to DarkText
     ReaderTheme.OLED -> OledBackground to OledText
+}
+
+@StringRes
+internal fun ReaderTheme.labelResource(): Int = when (this) {
+    ReaderTheme.LIGHT -> R.string.reader_theme_light_label
+    ReaderTheme.SEPIA -> R.string.reader_theme_sepia_label
+    ReaderTheme.DARK -> R.string.reader_theme_dark_label
+    ReaderTheme.OLED -> R.string.reader_theme_oled_label
+}
+
+@StringRes
+internal fun ReaderFont.labelResource(): Int = when (this) {
+    ReaderFont.SANS -> R.string.reader_font_sans_label
+    ReaderFont.SERIF -> R.string.reader_font_serif_label
+    ReaderFont.MONO -> R.string.reader_font_mono_label
 }
 
 /**
@@ -103,14 +117,14 @@ fun ReaderPreview(prefs: ReaderPreferences, modifier: Modifier = Modifier) {
         .background(style.background).border(NrLayout.hairline, colors.outlineVariant, PreviewShape)
         .padding(horizontal = style.horizontalPadding, vertical = NrSpace.xl)) {
         CompositionLocalProvider(LocalContentColor provides style.foreground.copy(alpha = 0.55f)) {
-            NrText(NrTextRole.Meta, "Chapitre 12")
+            NrText(NrTextRole.Meta, stringResource(R.string.reader_chapter_end_heading, PREVIEW_CHAPTER_NUMBER))
         }
 
         Spacer(Modifier.height(NrSpace.sm))
 
         val type = style.textStyle.copy(color = style.foreground)
-        BasicText(PREVIEW_TEXT, style = type)
+        BasicText(stringResource(R.string.reader_style_preview_text), style = type)
         Spacer(Modifier.height(style.paragraphSpacing))
-        BasicText(PREVIEW_CLOSING_TEXT, style = type)
+        BasicText(stringResource(R.string.reader_style_preview_closing_text), style = type)
     }
 }

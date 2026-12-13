@@ -18,13 +18,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.annotation.PluralsRes
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.spacing.WrappingRow
@@ -34,10 +38,7 @@ import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 import com.novelrealm.mobile.feature.profile.overview.ReadersRequest
 
-private data class ProfileCount(val value: Long, val label: String, val open: (() -> Unit)?)
-
-/** Singular under two, as French counts: "1 abonné", "0 abonné", "2 abonnés". */
-internal fun countLabel(value: Long, singular: String): String = if (value > 1) "${singular}s" else singular
+private data class ProfileCount(val value: Long, @PluralsRes val label: Int, val open: (() -> Unit)?)
 
 @Composable
 internal fun ProfileCounters(state: ProfileUiState, actions: ProfileHeaderActions, tinted: Boolean) {
@@ -53,12 +54,12 @@ internal fun ProfileCounters(state: ProfileUiState, actions: ProfileHeaderAction
     }
 
     val counts = listOfNotNull(
-        profile.postCount?.let { ProfileCount(it, countLabel(it, "publication"), actions.onPublications) },
+        profile.postCount?.let { ProfileCount(it, R.plurals.profile_post_count, actions.onPublications) },
         profile.followerCount?.let {
-            ProfileCount(it, countLabel(it, "abonné"), open(MemberListTab.Followers))
+            ProfileCount(it, R.plurals.profile_follower_count, open(MemberListTab.Followers))
         },
         profile.followingCount?.let {
-            ProfileCount(it, countLabel(it, "abonnement"), open(MemberListTab.Following))
+            ProfileCount(it, R.plurals.profile_following_count, open(MemberListTab.Following))
         },
     )
 
@@ -77,10 +78,14 @@ internal fun ProfileCounters(state: ProfileUiState, actions: ProfileHeaderAction
 private fun Counter(count: ProfileCount, figure: Color) {
     val colors = MaterialTheme.colorScheme
     val input = count.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    val spoken = "${count.value} ${count.label}"
+    val spoken = pluralStringResource(count.label, count.value.toInt(), count.value.toInt())
     val text = buildAnnotatedString {
-        withStyle(SpanStyle(figure, fontWeight = FontWeight.Bold)) { append(count.value.toString()) }
-        append(" ${count.label}")
+        append(spoken)
+
+        val number = count.value.toString()
+        val start = spoken.indexOf(number)
+
+        if (start >= 0) addStyle(SpanStyle(figure, fontWeight = FontWeight.Bold), start, start + number.length)
     }
 
     Box(Modifier.heightIn(min = NrSize.touch).clip(NrShape.small).then(input).clearAndSetSemantics {
@@ -93,18 +98,19 @@ private fun Counter(count: ProfileCount, figure: Color) {
 
 private const val NAMED = 2
 
-/** « Suivi par Lea », « Suivi par Lea et Marc », « Suivi par Lea, Marc et 3 autres que vous suivez ». */
-internal fun knownLine(names: List<String>, count: Long): String {
+/** “You also follow Lea”, “You also follow Lea and Marc”, and “You also follow Lea, Marc and 3 others”. */
+internal fun knownLine(names: List<String>, count: Long): UiText {
     val shown = names.take(NAMED)
     val others = count - shown.size
 
     return when {
         others > 0 -> {
-            val plural = if (others > 1) "s" else ""
-            "Suivi par ${shown.joinToString(", ")} et $others autre$plural que vous suivez"
+            UiText.Plural(R.plurals.profile_known_followers_with_others, others.toInt(),
+                listOf(shown.joinToString(", "), others.toInt()))
         }
-        shown.size > 1 -> "Suivi par ${shown.first()} et ${shown.last()}"
-        else -> "Suivi par ${shown.joinToString()}"
+        shown.size > 1 -> UiText.Resource(R.string.profile_known_followers_pair,
+            listOf(shown.first(), shown.last()))
+        else -> UiText.Resource(R.string.profile_known_followers_single, listOf(shown.joinToString()))
     }
 }
 
@@ -125,7 +131,7 @@ internal fun KnownFollowers(state: ProfileUiState, navigation: ProfileNavigation
         .padding(start = NrSpace.lg, top = NrSpace.xs, end = NrSpace.lg, bottom = NrSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         FaceStack(faces.take(NAMED + 1).map { PersonIdentity(it.id, it.pseudo, it.avatarUrl) })
-        Text(knownLine(faces.map { it.pseudo }, count), style = MaterialTheme.typography.bodyMedium,
+        Text(knownLine(faces.map { it.pseudo }, count).resolve(), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

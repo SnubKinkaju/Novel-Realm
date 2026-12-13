@@ -2,6 +2,7 @@
 package com.novelrealm.mobile.feature.explore.results
 
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.network.ApiResult
@@ -27,6 +28,6 @@ internal val ExploreUiState.pageFooter: PageFooter?
 internal fun PageFooterItem(footer: PageFooter, retry: () -> Unit) {
     when (footer) {
         PageFooter.Loading -> NrLoadingFooter()
-        is PageFooter.Failed -> NrPageError(footer.error.displayMessage(), retry)
+        is PageFooter.Failed -> NrPageError(footer.error.displayMessage().resolve(), retry)
     }
 }

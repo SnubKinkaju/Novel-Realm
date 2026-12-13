@@ -24,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -80,7 +83,9 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         member.bio?.takeIf { it.isNotBlank() && readable }?.let { ProfileBio(it) }
-        memberSinceLabel(profile.memberSince, ZoneId.systemDefault())?.let { MemberSince(it) }
+        memberSinceLabel(profile.memberSince, ZoneId.systemDefault(), LocalConfiguration.current.locales[0])?.let {
+            MemberSince(it)
+        }
 
         if (readable) {
             ProfileCounters(state, actions, tinted)
@@ -98,7 +103,7 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
     }
 
     member.avatarUrl?.takeIf { viewing }?.let { url ->
-        ProfilePhotoViewer(url, "Photo de profil de ${member.pseudo}") { viewing = false }
+        ProfilePhotoViewer(url, stringResource(R.string.profile_photo_description, member.pseudo)) { viewing = false }
     }
 }
 
@@ -107,7 +112,8 @@ private fun ProfileBio(bio: String) {
     var expanded by rememberSaveable(bio) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Text(bio, Modifier.padding(start = NrSpace.lg, top = NrSpace.md, end = NrSpace.lg)
-        .clickable(onClickLabel = if (expanded) "Réduire" else "Lire la suite") { expanded = !expanded },
+        .clickable(onClickLabel = stringResource(if (expanded) R.string.profile_collapse_bio_label
+            else R.string.profile_expand_bio_label)) { expanded = !expanded },
         color = colors.onBackground.copy(alpha = BIO_ALPHA),
         overflow = TextOverflow.Ellipsis, maxLines = if (expanded) Int.MAX_VALUE else BIO_LINES,
         style = MaterialTheme.typography.bodyMedium)
@@ -121,7 +127,8 @@ private fun MemberSince(month: String) {
     Row(Modifier.padding(start = NrSpace.lg, top = NrSpace.sm, end = NrSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
-        Text("Membre depuis $month", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+        Text(stringResource(R.string.profile_member_since_message, month), style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

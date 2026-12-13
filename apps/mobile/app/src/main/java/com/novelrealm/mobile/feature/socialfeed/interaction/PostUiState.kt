@@ -5,6 +5,8 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 
 /**
  * A post's page: the post, its replies and the reply just sent, what the member did to it, [me] for the avatar of the
@@ -24,9 +26,9 @@ data class PostUiState(
     val removed: PostModeration? = null,
     val published: Long? = null,
     val failed: PostAction? = null,
-    val error: String? = null,
+    val error: UiText? = null,
     val me: UserResponse? = null,
-    val notice: String? = null,
+    val notice: UiText? = null,
     val deleting: List<PendingCommit<Long>> = emptyList(),
     val removingReplies: List<PendingCommit<IndexedValue<SocialReplyResponse>>> = emptyList(),
 )
@@ -41,7 +43,7 @@ internal fun PostUiState.removing(reply: SocialReplyResponse): PostUiState =
 
 /** A reported reply leaves the page and the count, as the server leaves it out of the reader's next reads. */
 internal fun PostUiState.reported(reply: SocialReplyResponse): PostUiState =
-    removing(reply).copy(notice = "Réponse signalée")
+    removing(reply).copy(notice = UiText.Resource(R.string.feed_reply_reported_message))
 
 /** The reply comes back where it stood, and into the count. */
 internal fun PostUiState.restoring(removed: IndexedValue<SocialReplyResponse>): PostUiState {

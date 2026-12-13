@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.grid
 
 import androidx.compose.ui.draw.alpha
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.badge.BadgeGroup
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 
@@ -45,7 +48,8 @@ internal fun GridCover(
             .alpha(if (selected) GRID_SELECTED_COVER_ALPHA else art.alpha), content = art.cover)
 
         if (content != null) content() else art.resume?.let { resume ->
-            ContinueReadingButton(size = ContinueSize.Large, onClick = resume, label = art.resumeLabel,
+            ContinueReadingButton(size = ContinueSize.Large, onClick = resume,
+                label = art.resumeLabel ?: stringResource(R.string.common_resume),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(ContinueReadingButtonGridPadding))
         }
 
@@ -100,7 +104,8 @@ internal fun GridItemSelectable(
             .clip(MaterialTheme.shapes.small)
             .semantics { selected = selection.selected }
             .combinedClickable(
-                role = Role.Button, onClickLabel = "Ouvrir", onLongClickLabel = "Sélectionner",
+                role = Role.Button, onClickLabel = stringResource(R.string.common_open),
+                    onLongClickLabel = stringResource(R.string.common_select),
                 onClick = selection.open,
                 onLongClick = selection.hold,
             )
@@ -134,4 +139,4 @@ data class GridSelection(val selected: Boolean, val open: () -> Unit, val hold: 
 
 data class GridArtwork(val cover: @Composable BoxScope.() -> Unit, val title: String? = null,
     val alpha: Float = 1f, val badges: CoverBadges = CoverBadges(), val resume: (() -> Unit)? = null,
-    val titleMaxLines: Int = 2, val resumeLabel: String = "Reprendre")
+    val titleMaxLines: Int = 2, val resumeLabel: String? = null)

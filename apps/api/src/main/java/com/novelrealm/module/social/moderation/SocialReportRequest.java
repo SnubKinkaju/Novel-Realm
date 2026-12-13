@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 /** A report names a reason, or describes it in words, or both: « Autre » comes with its words. */
 public record SocialReportRequest(@Nullable ReportReason reasonCode,
-        @Nullable @Size(max = 1000, message = "Texte trop long.") String reason) {
+        @Nullable @Size(max = 1000, message = "{SOCIAL_TEXT_TOO_LONG}") String reason) {
 
     public enum ReportReason { SPOILER, HARASSMENT, INAPPROPRIATE, SPAM, OTHER }
 

@@ -44,7 +44,7 @@ describe('apiFetch', () => {
 
     await apiFetch('/api/auth/login', { method: 'POST', body: { email: 'a@b.c', password: 'secret' } })
     expect(sentInit(fetchMock).body).toBe('{"email":"a@b.c","password":"secret"}')
-    expect(sentInit(fetchMock).headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(sentInit(fetchMock).headers).toEqual({ 'Content-Type': 'application/json', 'Accept-Language': 'fr' })
   })
 
   it('sends a body holding a file as multipart, without a Content-Type of its own', async () => {
@@ -56,7 +56,7 @@ describe('apiFetch', () => {
 
     expect(body).toBeInstanceOf(FormData)
     expect((body as FormData).get('file')).toBeInstanceOf(Blob)
-    expect(sentInit(fetchMock).headers).toBeUndefined()
+    expect(sentInit(fetchMock).headers).toEqual({ 'Accept-Language': 'fr' })
   })
 
   it('answers null for a 204', async () => {

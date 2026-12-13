@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
@@ -53,7 +54,7 @@ internal fun BoxScope.PassageOverlayPanel(
 
     uiState.reactionError?.let { message ->
         ReactionErrorBanner(
-            message = message,
+            message = message.resolve(),
             onDismiss = { viewModel.onAction(PassageSocialAction.ReactionErrorShown) },
             modifier = Modifier.align(Alignment.BottomCenter),
         )

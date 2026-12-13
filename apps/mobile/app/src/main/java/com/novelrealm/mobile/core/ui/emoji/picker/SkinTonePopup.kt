@@ -13,12 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiChoice
 import com.novelrealm.mobile.core.ui.emoji.reaction.rememberReactionPopupPosition
@@ -29,6 +31,8 @@ private val PopupShadow = 6.dp
 /** The base emoji and its five skin tones, above the emoji pressed. */
 @Composable
 internal fun SkinTonePopup(choice: EmojiChoice, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val title = stringResource(R.string.ui_emoji_skin_tone_title)
+
     Popup(
         popupPositionProvider = rememberReactionPopupPosition(anchor = null),
         onDismissRequest = onDismiss,
@@ -38,7 +42,7 @@ internal fun SkinTonePopup(choice: EmojiChoice, onPick: (String) -> Unit, onDism
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             shadowElevation = PopupShadow,
-            modifier = Modifier.semantics { paneTitle = "Choisir un teint" },
+            modifier = Modifier.semantics { paneTitle = title },
         ) {
             Row(Modifier.padding(horizontal = NrSpace.xs)) {
                 (listOf(choice.base) + choice.variants).forEach { variant ->

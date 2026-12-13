@@ -19,8 +19,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.novel.download.ChapterDownloadRequest
 import com.novelrealm.mobile.feature.novel.download.DownloadAmount
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val MAX_DIGITS = 4
 
@@ -31,10 +34,11 @@ internal fun DownloadMenu(onRequest: (ChapterDownloadRequest) -> Unit) {
     var custom by rememberSaveable { mutableStateOf(false) }
 
     Box {
-        IconButton({ open = !open }) { Icon(Icons.Outlined.Download, "Télécharger") }
+        IconButton({ open = !open }) { Icon(Icons.Outlined.Download,
+            stringResource(R.string.common_download)) }
         DropdownMenu(open, { open = false }) {
             DownloadAmount.entries.forEach { amount ->
-                DropdownMenuItem({ Text(amount.label) }, {
+                DropdownMenuItem({ Text(amount.label.resolve()) }, {
                     open = false
 
                     if (amount == DownloadAmount.CUSTOM) {
@@ -58,12 +62,16 @@ private fun CustomAmountDialog(onDismiss: () -> Unit, onConfirm: (Int) -> Unit) 
     var text by rememberSaveable { mutableStateOf("") }
     val count = text.toIntOrNull()?.takeIf { it > 0 }
 
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Télécharger les prochains chapitres non lus") },
+    AlertDialog(onDismissRequest = onDismiss, title = {
+        Text(stringResource(R.string.novel_download_next_unread_title))
+    },
         text = {
             OutlinedTextField(text, { value -> text = value.filter(Char::isDigit).take(MAX_DIGITS) },
-                singleLine = true, label = { Text("Nombre de chapitres") },
+                singleLine = true, label = { Text(stringResource(R.string.novel_download_chapter_count_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         },
-        confirmButton = { TextButton({ count?.let(onConfirm) }, enabled = count != null) { Text("Télécharger") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } })
+        confirmButton = { TextButton({ count?.let(onConfirm) }, enabled = count != null) {
+            Text(stringResource(R.string.common_download))
+        } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.common_cancel)) } })
 }

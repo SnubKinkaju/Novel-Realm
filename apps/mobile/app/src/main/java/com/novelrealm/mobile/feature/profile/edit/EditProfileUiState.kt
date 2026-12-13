@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.profile.edit
 
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.ImageKind
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 
 internal const val PSEUDO_MIN_LENGTH = 3
 internal const val PSEUDO_MAX_LENGTH = 30
@@ -13,10 +15,12 @@ data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
 
     val pseudoLength: Int get() = pseudo.trim().length
 
-    val pseudoError: String?
+    val pseudoError: UiText?
         get() = when {
-            pseudoLength < PSEUDO_MIN_LENGTH -> "Au moins $PSEUDO_MIN_LENGTH caractères"
-            pseudoLength > PSEUDO_MAX_LENGTH -> "$PSEUDO_MAX_LENGTH caractères maximum"
+            pseudoLength < PSEUDO_MIN_LENGTH -> UiText.Resource(R.string.profile_pseudo_min_length_error,
+                listOf(PSEUDO_MIN_LENGTH))
+            pseudoLength > PSEUDO_MAX_LENGTH -> UiText.Resource(R.string.profile_pseudo_max_length_error,
+                listOf(PSEUDO_MAX_LENGTH))
             else -> null
         }
 
@@ -37,13 +41,14 @@ data class EditProfileUiState(
     val pending: Map<ImageKind, PendingImage> = emptyMap(),
     val isSaving: Boolean = false,
     val savedSuccessfully: Boolean = false,
-    val error: String? = null,
-    val pseudoError: String? = null,
+    val error: UiText? = null,
+    val pseudoError: UiText? = null,
+    val bioError: UiText? = null,
 ) {
     /** Something the save would send. */
     val dirty: Boolean get() = user != null && (draft.differsFrom(user) || pending.isNotEmpty())
 
-    val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null
+    val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null && bioError == null
 
     val canSave: Boolean get() = dirty && valid && !isSaving
 
@@ -77,7 +82,8 @@ internal fun EditProfileUiState.withAccount(account: UserResponse): EditProfileU
 /** Typing past the input limit is ignored, as a text field with a maximum length would. */
 internal fun EditProfileUiState.withDraft(edited: ProfileDraft): EditProfileUiState =
     if (edited.pseudo.length > PSEUDO_INPUT_LIMIT || edited.bio.length > BIO_MAX_LENGTH) this
-    else copy(draft = edited, pseudoError = pseudoError.takeIf { edited.pseudo == draft.pseudo })
+    else copy(draft = edited, pseudoError = pseudoError.takeIf { edited.pseudo == draft.pseudo },
+        bioError = bioError.takeIf { edited.bio == draft.bio })
 
 internal fun EditProfileUiState.picked(kind: ImageKind, image: PickedImage): EditProfileUiState =
     copy(pending = pending + (kind to PendingImage(image)), error = null, savedSuccessfully = false)
@@ -98,5 +104,5 @@ internal fun EditProfileUiState.stored(account: UserResponse, kind: ImageKind? =
 
 internal fun EditProfileUiState.saved(): EditProfileUiState = copy(isSaving = false, savedSuccessfully = true)
 
-internal fun EditProfileUiState.saveFailed(message: String): EditProfileUiState =
+internal fun EditProfileUiState.saveFailed(message: UiText): EditProfileUiState =
     copy(isSaving = false, error = message)

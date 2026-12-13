@@ -25,6 +25,11 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
         when (action) {
             is RegisterAction.Submit -> submit(action)
             is RegisterAction.Edit -> mutableUiState.update { state ->
+                if (action.field in state.fieldErrors) {
+                    return@update state.copy(fieldErrors = state.fieldErrors - action.field,
+                        errorField = state.errorField.takeUnless { it == action.field })
+                }
+
                 if (state.error != null && (state.errorField == null || action.field == state.errorField)) {
                     state.clearError()
                 } else state

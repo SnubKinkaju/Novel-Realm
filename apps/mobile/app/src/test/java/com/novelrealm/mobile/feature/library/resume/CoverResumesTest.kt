@@ -4,6 +4,8 @@ import com.novelrealm.client.model.NovelResumeResponse
 import com.novelrealm.client.model.ResumeChapter
 import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -31,7 +33,8 @@ class CoverResumesTest {
         runCurrent()
 
         assertEquals(mapOf(1L to chapter, 2L to null, 3L to null, 4L to null), targets)
-        assertEquals("Reprendre « Dune », chapitre 7, 42 % du chapitre", coverPlayLabel("Dune", chapter))
+        assertEquals(UiText.Resource(R.string.library_resume_cover_description, listOf("Dune", 7, 42)),
+            coverPlayLabel("Dune", chapter))
     }
 
     @Test

@@ -6,6 +6,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -19,17 +21,18 @@ internal fun CustomizeSections(state: CustomizeUiState, onAction: (CustomizeActi
     val draft = state.draft ?: return
 
     Column {
-        PreferenceGroupHeader("Couleurs du profil")
+        PreferenceGroupHeader(stringResource(R.string.profile_customization_colors_title))
         AccentSwatches(draft.accent, bannerUrl, !state.saving) { onAction(CustomizeAction.SetAccent(it)) }
 
-        PreferenceGroupHeader("Vitrine")
+        PreferenceGroupHeader(stringResource(R.string.profile_customization_showcase_title))
         ShowcaseRows(state, navigation)
 
-        PreferenceGroupHeader("Sur mon profil")
+        PreferenceGroupHeader(stringResource(R.string.profile_customization_visibility_title))
         ProfileVisibilityRows(state, onAction, navigation)
 
         state.profile?.let { profile ->
-            val preview = NrButtonSpec("Voir mon profil comme un membre", NrButtonKind.Text,
+            val preview = NrButtonSpec(
+                stringResource(R.string.profile_preview_profile_as_member_label), NrButtonKind.Text,
                 icon = Icons.Outlined.Visibility)
             NrButton(preview, { navigation.onPreview(profile.member.id) }, Modifier.padding(NrSpace.sm))
         }

@@ -2,8 +2,10 @@ package com.novelrealm.module.account.throttle;
 
 import java.time.Duration;
 
+import com.novelrealm.module.account.failure.AccountErrorKind;
+
 /** An attempt over its limit: {@link #retryAfter()} is when its window closes and the attempts are counted again. */
-public class TooManyAttemptsException extends RuntimeException {
+public class TooManyAttemptsException extends com.novelrealm.platform.web.ApiException {
 
     private static final long serialVersionUID = 1L;
     private static final long SECONDS_PER_MINUTE = 60;
@@ -11,8 +13,11 @@ public class TooManyAttemptsException extends RuntimeException {
     private final Duration retryAfter;
 
     public TooManyAttemptsException(Duration retryAfter) {
-        super(message(retryAfter));
+        super(com.novelrealm.module.account.failure.AccountErrorKind.TOO_MANY_ATTEMPTS,
+                java.util.Map.of("minutes", minutes(retryAfter)));
         this.retryAfter = retryAfter;
+        getHeaders().set(org.springframework.http.HttpHeaders.RETRY_AFTER,
+                String.valueOf(retryAfter.toSeconds()));
     }
 
     public Duration retryAfter() {
@@ -20,9 +25,7 @@ public class TooManyAttemptsException extends RuntimeException {
     }
 
     /** The minutes are rounded up, so that a member who waits as long as told is let in. */
-    private static String message(Duration retryAfter) {
-        long minutes = Math.max(1, (retryAfter.toSeconds() + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE);
-
-        return "Trop de tentatives. Réessayez dans " + minutes + (minutes == 1 ? " minute." : " minutes.");
+    private static long minutes(Duration retryAfter) {
+        return Math.max(1, (retryAfter.toSeconds() + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE);
     }
 }

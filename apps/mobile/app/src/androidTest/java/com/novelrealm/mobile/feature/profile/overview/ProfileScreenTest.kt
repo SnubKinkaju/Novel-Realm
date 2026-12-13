@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberProfileResponse
@@ -14,6 +15,7 @@ import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.client.model.ProfileTabKind
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,7 +35,7 @@ class ProfileScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Paramètres").performClick()
+        compose.onNodeWithContentDescription(appString(R.string.profile_settings_label)).performClick()
         assertTrue(opened)
     }
 
@@ -55,9 +57,9 @@ class ProfileScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Paramètres").assertHasClickAction()
-        compose.onNodeWithContentDescription("Voir comme un membre").assertHasClickAction()
-        compose.onNodeWithText("Activité").assertExists()
+        compose.onNodeWithContentDescription(appString(R.string.profile_settings_label)).assertHasClickAction()
+        compose.onNodeWithContentDescription(appString(R.string.profile_preview_as_member_label)).assertHasClickAction()
+        compose.onNodeWithText(appString(R.string.profile_activity_tab_label)).assertExists()
 
         compose.runOnIdle {
             profile.value = owner.copy(member = member.copy(relation = MemberRelationStatus.REQUESTED, bio = null),
@@ -65,10 +67,13 @@ class ProfileScreenTest {
                 followerCount = null, followingCount = null, postCount = null)
         }
 
-        compose.onNodeWithText("Ce profil est privé").assertExists()
-        compose.onNodeWithText("Activité").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Paramètres").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.member_private_profile_title)).assertExists()
+        compose.onNodeWithText(appString(R.string.profile_activity_tab_label)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(appString(R.string.profile_settings_label)).assertDoesNotExist()
         compose.onNodeWithText("Demande envoyée").performClick()
         assertEquals(ProfileAction.Change(MemberCommand.CancelRequest), command)
     }
+
+    private fun appString(resource: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(resource)
 }

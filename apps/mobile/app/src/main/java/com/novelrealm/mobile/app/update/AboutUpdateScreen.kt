@@ -5,6 +5,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.feature.settings.about.AboutNavigation
@@ -26,13 +28,15 @@ fun AboutUpdateScreen(
 ) {
     val uiState by updates.uiState.collectAsStateWithLifecycle()
 
-    AboutScreen(AboutNavigation(onBack, onLicenses) { updates.onAction(AppUpdateAction.Check) }, uiState.check.status(),
+    val statusId = uiState.check.status()
+    val status = if (statusId == null) null else stringResource(statusId)
+    AboutScreen(AboutNavigation(onBack, onLicenses) { updates.onAction(AppUpdateAction.Check) }, status,
         modifier)
 }
 
-private fun UpdateCheck.status(): String? = when (this) {
+private fun UpdateCheck.status(): Int? = when (this) {
     UpdateCheck.IDLE -> null
-    UpdateCheck.RUNNING -> "Recherche…"
-    UpdateCheck.UP_TO_DATE -> "Vous avez la dernière version"
-    UpdateCheck.FAILED -> "Recherche impossible, réessayez plus tard"
+    UpdateCheck.RUNNING -> R.string.app_update_checking_state
+    UpdateCheck.UP_TO_DATE -> R.string.app_update_latest_version_state
+    UpdateCheck.FAILED -> R.string.app_update_check_failed_message
 }

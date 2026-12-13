@@ -35,7 +35,8 @@ class AdminAccessServiceTest {
     void requireRefusesAMissingAuthenticationAndAReader() {
         assertThatThrownBy(() -> guard.require(null))
                 .isInstanceOf(AdminAccessDeniedException.class)
-                .hasMessage("Accès réservé à l'administration.");
+                .extracting(exception -> ((AdminAccessDeniedException) exception).code().name())
+                .isEqualTo("ADMIN_ONLY");
         assertThatThrownBy(() -> guard.require(signedIn("reader@example.com")))
                 .isInstanceOf(AdminAccessDeniedException.class);
     }

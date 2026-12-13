@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.data.cardprint.composition.CardCatalogue
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.CardLook
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
@@ -19,7 +20,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CardPrinterTest {
     private val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
-    private val builder = SceneBuilder(CardCatalogue.open(assets), CardFonts(assets))
+    private val builder = SceneBuilder(CardCatalogue.open(assets), CardFonts(assets),
+        CardWording(InstrumentationRegistry.getInstrumentation().targetContext.resources))
     private val printer = CardPrinter()
     private val card = QuoteCard(CardLook(CardTemplateId.VOILE))
     private val passage = passage(

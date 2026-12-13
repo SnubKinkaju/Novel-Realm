@@ -20,9 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.SharedShelfResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -56,11 +59,13 @@ fun ProfileLibraryPanel(args: ProfileTabArgs, shelves: List<SharedShelfResponse>
 
 @Composable
 private fun ShelfTile(shelf: SharedShelfResponse, open: () -> Unit) {
-    Column(Modifier.clickable(role = Role.Button, onClickLabel = "Ouvrir l'étagère", onClick = open),
+    val openLabel = stringResource(R.string.profile_showcase_shelf_open_description)
+    Column(Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = open),
         verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
         ShelfMosaic(shelf)
         NrText(NrTextRole.Item, shelf.name, Modifier.padding(top = NrSpace.xs))
-        NrText(NrTextRole.Meta, novelCount(shelf.novelCount))
+        NrText(NrTextRole.Meta, pluralStringResource(R.plurals.profile_showcase_novel_count,
+            shelf.novelCount.toInt(), shelf.novelCount))
     }
 }
 
@@ -89,4 +94,3 @@ private fun ShelfMosaic(shelf: SharedShelfResponse) {
     }
 }
 
-internal fun novelCount(count: Long): String = if (count > 1) "$count romans" else "$count roman"

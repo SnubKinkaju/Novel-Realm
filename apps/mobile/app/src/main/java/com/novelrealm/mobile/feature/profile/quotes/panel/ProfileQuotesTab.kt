@@ -16,6 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
@@ -43,8 +46,6 @@ private val TileMinWidth = 140.dp
 /** Three rows of two tiles, a phone's screen below the header. */
 private const val SKELETON_TILES = 6
 
-private val Segments = listOf(NrChoice(QuoteSegment.All, "Toutes"), NrChoice(QuoteSegment.Published, "Publiées"))
-
 /**
  * What the panel holds for the grid: its padding, its scroll, which the panel brings back to the top, and the lifted
  * card, whose menu the panel draws over the screen.
@@ -65,6 +66,8 @@ internal fun ProfileQuotesTab(state: ProfileQuotesUiState, onAction: (ProfileQuo
     val contentPadding = holds.contentPadding
     val grid = holds.grid
     val direction = LocalLayoutDirection.current
+    val segments = listOf(NrChoice(QuoteSegment.All, stringResource(R.string.profile_quotes_all_label)),
+        NrChoice(QuoteSegment.Published, stringResource(R.string.profile_quotes_published_label)))
     val padding = PaddingValues(start = NrSpace.lg + contentPadding.calculateStartPadding(direction),
         end = NrSpace.lg + contentPadding.calculateEndPadding(direction), top = NrSpace.sm,
         bottom = NrSpace.hero + contentPadding.calculateBottomPadding())
@@ -74,7 +77,7 @@ internal fun ProfileQuotesTab(state: ProfileQuotesUiState, onAction: (ProfileQuo
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         if (state.owner) {
             fullWidth("segments") {
-                NrFilterPills(NrChoiceGroup(Segments, state.segment),
+                NrFilterPills(NrChoiceGroup(segments, state.segment),
                     { onAction(ProfileQuotesAction.SelectSegment(it)) })
             }
         }
@@ -82,7 +85,7 @@ internal fun ProfileQuotesTab(state: ProfileQuotesUiState, onAction: (ProfileQuo
         quoteCards(state, onAction, holds.lift)
 
         if (state.empty) {
-            fullWidth("empty") { TabPlaceholder(Icons.Outlined.FormatQuote, state.emptyMessage) }
+            fullWidth("empty") { TabPlaceholder(Icons.Outlined.FormatQuote, stringResource(state.emptyMessage)) }
         }
 
         pageEnd(state, onAction)
@@ -122,6 +125,7 @@ private data class TileContext(val tile: QuoteTile, val pinned: Boolean, val lif
  * A tap opens the card, reveals a hidden one, or picks it during a selection. The owner lifts a card with a long press,
  * outside a selection, and TalkBack finds the actions of its menu on the tile itself.
  */
+@Composable
 private fun tileEvents(context: TileContext, state: ProfileQuotesUiState,
     onAction: (ProfileQuotesAction) -> Unit): TileEvents {
     val (tile, pinned) = context
@@ -132,9 +136,11 @@ private fun tileEvents(context: TileContext, state: ProfileQuotesUiState,
     }
 
     val pick = { command: QuoteCommand -> onAction(ProfileQuotesAction.Command(tile, command, pinned)) }
-    val actions = quoteCommands(tile.facts(pinned)).map { it.accessibilityAction(pick) }
-    val target = NrLiftTarget(cardKey(tile, pinned), "Ouvrir la citation", { onAction(click) },
-        "Actions de la citation", actions)
+    val actions = mutableListOf<CustomAccessibilityAction>()
+    quoteCommands(tile.facts(pinned)).forEach { actions += it.accessibilityAction(pick) }
+
+    val target = NrLiftTarget(cardKey(tile, pinned), stringResource(R.string.profile_quote_open_description),
+        { onAction(click) }, stringResource(R.string.profile_quote_actions_description), actions)
 
     return TileEvents(
         onPrint = { onAction(ProfileQuotesAction.Print(tile, it, pinned)) },

@@ -2,6 +2,8 @@
 package com.novelrealm.mobile.feature.novel.filter
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.ChapterDirection
 import com.novelrealm.client.model.ChapterDisplay
 import com.novelrealm.client.model.ChapterReadFilter
@@ -21,7 +23,7 @@ internal fun ReadSettings(view: ChapterViewRequest, base: ChapterViewRequest, wr
         else -> FilterChoice.Any
     }
 
-    TriStateItem("Non lus", state, { next ->
+    TriStateItem(stringResource(R.string.novel_chapter_filter_unread_label), state, { next ->
         val read = when (next) {
             FilterChoice.Any -> ChapterReadFilter.ALL
             FilterChoice.Include -> ChapterReadFilter.UNREAD
@@ -31,9 +33,13 @@ internal fun ReadSettings(view: ChapterViewRequest, base: ChapterViewRequest, wr
         write(base.copy(readFilter = read))
     })
 
-    CheckboxItem("Favori", view.bookmarkedOnly == true) { write(base.copy(bookmarkedOnly =
-        view.bookmarkedOnly != true)) }
-    CheckboxItem("En cours", view.readFilter == ChapterReadFilter.IN_PROGRESS) {
+    CheckboxItem(stringResource(R.string.novel_chapter_filter_bookmarked_label),
+        view.bookmarkedOnly == true) {
+        write(base.copy(bookmarkedOnly = view.bookmarkedOnly != true))
+    }
+
+    CheckboxItem(stringResource(R.string.novel_chapter_filter_started_label),
+        view.readFilter == ChapterReadFilter.IN_PROGRESS) {
         write(base.copy(readFilter = if (view.readFilter == ChapterReadFilter.IN_PROGRESS) ChapterReadFilter.ALL
             else ChapterReadFilter.IN_PROGRESS))
     }
@@ -41,9 +47,11 @@ internal fun ReadSettings(view: ChapterViewRequest, base: ChapterViewRequest, wr
 
 @Composable
 internal fun SortSettings(view: ChapterViewRequest, base: ChapterViewRequest, write: (ChapterViewRequest) -> Unit) {
-    val choices = listOf(ChapterSort.NUMBER to "Par numéro de chapitre", ChapterSort.ADDED_AT to "Par date d’ajout",
-        ChapterSort.TITLE to "Par titre")
-    choices.forEach { (mode, label) ->
+    val choices = listOf(ChapterSort.NUMBER to R.string.novel_chapter_sort_number_label,
+        ChapterSort.ADDED_AT to R.string.novel_chapter_sort_added_label,
+        ChapterSort.TITLE to R.string.novel_chapter_sort_title_label)
+    choices.forEach { (mode, labelId) ->
+        val label = stringResource(labelId)
         val selected = mode == view.sortBy
         val descending = view.sortDirection == ChapterDirection.DESC
         SortItem(label, descending.takeIf { selected }) {
@@ -55,11 +63,13 @@ internal fun SortSettings(view: ChapterViewRequest, base: ChapterViewRequest, wr
 
 @Composable
 internal fun DisplaySettings(view: ChapterViewRequest, base: ChapterViewRequest, write: (ChapterViewRequest) -> Unit) {
-    RadioItem("Titre du chapitre", view.displayMode != ChapterDisplay.NUMBER_ONLY) {
+    RadioItem(stringResource(R.string.novel_chapter_display_title_label),
+        view.displayMode != ChapterDisplay.NUMBER_ONLY) {
         write(base.copy(displayMode = ChapterDisplay.TITLE_AND_NUMBER))
     }
 
-    RadioItem("Numéro de chapitre", view.displayMode == ChapterDisplay.NUMBER_ONLY) {
+    RadioItem(stringResource(R.string.novel_chapter_display_number_label),
+        view.displayMode == ChapterDisplay.NUMBER_ONLY) {
         write(base.copy(displayMode = ChapterDisplay.NUMBER_ONLY))
     }
 }

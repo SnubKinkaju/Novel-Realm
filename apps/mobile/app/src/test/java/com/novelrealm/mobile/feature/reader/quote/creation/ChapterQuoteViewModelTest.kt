@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.quote.creation
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import app.cash.turbine.test
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
@@ -22,7 +24,7 @@ private val WORD = QuoteRange.inBlock(BLOCK_INDEX, 3, 11)
 private val SPAN = QuoteRange(WORD.start, QuotePosition(BLOCK_INDEX + 2, 4))
 private const val START_OFFSET = 3
 private const val END_OFFSET = 11
-private const val NETWORK_ERROR = "Impossible de charger les données. Vérifiez votre connexion et réessayez."
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 class ChapterQuoteViewModelTest {
 
@@ -82,7 +84,8 @@ class ChapterQuoteViewModelTest {
         assertEquals(listOf(CHAPTER_ID), chapterIds)
 
         val saved = quote(id = 1L, novelId = 1L, chapterId = CHAPTER_ID)
-        val expected = ChapterQuoteUiState(confirmation = "Citation enregistrée", savedQuote = saved)
+        val expected = ChapterQuoteUiState(confirmation = UiText.Resource(R.string.reader_quote_saved_message),
+            savedQuote = saved)
         assertEquals(expected, viewModel.uiState.value)
 
         viewModel.onAction(ChapterQuoteAction.ConfirmationShown)
@@ -96,7 +99,7 @@ class ChapterQuoteViewModelTest {
 
         viewModel.onAction(ChapterQuoteAction.Save)
 
-        val expected = ChapterQuoteUiState(selection = WORD, error = NETWORK_ERROR)
+        val expected = ChapterQuoteUiState(selection = WORD, error = OFFLINE_MESSAGE)
         assertEquals(expected, viewModel.uiState.value)
     }
 

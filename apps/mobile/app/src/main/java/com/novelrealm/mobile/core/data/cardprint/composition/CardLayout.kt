@@ -8,7 +8,6 @@ import kotlin.math.roundToInt
 internal const val CARD_LIMIT = 500
 
 /** Printed at the end of the details of every card, so that a card that travels leads back to the app. */
-internal const val WORDMARK = "Novel Realm"
 private const val WORDMARK_GAP = "\u2003"
 
 private const val LEFT = 0
@@ -91,7 +90,7 @@ internal class CardLayout(private val frame: CardComposition, private val measur
     fun fit(words: CardWords): CardPlan {
         val type = frame.typography
         val title = CardRun(CardRole.TITLE, words.title, type.title, type.creditLeading)
-        val signed = words.details + WORDMARK_GAP + WORDMARK
+        val signed = words.details + WORDMARK_GAP + words.wordmark
         val details = CardRun(CardRole.DETAILS, signed, type.credit, type.creditLeading)
         val credits = listOf(title, details).map { it to measure(it) }
         val room = frame.column.height - credits.sumOf { it.second.height } - type.bodyGap - type.creditGap

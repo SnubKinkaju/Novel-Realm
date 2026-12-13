@@ -10,6 +10,8 @@ import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
@@ -34,15 +36,15 @@ internal data class NewMessageUiState(
     val next: String? = null,
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 /** One line of the picker: a section title, or a person with what writing to them would meet. */
 internal sealed interface NewMessageRow {
     val key: String
 
-    data class Header(val title: String) : NewMessageRow {
-        override val key = "header-$title"
+    data class Header(val id: String, val title: UiText) : NewMessageRow {
+        override val key = "header-$id"
     }
 
     data class Person(val id: Long, val pseudo: String, val avatarUrl: String?, val conversationId: Long,
@@ -53,16 +55,16 @@ internal sealed interface NewMessageRow {
         val toRequests get() = reach == MessagingReach.REQUEST
 
         /** Where the message would go when it would not simply arrive, else the relation, else the bio. */
-        val line: String? get() = when (reach) {
-            MessagingReach.REQUEST -> "Arrivera dans ses demandes"
-            MessagingReach.CLOSED -> "N'accepte pas de messages"
-            else -> relation ?: bio?.trim()?.takeIf { it.isNotEmpty() }
+        val line: UiText? get() = when (reach) {
+            MessagingReach.REQUEST -> UiText.Resource(R.string.messages_compose_request_delivery_state)
+            MessagingReach.CLOSED -> UiText.Resource(R.string.messages_compose_cannot_receive_state)
+            else -> relation ?: bio?.trim()?.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it) }
         }
 
-        private val relation get() = when {
-            following && followsYou -> "Vous vous suivez"
-            followsYou -> "Vous suit"
-            following -> "Dans vos abonnements"
+        private val relation: UiText? get() = when {
+            following && followsYou -> UiText.Resource(R.string.messages_compose_mutual_follow_state)
+            followsYou -> UiText.Resource(R.string.messages_compose_follows_you_state)
+            following -> UiText.Resource(R.string.messages_compose_following_state)
             else -> null
         }
     }
@@ -83,10 +85,12 @@ internal fun NewMessageUiState.rows(): List<NewMessageRow> {
     val following = people.filterNot { it.id in seen }
 
     return buildList {
-        if (recent.isNotEmpty()) add(NewMessageRow.Header("Récents"))
+        if (recent.isNotEmpty()) add(NewMessageRow.Header("recent",
+            UiText.Resource(R.string.messages_compose_recents_header)))
         addAll(recent)
 
-        if (following.isNotEmpty()) add(NewMessageRow.Header("Abonnements"))
+        if (following.isNotEmpty()) add(NewMessageRow.Header("following",
+            UiText.Resource(R.string.messages_compose_following_header)))
         addAll(following)
     }
 }

@@ -18,12 +18,13 @@ import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
-import com.novelrealm.module.passage.annotation.PassageAnnotationNotFoundException;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The reactions and votes of the readers on a comment of a passage, not on the block it hangs on. Only a comment takes
@@ -102,7 +103,7 @@ class PassageCommentFeedbackService {
         PassageAnnotationEntity comment = requireComment(annotationId);
 
         if (userDirectory.blocked(readerId, comment.getUserId())) {
-            throw new PassageAnnotationNotFoundException(annotationId);
+            throw new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND);
         }
 
         return comment;
@@ -110,7 +111,7 @@ class PassageCommentFeedbackService {
 
     private PassageAnnotationEntity requireComment(Long annotationId) {
         return annotationRepository.findByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
-                .orElseThrow(() -> new PassageAnnotationNotFoundException(annotationId));
+                .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
     }
 
     /** The notification opens the block where the comment stands today, else where it was posted. */

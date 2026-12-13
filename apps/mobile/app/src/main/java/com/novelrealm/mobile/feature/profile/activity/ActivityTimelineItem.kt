@@ -28,14 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.bookCard
@@ -60,7 +65,9 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
         ActivityRail(post.kindIcon, place.span)
         Column(Modifier.weight(1f).padding(start = NrSpace.md, top = NrSpace.sm, bottom = NrSpace.xl),
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-            Muted { NrText(NrTextRole.Meta, "${post.kindLabel} · ${relativeTimeLabel(post.publishedAt)}") }
+            val publication = stringResource(post.kindLabel)
+            val relativeTime = relativeTimeLabel(post.publishedAt).resolve()
+            Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime") }
 
             if (post.spoilerHidden) {
                 PostVeil(NrVeilReason.Beyond, events.onReveal)
@@ -94,17 +101,21 @@ private fun Reception(post: SocialPostResponse) {
     Muted {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            if (post.reactionCount > 0) Counter(Icons.Outlined.FavoriteBorder, post.reactionCount, "j’aime")
+            if (post.reactionCount > 0) Counter(Icons.Outlined.FavoriteBorder, post.reactionCount,
+                R.plurals.profile_like_count)
 
-            if (post.replyCount > 0) Counter(Icons.Outlined.ChatBubbleOutline, post.replyCount, "réponses")
+            if (post.replyCount > 0) Counter(Icons.Outlined.ChatBubbleOutline, post.replyCount,
+                R.plurals.profile_reply_count)
         }
     }
 }
 
 @Composable
-private fun Counter(icon: ImageVector, count: Long, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        Icon(icon, label, Modifier.size(NrSize.iconMeta))
+private fun Counter(icon: ImageVector, count: Long, @androidx.annotation.PluralsRes label: Int) {
+    val description = pluralStringResource(label, count.toInt(), count.toInt())
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
+        Icon(icon, description, Modifier.size(NrSize.iconMeta))
         NrText(NrTextRole.Meta, count.toString())
     }
 }
@@ -113,11 +124,11 @@ private fun Counter(icon: ImageVector, count: Long, label: String) {
 internal fun Muted(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = content)
 
-private val SocialPostResponse.kindLabel: String get() = when (kind) {
-    SocialPostKind.REVIEW -> "Avis"
-    SocialPostKind.NOTE -> "Publication"
-    SocialPostKind.QUOTE -> "Citation"
-    else -> "Publication"
+private val SocialPostResponse.kindLabel: Int get() = when (kind) {
+    SocialPostKind.REVIEW -> R.string.profile_activity_review_label
+    SocialPostKind.NOTE -> R.string.profile_activity_publication_label
+    SocialPostKind.QUOTE -> R.string.profile_activity_quote_label
+    else -> R.string.profile_activity_publication_label
 }
 
 private val SocialPostResponse.kindIcon: ImageVector get() =

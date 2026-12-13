@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.member.rows
 
 import com.novelrealm.client.model.FollowRequestSummaryResponse
 import com.novelrealm.client.model.MemberFaceResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,15 +14,18 @@ class RequestsRowTest {
 
     @Test
     fun theRowNamesTwoRequestersThenCountsTheOthers() {
-        assertEquals("Ilyas", requestsLine(summary(1, 0, "Ilyas")))
-        assertEquals("Ilyas et Bastien", requestsLine(summary(2, 0, "Ilyas", "Bastien")))
-        assertEquals("Ilyas, Bastien et 1 autre", requestsLine(summary(3, 0, "Ilyas", "Bastien", "Lea")))
-        assertEquals("Ilyas, Bastien et 4 autres", requestsLine(summary(6, 0, "Ilyas", "Bastien", "Lea")))
+        assertEquals(UiText.Raw("Ilyas"), requestsLine(summary(1, 0, "Ilyas")))
+        assertEquals(UiText.Resource(R.string.member_request_names_pair, listOf("Ilyas", "Bastien")),
+            requestsLine(summary(2, 0, "Ilyas", "Bastien")))
+        assertEquals(UiText.Plural(R.plurals.member_request_names_and_others, 1,
+            listOf("Ilyas, Bastien", 1)), requestsLine(summary(3, 0, "Ilyas", "Bastien", "Lea")))
+        assertEquals(UiText.Plural(R.plurals.member_request_names_and_others, 4,
+            listOf("Ilyas, Bastien", 4)), requestsLine(summary(6, 0, "Ilyas", "Bastien", "Lea")))
     }
 
     @Test
     fun withNothingReceivedTheRowCountsTheRequestsSent() {
-        assertEquals("1 demande envoyée", requestsLine(summary(0, 1)))
-        assertEquals("2 demandes envoyées", requestsLine(summary(0, 2)))
+        assertEquals(UiText.Plural(R.plurals.member_sent_requests_count, 1), requestsLine(summary(0, 1)))
+        assertEquals(UiText.Plural(R.plurals.member_sent_requests_count, 2), requestsLine(summary(0, 2)))
     }
 }

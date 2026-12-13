@@ -32,12 +32,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCallbacks
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeInput
@@ -52,6 +54,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 
@@ -111,9 +114,9 @@ private fun NoticeBar(notice: NrNotice, finish: (NrNoticeResult) -> Unit, motion
         val end = if (notice.actionLabel == null) NrSpace.lg else NrSpace.xs
         Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch).padding(start = NrSpace.lg, end = end),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(notice.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            Text(notice.message.resolve(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = notice.messageLines, overflow = TextOverflow.Ellipsis)
-            notice.actionLabel?.let { NoticeAction(it) { finish(NrNoticeResult.Performed) } }
+            notice.actionLabel?.let { NoticeAction(it.resolve()) { finish(NrNoticeResult.Performed) } }
         }
     }
 }
@@ -130,6 +133,8 @@ private fun NoticeAction(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun Modifier.dismissibleNotice(motion: NrMotion, onDismiss: () -> Unit): Modifier {
+    val dismissLabel = stringResource(R.string.kit_snackbar_dismiss_description)
+
     val finish by rememberUpdatedState(onDismiss)
     var distance by remember { mutableFloatStateOf(0f) }
     val offset by animateFloatAsState(distance, if (distance == 0f) motion.controlSpring() else snap(),
@@ -137,7 +142,7 @@ private fun Modifier.dismissibleNotice(motion: NrMotion, onDismiss: () -> Unit):
 
     return semantics {
         liveRegion = LiveRegionMode.Polite
-        dismiss("Ignorer le message") { finish(); true }
+        dismiss(dismissLabel) { finish(); true }
     }.pointerInput(Unit) {
         watchSwipe(NrSwipeInput(1f, 0, 0) { true }, NrSwipeCallbacks(
             onMove = { distance = it },

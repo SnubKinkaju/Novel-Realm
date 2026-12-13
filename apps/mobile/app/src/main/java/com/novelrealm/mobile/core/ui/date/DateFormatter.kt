@@ -1,25 +1,21 @@
 package com.novelrealm.mobile.core.ui.date
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private const val EARLIER_LABEL = "Plus tôt"
-private const val TODAY_LABEL = "Aujourd'hui"
-private const val YESTERDAY_LABEL = "Hier"
-private const val JUST_NOW_LABEL = "à l'instant"
+import java.time.format.FormatStyle
 
 private const val MINUTES_PER_HOUR = 60L
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 private const val MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY
 
-internal val longDateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
-private val monthFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
-private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
+internal val longDateFormatter: DateTimeFormatter
+    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
 
 internal fun parseInstant(iso: String?): Instant? {
     if (iso.isNullOrBlank()) return null
@@ -28,30 +24,31 @@ internal fun parseInstant(iso: String?): Instant? {
         .getOrElse { runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull() }
 }
 
-fun relativeDayLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): String =
+fun relativeDayLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): UiText =
     relativeDayLabel(iso, LocalDay.from(clock))
 
-internal fun relativeDayLabel(iso: String?, day: LocalDay): String {
-    val instant = parseInstant(iso) ?: return EARLIER_LABEL
+internal fun relativeDayLabel(iso: String?, day: LocalDay): UiText {
+    val instant = parseInstant(iso) ?: return UiText.Resource(R.string.ui_date_earlier_label)
 
     val date = instant.atZone(day.zone).toLocalDate()
     val today = day.date
 
     return when (date) {
-        today -> TODAY_LABEL
-        today.minusDays(1) -> YESTERDAY_LABEL
-        else -> date.format(day.formatter)
+        today -> UiText.Resource(R.string.ui_date_today_label)
+        today.minusDays(1) -> UiText.Resource(R.string.ui_date_yesterday_label)
+        else -> UiText.Raw(date.format(day.formatter))
     }
 }
 
 internal fun compactDateLabel(iso: String?, day: LocalDay): String {
     val local = parseInstant(iso)?.atZone(day.zone) ?: return ""
 
-    return local.format(if (local.toLocalDate() == day.date) timeFormatter else monthFormatter)
+    return local.format(if (local.toLocalDate() == day.date) day.patterns.time else day.patterns.day)
 }
 
-fun timeLabel(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String =
-    parseInstant(iso)?.atZone(zone)?.toLocalTime()?.format(timeFormatter).orEmpty()
+fun timeLabel(iso: String?, zone: ZoneId = ZoneId.systemDefault(),
+    formatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)): String =
+    parseInstant(iso)?.atZone(zone)?.toLocalTime()?.format(formatter).orEmpty()
 
 internal fun calendarDay(iso: String?, zone: ZoneId) = parseInstant(iso)?.atZone(zone)?.toLocalDate()
 
@@ -63,16 +60,18 @@ fun dateLabel(iso: String?, zone: ZoneId = ZoneId.systemDefault(),
  * A local clock ahead of the server's gives a negative age: it reads as "just now" rather than "-3 min ago".
  */
 fun relativeTimeLabel(iso: String?, clock: Clock = Clock.systemDefaultZone(),
-    formatter: DateTimeFormatter = longDateFormatter): String {
-    val instant = parseInstant(iso) ?: return ""
+    formatter: DateTimeFormatter = longDateFormatter): UiText {
+    val instant = parseInstant(iso) ?: return UiText.Raw("")
 
     val minutes = Duration.between(instant, clock.instant()).toMinutes()
 
     return when {
-        minutes < 1 -> JUST_NOW_LABEL
-        minutes < MINUTES_PER_HOUR -> "il y a $minutes min"
-        minutes < MINUTES_PER_DAY -> "il y a ${minutes / MINUTES_PER_HOUR} h"
-        minutes < MINUTES_PER_WEEK -> "il y a ${minutes / MINUTES_PER_DAY} j"
-        else -> dateLabel(iso, clock.zone, formatter)
+        minutes < 1 -> UiText.Resource(R.string.ui_date_just_now_label)
+        minutes < MINUTES_PER_HOUR -> UiText.Plural(R.plurals.ui_date_relative_minute_count, (minutes).toInt())
+        minutes < MINUTES_PER_DAY -> UiText.Plural(R.plurals.ui_date_relative_hour_count,
+            (minutes / MINUTES_PER_HOUR).toInt())
+        minutes < MINUTES_PER_WEEK -> UiText.Plural(R.plurals.ui_date_relative_day_count,
+            (minutes / MINUTES_PER_DAY).toInt())
+        else -> UiText.Raw(dateLabel(iso, clock.zone, formatter))
     }
 }

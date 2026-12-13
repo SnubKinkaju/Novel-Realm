@@ -23,6 +23,7 @@ import com.novelrealm.mobile.feature.library.cache.openedOn
 import com.novelrealm.mobile.feature.library.resume.CoverResumes
 import com.novelrealm.mobile.feature.library.selection.LibraryBatchEditor
 import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
+import com.novelrealm.mobile.feature.library.selection.withNotice
 import com.novelrealm.mobile.feature.library.shelves.ShelfWrites
 import com.novelrealm.mobile.feature.library.tabs.missingTabTarget
 import kotlinx.coroutines.Job
@@ -217,7 +218,7 @@ class LibraryViewModel internal constructor(
             val failures = notice.undo.mapNotNull { editor.undo(it) }
             failures.firstOrNull()?.let { first ->
                 val retry = failures.mapNotNull { it.retry }
-                state.update { it.withNotice(first.error.libraryMessage(), retry, retry = true) }
+                state.update { it.withNotice(first.message, retry, retry = true) }
             }
 
             changed()

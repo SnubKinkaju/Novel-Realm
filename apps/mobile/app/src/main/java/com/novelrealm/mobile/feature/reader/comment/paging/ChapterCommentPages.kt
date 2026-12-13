@@ -7,8 +7,8 @@ import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.core.ui.discussion.heldArrivals
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
 import com.novelrealm.mobile.feature.reader.comment.discussion.withNextPage
@@ -67,7 +67,7 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
                 }
 
                 is ApiResult.Error -> update {
-                    it.copy(isLoading = false, error = result.discussionMessage())
+                    it.copy(isLoading = false, error = result.toUiText())
                 }
             }
         }
@@ -93,7 +93,7 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
                 }
 
                 is ApiResult.Error -> update {
-                    it.copy(isLoadingMore = false, actionError = result.discussionMessage())
+                    it.copy(isLoadingMore = false, actionError = result.toUiText())
                 }
             }
         }

@@ -40,6 +40,7 @@ import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
 import com.novelrealm.mobile.core.ui.visibility.onContentVisible
@@ -211,7 +212,7 @@ private fun rememberPageType(style: ReaderStyle, chapter: ChapterDetailResponse,
             window.height - insets.getTop(density) - insets.getBottom(density),
         )
 
-        val title = chapter.displayTitle
+        val title = chapter.displayTitle.resolve()
         val headingHeight = remember(measurer, title, estimate.width, inset, words, typography) {
             val titleStyle = typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
             val width = (estimate.width - 2 * inset).coerceAtLeast(1)

@@ -22,10 +22,14 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -45,11 +49,14 @@ private val Tuck = 10.dp
 @Composable
 internal fun ReplyContext(reply: ReplyResponse, item: BubbleItem, onJump: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.pseudo)
-    val excerpt = if (reply.removed) "Message retiré" else reply.excerpt ?: "Message"
+    val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.pseudo).resolve()
+    val excerpt = if (reply.removed) stringResource(R.string.messages_bubble_quote_removed_message)
+        else reply.excerpt ?: stringResource(R.string.messages_bubble_quote_default_message)
+    val description = stringResource(R.string.messages_bubble_quote_accessibility_description, label, excerpt)
 
-    Column(Modifier.padding(top = NrSpace.sm).clickable(onClickLabel = "Voir le message cité", onClick = onJump)
-        .clearAndSetSemantics { contentDescription = "$label : $excerpt" },
+    Column(Modifier.padding(top = NrSpace.sm).clickable(
+        onClickLabel = stringResource(R.string.messages_bubble_quote_open_description), onClick = onJump)
+        .clearAndSetSemantics { contentDescription = description },
         horizontalAlignment = if (item.mine) Alignment.End else Alignment.Start) {
         Row(Modifier.padding(horizontal = NrSpace.xs).padding(bottom = NrSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -92,9 +99,9 @@ private fun Modifier.tucked(tuck: Dp): Modifier = layout { measurable, constrain
 }
 
 /** Who answers whom: « Vous avez répondu à Léa », « Léa vous a répondu », or a reply to one's own message. */
-internal fun replyLabel(mine: Boolean, quotesMine: Boolean, peer: String): String = when {
-    mine && quotesMine -> "Vous avez répondu à votre message"
-    mine -> "Vous avez répondu à $peer"
-    quotesMine -> "$peer vous a répondu"
-    else -> "$peer a répondu à son message"
+internal fun replyLabel(mine: Boolean, quotesMine: Boolean, peer: String): UiText = when {
+    mine && quotesMine -> UiText.Resource(R.string.messages_bubble_reply_to_own_message)
+    mine -> UiText.Resource(R.string.messages_bubble_reply_to_peer, listOf(peer))
+    quotesMine -> UiText.Resource(R.string.messages_bubble_reply_from_peer, listOf(peer))
+    else -> UiText.Resource(R.string.messages_bubble_reply_peer_to_own, listOf(peer))
 }

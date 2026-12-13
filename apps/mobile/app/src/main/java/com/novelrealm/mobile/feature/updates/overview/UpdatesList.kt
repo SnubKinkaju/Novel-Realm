@@ -30,11 +30,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.UpdateEntryResponse
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.ui.date.relativeDayLabel
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
@@ -44,6 +47,7 @@ import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
+import com.novelrealm.mobile.R
 
 private val RowHeight = 56.dp
 private val CoverInset = 6.dp
@@ -60,7 +64,7 @@ internal fun UpdatesList(items: List<UpdatesItem>, selecting: Boolean, list: Laz
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             items(items, key = { it.key }, contentType = { if (it is UpdatesItem.Day) "day" else "update" }) { item ->
                 when (item) {
-                    is UpdatesItem.Day -> ListGroupHeader(relativeDayLabel(item.publishedAt, localDay),
+                    is UpdatesItem.Day -> ListGroupHeader(relativeDayLabel(item.publishedAt, localDay).resolve(),
                         Modifier.animateItem())
                     is UpdatesItem.Update -> UpdatesRow(item, selecting, onAction, Modifier.animateItem())
                 }
@@ -93,7 +97,8 @@ private fun UpdatesRow(item: UpdatesItem.Update, selecting: Boolean, onAction: (
         verticalAlignment = Alignment.CenterVertically) {
         NovelCover(entry.novelCoverImageUrl, null, Modifier.padding(vertical = CoverInset).fillMaxHeight()
             .aspectRatio(COVER_RATIO_SQUARE).clip(MaterialTheme.shapes.extraSmall)
-            .clickable(enabled = !selecting, role = Role.Button, onClickLabel = "Ouvrir le roman") {
+            .clickable(enabled = !selecting, role = Role.Button,
+                onClickLabel = stringResource(R.string.common_open_novel)) {
                 onAction(UpdatesAction.OpenNovel(entry.novelId))
             }, CoverFrame(COVER_RATIO_SQUARE, MaterialTheme.shapes.extraSmall, artworkKey = entry.novelId.toString()))
 
@@ -116,24 +121,27 @@ private fun UpdateChapterLine(entry: UpdateEntryResponse, alpha: Float) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!entry.read) {
-            Icon(Icons.Filled.Circle, "Non lu", Modifier.padding(end = MaterialTheme.padding.extraSmall)
+            Icon(Icons.Filled.Circle, stringResource(R.string.common_unread_state),
+                Modifier.padding(end = MaterialTheme.padding.extraSmall)
                 .size(DotSize), tint = colors.primary)
         }
 
         if (entry.bookmarked) {
-            Icon(Icons.Filled.Bookmark, "Marqué", Modifier.padding(end = 2.dp).size(BookmarkSize),
+            Icon(Icons.Filled.Bookmark, stringResource(R.string.updates_bookmarked_state),
+                Modifier.padding(end = 2.dp).size(BookmarkSize),
                 tint = colors.primary)
         }
 
-        Text(entry.chapterLabel, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(entry.chapterLabel.resolve(), Modifier.weight(1f, fill = false), maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = style, color = colors.onSurface.copy(alpha = alpha))
 
         if (!entry.read && entry.scrollPosition > 0) {
-            Text(" • ${entry.scrollPosition} %", maxLines = 1, style = style,
+            Text(stringResource(R.string.updates_progress_label, entry.scrollPosition), maxLines = 1, style = style,
                 color = colors.onSurface.copy(alpha = ContentAlpha.DISABLED))
         }
     }
 }
 
-private val UpdateEntryResponse.chapterLabel: String
+private val UpdateEntryResponse.chapterLabel: UiText
     get() = chapterDisplayTitle(chapterTitle, chapterNumber)

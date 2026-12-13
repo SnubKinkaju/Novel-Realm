@@ -90,7 +90,7 @@ class AuthenticationGateTest {
 
         assertThat(refused.getStatus()).isEqualTo(429);
         assertThat(refused.getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("900");
-        assertThat(refused.getContentAsString()).contains("Trop de tentatives. Réessayez dans 15 minutes.");
+        assertThat(refused.getContentAsString()).contains("TOO_MANY_ATTEMPTS");
     }
 
     @Test

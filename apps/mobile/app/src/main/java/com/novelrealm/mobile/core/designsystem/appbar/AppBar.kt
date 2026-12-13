@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.appbar
 
 import androidx.compose.foundation.basicMarquee
@@ -32,10 +33,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 
 @Composable
 fun AppBarTitle(title: String?, modifier: Modifier = Modifier, subtitle: String? = null) {
@@ -53,10 +56,12 @@ data class AppBarOptions(val navigateUp: (() -> Unit)? = null, val actions: @Com
     val scrollBehavior: TopAppBarScrollBehavior? = null, val windowInsets: WindowInsets? = null,
     val backgroundColor: Color? = null, val isActionMode: Boolean = false,
     val navigationIcon: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack, val contentColor: Color? = null,
-    val navigationLabel: String = "Retour") {
+    val navigationLabel: String? = null) {
     /** « Fermer » and a cross in place of the back arrow, when [closing]. */
+    @Composable
     fun closing(closing: Boolean): AppBarOptions =
-        if (closing) copy(navigationIcon = Icons.Rounded.Close, navigationLabel = "Fermer") else this
+        if (closing) copy(navigationIcon = Icons.Rounded.Close,
+            navigationLabel = stringResource(R.string.common_close)) else this
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,9 +90,13 @@ fun AppBar(titleContent: @Composable () -> Unit, modifier: Modifier = Modifier, 
     TintStatusBar(resting)
     TopAppBar(title = titleContent, modifier = modifier, navigationIcon = {
         if (options.isActionMode && options.navigateUp != null) {
-            IconButton(onClick = options.navigateUp) { Icon(Icons.Rounded.Close, "Quitter la sélection") }
+            IconButton(
+                onClick = options.navigateUp) { Icon(Icons.Rounded.Close,
+                    stringResource(R.string.kit_selection_exit_description)) }
         } else if (options.navigateUp != null) {
-            IconButton(onClick = options.navigateUp) { Icon(options.navigationIcon, options.navigationLabel) }
+            IconButton(
+                onClick = options.navigateUp) { Icon(options.navigationIcon,
+                    options.navigationLabel ?: stringResource(R.string.common_back)) }
         }
     }, actions = options.actions, windowInsets = windowInsets, scrollBehavior = options.scrollBehavior, colors = colors)
 }

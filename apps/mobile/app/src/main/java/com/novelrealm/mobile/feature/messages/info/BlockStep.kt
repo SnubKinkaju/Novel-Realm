@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
@@ -18,7 +19,9 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 /** Blocking as a sheet of its own, from a request of the list. */
 @Composable
 internal fun BlockSheet(peer: String, busy: Boolean, events: BlockEvents) {
-    NrSheet(NrSheetSpec("Bloquer"), events.onCancel) { BlockStep(peer, busy, events) }
+    NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_block_title)), events.onCancel) {
+        BlockStep(peer, busy, events)
+    }
 }
 
 /** What blocking does, said once, with the choice to go on. */
@@ -26,13 +29,17 @@ internal fun BlockSheet(peer: String, busy: Boolean, events: BlockEvents) {
 internal fun BlockStep(peer: String, busy: Boolean, events: BlockEvents) {
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        Text("Bloquer $peer ?", color = MaterialTheme.colorScheme.onSurface,
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_block_confirm_title, peer),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium)
-        Text("$peer ne pourra plus vous écrire ni vous suivre, et vous ne vous suivrez plus.",
+        Text(stringResource(com.novelrealm.mobile.R.string.messages_block_explanation, peer),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PillRow {
-            NrPillButton(NrPillSpec("Annuler", NrPillStyle.Outlined), events.onCancel)
-            NrPillButton(NrPillSpec("Bloquer", NrPillStyle.Danger, busy), { if (!busy) events.onBlock() })
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.common_cancel),
+                NrPillStyle.Outlined), events.onCancel)
+            NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.messages_block_title),
+                NrPillStyle.Danger, busy),
+                { if (!busy) events.onBlock() })
         }
     }
 }

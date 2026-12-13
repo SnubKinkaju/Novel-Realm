@@ -26,7 +26,7 @@ import com.novelrealm.mobile.core.data.cardprint.composition.CardComposition
 import com.novelrealm.mobile.core.data.cardprint.composition.CardContrast
 import com.novelrealm.mobile.core.data.cardprint.composition.CardPlan
 import com.novelrealm.mobile.core.data.cardprint.composition.CardType
-import com.novelrealm.mobile.core.data.cardprint.composition.CardWords
+import com.novelrealm.mobile.core.data.cardprint.composition.CardWording
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
 import com.novelrealm.mobile.core.data.quotecard.CardPicture
@@ -97,9 +97,10 @@ internal class CardScene(
 }
 
 /** Builds the scenes of the cards off the main thread, keeping the typesetting and the blurred pictures in memory. */
-internal class SceneBuilder(val catalogue: CardCatalogue, fonts: CardFonts, private val backdrops: BackdropCache =
+internal class SceneBuilder(val catalogue: CardCatalogue, fonts: CardFonts, private val wording: CardWording,
+    private val backdrops: BackdropCache =
     BackdropCache()) {
-    private val typesetter = CardTypesetter(fonts)
+    private val typesetter = CardTypesetter(fonts, wording)
 
     fun build(input: SceneInput): CardScene {
         val card = input.card
@@ -109,7 +110,7 @@ internal class SceneBuilder(val catalogue: CardCatalogue, fonts: CardFonts, priv
         val palette = input.pictures.palette
         val tone = BackdropTone.of(template.tintRole, card.look.tint, palette, catalogue.colors)
         val backdrop = CoverBackdrop(frame, picture(frame, card.picture, input.pictures), palette, tone)
-        val words = CardWords.of(input.passage, card, input.pseudo, input.whole)
+        val words = wording.words(input.passage, card, input.pseudo, input.whole)
         val setting = typesetter.set(frame, words, backdrop.ink, input.page)
         val framing = framing(frame, card.picture)
         val layers = SceneLayers(frame, setting)
@@ -125,7 +126,7 @@ internal class SceneBuilder(val catalogue: CardCatalogue, fonts: CardFonts, priv
         val template = catalogue.template(card.look.template)
         val frame = CardComposition(catalogue, template, ratio.key, CardType.of(template, card.look))
 
-        return typesetter.set(frame, CardWords.of(passage, card, null), Color.BLACK, 0).fit
+        return typesetter.set(frame, wording.words(passage, card, null), Color.BLACK, 0).fit
     }
 
     private fun picture(frame: CardComposition, picture: CardPicture, pictures: ScenePictures): Bitmap? {

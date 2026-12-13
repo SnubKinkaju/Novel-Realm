@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.field.NrBudgetSpec
 import com.novelrealm.mobile.core.designsystem.field.NrCharacterRing
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -47,10 +48,14 @@ fun ComposerToolbar(tools: ComposerTools, length: Int, limit: Int, modifier: Mod
         HorizontalDivider(thickness = NrLayout.hairline, color = materialAppearance().colors.outline)
         Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.md, vertical = NrSpace.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-            ToolButton(Tool("Photo", Icons.Outlined.Image, tools.photo), tools.onPhoto)
-            ToolButton(Tool("Carte", Icons.Outlined.FormatQuote, tools.card), tools.onCard)
-            ToolButton(Tool("Roman", Icons.AutoMirrored.Outlined.MenuBook, tools.novel), tools.onNovel)
-            ToolButton(Tool("Spoiler", Icons.Outlined.VisibilityOff, on = tools.spoiler), tools.onSpoiler)
+            ToolButton(Tool(stringResource(com.novelrealm.mobile.R.string.feed_tool_photo_label),
+                Icons.Outlined.Image, tools.photo), tools.onPhoto)
+            ToolButton(Tool(stringResource(com.novelrealm.mobile.R.string.feed_tool_card_label),
+                Icons.Outlined.FormatQuote, tools.card), tools.onCard)
+            ToolButton(Tool(stringResource(com.novelrealm.mobile.R.string.feed_tool_novel_label),
+                Icons.AutoMirrored.Outlined.MenuBook, tools.novel), tools.onNovel)
+            ToolButton(Tool(stringResource(com.novelrealm.mobile.R.string.feed_tool_spoiler_label),
+                Icons.Outlined.VisibilityOff, on = tools.spoiler), tools.onSpoiler)
             Spacer(Modifier.weight(1f))
             NrCharacterRing(NrBudgetSpec(length, limit))
         }

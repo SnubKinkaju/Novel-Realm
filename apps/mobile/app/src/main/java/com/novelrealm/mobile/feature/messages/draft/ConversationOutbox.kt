@@ -5,7 +5,10 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.EditRequest
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.WriteFate
 import com.novelrealm.mobile.core.network.writeFate
@@ -13,7 +16,6 @@ import com.novelrealm.mobile.core.ui.mention.applyMention
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
-import com.novelrealm.mobile.feature.messages.preview.preview
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.time.Instant
@@ -82,7 +84,7 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         when {
             !current.canWrite || !draft.valid || current.busy -> Unit
             current.firstRequest && draft.split().size > 1 ->
-                updates.notify(ConversationNotice("Une demande tient en un message : envoyez la carte ou le texte."))
+                updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_request_one_message)))
             draft.editingId != null -> edit(id, draft, draft.editingId)
             else -> sendNew(id, draft)
         }
@@ -165,7 +167,9 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         saved["draft"] = Json.encodeToString(accepted)
         updates.submit { it.copy(draft = accepted) }
 
-        if (accepted != draft) updates.notify(ConversationNotice("2 000 caractères maximum"))
+        if (accepted != draft) {
+            updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_character_limit)))
+        }
     }
 
     private fun persist() { saved["outbox"] = Json.encodeToString(updates.snapshot().pending) }
@@ -217,13 +221,13 @@ private fun ConversationUpdates.failed(entry: PendingMessage, error: ApiResult.E
         WriteFate.Refused -> {
             mark(entry.key) { it.afterError(error) }
 
-            if (error.code == HTTP_FORBIDDEN) submit { it.copy(refused = true) }
+            if (error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN)) submit { it.copy(refused = true) }
             else notify(ConversationNotice(error.wording()))
         }
     }
 }
 
-private fun DirectMessageResponse.replyPreview() = ReplyResponse(preview(), id, kind, removed, senderId)
+private fun DirectMessageResponse.replyPreview() = ReplyResponse(text, id, kind, removed, senderId)
 
 private fun ConversationUpdates.mark(key: String, change: (PendingMessage) -> PendingMessage) = submit { current ->
     current.copy(pending = current.pending.map { if (it.key == key) change(it) else it })

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -96,9 +97,11 @@ internal fun ComposerScreen(navigation: ComposerNavigation, modifier: Modifier =
 }
 
 /** The cross at the start, the title, « Publier » as a compact pill at the end, dimmed until the post has something. */
+@Composable
 private fun composerBar(state: ComposerUiState, navigation: ComposerNavigation, send: (ComposerAction) -> Unit) =
-    NrTopBarSpec("Nouvelle publication", navigation.back, closing = true) {
-        NrPillButton(NrPillSpec("Publier", NrPillStyle.Accent, enabled = state.canPublish),
+    NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.feed_new_post_title), navigation.back, closing = true) {
+        NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.common_publish),
+            NrPillStyle.Accent, enabled = state.canPublish),
             { send(ComposerAction.Publish) }, Modifier.padding(end = NrSpace.lg))
     }
 
@@ -158,7 +161,8 @@ private fun ComposerField(text: String, ready: Boolean, onChange: (String) -> Un
         textStyle = style, cursorBrush = SolidColor(colors.accentInk),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         decorationBox = { inner ->
-            if (field.text.isEmpty()) Text("Quoi de neuf dans vos lectures ?", style = style, color = colors.inkMuted)
+            if (field.text.isEmpty()) Text(stringResource(com.novelrealm.mobile.R.string.feed_composer_hint),
+                style = style, color = colors.inkMuted)
 
             inner()
         })

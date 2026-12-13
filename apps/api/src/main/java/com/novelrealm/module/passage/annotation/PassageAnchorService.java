@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The blocks of the current version of a chapter, against which the stored anchors resolve. The client only knows the
@@ -60,12 +61,12 @@ public class PassageAnchorService {
         /**
          * The anchor of the block the reader points at.
          *
-         * @throws InvalidPassageException when the chapter has no such block: the app and the API split it
+         * @throws ApiException when the chapter has no such block: the app and the API split it
          *         differently, or it changed under the reader, and a message must not land on a random paragraph
          */
         public Anchor requireAnchor(int blockIndex) {
             if (blockIndex < 0 || blockIndex >= blocks.size()) {
-                throw new InvalidPassageException("Ce passage n'existe pas dans ce chapitre");
+                throw new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
             }
 
             return new Anchor(chapterId, blockIndex, ChapterCatalogService.hashBlock(blocks.get(blockIndex)));

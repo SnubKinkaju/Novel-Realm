@@ -23,12 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -96,7 +98,9 @@ private fun CardStars(rating: Int, modifier: Modifier = Modifier) {
     val shown = rating.coerceIn(0, STARS)
     val colors = MaterialTheme.colorScheme
 
-    Row(modifier.semantics { contentDescription = "$shown étoiles sur $STARS" }) {
+    val ratingLabel = pluralStringResource(R.plurals.ui_rating_stars_count, shown, shown, STARS)
+
+    Row(modifier.semantics { contentDescription = ratingLabel }) {
         repeat(STARS) { index ->
             val filled = index < shown
             Icon(if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline, null, Modifier.size(NrSize.iconMeta),

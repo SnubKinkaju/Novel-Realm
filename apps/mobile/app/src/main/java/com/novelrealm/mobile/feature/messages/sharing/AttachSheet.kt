@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
@@ -21,12 +22,17 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 /** What « + » attaches: a novel, a chapter, a quote, or a GIF, which [onPick] receives as null. */
 @Composable
 internal fun AttachSheet(gifs: Boolean, onPick: (MessageKind?) -> Unit, onDismiss: () -> Unit) {
-    NrSheet(NrSheetSpec("Joindre"), onDismiss) {
-        AttachRow("Roman", Icons.AutoMirrored.Outlined.MenuBook) { onPick(MessageKind.NOVEL) }
-        AttachRow("Chapitre", Icons.Outlined.Bookmarks) { onPick(MessageKind.CHAPTER) }
-        AttachRow("Citation", Icons.Outlined.FormatQuote) { onPick(MessageKind.QUOTE) }
+    NrSheet(NrSheetSpec(stringResource(
+        com.novelrealm.mobile.R.string.messages_attachment_add_description)), onDismiss) {
+        AttachRow(stringResource(com.novelrealm.mobile.R.string.messages_preview_novel_label),
+            Icons.AutoMirrored.Outlined.MenuBook) { onPick(MessageKind.NOVEL) }
+        AttachRow(stringResource(com.novelrealm.mobile.R.string.messages_preview_chapter_label),
+            Icons.Outlined.Bookmarks) { onPick(MessageKind.CHAPTER) }
+        AttachRow(stringResource(com.novelrealm.mobile.R.string.messages_preview_quote_label),
+            Icons.Outlined.FormatQuote) { onPick(MessageKind.QUOTE) }
 
-        if (gifs) AttachRow("GIF", Icons.Outlined.GifBox) { onPick(null) }
+        if (gifs) AttachRow(stringResource(com.novelrealm.mobile.R.string.messages_preview_gif_label),
+            Icons.Outlined.GifBox) { onPick(null) }
     }
 }
 

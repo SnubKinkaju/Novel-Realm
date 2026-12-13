@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.veil
 
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -8,13 +9,13 @@ class NrVeilReasonTest {
     @Test
     fun whatTheServerWithheldIsBeyondTheReadingEvenWhenItIsMarked() {
         assertEquals(NrVeilReason.Beyond, veilOf(withheld = true, marked = true))
-        assertEquals("Au-delà de votre lecture", veilOf(withheld = true, marked = false)?.label)
+        assertEquals(R.string.kit_spoiler_beyond_label, veilOf(withheld = true, marked = false)?.label)
     }
 
     @Test
     fun anOpenItemItsAuthorMarkedKeepsTheVeilOfASpoiler() {
         assertEquals(NrVeilReason.Marked, veilOf(withheld = false, marked = true))
-        assertEquals("Spoiler", NrVeilReason.Marked.label)
+        assertEquals(R.string.common_spoiler_label, NrVeilReason.Marked.label)
     }
 
     @Test

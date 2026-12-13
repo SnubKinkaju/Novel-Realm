@@ -4,10 +4,12 @@ import com.novelrealm.client.model.ReactionResponse
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.conversation.ConversationExit
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
 import com.novelrealm.mobile.feature.messages.conversation.MessageRemoval
@@ -32,7 +34,8 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
             ConversationAction.Block -> block(chat.member.id, chat.member.pseudo)
             is ConversationAction.Remove -> defer(chat.id, MessageRemoval(action.id, action.everyone))
             is ConversationAction.React -> react(action)
-            is ConversationAction.Copied -> updates.notify(ConversationNotice("Message copié"))
+            is ConversationAction.Copied -> updates.notify(ConversationNotice(
+                UiText.Resource(R.string.messages_thread_copied_message)))
             is ConversationAction.OpenReport -> updates.submit { it.copy(reportStep = ReportStep(action.messageId)) }
             ConversationAction.DismissReport -> updates.submit { it.copy(reportStep = null) }
             is ConversationAction.Report -> report(chat.id, action.reason)
@@ -55,14 +58,16 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
         complete(result) { anchor ->
             updates.submit { it.copy(anchor = anchor.takeIf { found -> found.alive }) }
 
-            if (!anchor.alive) updates.notify(ConversationNotice("Passage indisponible"))
+            if (!anchor.alive) updates.notify(ConversationNotice(
+                UiText.Resource(R.string.messages_thread_passage_unavailable_message)))
         }
     }
 
     private suspend fun block(memberId: Long, pseudo: String) {
         updates.submit { it.copy(blocking = true) }
         complete(directory.block(memberId)) {
-            updates.submit { state -> state.copy(exit = ConversationExit(note = "Vous avez bloqué $pseudo.")) }
+            updates.submit { state -> state.copy(exit = ConversationExit(note = UiText.Resource(
+                R.string.messages_thread_member_blocked_message, listOf(pseudo)))) }
         }
 
         updates.submit { it.copy(blocking = false) }
@@ -86,10 +91,8 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
     }
 
     private fun defer(chatId: Long, removal: MessageRemoval) {
-        val message = if (removal.everyone) "Message retiré" else "Message supprimé"
-
         updates.submit { it.copy(revealedTime = null) }
-        removals.stage(removal, message) { commit(chatId, removal) }
+        removals.stage(removal, "") { commit(chatId, removal) }
     }
 
     /** Sends every removal still waiting for its snackbar, when the screen stops. */

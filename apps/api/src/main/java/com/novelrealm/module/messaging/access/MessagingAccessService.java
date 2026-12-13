@@ -1,11 +1,10 @@
 package com.novelrealm.module.messaging.access;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class MessagingAccessService {
@@ -32,7 +31,7 @@ public class MessagingAccessService {
 
     public void lockPair(long viewer, long peer) {
         if (viewer == peer) {
-            throw invalid("Choisissez un autre membre.");
+            throw invalid(MessagingErrorKind.MESSAGE_SELF_TARGET);
         }
 
         directory.lockWriter(Math.min(viewer, peer));
@@ -63,19 +62,19 @@ public class MessagingAccessService {
 
     public void requireAccepted(ConversationAccessProjection context) {
         if (!context.accepted()) {
-            throw conflict("La demande doit être acceptée.");
+            throw conflict(MessagingErrorKind.REQUEST_NOT_ACCEPTED);
         }
     }
 
-    public static ResponseStatusException unavailable() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation ou message indisponible.");
+    public static ApiException unavailable() {
+        return new ApiException(MessagingErrorKind.CONVERSATION_UNAVAILABLE);
     }
 
-    public static ResponseStatusException invalid(String reason) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
+    public static ApiException invalid(MessagingErrorKind code) {
+        return new ApiException(code);
     }
 
-    public static ResponseStatusException conflict(String reason) {
-        return new ResponseStatusException(HttpStatus.CONFLICT, reason);
+    public static ApiException conflict(MessagingErrorKind code) {
+        return new ApiException(code);
     }
 }

@@ -15,7 +15,8 @@ import org.junit.Test
 class GalleryUiStateTest {
     private val passage = CardPassage("Le monde se tait.", 3, "Shadow Slave", null, 9, "Wishful Thinking")
     private val card = GalleryItem.Card(passage, quoteId = 5, postId = 8, signature = "Iris")
-    private val image = GalleryItem.Image("/uploads/a.jpg", null, "Iris", "2026-12-06T10:00:00Z")
+    private val image = GalleryItem.Image("/uploads/a.jpg", null, "Iris", "2026-12-06T10:00:00Z",
+        bookLabel = "Shadow Slave", chapterNumber = 12)
 
     @Test
     fun theAuthorOfACardChangesItAndAVisitorDoesNot() {

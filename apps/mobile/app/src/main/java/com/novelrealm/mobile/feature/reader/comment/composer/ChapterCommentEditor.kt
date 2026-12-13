@@ -16,10 +16,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.ChapterCommentResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.composer.AttachedGifPreview
@@ -41,11 +45,13 @@ private const val ACCESSORY_HEIGHT = 0.34f
  */
 @Composable
 internal fun ChapterComposerSheet(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit) {
+    val title = composerTitle(uiState.target).resolve()
+
     AdaptiveSheet(onDismissRequest = { onAction(ChapterCommentsAction.CloseComposer) },
         enableImplicitDismiss = !uiState.isSending) {
         BackHandler(!uiState.isSending) { onAction(uiState.backAction()) }
 
-        BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = composerTitle(uiState.target) }) {
+        BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = title }) {
             ChapterCommentEditor(uiState, onAction, accessoriesHeight = maxHeight * ACCESSORY_HEIGHT)
         }
 
@@ -62,9 +68,10 @@ private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (Cha
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
         Column(Modifier.heightIn(max = accessoriesHeight).verticalScroll(rememberScrollState())) {
-            uiState.sendError?.let { DiscussionError(it) }
+            uiState.sendError?.let { DiscussionError(it.resolve()) }
             composerContext(uiState.target, uiState.replySnippet())?.let {
-                ComposerContextBar(it, onCancel = { onAction(ChapterCommentsAction.CloseComposer) })
+                ComposerContextBar(ComposerContextContent(it.icon, it.title.resolve(), it.snippet),
+                    onCancel = { onAction(ChapterCommentsAction.CloseComposer) })
             }
 
             uiState.attachedGif?.let {
@@ -85,24 +92,28 @@ private fun ChapterCommentsUiState.backAction(): ChapterCommentsAction = when {
     else -> ChapterCommentsAction.CloseComposer
 }
 
-internal fun composerTitle(target: ComposerTarget): String = when (target) {
-    ComposerTarget.NewThread -> "Ajouter un commentaire"
-    is ComposerTarget.Reply -> target.toPseudo?.let { "Réponse à $it" } ?: "Réponse au fil"
-    is ComposerTarget.Edit -> "Modifier le commentaire"
+internal fun composerTitle(target: ComposerTarget): UiText = when (target) {
+    ComposerTarget.NewThread -> UiText.Resource(R.string.reader_comment_add_label)
+    is ComposerTarget.Reply -> target.toPseudo?.let {
+        UiText.Resource(R.string.reader_comment_reply_label, listOf(it))
+    } ?: UiText.Resource(R.string.reader_comment_reply_thread_label)
+    is ComposerTarget.Edit -> UiText.Resource(R.string.reader_comment_edit_label)
 }
 
-internal fun composerPlaceholder(target: ComposerTarget): String = when (target) {
-    ComposerTarget.NewThread -> "${composerTitle(target)}…"
-    is ComposerTarget.Reply -> "Écrire une réponse…"
-    is ComposerTarget.Edit -> "Modifier le commentaire…"
+internal fun composerPlaceholder(target: ComposerTarget): UiText = when (target) {
+    ComposerTarget.NewThread -> UiText.Resource(R.string.reader_comment_add_hint)
+    is ComposerTarget.Reply -> UiText.Resource(R.string.reader_comment_reply_hint)
+    is ComposerTarget.Edit -> UiText.Resource(R.string.reader_comment_edit_hint)
 }
 
-internal fun composerContext(target: ComposerTarget, replySnippet: String? = null): ComposerContextContent? =
+internal data class CommentComposerContext(val icon: ImageVector, val title: UiText, val snippet: String?)
+
+internal fun composerContext(target: ComposerTarget, replySnippet: String? = null): CommentComposerContext? =
     when (target) {
         ComposerTarget.NewThread -> null
-        is ComposerTarget.Reply -> ComposerContextContent(Icons.AutoMirrored.Filled.Reply, composerTitle(target),
+        is ComposerTarget.Reply -> CommentComposerContext(Icons.AutoMirrored.Filled.Reply, composerTitle(target),
             replySnippet)
-        is ComposerTarget.Edit -> ComposerContextContent(Icons.Outlined.Edit, composerTitle(target))
+        is ComposerTarget.Edit -> CommentComposerContext(Icons.Outlined.Edit, composerTitle(target), null)
     }
 
 /** The message a reply answers, as the sheet recalls it under its title; null outside a reply. */

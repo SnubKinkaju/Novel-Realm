@@ -8,6 +8,7 @@ import java.util.Base64;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.membercomments.MemberCommentResponse.MemberCommentKind;
 
 /** The position after the last comment of a page: its date, then its kind and id, since both tables number apart. */
@@ -38,7 +39,7 @@ record MemberCommentCursorRequest(@Nullable Instant time, String kind, long id) 
             }
         }
 
-        throw SocialAccessService.invalid("Curseur de commentaire invalide.");
+        throw SocialAccessService.invalid(SocialErrorKind.INVALID_COMMENT_CURSOR);
     }
 
     static String after(MemberCommentResponse comment) {

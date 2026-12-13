@@ -24,9 +24,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.message.InvalidMentionException;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, MentionService.class})
@@ -91,8 +92,10 @@ class MentionServiceTest {
         List<Long> crowd = List.of(1L, 2L, 3L, 4L, 5L, 6L);
 
         assertThatThrownBy(() -> mentions.attach(message(author, "@everyone"), crowd))
-                .isInstanceOf(InvalidMentionException.class)
-                .hasMessage("Un message ne peut pas mentionner plus de " + MentionService.MAX_MENTIONS + " personnes");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.TOO_MANY_MENTIONS);
+                    assertThat(error.args()).isEqualTo(Map.of("max", MentionService.MAX_MENTIONS));
+                });
     }
 
     @Test

@@ -20,11 +20,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.data.cardprint.composition.CardTemplate
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
 import com.novelrealm.mobile.core.data.cardprint.drafting.changedText
 import com.novelrealm.mobile.core.data.quotecard.CardAlign
 import com.novelrealm.mobile.core.data.quotecard.CardFamily
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -45,15 +47,19 @@ internal fun LetterLane(context: StageContext, modifier: Modifier = Modifier) {
     val state = context.state
     val card = state.card ?: return
     val rewritten = card.rewrite != null
+    val editText = stringResource(R.string.quote_letter_edit_label)
+    val highlight = stringResource(if (rewritten) R.string.quote_letter_highlight_label
+        else R.string.quote_letter_trim_highlight_label)
+    val restore = stringResource(R.string.quote_letter_restore_label)
 
     Row(modifier, Arrangement.spacedBy(NrSpace.xs, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         TypeControls(context)
-        NrIconButton(NrIconButtonSpec("Modifier le texte", Icons.Outlined.Edit),
+        NrIconButton(NrIconButtonSpec(editText, Icons.Outlined.Edit),
             { context.onAction(ForgeAction.Rewrite(true)) })
-        NrIconButton(NrIconButtonSpec(if (rewritten) "Surligner des mots" else "Couper l’extrait et surligner",
+        NrIconButton(NrIconButtonSpec(highlight,
             if (rewritten) Icons.Outlined.BorderColor else Icons.Outlined.ContentCut, checked = state.trimming),
             { context.onAction(ForgeAction.Excerpt(!state.trimming)) })
-        NrIconButton(NrIconButtonSpec("Revenir au texte d’origine", Icons.Outlined.Restore,
+        NrIconButton(NrIconButtonSpec(restore, Icons.Outlined.Restore,
             state = if (card.changedText) NrButtonStatus.Ready else NrButtonStatus.Disabled),
             { context.onAction(ForgeAction.Edit(CardEdit.Original)) })
     }
@@ -66,14 +72,18 @@ internal fun TypeControls(context: StageContext, modifier: Modifier = Modifier) 
     val template = context.state.scenes.current?.scene?.frame?.template ?: return
     val family = card.look.family ?: if (template.font == "figtree") CardFamily.SANS else CardFamily.SERIF
     val align = card.look.align ?: templateAlign(template)
+    val fontLabel = stringResource(R.string.quote_letter_font_label,
+        if (family == CardFamily.SANS) "Figtree" else "Spectral")
+    val italicLabel = stringResource(R.string.quote_letter_italic_label)
+    val alignmentLabel = stringResource(alignLabel(align))
     val edit = { change: CardEdit -> context.onAction(ForgeAction.Edit(change)) }
 
     Row(modifier, Arrangement.spacedBy(NrSpace.xs), Alignment.CenterVertically) {
-        NrGlyphButton(NrGlyphSpec("Aa", "Police : ${if (family == CardFamily.SANS) "Figtree" else "Spectral"}",
+        NrGlyphButton(NrGlyphSpec("Aa", fontLabel,
             glyphStyle(family)), { edit(CardEdit.Family(nextFamily(family, template))) })
-        NrIconButton(NrIconButtonSpec("Italique", Icons.Outlined.FormatItalic, checked = card.look.italic == true),
+        NrIconButton(NrIconButtonSpec(italicLabel, Icons.Outlined.FormatItalic, checked = card.look.italic == true),
             { edit(CardEdit.Italic(if (card.look.italic == true) null else true)) })
-        NrIconButton(NrIconButtonSpec(alignLabel(align), alignIcon(align)),
+        NrIconButton(NrIconButtonSpec(alignmentLabel, alignIcon(align)),
             { edit(CardEdit.Align(nextAlign(align, template))) })
     }
 }
@@ -118,7 +128,7 @@ private fun alignIcon(align: CardAlign) = when (align) {
 }
 
 private fun alignLabel(align: CardAlign) = when (align) {
-    CardAlign.START -> "Aligné au début"
-    CardAlign.CENTER -> "Centré"
-    CardAlign.END -> "Aligné à la fin"
+    CardAlign.START -> R.string.quote_letter_align_start_label
+    CardAlign.CENTER -> R.string.quote_letter_align_center_label
+    CardAlign.END -> R.string.quote_letter_align_end_label
 }

@@ -34,8 +34,9 @@ class ChapterListFilterTest {
     fun theSearchIgnoresCaseAndReadsTheFallbackTitle() {
         val filter = ChapterListFilter(query = "CHAPITRE 12")
 
-        assertTrue(filter.matches(row(12)))
-        assertFalse(filter.matches(row(12, title = "Le désert")))
+        assertTrue(filter.matches(row(12), "Chapitre %s"))
+        assertTrue(filter.copy(query = "Chapter 12").matches(row(12), "Chapter %s"))
+        assertFalse(filter.matches(row(12, title = "Le désert"), "Chapitre %s"))
     }
 
     @Test

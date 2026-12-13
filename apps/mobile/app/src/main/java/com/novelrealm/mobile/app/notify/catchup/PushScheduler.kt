@@ -22,7 +22,7 @@ private const val POLLING_MINUTES = 30L
 /** Asks WorkManager for the catch-up, once or every half hour, on a network. */
 class PushScheduler(context: Context) {
 
-    private val appContext: Context = context.applicationContext
+    private val appContext: Context = context
 
     private val online: Constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 

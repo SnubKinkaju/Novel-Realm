@@ -8,12 +8,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -86,7 +86,7 @@ class ProfileCommentsViewModel(
 
         when (result) {
             is ApiResult.Success -> pager.change { items -> items.filterNot { it.rowId == comment.rowId } }
-            is ApiResult.Error -> local.update { it.copy(message = result.memberMessage()) }
+            is ApiResult.Error -> local.update { it.copy(message = result.toUiText()) }
         }
     }
 

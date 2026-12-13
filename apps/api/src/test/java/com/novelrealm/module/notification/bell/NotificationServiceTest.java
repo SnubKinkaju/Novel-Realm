@@ -38,6 +38,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.read.NotificationReadResponse;
+import com.novelrealm.platform.web.ApiException;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
@@ -170,7 +171,11 @@ class NotificationServiceTest {
     void getOfANotificationOfAnotherUserIsNotFound() {
         when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.get(EMAIL, 9L)).isInstanceOf(NotificationNotFoundException.class);
+        assertThatThrownBy(() -> service.get(EMAIL, 9L))
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(NotificationErrorKind.NOTIFICATION_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
     }
 
     @Test
@@ -229,8 +234,10 @@ class NotificationServiceTest {
         when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.markRead(EMAIL, 9L))
-                .isInstanceOf(NotificationNotFoundException.class)
-                .hasMessage("Notification introuvable (id 9)");
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.code()).isEqualTo(NotificationErrorKind.NOTIFICATION_NOT_FOUND);
+                    assertThat(error.args()).isEqualTo(Map.of());
+                });
         verify(events, never()).publishEvent(any(NotificationReadEvent.class));
     }
 

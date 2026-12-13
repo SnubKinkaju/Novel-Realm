@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -36,10 +37,10 @@ class NovelLookupScreenTest {
             }
         }
 
-        compose.onNodeWithText("Aucun roman").assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_no_results_empty)).assertIsDisplayed()
         compose.runOnIdle { page.value = ExploreUiState(error = error) }
-        compose.onNodeWithText("Connexion indisponible").assertIsDisplayed()
-        compose.onNodeWithText("Réessayer").performClick()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.explore_connection_unavailable_message)).assertIsDisplayed()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).performClick()
         assertEquals(listOf(ExploreAction.Retry), actions)
 
         compose.runOnIdle { page.value = ExploreUiState(novels = listOf(book), pageError = error) }
@@ -48,7 +49,7 @@ class NovelLookupScreenTest {
         compose.onAllNodes(row).assertCountEquals(1)
         compose.onNode(row).performClick()
         assertEquals(listOf(book.id), opened)
-        compose.onNodeWithText("Réessayer").performClick()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).performClick()
         assertEquals(listOf(ExploreAction.Retry, ExploreAction.LoadMore), actions)
 
         compose.runOnIdle {
@@ -57,9 +58,11 @@ class NovelLookupScreenTest {
 
         compose.onNode(row).assertIsDisplayed()
         compose.onNodeWithText("Brumes").assertIsDisplayed()
-        compose.onNodeWithText("Réessayer").assertDoesNotExist()
+        compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).assertDoesNotExist()
         compose.onNodeWithText("Fantasy").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Retour").performClick()
+        compose.onNodeWithContentDescription(appString(com.novelrealm.mobile.R.string.common_back)).performClick()
         assertEquals(1, backs)
     }
 }
+
+private fun appString(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

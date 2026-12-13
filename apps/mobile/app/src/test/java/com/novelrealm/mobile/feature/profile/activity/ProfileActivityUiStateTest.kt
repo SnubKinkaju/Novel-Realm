@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
+import java.util.Locale
 
 class ProfileActivityUiStateTest {
     @Test
@@ -15,9 +16,9 @@ class ProfileActivityUiStateTest {
         val posts = listOf(post(1, "2026-12-01T10:00:00Z"), post(2, "2026-11-30T23:30:00Z"),
             post(3, "2026-11-02T08:00:00Z"))
 
-        val months = activityMonths(posts, ZoneId.of("Europe/Paris"))
+        val months = activityMonths(posts, ZoneId.of("Europe/Paris"), Locale.ENGLISH)
 
-        assertEquals(listOf("Décembre 2026", "Novembre 2026"), months.map { it.label })
+        assertEquals(listOf("December 2026", "November 2026"), months.map { it.label })
         assertEquals(listOf(1L, 2L), months.first().posts.map { it.id })
     }
 

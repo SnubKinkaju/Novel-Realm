@@ -27,10 +27,13 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,11 +41,13 @@ import org.junit.Rule
 import org.junit.Test
 
 class NrSnackbarHostTest {
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
+
     @get:Rule
     val compose = createComposeRule()
 
     private val bar = SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)
-    private val first = NrNotice("first", "Lecture retirée", "Annuler")
+    private val first = NrNotice("first", "Lecture retirée", resources.getString(R.string.common_undo))
 
     @Test
     fun shortNoticeFloatsAboveTheMeasuredDockAndThenNavigation() {
@@ -66,13 +71,17 @@ class NrSnackbarHostTest {
             assertEquals(8f, (edge - bounds.bottom).value, 0.6f)
         }
 
-        compose.onNodeWithContentDescription("Fermer le message").assertDoesNotExist()
+        val dismiss = resources.getString(R.string.kit_snackbar_dismiss_description)
+        val action = compose.onNode(bar).fetchSemanticsNode().config[SemanticsActions.Dismiss]
+
+        assertEquals(dismiss, action.label)
+        compose.onNodeWithContentDescription(dismiss).assertDoesNotExist()
     }
 
     @Test
     fun largeTypeKeepsTheActionBesideOneLineOfMessage() {
         val message = "Une lecture a été retirée de votre historique. ".repeat(6)
-        val queue = NrNoticeQueue(listOf(first.copy(message = message))) { _, _ -> }
+        val queue = NrNoticeQueue(listOf(first.copy(message = UiText.Raw(message)))) { _, _ -> }
         compose.setContent {
             val density = Density(LocalDensity.current.density, 2f)
             CompositionLocalProvider(LocalDensity provides density) {
@@ -86,7 +95,7 @@ class NrSnackbarHostTest {
         label.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
 
         val text = label.getUnclippedBoundsInRoot()
-        val action = compose.onNodeWithText("Annuler").getUnclippedBoundsInRoot()
+        val action = compose.onNodeWithText(resources.getString(R.string.common_undo)).getUnclippedBoundsInRoot()
 
         assertEquals(1, layouts.single().lineCount)
         assertTrue(layouts.single().isLineEllipsized(0))
@@ -142,7 +151,7 @@ class NrSnackbarHostTest {
         compose.onNodeWithText("Lecture enregistrée").assertExists()
         compose.mainClock.advanceTimeBy(2_100L)
         compose.mainClock.advanceTimeBy(30_000L)
-        compose.onNodeWithText("Annuler").performClick()
+        compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()
         assertEquals(listOf(NrNoticeResult.Expired, NrNoticeResult.Performed), results)
         assertEquals(setOf(4_000L to false, 6_000L to true), requests)
     }

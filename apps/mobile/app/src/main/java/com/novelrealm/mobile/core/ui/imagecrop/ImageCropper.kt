@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
@@ -77,7 +79,8 @@ fun ImageCropper(request: ImageCropRequest, onApply: (CroppedImage) -> Unit, onC
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when {
                         ready != null && crop != null -> CropCanvas(ready.image, request.target.circle, crop)
-                        source == CropSource.Unreadable -> NrText(NrTextRole.Body, "Image illisible")
+                        source == CropSource.Unreadable -> NrText(NrTextRole.Body,
+                            stringResource(R.string.ui_crop_unreadable_message))
                         else -> NrProgress()
                     }
                 }
@@ -103,9 +106,12 @@ private data class CropBarModel(val apply: NrButtonStatus, val moved: Boolean) {
 private fun CropBar(model: CropBarModel, onCancel: () -> Unit, onReset: () -> Unit, onApply: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(NrSpace.xs), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        NrIconButton(NrIconButtonSpec("Annuler", Icons.Outlined.Close), onCancel)
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_cancel), Icons.Outlined.Close), onCancel)
         Spacer(Modifier.weight(1f))
-        NrIconButton(NrIconButtonSpec("Réinitialiser", Icons.Outlined.RestartAlt, state = model.reset), onReset)
-        NrButton(NrButtonSpec("Appliquer", state = model.apply), onApply, Modifier.padding(end = NrSpace.sm))
+        NrIconButton(
+            NrIconButtonSpec(stringResource(R.string.common_reset), Icons.Outlined.RestartAlt, state = model.reset),
+            onReset)
+        NrButton(NrButtonSpec(stringResource(R.string.common_apply), state = model.apply), onApply,
+            Modifier.padding(end = NrSpace.sm))
     }
 }

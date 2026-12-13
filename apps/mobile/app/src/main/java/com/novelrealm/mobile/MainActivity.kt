@@ -1,5 +1,6 @@
 package com.novelrealm.mobile
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.app.notify.display.pushTargetOf
 import com.novelrealm.mobile.app.root.AppRootAction
 import com.novelrealm.mobile.app.root.AppRootScreen
 import com.novelrealm.mobile.app.root.AppRootViewModel
+import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.ui.startup.FirstDrawGate
 import com.novelrealm.mobile.core.ui.startup.FirstDrawOwner
 
@@ -27,6 +29,12 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
     override val firstDrawGate: FirstDrawGate get() = gate
 
     private var printing: CardPrinting? = null
+
+    // Below Android 13, and while no language is chosen, the system does not apply the app's language: the activity
+    // takes it here, before its resources exist.
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.PostMediaResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -34,14 +37,18 @@ fun PostImages(media: List<PostMediaResponse>, events: ArticleEvents, modifier: 
         val item = media[index]
 
         AsyncImage(resolveImageUrl(item.url), item.alt, place.fillMaxSize().background(mediaColour(item.colour))
-            .mediaTap("Agrandir l’image", events) { events.media(index) }, contentScale = ContentScale.Crop)
+            .mediaTap(stringResource(R.string.ui_post_expand_image_description), events) { events.media(index) },
+                contentScale = ContentScale.Crop)
     }
 }
 
 /** A tap on a post's media opens it in the viewer; a long press opens the post's menu, as anywhere on the post. */
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+@ReadOnlyComposable
 internal fun Modifier.mediaTap(label: String, events: ArticleEvents, open: () -> Unit): Modifier =
-    combinedClickable(onClickLabel = label, onLongClickLabel = events.menu?.let { "Actions de la publication" },
+    combinedClickable(onClickLabel = label,
+        onLongClickLabel = events.menu?.let { stringResource(R.string.ui_post_actions_description) },
         onLongClick = events.menu, onClick = open)
 
 /**

@@ -26,12 +26,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -113,7 +115,8 @@ private fun MailboxContent(page: MailboxPage, modifier: Modifier = Modifier) {
     val rows = state.shownRows.filterNot { it.id in page.session.removed }
     val feedback = messageFeedback(state.loading && !state.searching, state.writeError ?: state.error,
         rows.isNotEmpty()) { page.send(MailboxAction.Retry) }
-    val bar = if (state.searching) null else NrTopBarSpec("Messages", page.nav.onBack,
+    val bar = if (state.searching) null else NrTopBarSpec(stringResource(R.string.messages_mailbox_title),
+        page.nav.onBack,
         actions = { MailboxActions({ page.send(MailboxAction.Search("")) }, page.nav.onSettings) })
     val writes = state.folder == Mailbox.Inbox && !state.searching
 
@@ -140,11 +143,14 @@ private fun MailboxContent(page: MailboxPage, modifier: Modifier = Modifier) {
 private fun NewMessageButton(page: MailboxPage, modifier: Modifier = Modifier) {
     val shown = page.state.notices.isNotEmpty() || page.session.notices.isNotEmpty()
     val motion = materialAppearance().motion
+    val description = stringResource(R.string.messages_mailbox_new_message_description)
     val lift by animateDpAsState(if (shown) NrSize.touch else NrSpace.none,
         if (motion == NrMotion.Full) tween(Duration.normal) else snap(), label = "fab lift")
 
     Box(modifier.padding(NrSpace.lg).padding(bottom = lift)) {
-        FloatingActionButton(page.nav.onCompose, Modifier.semantics { contentDescription = "Nouveau message" },
+        FloatingActionButton(page.nav.onCompose, Modifier.semantics {
+            contentDescription = description
+        },
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
             Icon(NrGlyphs.NewMessage, null, Modifier.size(NrSize.iconAction))
         }
@@ -191,23 +197,27 @@ private fun MailboxList(page: MailboxPage, list: LazyListState) {
 
 @Composable
 private fun RequestsAbout() {
-    Text("Des lecteurs que vous ne suivez pas. Ils ne savent pas que vous avez lu leur message tant que vous ne " +
-        "l’acceptez pas.", Modifier.padding(horizontal = NrSpace.lg).padding(top = NrSpace.xs, bottom = NrSpace.md),
+    Text(stringResource(R.string.messages_mailbox_requests_intro),
+        Modifier.padding(horizontal = NrSpace.lg).padding(top = NrSpace.xs, bottom = NrSpace.md),
         MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable
 private fun LazyItemScope.MailboxEmpty(page: MailboxPage) {
     val state = page.state
-    val write = EmptyScreenCommand("Écrire", NrGlyphs.NewMessage, page.nav.onCompose)
+    val write = EmptyScreenCommand(stringResource(R.string.messages_mailbox_write_label), NrGlyphs.NewMessage,
+        page.nav.onCompose)
 
     when {
-        state.searching -> EmptyContent("Aucune conversation trouvée", Modifier.fillParentMaxSize())
-        state.folder == Mailbox.Requests -> EmptyContent("Aucune demande", Modifier.fillParentMaxSize())
+        state.searching -> EmptyContent(stringResource(R.string.messages_mailbox_search_empty),
+            Modifier.fillParentMaxSize())
+        state.folder == Mailbox.Requests -> EmptyContent(stringResource(R.string.messages_mailbox_requests_empty),
+            Modifier.fillParentMaxSize())
         page.filters.current == MailboxFilter.Unread ->
-            EmptyContent("Aucune conversation non lue", Modifier.fillParentMaxSize())
-        state.folder == Mailbox.Archived -> EmptyContent("Aucune conversation archivée", Modifier.fillParentMaxSize())
-        else -> EmptyContent("Aucun message. Écrivez à un lecteur pour parler d'un chapitre ou partager une citation.",
+            EmptyContent(stringResource(R.string.messages_mailbox_unread_empty), Modifier.fillParentMaxSize())
+        state.folder == Mailbox.Archived -> EmptyContent(stringResource(R.string.messages_mailbox_archived_empty),
+            Modifier.fillParentMaxSize())
+        else -> EmptyContent(stringResource(R.string.messages_mailbox_empty),
             Modifier.fillParentMaxSize(), listOf(write))
     }
 }

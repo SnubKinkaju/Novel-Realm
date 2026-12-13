@@ -2,30 +2,31 @@ package com.novelrealm.module.passage.quote;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService.BlockResolution;
+import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuotedRange;
 import com.novelrealm.module.passage.quote.QuoteResponse.QuotePlace;
 import com.novelrealm.module.passage.quotecard.QuoteCardService;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The quotes a reader keeps. The text is cut out of the chapter here from the coordinates the client sends, so that it
@@ -34,8 +35,6 @@ import com.novelrealm.module.passage.quotecard.QuoteCardService;
  */
 @Service
 public class QuoteService {
-
-    private static final String EMPTY_SELECTION = "La sélection est vide";
 
     private final QuoteRepository quoteRepository;
     private final ChapterCatalogService chapterCatalog;
@@ -60,7 +59,7 @@ public class QuoteService {
      * Keeps the quote, or returns the one the reader already kept over the same range: opening a card from a selection
      * saves its quote each time, and must not add a copy each time.
      *
-     * @throws InvalidPassageException when the block is not in the chapter, or the selection empty or too long
+     * @throws ApiException when the block is not in the chapter, or the selection empty or too long
      */
     @Transactional
     QuoteCreation create(String email, Long chapterId, CreateQuoteRequest request) {
@@ -158,7 +157,7 @@ public class QuoteService {
             int last = request.endBlockIndex() == null ? first : request.endBlockIndex();
 
             if (first < 0 || last < first || last >= blocks.size()) {
-                throw new InvalidPassageException("Ce passage n'existe pas dans ce chapitre");
+                throw new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
             }
 
             QuoteRange range = normalize(blocks, request, last);
@@ -187,11 +186,11 @@ public class QuoteService {
 
         private void validateOffsets(List<String> blocks) {
             if (first == last && end <= start) {
-                throw new InvalidPassageException(EMPTY_SELECTION);
+                throw new ApiException(PassageErrorKind.SELECTION_EMPTY);
             }
 
             if (splitsCharacter(blocks.get(first), start) || splitsCharacter(blocks.get(last), end)) {
-                throw new InvalidPassageException("La sélection coupe un caractère");
+                throw new ApiException(PassageErrorKind.SELECTION_SPLITS_CHARACTER);
             }
         }
 
@@ -206,13 +205,12 @@ public class QuoteService {
                 excerpt.append(selectedPart(blocks.get(index), index));
 
                 if (excerpt.length() > PassageAnnotationEntity.MAX_QUOTED_LENGTH) {
-                    throw new InvalidPassageException(
-                            "Une citation ne peut pas dépasser " + PassageAnnotationEntity.MAX_QUOTED_LENGTH + " caractères");
+                    throw new ApiException(PassageErrorKind.QUOTE_TOO_LONG, Map.of("max", PassageAnnotationEntity.MAX_QUOTED_LENGTH));
                 }
             }
 
             if (excerpt.isEmpty()) {
-                throw new InvalidPassageException(EMPTY_SELECTION);
+                throw new ApiException(PassageErrorKind.SELECTION_EMPTY);
             }
 
             QuoteSpan span = first == last ? null : new QuoteSpan(last, rangeHash(blockHashes(blocks.subList(first, last + 1))));
@@ -266,6 +264,6 @@ public class QuoteService {
 
     private PassageAnnotationEntity findOwn(long userId, Long quoteId) {
         return quoteRepository.findByIdAndUserIdAndKind(quoteId, userId, PassageAnnotationKind.QUOTE)
-                .orElseThrow(() -> new QuoteNotFoundException(quoteId));
+                .orElseThrow(() -> new ApiException(PassageErrorKind.QUOTE_NOT_FOUND));
     }
 }

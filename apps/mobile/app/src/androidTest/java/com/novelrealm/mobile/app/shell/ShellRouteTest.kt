@@ -3,6 +3,8 @@ package com.novelrealm.mobile.app.shell
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
@@ -27,7 +29,9 @@ class ShellRouteTest {
         }
 
         compose.onNodeWithContentDescription("Messages").performClick()
-        compose.onNodeWithContentDescription("Notifications").performClick()
+        compose.onNodeWithContentDescription(text(R.string.common_notifications_title)).performClick()
         compose.runOnIdle { assertEquals(listOf(MailboxRoute(), InboxRoute), destinations) }
     }
 }
+
+private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

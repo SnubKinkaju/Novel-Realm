@@ -31,7 +31,7 @@ function queryString(query: object | undefined): string {
 const holdsFile = (body: object): boolean => Object.values(body).some((value) => value instanceof Blob)
 
 /** A body holding a file goes as multipart: the browser writes its Content-Type with the boundary. */
-function encodeBody(body: unknown): Pick<RequestInit, 'body' | 'headers'> {
+function encodeBody(body: unknown): { body?: BodyInit; headers?: Record<string, string> } {
   if (body === undefined) return {}
 
   if (typeof body === 'object' && body !== null && holdsFile(body)) {
@@ -53,10 +53,12 @@ function encodeBody(body: unknown): Pick<RequestInit, 'body' | 'headers'> {
  * renews the cookie itself, so there is no refresh to retry.
  */
 async function sendRequest(path: string, request: ApiRequest): Promise<Response> {
+  const encoded = encodeBody(request.body)
   const response = await fetch(`${API_ORIGIN}${path}${queryString(request.query)}`, {
     method: request.method,
     credentials: 'include',
-    ...encodeBody(request.body),
+    ...encoded,
+    headers: { ...encoded.headers, 'Accept-Language': 'fr' },
     ...(request.signal === undefined ? {} : { signal: request.signal }),
   })
 

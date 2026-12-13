@@ -13,6 +13,8 @@ import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.socialfeed.timeline.feedMessage
@@ -44,7 +46,8 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
 
     fun onAction(action: PostAction) {
         when (action) {
-            is PostAction.Withdraw -> removals.stage(action.post.id, "Publication supprimée") {
+            is PostAction.Withdraw -> removals.stage(action.post.id,
+                UiText.Resource(R.string.feed_post_deleted_message)) {
                 val delete = PostAction.Moderate(action.post, PostModeration.Delete)
 
                 delete.applyResult(moderate(delete, retry = false)) { copy(removed = PostModeration.Delete) }
@@ -121,7 +124,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
 
             state.update {
                 it.copy(post = it.post?.copy(reacted = reacted, reactionCount = count),
-                    notice = "Impossible d’enregistrer votre j’aime.".takeIf { result is ApiResult.Error })
+                    notice = UiText.Resource(R.string.feed_like_failed_message).takeIf { result is ApiResult.Error })
             }
 
             reacting = false
@@ -184,7 +187,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         if (index < 0 || postId == null) return
 
         val removed = IndexedValue(index, reply)
-        replyRemovals.stage(removed, "Réponse supprimée") {
+        replyRemovals.stage(removed, UiText.Resource(R.string.feed_reply_deleted_message)) {
             val result = posts.removeReply(postId, reply.id)
 
             if (result is ApiResult.Error) state.update { it.restoring(removed).copy(notice = result.feedMessage()) }

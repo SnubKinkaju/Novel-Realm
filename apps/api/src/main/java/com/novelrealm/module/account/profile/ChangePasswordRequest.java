@@ -6,11 +6,11 @@ import jakarta.validation.constraints.Size;
 import com.novelrealm.module.account.user.PasswordLengthValidator;
 
 record ChangePasswordRequest(
-        @NotBlank(message = "Le mot de passe actuel est obligatoire")
+        @NotBlank(message = "{CURRENT_PASSWORD_REQUIRED}")
         String currentPassword,
 
-        @NotBlank(message = "Le nouveau mot de passe est obligatoire")
-        @Size(min = 8, message = "Le nouveau mot de passe doit faire au moins 8 caractères")
+        @NotBlank(message = "{NEW_PASSWORD_REQUIRED}")
+        @Size(min = 8, message = "{PASSWORD_TOO_SHORT}")
         @PasswordLengthValidator.WithinBcryptLimit
         String newPassword
 ) {}

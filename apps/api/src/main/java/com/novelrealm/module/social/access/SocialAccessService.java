@@ -2,12 +2,11 @@ package com.novelrealm.module.social.access;
 
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class SocialAccessService {
@@ -36,7 +35,7 @@ public class SocialAccessService {
 
     public void lockOther(long viewer, long member) {
         if (viewer == member) {
-            throw invalid("Choisissez un autre membre.");
+            throw invalid(SocialErrorKind.SELF_TARGET);
         }
 
         lockMembers(viewer, member);
@@ -51,11 +50,15 @@ public class SocialAccessService {
         }
     }
 
-    public static ResponseStatusException unavailable() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Ressource indisponible.");
+    public static ApiException unavailable() {
+        return new ApiException(SocialErrorKind.RESOURCE_UNAVAILABLE);
     }
 
-    public static ResponseStatusException invalid(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public static ApiException invalid(SocialErrorKind code) {
+        return new ApiException(code);
+    }
+
+    public static ApiException conflict(SocialErrorKind code) {
+        return new ApiException(code);
     }
 }

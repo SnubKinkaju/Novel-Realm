@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.reader.comment.discussion
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +40,7 @@ class ChapterCommentsUiStateTest {
     @Test
     fun openingTheComposerClearsThePreviousAttempt() {
         val previous = ChapterCommentsUiState(
-            sendError = "Échec",
+            sendError = UiText.Resource(R.string.error_request_failed_message),
             mentions = MentionSuggestionsUiState("A", listOf(mentionSuggestion(1, "Alice"))),
             attachedGif = gif,
         )
@@ -65,7 +67,7 @@ class ChapterCommentsUiStateTest {
             draft = "Brouillon",
             attachedGif = gif,
             gifPickerOpen = true,
-            sendError = "Échec",
+            sendError = UiText.Resource(R.string.error_request_failed_message),
         )
 
         val closed = open.withComposerClosed()
@@ -140,7 +142,7 @@ class ChapterCommentsUiStateTest {
 
     @Test
     fun theTitleOfTheCommentsShowsTheirCountOnceThereIsOne() {
-        assertEquals("Commentaires", commentsTitle(0))
-        assertEquals("Commentaires · 4", commentsTitle(4))
+        assertEquals(UiText.Resource(R.string.reader_passage_title), commentsTitle(0))
+        assertEquals(UiText.Plural(R.plurals.reader_comment_count_title, 4), commentsTitle(4))
     }
 }

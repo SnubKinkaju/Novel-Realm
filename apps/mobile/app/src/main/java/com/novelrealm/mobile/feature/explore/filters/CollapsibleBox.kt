@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,10 +29,12 @@ import com.novelrealm.mobile.core.designsystem.theme.header
 @Composable
 internal fun CollapsibleBox(heading: String, content: @Composable () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val expandedLabel = stringResource(com.novelrealm.mobile.R.string.explore_expanded_state)
+    val collapsedLabel = stringResource(com.novelrealm.mobile.R.string.explore_collapsed_state)
 
     Column {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }
-            .semantics { stateDescription = if (expanded) "Développé" else "Réduit" }
+            .semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel }
             .padding(horizontal = 24.dp, vertical = 12.dp)) {
             Text(heading, style = MaterialTheme.typography.header)
 

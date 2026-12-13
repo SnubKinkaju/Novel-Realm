@@ -1,7 +1,9 @@
 package com.novelrealm.module.messaging.delivery;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ResourceBundle;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,27 +42,29 @@ public class MessagingPushService {
                         "payloadType", "DIRECT_MESSAGE", "channel", CHANNEL, "recipientId", Long.toString(event.recipientId()),
                         "conversationId", Long.toString(event.conversationId()), "messageId", Long.toString(event.messageId()),
                         "senderId", Long.toString(row.senderId()), "senderName", directory.requireCard(row.senderId()).pseudo(),
-                        "preview", row.preview(), "groupKey", "dm:" + event.conversationId()));
+                        "preview", row.preview(), "previewKind", row.previewKind(), "groupKey", "dm:" + event.conversationId()));
     }
 
-    private record PushRow(long senderId, MessageKind kind, @Nullable String body, boolean previews) {
+    record PushRow(long senderId, MessageKind kind, @Nullable String body, boolean previews) {
+        private static final ResourceBundle LABELS = ResourceBundle.getBundle("i18n.messaging.push", Locale.ROOT);
+
         String preview() {
-            if (!previews) {
-                return "Nouveau message";
+            if (!previews || kind != MessageKind.TEXT) {
+                return LABELS.getString(previews ? kind.name() : "HIDDEN");
             }
 
-            return switch (kind) {
-                case TEXT -> {
-                    String text = body == null ? "" : body.replaceAll("\\s+", " ").strip();
-                    int end = text.offsetByCodePoints(0, Math.min(120, text.codePointCount(0, text.length())));
-                    yield text.substring(0, end);
-                }
-                case GIF -> "GIF";
-                case NOVEL -> "Roman partagé";
-                case CHAPTER -> "Chapitre partagé";
-                case QUOTE -> "Citation partagée";
-                case POST -> "Publication partagée";
-            };
+            String text = body == null ? "" : body.replaceAll("\\s+", " ").strip();
+            int end = text.offsetByCodePoints(0, Math.min(120, text.codePointCount(0, text.length())));
+
+            return text.substring(0, end);
+        }
+
+        String previewKind() {
+            if (!previews) {
+                return "HIDDEN";
+            }
+
+            return kind.name();
         }
     }
 }

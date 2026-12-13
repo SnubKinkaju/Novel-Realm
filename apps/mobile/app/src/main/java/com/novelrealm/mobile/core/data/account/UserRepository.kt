@@ -10,6 +10,7 @@ import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -49,6 +50,12 @@ class UserRepository(
 ) {
 
     suspend fun getMe(): ApiResult<UserResponse> = safeApiCall { profileApi.me() }.alsoOwnImages()
+
+    suspend fun syncLanguage(language: String) {
+        val account = getMe().dataOrNull() ?: return
+
+        if (account.language != language) safeApiCall { profileApi.updateMe(UpdateProfileRequest(language = language)) }
+    }
 
     /**
      * Every answer that carries the account keeps its banner for the theme « À partir de la bannière », and its avatar

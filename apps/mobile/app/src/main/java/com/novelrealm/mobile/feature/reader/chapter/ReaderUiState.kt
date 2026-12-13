@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
@@ -15,13 +16,12 @@ import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
+import com.novelrealm.mobile.core.ui.error.toUiText
 import kotlin.math.abs
-
-private const val CONNECTION_FAILURE = "Impossible de charger les données. Vérifiez votre connexion et réessayez."
 
 const val FINISHED_PERCENT = 100
 const val NO_SAVED_PERCENT = -1
@@ -29,7 +29,7 @@ const val NO_SAVED_PERCENT = -1
 /** The resume position is written again only once the reader has moved at least this many points. */
 private const val POSITION_SAVE_STEP = 3
 
-data class ReaderNotice(val id: Long, val message: String)
+data class ReaderNotice(val id: Long, val message: UiText)
 
 data class ReaderUiState(
     /** What the reader was opened for, which applies to the chapter it names until the reader shows another. */
@@ -37,7 +37,7 @@ data class ReaderUiState(
     val isLoading: Boolean = true,
     /** A neighbour is loading in place of the current chapter, which stays on screen with its bars meanwhile. */
     val loadingAdjacent: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val chapter: ChapterDetailResponse? = null,
     val book: NovelDetailResponse? = null,
     val chapters: List<ChapterResponse> = emptyList(),
@@ -105,14 +105,6 @@ fun resumePercent(progress: ChapterProgress?): Int =
 internal fun ReaderRoute.openingPercent(chapterId: Long, saved: Map<Long, ChapterProgress>): Int =
     if (fromTop && chapterId == this.chapterId) 0 else resumePercent(saved[chapterId])
 
-internal fun ApiResult.Error.readerMessage(): String = when (code) {
-    null -> withoutStatus(CONNECTION_FAILURE)
-    HTTP_UNAUTHORIZED -> "Votre session a expiré. Reconnectez-vous."
-    HTTP_FORBIDDEN -> "Vous n’avez pas accès à ce contenu."
-    HTTP_NOT_FOUND -> "Ce contenu n’est plus disponible."
-    else -> "Le serveur n’a pas pu répondre. Réessayez."
-}
-
 @Composable
 internal fun readerPhase(uiState: ReaderUiState, onAction: (ReaderAction) -> Unit): NrPhase {
     val error = uiState.error
@@ -121,16 +113,21 @@ internal fun readerPhase(uiState: ReaderUiState, onAction: (ReaderAction) -> Uni
     return when {
         uiState.isLoading -> NrPhase.Loading(NrSkeletonPattern.Text)
         error != null -> {
-            val retry = NrMessageActionSpec("Réessayer", { onAction(ReaderAction.Retry) })
+            val retry = NrMessageActionSpec(stringResource(R.string.common_retry), { onAction(ReaderAction.Retry) })
 
-            if (!networkAvailable() && error == CONNECTION_FAILURE) {
-                val message = NrMessage("Hors connexion", "Reconnectez-vous pour charger le chapitre.", retry)
+            if (!networkAvailable() && error == UiText.Resource(R.string.error_network_unreachable_message)) {
+                val message = NrMessage(stringResource(R.string.reader_phase_offline_title),
+                    stringResource(R.string.reader_phase_offline_message), retry)
                 NrPhase.Offline(message, cached)
             } else {
-                NrPhase.Error(NrMessage("Chapitre indisponible", error, retry), cached)
+                NrPhase.Error(
+                    NrMessage(stringResource(R.string.reader_phase_unavailable_title), error.resolve(), retry),
+                    cached,
+                )
             }
         }
-        uiState.chapter?.content.isNullOrBlank() -> NrPhase.Empty(NrMessage("Aucun texte", ""))
+        uiState.chapter?.content.isNullOrBlank() ->
+            NrPhase.Empty(NrMessage(stringResource(R.string.reader_phase_empty_title), ""))
         else -> NrPhase.Content
     }
 }
@@ -140,7 +137,7 @@ internal class ReaderProgress(
     private val onReadChanged: (Long, Boolean) -> Unit,
     private val progressRepository: ProgressRepository,
     private val write: (suspend () -> Unit) -> Unit,
-    private val notice: (String) -> Unit,
+    private val notice: (UiText) -> Unit,
 ) {
     var entries: Map<Long, ChapterProgress> = emptyMap()
     private var finishedChapter: Long? = null
@@ -196,7 +193,7 @@ internal class ReaderProgress(
             if (result is ApiResult.Error) {
                 if (finishedChapter == id) finishedChapter = null
                 updateProgress(previous)
-                notice(result.readerMessage())
+                notice(result.toUiText(ServerUnavailable))
             }
         }
     }
@@ -225,7 +222,7 @@ internal class ReaderFavorites(
     private val favoriteRepository: FavoriteRepository,
     private val onFavoriteChanged: (Long, Boolean) -> Unit,
     private val write: (suspend () -> Unit) -> Unit,
-    private val notice: (String) -> Unit,
+    private val notice: (UiText) -> Unit,
 ) {
     var ids: Set<Long> = emptySet()
     private val pending = mutableSetOf<Long>()
@@ -248,7 +245,7 @@ internal class ReaderFavorites(
             if (result is ApiResult.Error) {
                 if ((id in ids) != saved) {
                     update(id, saved)
-                    notice(result.readerMessage())
+                    notice(result.toUiText(ServerUnavailable))
                 }
 
                 return

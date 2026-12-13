@@ -4,7 +4,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,21 +13,23 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind.Platform;
 
 /**
  * The uploaded images on disk: they are written under the upload directory, which {@link UploadsConfig} serves under
@@ -40,20 +41,9 @@ public class FileStorageService {
 
     static final String PUBLIC_PREFIX = "/uploads/";
 
-    static final String MISSING_FILE = "Aucun fichier reçu";
-    static final String UNSUPPORTED_FORMAT = "Format non pris en charge (JPG, PNG ou WebP)";
-    private static final String TOO_LARGE = "Fichier trop volumineux (max %d Mo)";
-    private static final String READ_FAILURE = "Lecture du fichier envoyé impossible";
-    private static final String WRITE_FAILURE = "Écriture du fichier impossible";
-
-    private static final String UNREADABLE = "Image illisible (JPG ou PNG).";
-
     /** The long edge of a re-encoded image, and its JPEG quality. */
     static final int LONG_EDGE = 2048;
     static final float QUALITY = 0.85f;
-
-    /** A decompression bomb is refused before its pixels are allocated. */
-    static final long MAXIMUM_PIXELS = 50_000_000L;
 
     private static final String FILE_NAME = "u%d-%s.%s";
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
@@ -74,7 +64,7 @@ public class FileStorageService {
      * Stores an image of an owner under this directory of the uploads, within its size limit, and returns its public
      * path.
      *
-     * @throws InvalidUploadException when the file is missing, too large, or not a JPEG, PNG or WebP image
+     * @throws ApiException when the file is missing, too large, or not a JPEG, PNG or WebP image
      */
     public String storeImage(MultipartFile file, Long ownerId, String directory, int maximumMegabytes) {
         byte[] bytes = readImage(file, maximumMegabytes);
@@ -87,8 +77,7 @@ public class FileStorageService {
      * on its long edge, which leaves every metadata behind, location included, and measures its average colour for the
      * placeholder a client draws first. The caller stores it with {@link #storeBytes}.
      *
-     * @throws InvalidUploadException when the file is missing, too large, not a JPEG, PNG or WebP image, cannot be
-     *                                decoded, or holds too many pixels
+     * @throws ApiException for a missing, oversized, unsupported or unreadable image
      */
     public EncodedImage readEncodedImage(MultipartFile file, int maximumMegabytes) {
         return encode(readImage(file, maximumMegabytes));
@@ -96,17 +85,17 @@ public class FileStorageService {
 
     private byte[] readImage(MultipartFile file, int maximumMegabytes) {
         if (file == null || file.isEmpty()) {
-            throw new InvalidUploadException(MISSING_FILE);
+            throw new ApiException(Platform.UPLOAD_MISSING);
         }
 
         if (file.getSize() > maximumMegabytes * BYTES_PER_MEGABYTE) {
-            throw new InvalidUploadException(TOO_LARGE.formatted(maximumMegabytes));
+            throw new ApiException(Platform.UPLOAD_TOO_LARGE, Map.of("maxMegabytes", maximumMegabytes));
         }
 
         byte[] bytes = read(file);
 
         if (detectExtension(bytes).isEmpty()) {
-            throw new InvalidUploadException(UNSUPPORTED_FORMAT);
+            throw new ApiException(Platform.UPLOAD_UNSUPPORTED_FORMAT);
         }
 
         return bytes;
@@ -160,7 +149,7 @@ public class FileStorageService {
         try {
             return file.getBytes();
         } catch (IOException exception) {
-            throw new UncheckedIOException(READ_FAILURE, exception);
+            throw new UncheckedIOException("Could not read the uploaded file", exception);
         }
     }
 
@@ -170,7 +159,7 @@ public class FileStorageService {
 
             return Files.write(directory.resolve(fileName), bytes);
         } catch (IOException exception) {
-            throw new UncheckedIOException(WRITE_FAILURE, exception);
+            throw new UncheckedIOException("Could not write the uploaded file", exception);
         }
     }
 
@@ -182,7 +171,7 @@ public class FileStorageService {
     }
 
     static EncodedImage encode(byte[] upload) {
-        BufferedImage source = decode(upload);
+        BufferedImage source = ImageUploadValidator.decode(upload);
         double scale = Math.min(1d, (double) LONG_EDGE / Math.max(source.getWidth(), source.getHeight()));
         int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
@@ -194,32 +183,6 @@ public class FileStorageService {
         canvas.dispose();
 
         return new EncodedImage(jpeg(flat), width, height, average(flat));
-    }
-
-    private static BufferedImage decode(byte[] upload) {
-        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(upload))) {
-            var readers = input == null ? null : ImageIO.getImageReaders(input);
-
-            if (readers == null || !readers.hasNext()) {
-                throw new InvalidUploadException(UNREADABLE);
-            }
-
-            ImageReader reader = readers.next();
-
-            try {
-                reader.setInput(input, true, true);
-
-                if ((long) reader.getWidth(0) * reader.getHeight(0) > MAXIMUM_PIXELS) {
-                    throw new InvalidUploadException("Image trop grande.");
-                }
-
-                return reader.read(0);
-            } finally {
-                reader.dispose();
-            }
-        } catch (IOException exception) {
-            throw new InvalidUploadException(UNREADABLE);
-        }
     }
 
     private static byte[] jpeg(BufferedImage image) {

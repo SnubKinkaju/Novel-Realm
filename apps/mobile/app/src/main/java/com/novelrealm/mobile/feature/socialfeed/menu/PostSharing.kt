@@ -12,6 +12,9 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -29,7 +32,7 @@ internal class PostSharing(
         if (!post.downloadable) return open(textIntent(post))
 
         scope.launch {
-            navigation.share(post)?.let(::open) ?: feedback.say("Impossible de partager la publication.")
+            navigation.share(post)?.let(::open) ?: feedback.say(UiText.Resource(R.string.feed_share_failed_message))
         }
     }
 
@@ -37,10 +40,16 @@ internal class PostSharing(
         scope.launch {
             if (navigation.save(post)) {
                 feedback.haptics.confirm()
-                feedback.say(if (post.content?.media.orEmpty().size > 1) "Images enregistrées dans la galerie"
-                    else "Image enregistrée dans la galerie")
+
+                val message = if (post.content?.media.orEmpty().size > 1) {
+                    R.string.feed_images_saved_message
+                } else {
+                    R.string.feed_image_saved_message
+                }
+
+                feedback.say(UiText.Resource(message))
             } else {
-                feedback.say("Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.")
+                feedback.say(UiText.Resource(R.string.feed_save_image_failed_message))
             }
         }
     }
@@ -49,24 +58,25 @@ internal class PostSharing(
         try {
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            feedback.say("Aucune application ne peut recevoir cette publication.")
+            feedback.say(UiText.Resource(R.string.feed_no_share_target_message))
         }
     }
 
     private fun textIntent(post: SocialPostResponse): Intent {
         val words = post.content?.let { it.text ?: it.reviewText }.orEmpty()
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "$words — ${post.author.pseudo} sur Novel Realm")
+            .putExtra(Intent.EXTRA_TEXT, UiText.Resource(R.string.feed_share_post_text,
+                listOf(words, post.author.pseudo)).resolve(context))
 
         return Intent.createChooser(send, null)
     }
 }
 
 /** How a share or a download tells the member it went: a notice, and a confirming tick when saved. */
-internal data class PostSharingFeedback(val haptics: NrHaptics, val say: (String) -> Unit)
+internal data class PostSharingFeedback(val haptics: NrHaptics, val say: (UiText) -> Unit)
 
 @Composable
-internal fun rememberPostSharing(navigation: FeedNavigation, say: (String) -> Unit): PostSharing {
+internal fun rememberPostSharing(navigation: FeedNavigation, say: (UiText) -> Unit): PostSharing {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberNrHaptics()

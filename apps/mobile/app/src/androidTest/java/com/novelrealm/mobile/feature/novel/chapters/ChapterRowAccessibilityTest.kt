@@ -11,11 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import androidx.compose.ui.unit.Density
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
@@ -45,16 +46,17 @@ class ChapterRowAccessibilityTest {
             }
         }
 
-        compose.onNodeWithText("Lu").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Actions de la ligne").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.novel_chapter_read_state)).assertDoesNotExist()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).assertDoesNotExist()
 
-        val chapterNode = compose.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Lu, Signet"))
+        val chapterNode = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
+            "${appString(R.string.novel_chapter_read_state)}, ${appString(R.string.novel_chapter_bookmarked_state)}"))
         chapterNode.assertHeightIsAtLeast(NrSize.touch)
 
         val semantics = chapterNode.fetchSemanticsNode().config
         val marks = semantics[SemanticsActions.CustomActions]
-        assertEquals(listOf("Marquer non lu", "Retirer le signet"), marks.map { it.label })
+        assertEquals(listOf(appString(R.string.novel_chapter_mark_unread_label),
+            appString(R.string.novel_chapter_remove_bookmark_label)), marks.map { it.label })
 
         compose.runOnIdle {
             assertTrue(marks.first().action())
@@ -65,6 +67,8 @@ class ChapterRowAccessibilityTest {
         assertEquals(listOf(NovelDetailAction.MarkChapterRead(12L, false), NovelDetailAction.ToggleBookmark(12L),
             NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(12L))), sent)
     }
+
+    private fun appString(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @Test
     fun oppositeRowActionsRemainRepeatableAfterAChapterChanges() {

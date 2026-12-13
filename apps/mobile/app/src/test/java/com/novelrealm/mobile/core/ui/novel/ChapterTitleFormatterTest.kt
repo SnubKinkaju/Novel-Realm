@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.core.ui.novel
 
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,7 +17,8 @@ class ChapterTitleFormatterTest {
 
     @Test
     fun chapterWithATitleShowsIt() {
-        assertEquals("L'éveil", chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = "L'éveil").displayTitle)
+        assertEquals(UiText.Raw("L'éveil"),
+            chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = "L'éveil").displayTitle)
     }
 
     @Test
@@ -23,8 +26,8 @@ class ChapterTitleFormatterTest {
         val untitled = chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = "")
         val blank = chapterDetailResponse(chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = " "))
 
-        assertEquals("Chapitre 7", untitled.displayTitle)
-        assertEquals("Chapitre 7", blank.displayTitle)
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), untitled.displayTitle)
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), blank.displayTitle)
     }
 
     @Test
@@ -52,9 +55,16 @@ class ChapterTitleFormatterTest {
 
     @Test
     fun theChapterLineShowsTheNumberOnce() {
-        assertEquals("Chapitre 7", chapterLine(" ", CHAPTER_NUMBER))
-        assertEquals("Chapitre 7 · L'éveil", chapterLine("L'éveil", CHAPTER_NUMBER))
-        assertEquals("Chapter 7 - 7: Slave Caravan", chapterLine("Chapter 7 - 7: Slave Caravan", CHAPTER_NUMBER))
-        assertEquals("Chapitre 7 · Chapter 6: Journey (1)", chapterLine("Chapter 6: Journey (1)", CHAPTER_NUMBER))
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), chapterLine(" ", CHAPTER_NUMBER))
+        assertEquals(
+            UiText.Resource(R.string.ui_chapter_title_label,
+                listOf(UiText.Resource(R.string.common_chapter_number, listOf(7)), "L'éveil")),
+                    chapterLine("L'éveil", CHAPTER_NUMBER))
+        assertEquals(UiText.Raw("Chapter 7 - 7: Slave Caravan"),
+            chapterLine("Chapter 7 - 7: Slave Caravan", CHAPTER_NUMBER))
+        assertEquals(
+            UiText.Resource(R.string.ui_chapter_title_label,
+                listOf(UiText.Resource(R.string.common_chapter_number, listOf(7)), "Chapter 6: Journey (1)")),
+                    chapterLine("Chapter 6: Journey (1)", CHAPTER_NUMBER))
     }
 }

@@ -3,12 +3,12 @@ package com.novelrealm.mobile.feature.novel.filter
 import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.novel.detail.ChapterViewAction
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailUiState
 import com.novelrealm.mobile.feature.novel.detail.REFRESH_FAILED
 import com.novelrealm.mobile.feature.novel.detail.after
-import com.novelrealm.mobile.feature.novel.detail.pageMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -81,7 +81,7 @@ internal class ChapterViewEditor(
                     when (view) {
                         is ApiResult.Success -> current.showView(view.data)
                             .copy(filtersOpen = action.keepOpen && current.filtersOpen, viewSaving = false)
-                        is ApiResult.Error -> current.copy(viewSaving = false, viewError = view.pageMessage())
+                        is ApiResult.Error -> current.copy(viewSaving = false, viewError = view.toUiText())
                     }
                 }
             }

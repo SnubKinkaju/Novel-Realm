@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -25,6 +26,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.read.NotificationReadResponse;
+import com.novelrealm.platform.web.ApiException;
 
 /** The bell of the signed-in user: its pages, its badge, and marking it read. */
 @Service
@@ -79,12 +81,12 @@ public class NotificationService {
         return notifications.map(labels::describe);
     }
 
-    /** @throws NotificationNotFoundException when the notification is not one of the user's */
+    /** @throws ApiException when the notification is not one of the user's */
     @Transactional(readOnly = true)
     NotificationResponse get(String email, Long notificationId) {
         Long userId = userDirectory.requireIdByEmail(email);
         NotificationEntity notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new NotificationNotFoundException(notificationId));
+                .orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_NOT_FOUND));
 
         return labelsOf(List.of(notification)).describe(notification);
     }
@@ -143,13 +145,13 @@ public class NotificationService {
     /**
      * Marks one notification of the user as read.
      *
-     * @throws NotificationNotFoundException when the notification is not one of the user's
+     * @throws ApiException when the notification is not one of the user's
      */
     @Transactional
     public void markRead(String email, Long notificationId) {
         Long userId = lockBell(email);
         NotificationEntity notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new NotificationNotFoundException(notificationId));
+                .orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_NOT_FOUND));
 
         if (!notification.isRead()) {
             notification.markRead();

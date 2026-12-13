@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
@@ -27,6 +28,7 @@ import com.novelrealm.mobile.feature.novel.download.ChapterDownloadRequest
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.feature.novel.filter.ChapterSwipeMode
 import kotlin.math.abs
+import com.novelrealm.mobile.R
 
 @Composable
 internal fun ChapterSwipeBox(row: ChapterRowUiState, onAction: (NovelDetailAction) -> Unit,
@@ -41,8 +43,12 @@ internal fun ChapterSwipeBox(row: ChapterRowUiState, onAction: (NovelDetailActio
         return
     }
 
-    val read = row.readCommand(onAction)
-    val bookmark = row.bookmarkCommand(onAction)
+    val markUnread = stringResource(R.string.novel_chapter_mark_unread_label)
+    val markRead = stringResource(R.string.novel_chapter_mark_read_label)
+    val removeBookmark = stringResource(R.string.novel_chapter_remove_bookmark_label)
+    val addBookmark = stringResource(R.string.novel_chapter_add_bookmark_label)
+    val read = row.readCommand(onAction, markUnread, markRead)
+    val bookmark = row.bookmarkCommand(onAction, removeBookmark, addBookmark)
     val reversed = row.swipes == ChapterSwipeMode.REVERSED
     val start = if (reversed) bookmark else read
     val end = if (reversed) read else bookmark
@@ -65,14 +71,15 @@ private fun BoxScope.SwipeBackground(spec: NrSwipeSpec, offset: Float, threshold
     }
 }
 
-private fun ChapterRowUiState.readCommand(onAction: (NovelDetailAction) -> Unit) =
-    NrSwipeCommand(if (read) "Marquer non lu" else "Marquer lu",
+private fun ChapterRowUiState.readCommand(onAction: (NovelDetailAction) -> Unit, markUnread: String, markRead: String) =
+    NrSwipeCommand(if (read) markUnread else markRead,
         if (read) Icons.Outlined.RemoveDone else Icons.Outlined.Check) {
         onAction(NovelDetailAction.MarkChapterRead(chapter.id, !read))
     }
 
-private fun ChapterRowUiState.bookmarkCommand(onAction: (NovelDetailAction) -> Unit) =
-    NrSwipeCommand(if (bookmarked) "Retirer le signet" else "Ajouter un signet",
+private fun ChapterRowUiState.bookmarkCommand(onAction: (NovelDetailAction) -> Unit, removeBookmark: String,
+    addBookmark: String) =
+    NrSwipeCommand(if (bookmarked) removeBookmark else addBookmark,
         if (bookmarked) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkAdd) {
         onAction(NovelDetailAction.ToggleBookmark(chapter.id))
     }

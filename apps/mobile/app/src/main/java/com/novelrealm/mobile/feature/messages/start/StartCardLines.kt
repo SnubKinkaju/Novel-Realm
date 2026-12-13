@@ -3,45 +3,46 @@ package com.novelrealm.mobile.feature.messages.start
 import com.novelrealm.client.model.CommonNovelsResponse
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MemberRelationStatus
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val SinceFormat = DateTimeFormatter.ofPattern("MMM yyyy", Locale.FRANCE)
-
 /** « Vous vous suivez », « Vous suit », « Dans vos abonnements », or nothing. */
-internal fun relationLine(profile: MemberProfileResponse): String? {
+internal fun relationLine(profile: MemberProfileResponse): UiText? {
     val following = profile.member.relation == MemberRelationStatus.FOLLOWING
 
     return when {
-        following && profile.followsYou -> "Vous vous suivez"
-        profile.followsYou -> "Vous suit"
-        following -> "Dans vos abonnements"
+        following && profile.followsYou -> UiText.Resource(R.string.messages_start_mutual_follow)
+        profile.followsYou -> UiText.Resource(R.string.messages_start_follows_you)
+        following -> UiText.Resource(R.string.messages_start_following)
         else -> null
     }
 }
 
 /** « Vous suit · 124 abonnés · depuis mars 2025 », each part only when the profile gives it. */
-internal fun startContext(profile: MemberProfileResponse, zone: ZoneId): String {
-    val followers = profile.followerCount?.let { if (it < 2L) "$it abonné" else "$it abonnés" }
+internal fun startContext(profile: MemberProfileResponse, zone: ZoneId, locale: Locale): List<UiText> {
+    val followers = profile.followerCount?.let { UiText.Plural(R.plurals.messages_start_followers, it.toInt()) }
     val since = profile.memberSince?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        ?.let { "depuis ${SinceFormat.format(it.atZone(zone))}" }
+        ?.let { UiText.Resource(R.string.messages_start_since,
+            listOf(DateTimeFormatter.ofPattern("MMM yyyy", locale).format(it.atZone(zone)))) }
 
-    return listOfNotNull(relationLine(profile), followers, since).joinToString(" · ")
+    return listOfNotNull(relationLine(profile), followers, since)
 }
 
-internal fun commonCount(count: Long): String = if (count < 2L) "$count roman en commun" else "$count romans en commun"
+internal fun commonCount(count: Long): UiText = UiText.Plural(R.plurals.messages_start_common_novels, count.toInt())
 
 /** « Shadow Slave », « Shadow Slave et Kill the Sun », « Shadow Slave, Kill the Sun et 3 autres ». */
-internal fun commonTitles(common: CommonNovelsResponse): String {
+internal fun commonTitles(common: CommonNovelsResponse): UiText {
     val titles = common.novels.map { it.title }
     val others = common.count - 2
 
     return when {
-        titles.size <= 1 -> titles.firstOrNull().orEmpty()
-        common.count == 2L -> "${titles[0]} et ${titles[1]}"
-        others == 1L -> "${titles[0]}, ${titles[1]} et 1 autre"
-        else -> "${titles[0]}, ${titles[1]} et $others autres"
+        titles.size <= 1 -> UiText.Raw(titles.firstOrNull().orEmpty())
+        common.count == 2L -> UiText.Resource(R.string.messages_start_two_titles, listOf(titles[0], titles[1]))
+        else -> UiText.Plural(R.plurals.messages_start_many_titles, others.toInt(),
+            listOf(titles[0], titles[1], others.toInt()))
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
@@ -61,7 +62,8 @@ internal fun PostReplyBar(page: PostUiState, focusRequests: Int, send: (String) 
         }
     }
 
-    ComposerBar(ComposerBarContent(draft, "Répondre à ${post.author.pseudo}…",
+    ComposerBar(ComposerBarContent(draft,
+        stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.pseudo),
         AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl), MAX_REPLY_LENGTH, canSend = draft.isNotBlank() && !page.busy,
         sending = page.busy, quickEmoji = false, mentionButton = false),
         ComposerBarActions({ text, _ -> draft = text }, { send(draft) }, onGif = null),

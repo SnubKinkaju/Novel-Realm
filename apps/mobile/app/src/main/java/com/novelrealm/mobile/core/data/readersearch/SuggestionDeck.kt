@@ -4,8 +4,8 @@ import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.mobile.core.data.account.followCommand
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.account.memberMessage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +28,7 @@ data class SuggestedReaders(
 )
 
 /** [row] and [index] put back a dismissed suggestion. */
-data class SuggestionNotice(val message: String, val row: MemberSuggestionResponse? = null, val index: Int = 0,
+data class SuggestionNotice(val message: MemberFeedback, val row: MemberSuggestionResponse? = null, val index: Int = 0,
     val id: String = UUID.randomUUID().toString())
 
 /** Whose suggestions: the viewer's own when [profileId] is null, else the readers close to that profile. */
@@ -67,7 +67,7 @@ class SuggestionDeck(private val source: SuggestionSource, private val relations
                     state.update { it.copy(touched = it.touched + id) }
                 }
                 is ApiResult.Error -> state.update {
-                    it.copy(notices = it.notices + SuggestionNotice(result.memberMessage()))
+                    it.copy(notices = it.notices + SuggestionNotice(MemberFeedback.Failure(result)))
                 }
             }
         }
@@ -79,7 +79,7 @@ class SuggestionDeck(private val source: SuggestionSource, private val relations
 
         if (index < 0) return
 
-        val notice = SuggestionNotice("Suggestion masquée", rows[index], index)
+        val notice = SuggestionNotice(MemberFeedback.SuggestionHidden, rows[index], index)
         state.update { it.copy(rows = rows - rows[index], touched = it.touched + id, notices = it.notices + notice) }
         scope.launch { relationships.dismiss(id) }
     }

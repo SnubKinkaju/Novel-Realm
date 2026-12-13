@@ -17,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -75,8 +77,9 @@ fun NrEditableRow(value: NrEditableValue, events: NrEditEvents, modifier: Modifi
             else -> NrButtonStatus.Disabled
         }
 
-        NrButton(NrButtonSpec("Enregistrer", state = state), commit, Modifier.fillMaxWidth(), owner = owner)
-        NrButton(NrButtonSpec("Annuler", NrButtonKind.Text,
+        NrButton(NrButtonSpec(stringResource(R.string.common_save), state = state), commit, Modifier.fillMaxWidth(),
+            owner = owner)
+        NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text,
             if (value.busy) NrButtonStatus.Disabled else NrButtonStatus.Ready),
                 events.onCancel, Modifier.fillMaxWidth(), owner = owner)
     }

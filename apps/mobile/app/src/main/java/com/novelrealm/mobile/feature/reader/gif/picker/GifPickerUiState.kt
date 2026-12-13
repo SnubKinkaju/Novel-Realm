@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.reader.gif.picker
 
 import androidx.compose.runtime.Immutable
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 
 enum class GifPickerContent { LOADING, ERROR, EMPTY, NO_FAVORITES, GRID }
@@ -19,9 +20,9 @@ data class GifPickerUiState(
     val nextPosition: String = "",
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val favorites: List<GifResponse> = emptyList(),
-    val notice: String? = null,
+    val notice: UiText? = null,
 ) {
     private val favoriteSet = GifFavoriteSet(favorites)
 

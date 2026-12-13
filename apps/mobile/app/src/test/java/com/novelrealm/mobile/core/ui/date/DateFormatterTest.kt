@@ -1,11 +1,20 @@
 package com.novelrealm.mobile.core.ui.date
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+
+internal val frenchPatterns = DatePatterns(Locale.FRANCE, frenchPattern("HH:mm"), frenchPattern("d MMM"),
+    frenchPattern("d MMM yyyy"))
+
+internal fun frenchPattern(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, Locale.FRANCE)
 
 private val NOW: Instant = Instant.parse("2026-03-12T15:00:00Z")
 private val CLOCK: Clock = Clock.fixed(NOW, ZoneOffset.UTC)
@@ -17,18 +26,18 @@ class DateFormatterTest {
         val instant = Instant.parse("2026-01-31T22:59:59Z")
         val stamp = "2026-01-31T23:58:00+01:00"
         val zone = ZoneOffset.ofHours(1)
-        val before = LocalDay.from(Clock.fixed(instant, zone))
-        val after = LocalDay.from(Clock.fixed(instant.plusSeconds(1), zone))
-        val utc = LocalDay.from(Clock.fixed(instant.plusSeconds(1), ZoneOffset.UTC))
+        val before = LocalDay.from(Clock.fixed(instant, zone)).copy(patterns = frenchPatterns)
+        val after = LocalDay.from(Clock.fixed(instant.plusSeconds(1), zone)).copy(patterns = frenchPatterns)
+        val utc = LocalDay.from(Clock.fixed(instant.plusSeconds(1), ZoneOffset.UTC)).copy(patterns = frenchPatterns)
 
         assertEquals("23:58", compactDateLabel(stamp, before))
-        assertEquals("Aujourd'hui", relativeDayLabel(stamp, before))
+        assertEquals(UiText.Resource(R.string.ui_date_today_label), relativeDayLabel(stamp, before))
         assertEquals("31 janv.", compactDateLabel(stamp, after))
-        assertEquals("Hier", relativeDayLabel(stamp, after))
+        assertEquals(UiText.Resource(R.string.ui_date_yesterday_label), relativeDayLabel(stamp, after))
         assertEquals("22:58", compactDateLabel(stamp, utc))
-        assertEquals("Aujourd'hui", relativeDayLabel(stamp, utc))
+        assertEquals(UiText.Resource(R.string.ui_date_today_label), relativeDayLabel(stamp, utc))
         assertEquals("", compactDateLabel("invalid", utc))
-        assertEquals("Plus tôt", relativeDayLabel("invalid", utc))
+        assertEquals(UiText.Resource(R.string.ui_date_earlier_label), relativeDayLabel("invalid", utc))
     }
 
     @Test
@@ -37,7 +46,7 @@ class DateFormatterTest {
         val stamp = "2025-03-01T10:00:00Z"
         val later = "2026-03-01T10:00:00Z"
 
-        assertEquals("01/03", relativeTimeLabel(stamp, CLOCK, format))
+        assertEquals(UiText.Raw("01/03"), relativeTimeLabel(stamp, CLOCK, format))
         assertEquals("01/03", dateLabel(later, CLOCK.zone, format))
         org.junit.Assert.assertNotEquals(calendarDay(stamp, CLOCK.zone), calendarDay(later, CLOCK.zone))
     }
@@ -57,39 +66,49 @@ class DateFormatterTest {
 
     @Test
     fun relativeDayLabelNamesTodayYesterdayThenTheFullDate() {
-        assertEquals("Aujourd'hui", relativeDayLabel("2026-03-12T01:00:00Z", CLOCK))
-        assertEquals("Hier", relativeDayLabel("2026-03-11T23:00:00Z", CLOCK))
-        assertEquals("9 mars 2026", relativeDayLabel("2026-03-09T10:00:00Z", CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_today_label), relativeDayLabel("2026-03-12T01:00:00Z", CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_yesterday_label), relativeDayLabel("2026-03-11T23:00:00Z", CLOCK))
+        assertEquals(UiText.Raw("9 mars 2026"),
+            relativeDayLabel("2026-03-09T10:00:00Z",
+                LocalDay.from(CLOCK).copy(formatter = frenchPattern("d MMMM yyyy"))))
     }
 
     @Test
     fun relativeDayLabelGroupsAnUnreadableDateWithTheOlderOnes() {
-        assertEquals("Plus tôt", relativeDayLabel(null, CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_earlier_label), relativeDayLabel(null, CLOCK))
     }
 
     @Test
     fun timeAndDateLabelsFormatInTheGivenZoneAndStayEmptyWithoutDate() {
-        assertEquals("15:00", timeLabel("2026-03-12T15:00:00Z", ZoneOffset.UTC))
-        assertEquals("12 mars 2026", dateLabel("2026-03-12T15:00:00Z", ZoneOffset.UTC))
+        assertEquals("15:00", timeLabel("2026-03-12T15:00:00Z", ZoneOffset.UTC, frenchPatterns.time))
+        assertEquals("12 mars 2026", dateLabel("2026-03-12T15:00:00Z", ZoneOffset.UTC, frenchPattern("d MMMM yyyy")))
         assertEquals("", timeLabel(null, ZoneOffset.UTC))
         assertEquals("", dateLabel("", ZoneOffset.UTC))
+
+        val english = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US)
+
+        assertEquals("March 12, 2026", dateLabel("2026-03-12T15:00:00Z", ZoneOffset.UTC, english))
     }
 
     @Test
     fun relativeTimeLabelCountsMinutesHoursThenDays() {
-        assertEquals("il y a 12 min", relativeTimeLabel("2026-03-12T14:48:00Z", CLOCK))
-        assertEquals("il y a 3 h", relativeTimeLabel("2026-03-12T11:30:00Z", CLOCK))
-        assertEquals("il y a 4 j", relativeTimeLabel("2026-03-08T15:00:00Z", CLOCK))
+        assertEquals(UiText.Plural(R.plurals.ui_date_relative_minute_count, 12),
+            relativeTimeLabel("2026-03-12T14:48:00Z", CLOCK))
+        assertEquals(UiText.Plural(R.plurals.ui_date_relative_hour_count, 3),
+            relativeTimeLabel("2026-03-12T11:30:00Z", CLOCK))
+        assertEquals(UiText.Plural(R.plurals.ui_date_relative_day_count, 4),
+            relativeTimeLabel("2026-03-08T15:00:00Z", CLOCK))
     }
 
     @Test
     fun relativeTimeLabelShowsTheDateBeyondAWeek() {
-        assertEquals("1 mars 2026", relativeTimeLabel("2026-03-01T15:00:00Z", CLOCK))
+        assertEquals(UiText.Raw("1 mars 2026"),
+            relativeTimeLabel("2026-03-01T15:00:00Z", CLOCK, frenchPattern("d MMMM yyyy")))
     }
 
     @Test
     fun relativeTimeLabelReadsAFutureTimestampAsJustNow() {
-        assertEquals("à l'instant", relativeTimeLabel("2026-03-12T15:03:00Z", CLOCK))
-        assertEquals("à l'instant", relativeTimeLabel("2026-03-12T15:00:00Z", CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_just_now_label), relativeTimeLabel("2026-03-12T15:03:00Z", CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_just_now_label), relativeTimeLabel("2026-03-12T15:00:00Z", CLOCK))
     }
 }

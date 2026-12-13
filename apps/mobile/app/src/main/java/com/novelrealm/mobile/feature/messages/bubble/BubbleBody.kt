@@ -24,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
@@ -116,7 +118,8 @@ private fun RemovedBubble(item: BubbleItem) {
 
     Box(Modifier.clip(shape).border(NrLayout.hairline, colors.outlineVariant, shape)
         .padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        Text("Message retiré", color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic,
+        Text(stringResource(R.string.messages_bubble_removed_message), color = colors.onSurfaceVariant,
+            fontStyle = FontStyle.Italic,
             style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -134,10 +137,12 @@ private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: Bub
         .aspectRatio(ratio).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center) {
         if (platformMotion() == NrMotion.Full) {
-            AnimatedGif(GifSource(url, gif.previewUrl), contentScale = ContentScale.Fit, stillDescription = "GIF animé",
+            AnimatedGif(GifSource(url, gif.previewUrl), contentScale = ContentScale.Fit,
+                stillDescription = stringResource(R.string.messages_bubble_gif_description),
                 onLoad = { width, height -> ratio = GifRatioCache.record(url, width, height) ?: ratio })
         } else {
-            AsyncImage(gif.previewUrl, "GIF", Modifier.matchParentSize(), contentScale = ContentScale.Fit,
+            AsyncImage(gif.previewUrl, stringResource(R.string.messages_bubble_gif_description),
+                Modifier.matchParentSize(), contentScale = ContentScale.Fit,
                 onSuccess = { image ->
                     val size = image.painter.intrinsicSize
 

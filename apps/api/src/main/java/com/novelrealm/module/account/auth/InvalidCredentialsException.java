@@ -1,10 +1,12 @@
 package com.novelrealm.module.account.auth;
 
-public class InvalidCredentialsException extends RuntimeException {
+import com.novelrealm.module.account.failure.AccountErrorKind;
+
+public class InvalidCredentialsException extends com.novelrealm.platform.web.ApiException {
 
     private static final long serialVersionUID = 1L;
 
     public InvalidCredentialsException() {
-        super("Email ou mot de passe incorrect");
+        super(com.novelrealm.module.account.failure.AccountErrorKind.INVALID_CREDENTIALS);
     }
 }

@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfDestinationChoice
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -35,7 +36,8 @@ class LibrarySettingsViewModelTest {
 
         val restored = next.uiState.value
         assertEquals(preference, restored.preference)
-        assertEquals(shelf.name, ShelfDestinationChoice(restored.shelves, restored.preference).entries[preference])
+        assertEquals(UiText.Raw(shelf.name),
+            ShelfDestinationChoice(restored.shelves, restored.preference).entries[preference])
     }
 
     @Test

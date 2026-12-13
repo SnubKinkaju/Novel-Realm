@@ -5,8 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
@@ -16,7 +18,9 @@ fun NrSkeletonBlock(modifier: Modifier = Modifier, owner: NrAppearance = materia
     val pulse = rememberSkeletonPulse(owner)
     val color = MaterialTheme.colorScheme.surfaceVariant
 
-    Box(modifier.clearAndSetSemantics { contentDescription = "Chargement" }.drawBehind {
+    val loading = stringResource(R.string.kit_loading_state)
+
+    Box(modifier.clearAndSetSemantics { contentDescription = loading }.drawBehind {
         drawRect(color, alpha = pulse.value)
     })
 }

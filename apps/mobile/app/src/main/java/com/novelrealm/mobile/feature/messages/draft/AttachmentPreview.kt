@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -59,18 +60,24 @@ internal fun AttachmentPreview(draft: MessageDraft, onRemove: () -> Unit, modifi
                 style = MaterialTheme.typography.labelMedium)
         }
 
-        NrIconButton(NrIconButtonSpec("Retirer", Icons.Outlined.Close), onRemove)
+        NrIconButton(NrIconButtonSpec(
+            stringResource(com.novelrealm.mobile.R.string.messages_attachment_remove_label), Icons.Outlined.Close),
+            onRemove)
     }
 }
 
 private fun MessageDraft.thumbnail(): String? = if (kind == MessageKind.GIF) gif?.previewUrl else share?.coverUrl
 
+@Composable
 private fun MessageDraft.attachmentLines(): Pair<String, String> {
-    val card = share ?: return "GIF" to "Image animée"
+    val card = share ?: return stringResource(com.novelrealm.mobile.R.string.messages_preview_gif_label) to
+        stringResource(com.novelrealm.mobile.R.string.messages_attachment_gif_detail)
 
     return card.novelTitle to when (kind) {
         MessageKind.QUOTE -> card.quoteText.orEmpty().messageExcerpt()
-        MessageKind.CHAPTER -> card.chapterNumber?.let { "Chapitre $it" } ?: "Chapitre"
-        else -> "Roman"
+        MessageKind.CHAPTER -> if (card.chapterNumber != null) {
+            stringResource(com.novelrealm.mobile.R.string.messages_share_chapter_number_label, card.chapterNumber)
+        } else stringResource(com.novelrealm.mobile.R.string.messages_preview_chapter_label)
+        else -> stringResource(com.novelrealm.mobile.R.string.messages_preview_novel_label)
     }
 }

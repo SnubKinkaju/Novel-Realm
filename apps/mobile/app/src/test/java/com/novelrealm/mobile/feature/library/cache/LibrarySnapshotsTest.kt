@@ -13,8 +13,7 @@ import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
 import com.novelrealm.mobile.core.data.library.display.LibraryTabSnapshot
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
 import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.designsystem.frame.NrPhase
-import com.novelrealm.mobile.feature.library.browse.libraryFeedback
+import com.novelrealm.mobile.feature.library.browse.feedbackState
 import com.novelrealm.mobile.feature.library.overview.LibraryUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -46,7 +45,7 @@ class LibrarySnapshotsTest {
 
         assertEquals(listOf(1L), opened.items.map { it.novel.id })
         assertEquals(setOf("3", "4"), opened.tabPages.keys)
-        assertEquals(NrPhase.Content, libraryFeedback(opened) {}.phase)
+        assertEquals(false, opened.feedbackState(false).firstLoad)
         assertEquals(5L, answered.result?.items?.content?.single()?.novel?.id)
     }
 
@@ -56,7 +55,7 @@ class LibrarySnapshotsTest {
         val resorted = LibraryUiState(criteria = fantasy.copy(descending = true)).openedOn(kept)
 
         assertEquals(emptySet<String>(), unread.tabPages.keys)
-        assertEquals(NrPhase.Loading(), libraryFeedback(unread) {}.phase)
+        assertEquals(true, unread.feedbackState(false).firstLoad)
         assertEquals(emptyList<Long>(), resorted.items.map { it.novel.id })
         assertEquals(setOf("3", "4"), resorted.tabPages.keys)
     }

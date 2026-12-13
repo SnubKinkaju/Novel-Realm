@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.library.manage
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -14,7 +16,8 @@ import com.novelrealm.mobile.feature.library.shelves.shelfFeedback
 @Composable
 internal fun AddDestination(state: LibraryUiState, onBack: () -> Unit, onAction: (LibraryAction) -> Unit,
     modifier: Modifier = Modifier) {
-    NrScreen(NrFrame.Detail(NrTopBarSpec("Nouveaux romans", onBack)), state.shelfFeedback(onAction), modifier) {
+    NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.library_new_novels_title), onBack)),
+        state.shelfFeedback(onAction), modifier) {
         val choice = ShelfDestinationChoice(state.summary?.categories.orEmpty(), state.preference)
         ShelfDestinationPicker(choice, { value ->
             onAction(LibraryAction.ChooseDestination(value))

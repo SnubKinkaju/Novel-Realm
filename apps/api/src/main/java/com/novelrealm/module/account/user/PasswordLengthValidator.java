@@ -35,8 +35,9 @@ public class PasswordLengthValidator implements ConstraintValidator<PasswordLeng
     @Retention(RetentionPolicy.RUNTIME)
     public @interface WithinBcryptLimit {
 
-        String message() default
-                "Le mot de passe est trop long : 72 caractères au plus, moins avec des lettres accentuées";
+        String message() default "{PASSWORD_TOO_LONG}";
+
+        int value() default MAX_BYTES;
 
         Class<?>[] groups() default {};
 

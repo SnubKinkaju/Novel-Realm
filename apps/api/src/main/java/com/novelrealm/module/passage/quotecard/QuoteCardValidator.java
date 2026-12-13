@@ -10,9 +10,11 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLayer;
 import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLayerPlacement;
 import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardRange;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * What a design must respect of its quote, beyond the limits of each field: the passage kept lies in the quote, the
@@ -22,25 +24,25 @@ final class QuoteCardValidator {
 
     private QuoteCardValidator() {}
 
-    /** @throws QuoteCardException when the design does not fit the quote */
+    /** @throws ApiException when the design does not fit the quote */
     static void check(QuoteCardRequest design, String quoted) {
         CardRange kept = design.kept();
 
         if (kept != null && !inside(kept, quoted.length())) {
-            throw QuoteCardException.invalid(QuoteCardRequest.INVALID_PASSAGE);
+            throw new ApiException(PassageErrorKind.QUOTE_CARD_INVALID_PASSAGE);
         }
 
         if (design.rewrite() != null && graphemes(design.rewrite()) > QuoteCardRequest.MAX_REWRITE_GRAPHEMES) {
-            throw QuoteCardException.invalid(QuoteCardRequest.LONG_REWRITE);
+            throw new ApiException(PassageErrorKind.QUOTE_CARD_LONG_REWRITE);
         }
 
         // The request turns a missing list into an empty one.
         if (!apart(Objects.requireNonNull(design.marks()), shown(design, quoted))) {
-            throw QuoteCardException.invalid(QuoteCardRequest.TOO_MANY_MARKS);
+            throw new ApiException(PassageErrorKind.QUOTE_CARD_TOO_MANY_MARKS);
         }
 
         if (!distinct(Objects.requireNonNull(design.layout()))) {
-            throw QuoteCardException.invalid(QuoteCardRequest.INVALID_LAYOUT);
+            throw new ApiException(PassageErrorKind.QUOTE_CARD_INVALID_LAYOUT);
         }
     }
 

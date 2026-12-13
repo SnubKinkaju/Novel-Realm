@@ -1,6 +1,10 @@
 package com.novelrealm.mobile.feature.history.overview
 
 import com.novelrealm.mobile.core.data.reading.historyEntry
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.ZoneId
@@ -10,10 +14,15 @@ class HistoryListTest {
     private val other = historyEntry(20, 2)
     private val entries = listOf(chapter, other)
 
+    private fun subtitle(time: String) = UiText.Resource(R.string.history_chapter_time_subtitle,
+        listOf(UiText.Resource(R.string.common_chapter_number_short, listOf(3)), time))
+
     @Test
     fun subtitleShowsChapterAndLocalTime() {
-        assertEquals("Ch. 3 – 00:30", historySubtitle(chapter, ZoneId.of("Europe/Paris")))
-        assertEquals("Ch. 3 – 18:30", historySubtitle(chapter, ZoneId.of("America/New_York")))
+        val time = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE)
+
+        assertEquals(subtitle("00:30"), historySubtitle(chapter, ZoneId.of("Europe/Paris"), time))
+        assertEquals(subtitle("18:30"), historySubtitle(chapter, ZoneId.of("America/New_York"), time))
     }
 
     @Test

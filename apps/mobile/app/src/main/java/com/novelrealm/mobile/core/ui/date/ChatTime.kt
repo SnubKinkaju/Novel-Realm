@@ -1,17 +1,11 @@
 package com.novelrealm.mobile.core.ui.date
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.LocalDate
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private const val RECENT_DAYS = 6L
-
-private val chatTime = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE)
-private val chatWeekday = DateTimeFormatter.ofPattern("EEEE", Locale.FRANCE)
-private val chatShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.FRANCE)
-private val chatDay = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
-private val chatDayOfYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE)
 
 private enum class ChatDistance { Today, Yesterday, Week, Year, Older }
 
@@ -25,53 +19,46 @@ private fun distance(date: LocalDate, today: LocalDate): ChatDistance = when {
 
 private fun local(iso: String?, day: LocalDay): ZonedDateTime? = parseInstant(iso)?.atZone(day.zone)
 
-/**
- * The divider between two moments of a conversation, always in French whatever the numeric date setting:
- * « Aujourd'hui 14:32 », « Hier 09:10 », « mardi 18:05 », « 3 déc. 18:05 », « 3 déc. 2025 18:05 ».
- */
-internal fun chatDividerLabel(iso: String?, day: LocalDay): String {
-    val at = local(iso, day) ?: return ""
-    val time = at.format(chatTime)
+internal fun chatDividerLabel(iso: String?, day: LocalDay): UiText {
+    val at = local(iso, day) ?: return UiText.Raw("")
+    val time = at.format(day.patterns.time)
 
     return when (distance(at.toLocalDate(), day.date)) {
-        ChatDistance.Today -> "Aujourd'hui $time"
-        ChatDistance.Yesterday -> "Hier $time"
-        ChatDistance.Week -> "${at.format(chatWeekday)} $time"
-        ChatDistance.Year -> "${at.format(chatDay)} $time"
-        ChatDistance.Older -> "${at.format(chatDayOfYear)} $time"
+        ChatDistance.Today -> UiText.Resource(R.string.ui_chat_today_label, listOf(time))
+        ChatDistance.Yesterday -> UiText.Resource(R.string.ui_chat_yesterday_label, listOf(time))
+        ChatDistance.Week -> UiText.Resource(R.string.ui_chat_date_time_label,
+            listOf(at.format(day.patterns.weekday), time))
+        ChatDistance.Year -> UiText.Resource(R.string.ui_chat_date_time_label,
+            listOf(at.format(day.patterns.day), time))
+        ChatDistance.Older -> UiText.Resource(R.string.ui_chat_date_time_label,
+            listOf(at.format(day.patterns.year), time))
     }
 }
 
-/**
- * The time of a conversation's last message in the list: « 14:32 », « Hier », « mar. », « 3 déc. », « 3 déc. 2025 ».
- */
-internal fun chatListTime(iso: String?, day: LocalDay): String {
-    val at = local(iso, day) ?: return ""
+internal fun chatListTime(iso: String?, day: LocalDay): UiText {
+    val at = local(iso, day) ?: return UiText.Raw("")
 
     return when (distance(at.toLocalDate(), day.date)) {
-        ChatDistance.Today -> at.format(chatTime)
-        ChatDistance.Yesterday -> "Hier"
-        ChatDistance.Week -> at.format(chatShortWeekday)
-        ChatDistance.Year -> at.format(chatDay)
-        ChatDistance.Older -> at.format(chatDayOfYear)
+        ChatDistance.Today -> UiText.Raw(at.format(day.patterns.time))
+        ChatDistance.Yesterday -> UiText.Resource(R.string.ui_date_yesterday_label)
+        ChatDistance.Week -> UiText.Raw(at.format(day.patterns.shortWeekday))
+        ChatDistance.Year -> UiText.Raw(at.format(day.patterns.day))
+        ChatDistance.Older -> UiText.Raw(at.format(day.patterns.year))
     }
 }
 
-/**
- * When a message was sent, as its menu says it: « Envoyé à 14:32 », « Envoyé hier à 09:10 »,
- * « Envoyé le 3 déc. à 18:05 ».
- */
-internal fun chatSentLabel(iso: String?, day: LocalDay): String {
-    val at = local(iso, day) ?: return "Envoi…"
-    val time = at.format(chatTime)
+internal fun chatSentLabel(iso: String?, day: LocalDay): UiText {
+    val at = local(iso, day) ?: return UiText.Resource(R.string.ui_chat_sending_state)
+    val time = at.format(day.patterns.time)
 
     return when (distance(at.toLocalDate(), day.date)) {
-        ChatDistance.Today -> "Envoyé à $time"
-        ChatDistance.Yesterday -> "Envoyé hier à $time"
-        ChatDistance.Week, ChatDistance.Year -> "Envoyé le ${at.format(chatDay)} à $time"
-        ChatDistance.Older -> "Envoyé le ${at.format(chatDayOfYear)} à $time"
+        ChatDistance.Today -> UiText.Resource(R.string.ui_chat_sent_today_label, listOf(time))
+        ChatDistance.Yesterday -> UiText.Resource(R.string.ui_chat_sent_yesterday_label, listOf(time))
+        ChatDistance.Week, ChatDistance.Year -> UiText.Resource(R.string.ui_chat_sent_date_label,
+            listOf(at.format(day.patterns.day), time))
+        ChatDistance.Older -> UiText.Resource(R.string.ui_chat_sent_date_label,
+            listOf(at.format(day.patterns.year), time))
     }
 }
 
-/** The bare time of a message, « 14:32 », shown under it on a tap. */
-internal fun chatClock(iso: String?, day: LocalDay): String = local(iso, day)?.format(chatTime).orEmpty()
+internal fun chatClock(iso: String?, day: LocalDay): String = local(iso, day)?.format(day.patterns.time).orEmpty()

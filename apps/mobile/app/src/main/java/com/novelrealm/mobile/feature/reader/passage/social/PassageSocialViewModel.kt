@@ -13,9 +13,9 @@ import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
-import com.novelrealm.mobile.core.ui.discussion.discussionMessage
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
@@ -125,7 +125,7 @@ class PassageSocialViewModel internal constructor(
             is PassageSocialAction.VoteComment -> vote(action)
             is PassageSocialAction.Draft -> drafts.edit(action)
             is PassageSocialAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
-                mutableUiState.update { it.copy(error = refusal.discussionMessage()) }
+                mutableUiState.update { it.copy(error = refusal.toUiText()) }
             }
             PassageSocialAction.QuoteThreadBlock, is PassageSocialAction.OpenUser -> Unit
         }
@@ -171,7 +171,7 @@ class PassageSocialViewModel internal constructor(
                     )
                 }
 
-                is ApiResult.Error -> mutableUiState.update { it.copy(reactionError = result.discussionMessage()) }
+                is ApiResult.Error -> mutableUiState.update { it.copy(reactionError = result.toUiText()) }
             }
         }
     }
@@ -239,7 +239,7 @@ class PassageSocialViewModel internal constructor(
                     if (mutableUiState.value.threadBlock == blockIndex) readThread(blockIndex)
                 }
 
-                is ApiResult.Error -> mutableUiState.update { it.copy(error = result.discussionMessage()) }
+                is ApiResult.Error -> mutableUiState.update { it.copy(error = result.toUiText()) }
             }
         }
     }
@@ -268,7 +268,7 @@ class PassageSocialViewModel internal constructor(
         viewModelScope.launch {
             when (val result = call()) {
                 is ApiResult.Success -> mutableUiState.update { onSuccess(it, result.data) }
-                is ApiResult.Error -> mutableUiState.update { onError(it).copy(error = result.discussionMessage()) }
+                is ApiResult.Error -> mutableUiState.update { onError(it).copy(error = result.toUiText()) }
             }
         }
     }

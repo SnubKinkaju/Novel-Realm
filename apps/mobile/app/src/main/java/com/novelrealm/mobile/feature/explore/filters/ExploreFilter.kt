@@ -1,15 +1,17 @@
 package com.novelrealm.mobile.feature.explore.filters
 
 import com.novelrealm.client.model.NovelStatus
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.catalog.NovelFilter
 import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
 import kotlinx.serialization.Serializable
 
-enum class ExploreSort(val id: String, val label: String) {
-    POPULARITY("popularity", "Popularité"),
-    RECENT("recent", "Date d’ajout"),
-    TITLE("title", "Titre"),
-    RATING("rating", "Note"),
+enum class ExploreSort(val id: String, @StringRes val label: Int) {
+    POPULARITY("popularity", R.string.explore_sort_popularity_label),
+    RECENT("recent", R.string.explore_sort_recent_label),
+    TITLE("title", R.string.explore_sort_title_label),
+    RATING("rating", R.string.explore_sort_rating_label),
 }
 
 /** The order of the « Filtrer » listing: picking the current sort again turns it around, as Mihon's sort filter. */
@@ -19,10 +21,10 @@ data class ExploreSorting(val sort: ExploreSort = ExploreSort.POPULARITY, val as
         if (choice == sort) copy(ascending = !ascending) else copy(sort = choice)
 }
 
-enum class ExploreStatus(val status: NovelStatus?, val label: String) {
-    ANY(null, "Tous"),
-    ONGOING(NovelStatus.ONGOING, "En cours"),
-    COMPLETED(NovelStatus.COMPLETED, "Terminé"),
+enum class ExploreStatus(val status: NovelStatus?, @StringRes val label: Int) {
+    ANY(null, R.string.explore_status_any_label),
+    ONGOING(NovelStatus.ONGOING, R.string.explore_status_ongoing_label),
+    COMPLETED(NovelStatus.COMPLETED, R.string.explore_status_completed_label),
 }
 
 /** The filters of Mihon's source filter sheet, where a genre is ignored, included or excluded. */

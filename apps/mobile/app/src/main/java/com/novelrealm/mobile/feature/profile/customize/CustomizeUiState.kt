@@ -4,6 +4,7 @@ import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 /**
  * The choices of the screen as the owner left them, sent together on save. A null accent takes the banner's colours,
@@ -32,7 +33,7 @@ data class CustomizeUiState(
     val pinned: SocialPostResponse? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     val changes: SocialPreferencesRequest? get() = preferences?.let { draft?.patch(it) }
 
@@ -95,8 +96,8 @@ internal fun CustomizeDraft.rebase(old: CustomizeDraft, new: CustomizeDraft) = C
 )
 
 /** Who sees a tab the owner may open to members, said under its switch. */
-internal fun audienceLabel(shown: Boolean, privateProfile: Boolean): String = when {
-    !shown -> "Vous seul"
-    privateProfile -> "Vos abonnés"
-    else -> "Tous les membres"
+internal fun audienceLabel(shown: Boolean, privateProfile: Boolean): Int = when {
+    !shown -> com.novelrealm.mobile.R.string.profile_audience_only_you
+    privateProfile -> com.novelrealm.mobile.R.string.profile_audience_followers
+    else -> com.novelrealm.mobile.R.string.profile_audience_all_members
 }

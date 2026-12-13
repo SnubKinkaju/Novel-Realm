@@ -9,6 +9,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
@@ -20,6 +21,8 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheetHandle
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerContent
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
@@ -59,10 +62,11 @@ private fun NrAppearance.PickerResults(uiState: GifPickerUiState, events: GifTil
 
     when (uiState.content) {
         GifPickerContent.LOADING -> NrSkeleton(NrSkeletonPattern.MediaGrid, owner = appearance)
-        GifPickerContent.ERROR -> EmptyScreen(uiState.error.orEmpty(), actionLabel = "Réessayer",
+        GifPickerContent.ERROR -> EmptyScreen(uiState.error?.resolve().orEmpty(),
+            actionLabel = stringResource(R.string.common_retry),
             onAction = { events.onAction(GifPickerAction.Retry) })
-        GifPickerContent.EMPTY -> EmptyScreen("Aucun GIF trouvé")
-        GifPickerContent.NO_FAVORITES -> EmptyScreen("Maintenez un GIF pour l'ajouter à vos favoris")
+        GifPickerContent.EMPTY -> EmptyScreen(stringResource(R.string.reader_gif_empty))
+        GifPickerContent.NO_FAVORITES -> EmptyScreen(stringResource(R.string.reader_gif_favorite_hint))
         // Each chip opens its grid at the top.
         GifPickerContent.GRID -> key(uiState.selectedShelf) { appearance.GifGrid(uiState, events) }
     }

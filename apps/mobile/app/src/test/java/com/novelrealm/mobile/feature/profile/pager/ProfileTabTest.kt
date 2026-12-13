@@ -5,6 +5,7 @@ import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.client.model.ProfileTabKind
+import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,7 +27,8 @@ class ProfileTabTest {
         assertEquals(listOf(ProfileTab.Quotes, ProfileTab.Comments, ProfileTab.Activity, ProfileTab.Stats),
             pages.map { it.tab })
         assertEquals(listOf(false, false, false, true), pages.map { it.onlyYou })
-        assertEquals(listOf("Citations", "Commentaires", "Activité", "Stats"), pages.map { it.tab.title })
+        assertEquals(listOf(R.string.profile_quotes_tab_label, R.string.profile_comments_tab_label,
+            R.string.profile_activity_tab_label, R.string.profile_stats_tab_label), pages.map { it.tab.title })
     }
 
     @Test

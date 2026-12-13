@@ -3,6 +3,6 @@ package com.novelrealm.module.reading.progress;
 import jakarta.validation.constraints.NotNull;
 
 record MarkChapterReadRequest(
-        @NotNull(message = "Le statut de lecture (read) est obligatoire")
+        @NotNull(message = "{FIELD_REQUIRED}")
         Boolean read
 ) {}

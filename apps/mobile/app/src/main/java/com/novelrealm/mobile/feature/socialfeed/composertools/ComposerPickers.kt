@@ -1,8 +1,11 @@
 package com.novelrealm.mobile.feature.socialfeed.composertools
 
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.socialfeed.composer.ComposerSheet
 import com.novelrealm.mobile.feature.socialfeed.composer.ComposerUiState
 import com.novelrealm.mobile.feature.socialfeed.composer.recentReads
@@ -71,7 +74,9 @@ internal class ComposerPickers(
             val chapters = reading.orderedChapters(novel)
 
             update {
-                it.copy(chapters = chapters.orEmpty(), message = "Impossible de charger les chapitres.".takeIf {
+                it.copy(chapters = chapters.orEmpty(), message = UiText.Resource(
+                    R.string.feed_chapter_load_failed_message,
+                ).takeIf {
                     chapters == null
                 })
             }
@@ -87,7 +92,7 @@ internal class ComposerPickers(
                 is ApiResult.Success -> update { page ->
                     page.copy(quotes = result.data.content.filter { it.publishedPostId == null })
                 }
-                is ApiResult.Error -> update { it.copy(quotes = emptyList(), message = result.message) }
+                is ApiResult.Error -> update { it.copy(quotes = emptyList(), message = result.toUiText()) }
             }
         }
     }

@@ -6,7 +6,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 
 data class TabbedDialogOptions(
-    val tabTitles: List<String> = listOf("Filtre", "Tri", "Affichage"),
+    val tabTitles: List<String>? = null,
     val overflow: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
     val pagerState: PagerState? = null,
 )

@@ -28,11 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -165,7 +167,8 @@ internal fun BannerPicture(bannerUrl: String?, accent: String?, modifier: Modifi
 @Composable
 private fun AvatarFrame(onOpen: (() -> Unit)?, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val open = onOpen?.let { Modifier.clickable(role = Role.Image, onClickLabel = "Agrandir la photo", onClick = it) }
+    val open = onOpen?.let { Modifier.clickable(role = Role.Image,
+        onClickLabel = stringResource(R.string.ui_profile_expand_photo_description), onClick = it) }
     Surface(Modifier.size(AVATAR_SIZE).border(AVATAR_BORDER, scheme.background, NrShape.circle).clip(NrShape.circle)
         .then(open ?: Modifier), NrShape.circle, scheme.primaryContainer, content = content)
 }
@@ -175,7 +178,8 @@ private fun AvatarPicture(avatarUrl: String?, pseudo: String) {
     val url = pictureUrl(avatarUrl)
 
     if (url != null) {
-        AsyncImage(url, "Photo de profil de $pseudo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        AsyncImage(url, stringResource(R.string.ui_profile_photo_description, pseudo), Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop)
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(pseudo.take(1).uppercase().ifBlank { UNKNOWN_INITIAL }, style = MaterialTheme.typography.displaySmall,

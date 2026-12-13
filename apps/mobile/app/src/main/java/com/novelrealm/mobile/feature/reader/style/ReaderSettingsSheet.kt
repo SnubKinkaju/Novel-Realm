@@ -28,10 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.preferences.ReaderFont
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
@@ -74,20 +77,22 @@ internal fun ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPrefe
 internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate,
     onReset: () -> Unit, onDismiss: () -> Unit) {
     val appearance = this
+    val title = stringResource(R.string.reader_style_title)
 
     BoxWithConstraints {
         val limit = maxHeight * MAX_SHEET_FRACTION
         appearance.AdaptiveSheet(onDismiss) {
-            Column(Modifier.fillMaxWidth().heightIn(max = limit).semantics { paneTitle = "Réglages de lecture" }) {
-                AppBar("Réglages de lecture", options = AppBarOptions(windowInsets = WindowInsets(0), actions = {
-                    NrIconButton(NrIconButtonSpec("Fermer", Icons.Outlined.Close), onDismiss, owner = appearance)
+            Column(Modifier.fillMaxWidth().heightIn(max = limit).semantics { paneTitle = title }) {
+                AppBar(title, options = AppBarOptions(windowInsets = WindowInsets(0), actions = {
+                    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
+                        onDismiss, owner = appearance)
                 }))
 
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     PaperChoices(prefs.theme) { theme -> onUpdate { it.copy(theme = theme) } }
                     appearance.ReaderTypography(prefs, onUpdate)
                     ReaderSwitches(prefs, onUpdate)
-                    appearance.NrListRow(NrRowSpec("Rétablir les réglages par défaut",
+                    appearance.NrListRow(NrRowSpec(stringResource(R.string.reader_settings_reset_label),
                         enabled = prefs != ReaderPreferences.DEFAULT, onClick = onReset))
                 }
             }
@@ -99,7 +104,7 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate
 private fun PaperChoices(selected: ReaderTheme, onSelect: (ReaderTheme) -> Unit) {
     val columns = if (LocalDensity.current.fontScale >= LARGE_TYPE) 2 else ReaderTheme.entries.size
     val haptics = rememberNrHaptics()
-    ListGroupHeader("Papier")
+    ListGroupHeader(stringResource(R.string.reader_style_paper_label))
     Column(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = NrSpace.lg).padding(bottom = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         ReaderTheme.entries.chunked(columns).forEach { themes ->
@@ -134,45 +139,50 @@ private fun PaperChoice(theme: ReaderTheme, selected: Boolean, onClick: () -> Un
             }
         }
 
-        NrText(NrTextRole.Meta, theme.label)
+        NrText(NrTextRole.Meta, stringResource(theme.labelResource()))
     }
 }
 
 @Composable
 private fun NrAppearance.ReaderTypography(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
-    ListGroupHeader("Police")
-    NrSegments(NrChoiceGroup(ReaderFont.entries.map { NrChoice(it, it.label) }, prefs.font),
+    val locale = LocalConfiguration.current.locales[0]
+    ListGroupHeader(stringResource(R.string.reader_settings_font_label))
+    NrSegments(NrChoiceGroup(ReaderFont.entries.map { NrChoice(it, stringResource(it.labelResource())) }, prefs.font),
         { font -> update { it.copy(font = font) } }, Modifier.padding(horizontal = NrSpace.lg), owner =
             this@ReaderTypography)
-    PreferenceSlider(SliderSetting("Taille du texte", "${prefs.fontSize} sp", ReaderSlider.FONT_SIZE), prefs, update)
-    readerLayoutSliders(prefs).forEach { PreferenceSlider(it, prefs, update) }
+    PreferenceSlider(SliderSetting(stringResource(R.string.reader_settings_text_size_label),
+        stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE),
+        prefs, update)
+    readerLayoutSliders(prefs, locale).forEach { PreferenceSlider(it, prefs, update) }
     ReaderJustification(prefs, update)
 }
 
 @Composable
 private fun ReaderSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
-    ListGroupHeader("Écran")
+    ListGroupHeader(stringResource(R.string.reader_settings_screen_heading))
     ReaderDisplaySwitches(prefs, update)
-    ListGroupHeader("Discussions")
+    ListGroupHeader(stringResource(R.string.reader_settings_discussions_heading))
     ReaderDiscussionSwitches(prefs, update)
 }
 
 @Composable
 internal fun ReaderJustification(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
-    SwitchPreferenceWidget("Justifier le texte", prefs.justify, { value -> update { it.copy(justify = value) } })
+    SwitchPreferenceWidget(stringResource(R.string.reader_settings_justify_label), prefs.justify,
+        { value -> update { it.copy(justify = value) } })
 }
 
 @Composable
 internal fun ReaderDisplaySwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
-    SwitchPreferenceWidget("Garder l’écran allumé", prefs.keepScreenOn,
+    SwitchPreferenceWidget(stringResource(R.string.reader_settings_keep_screen_on_label), prefs.keepScreenOn,
         { value -> update { it.copy(keepScreenOn = value) } })
-    SwitchPreferenceWidget("Plein écran", prefs.fullscreen, { value -> update { it.copy(fullscreen = value) } })
+    SwitchPreferenceWidget(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
+        { value -> update { it.copy(fullscreen = value) } })
 }
 
 @Composable
 internal fun ReaderDiscussionSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
-    SwitchPreferenceWidget("Commentaires dans le texte", prefs.inTextComments,
+    SwitchPreferenceWidget(stringResource(R.string.reader_settings_inline_comments_label), prefs.inTextComments,
         { value -> update { it.copy(inTextComments = value) } })
-    SwitchPreferenceWidget("Réactions sous les paragraphes", prefs.inTextReactions,
+    SwitchPreferenceWidget(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
         { value -> update { it.copy(inTextReactions = value) } })
 }

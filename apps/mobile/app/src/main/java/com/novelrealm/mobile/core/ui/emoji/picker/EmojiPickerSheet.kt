@@ -22,7 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
@@ -36,7 +38,6 @@ import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import kotlinx.coroutines.launch
 
 private const val HANDLE_ALPHA = 0.4f
-private const val SEARCH_PLACEHOLDER = "Rechercher un emoji"
 private val HandleWidth = 32.dp
 private val HandleHeight = 4.dp
 
@@ -85,7 +86,8 @@ private fun EmojiPicker(palette: ReactionPalette, target: ReactionTarget, onExpa
         NrPillSearchField(query, { value ->
             query = value
             palette.events.onSearch(value)
-        }, NrPillSearchSpec(SEARCH_PLACEHOLDER, onFocus = onExpand), Modifier.padding(horizontal = NrSpace.md))
+        }, NrPillSearchSpec(stringResource(R.string.ui_emoji_search_hint), onFocus = onExpand),
+            Modifier.padding(horizontal = NrSpace.md))
 
         if (query.isBlank()) {
             CategoryPager(palette, actions)

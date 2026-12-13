@@ -6,7 +6,11 @@ import com.novelrealm.client.model.PushDeviceRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 
-private const val NO_PUSH = "Pas de notifications push sur cet appareil."
+sealed interface PushRegistration {
+    data object Registered : PushRegistration
+    data object Unsupported : PushRegistration
+    data class Failed(val error: ApiResult.Error) : PushRegistration
+}
 
 /**
  * What the user let through in the settings of Android: the notifications of the app as a whole, and each of its
@@ -31,13 +35,16 @@ class PushDeviceRepository(
      * Tells the server the token of this phone and the [channels] the user left on. [onlyIfChanged] skips the call
      * when the server was last told the same: a return to the app checks the settings that way, at no cost.
      */
-    suspend fun register(channels: DeviceChannels, onlyIfChanged: Boolean = false): ApiResult<Unit> {
+    suspend fun register(channels: DeviceChannels, onlyIfChanged: Boolean = false): PushRegistration {
         val token = tokens.token()
 
         return when {
-            token == null -> ApiResult.Error(null, NO_PUSH)
-            onlyIfChanged && store.isRegistered(token, channels) -> ApiResult.Success(Unit)
-            else -> send(token, channels)
+            token == null -> PushRegistration.Unsupported
+            onlyIfChanged && store.isRegistered(token, channels) -> PushRegistration.Registered
+            else -> when (val result = send(token, channels)) {
+                is ApiResult.Success -> PushRegistration.Registered
+                is ApiResult.Error -> PushRegistration.Failed(result)
+            }
         }
     }
 

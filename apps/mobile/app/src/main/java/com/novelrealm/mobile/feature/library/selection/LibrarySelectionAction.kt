@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.library.selection
 
 import com.novelrealm.client.model.SelectedEntryRequest
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
 sealed interface LibrarySelectionAction {
     data class File(
@@ -13,13 +15,13 @@ sealed interface LibrarySelectionAction {
     data class Mark(val ids: List<Long>, val read: Boolean = true) : LibrarySelectionAction
 }
 
-internal fun novelCount(count: Int): String = if (count <= 1) "$count roman" else "$count romans"
+internal fun novelCount(count: Int): UiText = UiText.Plural(R.plurals.library_novels_count, count)
 
-internal fun LibrarySelectionAction.File.notice(): String =
-    if (targets.size == 1) "Roman déplacé" else "${novelCount(targets.size)} déplacés"
+internal fun LibrarySelectionAction.File.notice(): UiText =
+    UiText.Plural(R.plurals.library_moved_novels_message, targets.size)
 
-internal fun LibrarySelectionAction.Remove.notice(): String =
-    if (targets.size == 1) "Roman retiré" else "${novelCount(targets.size)} retirés"
+internal fun LibrarySelectionAction.Remove.notice(): UiText =
+    UiText.Plural(R.plurals.library_removed_novels_message, targets.size)
 
 private const val MAX_REQUEST_NOVELS = 100
 

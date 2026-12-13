@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +36,7 @@ import coil3.gif.GifDecoder
 import coil3.gif.AnimatedImageDecoder
 import coil3.request.ImageRequest
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -43,7 +45,6 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 private const val DEFAULT_GIF_RATIO = 4f / 3f
-private const val GIF_LABEL = "GIF"
 private const val FRAME_BACKGROUND_ALPHA = 0.06f
 private const val BADGE_BACKGROUND_ALPHA = 0.55f
 private val COMMENT_GIF_MAX_WIDTH = NrSize.expandedBar * 2
@@ -158,7 +159,7 @@ fun CommentGif(
         AnimatedGif(
             source = GifSource(gifUrl = gifUrl, stillUrl = gif.previewUrl.ifBlank { gifUrl }, motion = owner.motion),
             contentScale = ContentScale.Fit,
-            stillDescription = GIF_LABEL,
+            stillDescription = stringResource(R.string.ui_gif_label),
             onLoad = { width, height ->
                 if (ratio == null) ratio = GifRatioCache.record(gifUrl, width, height)
             },
@@ -173,7 +174,7 @@ fun CommentGif(
 @Composable
 private fun GifBadge(modifier: Modifier = Modifier) {
     Text(
-        text = GIF_LABEL,
+        text = stringResource(R.string.ui_gif_label),
         style = MaterialTheme.typography.labelSmall.copy(fontSize = BADGE_TEXT_SIZE),
         fontWeight = FontWeight.Bold,
         color = Color.White,

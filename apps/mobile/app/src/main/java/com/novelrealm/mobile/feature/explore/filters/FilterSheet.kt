@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.settingsitem.SelectItem
@@ -27,13 +29,17 @@ import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
 import com.novelrealm.mobile.feature.explore.catalog.ExploreUiState
 import com.novelrealm.mobile.feature.explore.catalog.displayMessage
 
-private val statusSetting = SelectSetting("Statut", ExploreStatus.entries.map { it.label })
-
 /** Mihon's source filter sheet: the filters change a draft, which only « Filtrer » applies. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FilterSheet(state: ExploreUiState, send: (ExploreAction) -> Unit, close: () -> Unit) {
     val draft = state.draft
+    val statusLabels = listOf(stringResource(ExploreStatus.ANY.label), stringResource(ExploreStatus.ONGOING.label),
+        stringResource(ExploreStatus.COMPLETED.label))
+    val sortLabels = listOf(stringResource(ExploreSort.POPULARITY.label), stringResource(ExploreSort.RECENT.label),
+        stringResource(ExploreSort.TITLE.label), stringResource(ExploreSort.RATING.label))
+    val statusSetting = SelectSetting(stringResource(com.novelrealm.mobile.R.string.explore_status_label),
+        statusLabels)
     val edit: (ExploreFilters) -> Unit = { send(ExploreAction.EditFilters(it)) }
 
     AdaptiveSheet(onDismissRequest = close) {
@@ -50,7 +56,7 @@ internal fun FilterSheet(state: ExploreUiState, send: (ExploreAction) -> Unit, c
                     onSelect = { edit(draft.copy(status = ExploreStatus.entries[it])) })
             }
 
-            item { SortGroup(draft.sorting) { edit(draft.copy(sorting = draft.sorting.pick(it))) } }
+            item { SortGroup(draft.sorting, sortLabels) { edit(draft.copy(sorting = draft.sorting.pick(it))) } }
 
             item { GenreGroup(state, edit, send) }
         }
@@ -61,11 +67,11 @@ internal fun FilterSheet(state: ExploreUiState, send: (ExploreAction) -> Unit, c
 private fun FilterHeader(reset: () -> Unit, apply: () -> Unit) {
     Column {
         Row(Modifier.background(pageChromeColor()).padding(8.dp)) {
-            TextButton(onClick = reset) { Text("Réinitialiser") }
+            TextButton(onClick = reset) { Text(stringResource(com.novelrealm.mobile.R.string.common_reset)) }
 
             Spacer(Modifier.weight(1f))
 
-            Button(onClick = apply) { Text("Filtrer") }
+            Button(onClick = apply) { Text(stringResource(com.novelrealm.mobile.R.string.explore_filter_label)) }
         }
 
         HorizontalDivider()
@@ -73,11 +79,11 @@ private fun FilterHeader(reset: () -> Unit, apply: () -> Unit) {
 }
 
 @Composable
-private fun SortGroup(sorting: ExploreSorting, pick: (ExploreSort) -> Unit) {
-    CollapsibleBox("Trier par") {
+private fun SortGroup(sorting: ExploreSorting, labels: List<String>, pick: (ExploreSort) -> Unit) {
+    CollapsibleBox(stringResource(com.novelrealm.mobile.R.string.explore_sort_label)) {
         Column {
-            ExploreSort.entries.forEach { sort ->
-                SortItem(sort.label, (!sorting.ascending).takeIf { sort == sorting.sort }, onClick = { pick(sort) })
+            ExploreSort.entries.forEachIndexed { index, sort ->
+                SortItem(labels[index], (!sorting.ascending).takeIf { sort == sorting.sort }, onClick = { pick(sort) })
             }
         }
     }
@@ -87,7 +93,7 @@ private fun SortGroup(sorting: ExploreSorting, pick: (ExploreSort) -> Unit) {
 private fun GenreGroup(state: ExploreUiState, edit: (ExploreFilters) -> Unit, send: (ExploreAction) -> Unit) {
     val draft = state.draft
 
-    CollapsibleBox("Genres") {
+    CollapsibleBox(stringResource(com.novelrealm.mobile.R.string.explore_genres_label)) {
         Column {
             state.genres.forEach { genre ->
                 TriStateItem(genre.name, draft.choice(genre.id), { edit(draft.choose(genre.id, it)) })
@@ -102,6 +108,8 @@ private fun GenreGroup(state: ExploreUiState, edit: (ExploreFilters) -> Unit, se
 private fun GenreStatus(state: ExploreUiState, send: (ExploreAction) -> Unit) {
     if (state.genresLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
     else state.genreError?.let { error ->
-        TextButton({ send(ExploreAction.RetryGenres) }) { Text(error.displayMessage() + " · Réessayer") }
+        TextButton({ send(ExploreAction.RetryGenres) }) {
+            Text("${error.displayMessage().resolve()} · ${stringResource(com.novelrealm.mobile.R.string.common_retry)}")
+        }
     }
 }

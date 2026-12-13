@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.outbox
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.network.ApiResult
 
 /** Where a post of the outbox stands: waiting for its turn, on its way, or failed until the member acts on it. */
 sealed interface OutboxPhase {
@@ -11,7 +12,7 @@ sealed interface OutboxPhase {
     /** [progress], from 0 to 1, counts the bytes of the images sent; null while there is nothing to count. */
     data class Sending(val progress: Float? = null) : OutboxPhase
 
-    data class Failed(val message: String) : OutboxPhase
+    data class Failed(val reason: PostFailure) : OutboxPhase
 }
 
 /** A post the outbox holds until the server has it, known by the key of its draft. */
@@ -29,15 +30,7 @@ class OutboxServers(
     val cards: suspend (Long) -> Unit = {},
 )
 
-/** The words of a refused publication; a missing code is a lost connection. */
-fun publishMessage(code: Int?): String = when (code) {
-    null -> "Publication impossible : vérifiez votre connexion."
-    HTTP_CONFLICT -> "Cette citation est déjà publiée."
-    HTTP_TOO_MANY -> "Limite de publications atteinte pour aujourd’hui."
-    HTTP_FORBIDDEN -> "Publication refusée."
-    else -> "Publication impossible."
+sealed interface PostFailure {
+    data class Request(val error: ApiResult.Error) : PostFailure
+    data object Interrupted : PostFailure
 }
-
-private const val HTTP_FORBIDDEN = 403
-private const val HTTP_CONFLICT = 409
-private const val HTTP_TOO_MANY = 429

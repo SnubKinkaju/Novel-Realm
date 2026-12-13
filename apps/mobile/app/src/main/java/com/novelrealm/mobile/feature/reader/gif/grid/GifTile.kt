@@ -17,9 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftTarget
 import com.novelrealm.mobile.core.designsystem.lift.nrLift
@@ -37,9 +39,6 @@ import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
 private val TileShape = RoundedCornerShape(10.dp)
 private const val DEFAULT_RATIO = 4f / 3f
 
-internal const val SEND_LABEL = "Envoyer"
-internal const val MENU_LABEL = "Actions du GIF"
-
 internal data class GifTile(val gif: GifResponse, val favorite: Boolean, val position: Int)
 
 /** The lifted state of the grid, and where the tile sends a pick or a change of favourite. */
@@ -53,20 +52,24 @@ internal data class GifTileEvents(val lift: NrLiftState, val onAction: (GifPicke
 internal fun GifCell(tile: GifTile, events: GifTileEvents, appearance: NrAppearance) {
     val gif = tile.gif
     val ratio = rememberGifRatio(gif)
-    val target = remember(tile, events) {
+    val sendLabel = stringResource(R.string.reader_gif_send_description)
+    val menuLabel = stringResource(R.string.reader_gif_actions_description)
+    val favoriteDescription = stringResource(favoriteLabel(tile.favorite))
+    val target = remember(tile, events, sendLabel, menuLabel, favoriteDescription) {
         val pick = { events.onAction(GifPickerAction.Pick(gif)) }
-        val toggle = CustomAccessibilityAction(favoriteLabel(tile.favorite)) {
+        val toggle = CustomAccessibilityAction(favoriteDescription) {
             events.onAction(GifPickerAction.ToggleFavorite(gif))
             true
         }
 
-        NrLiftTarget(gif.id, SEND_LABEL, pick, MENU_LABEL, listOf(toggle, CustomAccessibilityAction(SEND_LABEL) {
+        NrLiftTarget(gif.id, sendLabel, pick, menuLabel, listOf(toggle, CustomAccessibilityAction(sendLabel) {
             pick()
             true
         }))
     }
 
-    val description = if (tile.favorite) "GIF ${tile.position + 1}, favori" else "GIF ${tile.position + 1}"
+    val description = stringResource(if (tile.favorite) R.string.reader_gif_favorite_description
+        else R.string.reader_gif_description, tile.position + 1)
 
     Box(Modifier.fillMaxWidth().aspectRatio(ratio.value).clip(TileShape)
         .background(MaterialTheme.colorScheme.surfaceVariant).nrLift(events.lift, target)) {
@@ -85,8 +88,9 @@ internal fun BoxScope.GifFace(gif: GifResponse, motion: NrMotion, description: S
 
 @Composable
 internal fun LiftedGif(gif: GifResponse, motion: NrMotion) {
+    val description = stringResource(R.string.reader_gif_preview_description)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
-        GifFace(gif, motion, "Aperçu du GIF")
+        GifFace(gif, motion, description)
     }
 }
 

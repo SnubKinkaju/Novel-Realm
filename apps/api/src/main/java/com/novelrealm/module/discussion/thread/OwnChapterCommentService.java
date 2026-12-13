@@ -11,12 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
-import com.novelrealm.module.discussion.comment.ChapterCommentNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
-import com.novelrealm.module.discussion.comment.CommentNotOwnedException;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * What the author of a live message under a chapter does with it: edit its text, or delete it. Its mentions are never
@@ -45,8 +45,8 @@ class OwnChapterCommentService {
     }
 
     /**
-     * @throws ChapterCommentNotFoundException when the message does not exist or is deleted
-     * @throws CommentNotOwnedException when another user wrote it
+     * @throws ApiException when the message does not exist or is deleted
+     * @throws ApiException when another user wrote it
      */
     @Transactional
     ChapterCommentResponse update(String email, Long commentId, String body) {
@@ -78,9 +78,9 @@ class OwnChapterCommentService {
     private ChapterCommentEntity findOwned(Long authorId, Long commentId) {
         ChapterCommentEntity comment = commentRepository.findById(commentId)
                 .filter(candidate -> !candidate.isDeleted())
-                .orElseThrow(() -> new ChapterCommentNotFoundException(commentId));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
         if (!comment.getUserId().equals(authorId)) {
-            throw new CommentNotOwnedException();
+            throw new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED);
         }
 
         return comment;

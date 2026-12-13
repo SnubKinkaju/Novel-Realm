@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.row
 
 import androidx.compose.foundation.clickable
@@ -13,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -44,7 +47,8 @@ fun NrAppearance.NrListRow(
     val input = when {
         row.onClick == null -> Modifier.semantics(mergeDescendants = true) {}
         row.enabled && row.onLongClick != null -> Modifier.nrPress(
-            NrPressActions(row.clickLabel ?: "Ouvrir", row.onClick, "Sélectionner", row.onLongClick))
+            NrPressActions(row.clickLabel ?: stringResource(R.string.common_open), row.onClick,
+                stringResource(R.string.common_select), row.onLongClick))
         else -> Modifier.clickable(row.enabled, onClickLabel = row.clickLabel, role = Role.Button,
             onClick = row.onClick)
     }

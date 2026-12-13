@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.button.NrFixedPillWidth
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
@@ -38,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.profilecard.FollowPill
@@ -56,7 +59,7 @@ sealed interface PersonTrailing {
     data object None : PersonTrailing
     data class Follow(val state: FollowPillSpec) : PersonTrailing
     data class Pill(val label: String, val clickLabel: String) : PersonTrailing
-    data class Relation(val label: String) : PersonTrailing
+    data class Relation(val label: UiText) : PersonTrailing
     data class Answers(val busy: Boolean) : PersonTrailing
 }
 
@@ -64,7 +67,7 @@ data class PersonRowSpec(val person: PersonIdentity, val bio: String? = null, va
     val reason: PersonReason? = null, val trailing: PersonTrailing = PersonTrailing.None)
 
 data class PersonRowEvents(val open: () -> Unit, val hold: (() -> Unit)? = null, val follow: () -> Unit = {},
-    val answer: (accept: Boolean) -> Unit = {}, val openLabel: String = "Ouvrir le profil")
+    val answer: (accept: Boolean) -> Unit = {}, val openLabel: String? = null)
 
 /** The font scale from which a follow pill leaves the end of the row for a line of its own, under the text. */
 private const val STACKED_SCALE = 1.5f
@@ -80,7 +83,10 @@ fun PersonRow(spec: PersonRowSpec, events: PersonRowEvents, modifier: Modifier =
     val stacked = LocalDensity.current.fontScale >= STACKED_SCALE && spec.trailing is PersonTrailing.Follow
     val avatar = AvatarIdentity(person.id, person.pseudo, person.avatarUrl)
 
-    Row(modifier.fillMaxWidth().nrPress(NrPressActions(events.openLabel, events.open, "Plus d’actions", events.hold))
+    Row(
+        modifier.fillMaxWidth().nrPress(
+            NrPressActions(events.openLabel ?: stringResource(R.string.ui_person_open_description), events.open,
+                stringResource(R.string.ui_person_more_description), events.hold))
         .heightIn(min = NrSize.twoLineRow).padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(avatar, NrAvatarSize.row)
@@ -107,7 +113,8 @@ private fun Identity(spec: PersonRowSpec) {
             fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
         if (spec.marks.privateProfile) {
-            Icon(Icons.Outlined.Lock, "Profil privé", Modifier.padding(start = NrSpace.xs).size(NrSize.iconMeta),
+            Icon(Icons.Outlined.Lock, stringResource(R.string.ui_person_private_description),
+                Modifier.padding(start = NrSpace.xs).size(NrSize.iconMeta),
                 tint = colors.onSurfaceVariant)
         }
     }
@@ -116,7 +123,9 @@ private fun Identity(spec: PersonRowSpec) {
 /** The second line: the covers or faces of the reason, then what [detail] says. */
 @Composable
 private fun DetailLine(spec: PersonRowSpec) {
-    val text = spec.detail() ?: return
+    val details = spec.detail() ?: return
+    val parts = details.mapIndexed { index, text -> text.personDetail(index > 0 && text == spec.reason?.text()) }
+    val text = parts.reduce { line, next -> line + AnnotatedString(" · ") + next }
 
     Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(NrSpace.sm - NrSpace.hair),
         Alignment.CenterVertically) {
@@ -131,18 +140,13 @@ private fun DetailLine(spec: PersonRowSpec) {
  * What the second line says: « Vous », « Vous suit » or the relation word of a compact row, then the reason, or the
  * bio when there is no reason; null when there is nothing to say.
  */
-internal fun PersonRowSpec.detail(): AnnotatedString? {
+internal fun PersonRowSpec.detail(): List<UiText>? {
     val relation = (trailing as? PersonTrailing.Relation)?.label
-    val words = listOfNotNull("Vous".takeIf { marks.self }, "Vous suit".takeIf { marks.followsYou && !marks.self },
-        relation).distinct()
-    val lead = words.joinToString(" · ")
-    val tail = reason?.text(capital = lead.isEmpty()) ?: bio?.foldedBio()?.let(::AnnotatedString)
+    val lead = listOfNotNull(UiText.Resource(R.string.common_you).takeIf { marks.self },
+        UiText.Resource(R.string.ui_person_follows_you_label).takeIf { marks.followsYou && !marks.self }, relation)
+    val tail = reason?.text() ?: bio?.foldedBio()?.let { UiText.Raw(it) }
 
-    return when {
-        lead.isEmpty() -> tail
-        tail == null -> AnnotatedString(lead)
-        else -> AnnotatedString("$lead · ") + tail
-    }
+    return (lead.distinct() + listOfNotNull(tail)).takeIf { it.isNotEmpty() }
 }
 
 @Composable
@@ -159,10 +163,14 @@ private fun Trailing(trailing: PersonTrailing, events: PersonRowEvents) {
 @Composable
 private fun Answers(answers: PersonTrailing.Answers, events: PersonRowEvents) {
     Row(Modifier.padding(top = NrSpace.sm), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrPillButton(NrPillSpec("Accepter", NrPillStyle.Filled, answers.busy, clickLabel = "Accepter la demande",
-            size = NrPillSize.Dense), { events.answer(true) })
-        NrPillButton(NrPillSpec("Refuser", NrPillStyle.Outlined, clickLabel = "Refuser la demande",
-            size = NrPillSize.Dense), { events.answer(false) })
+        NrPillButton(
+            NrPillSpec(stringResource(R.string.common_accept), NrPillStyle.Filled, answers.busy,
+                clickLabel = stringResource(R.string.common_accept_request),
+                size = NrPillSize.Dense), { events.answer(true) })
+        NrPillButton(
+            NrPillSpec(stringResource(R.string.common_decline), NrPillStyle.Outlined,
+                clickLabel = stringResource(R.string.common_decline_request),
+                size = NrPillSize.Dense), { events.answer(false) })
     }
 }
 
@@ -198,7 +206,9 @@ fun PersonRowSkeleton(modifier: Modifier = Modifier) {
 /** As many row skeletons as fill a screen, so a first load never shows one lone skeleton at the end of a list. */
 @Composable
 fun PersonSkeletonList(modifier: Modifier = Modifier, rows: Int = 8) {
-    Column(modifier.clearAndSetSemantics { contentDescription = "Chargement" }) {
+    val loading = stringResource(R.string.kit_loading_state)
+
+    Column(modifier.clearAndSetSemantics { contentDescription = loading }) {
         repeat(rows) { PersonRowSkeleton() }
     }
 }

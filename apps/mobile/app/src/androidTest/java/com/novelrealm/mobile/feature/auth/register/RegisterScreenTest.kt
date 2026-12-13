@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -41,7 +43,7 @@ class RegisterScreenTest {
         val actions = mutableListOf<RegisterAction>()
         show { actions += it }
 
-        val email = compose.onNodeWithText("Email")
+        val email = compose.onNodeWithText(text(R.string.auth_email_label))
         email.performClick().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
         email.performSemanticsAction(SemanticsActions.OnFillData) {
             it(requireNotNull(FillableData.createFromText(EMAIL)))
@@ -49,7 +51,7 @@ class RegisterScreenTest {
 
         email.performImeAction()
 
-        val password = compose.onNodeWithText("Mot de passe (8 caractères min.)")
+        val password = compose.onNodeWithText(text(R.string.auth_password_minimum_label))
         password.assertIsFocused()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.NewPassword))
         password.performSemanticsAction(SemanticsActions.OnFillData) {
@@ -60,7 +62,7 @@ class RegisterScreenTest {
         compose.onNodeWithContentDescription("Masquer le mot de passe").performClick()
         password.performImeAction()
 
-        val pseudo = compose.onNodeWithText("Pseudo (3 à 30 caractères)")
+        val pseudo = compose.onNodeWithText(text(R.string.auth_username_label))
         pseudo.assertIsFocused()
         pseudo.performTextInput("Lectrice")
         pseudo.performImeAction()
@@ -72,10 +74,10 @@ class RegisterScreenTest {
     fun largeTypeKeepsTheActionReachableWithTheKeyboardOpen() {
         show(largeType = true)
 
-        val password = compose.onNodeWithText("Mot de passe (8 caractères min.)")
+        val password = compose.onNodeWithText(text(R.string.auth_password_minimum_label))
         password.performScrollTo().performClick().performTextInput(PASSWORD)
 
-        compose.onNodeWithText("Créer mon compte").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.auth_create_account_label)).assertIsDisplayed()
         password.assertIsFocused()
         compose.waitUntil {
             val field = password.fetchSemanticsNode()
@@ -96,3 +98,5 @@ class RegisterScreenTest {
         }
     }
 }
+
+private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)

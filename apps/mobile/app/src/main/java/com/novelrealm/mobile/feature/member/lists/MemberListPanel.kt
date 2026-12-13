@@ -24,9 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberListTab
@@ -39,6 +41,7 @@ import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
@@ -95,7 +98,7 @@ private data class MemberListEvents(val page: MemberListPage, val send: (MemberL
 
 /**
  * One tab of the member lists: skeletons until the first page arrives, then the rows newest first, the requests row
- * on top of the owner's « Abonnés », and suggestions under the owner's « Abonnements » when it is empty or short.
+ * on top of the owner's Followers tab, and suggestions under the owner's Following tab when it is empty or short.
  */
 @Composable
 internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifier: Modifier = Modifier,
@@ -103,7 +106,10 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
     val events = MemberListEvents(page, send, args.navigation)
-    val notices = state.removals.notices() + state.notices.map { memberNotice(it.id, it.message, it.undo != null) }
+    val notices = state.removals.notices() + state.notices.map {
+        memberNotice(it.id, it.message.resolve(), it.undo != null)
+    }
+
     val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it.id, it.message, it.row != null) }
 
     SideEffect(args.query) { send(MemberListAction.Filter(args.query)) }
@@ -138,10 +144,11 @@ private fun MemberListContent(state: MemberListUiState, args: MemberListArgs, ev
 
     when {
         state.privateList -> NrMessageState(
-            NrMessage("Ce profil est privé", "Suivez ${args.pseudo} pour voir ses abonnés."), Icons.Outlined.Lock,
+            NrMessage(stringResource(R.string.member_private_profile_title),
+                stringResource(R.string.member_private_profile_follow_message, args.pseudo)), Icons.Outlined.Lock,
             Modifier.fillMaxSize())
         pageState.firstLoad -> PersonSkeletonList()
-        state.rows.isEmpty() && error != null -> PeopleFailure(error, "Impossible de charger la liste",
+        state.rows.isEmpty() && error != null -> PeopleFailure(error, stringResource(R.string.member_list_load_error),
             { events.send(MemberListAction.Retry) }, Modifier.fillMaxSize())
         else -> PullRefresh(PullRefreshSpec(state.refreshing, true, { events.send(MemberListAction.Refresh) })) {
             LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = NrSpace.lg)) {
@@ -179,7 +186,8 @@ private fun LazyListScope.listItems(state: MemberListUiState, args: MemberListAr
 @Composable
 private fun EmptyTab(state: MemberListUiState, look: MemberTabLook, modifier: Modifier = Modifier) {
     val query = state.query.trim()
-    val message = if (query.isEmpty()) look.empty else NrMessage("Aucun lecteur pour « $query »", "")
+    val message = if (query.isEmpty()) look.empty else NrMessage(
+        stringResource(R.string.member_no_reader_for_query, query), "")
     val icon = if (query.isEmpty()) Icons.Outlined.PeopleOutline else Icons.Outlined.PersonSearch
 
     NrMessageState(message, icon, modifier.height(EmptyHeight))
@@ -204,7 +212,7 @@ private fun ListRow(member: MemberSummaryResponse, look: ListRowLook, events: Me
         modifier.then(flash.modifier).drawBehind { drawRect(accent.copy(alpha = FLASH_ALPHA * flash.level)) })
 }
 
-/** Under an empty « Abonnements », five suggestions in rows; under a short one, the carousel while cards are left. */
+/** Under an empty Following tab, five suggestions in rows; under a short one, the carousel while cards are left. */
 private fun LazyListScope.suggestionItems(state: MemberListUiState, events: MemberListEvents) {
     val suggested = state.suggestions ?: return
     val rows = state.rows
@@ -228,7 +236,7 @@ private fun LazyListScope.suggestionItems(state: MemberListUiState, events: Memb
     }
 }
 
-/** The owner's « Abonnés » opens on the « Demandes d’abonnement » row while requests wait, received or sent. */
+/** The owner's Followers tab opens on the Follow requests row while requests wait, received or sent. */
 private fun MemberListUiState.requestsShown(page: MemberListPage): Boolean =
     page.owner && page.tab == MemberListTab.Followers && summary != null && summary.received + summary.sent > 0
 

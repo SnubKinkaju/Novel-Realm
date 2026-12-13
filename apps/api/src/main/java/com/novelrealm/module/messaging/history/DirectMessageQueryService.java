@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.history.DirectMessageResponse.DeliveryStatus;
 import com.novelrealm.module.messaging.history.DirectMessageResponse.ReactionResponse;
@@ -91,7 +92,7 @@ public class DirectMessageQueryService {
         CursorPageResponse.limit(limit);
 
         if ((before != null && after != null) || (before != null && before <= 0) || (after != null && after <= 0)) {
-            throw MessagingAccessService.invalid("Choisissez un seul curseur de message valide.");
+            throw MessagingAccessService.invalid(MessagingErrorKind.INVALID_MESSAGE_CURSOR);
         }
 
         String order = after == null ? " AND m.id < :cursor ORDER BY m.id DESC" : " AND m.id > :cursor ORDER BY m.id";

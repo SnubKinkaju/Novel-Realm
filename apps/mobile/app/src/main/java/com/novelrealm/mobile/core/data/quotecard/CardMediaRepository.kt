@@ -7,7 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.AssetManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -23,6 +23,8 @@ import coil3.request.bitmapConfig
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toBitmap
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.language.localized
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -47,7 +49,8 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
         File(context.noBackupFilesDir, "quote-card-styles"), account,
     )
 
-    val assets: AssetManager get() = context.assets
+    /** Read at each use in the app's chosen language, so a card is worded like the screen that makes it. */
+    val resources: Resources get() = context.localized().resources
 
     suspend fun <T> prepare(block: () -> T): T = withContext(worker) { block() }
 
@@ -93,9 +96,10 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
         }
 
         send.setType(mime).putExtra(Intent.EXTRA_TEXT, shipment.caption).apply {
-            clipData = ClipData.newUri(context.contentResolver, CLIP_LABEL, uris.first()).apply {
-                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-            }
+            clipData = ClipData.newUri(context.contentResolver, resources.getString(R.string.ui_card_clipboard_label),
+                uris.first()).apply {
+                    uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                }
 
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -108,7 +112,8 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
         val uri = uriOf(shareFile(shareFolder(), bitmap, chapter))
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: throw IOException("No clipboard")
 
-        clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, CLIP_LABEL, uri))
+        clipboard.setPrimaryClip(
+            ClipData.newUri(context.contentResolver, resources.getString(R.string.ui_card_clipboard_label), uri))
     }
 
     /** Every page in the gallery, or the first page in the [document] the reader chose on Android 8 and 9. */
@@ -137,11 +142,13 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
             put(MediaStore.Images.Media.MIME_TYPE, MIME)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Novel Realm")
+                put(MediaStore.Images.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_PICTURES}/${resources.getString(R.string.app_name)}")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             } else {
                 @Suppress("DEPRECATION")
-                put(MediaStore.Images.Media.DATA, File(legacyGallery(), name).absolutePath)
+                put(MediaStore.Images.Media.DATA,
+                    File(legacyGallery(resources.getString(R.string.app_name)), name).absolutePath)
             }
         }
 
@@ -167,7 +174,6 @@ class CardMediaRepository(private val context: Context, private val worker: Coro
 
     companion object {
         const val MIME = "image/png"
-        private const val CLIP_LABEL = "Carte de citation"
         private const val IMAGE_SIDE = 1920
         private const val ICON_SIDE = 96
 
@@ -202,8 +208,8 @@ private fun shareFile(folder: File, bitmap: Bitmap, chapter: Int?): File {
 }
 
 @Suppress("DEPRECATION")
-private fun legacyGallery(): File {
-    val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Novel Realm")
+private fun legacyGallery(folderName: String): File {
+    val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folderName)
 
     if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Pictures directory unavailable")
 

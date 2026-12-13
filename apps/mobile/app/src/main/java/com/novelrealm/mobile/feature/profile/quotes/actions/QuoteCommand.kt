@@ -12,20 +12,24 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 
 /** What the owner does with one quote of their grid, from its lifted menu or from TalkBack. */
-enum class QuoteCommand(val label: String, val icon: ImageVector, val destructive: Boolean = false) {
-    Pin("Épingler", Icons.Outlined.PushPin),
-    Unpin("Désépingler", Icons.Outlined.PushPin),
-    Publish("Publier", Icons.Outlined.Public),
-    Withdraw("Retirer du Fil", Icons.Outlined.PublicOff),
-    Send("Envoyer en message", Icons.AutoMirrored.Outlined.Send),
-    MarkSpoiler("Marquer comme spoiler", Icons.Outlined.VisibilityOff),
-    UnmarkSpoiler("Retirer le spoiler", Icons.Outlined.Visibility),
-    Share("Partager", Icons.Outlined.Share),
-    Select("Sélectionner", Icons.Outlined.CheckCircle),
-    Delete("Supprimer", Icons.Outlined.Delete, destructive = true),
+enum class QuoteCommand(@StringRes val label: Int, val icon: ImageVector, val destructive: Boolean = false) {
+    Pin(R.string.profile_quote_pin_label, Icons.Outlined.PushPin),
+    Unpin(R.string.profile_quote_unpin_label, Icons.Outlined.PushPin),
+    Publish(R.string.profile_quote_publish_label, Icons.Outlined.Public),
+    Withdraw(R.string.profile_quote_withdraw_label, Icons.Outlined.PublicOff),
+    Send(R.string.common_send_in_message, Icons.AutoMirrored.Outlined.Send),
+    MarkSpoiler(R.string.profile_quote_mark_spoiler_label, Icons.Outlined.VisibilityOff),
+    UnmarkSpoiler(R.string.profile_quote_unmark_spoiler_label, Icons.Outlined.Visibility),
+    Share(R.string.common_share, Icons.Outlined.Share),
+    Select(R.string.common_select, Icons.Outlined.CheckCircle),
+    Delete(R.string.common_delete, Icons.Outlined.Delete, destructive = true),
 }
 
 /**
@@ -36,7 +40,7 @@ data class QuoteFacts(val published: Boolean, val pinned: Boolean, val quote: Bo
 
 /**
  * The actions of a quote, in the order of its menu. Only a publication can be pinned, as the profile pins a post: an
- * unpublished quote offers « Publier » in its place, and no pin it could not take. A message carries only a quote the
+ * unpublished quote offers “Publish” in its place, and no pin it could not take. A message carries only a quote the
  * owner still has.
  */
 fun quoteCommands(facts: QuoteFacts): List<QuoteCommand> = buildList {
@@ -68,12 +72,14 @@ private fun publishingCommands(facts: QuoteFacts): List<QuoteCommand> = listOfNo
 private fun keptQuoteCommands(facts: QuoteFacts): List<QuoteCommand> =
     listOf(QuoteCommand.Send, if (facts.spoiler) QuoteCommand.UnmarkSpoiler else QuoteCommand.MarkSpoiler)
 
+@Composable
 fun QuoteCommand.menuItem(onPick: (QuoteCommand) -> Unit): NrMenuItemSpec =
-    NrMenuItemSpec(label, { onPick(this) }, icon, destructive = destructive)
+    NrMenuItemSpec(stringResource(label), { onPick(this) }, icon, destructive = destructive)
 
 /** The same actions on the tile, for TalkBack, so that they need no long press. */
+@Composable
 fun QuoteCommand.accessibilityAction(onPick: (QuoteCommand) -> Unit): CustomAccessibilityAction =
-    CustomAccessibilityAction(label) {
+    CustomAccessibilityAction(stringResource(label)) {
         onPick(this)
         true
     }

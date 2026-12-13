@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.update
 
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.LatestReleaseResponse
 
 /** The update prompt: the release the server offers when it is newer than the app, and the download of its APK. */
@@ -42,7 +43,7 @@ sealed interface UpdateDownload {
 
     data class Ready(val apkPath: String) : UpdateDownload
 
-    data class Failed(val message: String) : UpdateDownload
+    data class Failed(val message: UiText) : UpdateDownload
 }
 
 /**

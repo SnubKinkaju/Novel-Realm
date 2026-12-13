@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
@@ -30,7 +31,7 @@ internal data class MailboxFilters(val current: MailboxFilter, val list: LazyLis
 @Composable
 internal fun FilterPills(filters: MailboxFilters, unread: UnreadResponse) {
     val choices = MailboxFilter.entries.map { filter ->
-        NrChoice(filter, filter.label, unread.requestCount.takeIf { filter == MailboxFilter.Requests })
+        NrChoice(filter, stringResource(filter.label), unread.requestCount.takeIf { filter == MailboxFilter.Requests })
     }
 
     NrFilterPills(NrChoiceGroup(choices, filters.current), filters.choose, Modifier.fillMaxWidth()
@@ -41,12 +42,15 @@ internal fun FilterPills(filters: MailboxFilters, unread: UnreadResponse) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SearchBar(query: String, search: (String?) -> Unit) {
-    SearchToolbar(query, search, options = SearchToolbarOptions(placeholderText = "Rechercher une conversation",
+    SearchToolbar(query, search, options = SearchToolbarOptions(
+        placeholderText = stringResource(com.novelrealm.mobile.R.string.messages_mailbox_search_hint),
         windowInsets = WindowInsets(0)))
 }
 
 @Composable
 internal fun MailboxActions(search: () -> Unit, settings: () -> Unit) {
-    NrIconButton(NrIconButtonSpec("Rechercher", Icons.Outlined.Search), search)
-    NrIconButton(NrIconButtonSpec("Paramètres des messages", Icons.Outlined.Settings), settings)
+    NrIconButton(NrIconButtonSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_search_description),
+        Icons.Outlined.Search), search)
+    NrIconButton(NrIconButtonSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_settings_description),
+        Icons.Outlined.Settings), settings)
 }

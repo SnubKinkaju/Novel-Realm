@@ -8,12 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -79,6 +81,9 @@ internal fun ParagraphItem(
 @Composable
 private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onOpenThread: () -> Unit) {
     val highlightColor = MaterialTheme.colorScheme.primary
+    val openComments = stringResource(R.string.reader_passage_comments_description)
+    val selectParagraph = stringResource(R.string.reader_paragraph_select_description)
+    val labels = ParagraphLongPressLabels(openComments, selectParagraph)
     val highlight = paragraph.highlight?.let { alpha -> Modifier.passageHighlight(highlightColor, alpha) } ?: Modifier
 
     SelectableBlockText(
@@ -88,23 +93,26 @@ private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onO
         modifier = Modifier
             .fillMaxWidth()
             .then(highlight)
-            .longPressSemantics(display.showInTextComments, paragraph.selection, onOpenThread),
+            .longPressSemantics(display.showInTextComments, paragraph.selection, onOpenThread, labels),
     )
 }
 
 /**
- * A long press opens the comments of the paragraph, whose « Citer » starts a quote. With the discussions hidden from
- * the text there are no comments to open, so it selects the paragraph to quote instead.
+ * A long press opens the comments of the paragraph, whose “Quote” action starts a quote. With the discussions hidden
+ * from the text there are no comments to open, so it selects the paragraph to quote instead.
  */
-private fun Modifier.longPressSemantics(opensThread: Boolean, selection: ParagraphSelection, onOpenThread: () -> Unit) =
+private data class ParagraphLongPressLabels(val openComments: String, val selectParagraph: String)
+
+private fun Modifier.longPressSemantics(opensThread: Boolean, selection: ParagraphSelection,
+    onOpenThread: () -> Unit, labels: ParagraphLongPressLabels) =
     semantics {
         if (opensThread) {
-            onLongClick("Ouvrir les commentaires") {
+            onLongClick(labels.openComments) {
                 onOpenThread()
                 true
             }
         } else {
-            onLongClick("Sélectionner le paragraphe") {
+            onLongClick(labels.selectParagraph) {
                 selection.selectParagraph()
                 true
             }

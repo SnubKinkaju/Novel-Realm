@@ -5,7 +5,9 @@ import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.client.model.SuggestionKind
 import com.novelrealm.client.model.SuggestionReasonResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrPillSize
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.profilecard.FollowPillSpec
 import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
 
@@ -45,10 +47,10 @@ fun MemberSummaryResponse.toCompactRow(): PersonRowSpec =
     PersonRowSpec(identity(), marks = PersonMarks(privateProfile = privateProfile),
         trailing = relationLabel(relation, followsYou)?.let { PersonTrailing.Relation(it) } ?: PersonTrailing.None)
 
-fun relationLabel(relation: MemberRelationStatus?, followsYou: Boolean): String? = when {
-    relation == MemberRelationStatus.FOLLOWING -> "Abonné"
-    relation == MemberRelationStatus.REQUESTED -> "En attente"
-    followsYou -> "Vous suit"
+fun relationLabel(relation: MemberRelationStatus?, followsYou: Boolean): UiText? = when {
+    relation == MemberRelationStatus.FOLLOWING -> UiText.Resource(R.string.ui_follow_following_label)
+    relation == MemberRelationStatus.REQUESTED -> UiText.Resource(R.string.ui_follow_pending_label)
+    followsYou -> UiText.Resource(R.string.ui_person_follows_you_label)
     else -> null
 }
 

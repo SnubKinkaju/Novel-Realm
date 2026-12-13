@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -34,6 +36,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
@@ -42,13 +46,15 @@ import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 internal data class FeedPage<T>(
     val items: List<T>,
     val loading: Boolean,
-    val error: String?,
+    val error: UiText?,
     val offline: Boolean,
     val loadingMore: Boolean,
     val hasMore: Boolean,
-    val pageError: String?,
+    val pageError: UiText?,
 ) {
-    val failure: String? get() = if (error != null && offline) "Hors connexion" else error
+    val failure: UiText? get() = if (error != null && offline) UiText.Resource(R.string.inbox_feed_offline_label)
+    else error
+
     val idle: Boolean get() = !loading && !loadingMore
     private val failed: Boolean get() = error != null || pageError != null
     val canLoadMore: Boolean get() = hasMore && idle && !failed
@@ -94,13 +100,16 @@ internal fun <T> FeedList(page: FeedPage<T>, spec: FeedSpec<T>,
 private fun <T> LazyListScope.sectionItems(sections: Map<FeedSection, List<T>>, spec: FeedSpec<T>,
     row: @Composable (T) -> Unit) {
     sections.forEach { (section, items) ->
-        if (sections.size > 1) item(key = "section-${section.name}") { ListGroupHeader(section.label) }
+        if (sections.size > 1) item(key = "section-${section.name}") {
+            ListGroupHeader(stringResource(section.label))
+        }
+
         items(items, key = spec.key) { item -> row(item) }
     }
 }
 
 private fun <T> LazyListScope.footerItems(page: FeedPage<T>, spec: FeedSpec<T>) {
-    if (page.pageError != null) item(key = "more-error") { NrPageError(page.pageError, spec.more) }
+    if (page.pageError != null) item(key = "more-error") { NrPageError(page.pageError.resolve(), spec.more) }
 
     if (page.loadingMore) item(key = "more") { NrLoadingFooter() }
 }
@@ -132,10 +141,11 @@ private fun <T> EmptyFeedMessage(spec: FeedSpec<T>) {
 }
 
 @Composable
-private fun FeedMessage(text: String, retry: () -> Unit) {
+private fun FeedMessage(text: UiText, retry: () -> Unit) {
+    val message = text.resolve()
     Column(Modifier.fillMaxWidth().padding(NrSpace.lg), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-        NrText(NrTextRole.Body, text)
-        NrButton(NrButtonSpec("Réessayer", NrButtonKind.Text), retry)
+        NrText(NrTextRole.Body, message)
+        NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), retry)
     }
 }

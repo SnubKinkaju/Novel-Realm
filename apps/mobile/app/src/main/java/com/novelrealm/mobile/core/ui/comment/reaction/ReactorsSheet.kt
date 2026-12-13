@@ -20,9 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import com.novelrealm.client.model.ReactorResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
@@ -37,8 +39,6 @@ import com.novelrealm.mobile.core.designsystem.tabs.ScrollableTabRow
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import kotlinx.coroutines.launch
-
-private const val ALL_TAB_TITLE = "Toutes"
 
 // Every tab shows in the same height, so the sheet does not resize when a tab holds fewer reactions.
 private const val LIST_SCREEN_FRACTION = 0.5f
@@ -74,14 +74,15 @@ internal fun reactorTabs(reactors: List<ReactorResponse>): List<ReactorTab> {
  */
 @Composable
 fun ReactorsSheet(details: ReactorsDetails, actions: ReactorsSheetActions, modifier: Modifier = Modifier) {
-    NrSheet(NrSheetSpec("Réactions"), actions.onDismiss, modifier) {
+    NrSheet(NrSheetSpec(stringResource(R.string.ui_reactions_title)), actions.onDismiss, modifier) {
         val reactors = details.reactors
 
         when {
             details.failed -> EmptyContent(
-                "Impossible de charger les réactions",
+                stringResource(R.string.ui_reactions_load_error_message),
                 Modifier.fillMaxWidth().padding(vertical = NrSpace.section),
-                listOf(EmptyScreenCommand("Réessayer", Icons.Rounded.Refresh, actions.onRetry)),
+                listOf(
+                    EmptyScreenCommand(stringResource(R.string.common_retry), Icons.Rounded.Refresh, actions.onRetry)),
             )
 
             reactors == null -> NrProgress(Modifier.align(Alignment.CenterHorizontally).padding(NrSpace.section))
@@ -97,7 +98,7 @@ private fun ColumnScope.ReactorTabs(reactors: List<ReactorResponse>, onOpenUser:
     val scope = rememberCoroutineScope()
 
     ScrollableTabRow(
-        tabs = tabs.map { CountedTab(it.emoji ?: ALL_TAB_TITLE, it.count) },
+        tabs = tabs.map { CountedTab(it.emoji ?: stringResource(R.string.ui_reactions_all_label), it.count) },
         selectedIndex = pager.currentPage,
         onSelect = { page -> scope.launch { pager.animateScrollToPage(page) } },
     )
@@ -124,7 +125,7 @@ private fun ReactorList(reactors: List<ReactorResponse>, tab: ReactorTab, onOpen
 
 @Composable
 private fun ReactorRow(reactor: ReactorResponse, showEmoji: Boolean, onOpenUser: (Long) -> Unit) {
-    val row = NrRowSpec(reactor.pseudo, supporting = "Vous".takeIf { reactor.mine },
+    val row = NrRowSpec(reactor.pseudo, supporting = stringResource(R.string.common_you).takeIf { reactor.mine },
         onClick = { onOpenUser(reactor.userId) })
 
     NrListRow(

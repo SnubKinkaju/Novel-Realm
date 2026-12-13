@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.reader.gif.picker
 
 import com.novelrealm.mobile.core.data.discussion.gif
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,7 +49,7 @@ class GifPickerUiStateTest {
     @Test
     fun loadingAndErrorsOnlyCoverTheServerResults() {
         assertEquals(GifPickerContent.LOADING, GifPickerUiState(loading = true).content)
-        assertEquals(GifPickerContent.ERROR, GifPickerUiState(error = "hors ligne").content)
+        assertEquals(GifPickerContent.ERROR, GifPickerUiState(error = UiText.Raw("hors ligne")).content)
         assertEquals(GifPickerContent.EMPTY, GifPickerUiState(query = "zzz").content)
         assertEquals(GifPickerContent.GRID,
             GifPickerUiState(shelf = GifShelf.FAVORITES, loading = true, favorites = listOf(CAT)).content)
@@ -57,7 +58,7 @@ class GifPickerUiStateTest {
     @Test
     fun noFavoriteShowsHowToAddOne() {
         assertEquals(GifPickerContent.NO_FAVORITES,
-            GifPickerUiState(shelf = GifShelf.FAVORITES, error = "hors ligne").content)
+            GifPickerUiState(shelf = GifShelf.FAVORITES, error = UiText.Raw("hors ligne")).content)
     }
 
     @Test

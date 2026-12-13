@@ -40,9 +40,18 @@ class ApiResultTest {
     }
 
     @Test
+    fun httpErrorsDecodeTheStableReasonAndNamedArgumentsIndependentlyOfTheMessage() = runTest {
+        val body = """{"code":"SHELF_NAME_TAKEN","args":{"name":"Already read"},"extra":true}"""
+        val result = safeApiCall { throw httpError(409, body) }
+
+        assertEquals(ApiResult.Error(409, "Response.error()", reason = "SHELF_NAME_TAKEN",
+            args = mapOf("name" to "Already read")), result)
+    }
+
+    @Test
     fun networkFailureHasNoStatus() = runTest {
         assertEquals(ApiResult.Error(null, "timeout"), safeApiCall { throw IOException("timeout") })
-        assertEquals(ApiResult.Error(null, "Réseau injoignable"), safeApiCall { throw IOException() })
+        assertEquals(ApiResult.Error(null, "Network unreachable"), safeApiCall { throw IOException() })
     }
 
     @Test
@@ -82,58 +91,10 @@ class ApiResultTest {
     }
 
     @Test
-    fun undecodableAnswerAsksForAnUpdateRatherThanTheConnection() {
-        val failure = ApiResult.Error(null, "Unexpected JSON token", ApiErrorKind.Decode)
-
-        assertEquals("Réponse inattendue du serveur. Mettez à jour l’application.", failure.userMessage())
-        assertEquals("Réponse inattendue du serveur. Mettez à jour l’application.",
-            failure.presentationMessage(HttpMessagePolicy.ServerMessage))
-    }
-
-    @Test
-    fun aFailureWithoutStatusBlamesTheConnectionOnlyWhenNoAnswerArrived() {
-        val unreached = ApiResult.Error(null, "timeout")
-        val undecoded = ApiResult.Error(null, "Unexpected JSON token", ApiErrorKind.Decode)
-
-        assertEquals("Hors connexion", unreached.withoutStatus("Hors connexion"))
-        assertEquals("Réponse inattendue du serveur. Mettez à jour l’application.",
-            undecoded.withoutStatus("Hors connexion"))
-        assertEquals("Chargement impossible", undecoded.withoutStatus("Hors connexion", "Chargement impossible"))
-    }
-
-    @Test
     fun cancellationIsNotTurnedIntoAnError() = runTest {
         val thrown = runCatching { safeApiCall { throw CancellationException("left the screen") } }.exceptionOrNull()
 
         assertTrue(thrown is CancellationException)
-    }
-
-    @Test
-    fun userMessageExplainsTheFailureToTheReader() {
-        assertEquals(
-            "Impossible de joindre le serveur. Vérifiez votre connexion.",
-            ApiResult.Error(null, "timeout").userMessage(),
-        )
-
-        assertEquals("Session expirée — reconnectez-vous.", ApiResult.Error(UNAUTHORIZED, SERVER_MESSAGE).userMessage())
-        assertEquals(SERVER_MESSAGE, ApiResult.Error(NOT_FOUND, SERVER_MESSAGE).userMessage())
-        assertEquals("Une erreur est survenue (500).", ApiResult.Error(SERVER_ERROR, " ").userMessage())
-    }
-
-    @Test
-    fun eachPresentationPolicyKeepsItsHttpFallback() {
-        val offline = "Impossible de joindre le serveur. Vérifiez votre connexion."
-        val expired = "Votre session a expiré. Reconnectez-vous."
-        val generic = "Le serveur n’a pas pu traiter votre demande."
-        val unavailable = "Le serveur est indisponible pour le moment. Réessayez."
-        val failures = listOf(null, UNAUTHORIZED, NOT_FOUND, SERVER_ERROR).map { ApiResult.Error(it, SERVER_MESSAGE) }
-
-        assertEquals(listOf(offline, expired, generic, generic),
-            failures.map { it.presentationMessage(HttpMessagePolicy.Sanitized) })
-        assertEquals(listOf(offline, expired, SERVER_MESSAGE, unavailable),
-            failures.map { it.presentationMessage(HttpMessagePolicy.ServerUnavailable) })
-        assertEquals(listOf(offline, expired, SERVER_MESSAGE, SERVER_MESSAGE),
-            failures.map { it.presentationMessage(HttpMessagePolicy.ServerMessage) })
     }
 
     private fun httpError(code: Int, body: String): HttpException =

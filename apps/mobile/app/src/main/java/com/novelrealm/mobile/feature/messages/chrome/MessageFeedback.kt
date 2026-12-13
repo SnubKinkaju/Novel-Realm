@@ -1,6 +1,10 @@
 package com.novelrealm.mobile.feature.messages.chrome
 
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -8,29 +12,28 @@ import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.withoutStatus
+import com.novelrealm.mobile.core.ui.error.toUiText
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
-
-private const val CONNECTION_FAILURE = "Connexion impossible. Vérifiez votre connexion."
 
 private const val TOO_MANY_REQUESTS = 429
 
-internal fun ApiResult.Error.wording(): String = when (code) {
-    null -> withoutStatus(CONNECTION_FAILURE)
-    HTTP_UNAUTHORIZED -> "Votre session a expiré."
-    HTTP_FORBIDDEN, HTTP_NOT_FOUND -> "Cette conversation est indisponible."
-    TOO_MANY_REQUESTS -> "Trop de demandes. Réessayez plus tard."
-    else -> message
+internal fun ApiResult.Error.wording(): UiText = catalogueText() ?: when (code) {
+    HTTP_FORBIDDEN, HTTP_NOT_FOUND -> UiText.Resource(R.string.messages_feedback_conversation_unavailable)
+    TOO_MANY_REQUESTS -> UiText.Resource(R.string.messages_feedback_too_many_requests)
+    else -> toUiText()
 }
 
 @Composable
-internal fun messageFeedback(loading: Boolean, error: String?, hasContent: Boolean,
+internal fun messageFeedback(loading: Boolean, error: UiText?, hasContent: Boolean,
     retry: () -> Unit): NrScreenFeedback {
-    val offline = error == CONNECTION_FAILURE && messageOffline()
-    val failure = error?.let { NrMessage(if (offline) "Hors connexion" else it, "", NrMessageActionSpec("Réessayer",
-        retry)) }
+    val offline = error == UiText.Resource(R.string.error_network_unreachable_message) && messageOffline()
+    val errorText = if (error == null) null else if (offline) {
+        UiText.Resource(R.string.messages_feedback_offline_label).resolve()
+    } else error.resolve()
+
+    val retryLabel = UiText.Resource(R.string.common_retry).resolve()
+    val failure = if (errorText == null) null else NrMessage(errorText, "", NrMessageActionSpec(retryLabel, retry))
     val phase = when {
         loading && !hasContent -> NrPhase.Loading(NrSkeletonPattern.Row)
         failure != null && offline && !hasContent -> NrPhase.Offline(failure, false)

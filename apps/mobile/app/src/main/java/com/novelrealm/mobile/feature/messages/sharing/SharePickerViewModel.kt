@@ -8,12 +8,14 @@ import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelFilter
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.passage.QuoteFilter
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.reading.HistoryRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
@@ -29,13 +31,13 @@ private const val SEARCH_DELAY = 220L
 private const val RECENT_NOVELS = 10
 
 /** A row of the picker; [direct] attaches at once, even where a novel would open its chapters. */
-internal data class ShareChoice(val label: String, val detail: String, val card: MessageShareResponse,
+internal data class ShareChoice(val label: UiText, val detail: UiText, val card: MessageShareResponse,
     val direct: Boolean = false, val current: Boolean = false)
 
 internal data class SharePickerUiState(val kind: MessageKind = MessageKind.NOVEL, val query: String = "",
     val book: MessageShareResponse? = null, val recent: List<ShareChoice> = emptyList(),
     val rows: List<ShareChoice> = emptyList(), val more: Boolean = false, val loading: Boolean = true,
-    val error: String? = null)
+    val error: UiText? = null)
 
 internal sealed interface SharePickerAction {
     data class Kind(val kind: MessageKind) : SharePickerAction
@@ -46,15 +48,16 @@ internal sealed interface SharePickerAction {
 }
 
 /** « Chapitre 12 », with « · title » only when the title says more than the number it repeats. */
-internal fun chapterLabel(number: Int, title: String?): String {
-    val base = "Chapitre $number"
+internal fun chapterLabel(number: Int, title: String?): UiText {
+    val base = UiText.Resource(R.string.messages_share_chapter_number_label, listOf(number))
     val numbered = Regex("""^(?:(?:chapitre|chapter|ch\.?)\s*)?$number\s*(?:[-:.\u2013\u2014]\s*|$)""",
         RegexOption.IGNORE_CASE)
     val named = title?.trim()?.let { start ->
         generateSequence(start) { it.replaceFirst(numbered, "").trim().takeIf { rest -> rest != it } }.last()
     }?.takeIf { it.isNotEmpty() }
 
-    return if (named == null) base else "$base · $named"
+    return if (named == null) base else UiText.Resource(R.string.messages_share_chapter_with_title,
+        listOf(number, named))
 }
 
 /** The novels of the reader's history, newest first and each once, for « Lus récemment » and « Reprendre ». */
@@ -63,10 +66,11 @@ internal fun recentReads(history: List<HistoryEntryResponse>, kind: MessageKind)
         val novel = MessageShareResponse(null, null, null, entry.novelCoverImageUrl, entry.novelId, entry.novelTitle,
             null, null, false, false)
 
-        if (kind == MessageKind.CHAPTER) ShareChoice("${entry.novelTitle} · Ch. ${entry.chapterNumber}",
+        if (kind == MessageKind.CHAPTER) ShareChoice(UiText.Resource(R.string.messages_share_recent_chapter,
+            listOf(entry.novelTitle, entry.chapterNumber)),
             chapterLabel(entry.chapterNumber, entry.chapterTitle),
             novel.copy(chapterId = entry.chapterId, chapterNumber = entry.chapterNumber), direct = true)
-        else ShareChoice(entry.novelTitle, "Roman", novel)
+        else ShareChoice(UiText.Raw(entry.novelTitle), UiText.Resource(R.string.messages_preview_novel_label), novel)
     }
 
 internal class SharePickerViewModel(private val novels: NovelRepository, private val chapters: ChapterRepository,
@@ -147,17 +151,19 @@ internal class SharePickerViewModel(private val novels: NovelRepository, private
 
     private fun showChapters(book: MessageShareResponse, list: List<ChapterResponse>, query: String) {
         val current = reads.firstOrNull { it.novelId == book.novelId }?.chapterId
-        val rows = list.map {
-            ShareChoice(chapterLabel(it.chapterNumber, it.title), book.novelTitle,
+        val rows = list.filter { it.chapterNumber.toString().contains(query, ignoreCase = true) ||
+            it.title.contains(query, ignoreCase = true) }.map {
+            ShareChoice(chapterLabel(it.chapterNumber, it.title), UiText.Raw(book.novelTitle),
                 book.copy(chapterId = it.id, chapterNumber = it.chapterNumber), current = it.id == current)
-        }.filter { it.label.contains(query, ignoreCase = true) }
+        }
 
         state.update { it.copy(loading = false, rows = rows, more = false) }
     }
 
     private suspend fun bookPage(query: String) {
         when (val result = novels.getNovels(page, NovelFilter(query))) {
-            is ApiResult.Success -> loaded(result.data.content.map { book -> ShareChoice(book.title, "Roman",
+            is ApiResult.Success -> loaded(result.data.content.map { book -> ShareChoice(UiText.Raw(book.title),
+                UiText.Resource(R.string.messages_preview_novel_label),
                 MessageShareResponse(null, null, null, book.coverImageUrl, book.id, book.title, null, null, false,
                     false))
             }, page + 1 < result.data.totalPages)
@@ -167,7 +173,8 @@ internal class SharePickerViewModel(private val novels: NovelRepository, private
 
     private suspend fun quotePage(query: String) {
         when (val result = quotes.list(QuoteFilter(query = query), page)) {
-            is ApiResult.Success -> loaded(result.data.content.map { q -> ShareChoice(q.quotedText, q.novelTitle,
+            is ApiResult.Success -> loaded(result.data.content.map { q -> ShareChoice(UiText.Raw(q.quotedText),
+                UiText.Raw(q.novelTitle),
                 MessageShareResponse(null, q.chapterId, q.chapterNumber, q.novelCoverUrl, q.novelId,
                     q.novelTitle, q.id, q.quotedText, q.spoiler, false))
             }, page + 1 < result.data.totalPages)

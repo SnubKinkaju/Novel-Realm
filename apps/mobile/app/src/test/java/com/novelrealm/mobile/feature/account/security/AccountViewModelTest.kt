@@ -7,6 +7,8 @@ import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -101,7 +103,8 @@ class AccountViewModelTest {
 
         viewModel.onAction(AccountAction.ChangePassword)
 
-        assertEquals(WRONG_PASSWORD_MESSAGE, viewModel.uiState.value.passwordError)
+        assertEquals(UiText.Resource(R.string.account_password_wrong_current_error),
+            viewModel.uiState.value.passwordError)
         assertEquals(FILLED_FORM, viewModel.uiState.value.passwordForm)
         assertFalse(viewModel.uiState.value.isChangingPassword)
     }
@@ -115,8 +118,24 @@ class AccountViewModelTest {
 
         viewModel.onAction(AccountAction.ChangePassword)
 
-        assertEquals("Trop de tentatives. Réessayez dans quelques minutes.", viewModel.uiState.value.passwordError)
+        assertEquals(UiText.Resource(R.string.account_password_attempts_error), viewModel.uiState.value.passwordError)
         assertEquals(FILLED_FORM, viewModel.uiState.value.passwordForm)
+    }
+
+    @Test
+    fun serverValidationAppearsUnderEachPasswordField() {
+        val body = """{"code":"VALIDATION_FAILED","violations":[
+            {"field":"currentPassword","code":"CURRENT_PASSWORD_REQUIRED","args":{},"message":"required"},
+            {"field":"newPassword","code":"PASSWORD_TOO_SHORT","args":{"min":"12"},"message":"short"}]}"""
+        passwordFailure = httpError(400, body)
+
+        val viewModel = createViewModel()
+        viewModel.onAction(AccountAction.EditPasswordForm(FILLED_FORM))
+        viewModel.onAction(AccountAction.ChangePassword)
+
+        val state = viewModel.uiState.value
+        assertEquals(UiText.Resource(R.string.error_api_current_password_required), state.passwordError)
+        assertEquals(UiText.Plural(R.plurals.error_api_password_too_short, 12), state.newPasswordError)
     }
 
     @Test
@@ -129,7 +148,7 @@ class AccountViewModelTest {
         viewModel.onAction(AccountAction.ChangePassword)
 
         assertEquals(
-            "Ce compte utilise la connexion Google : le mot de passe se gère chez Google.",
+            UiText.Resource(R.string.account_password_google_error),
             viewModel.uiState.value.passwordError,
         )
     }
@@ -171,7 +190,7 @@ class AccountViewModelTest {
 
         viewModel.onAction(AccountAction.DeleteAccount)
 
-        assertEquals("Impossible de joindre le serveur. Vérifiez votre connexion.", viewModel.uiState.value.deleteError)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.deleteError)
         assertFalse(viewModel.uiState.value.accountDeleted)
         assertTrue(sessionStore.isAuthenticated.value)
         assertNull(viewModel.uiState.value.passwordError)
@@ -179,12 +198,12 @@ class AccountViewModelTest {
 }
 
 /** An error status with no message, neither in the body nor in the status line, as HTTP/2 answers carry none. */
-private fun httpError(code: Int): HttpException {
+private fun httpError(code: Int, body: String = ""): HttpException {
     val statusLine = okhttp3.Response.Builder()
         .code(code)
         .message("")
         .protocol(Protocol.HTTP_2)
         .request(Request.Builder().url("http://localhost/").build())
         .build()
-    return HttpException(Response.error<Unit>("".toResponseBody(null), statusLine))
+    return HttpException(Response.error<Unit>(body.toResponseBody(null), statusLine))
 }

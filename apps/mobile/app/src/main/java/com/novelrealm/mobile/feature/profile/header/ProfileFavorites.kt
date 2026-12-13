@@ -19,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.ShowcaseNovelResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
@@ -62,6 +66,7 @@ private const val DASH = 12f
  */
 @Composable
 internal fun ProfileFavorites(state: ProfileUiState, navigation: ProfileNavigation) {
+    val locale = LocalConfiguration.current.locales[0]
     val profile = state.profile ?: return
     val owner = profile.audience == MemberAudience.OWNER && !state.preview
 
@@ -69,7 +74,7 @@ internal fun ProfileFavorites(state: ProfileUiState, navigation: ProfileNavigati
 
     val choose = { navigation.onOpen(ShowcaseRoute(profile.member.id)) }
     Column(Modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.xl, end = NrSpace.lg)) {
-        ShelfHeading(choose.takeIf { owner && profile.showcase.isNotEmpty() })
+        ShelfHeading(choose.takeIf { owner && profile.showcase.isNotEmpty() }, locale)
 
         if (profile.showcase.isEmpty()) {
             EmptyShelf(choose, Modifier.padding(top = NrSpace.sm))
@@ -91,13 +96,15 @@ internal fun ProfileFavorites(state: ProfileUiState, navigation: ProfileNavigati
 }
 
 @Composable
-private fun ShelfHeading(edit: (() -> Unit)?) {
+private fun ShelfHeading(edit: (() -> Unit)?, locale: java.util.Locale) {
     Row(Modifier.fillMaxWidth().heightIn(min = NrSize.touch), verticalAlignment = Alignment.CenterVertically) {
-        Text("ROMANS FAVORIS", Modifier.weight(1f).semantics { heading() },
+        Text(stringResource(R.string.profile_favorite_novels_title).uppercase(locale),
+            Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = HEADING_TRACKING),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        edit?.let { NrIconButton(NrIconButtonSpec("Choisir vos romans favoris", Icons.Outlined.Edit), it) }
+        edit?.let { NrIconButton(NrIconButtonSpec(stringResource(R.string.profile_choose_favorites_description),
+            Icons.Outlined.Edit), it) }
     }
 }
 
@@ -123,8 +130,9 @@ private fun EmptyShelf(choose: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
         NrIcon(NrIconSpec(Icons.Outlined.Add, null))
         Column(Modifier.weight(1f)) {
-            Text("Mettez vos romans favoris en avant", style = MaterialTheme.typography.titleSmall)
-            Text("Jusqu’à $MAX_SHOWCASE romans, en tête de votre profil.", style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.profile_favorites_empty_title), style = MaterialTheme.typography.titleSmall)
+            Text(pluralStringResource(R.plurals.profile_favorites_maximum_help, MAX_SHOWCASE, MAX_SHOWCASE),
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant)
         }
     }
@@ -135,7 +143,7 @@ private fun FreeSlot(choose: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.aspectRatio(NrLayout.coverRatio).clip(NrShape.small)
         .dashed(MaterialTheme.colorScheme.outline, Radius.small)
         .clickable(role = Role.Button, onClick = choose), contentAlignment = Alignment.Center) {
-        NrIcon(NrIconSpec(Icons.Outlined.Add, "Ajouter un roman favori"))
+        NrIcon(NrIconSpec(Icons.Outlined.Add, stringResource(R.string.profile_add_favorite_description)))
     }
 }
 

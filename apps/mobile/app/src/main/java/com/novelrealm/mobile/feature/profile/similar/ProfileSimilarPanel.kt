@@ -13,7 +13,7 @@ import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 
 /**
- * « Suggestions pour vous » under a profile just followed: readers close to it, as cards. Nothing shows while they
+ * “Suggestions for you” under a profile just followed: readers close to it, as cards. Nothing shows while they
  * load, with fewer than four, or once each was followed or dismissed.
  */
 @Composable

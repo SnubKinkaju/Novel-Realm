@@ -13,16 +13,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
-import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
+import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.platform.web.ApiException;
 
 /**
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
@@ -72,7 +73,7 @@ class PassageActivityService {
      * block. The toggles of one reader run one after the other: two taps at once would both find nothing to remove,
      * and both store the emoji.
      *
-     * @throws InvalidPassageException when the block is not in the chapter or the string is not an emoji
+     * @throws ApiException when the block is not in the chapter or the string is not an emoji
      */
     @Transactional
     PassageReactionResponse react(String email, Long chapterId, ReactToPassageRequest request) {
@@ -80,7 +81,7 @@ class PassageActivityService {
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
         Anchor anchor = anchors.requireAnchor(request.blockIndex());
         String emoji = EmojiValidator.sanitize(request.emoji())
-                .orElseThrow(() -> new InvalidPassageException("Ce n'est pas un emoji valide"));
+                .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         userDirectory.lockWriter(userId);
 

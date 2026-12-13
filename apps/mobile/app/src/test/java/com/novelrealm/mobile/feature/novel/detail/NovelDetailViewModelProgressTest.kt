@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.novel.detail
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.core.data.reading.ChapterGestureStore
 import com.novelrealm.client.model.ChapterMarksRequest
@@ -224,7 +226,8 @@ class NovelDetailViewModelProgressTest {
         viewModel.onAction(NovelDetailAction.MarkChapterRead(chapterId = 20L, read = true))
 
         assertNull(progressOf(20L))
-        assertEquals("Le chapitre 2 n'a pas pu être marqué lu. Réessayez.", viewModel.uiState.value.listError)
+        assertEquals(UiText.Plural(R.plurals.novel_mark_read_failed_message, 1, listOf(2)),
+            viewModel.uiState.value.listError)
     }
 
     @Test
@@ -238,7 +241,7 @@ class NovelDetailViewModelProgressTest {
         viewModel.onAction(NovelDetailAction.MarkSelectedRead(read = true))
 
         assertEquals(setOf(30L, 40L), viewModel.uiState.value.selection.selectedIds)
-        assertEquals("2 chapitres n'ont pas pu être marqués lus. Réessayez.", viewModel.uiState.value.listError)
+        assertEquals(UiText.Plural(R.plurals.novel_mark_read_failed_message, 2), viewModel.uiState.value.listError)
     }
 
     @Test
@@ -270,7 +273,7 @@ class NovelDetailViewModelProgressTest {
         viewModel.onAction(NovelDetailAction.BookmarkSelected(bookmarked = true))
 
         assertEquals(emptySet<Long>(), viewModel.uiState.value.favoriteChapterIds)
-        assertEquals("2 signets n'ont pas pu être enregistrés. Réessayez.", viewModel.uiState.value.listError)
+        assertEquals(UiText.Plural(R.plurals.novel_bookmark_failed_message, 2), viewModel.uiState.value.listError)
     }
 
     private fun progressOf(chapterId: Long): ChapterProgress? = viewModel.uiState.value.progress[chapterId]

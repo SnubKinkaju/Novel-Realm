@@ -11,21 +11,21 @@ import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 public record DirectMessageRequest(
-        @NotNull(message = "L’identifiant d’envoi est obligatoire.") UUID clientId,
-        @NotNull(message = "Choisissez un type de message.") MessageKind kind,
+        @NotNull(message = "{MESSAGE_CLIENT_ID_REQUIRED}") UUID clientId,
+        @NotNull(message = "{MESSAGE_KIND_REQUIRED}") MessageKind kind,
         @Nullable @Schema(maxLength = 2000) String text,
-        @Nullable @Size(max = 2048, message = "L’adresse du GIF dépasse 2 048 caractères.") String gifUrl,
-        @Nullable @Size(max = 2048, message = "L’adresse de l’aperçu du GIF dépasse 2 048 caractères.") String gifPreviewUrl,
-        @Nullable @Size(max = 100, message = "L’identifiant du GIF dépasse 100 caractères.") String gifId,
-        @Nullable @PositiveOrZero(message = "Choisissez un GIF valide.") Integer gifWidth,
-        @Nullable @PositiveOrZero(message = "Choisissez un GIF valide.") Integer gifHeight,
-        @Nullable @Positive(message = "Choisissez un objet valide.") Long objectId,
-        @Nullable @Positive(message = "Choisissez un message valide.") Long replyToId,
-        @Nullable @Size(max = 5, message = "Choisissez cinq mentions au maximum.")
-        List<@NotNull(message = "Choisissez un membre.") @Positive(message = "Choisissez un membre valide.") Long> mentionedUserIds) {
+        @Nullable @Size(max = 2048, message = "{MESSAGE_GIF_URL_TOO_LONG}") String gifUrl,
+        @Nullable @Size(max = 2048, message = "{MESSAGE_GIF_PREVIEW_URL_TOO_LONG}") String gifPreviewUrl,
+        @Nullable @Size(max = 100, message = "{MESSAGE_GIF_ID_TOO_LONG}") String gifId,
+        @Nullable @PositiveOrZero(message = "{INVALID_MESSAGE_GIF}") Integer gifWidth,
+        @Nullable @PositiveOrZero(message = "{INVALID_MESSAGE_GIF}") Integer gifHeight,
+        @Nullable @Positive(message = "{INVALID_SHARED_OBJECT}") Long objectId,
+        @Nullable @Positive(message = "{INVALID_MESSAGE_ID}") Long replyToId,
+        @Nullable @Size(max = 5, message = "{TOO_MANY_MESSAGE_MENTIONS}")
+        List<@NotNull(message = "{MENTION_MEMBER_REQUIRED}") @Positive(message = "{INVALID_MESSAGE_MEMBER}") Long> mentionedUserIds) {
 
     public record EditRequest(
-            @NotNull(message = "Écrivez un message.") @Schema(maxLength = 2000) String text,
-            @Nullable @Size(max = 5, message = "Choisissez cinq mentions au maximum.")
-            List<@NotNull(message = "Choisissez un membre.") @Positive(message = "Choisissez un membre valide.") Long> mentionedUserIds) {}
+            @NotNull(message = "{MESSAGE_TEXT_REQUIRED}") @Schema(maxLength = 2000) String text,
+            @Nullable @Size(max = 5, message = "{TOO_MANY_MESSAGE_MENTIONS}")
+            List<@NotNull(message = "{MENTION_MEMBER_REQUIRED}") @Positive(message = "{INVALID_MESSAGE_MEMBER}") Long> mentionedUserIds) {}
 }

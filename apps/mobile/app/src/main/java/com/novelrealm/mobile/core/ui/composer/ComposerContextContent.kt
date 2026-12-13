@@ -14,7 +14,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -42,15 +44,19 @@ fun ComposerContextBar(content: ComposerContextContent, onCancel: () -> Unit, mo
             }
         }
 
-        NrIconButton(NrIconButtonSpec("Annuler", Icons.Outlined.Close), onCancel, owner = owner)
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_cancel), Icons.Outlined.Close), onCancel,
+            owner = owner)
     }
 }
 
 @Composable
 internal fun FieldAffordances(onMention: (() -> Unit)?, onGif: (() -> Unit)?) {
     if (onMention != null) {
-        NrIconButton(NrIconButtonSpec("Mentionner un lecteur", Icons.Outlined.AlternateEmail), onMention)
+        NrIconButton(
+            NrIconButtonSpec(stringResource(R.string.ui_composer_mention_description), Icons.Outlined.AlternateEmail),
+            onMention)
     }
 
-    if (onGif != null) NrIconButton(NrIconButtonSpec("Joindre un GIF", Icons.Outlined.GifBox), onGif)
+    if (onGif != null) NrIconButton(
+        NrIconButtonSpec(stringResource(R.string.ui_composer_attach_gif_description), Icons.Outlined.GifBox), onGif)
 }

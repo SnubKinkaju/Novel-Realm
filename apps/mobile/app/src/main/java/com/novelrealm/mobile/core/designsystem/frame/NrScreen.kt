@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.frame
 
 import androidx.compose.foundation.background
@@ -29,9 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
@@ -183,9 +186,11 @@ internal fun FrameRegion(
     val trigger = { if (!refresh.inProgress) refresh.onRefresh() }
     val spec = PullRefreshSpec(refresh.inProgress, enabled = true, onRefresh = trigger,
         indicatorPadding = PaddingValues(top = padding.calculateTopPadding()))
+    val refreshLabel = stringResource(R.string.kit_page_refresh_label)
+
     val actions = Modifier.fillMaxSize().semantics {
         customActions = if (refresh.inProgress) emptyList() else listOf(
-            CustomAccessibilityAction("Actualiser") {
+            CustomAccessibilityAction(refreshLabel) {
                 trigger()
                 true
             },

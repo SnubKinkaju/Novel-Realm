@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.preferences
 
+import androidx.annotation.StringRes
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import com.novelrealm.mobile.core.ui.readertext.ReaderType
 import com.novelrealm.mobile.core.ui.readertext.ReaderTypeface
@@ -7,23 +9,23 @@ import com.novelrealm.mobile.core.ui.readertext.ReaderTypeface
 // The ids are those of the web client (apps/web/src/features/profile/preferences.ts): both clients store their settings
 // in the same `preferences` field of the account, so a setting changed on one side must be read by the other.
 
-enum class ThemeMode(val id: String, val label: String) {
-    SYSTEM("system", "Système"),
-    LIGHT("light", "Clair"),
-    DARK("dark", "Sombre");
+enum class ThemeMode(val id: String, @param:StringRes val label: Int) {
+    SYSTEM("system", R.string.kit_theme_system_default_label),
+    LIGHT("light", R.string.kit_theme_light_label),
+    DARK("dark", R.string.kit_theme_dark_label);
 
     companion object {
         fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM
     }
 }
 
-enum class AccentId(val id: String, val label: String) {
-    CRIMSON("crimson", "Cramoisi"),
-    EMBER("ember", "Braise"),
-    AMBER("amber", "Ambre"),
-    EMERALD("emerald", "Émeraude"),
-    AZURE("azure", "Azur"),
-    VIOLET("violet", "Violet");
+enum class AccentId(val id: String, @param:StringRes val label: Int) {
+    CRIMSON("crimson", R.string.kit_theme_crimson_label),
+    EMBER("ember", R.string.kit_theme_ember_label),
+    AMBER("amber", R.string.kit_theme_amber_label),
+    EMERALD("emerald", R.string.kit_theme_emerald_label),
+    AZURE("azure", R.string.kit_theme_azure_label),
+    VIOLET("violet", R.string.kit_theme_violet_label);
 
     companion object {
         val DEFAULT = CRIMSON
@@ -33,21 +35,21 @@ enum class AccentId(val id: String, val label: String) {
 }
 
 /** The colours of the reader page, independent of the theme of the app. */
-enum class ReaderTheme(val id: String, val label: String) {
-    LIGHT("clair", "Clair"),
-    SEPIA("sepia", "Sépia"),
-    DARK("sombre", "Sombre"),
-    OLED("oled", "Noir profond");
+enum class ReaderTheme(val id: String, @param:StringRes val label: Int) {
+    LIGHT("clair", R.string.kit_theme_light_label),
+    SEPIA("sepia", R.string.kit_theme_sepia_label),
+    DARK("sombre", R.string.kit_theme_dark_label),
+    OLED("oled", R.string.kit_theme_pure_black_label);
 
     companion object {
         fun fromId(id: String?): ReaderTheme = entries.firstOrNull { it.id == id } ?: LIGHT
     }
 }
 
-enum class ReaderFont(val id: String, val label: String) {
-    SANS("sans", "Sans serif"),
-    SERIF("serif", "Serif"),
-    MONO("mono", "Monospace");
+enum class ReaderFont(val id: String, @param:StringRes val label: Int) {
+    SANS("sans", R.string.kit_theme_sans_serif_label),
+    SERIF("serif", R.string.kit_theme_serif_label),
+    MONO("mono", R.string.kit_theme_monospace_label);
 
     companion object {
         fun fromId(id: String?): ReaderFont = entries.firstOrNull { it.id == id } ?: SANS

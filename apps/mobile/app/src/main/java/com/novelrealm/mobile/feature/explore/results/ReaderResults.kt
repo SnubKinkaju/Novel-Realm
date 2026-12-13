@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
@@ -22,7 +23,10 @@ import com.novelrealm.mobile.feature.explore.catalog.ExploreUiState
 @Composable
 internal fun ReaderResults(state: ExploreUiState, scroll: LazyListState, send: (ExploreAction) -> Unit) {
     if (state.readers.isEmpty()) {
-        val message = if (state.filter.query.isBlank()) "Rechercher des lecteurs" else "Aucun lecteur"
+        val message = stringResource(
+            if (state.filter.query.isBlank()) com.novelrealm.mobile.R.string.explore_reader_search_empty
+            else com.novelrealm.mobile.R.string.explore_reader_empty,
+        )
 
         if (state.isLoading) LoadingScreen()
         else ResultMessage(state.error, message) { send(ExploreAction.Retry) }

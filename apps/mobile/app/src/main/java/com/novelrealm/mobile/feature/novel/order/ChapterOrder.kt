@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.feature.novel.order
 
+import com.novelrealm.mobile.feature.novel.filter.searchTitle
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.ChapterSort
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import com.novelrealm.mobile.core.ui.date.parseInstant
-import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.feature.novel.chapters.ChapterRowUiState
 import com.novelrealm.mobile.feature.novel.filter.ChapterListFilter
 
@@ -18,6 +18,7 @@ data class ChapterOrderKey(
     val ascending: Boolean,
     val progress: Map<Long, ChapterProgress>? = null,
     val bookmarks: Set<Long>? = null,
+    val chapterTitlePattern: String = "%s",
 )
 
 /** The chapters of the list in its order, with the key they were ordered for. */
@@ -27,7 +28,7 @@ data class ChapterListing(val key: ChapterOrderKey? = null, val chapters: List<C
 fun ChapterOrderKey.shown(): List<ChapterResponse> = if (filter.isActive) {
     chapters.filter { chapter ->
         filter.matches(ChapterRowUiState(chapter, progress?.get(chapter.id), bookmarks.orEmpty().contains(chapter.id),
-            selected = false))
+            selected = false), chapterTitlePattern)
     }
 } else {
     chapters
@@ -37,7 +38,7 @@ fun ChapterOrderKey.ordered(): List<ChapterResponse> {
     val shown = shown()
     val sorted = when (filter.sortBy) {
         ChapterSort.NUMBER, ChapterSort.UNKNOWN_DEFAULT_OPEN_API -> shown
-        ChapterSort.TITLE -> shown.sortedByKey { it.displayTitle.lowercase() }
+        ChapterSort.TITLE -> shown.sortedByKey { it.searchTitle(chapterTitlePattern).lowercase() }
         ChapterSort.ADDED_AT -> shown.sortedByKey { addedAtKey(it.createdAt) }
     }
 

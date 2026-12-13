@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
@@ -45,9 +47,11 @@ internal fun LibraryHeader(state: LibraryUiState, query: String?, actions: Libra
     } else {
         val active = state.criteria.status != null || state.criteria.unread || state.criteria.excludeUnread ||
             state.downloads.filtering
-        SearchToolbar(query, change, options = SearchToolbarOptions(titleContent = { AppBarTitle("Bibliothèque") },
+        SearchToolbar(query, change, options = SearchToolbarOptions(titleContent = {
+            AppBarTitle(stringResource(R.string.common_library_title))
+        },
             scrollBehavior = scroll, windowInsets = WindowInsets(0), actions = {
-                IconButton(filter) { Icon(Icons.Rounded.FilterList, "Filtre",
+                IconButton(filter) { Icon(Icons.Rounded.FilterList, stringResource(R.string.common_filter_label),
                     tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
                 LibraryOverflow(state, send)
                 NotificationBell(actions.bell)
@@ -59,15 +63,20 @@ internal fun LibraryHeader(state: LibraryUiState, query: String?, actions: Libra
 private fun LibraryOverflow(state: LibraryUiState, send: (LibraryAction) -> Unit) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        IconButton({ open = true }) { Icon(Icons.Rounded.MoreVert, "Plus d’options") }
+        IconButton({ open = true }) { Icon(Icons.Rounded.MoreVert,
+            stringResource(R.string.common_more_options_description)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem({ Text("Mettre à jour la bibliothèque") }, { open = false; send(LibraryAction.Refresh) })
-            DropdownMenuItem({ Text("Ouvrir un roman au hasard") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.library_refresh_label)) }, {
+                open = false
+                send(LibraryAction.Refresh)
+            })
+
+            DropdownMenuItem({ Text(stringResource(R.string.library_open_random_label)) }, {
                 open = false
                 send(LibraryAction.OpenRandom)
             }, enabled = state.visibleItems.isNotEmpty())
 
-            DropdownMenuItem({ Text("Modifier les catégories") }, {
+            DropdownMenuItem({ Text(stringResource(R.string.library_manage_shelves_label)) }, {
                 open = false
                 send(LibraryAction.OpenTask(LibraryTask.Manage))
             })

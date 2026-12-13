@@ -16,6 +16,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -41,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.editor.drawTrimHandle
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeTool
 import kotlin.math.roundToInt
@@ -163,14 +165,18 @@ private fun Handles(tools: TextTools, context: StageContext) {
 @Composable
 private fun HandleTarget(tools: TextTools, start: Boolean, handle: NrTrimHandle) {
     val half = with(LocalDensity.current) { HIT_RADIUS.roundToPx() }
+    val description = stringResource(if (start) R.string.reader_quote_beginning_description
+        else R.string.reader_quote_end_description)
+    val previousWord = stringResource(R.string.reader_quote_previous_word_description)
+    val nextWord = stringResource(R.string.reader_quote_next_word_description)
 
     Box(Modifier.offset { IntOffset(handle.bottom.x.roundToInt() - half, handle.bottom.y.roundToInt() - half) }
         .size(NrSize.touch)
         .semantics {
-            contentDescription = if (start) "Début de l’extrait" else "Fin de l’extrait"
+            contentDescription = description
             customActions = listOf(
-                CustomAccessibilityAction("Mot précédent") { tools.step(start, forward = false) },
-                CustomAccessibilityAction("Mot suivant") { tools.step(start, forward = true) },
+                CustomAccessibilityAction(previousWord) { tools.step(start, forward = false) },
+                CustomAccessibilityAction(nextWord) { tools.step(start, forward = true) },
             )
         })
 }

@@ -9,6 +9,7 @@ import java.util.Base64;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialErrorKind;
 
 record FeedCursorRequest(@Nullable OffsetDateTime time, long id) {
 
@@ -35,7 +36,7 @@ record FeedCursorRequest(@Nullable OffsetDateTime time, long id) {
             }
         }
 
-        throw SocialAccessService.invalid("Curseur de publication invalide.");
+        throw SocialAccessService.invalid(SocialErrorKind.INVALID_POST_CURSOR);
     }
 
     static String after(SocialPostResponse post) {

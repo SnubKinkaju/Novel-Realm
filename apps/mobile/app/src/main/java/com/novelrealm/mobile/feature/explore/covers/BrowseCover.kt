@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import com.novelrealm.mobile.core.designsystem.badge.Badge
@@ -40,14 +41,20 @@ private const val FILED_ALPHA = 0.34f
 internal fun BrowseCover(book: NovelResponse, layout: BrowseLayout, filed: Boolean, send: (ExploreAction) -> Unit) {
     val open = { send(ExploreAction.OpenNovel(book.id)) }
     val toggle = { send(ExploreAction.ToggleLibrary(book.id, book.title)) }
-    val longLabel = if (filed) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque"
+    val longLabel = stringResource(
+        if (filed) com.novelrealm.mobile.R.string.explore_remove_library_description
+        else com.novelrealm.mobile.R.string.explore_add_library_description,
+    )
+
     val alpha = if (filed) FILED_ALPHA else 1f
     val square = layout == BrowseLayout.List
     val frame = CoverFrame(if (square) COVER_RATIO_SQUARE else COVER_RATIO_BOOK, MaterialTheme.shapes.extraSmall,
         artworkKey = book.id.toString())
 
     if (square) {
-        val target = Modifier.fillMaxWidth().combinedClickable(onClick = open, onClickLabel = "Ouvrir",
+        val target = Modifier.fillMaxWidth().combinedClickable(
+            onClick = open,
+            onClickLabel = stringResource(com.novelrealm.mobile.R.string.common_open),
             onLongClick = toggle, onLongClickLabel = longLabel)
         BrowseListRow(book, frame, filed, target)
 
@@ -73,7 +80,8 @@ internal fun BrowseCover(book: NovelResponse, layout: BrowseLayout, filed: Boole
 
 @Composable
 private fun LibraryBadge(modifier: Modifier = Modifier) {
-    BadgeGroup(modifier.clearAndSetSemantics { contentDescription = "Dans la bibliothèque" }) {
+    val description = stringResource(com.novelrealm.mobile.R.string.explore_in_library_description)
+    BadgeGroup(modifier.clearAndSetSemantics { contentDescription = description }) {
         Badge(Icons.Rounded.CollectionsBookmark)
     }
 }

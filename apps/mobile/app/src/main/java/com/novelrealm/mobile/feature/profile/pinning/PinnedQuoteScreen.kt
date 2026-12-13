@@ -31,10 +31,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -63,12 +65,16 @@ fun PinnedQuoteScreen(navigation: PinnedQuoteNavigation, modifier: Modifier = Mo
 
     val quotes = state.quotes
     val feedback = when {
-        quotes != null && quotes.isEmpty() -> NrScreenFeedback(NrPhase.Empty(NrMessage("Aucune citation publiée",
-            "Publiez une citation depuis vos citations pour l'épingler sur votre profil.")))
+        quotes != null && quotes.isEmpty() -> NrScreenFeedback(NrPhase.Empty(NrMessage(
+            stringResource(R.string.profile_pinned_quote_empty_title),
+            stringResource(R.string.profile_pinned_quote_empty_help))))
         else -> accountFeedback(state.error, quotes != null) { viewModel.onAction(PinnedQuoteAction.Load) }
     }
 
-    NrScreen(NrFrame.Detail(NrTopBarSpec("Citation épinglée", navigation.onBack)), feedback, modifier) { padding ->
+    NrScreen(
+        NrFrame.Detail(NrTopBarSpec(stringResource(R.string.profile_pinned_quote_title), navigation.onBack)),
+        feedback, modifier,
+    ) { padding ->
         LazyVerticalGrid(GridCells.Adaptive(TILE_MIN), Modifier.fillMaxSize(), contentPadding = PaddingValues(
             start = NrSpace.lg, top = padding.calculateTopPadding() + NrSpace.sm, end = NrSpace.lg,
             bottom = padding.calculateBottomPadding() + NrSpace.lg),
@@ -94,7 +100,7 @@ private fun NoneTile(chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(
             NrSpace.sm)) {
             NrIcon(NrIconSpec(Icons.Outlined.DoNotDisturbOn, null))
-            Text("Aucune", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.profile_pinned_quote_none_label), style = MaterialTheme.typography.labelLarge)
         }
 
         if (chosen) ChosenMark()
@@ -104,16 +110,21 @@ private fun NoneTile(chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
 @Composable
 private fun QuoteTile(quote: SocialPostResponse, chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
     val colors = materialColors()
-    val chapter = quote.book?.chapterNumber?.let { " · Ch. $it" }.orEmpty()
+    val chapter = quote.book?.chapterNumber?.let {
+        " · ${stringResource(R.string.common_chapter_number_short, it.toString())}"
+    }.orEmpty()
+
     Box(Modifier.tile(chosen, enabled, choose).background(colors.surfaceRaised)) {
         AsyncImage(resolveImageUrl(quote.book?.coverImageUrl), null, Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.scrim, colors.overlay))))
         CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
             Column(Modifier.fillMaxSize().padding(NrSpace.md), verticalArrangement = Arrangement.SpaceBetween) {
-                Text("« ${quote.content?.quotedText.orEmpty()} »", style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty()),
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = QUOTE_LINES, overflow = TextOverflow.Ellipsis)
-                Text(quote.book?.title.orEmpty() + chapter, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                Text(stringResource(R.string.profile_pinned_quote_book_label,
+                    quote.book?.title.orEmpty(), chapter), style = MaterialTheme.typography.labelMedium, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -136,7 +147,7 @@ private fun Modifier.tile(chosen: Boolean, enabled: Boolean, choose: () -> Unit)
 private fun ChosenMark() {
     Box(Modifier.fillMaxSize().padding(NrSpace.sm), Alignment.TopEnd) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
-            NrIcon(NrIconSpec(Icons.Outlined.CheckCircle, "Épinglée"))
+            NrIcon(NrIconSpec(Icons.Outlined.CheckCircle, stringResource(R.string.profile_quote_pinned_label)))
         }
     }
 }

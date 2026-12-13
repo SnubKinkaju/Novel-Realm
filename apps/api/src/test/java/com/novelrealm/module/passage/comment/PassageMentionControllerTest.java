@@ -17,10 +17,11 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.novelrealm.module.discussion.mention.ConversationRole;
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
-import com.novelrealm.module.passage.annotation.InvalidPassageException;
+import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
+import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(PassageMentionController.class)
 @Import(SecurityConfig.class)
@@ -60,7 +61,7 @@ class PassageMentionControllerTest {
     @WithMockUser(EMAIL)
     void aBlockOutsideTheChapterIsABadRequest() {
         when(participantService.suggest(EMAIL, 4L, 7, null, null))
-                .thenThrow(new InvalidPassageException("Ce passage n'existe pas dans ce chapitre"));
+                .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThat(mvc.get().uri("/api/chapters/4/passages/7/mention-suggestions"))
                 .hasStatus(HttpStatus.BAD_REQUEST);

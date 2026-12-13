@@ -8,6 +8,8 @@ import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.TestScope
@@ -92,7 +94,8 @@ class EditProfileViewModelTest {
         assertFalse(viewModel.uiState.value.canSave)
 
         viewModel.onAction(EditProfileAction.EditDraft(ProfileDraft(pseudo = "Li", bio = "Lectrice du soir")))
-        assertEquals("Au moins 3 caractères", viewModel.uiState.value.draft.pseudoError)
+        assertEquals(UiText.Resource(R.string.profile_pseudo_min_length_error, listOf(3)),
+            viewModel.uiState.value.draft.pseudoError)
         assertFalse(viewModel.uiState.value.canSave)
 
         viewModel.onAction(EditProfileAction.EditDraft(ProfileDraft(pseudo = "L".repeat(PSEUDO_INPUT_LIMIT + 1))))
@@ -137,10 +140,12 @@ class EditProfileViewModelTest {
         val viewModel = loadedViewModel()
 
         viewModel.onAction(upload(ImageKind.AVATAR, ByteArray(oversized(ImageKind.AVATAR)), "image/png"))
-        assertEquals("La photo de profil ne doit pas dépasser 2 Mo.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.profile_image_too_large_error,
+            listOf(UiText.Resource(R.string.profile_avatar_label), 2)), viewModel.uiState.value.error)
 
         viewModel.onAction(upload(ImageKind.BANNER, ByteArray(oversized(ImageKind.BANNER)), "image/png"))
-        assertEquals("La bannière ne doit pas dépasser 4 Mo.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.profile_image_too_large_error,
+            listOf(UiText.Resource(R.string.profile_banner_label), 4)), viewModel.uiState.value.error)
         assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
         assertFalse(viewModel.uiState.value.canSave)
     }
@@ -151,7 +156,7 @@ class EditProfileViewModelTest {
 
         viewModel.onAction(upload(ImageKind.AVATAR, ByteArray(0), mimeType = null))
 
-        assertEquals("Image illisible. Choisissez un autre fichier.", viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.profile_image_unreadable_error), viewModel.uiState.value.error)
         assertEquals(emptyMap<ImageKind, PendingImage>(), viewModel.uiState.value.pending)
     }
 

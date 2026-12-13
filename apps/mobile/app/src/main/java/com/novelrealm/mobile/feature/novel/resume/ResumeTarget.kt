@@ -3,19 +3,22 @@ package com.novelrealm.mobile.feature.novel.resume
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelResumeResponse
 import com.novelrealm.client.model.ResumeMode
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 
-data class ResumeTarget(val chapter: ChapterResponse, val label: String)
+data class ResumeTarget(val chapter: ChapterResponse, val label: UiText)
 
 fun resumeTargetOf(chapters: List<ChapterResponse>, resume: NovelResumeResponse?): ResumeTarget? {
     val target = resume?.target ?: return null
     val chapter = chapters.firstOrNull { it.id == target.chapterId }
 
     return chapter?.let {
-        val position = if (target.scrollPosition > 0) " · ${target.scrollPosition} %" else ""
-
         when (resume.mode) {
-            ResumeMode.START -> ResumeTarget(it, "Commencer")
-            ResumeMode.RESUME -> ResumeTarget(it, "Reprendre ch. ${it.chapterNumber}$position")
+            ResumeMode.START -> ResumeTarget(it, UiText.Resource(R.string.novel_resume_start_label))
+            ResumeMode.RESUME -> ResumeTarget(it, if (target.scrollPosition > 0) {
+                UiText.Resource(R.string.novel_resume_chapter_progress_label,
+                    listOf(it.chapterNumber, target.scrollPosition))
+            } else UiText.Resource(R.string.novel_resume_chapter_label, listOf(it.chapterNumber)))
             else -> null
         }
     }

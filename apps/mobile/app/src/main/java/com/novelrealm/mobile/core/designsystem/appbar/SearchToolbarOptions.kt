@@ -1,4 +1,5 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+
 package com.novelrealm.mobile.core.designsystem.appbar
 
 import androidx.activity.compose.BackHandler
@@ -27,18 +28,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 
 @OptIn(ExperimentalMaterial3Api::class)
 data class SearchToolbarOptions(val titleContent: @Composable () -> Unit = {}, val navigateUp: (() -> Unit)? = null,
-    val searchEnabled: Boolean = true, val placeholderText: String = "Rechercher", val onSearch: (String) -> Unit = {},
+    val searchEnabled: Boolean = true, val placeholderText: String? = null, val onSearch: (String) -> Unit = {},
     val onClickCloseSearch: (() -> Unit)? = null, val actions: @Composable RowScope.() -> Unit = {},
     val scrollBehavior: TopAppBarScrollBehavior? = null, val windowInsets: WindowInsets? = null)
 
@@ -53,15 +56,19 @@ fun SearchToolbar(searchQuery: String?, onChangeSearchQuery: (String?) -> Unit, 
         if (searchQuery == null) {
             options.titleContent()
         } else {
-            SearchInput(searchQuery, onChangeSearchQuery, focus, SearchFieldActions(options.placeholderText,
+            SearchInput(searchQuery, onChangeSearchQuery, focus,
+                SearchFieldActions(options.placeholderText ?: stringResource(R.string.common_search),
                 options.onSearch))
         }
     }, modifier = modifier, options = AppBarOptions(navigateUp = if (
         searchQuery == null) options.navigateUp else onClickCloseSearch, actions = {
         if (options.searchEnabled && searchQuery == null) {
-            IconButton({ onChangeSearchQuery("") }) { Icon(Icons.Rounded.Search, "Rechercher") }
+            IconButton(
+                { onChangeSearchQuery("") }) { Icon(Icons.Rounded.Search, stringResource(R.string.common_search)) }
         } else if (options.searchEnabled && !searchQuery.isNullOrEmpty()) {
-            IconButton({ onChangeSearchQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close, "Effacer") }
+            IconButton(
+                { onChangeSearchQuery(""); focus.requestFocus() }) { Icon(Icons.Rounded.Close,
+                    stringResource(R.string.kit_search_clear_description)) }
         }
 
         options.actions(this)

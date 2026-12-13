@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,11 +19,11 @@ import org.jspecify.annotations.Nullable;
  * spoiler.
  */
 record CreatePassageCommentRequest(
-        @NotNull(message = "Le bloc est obligatoire")
-        @Min(value = 0, message = "Index de bloc invalide")
+        @NotNull(message = "{BLOCK_REQUIRED}")
+        @Min(value = 0, message = "{BLOCK_INDEX_INVALID}")
         Integer blockIndex,
 
-        @Size(max = 1_000, message = "Le message ne peut pas dépasser 1000 caractères")
+        @Size(max = 1_000, message = "{MESSAGE_TOO_LONG}")
         @Nullable String body,
 
         @Nullable Boolean spoiler,
@@ -33,19 +32,19 @@ record CreatePassageCommentRequest(
 
         @Nullable List<Long> mentionedUserIds,
 
-        @Size(max = 500, message = "URL de GIF trop longue")
+        @Size(max = 500, message = "{COMMENT_GIF_URL_TOO_LONG}")
         @Nullable String gifUrl,
 
-        @Size(max = 500, message = "URL de GIF trop longue")
+        @Size(max = 500, message = "{COMMENT_GIF_URL_TOO_LONG}")
         @Nullable String gifPreviewUrl,
 
-        @Size(max = 100, message = "Identifiant de GIF trop long")
+        @Size(max = 100, message = "{GIF_ID_TOO_LONG}")
         @Nullable String gifId,
 
-        @PositiveOrZero(message = "Taille de GIF invalide")
+        @PositiveOrZero(message = "{GIF_SIZE_INVALID}")
         @Nullable Integer gifWidth,
 
-        @PositiveOrZero(message = "Taille de GIF invalide")
+        @PositiveOrZero(message = "{GIF_SIZE_INVALID}")
         @Nullable Integer gifHeight
 ) {
     boolean isSpoiler() {
