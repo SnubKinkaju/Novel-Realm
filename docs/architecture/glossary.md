@@ -53,7 +53,7 @@ The following table lists the terms in alphabetical order:
 | Source | none | `SourcePort`, `ChikariSourceAdapter`, `IngestionProperties` | The site the ingestion mirrors novels from, chikari.moe. |
 | Spoiler | **Spoiler**, **Marquer comme spoiler** | `is_spoiler` of a passage annotation, the spoiler mark of a post | A mark an author puts on what they wrote, which keeps it veiled for readers who have not reached the chapter. |
 | Spoiler gate | **Masquer les spoilers**, with **Selon ma lecture**, **Toujours** and **Jamais** | the SQL function `spoiler_open`, `social_preference.spoiler_mode`, `SpoilerMode` (`READING`, `ALWAYS`, `NEVER`) | The rule that decides who sees what members wrote about a chapter, from the reading of the viewer, the mark of the author and the mode the viewer chose. |
-| Update prompt | **Mise à jour disponible**, **Mise à jour requise** | `GET /api/releases/latest`, `app/update`, `APP_MINIMUM_VERSION` | The dialog of the app that offers the APK of the latest release, or requires it below the minimum version the server serves. |
+| Update prompt | **Mise à jour disponible**, **Mise à jour requise** | `GET /api/releases/latest`, `app/update`, `APP_MINIMUM_VERSION` | The dialog of the app that offers the latest published APK, or requires it below the minimum version the server serves. |
 | Updates | **Nouveautés** | `RecentsTab.Updates`, `reading.updates`, `feature/updates` | The new chapters of the novels of the library, most recent first. |
 | Vote | none | `comment_vote`, `discussion.vote` | A vote for or against a comment, worth 1 or -1. |
 

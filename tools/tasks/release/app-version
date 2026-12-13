@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#MISE description="Decide whether a release needs an APK and print its app version for GitHub Actions"
+#USAGE arg "<version>" help="The version of the new release, without the v prefix"
+set -euo pipefail
+
+# The release variant includes the committed baseline and startup profiles. The packaging task also embeds a
+# compiled profile after Gradle assembles the APK. generateApiClient compiles Kotlin from the API contract.
+readonly SHIPPED_PATHS=(
+  apps/mobile/app/src/main apps/mobile/app/src/release apps/mobile/app/proguard-rules.pro
+  apps/mobile/app/build.gradle.kts apps/mobile/build.gradle.kts apps/mobile/settings.gradle.kts
+  apps/mobile/gradle.properties apps/mobile/gradlew apps/mobile/gradle
+  apps/mobile/settings-gradle.lockfile apps/mobile/app/gradle.lockfile
+  apps/api/openapi.json tools/tasks/app/release
+  ':(exclude,icase)*.md' ':(exclude,icase)*.markdown'
+)
+
+last_apk_tag() {
+  local tags tag assets
+
+  tags=$(git tag --merged HEAD --sort=-version:refname) || return 1
+  while IFS= read -r tag; do
+    [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+
+    assets=$(gh release view "$tag" --json isDraft,assets --jq \
+      'select(.isDraft == false) | .assets[] | select((.state | ascii_downcase) == "uploaded") | .name') || return 1
+    if grep -Fxq "novel-realm-${tag#v}.apk" <<< "$assets"; then
+      echo "$tag"
+      return 0
+    fi
+  done <<< "$tags"
+
+  return 1
+}
+
+main() {
+  local version=${usage_version:-${1:-}}
+  local root tag changed=true
+
+  if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Expected the new release version, such as 1.3.0." >&2
+    return 2
+  fi
+
+  # Only skip the build after both a published APK and an identical shipped tree have been verified.
+  if root=$(git rev-parse --show-toplevel) && cd "$root" && tag=$(last_apk_tag) \
+    && git diff --quiet "$tag" HEAD -- "${SHIPPED_PATHS[@]}"; then
+    version=${tag#v}
+    changed=false
+  fi
+
+  printf 'app_changed=%s\napp_version=%s\n' "$changed" "$version"
+}
+
+main "$@"

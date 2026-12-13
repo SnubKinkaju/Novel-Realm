@@ -6,9 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The release this server runs, open to everyone: an app too old to sign in must still learn that it has to update.
- * The server knows its version from its deployment, and the APK of that version is attached to the GitHub release of
- * the same tag, which the Release workflow publishes before it deploys.
+ * The latest published app for this deployment. An app too old to sign in must still learn that it has to update.
  */
 @RestController
 @RequestMapping("/api/releases")
@@ -22,7 +20,7 @@ class ReleaseController {
 
     @GetMapping("/latest")
     ResponseEntity<LatestReleaseResponse> latest() {
-        String version = properties.version().strip();
+        String version = (properties.appVersion().isBlank() ? properties.version() : properties.appVersion()).strip();
 
         if (version.isEmpty()) {
             return ResponseEntity.ok(new LatestReleaseResponse(null, null, null, null));

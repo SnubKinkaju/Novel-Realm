@@ -3,7 +3,7 @@ package com.novelrealm.module.release;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The release of the app this server runs, which the app compares with its own version. Every field is null on a
+ * The release of the app this server offers, which the app compares with its own version. Every field is null on a
  * server that runs no release, such as a development stack.
  *
  * @param version        the version, such as 1.3.0

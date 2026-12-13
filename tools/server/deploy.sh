@@ -13,7 +13,7 @@ readonly DEPLOYED=$HOME_DIR/.deployed
 
 usage() {
   cat << 'EOF'
-Usage: bash tools/server/deploy.sh <tag>, such as v1.3.0
+Usage: bash tools/server/deploy.sh <tag> [app-version], such as v1.3.0
 
 1. Backs up the database and the uploads, when the stack runs.
 2. Pulls the images of the release from GHCR, then moves the clone to the tag.
@@ -68,6 +68,17 @@ pull_images() {
     docker pull --quiet "$image" > /dev/null \
       || fail "No image $image on GHCR (or docker is not logged in to ghcr.io): nothing was deployed."
   done
+}
+
+# Manual redeploys and rollbacks use the app version recorded when this image was built.
+# Before the label existed, every release carried its own APK.
+image_app_version() {
+  local version=$1
+  local label
+
+  label=$(docker image inspect --format '{{with index .Config.Labels "com.novelrealm.app-version"}}{{.}}{{end}}' \
+    "$IMAGES-api:$version") || return 1
+  echo "${label:-$version}"
 }
 
 # Moves the clone to the tag; returns 1 when it cannot.
@@ -161,7 +172,8 @@ roll_back() {
   fi
 
   echo "Starting $previous again." >&2
-  if ! check_out "$previous" || ! release_compose "${previous#v}" up -d --no-build; then
+  if ! NOVELREALM_APP_VERSION=$(image_app_version "${previous#v}") || ! check_out "$previous" \
+    || ! release_compose "${previous#v}" up -d --no-build; then
     echo "$previous did not start either: docs/runbooks/restore-a-backup.md says how to restore by hand." >&2
   fi
 }
@@ -169,6 +181,7 @@ roll_back() {
 main() {
   local tag=${1:-}
   local previous=''
+  local app_version=${2:-}
 
   case $tag in
     -h | --help)
@@ -192,6 +205,12 @@ main() {
 
   back_up_if_running
   pull_images "${tag#v}"
+  if [[ -z $app_version ]]; then
+    app_version=$(image_app_version "${tag#v}") || fail "Could not read the app version from the API image."
+  fi
+
+  [[ $app_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid app version: $app_version."
+  export NOVELREALM_APP_VERSION=$app_version
   check_out "$tag" || fail "The clone $HOME_DIR cannot move to $tag: nothing was deployed."
   upgrade_database "$previous"
 

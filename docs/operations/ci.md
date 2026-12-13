@@ -40,7 +40,7 @@ The following table gives the role and the trigger of each workflow file:
 | `ci-images.yml` | The production images of `docker-compose.yml` build; nothing is pushed, since `release.yml` pushes the images of a release | called by `ci.yml` |
 | `workflow-security.yml` | zizmor on the workflows and actions, with its online audits | pull request or push touching `.github/` |
 | `e2e-web.yml` | Playwright against the development stack, started with a throwaway `.env` and a seeded catalogue | by hand |
-| `release.yml` | A release: the next version, the signed APK, the images pushed to GHCR, the tag and the GitHub release, then `deploy.yml`; [Releases and deployment](deployment.md) explains it | by hand, on `main` |
+| `release.yml` | A release: the next version, a signed APK when the app changes, the images pushed to GHCR, the tag and the GitHub release, then `deploy.yml`; [Releases and deployment](deployment.md) explains it | by hand, on `main` |
 | `deploy.yml` | Deploys a release on the server, through its self-hosted runner | called by `release.yml`; by hand, with a tag |
 
 The following table gives each job of `ci.yml`, when it runs, the commands it runs and what fails it:

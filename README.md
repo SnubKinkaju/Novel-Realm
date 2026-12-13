@@ -20,7 +20,7 @@ One server runs the API and its database. The API keeps a copy of the novels fro
 
 ## Usage
 
-To use the app, install the APK of the [latest release](https://github.com/SnubKinkaju/Novel-Realm/releases/latest) on an Android phone and create an account.
+To use the app, install the current APK on an Android phone and create an account. The latest release either carries the APK or links to the release that does. [GitHub Releases](https://github.com/SnubKinkaju/Novel-Realm/releases/latest)
 
 To run it yourself, install [mise](https://mise.jdx.dev) and Docker, then:
 

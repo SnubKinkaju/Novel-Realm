@@ -51,7 +51,14 @@ fake_docker() {
 case $1 in
   ps) echo 0123456789ab ;;
   pull) echo "pull $3" >> "$LOG"; [ "$3" != "$MISSING_IMAGE" ] ;;
+  image)
+    case "$5" in
+      *:1.6.2) echo 1.6.0 ;;
+      *) ;;
+    esac
+    ;;
   compose)
+    echo "$NOVELREALM_VERSION $NOVELREALM_APP_VERSION" >> "$LOG.versions"
     case " $* " in
       *" version "*) ;;
       *" port web 80 "*) echo '0.0.0.0:80' ;;
@@ -194,6 +201,26 @@ up 1.2.0 --no-build" ]]
   [[ $output == *'No image ghcr.io/snubkinkaju/novel-realm-web:1.3.0'* ]]
   run -0 cat "$LOG"
   [[ $output != *checkout* ]]
+}
+
+@test "deploy.sh uses the published app version on deploy, manual redeploy and rollback" {
+  touch "$DEPLOYMENT/.env"
+
+  run -0 deploy v1.6.1 1.6.0
+  run -0 tail -n 1 "$LOG.versions"
+  [[ $output == '1.6.1 1.6.0' ]]
+
+  run -0 deploy v1.6.2
+  run -0 tail -n 1 "$LOG.versions"
+  [[ $output == '1.6.2 1.6.0' ]]
+
+  UPGRADE_FAILS=1 run -1 deploy v1.7.0 1.7.0
+  run -0 tail -n 1 "$LOG.versions"
+  [[ $output == '1.6.2 1.6.0' ]]
+
+  run -0 deploy v1.3.0
+  run -0 tail -n 1 "$LOG.versions"
+  [[ $output == '1.3.0 1.3.0' ]]
 }
 
 @test "setup.sh writes a server .env with random secrets, then keeps it and adds the keys it lacks" {
