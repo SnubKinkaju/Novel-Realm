@@ -1,6 +1,6 @@
 # The data model
 
-The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 44 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
+The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 46 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
 
 ## Schema and migrations
 
@@ -20,7 +20,7 @@ The following table gives the tables each module writes and the section of this 
 |---|---|---|
 | `account` | `users` | [Accounts and notifications](#accounts-and-notifications) |
 | `activity` | none: it reads the comments of `discussion` and `passage` through their services | |
-| `catalog` | `novels`, `chapters`, `genres`, `novel_genre` | [Catalogue](#catalogue) |
+| `catalog` | `novels`, `novel_editions`, `chapters`, `genres`, `novel_genre`, `work_merge` | [Catalogue](#catalogue) |
 | `discussion` | `chapter_comment`, `comment_mention`, `comment_reaction`, `comment_vote`, `gif_favorite` | [Discussion and passages](#discussion-and-passages) |
 | `ingestion` | none: it writes the catalogue through `CatalogImportService` of `catalog` | |
 | `library` | `library_entry`, `categories`, `category_novel`, `library_shelf_preference` | [Library and reading](#library-and-reading) |
@@ -36,17 +36,27 @@ The diagrams below show keys and the columns that give a table its shape, not ev
 
 ## Catalogue
 
-The catalogue is the local copy of the novels that the ingestion mirrors from their source, as [Novel ingestion](../features/ingestion.md) explains. A novel imported from a source carries its `source` and `source_id`, which are unique together and make an import idempotent, while `slug`, also unique, lets an import recognise a novel stored before its source was known and give it the source's identity rather than a duplicate. A chapter is numbered by `chapter_number`, unique within its novel, and keeps the number the source gives it in `source_number`. A review belongs here because it rates a novel: a member reviews a novel once, which a unique constraint on `user_id` and `novel_id` holds.
+The catalogue is the local copy of the novels that the ingestion mirrors from their source, as [Novel ingestion](../features/ingestion.md) explains, and of those members report from the sources the app reads. A row of `novels` is a work: its sheet (title, author, description, cover, genres and status) and everything members attach to it, such as reviews and library entries. A novel imported from a source carries its `source` and `source_id`, which are unique together and make an import idempotent, while `slug`, also unique, lets an import recognise a novel stored before its source was known and give it the source's identity rather than a duplicate. A review belongs here because it rates a novel: a member reviews a novel once, which a unique constraint on `user_id` and `novel_id` holds.
+
+A row of `novel_editions` is an edition: the work as one source publishes it, at an `address` of that source and in one `language`. The pair of `source` and `address` is unique, so a source page is one edition, and an edition keeps what its source last announced (`chapter_count`, `latest_number`, `last_chapter_at`) and when it was last checked. The `address` is the one the extension of the source in the app gives the page, such as `/novels/<slug>` on chikari, so that a page the app reports and a page the ingestion stored are one edition. The migration that created the table gave every novel one edition with the same id: the edition of the source `chikari`, at the path of its page there, for a novel the ingestion imported, and otherwise an edition of the reserved source `legacy`, which no client may send. The ingestion records the edition of its source each time it imports a novel and stores each new chapter in it. A chapter belongs to one edition through `edition_id` and is numbered by `chapter_number`, unique within its edition only: two editions of a work may hold the same number, so the numbers of a work are always read in one edition. `novel_id` repeats the work of the edition so that the queries by novel need no join, and the chapter keeps the number the source gives it in `source_number`, and may keep its `address` at the source and the time the source published it. A chapter of chikari is at `/novels/<slug>/<number>`, the number written without trailing zeros; the migration gave that address to the chapters stored before whose `source_number` is their `chapter_number` or unknown, and left the others without one.
+
+An administrator may merge two works that are the same book, as [Merge two works](../runbooks/merge-two-works.md) shows. The editions of the absorbed work move to the kept work with their chapters, and each module moves what it holds of the absorbed work in the same transaction, from the library entries to the notifications; then the row of the absorbed work goes. An edition a merge brought in records when in `merged_at`, which stays null for the editions the work had of its own, and the editions of a work are listed with its own first, so that its default edition does not change. `work_merge` keeps one row per merge, unique by `absorbed_novel_id`, with the title of the absorbed work and the administrator who merged it. Its `kept_novel_id` has no foreign key, which the dotted line shows: the kept work may itself be absorbed later, and the reads of a novel by id follow the chain of merges from an absorbed id to the work that holds its editions now. The reads of the page of a novel do too, so that a page the app opened before the merge still loads: its library entry, the progress, the bookmarks and the resume point of the member, the view of its chapter list, its reviews and the counts of its comments. A count of the chapters of a work for a member takes one edition, the one the member follows the work through in the library, else the default edition, since the chapters of two editions are the same story twice: the summary of the progress, the finished novels of the stats of a profile and the finished novel the composer of the Fil suggests.
+
+Members fill the catalogue too, by reporting the sheet of a novel the app read on a source, as [Sheet reports](../features/sheets.md) explains. The first report of a page creates its work, without `source` nor `source_id`, and its edition, whose `reported_by` names the member and whose `last_reported_at` says when a report last wrote the fields of the sheet. A change of those fields that another member reports waits in `pending_sheet_change`, with its member in `pending_sheet_by`, until a second member reports the same one, and `reported_check_at` and `reported_check_by` keep the last check a member reported, which `last_checked_at` follows once another member checked within the hour. A reported chapter is stored without its text, which the app reads from the source: its `content` is empty, and the reactions, comments and quotes of its passages keep the anchor the app sends, as [Reading](../features/reading.md#passages-of-a-chapter-read-on-its-site) explains. Its `address` is its key within the edition, which the partial unique index `chapters_edition_address_uq` holds for the chapters that have one, and the server gives it the next `chapter_number` after the last one of the edition, in the order the report lists the chapters, which is the order of the site, so that `chapter_number` is an ordinal while `source_number` keeps the decimals, such as 1.5. `listed_late` marks a chapter a report added before chapters the edition held, and `unconfirmed_by` names the member whose report alone vouches for a chapter, until a second member lists it; the partial index `idx_chapters_unconfirmed` finds those chapters, and the deletion of the member removes them. The chapters of a novel are read in the order of `source_number`, else `chapter_number`, then `chapter_number` and `id`.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the catalogue
-  accDescr: A novel has chapters and genres through novel_genre, and receives reviews, one per member.
+  accDescr: A novel is published by editions, each with its chapters and the member who reported it, has genres through novel_genre, receives reviews, one per member, and keeps the merges that absorbed other works into it.
+  novels ||--o{ novel_editions : "is published by"
+  novel_editions ||--o{ chapters : "has"
   novels ||--o{ chapters : "has"
   novels ||--o{ novel_genre : "is tagged"
   genres ||--o{ novel_genre : "tags"
   novels ||--o{ review : "receives"
   users ||--o{ review : "writes"
+  users |o--o{ novel_editions : "reports"
+  novels ||..o{ work_merge : "absorbed through"
   novels {
     bigint id PK
     varchar slug UK
@@ -54,12 +64,32 @@ erDiagram
     bigint source_id "unique with source"
     varchar status "ONGOING or COMPLETED"
   }
-  chapters {
+  novel_editions {
     bigint id PK
     bigint novel_id FK
-    int chapter_number "unique within the novel"
-    numeric source_number "the number at the source"
+    varchar source "chikari, or legacy for a novel without source"
+    varchar address "unique with source"
+    varchar language
+    timestamptz last_checked_at
+    bigint reported_by FK "the member who reported it first, null for the ingestion"
+    timestamptz last_reported_at "when a report last wrote the fields of its sheet"
+    timestamptz merged_at "null for the work's own editions"
+    varchar pending_sheet_change "a change of its fields one member reported"
+    bigint pending_sheet_by FK "the member of that change"
+    timestamptz reported_check_at "the last check a member reported"
+    bigint reported_check_by FK "the member of that check"
+  }
+  chapters {
+    bigint id PK
+    bigint novel_id FK "the work of the edition"
+    bigint edition_id FK
+    int chapter_number "the ordinal, unique within the edition"
+    numeric source_number "the number at the source, decimals included"
+    varchar address "at the source, unique within the edition, may be null"
+    text content "empty for a reported chapter"
     boolean locked
+    bigint unconfirmed_by FK "the member whose report alone vouches for it"
+    boolean listed_late "added before chapters the edition held"
   }
   genres {
     bigint id PK
@@ -75,11 +105,18 @@ erDiagram
     bigint novel_id FK
     smallint rating "1 to 5"
   }
+  work_merge {
+    bigint id PK
+    bigint kept_novel_id "the kept work, not enforced"
+    bigint absorbed_novel_id UK "the id the merge absorbed"
+    varchar absorbed_title
+    bigint merged_by FK "the administrator"
+  }
 ```
 
 ## Library and reading
 
-A library entry places a novel in a member's library with one of four reading statuses, and its key is the member and the novel. Shelves are the `categories` of a member, ordered by `position`, and `category_novel` holds the novels of each shelf. That table repeats the owner of the shelf in `user_id`, which the trigger `category_novel_fill_owner` fills, so that a composite foreign key to `categories (user_id, id)` keeps a member's novels on that member's shelves. No foreign key ties a shelf membership to a library entry: `library` deletes the memberships of a novel in the same transaction that removes it from the library. `library_shelf_preference` says where a novel goes when it joins the library: a row either asks for a shelf (`ASK`) or names a default one (`CATEGORY`), and without a row the novel joins no shelf.
+A library entry places a novel in a member's library with one of four reading statuses, and its key is the member and the novel. It also names the edition the member reads the novel in, `edition_id`: the edition the member added the novel from, else the default edition of the novel, when the entry is created. The counts of a library entry, such as its unread chapters, and the new chapters it announces are those of that edition. An index on `edition_id` finds the readers of an edition, whom its new chapters concern, and the editions of a library, which [The library](../features/library.md#news-of-the-library) asks about. Shelves are the `categories` of a member, ordered by `position`, and `category_novel` holds the novels of each shelf. That table repeats the owner of the shelf in `user_id`, which the trigger `category_novel_fill_owner` fills, so that a composite foreign key to `categories (user_id, id)` keeps a member's novels on that member's shelves. No foreign key ties a shelf membership to a library entry: `library` deletes the memberships of a novel in the same transaction that removes it from the library. `library_shelf_preference` says where a novel goes when it joins the library: a row either asks for a shelf (`ASK`) or names a default one (`CATEGORY`), and without a row the novel joins no shelf.
 
 ```mermaid
 erDiagram
@@ -87,6 +124,7 @@ erDiagram
   accDescr: A member has library entries and shelves. A shelf holds novels through category_novel, and the shelf preference may name a default shelf.
   users ||--o{ library_entry : "keeps"
   novels ||--o{ library_entry : "is kept in"
+  novel_editions ||--o{ library_entry : "is read in"
   users ||--o{ categories : "owns"
   categories ||--o{ category_novel : "holds"
   novels ||--o{ category_novel : "sits on"
@@ -95,6 +133,7 @@ erDiagram
   library_entry {
     bigint user_id PK, FK
     bigint novel_id PK, FK
+    bigint edition_id FK
     varchar status "PLAN_TO_READ, READING, PAUSED or COMPLETED"
   }
   categories {
@@ -115,7 +154,7 @@ erDiagram
   }
 ```
 
-Reading is tracked by chapter. `chapter_progress` holds, for a member and a chapter, whether it is read, the position in it and when it was last opened and finished, which the history reads. `chapter_favorite` holds the chapters a member bookmarked. `chapter_list_view` keeps how a member sorts and filters the chapter list: a row without `novel_id` is the member's default, and a row with one overrides it for that novel. [Reading](../features/reading.md) explains how the app sends its progress.
+Reading is tracked by chapter. `chapter_progress` holds, for a member and a chapter, whether it is read, the position in it and when it was last opened and finished, which the history reads. `chapter_favorite` holds the chapters a member bookmarked. `chapter_list_view` keeps how a member sorts and filters the chapter list: a row without `novel_id` is the member's default, and a row with one overrides it for that novel. What neither row sets takes the defaults of the API, which list the newest chapters first, as Mihon does. [Reading](../features/reading.md) explains how the app sends its progress.
 
 ```mermaid
 erDiagram
@@ -147,7 +186,7 @@ erDiagram
 
 ## Discussion and passages
 
-Members write about a chapter in two places. `chapter_comment` holds the threads under a chapter, where `parent_id` names the comment answered. `passage_annotation` holds what is anchored to a passage of the text: reactions, comments and their replies, and quotes, distinguished by `kind`. A passage is found by the index of its block, a hash of the block's text and offsets within it, and a quote may run to `end_block_index`. [Reading](../features/reading.md) explains how an anchor survives a new ingestion of the chapter, and [decision record 0003](../decisions/0003-anchor-passages-by-block-index-and-text-hash.md) why it works that way. A quote can carry the card a member designed for it in `quote_card`.
+Members write about a chapter in two places. `chapter_comment` holds the threads under a chapter, where `parent_id` names the comment answered. `passage_annotation` holds what is anchored to a passage of the text: reactions, comments and their replies, and quotes, distinguished by `kind`. A passage is found by the index of its block, a hash of the block's text and offsets within it, and a quote may run to `end_block_index`. The hashes of the blocks before and after it, `prev_hash` and `next_hash`, tell identical blocks apart, and a comment keeps the start of its block in `excerpt`. [Reading](../features/reading.md) explains how an anchor survives a new ingestion of the chapter, and [decision record 0003](../decisions/0003-anchor-passages-by-block-index-and-text-hash.md) why it works that way. A quote can carry the card a member designed for it in `quote_card`.
 
 Mentions, reactions and votes serve both kinds of comment. Their rows name the comment by `source_kind` (`CHAPTER_COMMENT` or `PASSAGE_COMMENT`) and `source_id`, without a foreign key, which the dotted lines show; a unique constraint keeps one reaction per emoji, one vote and one mention per member and comment. `gif_favorite` holds the GIFs a member keeps, by the identifier of the GIF provider.
 
@@ -395,7 +434,7 @@ erDiagram
 
 ## Accounts and notifications
 
-`users` holds the accounts. An email is unique without regard to case, through a unique index on `lower(email)`, and `provider` says whether the account signs in with a password or with Google, in which case `password` is null. `preferences` keeps, as JSON, the accent and the reader settings that both clients store with the account. `sessions_valid_from` is the moment before which a session token of the account is refused, which a password change moves; [Security and privacy](security.md) explains sessions. No column marks an administrator: the rights come from the `app.admin-emails` setting.
+`users` holds the accounts. An email is unique without regard to case, through a unique index on `lower(email)`, and `provider` says whether the account signs in with a password or with Google, in which case `password` is null. `preferences` keeps, as JSON, the accent and the reader settings that both clients store with the account. `sessions_valid_from` is the moment before which a session token of the account is refused, which a password change moves; [Security and privacy](security.md) explains sessions. `auto_library_update` is the member's choice of the automatic update of the library, off until the member turns it on: only a member who turned it on is told of new chapters, as [Notifications](../features/notifications.md#the-bell) explains. No column marks an administrator: the rights come from the `app.admin-emails` setting.
 
 The bell reads two tables. `notification` holds replies, mentions, new chapters and reactions, and groups several reactions or chapters on one unread row through `event_count`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts. [Notifications](../features/notifications.md) explains the bell and the push.
 

@@ -4,30 +4,30 @@ A member hears about what concerns them in three ways: a line in the bell of the
 
 ## The bell
 
-The bell is the table `notification`, and each line has one of four types, `NotificationType`. A `COMMENT_REPLY` tells a member that someone answered their comment, and a `MENTION` that someone named them. A `REACTION` tells that someone put an emoji or a vote for on their message, and a `NEW_CHAPTER` that chapters arrived in a novel of their library. Nobody is told of their own gesture. When a message both answers and mentions someone, that person gets one line, the reply.
+The bell is the table `notification`, and each line has one of four types, `NotificationType`. A `COMMENT_REPLY` tells a member that someone answered their comment, and a `MENTION` that someone named them. A `REACTION` tells that someone put an emoji or a vote for on their message, and a `NEW_CHAPTER` that chapters arrived in a novel of their library, to a member who turned the automatic update of the library on. Nobody is told of their own gesture. When a message both answers and mentions someone, that person gets one line, the reply.
 
 The lines are written by `NotificationListener`, inside the transaction of the fact they report: a comment and its notification are committed together or not at all. Each line takes a number from the sequence `notification_seq`, its `seq`, and before writing, the listener takes a lock on the bell of its recipient (`lockBellOf`, an advisory lock held until the commit). That lock makes the lines of one bell commit in the order of their numbers. A client that asks for what follows the last number it knows, with `GET /api/notifications?after=<seq>`, therefore never skips a line that a slower transaction committed later. When a fact concerns several members, their bells are locked in the order of their ids, so that two transactions never wait on each other.
 
-Some lines grow instead of multiplying. A reaction on a message whose reaction line is still unread joins that line. The line counts one more reaction (`event_count`), names the latest member who reacted and takes a fresh number to rise to the top. Once the member has read the line, the next reaction opens another. New chapters work the same way at the scale of a run of the ingestion: one line per member and novel, counting the chapters of the run and opening the first of them.
+Some lines grow instead of multiplying. A reaction on a message whose reaction line is still unread joins that line. The line counts one more reaction (`event_count`), names the latest member who reacted and takes a fresh number to rise to the top. Once the member has read the line, the next reaction opens another. New chapters work the same way at the scale of a run of the ingestion or of a sheet report: one line per member and novel, counting the chapters of the run or the report and opening the first of them.
 
 A line keeps a frozen excerpt of the message it is about, so that it still reads after the message changes. The bell shows that excerpt only when the reader may see it. A reaction always shows it, since it quotes the reader's own message; another line shows it when the message is not marked as a spoiler and passes the spoiler gate of [Reading](reading.md#the-spoiler-gate).
 
-The following diagram follows new chapters from the ingestion to the reader:
+The following diagram follows new chapters from the ingestion or a sheet report to the reader:
 
 ```mermaid
 sequenceDiagram
   accTitle: From new chapters to the reader
-  accDescr: The ingestion stores chapters and the catalog publishes ChaptersAddedEvent. The bell writes one line per reader in the same transaction and publishes NotificationCreatedEvent; after the commit, the push goes to Firebase and the bell stream tells the open web sites.
-  participant Ingestion as Ingestion run
+  accDescr: The ingestion or a sheet report stores chapters and the catalog publishes ChaptersAddedEvent or ChaptersReportedEvent. The bell keeps the readers who turned the automatic update of the library on, writes one line per reader in the same transaction and publishes NotificationCreatedEvent; after the commit, the push goes to Firebase and the bell stream tells the open web sites.
+  participant Origin as Ingestion run or sheet report
   participant Catalog as catalog module
   participant Bell as notification.bell
   participant Push as notification.push
   participant Stream as notification.stream
   participant FCM as Firebase Cloud Messaging
   actor Reader
-  Ingestion->>Catalog: announceAdded(novelId, chapter numbers)
-  Catalog-)Bell: ChaptersAddedEvent, in the transaction
-  Bell->>Bell: Lock the bells, write one NEW_CHAPTER line per reader
+  Origin->>Catalog: store the chapters
+  Catalog-)Bell: ChaptersAddedEvent or ChaptersReportedEvent, in the transaction
+  Bell->>Bell: Keep the readers with the automatic update on, lock their bells, write one NEW_CHAPTER line each
   Bell-)Push: NotificationCreatedEvent, after commit
   Bell-)Stream: NotificationCreatedEvent, after commit
   Push->>FCM: Data message on the chapters key, normal priority
@@ -35,7 +35,7 @@ sequenceDiagram
   Stream-)Reader: Event notification with the unread count
 ```
 
-The readers told are those whose library entry is `READING` or `PLAN_TO_READ`, as [The library](library.md#library-entries-and-statuses) explains, and a novel imported for the first time tells nobody. [Novel ingestion](ingestion.md#new-chapters-reach-the-readers) explains that side of the run.
+The readers told are those who read the novel in the edition the chapters reached, whose library entry is `READING` or `PLAN_TO_READ`, as [The library](library.md#library-entries-and-statuses) explains, and who turned the automatic update of the library on, which `UserDirectoryService.autoLibraryUpdatersAmong` reads in `users.auto_library_update`. A novel imported for the first time tells nobody, and [Novel ingestion](ingestion.md#new-chapters-reach-the-readers) explains that side of the run. The chapters a member reports concern the readers of the edition reported, the member who reported them excepted. A report announces at most one run of new chapters, past the latest one of the edition and 20 at most, and only chapters more than one member's word stands for, so that a member alone never pushes a made-up chapter to the readers, as [Sheet reports](sheets.md#news-of-a-report) explains, and `NotificationListener` logs each one with its reporter and the number of readers told.
 
 `GET /api/notifications` pages the bell, the newest first, or the oldest first after a given number. The other endpoints count the unread lines and mark them read one at a time, by chapter, by comment or all at once. Marking a line read publishes a `NotificationReadEvent`, which the push and the stream use after the commit to clear the line elsewhere.
 
@@ -79,3 +79,5 @@ Some pushes never arrive: Firebase drops the pushes it held too long for a phone
 ## Preferences
 
 The notification settings of the app (`feature/settings/notifications`) follow Mihon and leave to Android what Android already does. The section **Sur cet appareil** (on this device) shows whether the app may notify and the state of each channel. It opens the settings of the system to change them, rather than keeping switches of its own that could contradict the system. The registration of the phone tells the API which channels are on, and the API sends nothing to a phone whose channel is off. The section **Messages privés** (direct messages) holds **Afficher un aperçu du message** (show a preview of the message), the preview setting of [Direct messages](messaging.md#settings-and-reports), which the server applies when it builds the push.
+
+New chapters also follow a choice of the member rather than of the phone, the automatic update of the library of [The library](library.md#the-automatic-update-of-the-library). It is off until the member turns it on, and while it is off the server writes no `NEW_CHAPTER` line for that member, so that no phone rings; the channel **Nouveaux chapitres** of a phone stays a second gate.

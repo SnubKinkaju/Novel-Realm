@@ -4,7 +4,7 @@ The following drawing shows the Android app as a reader meets it: its five tabs 
 
 ![Five phone outlines, one per tab of the Android app: Library, Recents, Explore, Feed and Profile, each listing what it holds. Arrows lead from Library and Recents to the reader, from Explore and Feed to the novel page, from Profile to the settings, and from the novel page to the reader.](assets/diagrams/product-tour.excalidraw.svg)
 
-The app has five tabs, in this order. **Bibliothèque** (Library) holds the shelves you name, counts the unread chapters on each cover, filters by reading status and continues a novel where you stopped. **Récents** (Recents) holds **Nouveautés** (Updates), the new chapters of your novels to mark read or download, and **Historique** (History), the chapters you read, to resume. **Explorer** (Explore) shows popular and latest novels, searches novels and readers, filters by genre and status and adds a novel to your library. **Fil** (Feed) shows posts about what members read, from the members you follow or the whole community, and opens the composer and your direct messages. **Profil** (Profile), whose icon is your avatar, shows your favourite novels, followers and follows, quotes, reviews and reading stats, and opens the settings.
+The app has five tabs, in this order. **Bibliothèque** (Library) holds the shelves you name, counts the unread chapters on each cover, filters by reading status and continues a novel where you stopped. **Récents** (Recents) holds **Nouveautés** (Updates), the new chapters of your novels to mark read or download, and **Historique** (History), the chapters you read, to resume. **Explorer** (Explore) reads the novel sites you add, as Mihon does: the sources of your extensions, the popular and latest novels of each with its own search and filters, a search across your sources, and the extensions to add or remove. **Fil** (Feed) shows posts about what members read, from the members you follow or the whole community, and opens the composer and your direct messages. **Profil** (Profile), whose icon is your avatar, shows your favourite novels, followers and follows, quotes, reviews and reading stats, and opens the settings.
 
 Other screens open full screen above the tabs. **Bibliothèque** and **Récents** lead to the reader, **Explorer** and **Fil** to the page of a novel, and **Profil** to the settings. The page of a novel shows its synopsis, chapters and reviews, adds it to your library and opens a chapter in the reader. In the reader you comment on passages, react and make quotes. [Navigation](design/navigation.md) maps every screen and where it opens from.
 
@@ -48,6 +48,10 @@ The feature guides follow one part of the product end to end, through the app, t
 | [Direct messages](features/messaging.md) | Conversations and requests, sending and the outbox, sharing a post or a quote, the messaging stream, settings and reports | Explanation |
 | [Notifications](features/notifications.md) | The bell, social notices, push notifications, live badges, the catch-up of the app, preferences | Explanation |
 | [Novel ingestion](features/ingestion.md) | How novels are mirrored from their source: discovery, import, maintenance, robustness, the admin endpoints | Explanation |
+| [Explore](features/explore.md) | The Sources, Extensions and Migrate tabs, the browse of a source and its filters, the global search, the page of a novel read on its site and its report to the server | Explanation |
+| [Migration](features/migration.md) | The move of a novel of the library to another source: the target sources, the search of the candidates on the device, the options of Mihon and the move of the entry on the server | Explanation |
+| [Extensions](features/extensions.md) | The site and theme files of `extensions/`, their index and how the app refreshes it, the sources of the app: Chikari, Wattpad, Archive of Our Own, Royal Road and NovelBin | Explanation |
+| [Sheet reports](features/sheets.md) | How the app tells the server what it read on a source: the report of a sheet and its chapters, the lookup of known novels, the server copy of the index of the extensions | Explanation |
 
 ## Design
 
@@ -81,6 +85,8 @@ The runbooks are the procedures of an operator, each one a sequence of commands 
 | [Move to a new server](runbooks/move-to-a-new-server.md) | Move the deployment, its data and its runner to another server | How-to guide |
 | [Rotate the secrets](runbooks/rotate-the-secrets.md) | Replace each secret of `.env` and of GitHub, and what each replacement breaks | How-to guide |
 | [Run the ingestion](runbooks/run-the-ingestion.md) | Import one title, start a full run, follow it, pause or resume the nightly run | How-to guide |
+| [Merge two works](runbooks/merge-two-works.md) | Merge two works of the catalogue that are the same book, through the API | How-to guide |
+| [Remove unconfirmed chapters](runbooks/remove-unconfirmed-chapters.md) | Remove the chapters of an edition that one member alone vouches for, through the API | How-to guide |
 
 ## Decisions
 
