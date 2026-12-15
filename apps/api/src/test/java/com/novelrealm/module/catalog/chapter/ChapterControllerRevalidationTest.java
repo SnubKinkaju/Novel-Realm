@@ -29,7 +29,8 @@ import com.novelrealm.PostgresContainerConfiguration;
 
 /**
  * The chapter list of a novel through the whole server, as a novel page asks for it: the list, then the resume point,
- * then the list again by its ETag when the page opens a second time. The database reads the list once.
+ * then the list again by its ETag when the page opens a second time. The database reads the list once, and the list of
+ * the novel's edition comes from the same read.
  */
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureMockMvc
@@ -44,6 +45,7 @@ class ChapterControllerRevalidationTest {
 
     private String email;
     private long novelId;
+    private long editionId;
 
     @BeforeEach
     void publishANovel() {
@@ -54,10 +56,14 @@ class ChapterControllerRevalidationTest {
                 INSERT INTO novels(title, author, description, status, created_at, updated_at)
                 VALUES ('Saga', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
                 """).query(Long.class).single();
+        editionId = jdbc.sql("""
+                INSERT INTO novel_editions(novel_id, source, address, language)
+                VALUES (?, 'legacy', 'saga-' || ?, 'en') RETURNING id
+                """).params(novelId, novelId).query(Long.class).single();
         jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                SELECT ?, n, 'Chapter ' || n, 'Text', now(), now() FROM generate_series(1, ?) n
-                """).params(novelId, CHAPTERS).update();
+                INSERT INTO chapters(novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT ?, ?, n, 'Chapter ' || n, 'Text', now(), now() FROM generate_series(1, ?) n
+                """).params(novelId, editionId, CHAPTERS).update();
     }
 
     @AfterEach
@@ -83,6 +89,24 @@ class ChapterControllerRevalidationTest {
         assertThat(again.getStatus()).isEqualTo(304);
         assertThat(again.getContentLength()).isZero();
         assertThat(again.getHeader(HttpHeaders.ETAG)).isEqualTo(tag);
+        assertThat(listReads(statistics) - before).isEqualTo(1);
+    }
+
+    @Test
+    void theListOfAnEditionIsTheListOfItsNovelAndAnswers304ByItsTag() throws Exception {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        long before = listReads(statistics);
+
+        MockHttpServletResponse novelList = call(get("/api/chapters/novel/{novelId}", novelId));
+        MockHttpServletResponse editionList = call(get("/api/editions/{editionId}/chapters", editionId));
+        String tag = Objects.requireNonNull(editionList.getHeader(HttpHeaders.ETAG));
+        MockHttpServletResponse again = call(get("/api/editions/{editionId}/chapters", editionId)
+                .header(HttpHeaders.IF_NONE_MATCH, tag));
+
+        assertThat(editionList.getStatus()).isEqualTo(200);
+        assertThat(editionList.getContentAsString()).isEqualTo(novelList.getContentAsString());
+        assertThat(editionList.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("max-age=0, private");
+        assertThat(again.getStatus()).isEqualTo(304);
         assertThat(listReads(statistics) - before).isEqualTo(1);
     }
 

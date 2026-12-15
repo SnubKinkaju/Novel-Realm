@@ -49,12 +49,16 @@ class SocialInboxServiceIntegrationTest {
         reader = member(readerEmail);
         neighbour = member("voisin" + UUID.randomUUID().toString().substring(0, 8) + "@example.test");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 1, 'Title', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'Title', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
     }
 
@@ -145,8 +149,9 @@ class SocialInboxServiceIntegrationTest {
     /** The reader starts the novel with a prologue before the chapter of the fixtures, which stays unread. */
     private void readPrologue() {
         long prologue = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 0, 'Prologue', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 0, 'Prologue', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
                 .params(reader, prologue).update();

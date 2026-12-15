@@ -109,6 +109,19 @@ public class UserDirectoryService {
         return new HiddenMembersProjection(Set.copyOf(userRepository.hiddenFrom(viewerId)));
     }
 
+    /**
+     * The members among these who turned the automatic update of the library on, and so are told of new chapters, in
+     * the order of their ids.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> autoLibraryUpdatersAmong(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+
+        return userRepository.findAutoLibraryUpdaters(userIds.toArray(Long[]::new));
+    }
+
     /** Whether one of the two members blocked the other. */
     @Transactional(readOnly = true)
     public boolean blocked(Long memberId, Long otherId) {

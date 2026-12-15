@@ -34,6 +34,7 @@ class UserRepositoryTest {
         user.setAvatarUrl("https://picture");
         user.setBannerUrl("/uploads/banners/b.png");
         user.setPreferences("{\"accent\":\"gold\"}");
+        user.setAutoLibraryUpdate(true);
         entities.persistAndFlush(user);
         entities.clear();
 
@@ -45,7 +46,33 @@ class UserRepositoryTest {
         assertThat(loaded.getAvatarUrl()).isEqualTo("https://picture");
         assertThat(loaded.getBannerUrl()).isEqualTo("/uploads/banners/b.png");
         assertThat(loaded.getPreferences()).contains("gold");
+        assertThat(loaded.isAutoLibraryUpdate()).isTrue();
         assertThat(loaded.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void aPseudoIsTakenWhateverItsCaseExceptByTheMemberWhoGoesByIt() {
+        UserEntity owner = entities.persistAndFlush(
+                new UserEntity("PhoneTest", "owner@example.com", null, AuthProviderType.LOCAL));
+
+        assertThat(users.existsByPseudoIgnoreCase("phonetest")).isTrue();
+        assertThat(users.existsByPseudoIgnoreCase("PHONETEST")).isTrue();
+        assertThat(users.existsByPseudoIgnoreCase("PhoneTest2")).isFalse();
+        assertThat(users.existsByPseudoIgnoreCaseAndIdNot("phonetest", owner.getId())).isFalse();
+        assertThat(users.existsByPseudoIgnoreCaseAndIdNot("phonetest", owner.getId() + 1)).isTrue();
+    }
+
+    @Test
+    void theAutoLibraryUpdatersAreTheMembersAmongTheIdsWhoTurnedItOnAndAnAccountThatPredatesItHasItOff() {
+        long first = updater("First");
+        long other = user("Other");
+        long second = updater("Second");
+        Long legacy = legacyAccount("legacy@example.com");
+        long outside = updater("Outside");
+
+        List<Long> updaters = users.findAutoLibraryUpdaters(new Long[] {second, other, legacy, first});
+
+        assertThat(updaters).containsExactly(first, second).doesNotContain(outside);
     }
 
     @Test
@@ -166,6 +193,14 @@ class UserRepositoryTest {
     private long user(String pseudo) {
         UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase(Locale.ROOT) + "@example.com", "hash",
                 AuthProviderType.LOCAL);
+
+        return entities.persistAndFlush(user).getId();
+    }
+
+    private long updater(String pseudo) {
+        UserEntity user = new UserEntity(pseudo, pseudo.toLowerCase(Locale.ROOT) + "@example.com", "hash",
+                AuthProviderType.LOCAL);
+        user.setAutoLibraryUpdate(true);
 
         return entities.persistAndFlush(user).getId();
     }

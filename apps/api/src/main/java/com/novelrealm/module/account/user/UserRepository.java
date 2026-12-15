@@ -29,6 +29,12 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
         return findByEmail(email).isPresent();
     }
 
+    /** Whether a member goes by this pseudo, whatever its case: two members never share one. */
+    boolean existsByPseudoIgnoreCase(String pseudo);
+
+    /** Whether a member other than {@code id} goes by this pseudo, whatever its case. */
+    boolean existsByPseudoIgnoreCaseAndIdNot(String pseudo, Long id);
+
     @Query(value = """
             SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
             WHERE u.id = :id AND social_can_read(v.id, u.id)
@@ -51,6 +57,11 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = "SELECT social_blocked(:member, :other)", nativeQuery = true)
     boolean blocked(@Param("member") Long member, @Param("other") Long other);
+
+    /** The ids come as one array rather than a parameter each, since the readers of a novel may be many. */
+    @Query(value = "SELECT id FROM users WHERE auto_library_update AND id = ANY(CAST(:ids AS bigint[])) ORDER BY id",
+            nativeQuery = true)
+    List<Long> findAutoLibraryUpdaters(@Param("ids") Long[] ids);
 
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
         String pattern = query.strip()

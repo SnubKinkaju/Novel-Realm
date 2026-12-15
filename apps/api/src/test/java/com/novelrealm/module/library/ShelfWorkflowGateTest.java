@@ -58,8 +58,11 @@ class ShelfWorkflowGateTest {
         reader = jdbc.sql("INSERT INTO users(pseudo,email,created_at,updated_at) VALUES (?,?,now(),now()) RETURNING id")
                 .param(email.substring(0,12)).param(email).query(Long.class).single();
         novel = jdbc.sql("""
-                INSERT INTO novels(title,author,description,status,created_at,updated_at)
-                VALUES ('Dune','Herbert','Desert','ONGOING',now(),now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title,author,description,status,created_at,updated_at)
+                    VALUES ('Dune','Herbert','Desert','ONGOING',now(),now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         shelf = jdbc.sql("INSERT INTO categories(user_id,name) VALUES (?,'Classics') RETURNING id")
                 .param(reader).query(Long.class).single();
@@ -234,8 +237,11 @@ class ShelfWorkflowGateTest {
 
     private long secondBook() {
         return jdbc.sql("""
-                INSERT INTO novels(title,author,description,status,created_at,updated_at)
-                VALUES ('Emma','Austen','England','COMPLETED',now(),now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title,author,description,status,created_at,updated_at)
+                    VALUES ('Emma','Austen','England','COMPLETED',now(),now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
     }
 
@@ -265,8 +271,9 @@ class ShelfWorkflowGateTest {
     void theResumeRailUsesTheRealOpeningAndTheDetailPagesTarget() throws Exception {
         request("PUT", "/api/library/" + novel, "{}", 200);
         long chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id,chapter_number,title,content,created_at,updated_at)
-                VALUES (?,7,'Seven','Text',now(),now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number,title,content,created_at,updated_at)
+                SELECT novel_id, id, 7,'Seven','Text',now(),now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         var preview = request("POST", "/api/progress/novels/mark-read/preview", "{\"novelIds\":[" + novel + "]}", 200);
         assertThat(preview.get("unreadChapters").asInt()).isEqualTo(1);

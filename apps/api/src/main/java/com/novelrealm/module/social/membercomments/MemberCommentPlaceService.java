@@ -16,14 +16,17 @@ import com.novelrealm.module.social.membercomments.MemberCommentResponse.MemberM
 import com.novelrealm.module.social.membercomments.MemberCommentsService.MemberCommentRow;
 
 /**
- * Finishes a page of comments: the passage a passage comment hangs on, resolved on the current text of its chapter as
- * the reader does, and the mentions of the open comments. The texts load only for the chapters of the page.
+ * Finishes a page of comments: the passage a passage comment hangs on, and the mentions of the open comments. A
+ * passage comment keeps the start of its block when it is written, and the text of no chapter is read for it; one
+ * written before is resolved on the current text of its chapter as the reader does, the texts loading only for the
+ * chapters of those comments. On a chapter read on its site, which the server holds no text of, it stands where it was
+ * written, without an excerpt.
  */
 @Service
 class MemberCommentPlaceService {
 
-    /** Enough to recognise the paragraph, not to read it again. */
-    private static final int EXCERPT_LENGTH = 160;
+    /** Enough to recognise the paragraph, not to read it again: the length of the excerpt a comment keeps. */
+    private static final int EXCERPT_LENGTH = 150;
     private static final String ELLIPSIS = "…";
     private static final long NO_ID = -1;
 
@@ -45,22 +48,23 @@ class MemberCommentPlaceService {
 
     private static MemberCommentResponse describe(MemberCommentRow row, @Nullable List<String> blocks,
             List<MemberMentionResponse> mentions) {
-        Integer index = resolved(row, blocks);
+        var anchor = row.anchor();
+        var passage = anchor.kept() ? new Passage(anchor.storedIndex(), anchor.excerpt()) : resolved(row, blocks);
         var content = row.content();
-        String excerpt = content == null || index == null || blocks == null ? null : excerpt(blocks.get(index));
         var place = row.place();
         var standing = row.standing();
 
         return new MemberCommentResponse(row.id(), row.kind(), place.novelId(), place.novelTitle(), place.coverUrl(),
-                place.chapterId(), place.chapterNumber(), place.chapterTitle(), index, excerpt,
+                place.chapterId(), place.chapterNumber(), place.chapterTitle(), passage.index(),
+                content == null ? null : passage.excerpt(),
                 content == null ? null : content.body(), content == null ? null : content.gifUrl(),
                 content == null ? null : content.gifPreviewUrl(), content == null ? List.of() : mentions,
                 standing.reply(), standing.edited(), standing.likes(), standing.replyCount(), standing.createdAt(),
-                content == null, standing.spoiler());
+                content == null, standing.spoiler(), anchor.hash(), anchor.prevHash(), anchor.nextHash());
     }
 
     private Map<Long, List<String>> blocks(List<MemberCommentRow> rows) {
-        List<Long> ids = rows.stream().filter(row -> row.kind() == MemberCommentKind.PASSAGE)
+        List<Long> ids = rows.stream().filter(row -> row.kind() == MemberCommentKind.PASSAGE && !row.anchor().kept())
                 .map(row -> row.place().chapterId()).distinct().toList();
 
         if (ids.isEmpty()) {
@@ -109,18 +113,28 @@ class MemberCommentPlaceService {
         return kind.name() + ":" + id;
     }
 
-    /** Where the passage stands in the current text, or null for a chapter comment or a passage gone. */
-    private static @Nullable Integer resolved(MemberCommentRow row, @Nullable List<String> blocks) {
+    /** Where the passage stands in the current text and its start, or nothing for a chapter comment or a passage gone. */
+    private static Passage resolved(MemberCommentRow row, @Nullable List<String> blocks) {
         var anchor = row.anchor();
 
         if (row.kind() != MemberCommentKind.PASSAGE || blocks == null || anchor.storedIndex() == null
                 || anchor.hash() == null) {
-            return null;
+            return Passage.NONE;
+        }
+
+        if (blocks.isEmpty()) {
+            return new Passage(anchor.storedIndex(), null);
         }
 
         int index = ChapterCatalogService.resolveBlock(blocks, anchor.storedIndex(), anchor.hash()).blockIndex();
 
-        return index < 0 ? null : index;
+        return index < 0 ? Passage.NONE : new Passage(index, excerpt(blocks.get(index)));
+    }
+
+    /** The block a passage comment points at and the start of that block, both null on a chapter comment. */
+    private record Passage(@Nullable Integer index, @Nullable String excerpt) {
+
+        static final Passage NONE = new Passage(null, null);
     }
 
     private static String excerpt(String block) {

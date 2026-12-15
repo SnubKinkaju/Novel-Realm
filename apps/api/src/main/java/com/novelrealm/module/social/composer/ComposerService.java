@@ -112,13 +112,22 @@ class ComposerService {
                 """).param(viewer).query(SuggestedQuote.class).optional().orElse(null);
     }
 
+    /**
+     * A completed novel whose last chapter the member read this week: the last of the edition they follow it through,
+     * else of its default edition, a work merged from two sources holding the chapters of both.
+     */
     private @Nullable SuggestedNovel finished(long viewer) {
         return jdbc.sql("""
                 SELECT n.id AS novel_id, n.title AS novel_title, n.cover_image_url
                 FROM novels n JOIN chapters last ON last.novel_id = n.id
                 JOIN chapter_progress cp ON cp.chapter_id = last.id AND cp.user_id = ? AND cp.is_read
                 WHERE n.status = 'COMPLETED' AND cp.read_at > now() - interval '7 days'
-                  AND last.chapter_number = (SELECT max(chapter_number) FROM chapters WHERE novel_id = n.id)
+                  AND last.edition_id = coalesce(
+                      (SELECT le.edition_id FROM library_entry le WHERE le.user_id = cp.user_id AND le.novel_id = n.id),
+                      (SELECT e.id FROM novel_editions e WHERE e.novel_id = n.id
+                       ORDER BY e.merged_at ASC NULLS FIRST, e.id LIMIT 1))
+                  AND last.chapter_number =
+                      (SELECT max(chapter_number) FROM chapters WHERE edition_id = last.edition_id)
                   AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.author_id = cp.user_id AND p.novel_id = n.id
                       AND p.published_at > now() - interval '7 days')
                 ORDER BY cp.read_at DESC LIMIT 1

@@ -42,6 +42,13 @@
       },
       "AddLibraryEntryRequest": {
         "properties": {
+          "editionId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
           "novelId": {
             "format": "int64",
             "type": "integer"
@@ -107,6 +114,66 @@
           "coverImageUrl",
           "novelId",
           "title"
+        ],
+        "type": "object"
+      },
+      "AnnotationAnchorResponse": {
+        "properties": {
+          "annotationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "blockCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "blockIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chapterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "excerpt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PassageAnnotationKind"
+          },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rangeHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "textHash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "annotationId",
+          "blockCount",
+          "blockIndex",
+          "chapterId",
+          "excerpt",
+          "kind",
+          "nextHash",
+          "novelId",
+          "prevHash",
+          "rangeHash",
+          "textHash"
         ],
         "type": "object"
       },
@@ -465,11 +532,18 @@
           "orphanedComments": {
             "format": "int64",
             "type": "integer"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageActivityResponse"
+            },
+            "type": "array"
           }
         },
         "required": [
           "blocks",
-          "orphanedComments"
+          "orphanedComments",
+          "passages"
         ],
         "type": "object"
       },
@@ -746,6 +820,27 @@
         ],
         "type": "object"
       },
+      "ChapterPairRequest": {
+        "properties": {
+          "fromChapterId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "toChapterId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fromChapterId",
+          "toChapterId"
+        ],
+        "type": "object"
+      },
       "ChapterProgressResponse": {
         "properties": {
           "chapterId": {
@@ -783,6 +878,10 @@
       },
       "ChapterResponse": {
         "properties": {
+          "address": {
+            "nullable": true,
+            "type": "string"
+          },
           "chapterNumber": {
             "format": "int32",
             "type": "integer"
@@ -790,6 +889,10 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
           },
           "id": {
             "format": "int64",
@@ -799,15 +902,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "publishedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
         },
         "required": [
+          "address",
           "chapterNumber",
           "createdAt",
+          "editionId",
           "id",
           "novelId",
+          "publishedAt",
           "title"
         ],
         "type": "object"
@@ -1100,6 +1211,12 @@
             "nullable": true,
             "type": "string"
           },
+          "excerpt": {
+            "maxLength": 150,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
           "gifHeight": {
             "format": "int32",
             "minimum": 0,
@@ -1138,14 +1255,29 @@
             "nullable": true,
             "type": "array"
           },
+          "nextHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
           "parentId": {
             "format": "int64",
             "nullable": true,
             "type": "integer"
           },
+          "prevHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
           "spoiler": {
             "nullable": true,
             "type": "boolean"
+          },
+          "textHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
           }
         },
         "required": [
@@ -1171,10 +1303,41 @@
             "minimum": 0,
             "type": "integer"
           },
+          "endTextHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "nextHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "prevHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "rangeHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
           "startOffset": {
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "textHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
           }
         },
         "required": [
@@ -1833,6 +1996,91 @@
         ],
         "type": "object"
       },
+      "EditionNewsResponse": {
+        "properties": {
+          "chapterCount": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "latestNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "newChapters": {
+            "items": {
+              "$ref": "#/components/schemas/NewChapterResponse"
+            },
+            "type": "array"
+          },
+          "recentlyChecked": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chapterCount",
+          "editionId",
+          "lastCheckedAt",
+          "latestNumber",
+          "newChapters",
+          "recentlyChecked",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "EditionResponse": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "chapterCount": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "chapterCount",
+          "id",
+          "language",
+          "lastCheckedAt",
+          "novelId",
+          "source"
+        ],
+        "type": "object"
+      },
       "EffectiveAudience": {
         "enum": [
           "EVERYONE",
@@ -1873,6 +2121,10 @@
                 "args": [],
                 "status": 403
               },
+              "ADDRESS_NOT_ON_SOURCE": {
+                "args": [],
+                "status": 422
+              },
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
@@ -1883,9 +2135,17 @@
                 ],
                 "status": 400
               },
+              "ANCHOR_INVALID": {
+                "args": [],
+                "status": 400
+              },
               "ANNOTATION_NOT_FOUND": {
                 "args": [],
                 "status": 404
+              },
+              "ANNOTATION_SPOILER_HIDDEN": {
+                "args": [],
+                "status": 403
               },
               "APP_VERSION_TOO_LONG": {
                 "args": [],
@@ -1920,6 +2180,10 @@
               "CATEGORY_SELECTION_REQUIRED": {
                 "args": [],
                 "status": 409
+              },
+              "CHAPTER_MAP_MISMATCH": {
+                "args": [],
+                "status": 422
               },
               "CHAPTER_NOT_FOUND": {
                 "args": [],
@@ -1979,6 +2243,14 @@
                 "args": [],
                 "status": 400
               },
+              "EDITION_FULL": {
+                "args": [],
+                "status": 422
+              },
+              "EDITION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
               "EDIT_WINDOW_OVER": {
                 "args": [
                   "minutes"
@@ -2006,6 +2278,12 @@
               },
               "EMOJI_REQUIRED": {
                 "args": [],
+                "status": 400
+              },
+              "EXCERPT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
                 "status": 400
               },
               "FAVORITE_EXISTS": {
@@ -2394,6 +2672,10 @@
                 ],
                 "status": 400
               },
+              "PASSAGE_HASH_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
               "PASSAGE_NOT_IN_CHAPTER": {
                 "args": [],
                 "status": 400
@@ -2559,6 +2841,10 @@
                 "status": 404
               },
               "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TEXT_INVALID": {
                 "args": [],
                 "status": 400
               },
@@ -2728,6 +3014,14 @@
                 "args": [],
                 "status": 400
               },
+              "SOURCE_LANGUAGE_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
+              "SOURCE_UNKNOWN": {
+                "args": [],
+                "status": 422
+              },
               "STALE_SELECTION": {
                 "args": [],
                 "status": 409
@@ -2839,6 +3133,18 @@
               "VOTE_REQUIRED": {
                 "args": [],
                 "status": 400
+              },
+              "WORK_ABSORBED": {
+                "args": [],
+                "status": 409
+              },
+              "WORK_MERGE_SAME_WORK": {
+                "args": [],
+                "status": 400
+              },
+              "WORK_MERGE_TWO_SOURCES": {
+                "args": [],
+                "status": 409
               },
               "WRONG_CURRENT_PASSWORD": {
                 "args": [],
@@ -2893,6 +3199,10 @@
                 "args": [],
                 "status": 403
               },
+              "ADDRESS_NOT_ON_SOURCE": {
+                "args": [],
+                "status": 422
+              },
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
@@ -2903,9 +3213,17 @@
                 ],
                 "status": 400
               },
+              "ANCHOR_INVALID": {
+                "args": [],
+                "status": 400
+              },
               "ANNOTATION_NOT_FOUND": {
                 "args": [],
                 "status": 404
+              },
+              "ANNOTATION_SPOILER_HIDDEN": {
+                "args": [],
+                "status": 403
               },
               "APP_VERSION_TOO_LONG": {
                 "args": [],
@@ -2940,6 +3258,10 @@
               "CATEGORY_SELECTION_REQUIRED": {
                 "args": [],
                 "status": 409
+              },
+              "CHAPTER_MAP_MISMATCH": {
+                "args": [],
+                "status": 422
               },
               "CHAPTER_NOT_FOUND": {
                 "args": [],
@@ -2999,6 +3321,14 @@
                 "args": [],
                 "status": 400
               },
+              "EDITION_FULL": {
+                "args": [],
+                "status": 422
+              },
+              "EDITION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
               "EDIT_WINDOW_OVER": {
                 "args": [
                   "minutes"
@@ -3026,6 +3356,12 @@
               },
               "EMOJI_REQUIRED": {
                 "args": [],
+                "status": 400
+              },
+              "EXCERPT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
                 "status": 400
               },
               "FAVORITE_EXISTS": {
@@ -3414,6 +3750,10 @@
                 ],
                 "status": 400
               },
+              "PASSAGE_HASH_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
               "PASSAGE_NOT_IN_CHAPTER": {
                 "args": [],
                 "status": 400
@@ -3579,6 +3919,10 @@
                 "status": 404
               },
               "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TEXT_INVALID": {
                 "args": [],
                 "status": 400
               },
@@ -3748,6 +4092,14 @@
                 "args": [],
                 "status": 400
               },
+              "SOURCE_LANGUAGE_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
+              "SOURCE_UNKNOWN": {
+                "args": [],
+                "status": 422
+              },
               "STALE_SELECTION": {
                 "args": [],
                 "status": 409
@@ -3859,6 +4211,18 @@
               "VOTE_REQUIRED": {
                 "args": [],
                 "status": 400
+              },
+              "WORK_ABSORBED": {
+                "args": [],
+                "status": 409
+              },
+              "WORK_MERGE_SAME_WORK": {
+                "args": [],
+                "status": 400
+              },
+              "WORK_MERGE_TWO_SOURCES": {
+                "args": [],
+                "status": 409
               },
               "WRONG_CURRENT_PASSWORD": {
                 "args": [],
@@ -4136,6 +4500,23 @@
         ],
         "type": "object"
       },
+      "HeldEditionRequest": {
+        "properties": {
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "latestChapterNumber": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "editionId"
+        ],
+        "type": "object"
+      },
       "HistoryEntryResponse": {
         "properties": {
           "chapterId": {
@@ -4339,6 +4720,115 @@
         ],
         "type": "string"
       },
+      "LibraryEditionMoveRequest": {
+        "properties": {
+          "categories": {
+            "type": "boolean"
+          },
+          "chapterMap": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterPairRequest"
+            },
+            "maxItems": 5000,
+            "minItems": 0,
+            "type": "array"
+          },
+          "keepOldEntry": {
+            "type": "boolean"
+          },
+          "readChapters": {
+            "type": "boolean"
+          },
+          "toEditionId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "categories",
+          "chapterMap",
+          "keepOldEntry",
+          "readChapters",
+          "toEditionId"
+        ],
+        "type": "object"
+      },
+      "LibraryEditionMoveResponse": {
+        "properties": {
+          "addedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReadingStatus"
+          }
+        },
+        "required": [
+          "addedAt",
+          "editionId",
+          "novelId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "LibraryEditionResponse": {
+        "properties": {
+          "categoryIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/EditionResponse"
+          },
+          "latestChapterNumber": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NovelStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalChapters": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "categoryIds",
+          "edition",
+          "latestChapterNumber",
+          "novelId",
+          "readChapters",
+          "status",
+          "title",
+          "totalChapters"
+        ],
+        "type": "object"
+      },
       "LibraryEntryResponse": {
         "properties": {
           "addedAt": {
@@ -4465,6 +4955,89 @@
         ],
         "type": "object"
       },
+      "LibraryNewsRequest": {
+        "properties": {
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/HeldEditionRequest"
+            },
+            "maxItems": 500,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "editions"
+        ],
+        "type": "object"
+      },
+      "LibraryNewsResponse": {
+        "properties": {
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionNewsResponse"
+            },
+            "type": "array"
+          },
+          "recheckAfterSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "editions",
+          "recheckAfterSeconds"
+        ],
+        "type": "object"
+      },
+      "LibraryNovelEditionResponse": {
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/EditionResponse"
+          },
+          "novel": {
+            "$ref": "#/components/schemas/NovelResponse"
+          }
+        },
+        "required": [
+          "edition",
+          "novel"
+        ],
+        "type": "object"
+      },
+      "LibraryReadingResponse": {
+        "properties": {
+          "chapterCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ReadChapterResponse"
+            },
+            "type": "array"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/EditionResponse"
+          },
+          "latestNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chapterCount",
+          "chapters",
+          "edition",
+          "latestNumber",
+          "novelId"
+        ],
+        "type": "object"
+      },
       "LibraryResumeResponse": {
         "properties": {
           "lastOpenedAt": {
@@ -4516,6 +5089,10 @@
           "admin": {
             "type": "boolean"
           },
+          "autoLibraryUpdate": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -4560,6 +5137,7 @@
         },
         "required": [
           "admin",
+          "autoLibraryUpdate",
           "avatarUrl",
           "bannerUrl",
           "bio",
@@ -4671,6 +5249,10 @@
             },
             "type": "array"
           },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "novelCoverUrl": {
             "nullable": true,
             "type": "string"
@@ -4686,6 +5268,10 @@
             "nullable": true,
             "type": "string"
           },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "reply": {
             "type": "boolean"
           },
@@ -4698,6 +5284,10 @@
           },
           "spoilerHidden": {
             "type": "boolean"
+          },
+          "textHash": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -4714,14 +5304,17 @@
           "kind",
           "likes",
           "mentions",
+          "nextHash",
           "novelCoverUrl",
           "novelId",
           "novelTitle",
           "passageExcerpt",
+          "prevHash",
           "reply",
           "replyCount",
           "spoiler",
-          "spoilerHidden"
+          "spoilerHidden",
+          "textHash"
         ],
         "type": "object"
       },
@@ -5410,6 +6003,10 @@
           "kind": {
             "$ref": "#/components/schemas/Kind"
           },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "novelCoverUrl": {
             "nullable": true,
             "type": "string"
@@ -5425,11 +6022,19 @@
             "nullable": true,
             "type": "string"
           },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "reply": {
             "type": "boolean"
           },
           "spoiler": {
             "type": "boolean"
+          },
+          "textHash": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -5443,12 +6048,52 @@
           "gifUrl",
           "id",
           "kind",
+          "nextHash",
           "novelCoverUrl",
           "novelId",
           "novelTitle",
           "passageExcerpt",
+          "prevHash",
           "reply",
-          "spoiler"
+          "spoiler",
+          "textHash"
+        ],
+        "type": "object"
+      },
+      "NewChapterResponse": {
+        "properties": {
+          "address": {
+            "nullable": true,
+            "type": "string"
+          },
+          "chapterNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "sourceNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "chapterNumber",
+          "id",
+          "publishedAt",
+          "sourceNumber",
+          "title"
         ],
         "type": "object"
       },
@@ -5625,6 +6270,12 @@
           "description": {
             "type": "string"
           },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionResponse"
+            },
+            "type": "array"
+          },
           "genres": {
             "items": {
               "$ref": "#/components/schemas/GenreResponse"
@@ -5652,6 +6303,7 @@
           "coverImageUrl",
           "createdAt",
           "description",
+          "editions",
           "genres",
           "id",
           "ratingCount",
@@ -6088,6 +6740,60 @@
         ],
         "type": "object"
       },
+      "PassageActivityResponse": {
+        "properties": {
+          "blockIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "commentCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "myReactions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reactions": {
+            "items": {
+              "$ref": "#/components/schemas/EmojiTallyResponse"
+            },
+            "type": "array"
+          },
+          "textHash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blockIndex",
+          "commentCount",
+          "myReactions",
+          "nextHash",
+          "prevHash",
+          "reactions",
+          "textHash"
+        ],
+        "type": "object"
+      },
+      "PassageAnnotationKind": {
+        "enum": [
+          "REACTION",
+          "COMMENT",
+          "HIGHLIGHT",
+          "QUOTE"
+        ],
+        "type": "string"
+      },
       "PassageCommentResponse": {
         "properties": {
           "avatarUrl": {
@@ -6214,17 +6920,31 @@
             },
             "type": "array"
           },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "reactions": {
             "items": {
               "$ref": "#/components/schemas/EmojiTallyResponse"
             },
             "type": "array"
+          },
+          "textHash": {
+            "type": "string"
           }
         },
         "required": [
           "blockIndex",
           "myReactions",
-          "reactions"
+          "nextHash",
+          "prevHash",
+          "reactions",
+          "textHash"
         ],
         "type": "object"
       },
@@ -6532,6 +7252,10 @@
           "alive": {
             "type": "boolean"
           },
+          "blockCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "blockIndex": {
             "format": "int32",
             "type": "integer"
@@ -6540,16 +7264,36 @@
             "format": "int64",
             "type": "integer"
           },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
           "novelId": {
             "format": "int64",
             "type": "integer"
+          },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rangeHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "textHash": {
+            "type": "string"
           }
         },
         "required": [
           "alive",
+          "blockCount",
           "blockIndex",
           "chapterId",
-          "novelId"
+          "nextHash",
+          "novelId",
+          "prevHash",
+          "rangeHash",
+          "textHash"
         ],
         "type": "object"
       },
@@ -6735,6 +7479,21 @@
           "emoji": {
             "minLength": 1,
             "type": "string"
+          },
+          "nextHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "prevHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "textHash": {
+            "nullable": true,
+            "pattern": "^[0-9a-f]{16}$",
+            "type": "string"
           }
         },
         "required": [
@@ -6785,6 +7544,40 @@
           "mine",
           "pseudo",
           "userId"
+        ],
+        "type": "object"
+      },
+      "ReadChapterResponse": {
+        "properties": {
+          "bookmarked": {
+            "type": "boolean"
+          },
+          "chapterNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "sourceNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookmarked",
+          "chapterNumber",
+          "id",
+          "read",
+          "sourceNumber",
+          "title"
         ],
         "type": "object"
       },
@@ -6892,6 +7685,32 @@
           "OTHER"
         ],
         "type": "string"
+      },
+      "ReportedChapterResponse": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sourceNumber": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "address",
+          "chapterNumber",
+          "id",
+          "sourceNumber"
+        ],
+        "type": "object"
       },
       "ResumeChapter": {
         "properties": {
@@ -7060,6 +7879,226 @@
           "id",
           "name",
           "novelCount"
+        ],
+        "type": "object"
+      },
+      "SheetAddressRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "source"
+        ],
+        "type": "object"
+      },
+      "SheetChapterRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 9.999999999E7,
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "SheetLookupRequest": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/SheetAddressRequest"
+            },
+            "maxItems": 50,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "SheetLookupResponse": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "averageRating": {
+            "format": "double",
+            "type": "number"
+          },
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ratingCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readerCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "averageRating",
+          "editionId",
+          "novelId",
+          "ratingCount",
+          "readerCount",
+          "source"
+        ],
+        "type": "object"
+      },
+      "SheetReportRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "author": {
+            "maxLength": 255,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/SheetChapterRequest"
+            },
+            "maxItems": 2000,
+            "minItems": 0,
+            "type": "array"
+          },
+          "coverUrl": {
+            "maxLength": 255,
+            "minLength": 0,
+            "nullable": true,
+            "pattern": "^https://\\S+$",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "genres": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 0,
+            "nullable": true,
+            "type": "array"
+          },
+          "language": {
+            "maxLength": 16,
+            "minLength": 0,
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 32,
+            "minLength": 0,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NovelStatus"
+              }
+            ],
+            "nullable": true
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "chapters",
+          "language",
+          "source",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SheetReportResponse": {
+        "properties": {
+          "added": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedChapterResponse"
+            },
+            "type": "array"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "chapters",
+          "created",
+          "editionId",
+          "novelId"
         ],
         "type": "object"
       },
@@ -7979,6 +9018,23 @@
         ],
         "type": "object"
       },
+      "UnconfirmedChapterPurgeResponse": {
+        "properties": {
+          "editionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "removed": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "editionId",
+          "removed"
+        ],
+        "type": "object"
+      },
       "UnreadCountResponse": {
         "properties": {
           "count": {
@@ -8102,6 +9158,11 @@
       },
       "UpdateProfileRequest": {
         "properties": {
+          "autoLibraryUpdate": {
+            "description": "Automatic library update. Omitting it or sending null preserves the current choice.",
+            "nullable": true,
+            "type": "boolean"
+          },
           "bio": {
             "maxLength": 280,
             "minLength": 0,
@@ -8153,6 +9214,10 @@
           "admin": {
             "type": "boolean"
           },
+          "autoLibraryUpdate": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -8194,6 +9259,7 @@
         },
         "required": [
           "admin",
+          "autoLibraryUpdate",
           "avatarUrl",
           "bannerUrl",
           "bio",
@@ -8285,6 +9351,10 @@
                 "args": [],
                 "status": 403
               },
+              "ADDRESS_NOT_ON_SOURCE": {
+                "args": [],
+                "status": 422
+              },
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
@@ -8295,9 +9365,17 @@
                 ],
                 "status": 400
               },
+              "ANCHOR_INVALID": {
+                "args": [],
+                "status": 400
+              },
               "ANNOTATION_NOT_FOUND": {
                 "args": [],
                 "status": 404
+              },
+              "ANNOTATION_SPOILER_HIDDEN": {
+                "args": [],
+                "status": 403
               },
               "APP_VERSION_TOO_LONG": {
                 "args": [],
@@ -8332,6 +9410,10 @@
               "CATEGORY_SELECTION_REQUIRED": {
                 "args": [],
                 "status": 409
+              },
+              "CHAPTER_MAP_MISMATCH": {
+                "args": [],
+                "status": 422
               },
               "CHAPTER_NOT_FOUND": {
                 "args": [],
@@ -8391,6 +9473,14 @@
                 "args": [],
                 "status": 400
               },
+              "EDITION_FULL": {
+                "args": [],
+                "status": 422
+              },
+              "EDITION_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
               "EDIT_WINDOW_OVER": {
                 "args": [
                   "minutes"
@@ -8418,6 +9508,12 @@
               },
               "EMOJI_REQUIRED": {
                 "args": [],
+                "status": 400
+              },
+              "EXCERPT_TOO_LONG": {
+                "args": [
+                  "max"
+                ],
                 "status": 400
               },
               "FAVORITE_EXISTS": {
@@ -8806,6 +9902,10 @@
                 ],
                 "status": 400
               },
+              "PASSAGE_HASH_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
               "PASSAGE_NOT_IN_CHAPTER": {
                 "args": [],
                 "status": 400
@@ -8971,6 +10071,10 @@
                 "status": 404
               },
               "QUOTE_NOVEL_MISMATCH": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_TEXT_INVALID": {
                 "args": [],
                 "status": 400
               },
@@ -9140,6 +10244,14 @@
                 "args": [],
                 "status": 400
               },
+              "SOURCE_LANGUAGE_MISMATCH": {
+                "args": [],
+                "status": 422
+              },
+              "SOURCE_UNKNOWN": {
+                "args": [],
+                "status": 422
+              },
               "STALE_SELECTION": {
                 "args": [],
                 "status": 409
@@ -9252,6 +10364,18 @@
                 "args": [],
                 "status": 400
               },
+              "WORK_ABSORBED": {
+                "args": [],
+                "status": 409
+              },
+              "WORK_MERGE_SAME_WORK": {
+                "args": [],
+                "status": 400
+              },
+              "WORK_MERGE_TWO_SOURCES": {
+                "args": [],
+                "status": 409
+              },
               "WRONG_CURRENT_PASSWORD": {
                 "args": [],
                 "status": 403
@@ -9304,6 +10428,59 @@
           "value"
         ],
         "type": "object"
+      },
+      "WorkMergeRequest": {
+        "properties": {
+          "absorbedNovelId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keptNovelId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "absorbedNovelId",
+          "keptNovelId"
+        ],
+        "type": "object"
+      },
+      "WorkMergeResponse": {
+        "properties": {
+          "absorbedNovelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "absorbedTitle": {
+            "type": "string"
+          },
+          "keptNovelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mergedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mergedBy": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "absorbedNovelId",
+          "absorbedTitle",
+          "keptNovelId",
+          "mergedAt",
+          "mergedBy"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9325,6 +10502,50 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/admin/editions/{editionId}/unconfirmed-chapters": {
+      "delete": {
+        "operationId": "UnconfirmedChapter_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "editionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnconfirmedChapterPurgeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "UnconfirmedChapter"
+        ]
+      }
+    },
     "/api/admin/ingestion/novels/{slug}": {
       "post": {
         "operationId": "AdminIngestion_importNovel",
@@ -9670,6 +10891,59 @@
         },
         "tags": [
           "MemberSafety"
+        ]
+      }
+    },
+    "/api/admin/works/merge": {
+      "post": {
+        "operationId": "WorkMerge_merge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMergeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "WorkMerge"
         ]
       }
     },
@@ -10942,6 +12216,30 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "hash",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prev",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11014,6 +12312,30 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hash",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prev",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -11437,6 +12759,53 @@
         },
         "tags": [
           "ChapterCommentFeedback"
+        ]
+      }
+    },
+    "/api/editions/{editionId}/chapters": {
+      "get": {
+        "operationId": "Chapter_findAllByEdition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "editionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChapterResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Chapter"
         ]
       }
     },
@@ -12153,6 +13522,42 @@
         ]
       }
     },
+    "/api/library/editions": {
+      "get": {
+        "operationId": "LibraryEdition_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryNovelEditionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "LibraryEdition"
+        ]
+      }
+    },
     "/api/library/items": {
       "get": {
         "operationId": "LibraryBrowse_items",
@@ -12274,6 +13679,95 @@
         },
         "tags": [
           "LibraryBrowse"
+        ]
+      }
+    },
+    "/api/library/news": {
+      "post": {
+        "operationId": "LibraryNews_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryNewsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryNewsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "LibraryNews"
+        ]
+      }
+    },
+    "/api/library/news/editions": {
+      "get": {
+        "operationId": "LibraryNews_editions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryEditionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "LibraryNews"
         ]
       }
     },
@@ -12645,6 +14139,112 @@
         },
         "tags": [
           "LibraryFiling"
+        ]
+      }
+    },
+    "/api/library/{novelId}/edition": {
+      "get": {
+        "operationId": "LibraryEdition_reading",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "novelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryReadingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "LibraryEdition"
+        ]
+      },
+      "put": {
+        "operationId": "LibraryEdition_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "novelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryEditionMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryEditionMoveResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "LibraryEdition"
         ]
       }
     },
@@ -17236,6 +18836,59 @@
         ]
       }
     },
+    "/api/passages/annotations/{annotationId}/anchor": {
+      "get": {
+        "operationId": "AnnotationAnchor_anchor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "annotationId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationAnchorResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "AnnotationAnchor"
+        ]
+      }
+    },
     "/api/passages/comments/{annotationId}/reactions": {
       "get": {
         "operationId": "PassageComment_commentReactors",
@@ -18566,6 +20219,125 @@
         },
         "tags": [
           "Release"
+        ]
+      }
+    },
+    "/api/sheets": {
+      "post": {
+        "operationId": "Sheet_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetReportResponse"
+                }
+              }
+            },
+            "description": "Edition known already"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetReportResponse"
+                }
+              }
+            },
+            "description": "Work and edition created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Sheet"
+        ]
+      }
+    },
+    "/api/sheets/lookup": {
+      "post": {
+        "operationId": "Sheet_lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SheetLookupResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Sheet"
         ]
       }
     },

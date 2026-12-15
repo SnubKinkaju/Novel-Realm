@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
+import com.novelrealm.module.passage.annotation.AnchorRequest;
 
 @RestController
 class PassageMentionController {
@@ -27,8 +28,13 @@ class PassageMentionController {
             @PathVariable("block") int blockIndex,
             @RequestParam(name = "q", required = false) @Nullable String query,
             @RequestParam(name = "replyTo", required = false) @Nullable Long replyToId,
+            @RequestParam(name = "hash", required = false) @Nullable String textHash,
+            @RequestParam(name = "prev", required = false) @Nullable String prevHash,
+            @RequestParam(name = "next", required = false) @Nullable String nextHash,
             Authentication authentication) {
+        AnchorRequest passage = new AnchorRequest(blockIndex, textHash, prevHash, nextHash);
+
         return ResponseEntity.ok(
-                participantService.suggest(authentication.getName(), chapterId, blockIndex, query, replyToId));
+                participantService.suggest(authentication.getName(), chapterId, passage, query, replyToId));
     }
 }

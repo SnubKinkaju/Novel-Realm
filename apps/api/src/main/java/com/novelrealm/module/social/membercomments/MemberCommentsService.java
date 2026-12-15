@@ -27,7 +27,8 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class MemberCommentsService {
 
     private static final String COMMENTS = """
-            SELECT m.kind, m.id, m.chapter_id, m.block_index, m.text_hash, m.reply, m.edited, m.created_at,
+            SELECT m.kind, m.id, m.chapter_id, m.block_index, m.text_hash, m.prev_hash, m.next_hash, m.excerpt,
+                m.reply, m.edited, m.created_at,
                 ch.chapter_number, ch.title AS chapter_title, n.id AS novel_id, n.title AS novel_title, n.cover_image_url,
                 gate.open, m.is_spoiler, CASE WHEN gate.open THEN m.body END AS body, CASE WHEN gate.open THEN m.gif_url END AS gif_url,
                 CASE WHEN gate.open THEN m.gif_preview_url END AS gif_preview_url,
@@ -40,12 +41,14 @@ class MemberCommentsService {
                         AND NOT social_hidden(:viewer, r.user_id)) END AS reply_count
             FROM (
                 SELECT 'CHAPTER' AS kind, 'CHAPTER_COMMENT' AS source_kind, c.id, c.chapter_id, NULL::int AS block_index,
-                    NULL::varchar AS text_hash, c.body, c.gif_url, c.gif_preview_url, c.parent_id IS NOT NULL AS reply,
+                    NULL::varchar AS text_hash, NULL::varchar AS prev_hash, NULL::varchar AS next_hash,
+                    NULL::varchar AS excerpt, c.body, c.gif_url, c.gif_preview_url, c.parent_id IS NOT NULL AS reply,
                     c.updated_at > c.created_at + interval '1 second' AS edited, c.is_spoiler, c.created_at
                 FROM chapter_comment c WHERE c.user_id = :member AND c.deleted_at IS NULL
                 UNION ALL
-                SELECT 'PASSAGE', 'PASSAGE_COMMENT', a.id, a.chapter_id, a.block_index, a.text_hash, a.body, a.gif_url,
-                    a.gif_preview_url, a.parent_id IS NOT NULL, false, a.is_spoiler, a.created_at
+                SELECT 'PASSAGE', 'PASSAGE_COMMENT', a.id, a.chapter_id, a.block_index, a.text_hash, a.prev_hash,
+                    a.next_hash, a.excerpt, a.body, a.gif_url, a.gif_preview_url, a.parent_id IS NOT NULL, false,
+                    a.is_spoiler, a.created_at
                 FROM passage_annotation a WHERE a.user_id = :member AND a.kind = 'COMMENT' AND NOT a.is_private
             ) m
             JOIN chapters ch ON ch.id = m.chapter_id JOIN novels n ON n.id = ch.novel_id
@@ -117,7 +120,8 @@ class MemberCommentsService {
                 new MemberCommentRow.Place(row.getLong("novel_id"), row.getString("novel_title"),
                         row.getString("cover_image_url"), row.getLong("chapter_id"), row.getInt("chapter_number"),
                         row.getString("chapter_title")),
-                new MemberCommentRow.Anchor(row.getObject("block_index", Integer.class), row.getString("text_hash")),
+                new MemberCommentRow.Anchor(row.getObject("block_index", Integer.class), row.getString("text_hash"),
+                        row.getString("prev_hash"), row.getString("next_hash"), row.getString("excerpt")),
                 row.getBoolean("open") ? new MemberCommentRow.Content(row.getString("body"), row.getString("gif_url"),
                         row.getString("gif_preview_url")) : null,
                 new MemberCommentRow.Standing(row.getBoolean("reply"), row.getBoolean("edited"), row.getLong("likes"),
@@ -132,7 +136,14 @@ class MemberCommentsService {
         record Place(long novelId, String novelTitle, @Nullable String coverUrl, long chapterId, int chapterNumber,
                 String chapterTitle) {}
 
-        record Anchor(@Nullable Integer storedIndex, @Nullable String hash) {}
+        /** The anchor of a passage comment as stored, with the start of its block when it was kept. */
+        record Anchor(@Nullable Integer storedIndex, @Nullable String hash, @Nullable String prevHash,
+                @Nullable String nextHash, @Nullable String excerpt) {
+
+            boolean kept() {
+                return excerpt != null;
+            }
+        }
 
         record Content(@Nullable String body, @Nullable String gifUrl, @Nullable String gifPreviewUrl) {}
 

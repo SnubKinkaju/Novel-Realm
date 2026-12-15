@@ -52,9 +52,9 @@ class QuoteCollectionServiceTest {
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(chapterCatalog.chaptersByIds(anyCollection())).thenReturn(Map.of(
-                1L, new ChapterResponse(1L, NOVEL_ID, 1, "One", java.time.Instant.EPOCH),
-                2L, new ChapterResponse(2L, NOVEL_ID, 2, "Two", java.time.Instant.EPOCH),
-                3L, new ChapterResponse(3L, OTHER_NOVEL_ID, 1, "Other", java.time.Instant.EPOCH)));
+                1L, new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", null, java.time.Instant.EPOCH),
+                2L, new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", null, java.time.Instant.EPOCH),
+                3L, new ChapterResponse(3L, OTHER_NOVEL_ID, OTHER_NOVEL_ID, 1, "Other", null, java.time.Instant.EPOCH)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(
                 NOVEL_ID, novel(NOVEL_ID, "Blades"), OTHER_NOVEL_ID, novel(OTHER_NOVEL_ID, "Seas")));
     }
@@ -62,7 +62,7 @@ class QuoteCollectionServiceTest {
     @Test
     void searchesTheQuotedTextWithTheWildcardsOfSqlEscapedTheOldestFirst() {
         PassageAnnotationEntity quote = PassageAnnotationEntity.quote(
-                READER_ID, new Anchor(1L, 0, "hash"), new Quotation(0, 4, "100%"));
+                READER_ID, new Anchor(1L, 0, "hash", null, null), new Quotation(0, 4, "100%", null));
         ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         when(quoteRepository.findQuotes(search.capture(), pageable.capture()))
@@ -84,7 +84,7 @@ class QuoteCollectionServiceTest {
     @Test
     void keepsTheQuotesOfTheChaptersOfTheNovelAsked() {
         when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, 1, "One", java.time.Instant.EPOCH), new ChapterResponse(2L, NOVEL_ID, 2, "Two", java.time.Instant.EPOCH)));
+                new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", null, java.time.Instant.EPOCH), new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", null, java.time.Instant.EPOCH)));
         ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
         when(quoteRepository.findQuotesInChapters(search.capture(), any())).thenReturn(Page.empty());
 

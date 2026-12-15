@@ -1,0 +1,62 @@
+package com.novelrealm.module.catalog.sheet;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import org.jspecify.annotations.Nullable;
+
+import com.novelrealm.module.catalog.novel.NovelStatus;
+
+/**
+ * The sheet of a novel as the app read it on a source, with the chapters it listed. A report may carry the whole list
+ * or a slice of it: each call adds the chapters the edition does not hold yet.
+ *
+ * @param source      the key of the source in the index of the extensions, such as {@code chikari}
+ * @param address     the address of the novel at the source, relative to its site or on one of its hosts
+ * @param language    the language the source publishes the novel in, a BCP 47 tag such as {@code en}
+ * @param author      null or blank when the source names no author
+ * @param description null or blank when the source gives none
+ * @param coverUrl    an https address, null when the source has no cover
+ * @param status      null when the source does not say
+ * @param genres      null or empty when the source gives none
+ */
+public record SheetReportRequest(
+        @NotBlank @Size(max = 32) @Pattern(regexp = SOURCE_KEY) String source,
+        @NotBlank @Size(max = 512) String address,
+        @NotBlank @Size(max = 16) @Pattern(regexp = LANGUAGE_TAG) String language,
+        @NotBlank @Size(max = 255) String title,
+        @Nullable @Size(max = 255) String author,
+        @Nullable @Size(max = 10_000) String description,
+        @Nullable @Size(max = 255) @Pattern(regexp = SECURE_ADDRESS) String coverUrl,
+        @Nullable NovelStatus status,
+        @Nullable @Size(max = 30) List<@NotBlank @Size(max = 100) String> genres,
+        @NotNull @Size(max = 2_000) List<@NotNull @Valid SheetChapterRequest> chapters) {
+
+    static final String SOURCE_KEY = "^[a-z0-9][a-z0-9-]*$";
+    static final String LANGUAGE_TAG = "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$";
+    static final String SECURE_ADDRESS = "^https://\\S+$";
+
+    /**
+     * A chapter as the source lists it.
+     *
+     * @param address     its address at the source, relative to its site or on one of its hosts; the key of the
+     *                    chapter within its edition
+     * @param name        its title at the source, null or blank when it has none
+     * @param number      the number the source gives it, decimals included, null when it gives none
+     * @param publishedAt when the source published it, null when it does not say
+     */
+    public record SheetChapterRequest(
+            @NotBlank @Size(max = 512) String address,
+            @Nullable @Size(max = 1_000) String name,
+            @Nullable @DecimalMin("0") @DecimalMax("99999999.99") BigDecimal number,
+            @Nullable Instant publishedAt) {}
+}

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 
@@ -37,6 +38,8 @@ public class AuthoredPassageCommentService {
     }
 
     private static AuthoredPassageCommentProjection toProjection(PassageAnnotationEntity comment) {
+        Anchor anchor = comment.anchor();
+
         return new AuthoredPassageCommentProjection(
                 comment.getId(),
                 comment.getBody(),
@@ -45,8 +48,11 @@ public class AuthoredPassageCommentService {
                 comment.isSpoiler(),
                 !comment.isRoot(),
                 comment.getChapterId(),
-                comment.getBlockIndex(),
-                comment.getTextHash(),
+                anchor.blockIndex(),
+                anchor.textHash(),
+                anchor.prevHash(),
+                anchor.nextHash(),
+                comment.getExcerpt(),
                 comment.getCreatedAt());
     }
 }

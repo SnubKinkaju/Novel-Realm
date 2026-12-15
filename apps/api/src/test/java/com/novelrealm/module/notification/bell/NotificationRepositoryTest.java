@@ -247,15 +247,19 @@ class NotificationRepositoryTest {
 
     private long insertNovel() {
         return insert("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
+                    VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, Map.of());
     }
 
     private long insertChapter(int number, String title) {
         return insert("""
-                INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (:novelId, :number, :title, 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, :number, :title, 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = :novelId RETURNING id
                 """, Map.of("novelId", novel, "number", number, "title", title));
     }
 

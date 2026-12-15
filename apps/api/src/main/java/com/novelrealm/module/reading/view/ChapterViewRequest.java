@@ -14,8 +14,9 @@ public record ChapterViewRequest(@Nullable ChapterReadFilter readFilter, @Nullab
     public enum ChapterDisplay { TITLE_AND_NUMBER, NUMBER_ONLY }
 
     static final ChapterViewRequest EMPTY = new ChapterViewRequest(null, null, null, null, null);
+    // The newest chapters first, as Mihon's default sort of the chapters and as the page of a novel on its site.
     static final ChapterViewRequest DEFAULT = new ChapterViewRequest(ChapterReadFilter.ALL, false,
-            ChapterSort.NUMBER, ChapterDirection.ASC, ChapterDisplay.TITLE_AND_NUMBER);
+            ChapterSort.NUMBER, ChapterDirection.DESC, ChapterDisplay.TITLE_AND_NUMBER);
 
     ChapterViewRequest inherit(ChapterViewRequest base) {
         return new ChapterViewRequest(readFilter == null ? base.readFilter : readFilter,

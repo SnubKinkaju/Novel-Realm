@@ -20,9 +20,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.novelrealm.module.catalog.edition.SourceFreshnessProjection;
 import com.novelrealm.module.catalog.novel.CatalogImportService;
 import com.novelrealm.module.catalog.novel.SourcedNovelResponse;
-import com.novelrealm.module.catalog.novel.SourceFreshnessProjection;
 import com.novelrealm.module.ingestion.source.IngestionProperties;
 import com.novelrealm.module.ingestion.source.SourcePort;
 import com.novelrealm.module.ingestion.source.SourceChapterResponse;
@@ -81,6 +81,18 @@ class NovelMaintenanceServiceTest {
         verify(catalog).addChapter(argThat(chapter -> chapter.chapterNumber() == 3));
         verify(catalog).refresh(eq(1L), argThat(novel -> Objects.equals(novel.freshness().chapterCount(), 3)));
         verify(catalog).announceChapters(1L, List.of(3));
+    }
+
+    @Test
+    void refreshesANovelWhoseChaptersMembersReportWithoutPullingAny() {
+        when(catalog.novelsOfSource(SOURCE)).thenReturn(List.of(stored(1L, "saga", 2)));
+        when(source.fetchNovel("saga")).thenReturn(sourceNovel("saga", 3));
+        when(catalog.chaptersFromReports(1L)).thenReturn(true);
+
+        assertThat(maintainer.syncExisting()).isEqualTo(new MaintenanceResult(1, 0, 0, 0, 0));
+        verify(source, never()).listChapters(any(), anyInt(), anyInt());
+        verify(catalog).refresh(eq(1L), argThat(novel -> Objects.equals(novel.freshness().chapterCount(), 3)));
+        verify(catalog, never()).announceChapters(any(), any());
     }
 
     @Test

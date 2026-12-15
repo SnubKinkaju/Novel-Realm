@@ -46,12 +46,15 @@ class ChapterCommentCountService {
         return countsOf(email, List.of(chapterId)).getOrDefault(chapterId, 0L);
     }
 
-    /** The count of each chapter of a novel, for its list of chapters; a chapter without message is absent. */
+    /**
+     * The count of each chapter of a novel, for its list of chapters; a chapter without message is absent. An id a
+     * merge absorbed counts the chapters of the work it went to.
+     */
     @Transactional(readOnly = true)
     Map<Long, Long> countsByNovel(@Nullable String email, Long novelId) {
-        novelCatalog.requireNovel(novelId);
+        Long workId = novelCatalog.requireCurrentNovel(novelId).id();
 
-        return byChapter(commentRepository.countByNovel(novelId, hiddenFrom(email)));
+        return byChapter(commentRepository.countByNovel(workId, hiddenFrom(email)));
     }
 
     private Map<Long, Long> countsOf(@Nullable String email, Collection<Long> chapterIds) {

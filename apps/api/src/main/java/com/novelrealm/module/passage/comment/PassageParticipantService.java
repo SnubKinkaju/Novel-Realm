@@ -14,6 +14,7 @@ import com.novelrealm.module.discussion.mention.ConversationRole;
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
 import com.novelrealm.module.discussion.mention.MentionSuggestionService;
 import com.novelrealm.module.discussion.mention.ParticipantProjection;
+import com.novelrealm.module.passage.annotation.AnchorRequest;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 
 @Service
@@ -35,10 +36,10 @@ class PassageParticipantService {
     /** A stale reply target loses its ranking boost. The passage can still supply suggestions. */
     @Transactional(readOnly = true)
     List<MentionSuggestionResponse> suggest(
-            String email, Long chapterId, int blockIndex, @Nullable String query, @Nullable Long replyToId) {
+            String email, Long chapterId, AnchorRequest passage, @Nullable String query, @Nullable Long replyToId) {
         Long requesterId = userDirectory.requireIdByEmail(email);
         List<PassageAnnotationEntity> latestFirst =
-                threadService.commentsOf(chapterId, blockIndex, userDirectory.hiddenFrom(requesterId)).reversed();
+                threadService.commentsOf(chapterId, passage, userDirectory.hiddenFrom(requesterId)).reversed();
 
         return mentionSuggestions.suggest(requesterId, query, participants(latestFirst, replyToId));
     }

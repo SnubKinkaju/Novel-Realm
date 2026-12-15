@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 2,
+  "minAppEngine": 1,
+  "key": "romans",
+  "name": "Romans",
+  "language": "fr",
+  "baseUrl": "https://www.romans.example",
+  "mirrors": ["https://romans-miroir.example", "http://romans-ancien.example"],
+  "theme": "madara",
+  "overrides": { "useNewChapterEndpoint": true }
+}

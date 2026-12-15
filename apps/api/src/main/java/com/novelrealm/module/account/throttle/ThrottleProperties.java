@@ -14,8 +14,12 @@ record ThrottleProperties(
         Limit loginAttemptsPerAddress,
         Limit registrationsPerAddress,
         Limit passwordFailuresPerAccount,
-        Limit welcomeMails
+        Limit welcomeMails,
+        Limit sheetReportsPerMember,
+        Limit sheetCreationsPerMember,
+        Limit sheetChaptersPerMember
 ) {
 
+    /** For {@code sheetChaptersPerMember}, the attempts are the chapters the reports add. */
     record Limit(int attempts, Duration window) {}
 }

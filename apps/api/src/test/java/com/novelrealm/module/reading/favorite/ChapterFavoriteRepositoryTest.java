@@ -45,8 +45,11 @@ class ChapterFavoriteRepositoryTest {
     private long novel(String slug) {
         return insert(entities.getEntityManager()
                 .createNativeQuery("""
-                        INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                        VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                        WITH novel AS (
+                            INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                        INSERT INTO novel_editions (novel_id, source, address, language)
+                        SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                         """)
                 .setParameter("slug", slug));
     }
@@ -54,8 +57,9 @@ class ChapterFavoriteRepositoryTest {
     private long chapter(long novelId, int number) {
         return insert(entities.getEntityManager()
                 .createNativeQuery("""
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        VALUES (:novelId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT novel_id, id, :number, 'Chapter', 'Text', now(), now()
+                        FROM novel_editions WHERE novel_id = :novelId RETURNING id
                         """)
                 .setParameter("novelId", novelId)
                 .setParameter("number", number));

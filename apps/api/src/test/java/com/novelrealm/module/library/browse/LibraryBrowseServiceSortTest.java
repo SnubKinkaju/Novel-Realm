@@ -63,20 +63,26 @@ class LibraryBrowseServiceSortTest {
 
     private long followed(String title) {
         long novel = jdbc.sql("""
-                INSERT INTO novels(title,author,description,status,created_at,updated_at)
-                VALUES (?,'Author','Text','ONGOING','2025-01-01','2025-01-01') RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title,author,description,status,created_at,updated_at)
+                    VALUES (?,'Author','Text','ONGOING','2025-01-01','2025-01-01') RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).param(title).query(Long.class).single();
-        jdbc.sql("INSERT INTO library_entry(user_id,novel_id,status,added_at) VALUES (?,?,'READING','2025-01-01')")
-                .param(reader).param(novel).update();
+        jdbc.sql("""
+                INSERT INTO library_entry(user_id,novel_id,edition_id,status,added_at)
+                SELECT ?,novel_id,id,'READING','2025-01-01' FROM novel_editions WHERE novel_id=?
+                """).param(reader).param(novel).update();
 
         return novel;
     }
 
     private long chapter(long novel, int number, String fetchedAt) {
         return jdbc.sql("""
-                INSERT INTO chapters(novel_id,chapter_number,title,content,created_at,updated_at)
-                VALUES (?,?,'Chapter','Text',CAST(? AS timestamp),CAST(? AS timestamp)) RETURNING id
-                """).param(novel).param(number).param(fetchedAt).param(fetchedAt).query(Long.class).single();
+                INSERT INTO chapters (novel_id, edition_id, chapter_number,title,content,created_at,updated_at)
+                SELECT novel_id, id, ?,'Chapter','Text',CAST(? AS timestamp),CAST(? AS timestamp)
+                FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(number).param(fetchedAt).param(fetchedAt).param(novel).query(Long.class).single();
     }
 
     private void read(long chapter, String readAt) {

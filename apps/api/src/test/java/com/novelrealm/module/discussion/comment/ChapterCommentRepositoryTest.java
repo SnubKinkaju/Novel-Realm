@@ -153,8 +153,11 @@ class ChapterCommentRepositoryTest {
         comment(otherChapter, hiddenRoot, "2026-12-01T04:00:00Z");
         comment(otherChapter, null, "2026-12-01T05:00:00Z");
         comment(chapter(insert("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES ('other-novel', 'Other', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                    VALUES ('other-novel', 'Other', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'other-novel', 'en' FROM novel RETURNING novel_id
                 """), 1), null, "2026-12-01T06:00:00Z");
 
         List<ChapterCommentCount> byNovel = comments.countByNovel(novel, List.of(hidden));
@@ -219,15 +222,20 @@ class ChapterCommentRepositoryTest {
 
     private long novel() {
         return insert("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                    VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel', 'en' FROM novel RETURNING novel_id
                 """);
     }
 
     private long chapter(long novelId, int number) {
         return ((Number) entities.getEntityManager().createNativeQuery("""
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        VALUES (:novelId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at,
+                                              updated_at)
+                        SELECT novel_id, id, :number, 'Chapter', 'Text', now(), now()
+                        FROM novel_editions WHERE novel_id = :novelId RETURNING id
                         """)
                 .setParameter("novelId", novelId)
                 .setParameter("number", number)

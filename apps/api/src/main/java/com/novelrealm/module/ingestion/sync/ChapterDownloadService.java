@@ -65,7 +65,7 @@ class ChapterDownloadService {
         }
     }
 
-    /** Fetches the text of a chapter and stores it under its number in the catalogue. */
+    /** Fetches the text of a chapter and stores it under its number in the catalogue, at its address at the source. */
     Outcome download(Long novelId, String slug, BigDecimal sourceNumber, int chapterNumber) {
         try {
             SourceChapterResponse chapter = source.fetchChapter(slug, sourceNumber);
@@ -76,8 +76,8 @@ class ChapterDownloadService {
 
             // A blank title is stored blank: each client names the chapter by its number, in its own language.
             String title = chapter.title().isBlank() ? "" : chapter.title();
-            boolean stored = catalog.addChapter(
-                    new ChapterImportRequest(novelId, chapterNumber, sourceNumber, title, chapter.body()));
+            boolean stored = catalog.addChapter(new ChapterImportRequest(novelId, chapterNumber, sourceNumber,
+                    source.chapterAddress(slug, sourceNumber), title, chapter.body()));
             return stored ? Outcome.STORED : Outcome.WITHHELD;
         } catch (SourceUnavailableException ex) {
             log.warn("Chapter {} of '{}' not fetched: {}", chapterNumber, slug, ex.getMessage());

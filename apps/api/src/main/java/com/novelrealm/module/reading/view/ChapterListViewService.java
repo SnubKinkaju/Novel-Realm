@@ -20,8 +20,9 @@ public class ChapterListViewService {
         this.novels = novels;
     }
 
-    public ChapterListViewResponse get(long user, long novel) {
-        novels.requireNovel(novel);
+    /** The view of the chapter list of a novel; an id a merge absorbed answers that of the work it went to. */
+    public ChapterListViewResponse get(long user, long requestedNovel) {
+        long novel = novels.requireCurrentNovel(requestedNovel).id();
         var rows = jdbc.sql("""
                 SELECT novel_id IS NULL AS account, read_filter, bookmarked_only, sort_by, sort_direction, display_mode
                 FROM chapter_list_view WHERE user_id = ? AND (novel_id IS NULL OR novel_id = ?)

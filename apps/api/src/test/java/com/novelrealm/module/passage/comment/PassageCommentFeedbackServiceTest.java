@@ -36,6 +36,8 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
+import com.novelrealm.module.passage.annotation.PassageHashValidator;
+import com.novelrealm.module.passage.annotation.PassageProperties;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
@@ -55,12 +57,14 @@ class PassageCommentFeedbackServiceTest {
     private final CommentReactorService reactors = mock(CommentReactorService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final PassageAnchorService anchorService =
+            new PassageAnchorService(chapterCatalog, new PassageHashValidator(new PassageProperties(true, false)));
     private final PassageCommentFeedbackService service = new PassageCommentFeedbackService(
-            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, reactions, reactors, votes, events);
+            annotationRepository, anchorService, userDirectory, reactions, reactors, votes, events);
 
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
-        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash"), null, "Text");
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash", null, null), null, "Text");
         when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
@@ -72,7 +76,7 @@ class PassageCommentFeedbackServiceTest {
 
     @Test
     void listsWhoReactedToAPassageComment() {
-        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash"), null, "Text");
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash", null, null), null, "Text");
         when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
@@ -137,7 +141,7 @@ class PassageCommentFeedbackServiceTest {
     }
 
     private void signInOnACommentStoredAtBlock(int blockIndex, String chapterContent) {
-        Anchor stored = new Anchor(CHAPTER_ID, blockIndex, ChapterCatalogService.hashBlock(COMMENTED_BLOCK));
+        Anchor stored = new Anchor(CHAPTER_ID, blockIndex, ChapterCatalogService.hashBlock(COMMENTED_BLOCK), null, null);
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(AUTHOR_ID, stored, null, "Text");
         ReflectionTestUtils.setField(comment, "id", COMMENT_ID);
         when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))

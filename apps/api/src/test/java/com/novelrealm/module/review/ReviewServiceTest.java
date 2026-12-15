@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +24,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
+import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.catalog.novel.NovelStatus;
 
 class ReviewServiceTest {
 
@@ -35,8 +39,9 @@ class ReviewServiceTest {
 
     private final ReviewRepository reviewRepository = mock(ReviewRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final ReviewService service =
-            new ReviewService(reviewRepository, userDirectory, mock(NovelCatalogService.class));
+    private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
+    private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
+    private final ReviewService service = new ReviewService(reviewRepository, userDirectory, novelCatalog, mergeLog);
 
     @Test
     void createsAReviewWithABlankTextAsNoText() {
@@ -70,6 +75,7 @@ class ReviewServiceTest {
     @Test
     void refusesToShowAReviewTheReaderNeverWrote() {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(mergeLog.currentWorkOf(NOVEL_ID)).thenReturn(NOVEL_ID);
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getOwn(EMAIL, NOVEL_ID)).isInstanceOf(ReviewNotFoundException.class);
@@ -87,6 +93,7 @@ class ReviewServiceTest {
     @Test
     void listsTheNewestReviewsFirstInABoundedPageWithTheirAuthors() {
         PageRequest bounded = PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "createdAt"));
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
         ReviewEntity review = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null));
         when(reviewRepository.findByNovelId(NOVEL_ID, bounded)).thenReturn(new PageImpl<>(List.of(review), bounded, 1));
         when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
@@ -100,15 +107,20 @@ class ReviewServiceTest {
     }
 
     @Test
-    void distributesTheRatingsOverTheFiveStarsFromTheHighest() {
+    void distributesTheRatingsOfTheWorkAMergeMovedTheNovelIntoOverTheFiveStarsFromTheHighest() {
+        when(novelCatalog.requireCurrentNovel(3L)).thenReturn(novel(NOVEL_ID));
         when(reviewRepository.countByRating(NOVEL_ID)).thenReturn(List.of(bucket(5, 2), bucket(1, 1)));
         when(reviewRepository.summarizeByNovelId(NOVEL_ID)).thenReturn(summary(11.0 / 3, 3));
 
-        ReviewSummaryResponse response = service.summarizeWithDistribution(NOVEL_ID);
+        ReviewSummaryResponse response = service.summarizeWithDistribution(3L);
 
         assertThat(response.distribution()).containsExactly(
                 Map.entry(5, 2L), Map.entry(4, 0L), Map.entry(3, 0L), Map.entry(2, 0L), Map.entry(1, 1L));
         assertThat(response.count()).isEqualTo(3);
+    }
+
+    private static NovelResponse novel(long id) {
+        return new NovelResponse(id, "Saga", "Author", "", null, NovelStatus.ONGOING, Instant.EPOCH);
     }
 
     private static ReviewRepository.RatingBucket bucket(int rating, long count) {

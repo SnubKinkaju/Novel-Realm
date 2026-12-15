@@ -32,6 +32,8 @@ class PassageActivityControllerTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final String HEART = "❤️";
+    private static final String HASH = "0123456789abcdef";
+    private static final String OTHER_HASH = "fedcba9876543210";
 
     @Autowired
     private MockMvcTester mvc;
@@ -51,31 +53,58 @@ class PassageActivityControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void givesTheActivityOfEveryBlockOfAChapter() {
-        when(activityService.activity(EMAIL, 4L)).thenReturn(new ChapterActivityResponse(List.of(
-                new BlockActivityResponse(2, 3, List.of(new EmojiTallyResponse(HEART, 4)), List.of(HEART))), 1));
+        List<EmojiTallyResponse> hearts = List.of(new EmojiTallyResponse(HEART, 4));
+        when(activityService.activity(EMAIL, 4L)).thenReturn(new ChapterActivityResponse(
+                List.of(new BlockActivityResponse(2, 3, hearts, List.of(HEART))), 1,
+                List.of(new PassageActivityResponse(1, HASH, null, OTHER_HASH, 3, hearts, List.of(HEART)))));
 
         assertThat(mvc.get().uri("/api/chapters/4/activity"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         {"blocks": [{"blockIndex": 2, "commentCount": 3,
                                      "reactions": [{"emoji": "❤️", "count": 4}], "myReactions": ["❤️"]}],
-                         "orphanedComments": 1}
+                         "orphanedComments": 1,
+                         "passages": [{"blockIndex": 1, "textHash": "0123456789abcdef", "prevHash": null,
+                                       "nextHash": "fedcba9876543210", "commentCount": 3,
+                                       "reactions": [{"emoji": "❤️", "count": 4}], "myReactions": ["❤️"]}]}
                         """);
     }
 
     @Test
     @WithMockUser(EMAIL)
     void togglesAnEmojiOnABlock() {
-        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(2, HEART))).thenReturn(
-                new PassageReactionResponse(2, List.of(HEART), List.of(new EmojiTallyResponse(HEART, 1))));
+        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(2, HEART, null, null, null))).thenReturn(
+                new PassageReactionResponse(2, List.of(HEART), List.of(new EmojiTallyResponse(HEART, 1)), HASH,
+                        OTHER_HASH, null));
 
         assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":2,\"emoji\":\"" + HEART + "\"}"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
-                        {"blockIndex": 2, "myReactions": ["❤️"], "reactions": [{"emoji": "❤️", "count": 1}]}
+                        {"blockIndex": 2, "myReactions": ["❤️"], "reactions": [{"emoji": "❤️", "count": 1}],
+                         "textHash": "0123456789abcdef", "prevHash": "fedcba9876543210", "nextHash": null}
                         """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void passesTheHashesOfTheBlockAndOfItsNeighbours() {
+        ReactToPassageRequest hashed = new ReactToPassageRequest(2, HEART, HASH, OTHER_HASH, null);
+        when(activityService.react(EMAIL, 4L, hashed)).thenReturn(
+                new PassageReactionResponse(2, List.of(HEART), List.of(), HASH, OTHER_HASH, null));
+
+        assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":2,\"emoji\":\"" + HEART + "\",\"textHash\":\"" + HASH
+                                + "\",\"prevHash\":\"" + OTHER_HASH + "\"}"))
+                .hasStatus(HttpStatus.OK);
+        assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":2,\"emoji\":\"" + HEART + "\",\"textHash\":\"XYZ\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("ANCHOR_INVALID");
+        verify(activityService).react(EMAIL, 4L, hashed);
     }
 
     @Test
@@ -92,7 +121,7 @@ class PassageActivityControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersBadRequestForABlockOutsideTheChapter() {
-        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(9, HEART)))
+        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(9, HEART, null, null, null)))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")

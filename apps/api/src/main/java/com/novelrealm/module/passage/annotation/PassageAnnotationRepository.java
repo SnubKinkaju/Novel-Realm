@@ -6,22 +6,27 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 
 /**
- * The comments and reactions on the passages of the chapters. A passage is the pair of a block index and a text hash,
- * not the index alone: two annotations on the same index may aim at different texts when the chapter was ingested
- * again between them, so the counts group by both and the service resolves each anchor.
+ * The comments and reactions on the passages of the chapters. A passage is the block index and the text hash, with the
+ * hashes of the blocks around it, not the index alone: two annotations on the same index may aim at different texts
+ * when the chapter was ingested again between them, so the counts group by all of them and the service resolves each
+ * anchor.
  */
 public interface PassageAnnotationRepository extends JpaRepository<PassageAnnotationEntity, Long> {
 
     @Query("""
             select a.blockIndex as blockIndex,
                    a.textHash   as textHash,
+                   a.prevHash   as prevHash,
+                   a.nextHash   as nextHash,
                    a.emoji      as emoji,
                    count(a)     as total,
                    sum(case when a.userId = :userId then 1 else 0 end) as mine
@@ -29,7 +34,7 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.REACTION
               and a.userId not in :hidden
-            group by a.blockIndex, a.textHash, a.emoji
+            group by a.blockIndex, a.textHash, a.prevHash, a.nextHash, a.emoji
             """)
     List<ReactionTallyProjection> tallyReactions(@Param("chapterId") Long chapterId, @Param("userId") Long userId,
             @Param("hidden") Collection<Long> hidden);
@@ -38,13 +43,15 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
     @Query("""
             select a.blockIndex as blockIndex,
                    a.textHash   as textHash,
+                   a.prevHash   as prevHash,
+                   a.nextHash   as nextHash,
                    count(a)     as total
             from PassageAnnotationEntity a left join a.parent root
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
               and a.userId not in :hidden
               and (root is null or root.userId not in :hidden)
-            group by a.blockIndex, a.textHash
+            group by a.blockIndex, a.textHash, a.prevHash, a.nextHash
             """)
     List<CommentTallyProjection> tallyComments(
             @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden);
@@ -95,10 +102,59 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
 
     Optional<PassageAnnotationEntity> findByIdAndKind(Long id, PassageAnnotationKind kind);
 
+    /**
+     * Whether the spoiler gate of the database, {@code spoiler_open}, shows this annotation to the viewer: its author,
+     * a reader who reached its chapter, or one whose spoiler mode lets an unmarked item through.
+     */
+    @Query(nativeQuery = true, value = """
+            select spoiler_open(:viewerId, a.user_id, a.chapter_id, a.is_spoiler)
+            from passage_annotation a where a.id = :annotationId
+            """)
+    boolean isSpoilerOpen(@Param("annotationId") Long annotationId, @Param("viewerId") Long viewerId);
+
+    /**
+     * The chapters holding annotations written before the anchors kept their neighbours, which the backfill fills while
+     * the server still holds the text. Only a comment keeps an excerpt, so the others wait with none; a comment whose
+     * block is gone keeps none either, and comes back each time.
+     */
+    @Query(nativeQuery = true, value = """
+            select distinct a.chapter_id from passage_annotation a
+            where a.prev_hash is null and a.next_hash is null and a.excerpt is null
+            order by a.chapter_id
+            """)
+    List<Long> findChaptersAwaitingNeighbours();
+
+    /** The reactions, comments, quotes and highlights of a chapter that still wait for their neighbours. */
+    @Query("""
+            select a from PassageAnnotationEntity a
+            where a.chapterId = :chapterId
+              and a.prevHash is null and a.nextHash is null and a.excerpt is null
+            """)
+    List<PassageAnnotationEntity> findAwaitingNeighbours(@Param("chapterId") Long chapterId);
+
+    /**
+     * Fills the neighbours of a row written before the anchors kept them, and the excerpt of a comment, unless it got
+     * them meanwhile.
+     *
+     * @return 1 when the row was filled, 0 otherwise
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            update passage_annotation
+            set prev_hash = :prevHash, next_hash = :nextHash, excerpt = :excerpt
+            where id = :annotationId and prev_hash is null and next_hash is null and excerpt is null
+            """)
+    int fillNeighbours(@Param("annotationId") Long annotationId, @Param("prevHash") @Nullable String prevHash,
+            @Param("nextHash") @Nullable String nextHash, @Param("excerpt") @Nullable String excerpt);
+
     interface ReactionTallyProjection {
         int getBlockIndex();
 
         String getTextHash();
+
+        @Nullable String getPrevHash();
+
+        @Nullable String getNextHash();
 
         String getEmoji();
 
@@ -112,6 +168,10 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
         int getBlockIndex();
 
         String getTextHash();
+
+        @Nullable String getPrevHash();
+
+        @Nullable String getNextHash();
 
         long getTotal();
     }

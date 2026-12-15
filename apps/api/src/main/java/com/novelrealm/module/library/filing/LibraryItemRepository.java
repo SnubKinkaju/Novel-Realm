@@ -41,7 +41,7 @@ public class LibraryItemRepository {
                        ARRAY(SELECT category_id FROM category_novel cn WHERE cn.user_id=e.user_id
                              AND cn.novel_id=e.novel_id ORDER BY category_id) AS shelves,
                        count(c.id) AS total, count(p.chapter_id) AS read_count
-                FROM library_entry e LEFT JOIN chapters c ON c.novel_id=e.novel_id
+                FROM library_entry e LEFT JOIN chapters c ON c.edition_id=e.edition_id
                 LEFT JOIN chapter_progress p ON p.chapter_id=c.id AND p.user_id=e.user_id AND p.is_read
                 WHERE e.user_id=:owner AND e.novel_id IN (:ids) GROUP BY e.user_id,e.novel_id
                 """).param("owner", owner).param("ids", ids).query((r,i) -> entry(r)).list();

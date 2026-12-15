@@ -50,8 +50,11 @@ class MemberCommentsControllerIntegrationTest {
         author = member("Author");
         viewer = member("Viewer");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         first = chapter(1);
         second = chapter(2);
@@ -95,6 +98,23 @@ class MemberCommentsControllerIntegrationTest {
         JsonNode revealed = call(viewer, "POST", author.comments() + "/CHAPTER/" + comment + "/reveal", 200);
         assertThat(revealed.get("body").asString()).isEqualTo("The twist");
         assertThat(call(author, author.comments(), 200).at("/items/1/spoilerHidden").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aPassageCommentQuotesTheExcerptItKeptWithItsStoredAnchor() throws Exception {
+        long comment = passageComment(first, "A line", "2026-12-02 10:00:00");
+        String closing = com.novelrealm.module.catalog.chapter.ChapterCatalogService.hashBlock("Closing line");
+        jdbc.sql("UPDATE passage_annotation SET block_index = 5, next_hash = ?, excerpt = 'Kept start' WHERE id = ?")
+                .params(closing, comment).update();
+        showComments(true);
+        read(viewer, first);
+
+        JsonNode item = call(viewer, author.comments(), 200).at("/items/0");
+
+        assertThat(item.at("/passageExcerpt").asString()).isEqualTo("Kept start");
+        assertThat(item.at("/blockIndex").asInt()).isEqualTo(5);
+        assertThat(item.at("/prevHash").isNull()).isTrue();
+        assertThat(item.at("/nextHash").asString()).isEqualTo(closing);
     }
 
     @Test
@@ -204,9 +224,10 @@ class MemberCommentsControllerIntegrationTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, ?, 'Title', 'Opening line' || chr(10) || 'Closing line', now(), now()) RETURNING id
-                """).params(novel, number).query(Long.class).single();
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, ?, 'Title', 'Opening line' || chr(10) || 'Closing line', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).params(number, novel).query(Long.class).single();
     }
 
     private JsonNode call(Member member, String path, int expected) throws Exception {

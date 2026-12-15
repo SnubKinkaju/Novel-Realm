@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "minAppEngine": 1,
+  "key": "altered",
+  "name": "Altered",
+  "language": "en",
+  "baseUrl": "https://altered.example",
+  "theme": "madara"
+}

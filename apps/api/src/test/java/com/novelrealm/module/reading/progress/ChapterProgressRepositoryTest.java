@@ -44,17 +44,42 @@ class ChapterProgressRepositoryTest {
     }
 
     @Test
-    void countsTheReadChaptersOfTheReaderPerNovel() {
+    void countsTheChaptersOfEachNovelAndThoseTheReaderRead() {
         rows.progress(reader, rows.chapter(zebra, 1), true, "2026-01-01 10:00:00");
         rows.progress(reader, rows.chapter(zebra, 2), true, "2026-01-01 11:00:00");
         rows.progress(reader, rows.chapter(apple, 1), false, "2026-01-01 12:00:00");
         rows.progress(rows.reader("other"), rows.chapter(apple, 2), true, "2026-01-01 13:00:00");
 
-        assertThat(progress.countReadPerNovel(reader))
+        assertThat(progress.countChaptersPerNovel(reader))
                 .extracting(
-                        ChapterProgressRepository.NovelReadCount::getNovelId,
-                        ChapterProgressRepository.NovelReadCount::getReadChapters)
-                .containsExactly(tuple(zebra, 2L));
+                        ChapterProgressRepository.NovelChapterCount::getNovelId,
+                        ChapterProgressRepository.NovelChapterCount::getTotalChapters,
+                        ChapterProgressRepository.NovelChapterCount::getReadChapters)
+                .containsExactlyInAnyOrder(tuple(zebra, 2L, 2L), tuple(apple, 2L, 0L));
+    }
+
+    @Test
+    void countsAMergedWorkInTheEditionTheReaderFollowsElseInItsDefaultOne() {
+        long merged = rows.edition(zebra, "2026-01-02 10:00:00");
+        rows.chapter(zebra, 1);
+        rows.progress(reader, rows.chapterOf(merged, zebra, 1), true, "2026-01-01 10:00:00");
+        rows.chapterOf(merged, zebra, 2);
+        rows.chapterOf(merged, zebra, 3);
+        long other = rows.reader("other");
+
+        assertThat(progress.countChaptersPerNovel(other))
+                .extracting(
+                        ChapterProgressRepository.NovelChapterCount::getTotalChapters,
+                        ChapterProgressRepository.NovelChapterCount::getReadChapters)
+                .containsExactly(tuple(1L, 0L));
+
+        rows.follow(reader, zebra, merged);
+
+        assertThat(progress.countChaptersPerNovel(reader))
+                .extracting(
+                        ChapterProgressRepository.NovelChapterCount::getTotalChapters,
+                        ChapterProgressRepository.NovelChapterCount::getReadChapters)
+                .containsExactly(tuple(3L, 1L));
     }
 
     @Test
@@ -188,19 +213,57 @@ class ChapterProgressRepositoryTest {
 
         long novel(String title) {
             return insert("""
-                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                    VALUES (lower(:name), :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                    WITH novel AS (
+                        INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                        VALUES (lower(:name), :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novel_editions (novel_id, source, address, language)
+                    SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                     """, title);
         }
 
         long chapter(long novelId, int number) {
             return ((Number) entityManager.createNativeQuery("""
-                            INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                            VALUES (:novelId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                            INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                            SELECT novel_id, id, :number, 'Chapter', 'Text', now(), now()
+                            FROM novel_editions WHERE novel_id = :novelId AND merged_at IS NULL RETURNING id
                             """)
                     .setParameter("novelId", novelId)
                     .setParameter("number", number)
                     .getSingleResult()).longValue();
+        }
+
+        /** An edition a merge brought to the novel. */
+        long edition(long novelId, String mergedAt) {
+            return ((Number) entityManager.createNativeQuery("""
+                            INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
+                            VALUES (:novelId, 'romans', '/roman/' || :novelId, 'fr', CAST(:mergedAt AS timestamptz))
+                            RETURNING id
+                            """)
+                    .setParameter("novelId", novelId)
+                    .setParameter("mergedAt", mergedAt)
+                    .getSingleResult()).longValue();
+        }
+
+        long chapterOf(long editionId, long novelId, int number) {
+            return ((Number) entityManager.createNativeQuery("""
+                            INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                            VALUES (:novelId, :editionId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                            """)
+                    .setParameter("novelId", novelId)
+                    .setParameter("editionId", editionId)
+                    .setParameter("number", number)
+                    .getSingleResult()).longValue();
+        }
+
+        void follow(long userId, long novelId, long editionId) {
+            entityManager.createNativeQuery("""
+                            INSERT INTO library_entry (user_id, novel_id, edition_id, status, added_at)
+                            VALUES (:userId, :novelId, :editionId, 'READING', now())
+                            """)
+                    .setParameter("userId", userId)
+                    .setParameter("novelId", novelId)
+                    .setParameter("editionId", editionId)
+                    .executeUpdate();
         }
 
         void progress(long userId, long chapterId, boolean read, String readAt) {

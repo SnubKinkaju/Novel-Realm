@@ -1,4 +1,4 @@
-package com.novelrealm.module.catalog.novel;
+package com.novelrealm.module.catalog.edition;
 
 import java.math.BigDecimal;
 import java.time.Instant;

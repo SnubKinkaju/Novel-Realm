@@ -15,6 +15,7 @@ class ChapterRevalidationConfig {
 
     @Bean
     RevalidationFilter chapterRevalidationFilter() {
-        return new RevalidationFilter("/api/chapters/{id}", "/api/chapters/novel/{novelId}");
+        return new RevalidationFilter(
+                "/api/chapters/{id}", "/api/chapters/novel/{novelId}", "/api/editions/{editionId}/chapters");
     }
 }

@@ -47,6 +47,16 @@ class ChikariSourceAdapterTest {
     }
 
     @Test
+    void namesThePagesOfANovelAndOfItsChaptersAsTheChikariSourceOfTheAppDoes() {
+        ChikariSourceAdapter adapter = adapter();
+
+        assertThat(adapter.novelAddress("saga")).isEqualTo("/novels/saga");
+        assertThat(adapter.chapterAddress("saga", new BigDecimal("12.00"))).isEqualTo("/novels/saga/12");
+        assertThat(adapter.chapterAddress("saga", new BigDecimal("100"))).isEqualTo("/novels/saga/100");
+        assertThat(adapter.chapterAddress("saga", new BigDecimal("2.50"))).isEqualTo("/novels/saga/2.5");
+    }
+
+    @Test
     void readsACatalogPageAndCountsItsItemsWithoutATotal() {
         when(client.get(any(), anyString())).thenReturn(json("""
                 {"items": [{"id": 1, "slug": "saga", "title": "Saga", "latest_chapter": 3}], "offset": 0, "limit": 24}

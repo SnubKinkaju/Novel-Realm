@@ -15,14 +15,16 @@ import com.novelrealm.module.catalog.novel.NovelResponse;
 
 /**
  * Places the messages of a page of the feed in their novel and chapter, in one batch per kind, and quotes the passage
- * a passage comment hangs on: without it, the message reads out of context. The texts load only for the chapters of the
- * page, and each anchor resolves on the current text, as the reader does, to survive a new ingestion.
+ * a passage comment hangs on: without it, the message reads out of context. A passage comment keeps the start of its
+ * block when it is written, and the text of no chapter is read for it. One written before is placed as it was: the
+ * texts load for its chapter only, and its anchor resolves on the current text, as the reader does. On a chapter read
+ * on its site, which the server holds no text of, it stands where it was written, without an excerpt.
  */
 @Service
 class MyCommentResponseService {
 
-    /** Enough to recognise the paragraph, not to read it again. */
-    private static final int EXCERPT_LENGTH = 160;
+    /** Enough to recognise the paragraph, not to read it again: the length of the excerpt a comment keeps. */
+    private static final int EXCERPT_LENGTH = 150;
     private static final String ELLIPSIS = "…";
 
     private final ChapterCatalogService chapterCatalog;
@@ -49,7 +51,7 @@ class MyCommentResponseService {
 
     private Map<Long, List<String>> blocksOfPassageChapters(List<AuthoredCommentProjection> comments) {
         List<Long> chapterIds = comments.stream()
-                .filter(AuthoredCommentProjection::onPassage)
+                .filter(AuthoredCommentProjection::needsText)
                 .map(AuthoredCommentProjection::chapterId)
                 .distinct()
                 .toList();
@@ -72,6 +74,10 @@ class MyCommentResponseService {
         return cleaned.substring(0, EXCERPT_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
     }
 
+    /** The block a passage comment points at and the start of that block, both null on a chapter comment. */
+    private record Passage(@Nullable Integer blockIndex, @Nullable String excerpt) {
+    }
+
     private record Places(
             Map<Long, ChapterResponse> chapters, Map<Long, NovelResponse> novels, Map<Long, List<String>> blocks) {
 
@@ -84,11 +90,9 @@ class MyCommentResponseService {
         MyCommentResponse describe(AuthoredCommentProjection comment) {
             ChapterResponse chapter = Objects.requireNonNull(chapters.get(comment.chapterId()));
             NovelResponse novel = Objects.requireNonNull(novels.get(chapter.novelId()));
-            List<String> chapterBlocks = blocks.get(comment.chapterId());
-            Integer blockIndex = resolvedBlockIndex(comment, chapterBlocks);
-            String excerpt = chapterBlocks == null || blockIndex == null
-                    ? null
-                    : excerptOf(chapterBlocks.get(blockIndex));
+            Passage passage = comment.needsText()
+                    ? resolvedPassage(comment, blocks.get(comment.chapterId()))
+                    : new Passage(comment.storedBlockIndex(), comment.storedExcerpt());
 
             return new MyCommentResponse(
                     comment.kind(),
@@ -104,9 +108,26 @@ class MyCommentResponseService {
                     chapter.id(),
                     chapter.chapterNumber(),
                     chapter.title(),
-                    blockIndex,
-                    excerpt,
-                    comment.createdAt());
+                    passage.blockIndex(),
+                    passage.excerpt(),
+                    comment.createdAt(),
+                    comment.storedTextHash(),
+                    comment.storedPrevHash(),
+                    comment.storedNextHash());
+        }
+
+        /** Where the passage stands in the current text, and its start, or nothing for a passage gone. */
+        private static Passage resolvedPassage(
+                AuthoredCommentProjection comment, @Nullable List<String> chapterBlocks) {
+            if (chapterBlocks != null && chapterBlocks.isEmpty()) {
+                return new Passage(comment.storedBlockIndex(), null);
+            }
+
+            Integer blockIndex = resolvedBlockIndex(comment, chapterBlocks);
+
+            return chapterBlocks == null || blockIndex == null
+                    ? new Passage(null, null)
+                    : new Passage(blockIndex, excerptOf(chapterBlocks.get(blockIndex)));
         }
 
         /** Where the passage stands in the current text, or null for a chapter comment or a passage gone. */

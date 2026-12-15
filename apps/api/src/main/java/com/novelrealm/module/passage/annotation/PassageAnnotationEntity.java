@@ -26,13 +26,15 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
  * because they share the anchor, a block index and the hash of its text: the index alone shifts when a chapter is
  * ingested again with one block more, the hash finds the block elsewhere or tells that it is gone.
  *
- * <p>The quoted text is frozen when it is captured, so that a quote stays readable after its chapter changed.
+ * <p>The quoted text is frozen when it is captured, so that a quote stays readable after its chapter changed; a comment
+ * keeps the start of its block for the same reason.
  */
 @Entity
 @Table(name = "passage_annotation")
 public class PassageAnnotationEntity {
 
     public static final int MAX_QUOTED_LENGTH = 500;
+    public static final int MAX_EXCERPT_LENGTH = 150;
 
     /** Half of a chapter comment: these messages show in a panel hooked to one line of the text. */
     public static final int MAX_BODY_LENGTH = 1_000;
@@ -52,6 +54,15 @@ public class PassageAnnotationEntity {
 
     @Column(name = "text_hash", nullable = false, length = 32)
     private String textHash;
+
+    @Column(name = "prev_hash", length = 32)
+    private @Nullable String prevHash;
+
+    @Column(name = "next_hash", length = 32)
+    private @Nullable String nextHash;
+
+    @Column(length = MAX_EXCERPT_LENGTH)
+    private @Nullable String excerpt;
 
     @Column(name = "start_offset", nullable = false)
     private int startOffset;
@@ -144,12 +155,15 @@ public class PassageAnnotationEntity {
         annotation.chapterId = anchor.chapterId();
         annotation.blockIndex = anchor.blockIndex();
         annotation.textHash = anchor.textHash();
+        annotation.prevHash = anchor.prevHash();
+        annotation.nextHash = anchor.nextHash();
 
         return annotation;
     }
 
-    public void hideAsSpoiler() {
-        this.isSpoiler = true;
+    /** The start of the block a comment hangs on, shown in its place once the block is gone; null when unknown. */
+    public void keepExcerpt(@Nullable String excerpt) {
+        this.excerpt = excerpt;
     }
 
     /** A quote's author marks it as a spoiler, or takes the mark back, at any time: its publication follows. */
@@ -171,7 +185,7 @@ public class PassageAnnotationEntity {
     }
 
     public Anchor anchor() {
-        return new Anchor(chapterId, blockIndex, textHash);
+        return new Anchor(chapterId, blockIndex, textHash, prevHash, nextHash);
     }
 
     public Long getId() {
@@ -192,6 +206,10 @@ public class PassageAnnotationEntity {
 
     public String getTextHash() {
         return textHash;
+    }
+
+    public @Nullable String getExcerpt() {
+        return excerpt;
     }
 
     public int getStartOffset() {
@@ -264,8 +282,9 @@ public class PassageAnnotationEntity {
         return createdAt;
     }
 
-    /** Where an annotation hangs in a chapter: a block, by its index when written and the hash of its text. */
-    public record Anchor(Long chapterId, int blockIndex, String textHash) {
+    /** A block by its index when written and the hash of its text, then those of its neighbours, absent at the ends. */
+    public record Anchor(
+            Long chapterId, int blockIndex, String textHash, @Nullable String prevHash, @Nullable String nextHash) {
     }
 
     @Embeddable
@@ -275,8 +294,5 @@ public class PassageAnnotationEntity {
     }
 
     public record Quotation(int startOffset, int endOffset, String text, @Nullable QuoteSpan span) {
-        public Quotation(int startOffset, int endOffset, String text) {
-            this(startOffset, endOffset, text, null);
-        }
     }
 }

@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -23,6 +24,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.module.catalog.edition.EditionService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 /**
  * The chapters as readers and the other modules see them, the text of a chapter apart from its summary, being large;
@@ -44,7 +48,8 @@ public class ChapterCatalogService {
     /** The width of the title column, in characters. */
     static final int TITLE_MAX_LENGTH = 255;
 
-    private static final String CHAPTER_NUMBER_CONSTRAINT = "chapters_novel_chapter_uq";
+    /** A number taken twice in an edition breaks its key. */
+    private static final String CHAPTER_NUMBER_CONSTRAINT = "chapters_edition_chapter_uq";
 
     private static final Logger log = LoggerFactory.getLogger(ChapterCatalogService.class);
 
@@ -61,12 +66,16 @@ public class ChapterCatalogService {
 
     private final ChapterRepository chapterRepository;
     private final ChapterIndexService chapterIndex;
+    private final EditionService editions;
+    private final WorkMergeLogService mergeLog;
     private final ApplicationEventPublisher events;
 
     ChapterCatalogService(ChapterRepository chapterRepository, ChapterIndexService chapterIndex,
-            ApplicationEventPublisher events) {
+            EditionService editions, WorkMergeLogService mergeLog, ApplicationEventPublisher events) {
         this.chapterRepository = chapterRepository;
         this.chapterIndex = chapterIndex;
+        this.editions = editions;
+        this.mergeLog = mergeLog;
         this.events = events;
     }
 
@@ -116,16 +125,35 @@ public class ChapterCatalogService {
                         ChapterRepository.ContentProjection::getContent));
     }
 
-    /** The chapters of a novel in reading order, from the memory of {@link ChapterIndexService} when it holds them. */
+    /** The chapters of every edition of a work in reading order, from the memory of {@link ChapterIndexService}. */
     @Transactional(readOnly = true)
     public List<ChapterResponse> chaptersOfNovel(Long novelId) {
         return chapterIndex.of(novelId).chapters();
     }
 
-    /** {@link #chaptersOfNovel}, with the tag the clients revalidate the list by. */
+    /** The chapters of an edition in reading order; an unknown edition throws {@code EditionNotFoundException}. */
+    @Transactional(readOnly = true)
+    public List<ChapterResponse> chaptersOfEdition(Long editionId) {
+        return indexOfEdition(editionId).chapters();
+    }
+
+    /**
+     * The chapters of the default edition of a work, with the tag the clients revalidate the list by. An id a merge
+     * absorbed answers the work that holds its editions now.
+     */
     @Transactional(readOnly = true)
     ChapterIndexService.ChapterIndex indexOf(Long novelId) {
-        return chapterIndex.of(novelId);
+        ChapterIndexService.ChapterIndex index = chapterIndex.of(novelId);
+        Long workId = index.chapters().isEmpty() ? mergeLog.currentWorkOf(novelId) : novelId;
+        ChapterIndexService.ChapterIndex ofWork = workId.equals(novelId) ? index : chapterIndex.of(workId);
+
+        return ofWork.ofDefaultEdition(() -> editions.defaultEditionOf(workId));
+    }
+
+    /** The chapters of an edition, as {@link #indexOf}; an unknown edition throws {@code EditionNotFoundException}. */
+    @Transactional(readOnly = true)
+    ChapterIndexService.ChapterIndex indexOfEdition(Long editionId) {
+        return chapterIndex.of(editions.requireEdition(editionId).novelId()).ofEdition(editionId);
     }
 
     /** The caller's batch transaction needs these chapters to remain in the novel until the write completes. */
@@ -134,41 +162,50 @@ public class ChapterCatalogService {
         return chapterRepository.lockIdsInNovel(novelId, ids.toArray(Long[]::new));
     }
 
+    /** The numbers of the chapters stored in an edition: those of two editions of a work overlap. */
     @Transactional(readOnly = true)
-    public List<NovelChapterCountProjection> countChaptersPerNovel() {
-        return chapterRepository.countChaptersPerNovel();
+    public Set<Integer> chapterNumbers(Long editionId) {
+        return Set.copyOf(chapterRepository.findChapterNumbersByEditionId(editionId));
     }
 
-    /** The numbers of the chapters stored for a novel. */
+    /** The highest chapter number stored in an edition, 0 when it has none. */
     @Transactional(readOnly = true)
-    public Set<Integer> chapterNumbers(Long novelId) {
-        return Set.copyOf(chapterRepository.findChapterNumbersByNovelId(novelId));
-    }
-
-    /** The highest chapter number stored for a novel, 0 when it has none. */
-    @Transactional(readOnly = true)
-    public int highestChapterNumber(Long novelId) {
-        return chapterRepository.findMaxChapterNumber(novelId);
+    public int highestChapterNumber(Long editionId) {
+        return chapterRepository.findMaxChapterNumber(editionId);
     }
 
     @Transactional(readOnly = true)
-    public boolean hasChapter(Long novelId, int chapterNumber) {
-        return chapterRepository.existsByNovelIdAndChapterNumber(novelId, chapterNumber);
+    public boolean hasChapter(Long editionId, int chapterNumber) {
+        return chapterRepository.existsByEditionIdAndChapterNumber(editionId, chapterNumber);
     }
 
     /**
-     * Stores a chapter without a transaction: the save commits on its own, and the unique constraint of a chapter that
-     * a concurrent run stored first surfaces from it, where it can be caught, rather than from the commit of an
-     * enclosing transaction. An import cut short so keeps the chapters it stored. A title longer than its column is cut.
+     * Whether members' reports stored chapters in the edition, which they number in the order of the site: a report
+     * stores a chapter without its text, the ingestion never stores one so.
+     */
+    @Transactional(readOnly = true)
+    public boolean holdsReportedChapters(Long editionId) {
+        return chapterRepository.holdsTextless(editionId);
+    }
+
+    /** The chapters of the absorbed work follow its editions to the kept work, in the transaction of the merge. */
+    @Transactional
+    public void moveToWork(Long absorbedNovelId, Long keptNovelId) {
+        chapterRepository.moveToWork(absorbedNovelId, keptNovelId);
+    }
+
+    /**
+     * Stores a chapter in an edition of its novel, without a transaction: the save commits on its own, and the unique
+     * constraint of a chapter that a concurrent run stored first surfaces from it, where it can be caught, rather than
+     * from the commit of an enclosing transaction. An import cut short so keeps the chapters it stored. A title longer
+     * than its column is cut.
      *
      * @return false when another run stored the same chapter first
      * @throws DataIntegrityViolationException when the chapter breaks another rule of the table, such as a source
      *     number out of range or a NUL character in the text
      */
-    public boolean addChapter(ChapterImportRequest imported) {
-        ChapterEntity chapter = new ChapterEntity(imported.novelId(), imported.chapterNumber(),
-                fittedTitle(imported.title()), imported.content());
-        chapter.setSourceNumber(imported.sourceNumber());
+    public boolean addChapter(Long editionId, ChapterImportRequest imported) {
+        ChapterEntity chapter = new ChapterEntity(editionId, imported, fittedTitle(imported.title()));
 
         try {
             chapterRepository.save(chapter);
@@ -194,11 +231,13 @@ public class ChapterCatalogService {
         return title.substring(0, title.offsetByCodePoints(0, TITLE_MAX_LENGTH)).strip();
     }
 
-    /** Whether the violation is the one of a chapter number already taken in the novel, and no other. */
+    /** Whether the violation is the one of a chapter number already taken, and no other. */
     private static boolean storedMeanwhile(DataIntegrityViolationException violation) {
         for (Throwable cause = violation; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException constraint) {
-                return CHAPTER_NUMBER_CONSTRAINT.equalsIgnoreCase(constraint.getConstraintName());
+                String name = constraint.getConstraintName();
+
+                return name != null && CHAPTER_NUMBER_CONSTRAINT.equals(name.toLowerCase(Locale.ROOT));
             }
         }
 
@@ -206,21 +245,21 @@ public class ChapterCatalogService {
     }
 
     /**
-     * Tells the other modules, in one event, of the chapters a run of the ingestion stored for a novel. A novel that
-     * holds no chapter but these was imported for the first time, and nothing is told.
+     * Tells the other modules, in one event, of the chapters a run of the ingestion stored in an edition. An edition
+     * that holds no chapter but these was imported for the first time, and nothing is told.
      *
      * @param chapterNumbers the numbers of the chapters the run stored
      */
     @Transactional
-    public void announceAdded(Long novelId, Collection<Integer> chapterNumbers) {
-        if (chapterNumbers.isEmpty() || chapterRepository.countByNovelId(novelId) <= chapterNumbers.size()) {
+    public void announceAdded(Long editionId, Collection<Integer> chapterNumbers) {
+        if (chapterNumbers.isEmpty() || chapterRepository.countByEditionId(editionId) <= chapterNumbers.size()) {
             return;
         }
 
         int firstNumber = Collections.min(chapterNumbers);
-        chapterRepository.findIdByNovelIdAndChapterNumber(novelId, firstNumber)
-                .ifPresent(firstChapterId -> events.publishEvent(
-                        new ChaptersAddedEvent(novelId, firstChapterId, chapterNumbers.size())));
+        chapterRepository.findSummaryByEditionIdAndChapterNumber(editionId, firstNumber)
+                .ifPresent(first -> events.publishEvent(
+                        new ChaptersAddedEvent(first.novelId(), editionId, first.id(), chapterNumbers.size())));
     }
 
     /** The blocks of a chapter, in order. */

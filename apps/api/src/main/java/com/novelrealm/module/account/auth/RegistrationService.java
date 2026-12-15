@@ -15,11 +15,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
+import com.novelrealm.platform.web.ApiException;
 
 /** Creates the accounts: a local one with a hashed password, or a Google one on its first sign-in. */
 @Service
@@ -49,6 +51,7 @@ class RegistrationService {
     /**
      * @throws EmailAlreadyUsedException when an account already signs in with this email, whatever its case, including
      *     one created by a concurrent registration that the unique index of the email refused
+     * @throws ApiException {@code PSEUDO_TAKEN} when a member already goes by this pseudo, whatever its case
      * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when this client registered too often
      */
     UserResponse register(RegisterRequest request, HttpServletRequest httpRequest) {
@@ -57,6 +60,10 @@ class RegistrationService {
 
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyUsedException(email);
+        }
+
+        if (userRepository.existsByPseudoIgnoreCase(request.pseudo().strip())) {
+            throw new ApiException(AccountErrorKind.PSEUDO_TAKEN);
         }
 
         String hashedPassword = passwordEncoder.encode(request.password());
@@ -100,7 +107,7 @@ class RegistrationService {
 
     /** Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. */
     private UserEntity createGoogleAccount(String email, String pseudo, @Nullable String pictureUrl) {
-        UserEntity user = new UserEntity(pseudo, email, null, AuthProviderType.GOOGLE);
+        UserEntity user = new UserEntity(freePseudo(pseudo), email, null, AuthProviderType.GOOGLE);
         user.setAvatarUrl(pictureUrl);
 
         try {
@@ -108,6 +115,17 @@ class RegistrationService {
         } catch (DataIntegrityViolationException exception) {
             return userRepository.findByEmail(email).orElseThrow(() -> exception);
         }
+    }
+
+    /** The Google name, or else the first of {@code name-2}, {@code name-3} and so on that no member goes by. */
+    private String freePseudo(String pseudo) {
+        String candidate = pseudo;
+
+        for (int suffix = 2; userRepository.existsByPseudoIgnoreCase(candidate); suffix++) {
+            candidate = pseudo + "-" + suffix;
+        }
+
+        return candidate;
     }
 
     /** A violation that leaves the address free, such as an address longer than its column, is not a taken one. */

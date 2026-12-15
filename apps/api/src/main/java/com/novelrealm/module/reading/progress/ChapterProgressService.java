@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 /**
  * The reading progress of a reader, chapter by chapter, which the history and the reading stats read too. A change is
@@ -26,14 +27,17 @@ public class ChapterProgressService {
     private final ChapterProgressRepository progressRepository;
     private final UserDirectoryService userDirectory;
     private final ChapterCatalogService chapterCatalog;
+    private final WorkMergeLogService mergeLog;
 
     ChapterProgressService(
             ChapterProgressRepository progressRepository,
             UserDirectoryService userDirectory,
-            ChapterCatalogService chapterCatalog) {
+            ChapterCatalogService chapterCatalog,
+            WorkMergeLogService mergeLog) {
         this.progressRepository = progressRepository;
         this.userDirectory = userDirectory;
         this.chapterCatalog = chapterCatalog;
+        this.mergeLog = mergeLog;
     }
 
     @Transactional
@@ -77,11 +81,12 @@ public class ChapterProgressService {
                 .toList();
     }
 
+    /** The progress of the reader in a novel; an id a merge absorbed answers that of the work it went to. */
     @Transactional(readOnly = true)
     List<ChapterProgressResponse> getNovelProgress(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
 
-        return progressRepository.findInNovel(userId, novelId).stream()
+        return progressRepository.findInNovel(userId, mergeLog.currentWorkOf(novelId)).stream()
                 .map(ChapterProgressResponse::from)
                 .toList();
     }
@@ -91,17 +96,15 @@ public class ChapterProgressService {
         return summarize(userDirectory.requireIdByEmail(email));
     }
 
-    /** Every novel with chapters, with how many of them the reader has read, zero when none. */
+    /**
+     * Every novel with chapters, with how many of them the reader has read, zero when none, in the edition the reader
+     * follows it through, else in its default edition.
+     */
     @Transactional(readOnly = true)
     public List<NovelProgressSummaryResponse> summarize(Long userId) {
-        Map<Long, Long> readByNovel = progressRepository.countReadPerNovel(userId).stream()
-                .collect(Collectors.toMap(
-                        ChapterProgressRepository.NovelReadCount::getNovelId,
-                        ChapterProgressRepository.NovelReadCount::getReadChapters));
-
-        return chapterCatalog.countChaptersPerNovel().stream()
-                .map(total -> new NovelProgressSummaryResponse(
-                        total.novelId(), total.count(), readByNovel.getOrDefault(total.novelId(), 0L)))
+        return progressRepository.countChaptersPerNovel(userId).stream()
+                .map(novel -> new NovelProgressSummaryResponse(
+                        novel.getNovelId(), novel.getTotalChapters(), novel.getReadChapters()))
                 .toList();
     }
 

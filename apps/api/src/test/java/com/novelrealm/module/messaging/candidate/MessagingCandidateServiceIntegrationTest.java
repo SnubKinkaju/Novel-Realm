@@ -120,7 +120,11 @@ class MessagingCandidateServiceIntegrationTest {
         long first = novel("First");
         long second = novel("Second");
         long theirsOnly = novel("Theirs");
-        jdbc.sql("INSERT INTO library_entry(user_id, novel_id, status, added_at) VALUES (?, ?, 'READING', now()), (?, ?, 'PLAN_TO_READ', now())")
+        jdbc.sql("""
+                INSERT INTO library_entry(user_id, novel_id, edition_id, status, added_at)
+                SELECT ?, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = ?
+                UNION ALL SELECT ?, novel_id, id, 'PLAN_TO_READ', now() FROM novel_editions WHERE novel_id = ?
+                """)
                 .params(alice.id(), first, alice.id(), second).update();
         Member reader = api.member("Reader");
         showcase(reader, first, second, theirsOnly);
@@ -150,8 +154,11 @@ class MessagingCandidateServiceIntegrationTest {
 
     private long novel(String title) {
         return jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                VALUES (?, 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
+                    VALUES (?, 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).param(title).query(Long.class).single();
     }
 

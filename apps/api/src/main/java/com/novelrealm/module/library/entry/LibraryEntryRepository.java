@@ -14,9 +14,13 @@ interface LibraryEntryRepository extends JpaRepository<LibraryEntryEntity, Libra
 
     Optional<LibraryEntryEntity> findByUserIdAndNovelId(Long userId, Long novelId);
 
+    @Query("select e.editionId from LibraryEntryEntity e where e.userId = :userId and e.editionId in :editionIds")
+    List<Long> findEditionIdsOfUserAmong(
+            @Param("userId") Long userId, @Param("editionIds") Collection<Long> editionIds);
+
     long countByUserId(Long userId);
 
-    @Query("select e.userId from LibraryEntryEntity e where e.novelId = :novelId and e.status in :statuses")
-    List<Long> findUserIdsByNovelIdAndStatusIn(
-            @Param("novelId") Long novelId, @Param("statuses") Collection<ReadingStatus> statuses);
+    @Query("select e.userId from LibraryEntryEntity e where e.editionId = :editionId and e.status in :statuses")
+    List<Long> findUserIdsByEditionIdAndStatusIn(
+            @Param("editionId") Long editionId, @Param("statuses") Collection<ReadingStatus> statuses);
 }

@@ -4,6 +4,7 @@
     allowedDependencies = {
         "module.account :: directory",
         "module.catalog :: novel",
+        "module.catalog :: merge",
         "platform.web"
     })
 @NullMarked

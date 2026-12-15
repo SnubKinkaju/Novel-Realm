@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 /** The chapters a reader bookmarked. The reader is the signed-in email. */
 @Service
@@ -19,14 +20,17 @@ public class ChapterFavoriteService {
     private final ChapterFavoriteRepository favoriteRepository;
     private final UserDirectoryService userDirectory;
     private final ChapterCatalogService chapterCatalog;
+    private final WorkMergeLogService mergeLog;
 
     ChapterFavoriteService(
             ChapterFavoriteRepository favoriteRepository,
             UserDirectoryService userDirectory,
-            ChapterCatalogService chapterCatalog) {
+            ChapterCatalogService chapterCatalog,
+            WorkMergeLogService mergeLog) {
         this.favoriteRepository = favoriteRepository;
         this.userDirectory = userDirectory;
         this.chapterCatalog = chapterCatalog;
+        this.mergeLog = mergeLog;
     }
 
     /**
@@ -61,12 +65,15 @@ public class ChapterFavoriteService {
         favoriteRepository.delete(favorite);
     }
 
-    /** The reader's favorites among the chapters of a novel, the latest first. */
+    /**
+     * The reader's favorites among the chapters of a novel, the latest first; an id a merge absorbed answers those of
+     * the work it went to.
+     */
     @Transactional(readOnly = true)
     List<ChapterFavoriteResponse> listForNovel(String email, Long novelId) {
         Long userId = userDirectory.requireIdByEmail(email);
 
-        return toResponses(favoriteRepository.findInNovelNewestFirst(userId, novelId));
+        return toResponses(favoriteRepository.findInNovelNewestFirst(userId, mergeLog.currentWorkOf(novelId)));
     }
 
     /** Every favorite of the reader, the latest first. */

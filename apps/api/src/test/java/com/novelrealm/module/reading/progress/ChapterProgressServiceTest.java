@@ -23,7 +23,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterNotFoundException;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
-import com.novelrealm.module.catalog.chapter.NovelChapterCountProjection;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 class ChapterProgressServiceTest {
 
@@ -34,8 +34,9 @@ class ChapterProgressServiceTest {
     private final ChapterProgressRepository progressRepository = mock(ChapterProgressRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final ChapterProgressService service =
-            new ChapterProgressService(progressRepository, userDirectory, chapterCatalog);
+            new ChapterProgressService(progressRepository, userDirectory, chapterCatalog, mergeLog);
 
     @BeforeEach
     void signIn() {
@@ -79,8 +80,8 @@ class ChapterProgressServiceTest {
     @Test
     void marksTheKnownChaptersOfABatchOnceEachInTheOrderAsked() {
         when(chapterCatalog.chaptersByIds(List.of(22L, 99L, 21L, 22L))).thenReturn(Map.of(
-                21L, new ChapterResponse(21L, 7L, 1, "One", java.time.Instant.EPOCH),
-                22L, new ChapterResponse(22L, 7L, 2, "Two", java.time.Instant.EPOCH)));
+                21L, new ChapterResponse(21L, 7L, 7L, 1, "One", null, java.time.Instant.EPOCH),
+                22L, new ChapterResponse(22L, 7L, 7L, 2, "Two", null, java.time.Instant.EPOCH)));
         when(progressRepository.findByUserIdAndChapterIdIn(any(), any())).thenReturn(List.of());
 
         List<ChapterProgressResponse> marked =
@@ -92,9 +93,8 @@ class ChapterProgressServiceTest {
 
     @Test
     void summarizesEveryNovelWithZeroReadWhenTheReaderReadNothingThere() {
-        when(chapterCatalog.countChaptersPerNovel())
-                .thenReturn(List.of(new NovelChapterCountProjection(7L, 10), new NovelChapterCountProjection(8L, 4)));
-        when(progressRepository.countReadPerNovel(USER_ID)).thenReturn(List.of(readCount(7L, 3)));
+        when(progressRepository.countChaptersPerNovel(USER_ID))
+                .thenReturn(List.of(chapterCount(7L, 10, 3), chapterCount(8L, 4, 0)));
 
         List<NovelProgressSummaryResponse> summary = service.getSummary(EMAIL);
 
@@ -116,16 +116,21 @@ class ChapterProgressServiceTest {
                 .containsExactly(new ChapterProgressResponse(CHAPTER_ID, false, 35, started.getReadAt()));
     }
 
-    private static ChapterProgressRepository.NovelReadCount readCount(Long novelId, long readChapters) {
-        return new ChapterProgressRepository.NovelReadCount() {
+    private static ChapterProgressRepository.NovelChapterCount chapterCount(Long novelId, long total, long read) {
+        return new ChapterProgressRepository.NovelChapterCount() {
             @Override
             public Long getNovelId() {
                 return novelId;
             }
 
             @Override
+            public long getTotalChapters() {
+                return total;
+            }
+
+            @Override
             public long getReadChapters() {
-                return readChapters;
+                return read;
             }
         };
     }

@@ -51,8 +51,11 @@ class MemberProfileControllerIntegrationTest {
         owner = member("Owner");
         visitor = member("Visitor");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
     }
 
@@ -118,8 +121,10 @@ class MemberProfileControllerIntegrationTest {
 
     private long quotePost(Member author) {
         long chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, (SELECT coalesce(max(chapter_number), 0) + 1 FROM chapters WHERE novel_id = ?), 'Title', 'Text', now(), now())
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, (SELECT coalesce(max(chapter_number), 0) + 1 FROM chapters WHERE novel_id = ?),
+                    'Title', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ?
                 RETURNING id
                 """).params(novel, novel).query(Long.class).single();
         long quote = jdbc.sql("""

@@ -1,15 +1,20 @@
 package com.novelrealm.module.notification.bell;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChaptersAddedEvent;
+import com.novelrealm.module.catalog.sheet.ChaptersReportedEvent;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -21,24 +26,30 @@ import com.novelrealm.module.library.entry.LibraryEntryService;
  * transaction of the fact, so that a message never exists without its notifications nor the reverse: an
  * {@code @ApplicationModuleListener}, which runs after the commit in a transaction of its own, would break that. Nobody
  * is notified of their own gesture. Each write takes the lock of the recipient's bell first (see
- * {@link NotificationRepository#lockBellOf}), so that the seqs of a bell commit in their order.
+ * {@link NotificationRepository#lockBellOf}), so that the seqs of a bell commit in their order. New chapters reach only
+ * the members who turned the automatic update of the library on.
  */
 @Component
 class NotificationListener {
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationListener.class);
+
     private final NotificationRepository notificationRepository;
     private final ChapterCatalogService chapterCatalog;
     private final LibraryEntryService libraryEntries;
+    private final UserDirectoryService userDirectory;
     private final ApplicationEventPublisher events;
 
     NotificationListener(
             NotificationRepository notificationRepository,
             ChapterCatalogService chapterCatalog,
             LibraryEntryService libraryEntries,
+            UserDirectoryService userDirectory,
             ApplicationEventPublisher events) {
         this.notificationRepository = notificationRepository;
         this.chapterCatalog = chapterCatalog;
         this.libraryEntries = libraryEntries;
+        this.userDirectory = userDirectory;
         this.events = events;
     }
 
@@ -79,23 +90,48 @@ class NotificationListener {
         events.publishEvent(new NotificationCreatedEvent(groupId, recipientId, NotificationType.REACTION));
     }
 
-    /**
-     * One line per reader of the novel and run, which counts the chapters and opens the first of them. The bells are
-     * locked in the order of their users, as every writer takes them, so that two writers never wait for each other.
-     */
+    /** One line per reader of the edition and run, which counts the chapters and opens the first of them. */
     @EventListener
     @Transactional
     void onChaptersAdded(ChaptersAddedEvent event) {
-        List<Long> readerIds = libraryEntries.readerIdsAwaitingChapters(event.novelId()).stream().sorted().toList();
-        readerIds.forEach(notificationRepository::lockBellOf);
+        List<Long> readerIds = libraryEntries.readerIdsAwaitingChapters(event.editionId());
 
-        List<NotificationEntity> written = notificationRepository.saveAll(readerIds.stream()
-                .map(readerId -> NotificationEntity.newChapters(
-                        readerId, event.novelId(), event.firstChapterId(), event.chapterCount()))
+        notifyOfNewChapters(event.novelId(), event.firstChapterId(), event.chapterCount(), readerIds);
+    }
+
+    /**
+     * One line per reader of the edition and report, the member who reported the chapters excepted, who has them
+     * already. A report announces at most one run of chapters, which {@code catalog.sheet} decides.
+     */
+    @EventListener
+    @Transactional
+    void onChaptersReported(ChaptersReportedEvent event) {
+        List<Long> readerIds = libraryEntries.readerIdsAwaitingChapters(event.editionId()).stream()
+                .filter(readerId -> !readerId.equals(event.reporterId()))
+                .toList();
+
+        int told = notifyOfNewChapters(event.novelId(), event.firstChapterId(), event.numbers().size(), readerIds);
+        log.info("Member {} reported {} new chapters of edition {}, {} readers told.", event.reporterId(),
+                event.numbers().size(), event.editionId(), told);
+    }
+
+    /**
+     * Writes the lines of new chapters for the readers who turned the automatic update of the library on, and answers
+     * how many. The bells are locked in the order of their users, as every writer takes them, so that two writers
+     * never wait for each other.
+     */
+    private int notifyOfNewChapters(Long novelId, Long firstChapterId, int chapterCount, Collection<Long> readerIds) {
+        List<Long> recipients = userDirectory.autoLibraryUpdatersAmong(readerIds);
+        recipients.forEach(notificationRepository::lockBellOf);
+
+        List<NotificationEntity> written = notificationRepository.saveAll(recipients.stream()
+                .map(readerId -> NotificationEntity.newChapters(readerId, novelId, firstChapterId, chapterCount))
                 .toList());
 
         written.forEach(notification -> events.publishEvent(new NotificationCreatedEvent(
                 notification.getId(), notification.getUserId(), NotificationType.NEW_CHAPTER)));
+
+        return written.size();
     }
 
     private void notifyOf(NotificationType type, Long recipientId, MessagePostedEvent message) {

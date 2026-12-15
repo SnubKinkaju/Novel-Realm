@@ -1,4 +1,4 @@
-package com.novelrealm.module.catalog.novel;
+package com.novelrealm.module.catalog.edition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

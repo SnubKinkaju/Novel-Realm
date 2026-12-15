@@ -58,12 +58,16 @@ class QuoteServiceIntegrationTest {
                 VALUES (?, ?, 'LOCAL', now(), now()) RETURNING id
                 """).params(pseudo, email).query(Long.class).single();
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Tides', 'Iris Vey', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Tides', 'Iris Vey', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 1, 'The dyke', 'The sea rose.', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'The dyke', 'The sea rose.', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         quote = jdbc.sql("""
                 INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset,
@@ -91,13 +95,14 @@ class QuoteServiceIntegrationTest {
         ExecutorService pool = Executors.newFixedThreadPool(calls);
         CountDownLatch start = new CountDownLatch(1);
         List<Boolean> created = new ArrayList<>();
+        CreateQuoteRequest selection = new CreateQuoteRequest(0, 4, 7, null, null, null, null, null, null, null);
 
         try {
             List<CompletableFuture<Boolean>> saves = IntStream.range(0, calls)
                     .mapToObj(attempt -> CompletableFuture.supplyAsync(() -> {
                         await(start);
 
-                        return quotes.create(email, chapter, new CreateQuoteRequest(0, 4, 7, null)).created();
+                        return quotes.create(email, chapter, selection).created();
                     }, pool))
                     .toList();
             start.countDown();

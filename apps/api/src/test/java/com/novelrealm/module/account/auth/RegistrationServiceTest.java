@@ -29,6 +29,7 @@ import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
+import com.novelrealm.platform.web.ApiException;
 
 class RegistrationServiceTest {
 
@@ -60,6 +61,17 @@ class RegistrationServiceTest {
                 .isInstanceOf(EmailAlreadyUsedException.class)
                 .extracting(exception -> ((EmailAlreadyUsedException) exception).code().name())
                 .isEqualTo("EMAIL_TAKEN");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRefusesAPseudoAnotherMemberGoesByOnceStripped() {
+        when(userRepository.existsByPseudoIgnoreCase("PhoneTest1")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest(" PhoneTest1 ", EMAIL, PASSWORD), client))
+                .isInstanceOf(ApiException.class)
+                .extracting(exception -> ((ApiException) exception).code().name())
+                .isEqualTo("PSEUDO_TAKEN");
         verify(userRepository, never()).save(any());
     }
 
@@ -183,6 +195,15 @@ class RegistrationServiceTest {
         assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE)).isSameAs(existing);
         verify(userRepository, never()).save(any());
         verifyNoInteractions(welcomeMailService);
+    }
+
+    @Test
+    void aFirstGoogleSignInWhoseNameIsTakenGoesByTheFirstFreeVariantOfIt() {
+        when(userRepository.existsByPseudoIgnoreCase("Alice G")).thenReturn(true);
+        when(userRepository.existsByPseudoIgnoreCase("Alice G-2")).thenReturn(true);
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
+
+        assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE).getPseudo()).isEqualTo("Alice G-3");
     }
 
     @Test

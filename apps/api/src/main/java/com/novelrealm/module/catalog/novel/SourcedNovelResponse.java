@@ -1,5 +1,7 @@
 package com.novelrealm.module.catalog.novel;
 
+import com.novelrealm.module.catalog.edition.SourceFreshnessProjection;
+
 /**
  * A stored novel of a source.
  *

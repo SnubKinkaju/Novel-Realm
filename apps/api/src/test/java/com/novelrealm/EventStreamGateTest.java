@@ -78,12 +78,16 @@ class EventStreamGateTest {
                 VALUES ('Stream reader', ?, 'hash', 'LOCAL', now(), now())
                 """, EMAIL);
         novelId = Objects.requireNonNull(jdbc.queryForObject("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
+                    VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, Long.class));
         chapterId = Objects.requireNonNull(jdbc.queryForObject("""
-                INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 1, 'Chapter', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now() FROM novel_editions WHERE novel_id = ?
+                RETURNING id
                 """, Long.class, novelId));
     }
 

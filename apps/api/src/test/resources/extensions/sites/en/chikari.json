@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "minAppEngine": 1,
+  "key": "chikari",
+  "name": "Chikari",
+  "language": "en",
+  "baseUrl": "https://chikari.moe",
+  "kotlin": "Chikari",
+  "contentRating": "mixed",
+  "contentKind": "novel",
+  "notes": "A JSON API, /api/series and /api/novels, read by the Chikari class of the app. The text of a chapter is the body of the API verbatim."
+}

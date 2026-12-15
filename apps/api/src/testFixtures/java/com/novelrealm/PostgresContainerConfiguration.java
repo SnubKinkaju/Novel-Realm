@@ -24,8 +24,9 @@ public class PostgresContainerConfiguration {
 
     /**
      * Points the context at the shared container. The container is not a bean on purpose: Spring Boot stops a container
-     * bean when its context closes, and the context cache closes the least recently used context once it holds more than
-     * 32, which would stop the database under every other context. Testcontainers removes it when the test JVM exits.
+     * bean when its context closes, and the context cache closes the least recently used context once it is full (its
+     * size is in src/test/resources/spring.properties), which would stop the database under every other context.
+     * Testcontainers removes it when the test JVM exits.
      */
     @Bean
     DynamicPropertyRegistrar postgresProperties() {

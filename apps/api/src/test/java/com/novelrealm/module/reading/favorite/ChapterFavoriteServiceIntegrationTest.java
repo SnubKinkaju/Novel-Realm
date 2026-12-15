@@ -32,13 +32,15 @@ import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 /**
  * Adds and removes that commit, each in a transaction of its own as in production: the test runs outside the rolled-back
  * transaction of a {@code @DataJpaTest}, and deletes the reader and the novel it created, whose bookmarks go with them.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, ChapterFavoriteService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, ChapterFavoriteService.class, UserDirectoryService.class,
+        WorkMergeLogService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ChapterFavoriteServiceIntegrationTest {
 
@@ -72,15 +74,18 @@ class ChapterFavoriteServiceIntegrationTest {
         chapterId = jdbc.sql("""
                         WITH novel AS (
                             INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        SELECT id, 1, 'Chapter', 'Text', now(), now() FROM novel RETURNING id
+                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id),
+                        edition AS (
+                            INSERT INTO novel_editions (novel_id, source, address, language)
+                            SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id, id)
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now() FROM edition RETURNING id
                         """)
                 .param("slug", "bookmarks-" + suffix)
                 .query(Long.class)
                 .single();
         when(chapterCatalog.requireChapter(chapterId))
-                .thenReturn(new ChapterResponse(chapterId, 1L, 1, "Chapter", Instant.EPOCH));
+                .thenReturn(new ChapterResponse(chapterId, 1L, 1L, 1, "Chapter", null, Instant.EPOCH));
     }
 
     @AfterEach

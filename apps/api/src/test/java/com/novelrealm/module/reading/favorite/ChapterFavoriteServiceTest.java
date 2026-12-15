@@ -19,18 +19,20 @@ import org.mockito.ArgumentCaptor;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 
 class ChapterFavoriteServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth", java.time.Instant.EPOCH);
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 7L, 4, "The Fourth", null, java.time.Instant.EPOCH);
 
     private final ChapterFavoriteRepository favoriteRepository = mock(ChapterFavoriteRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final ChapterFavoriteService service =
-            new ChapterFavoriteService(favoriteRepository, userDirectory, chapterCatalog);
+            new ChapterFavoriteService(favoriteRepository, userDirectory, chapterCatalog, mergeLog);
 
     @BeforeEach
     void signIn() {
@@ -84,13 +86,14 @@ class ChapterFavoriteServiceTest {
     }
 
     @Test
-    void listsTheFavoritesOfANovelInTheOrderOfTheQuery() {
-        ChapterResponse other = new ChapterResponse(22L, 7L, 5, "The Fifth", java.time.Instant.EPOCH);
+    void listsTheFavoritesOfTheWorkAMergeMovedTheNovelIntoInTheOrderOfTheQuery() {
+        ChapterResponse other = new ChapterResponse(22L, 7L, 7L, 5, "The Fifth", null, java.time.Instant.EPOCH);
+        when(mergeLog.currentWorkOf(3L)).thenReturn(7L);
         when(favoriteRepository.findInNovelNewestFirst(USER_ID, 7L)).thenReturn(List.of(
                 new ChapterFavoriteEntity(USER_ID, other.id()), new ChapterFavoriteEntity(USER_ID, CHAPTER.id())));
         when(chapterCatalog.chaptersByIds(any())).thenReturn(Map.of(CHAPTER.id(), CHAPTER, other.id(), other));
 
-        List<ChapterFavoriteResponse> favorites = service.listForNovel(EMAIL, 7L);
+        List<ChapterFavoriteResponse> favorites = service.listForNovel(EMAIL, 3L);
 
         assertThat(favorites).extracting(ChapterFavoriteResponse::title).containsExactly("The Fifth", "The Fourth");
     }

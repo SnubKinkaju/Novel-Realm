@@ -30,7 +30,7 @@ class HistoryServiceTest {
 
     private static final String EMAIL = "reader@example.com";
     private static final long USER_ID = 3L;
-    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 4, "The Fourth", java.time.Instant.EPOCH);
+    private static final ChapterResponse CHAPTER = new ChapterResponse(21L, 7L, 7L, 4, "The Fourth", null, java.time.Instant.EPOCH);
     private static final NovelResponse NOVEL = new NovelResponse(
             7L, "Title", "Author", "Description", "cover.png", NovelStatus.ONGOING, Instant.EPOCH);
 

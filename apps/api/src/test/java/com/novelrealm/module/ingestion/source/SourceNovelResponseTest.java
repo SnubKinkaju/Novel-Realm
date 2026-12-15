@@ -36,11 +36,12 @@ class SourceNovelResponseTest {
 
     @Test
     void becomesTheImportOfItsSource() {
-        NovelImportRequest imported = novel("completed").toImport("chikari");
+        NovelImportRequest imported = novel("completed").toImport("chikari", "/novels/saga");
 
         assertThat(imported.source()).isEqualTo("chikari");
         assertThat(imported.sourceId()).isEqualTo(42);
         assertThat(imported.sourceSlug()).isEqualTo("saga");
+        assertThat(imported.address()).isEqualTo("/novels/saga");
         assertThat(imported.status()).isEqualTo(NovelStatus.COMPLETED);
         assertThat(imported.genres()).containsExactly("Fantasy");
         assertThat(imported.freshness().chapterCount()).isEqualTo(12);

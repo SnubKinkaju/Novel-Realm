@@ -10,6 +10,9 @@ import org.jspecify.annotations.Nullable;
  * progress of the viewer it is gated: {@code spoilerHidden} is true and the text, the passage, the GIF and the mentions
  * are absent, while the novel and the chapter stay, so the viewer knows what to read before revealing it.
  * {@code spoiler} says its author marked it as a spoiler, which the clients still veil with one tap once it is open.
+ * A passage comment quotes the start of its block as kept when it was written, and {@code blockIndex} is the index of
+ * the block then, a hint the app resolves with {@code textHash}, {@code prevHash} and {@code nextHash}; one written
+ * before its excerpt was kept is placed on the current text of the chapter instead.
  */
 public record MemberCommentResponse(
         long id,
@@ -32,7 +35,10 @@ public record MemberCommentResponse(
         long replyCount,
         Instant createdAt,
         boolean spoilerHidden,
-        boolean spoiler
+        boolean spoiler,
+        @Nullable String textHash,
+        @Nullable String prevHash,
+        @Nullable String nextHash
 ) {
 
     public enum MemberCommentKind { CHAPTER, PASSAGE }

@@ -29,7 +29,8 @@ import com.novelrealm.platform.web.ApiException;
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
  * when the chapter opens, and the reactions a reader toggles on a block. The anchors resolve on the current text, so
  * that a chapter ingested again shows its marks on the right paragraphs; an anchor whose block is gone points nowhere.
- * The comments and reactions of the members hidden from the reader are not counted.
+ * The same counts also go out unresolved, one per anchor, for an app that resolves them on its own blocks. The
+ * comments and reactions of the members hidden from the reader are not counted.
  */
 @Service
 class PassageActivityService {
@@ -56,30 +57,35 @@ class PassageActivityService {
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
+        List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden);
+        List<ReactionTallyProjection> reactions = annotationRepository.tallyReactions(chapterId, userId, hidden);
+
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
-        long orphanedComments =
-                addComments(anchors, annotationRepository.tallyComments(chapterId, hidden), activityByBlock);
-        addReactions(anchors, annotationRepository.tallyReactions(chapterId, userId, hidden), activityByBlock);
+        long orphanedComments = addComments(anchors, comments, activityByBlock);
+        addReactions(anchors, reactions, activityByBlock);
 
         return new ChapterActivityResponse(
                 activityByBlock.entrySet().stream()
                         .map(block -> block.getValue().toResponse(block.getKey()))
                         .toList(),
-                orphanedComments);
+                orphanedComments,
+                activityByPassage(comments, reactions));
     }
 
     /**
      * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
-     * block. The toggles of one reader run one after the other: two taps at once would both find nothing to remove,
-     * and both store the emoji.
+     * block. The app removes a reaction by the anchor it was stored with, which may name a former text of the block.
+     * The toggles of one reader run one after the other: two taps at once would both find nothing to remove, and both
+     * store the emoji. Only the anchor of a new reaction is compared with the server's text.
      *
-     * @throws ApiException when the block is not in the chapter or the string is not an emoji
+     * @throws ApiException when the app names by its index only a block the server's text does not hold, or the string
+     *         is not an emoji
      */
     @Transactional
     PassageReactionResponse react(String email, Long chapterId, ReactToPassageRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
         ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
-        Anchor anchor = anchors.requireAnchor(request.blockIndex());
+        Anchor anchor = anchors.anchorFor(request.anchor());
         String emoji = EmojiValidator.sanitize(request.emoji())
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
@@ -87,11 +93,11 @@ class PassageActivityService {
 
         List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
                 .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
-                .filter(reaction -> anchors.resolvesTo(
-                        reaction.getBlockIndex(), reaction.getTextHash(), anchor.blockIndex()))
+                .filter(reaction -> anchors.standsOn(reaction.anchor(), anchor))
                 .toList();
 
         if (onThisBlock.isEmpty()) {
+            anchors.compareWithText(anchor);
             annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
         } else {
             annotationRepository.deleteAll(onThisBlock);
@@ -132,6 +138,21 @@ class PassageActivityService {
         return orphanedComments;
     }
 
+    /** The counts of each anchor as written, in the order of the blocks, for the app to place. */
+    private static List<PassageActivityResponse> activityByPassage(
+            List<CommentTallyProjection> comments, List<ReactionTallyProjection> reactions) {
+        Map<StoredPassage, BlockActivity> activityByPassage = new TreeMap<>(StoredPassage.IN_READING_ORDER);
+
+        comments.forEach(tally -> activityByPassage.computeIfAbsent(StoredPassage.of(tally), key -> new BlockActivity())
+                .addComments(tally.getTotal()));
+        reactions.forEach(tally -> activityByPassage.computeIfAbsent(StoredPassage.of(tally), key -> new BlockActivity())
+                .addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
+
+        return activityByPassage.entrySet().stream()
+                .map(passage -> passage.getValue().toPassageResponse(passage.getKey()))
+                .toList();
+    }
+
     /** Adds the reactions on live passages; those on a passage gone are dropped, having nothing left to read. */
     private static void addReactions(
             ChapterAnchors anchors,
@@ -153,9 +174,27 @@ class PassageActivityService {
 
         annotationRepository.tallyReactions(anchor.chapterId(), userId, hidden).stream()
                 .filter(tally -> anchor.textHash().equals(tally.getTextHash()))
-                .filter(tally -> anchors.resolvesTo(tally.getBlockIndex(), tally.getTextHash(), anchor.blockIndex()))
+                .filter(tally -> anchors.standsOn(new Anchor(anchor.chapterId(), tally.getBlockIndex(),
+                        tally.getTextHash(), tally.getPrevHash(), tally.getNextHash()), anchor))
                 .forEach(tally -> activity.addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
-        return activity.toReactionResponse(anchor.blockIndex());
+        return activity.toReactionResponse(anchor);
+    }
+
+    /** An anchor as stored: the block index when written, the hash of the block and those of its neighbours. */
+    private record StoredPassage(int blockIndex, String textHash, @Nullable String prevHash, @Nullable String nextHash) {
+
+        static final Comparator<StoredPassage> IN_READING_ORDER = Comparator.comparingInt(StoredPassage::blockIndex)
+                .thenComparing(StoredPassage::textHash)
+                .thenComparing(StoredPassage::prevHash, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(StoredPassage::nextHash, Comparator.nullsFirst(Comparator.naturalOrder()));
+
+        static StoredPassage of(CommentTallyProjection tally) {
+            return new StoredPassage(tally.getBlockIndex(), tally.getTextHash(), tally.getPrevHash(), tally.getNextHash());
+        }
+
+        static StoredPassage of(ReactionTallyProjection tally) {
+            return new StoredPassage(tally.getBlockIndex(), tally.getTextHash(), tally.getPrevHash(), tally.getNextHash());
+        }
     }
 
     /**
@@ -195,8 +234,14 @@ class PassageActivityService {
             return new BlockActivityResponse(blockIndex, comments, tallies(), List.copyOf(myReactions));
         }
 
-        PassageReactionResponse toReactionResponse(int blockIndex) {
-            return new PassageReactionResponse(blockIndex, List.copyOf(myReactions), tallies());
+        PassageReactionResponse toReactionResponse(Anchor anchor) {
+            return new PassageReactionResponse(anchor.blockIndex(), List.copyOf(myReactions), tallies(),
+                    anchor.textHash(), anchor.prevHash(), anchor.nextHash());
+        }
+
+        PassageActivityResponse toPassageResponse(StoredPassage passage) {
+            return new PassageActivityResponse(passage.blockIndex(), passage.textHash(), passage.prevHash(),
+                    passage.nextHash(), comments, tallies(), List.copyOf(myReactions));
         }
 
         private List<EmojiTallyResponse> tallies() {

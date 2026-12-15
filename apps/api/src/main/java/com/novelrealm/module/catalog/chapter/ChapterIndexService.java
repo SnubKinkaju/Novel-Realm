@@ -15,17 +15,22 @@ import java.util.function.LongSupplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import com.novelrealm.module.catalog.merge.WorksMergedEvent;
 
 /**
  * The list of the chapters of each novel, without their text, kept in memory: a novel page asked for it up to three
  * times (the list, the resume point, the comment counts) and the library once per novel, 3,144 rows for the longest
  * novel, which made it the first query of the database in the load test once the Fil was fixed.
  *
- * <p>The ingestion is the only writer of the chapters, through {@link ChapterCatalogService#addChapter}, which forgets
- * the novel's list after each chapter it stores. A list read while a chapter was being stored is not kept, so that it
- * cannot outlive that change, nor one read from a snapshot older than the change. A list is read again after
- * {@link #LIFETIME} all the same, for a change made in the database by hand, such as a migration.
+ * <p>The ingestion writes the chapters through {@link ChapterCatalogService#addChapter}, which forgets the novel's list
+ * after each chapter it stores, and a sheet report through the edition, then {@link #forgetAfterCommit}; a merge of two
+ * works moves chapters too, and both lists are forgotten once it commits. A list read while a chapter was being stored
+ * is not kept, so that it cannot outlive that change, nor one read from a snapshot older than the change. A list is
+ * read again after {@link #LIFETIME} all the same, for a change made in the database by hand, such as a migration.
  */
 @Service
 public class ChapterIndexService {
@@ -91,12 +96,38 @@ public class ChapterIndexService {
         return index;
     }
 
+    /** A merge moved the chapters of the absorbed work to the kept one. */
+    @TransactionalEventListener
+    void onWorksMerged(WorksMergedEvent merge) {
+        forget(merge.keptNovelId());
+        forget(merge.absorbedNovelId());
+    }
+
     /** The novel's chapters changed: its list is read again, and a reading under way is not kept. */
     void forget(long novelId) {
         synchronized (kept) {
             versions.merge(novelId, 1L, Long::sum);
             remove(novelId);
         }
+    }
+
+    /**
+     * {@link #forget}, once the transaction under way commits, or at once outside one: a list read before the commit,
+     * which does not hold the change, must not be kept after it.
+     */
+    public void forgetAfterCommit(long novelId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            forget(novelId);
+
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                forget(novelId);
+            }
+        });
     }
 
     /**
@@ -140,8 +171,9 @@ public class ChapterIndexService {
             digest.update(Long.toString(novelId).getBytes(StandardCharsets.UTF_8));
 
             for (ChapterResponse chapter : chapters) {
-                String row = "\n" + chapter.id() + "|" + chapter.chapterNumber() + "|" + chapter.createdAt() + "|"
-                        + chapter.title();
+                String row = "\n" + chapter.id() + "|" + chapter.editionId() + "|" + chapter.chapterNumber() + "|"
+                        + chapter.createdAt() + "|" + chapter.address() + "|" + chapter.title() + "|"
+                        + chapter.publishedAt();
                 digest.update(row.getBytes(StandardCharsets.UTF_8));
             }
 
@@ -152,7 +184,28 @@ public class ChapterIndexService {
     }
 
     /** The chapters of a novel without their text, and their tag for the revalidation of the clients. */
-    record ChapterIndex(List<ChapterResponse> chapters, String tag) {}
+    record ChapterIndex(List<ChapterResponse> chapters, String tag) {
+
+        /**
+         * The chapters of one edition of the novel, under the tag of the novel's list: a change of the edition's
+         * chapters changes that list, and so its tag, and a tag is compared only with those of the same address.
+         */
+        ChapterIndex ofEdition(long editionId) {
+            return new ChapterIndex(chapters.stream().filter(chapter -> chapter.editionId() == editionId).toList(),
+                    tag);
+        }
+
+        /**
+         * The chapters of the default edition of the novel, under the tag of the novel's list as {@link #ofEdition}:
+         * the whole list while its chapters belong to one edition, the default edition being asked of
+         * {@code defaultEdition} only once a merge brought in others.
+         */
+        ChapterIndex ofDefaultEdition(LongSupplier defaultEdition) {
+            boolean oneEdition = chapters.stream().map(ChapterResponse::editionId).distinct().limit(2).count() < 2;
+
+            return oneEdition ? this : ofEdition(defaultEdition.getAsLong());
+        }
+    }
 
     private record Kept(ChapterIndex index, long readAt) {}
 }

@@ -197,11 +197,19 @@ class NovelRepositoryTest {
                 .getSingleResult()).longValue();
     }
 
+    /** A reader follows the novel through its edition, which the novel gets with its first reader. */
     private void follow(long userId, NovelEntity novel) {
         entities.getEntityManager()
                 .createNativeQuery("""
-                        INSERT INTO library_entry (user_id, novel_id, status, added_at)
-                        VALUES (:userId, :novelId, 'READING', now())
+                        INSERT INTO novel_editions (novel_id, source, address, language)
+                        VALUES (:novelId, 'legacy', 'novel-' || :novelId, 'en') ON CONFLICT DO NOTHING
+                        """)
+                .setParameter("novelId", novel.getId())
+                .executeUpdate();
+        entities.getEntityManager()
+                .createNativeQuery("""
+                        INSERT INTO library_entry (user_id, novel_id, edition_id, status, added_at)
+                        SELECT :userId, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = :novelId
                         """)
                 .setParameter("userId", userId)
                 .setParameter("novelId", novel.getId())

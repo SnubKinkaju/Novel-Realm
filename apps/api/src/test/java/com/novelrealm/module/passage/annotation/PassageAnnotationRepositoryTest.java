@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.CommentTallyProjection;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
 
@@ -47,8 +48,8 @@ class PassageAnnotationRepositoryTest {
         reader = user("reader");
         other = user("other");
         long chapter = chapter();
-        anchor = new Anchor(chapter, 2, "hash-a");
-        moved = new Anchor(chapter, 2, "hash-b");
+        anchor = new Anchor(chapter, 2, "hash-a", null, null);
+        moved = new Anchor(chapter, 2, "hash-b", null, null);
     }
 
     @Test
@@ -85,6 +86,58 @@ class PassageAnnotationRepositoryTest {
                 .extracting(CommentTallyProjection::getBlockIndex, CommentTallyProjection::getTextHash,
                         CommentTallyProjection::getTotal)
                 .containsExactlyInAnyOrder(tuple(2, "hash-a", 2L), tuple(2, "hash-b", 1L));
+    }
+
+    @Test
+    void talliesApartTheAnchorsOfOneTextWithOtherNeighbours() {
+        Anchor withNeighbours = new Anchor(anchor.chapterId(), 5, "hash-a", "hash-p", "hash-n");
+        entities.persist(PassageAnnotationEntity.reaction(reader, withNeighbours, HEART));
+        entities.persist(PassageAnnotationEntity.reaction(other, withNeighbours, HEART));
+        entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        entities.persist(PassageAnnotationEntity.comment(other, withNeighbours, null, "With neighbours"));
+        entities.persist(PassageAnnotationEntity.comment(other, anchor, null, "Written before"));
+        entities.flush();
+
+        List<ReactionTallyProjection> reactions = annotations.tallyReactions(anchor.chapterId(), reader, NOBODY);
+        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), NOBODY);
+
+        assertThat(reactions).extracting(ReactionTallyProjection::getPrevHash, ReactionTallyProjection::getNextHash,
+                        ReactionTallyProjection::getTotal, ReactionTallyProjection::getMine)
+                .containsExactlyInAnyOrder(tuple("hash-p", "hash-n", 2L, 1L), tuple(null, null, 1L, 0L));
+        assertThat(comments).extracting(CommentTallyProjection::getPrevHash, CommentTallyProjection::getNextHash,
+                        CommentTallyProjection::getTotal)
+                .containsExactlyInAnyOrder(tuple("hash-p", "hash-n", 1L), tuple(null, null, 1L));
+    }
+
+    @Test
+    void fillsOnceTheNeighboursOfEveryAnnotationWrittenBeforeThem() {
+        PassageAnnotationEntity comment = persisted(PassageAnnotationEntity.comment(other, anchor, null, "Before"));
+        PassageAnnotationEntity reaction = persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
+        persisted(PassageAnnotationEntity.comment(other, new Anchor(anchor.chapterId(), 3, "hash-c", "hash-a", null),
+                null, "After"));
+        PassageAnnotationEntity quote =
+                persisted(PassageAnnotationEntity.quote(reader, anchor, new Quotation(0, 4, "Text", null)));
+
+        assertThat(annotations.findChaptersAwaitingNeighbours()).contains(anchor.chapterId());
+        assertThat(annotations.findAwaitingNeighbours(anchor.chapterId())).extracting(PassageAnnotationEntity::getId)
+                .containsExactlyInAnyOrder(comment.getId(), reaction.getId(), quote.getId());
+        assertThat(annotations.fillNeighbours(comment.getId(), null, "hash-n", "The block")).isEqualTo(1);
+        assertThat(annotations.fillNeighbours(comment.getId(), "hash-p", "hash-n", "Again")).isZero();
+        assertThat(annotations.fillNeighbours(reaction.getId(), "hash-p", null, null)).isEqualTo(1);
+        assertThat(annotations.fillNeighbours(quote.getId(), "hash-p", "hash-n", null)).isEqualTo(1);
+        assertThat(annotations.findChaptersAwaitingNeighbours()).doesNotContain(anchor.chapterId());
+    }
+
+    @Test
+    void opensTheSpoilerGateToTheAuthorAndKeepsAMarkedCommentClosedToAnotherReader() {
+        PassageAnnotationEntity marked = PassageAnnotationEntity.comment(other, anchor, null, "Marked");
+        marked.markSpoiler(true);
+        persisted(marked);
+        PassageAnnotationEntity unmarked = persisted(PassageAnnotationEntity.comment(other, anchor, null, "Open"));
+
+        assertThat(annotations.isSpoilerOpen(marked.getId(), reader)).isFalse();
+        assertThat(annotations.isSpoilerOpen(marked.getId(), other)).isTrue();
+        assertThat(annotations.isSpoilerOpen(unmarked.getId(), reader)).isTrue();
     }
 
     @Test
@@ -175,7 +228,7 @@ class PassageAnnotationRepositoryTest {
 
     /** The same text further down the chapter, as a repeated scene separator. */
     private static Anchor twin(Anchor anchor) {
-        return new Anchor(anchor.chapterId(), anchor.blockIndex() + 10, anchor.textHash());
+        return new Anchor(anchor.chapterId(), anchor.blockIndex() + 10, anchor.textHash(), null, null);
     }
 
     private PassageAnnotationEntity persisted(PassageAnnotationEntity annotation) {
@@ -195,9 +248,12 @@ class PassageAnnotationRepositoryTest {
         return ((Number) entities.getEntityManager().createNativeQuery("""
                         WITH novel AS (
                             INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                            VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        SELECT id, 1, 'Chapter', 'Text', now(), now() FROM novel RETURNING id
+                            VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id),
+                        edition AS (
+                            INSERT INTO novel_editions (novel_id, source, address, language)
+                            SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id, id)
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now() FROM edition RETURNING id
                         """)
                 .getSingleResult()).longValue();
     }

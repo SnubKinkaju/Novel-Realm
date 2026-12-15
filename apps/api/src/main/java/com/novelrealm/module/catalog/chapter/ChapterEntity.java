@@ -17,14 +17,18 @@ import jakarta.persistence.UniqueConstraint;
 import org.jspecify.annotations.Nullable;
 
 @Entity
-@Table(name = "chapters", uniqueConstraints = @UniqueConstraint(columnNames = {"novel_id", "chapter_number"}))
+@Table(name = "chapters", uniqueConstraints = @UniqueConstraint(columnNames = {"edition_id", "chapter_number"}))
 class ChapterEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private @Nullable Long id;
 
+    /** The work of the edition, repeated for the queries by work. */
     @Column(name = "novel_id", nullable = false)
     private Long novelId;
+
+    @Column(name = "edition_id", nullable = false)
+    private Long editionId;
 
     @Column(nullable = false)
     private Integer chapterNumber;
@@ -42,6 +46,17 @@ class ChapterEntity {
     @Column(name = "locked", nullable = false)
     private boolean locked = false;
 
+    /**
+     * The address of the chapter at its source, as the app's extension of the source names it; null for a chapter
+     * stored before the editions had addresses, until a member reports it.
+     */
+    @Column(name = "address")
+    private @Nullable String address;
+
+    /** When the source published the chapter, null until a member reports it. */
+    @Column(name = "published_at")
+    private @Nullable Instant publishedAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -51,13 +66,19 @@ class ChapterEntity {
     protected ChapterEntity() {
     }
 
-    /** The times are those of the creation until {@link #onCreate()} sets those of the insert. */
-    ChapterEntity(Long novelId, Integer chapterNumber, String title, String content) {
+    /**
+     * A chapter of an edition, of the work the request names, under the given title. The times are those of the
+     * creation until {@link #onCreate()} sets those of the insert.
+     */
+    ChapterEntity(Long editionId, ChapterImportRequest imported, String title) {
         Instant now = Instant.now();
-        this.novelId = novelId;
-        this.chapterNumber = chapterNumber;
+        this.novelId = imported.novelId();
+        this.editionId = editionId;
+        this.chapterNumber = imported.chapterNumber();
         this.title = title;
-        this.content = content;
+        this.content = imported.content();
+        this.sourceNumber = imported.sourceNumber();
+        this.address = imported.address();
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -81,6 +102,10 @@ class ChapterEntity {
         return novelId;
     }
 
+    Long getEditionId() {
+        return editionId;
+    }
+
     Integer getChapterNumber() {
         return chapterNumber;
     }
@@ -99,9 +124,5 @@ class ChapterEntity {
 
     @Nullable BigDecimal getSourceNumber() {
         return sourceNumber;
-    }
-
-    void setSourceNumber(BigDecimal sourceNumber) {
-        this.sourceNumber = sourceNumber;
     }
 }

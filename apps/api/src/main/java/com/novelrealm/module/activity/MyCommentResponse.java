@@ -7,8 +7,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * One of the messages of the signed-in user, in the feed that merges the messages under chapters and on passages by
  * date. {@code kind} tells which, for the link and for the route that deletes it. For a passage comment,
- * {@code blockIndex} is resolved on the current version of the chapter, so that the deep link lands right, and
- * {@code passageExcerpt} quotes the start of the passage; both are null when the passage is gone from the chapter.
+ * {@code passageExcerpt} quotes the start of the passage, as kept when it was written, and {@code blockIndex} is the
+ * index of its block then, a hint the app resolves with {@code textHash}, {@code prevHash} and {@code nextHash}, the
+ * hashes of the block and of its neighbours. A comment written before its excerpt was kept is placed on the current
+ * version of the chapter instead: both are then null when the passage is gone from the chapter.
  */
 record MyCommentResponse(
         Kind kind,
@@ -26,7 +28,10 @@ record MyCommentResponse(
         String chapterTitle,
         @Nullable Integer blockIndex,
         @Nullable String passageExcerpt,
-        Instant createdAt
+        Instant createdAt,
+        @Nullable String textHash,
+        @Nullable String prevHash,
+        @Nullable String nextHash
 ) {
     enum Kind {
         CHAPTER,

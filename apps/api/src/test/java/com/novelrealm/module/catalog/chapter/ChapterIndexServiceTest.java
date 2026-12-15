@@ -15,13 +15,18 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.novelrealm.module.catalog.merge.WorksMergedEvent;
+
 class ChapterIndexServiceTest {
 
     private static final long NOVEL_ID = 19L;
+    private static final long OTHER_EDITION_ID = 23L;
     /** Room for two lists of two chapters. */
     private static final int BUDGET = 4;
-    private static final ChapterResponse FIRST = new ChapterResponse(1L, NOVEL_ID, 1, "One", Instant.EPOCH);
-    private static final ChapterResponse SECOND = new ChapterResponse(2L, NOVEL_ID, 2, "Two", Instant.EPOCH);
+    private static final ChapterResponse FIRST = new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", null,
+            Instant.EPOCH);
+    private static final ChapterResponse SECOND = new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", null,
+            Instant.EPOCH);
 
     private final ChapterRepository chapters = mock(ChapterRepository.class);
     private final AtomicLong now = new AtomicLong();
@@ -49,6 +54,78 @@ class ChapterIndexServiceTest {
 
         assertThat(after.chapters()).containsExactly(FIRST, SECOND);
         assertThat(after.tag()).isNotEqualTo(before).startsWith("W/\"").endsWith("\"");
+    }
+
+    @Test
+    void anAddressReportedForAChapterGivesTheListANewTag() {
+        ChapterResponse located = new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/novel/saga/2", Instant.EPOCH);
+        when(chapters.summaries(NOVEL_ID)).thenReturn(List.of(FIRST, SECOND), List.of(FIRST, located));
+        String before = index.of(NOVEL_ID).tag();
+
+        index.forget(NOVEL_ID);
+
+        assertThat(index.of(NOVEL_ID).tag()).isNotEqualTo(before);
+    }
+
+    @Test
+    void aPublicationDateReportedForAChapterGivesTheListANewTag() {
+        ChapterResponse dated = new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", null, Instant.EPOCH,
+                Instant.parse("2024-03-01T08:00:00Z"));
+        when(chapters.summaries(NOVEL_ID)).thenReturn(List.of(FIRST, SECOND), List.of(FIRST, dated));
+        String before = index.of(NOVEL_ID).tag();
+
+        index.forget(NOVEL_ID);
+
+        assertThat(index.of(NOVEL_ID).tag()).isNotEqualTo(before);
+    }
+
+    @Test
+    void theListOfAnEditionKeepsItsChaptersAndTheTagOfTheNovel() {
+        ChapterResponse elsewhere = new ChapterResponse(3L, NOVEL_ID, OTHER_EDITION_ID, 1, "One", null, Instant.EPOCH);
+        when(chapters.summaries(NOVEL_ID)).thenReturn(List.of(FIRST, elsewhere, SECOND));
+        ChapterIndexService.ChapterIndex ofNovel = index.of(NOVEL_ID);
+
+        ChapterIndexService.ChapterIndex ofEdition = ofNovel.ofEdition(NOVEL_ID);
+
+        assertThat(ofEdition.chapters()).containsExactly(FIRST, SECOND);
+        assertThat(ofEdition.tag()).isEqualTo(ofNovel.tag());
+        assertThat(ofNovel.ofEdition(OTHER_EDITION_ID).chapters()).containsExactly(elsewhere);
+    }
+
+    @Test
+    void theListOfAWorkOfOneEditionIsItsWholeListWithoutAskingForItsDefaultEdition() {
+        when(chapters.summaries(NOVEL_ID)).thenReturn(List.of(FIRST, SECOND));
+        ChapterIndexService.ChapterIndex ofNovel = index.of(NOVEL_ID);
+
+        assertThat(ofNovel.ofDefaultEdition(() -> {
+            throw new AssertionError("one edition needs no default");
+        })).isSameAs(ofNovel);
+    }
+
+    @Test
+    void theListOfAWorkOfTwoEditionsIsThatOfItsDefaultEdition() {
+        ChapterResponse elsewhere = new ChapterResponse(3L, NOVEL_ID, OTHER_EDITION_ID, 1, "One", null, Instant.EPOCH);
+        when(chapters.summaries(NOVEL_ID)).thenReturn(List.of(FIRST, elsewhere, SECOND));
+        ChapterIndexService.ChapterIndex ofNovel = index.of(NOVEL_ID);
+
+        ChapterIndexService.ChapterIndex ofDefault = ofNovel.ofDefaultEdition(() -> OTHER_EDITION_ID);
+
+        assertThat(ofDefault.chapters()).containsExactly(elsewhere);
+        assertThat(ofDefault.tag()).isEqualTo(ofNovel.tag());
+    }
+
+    @Test
+    void aMergeMakesTheListsOfBothWorksReadAgain() {
+        when(chapters.summaries(anyLong())).thenReturn(List.of(FIRST));
+        index.of(NOVEL_ID);
+        index.of(OTHER_EDITION_ID);
+
+        index.onWorksMerged(new WorksMergedEvent(NOVEL_ID, OTHER_EDITION_ID));
+        index.of(NOVEL_ID);
+        index.of(OTHER_EDITION_ID);
+
+        verify(chapters, times(2)).summaries(NOVEL_ID);
+        verify(chapters, times(2)).summaries(OTHER_EDITION_ID);
     }
 
     @Test

@@ -9,15 +9,20 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A user as the clients show it. The public view of another user carries neither the email, language, preferences nor the
- * administrator flag: only the user's own view does. {@code admin} drives the administration link of the clients; it is
- * named without the {@code is} prefix so that Jackson serializes it under that same name.
+ * A user as the clients show it. The public view of another user carries none of the email, the language, the
+ * automatic update of the library, the preferences and the administrator flag: only the user's own view does.
+ * {@code admin} drives the administration link of the clients; it is named without the {@code is} prefix so that
+ * Jackson serializes it under that same name.
+ *
+ * @param autoLibraryUpdate whether the member is told of the new chapters of their library, which the app then also
+ *                          checks in the background; off until the member turns it on
  */
 public record UserResponse(
         Long id,
         String pseudo,
         @Nullable String email,
         @Nullable String language,
+        @Nullable Boolean autoLibraryUpdate,
         @Nullable String bio,
         @Nullable String avatarUrl,
         @Nullable String bannerUrl,
@@ -33,6 +38,7 @@ public record UserResponse(
                 user.getPseudo(),
                 user.getEmail(),
                 user.getLanguage(),
+                user.isAutoLibraryUpdate(),
                 user.getBio(),
                 user.getAvatarUrl(),
                 user.getBannerUrl(),
@@ -46,6 +52,7 @@ public record UserResponse(
         return new UserResponse(
                 user.getId(),
                 user.getPseudo(),
+                null,
                 null,
                 null,
                 user.getBio(),
