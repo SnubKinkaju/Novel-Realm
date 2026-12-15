@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 2,
+  "minAppEngine": 1,
+  "key": "wattpad-fr",
+  "name": "Wattpad",
+  "language": "fr",
+  "baseUrl": "https://www.wattpad.com",
+  "kotlin": "Wattpad",
+  "icon": "icons/wattpad.png",
+  "contentRating": "mixed",
+  "contentKind": "novel",
+  "notes": "The French stories of Wattpad, language 2 of /api/v3/stories, read by the same Wattpad class as the English site."
+}

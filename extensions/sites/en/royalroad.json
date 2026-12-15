@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 3,
+  "minAppEngine": 1,
+  "key": "royalroad",
+  "name": "Royal Road",
+  "language": "en",
+  "baseUrl": "https://www.royalroad.com",
+  "kotlin": "RoyalRoad",
+  "icon": "icons/royalroad.png",
+  "contentRating": "safe",
+  "contentKind": "novel",
+  "notes": "Read from its HTML by the RoyalRoad class of the app: the lists of /fictions/, the search form, the chapter list the page of a fiction holds in window.chapters, and the text of div.chapter-content without the line the page's style sheet hides."
+}

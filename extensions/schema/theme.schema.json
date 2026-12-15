@@ -1,0 +1,757 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "theme.schema.json",
+  "title": "Theme file",
+  "description": "The defaults of one site template that an engine of the app reads, madara or lightnovelwp: every value a site of the template can change, with its default. A site file merges its overrides onto these defaults: objects key by key, a list replaced unless written {\"add\": [...]} or {\"set\": [...]}, and a key set to null back to the default of the engine. The sections are shared by the engines, each reading its own keys; where a key replaces a member of a keiyoushi Kotlin class, its description names that member.",
+  "type": "object",
+  "required": [
+    "schema",
+    "revision",
+    "minAppEngine",
+    "key",
+    "engine",
+    "defaults"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1,
+      "description": "The shape of this file; an app refuses a number higher than the one it knows."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bumped on each edit; the index lists it so that the app downloads only what changed."
+    },
+    "minAppEngine": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The oldest engine of the app that has the Kotlin this file needs."
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "engine": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "madara",
+            "lightnovelwp"
+          ],
+          "description": "The engine of the app that reads this theme: a closed list, which grows with an app update."
+        },
+        "derivedFrom": {
+          "type": "string",
+          "description": "The upstream code the defaults come from, its commit and its licence."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ]
+    },
+    "defaults": {
+      "$ref": "#/$defs/settings"
+    },
+    "vocabulary": {
+      "$ref": "#/$defs/vocabulary"
+    },
+    "filters": {
+      "$ref": "#/$defs/filterOptions"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "settings": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "object",
+          "properties": {
+            "contentPath": {
+              "type": "string",
+              "description": "madara: the path of the novels, mangaSubString"
+            },
+            "genrePath": {
+              "type": "string",
+              "description": "madara: the path of the genres, genreDirectory"
+            },
+            "archivePathFromHome": {
+              "type": "boolean",
+              "description": "madara: the archive path read from a card of the home page, archivePathFromHome"
+            },
+            "usesPostId": {
+              "type": "boolean",
+              "description": "madara: a novel whose path changed is found again by its WordPress post id, supportsPostId"
+            },
+            "sendViewCount": {
+              "type": "boolean",
+              "description": "madara: counts a view as the site's own page does, sendViewCount"
+            }
+          },
+          "additionalProperties": false
+        },
+        "catalogue": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "ajax",
+                "html"
+              ],
+              "description": "madara: the catalogue from admin-ajax.php (Madara) or from the archive pages (MadaraNoAjax)"
+            },
+            "ajaxTemplate": {
+              "type": "string",
+              "description": "madara: ajaxTemplate"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "madara: pageSize"
+            },
+            "latest": {
+              "type": "boolean",
+              "description": "madara: supportsLatest"
+            },
+            "chapterType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "madara: the _wp_manga_chapter_type the catalogue keeps, text for novels, null for no filter; filterNonMangaItems"
+            },
+            "orderParam": {
+              "type": "string",
+              "description": "madara html: orderQueryParameter"
+            },
+            "searchParam": {
+              "type": "string",
+              "description": "madara html: searchQueryParameter"
+            },
+            "itemSelector": {
+              "type": "string",
+              "description": "A card of a listing; madara: archiveSelector"
+            },
+            "itemLinkSelector": {
+              "type": "string",
+              "description": "The link of a card; madara: archiveUrlSelector"
+            },
+            "searchCardSelector": {
+              "type": "string",
+              "description": "madara: searchCardSelector"
+            },
+            "nextPageSelector": {
+              "type": "string",
+              "description": "A link to the next page; madara: nextPageSelector"
+            },
+            "searchByAltTitles": {
+              "type": "boolean",
+              "description": "madara: a second search in the alternative titles, the _wp_manga_alternative meta"
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "madara: the search has filters"
+                },
+                "fetchGenres": {
+                  "type": "boolean",
+                  "description": "madara: the genres are fetched from the archive, supportsFilterFetching"
+                },
+                "genresSelector": {
+                  "type": "string",
+                  "description": "madara: filterGenresSelector"
+                }
+              },
+              "additionalProperties": false
+            },
+            "seriesPath": {
+              "type": "string",
+              "description": "lightnovelwp: the path of the series page"
+            },
+            "popularOrder": {
+              "type": "string",
+              "description": "lightnovelwp: the order of the popular listing"
+            },
+            "latestOrder": {
+              "type": "string",
+              "description": "lightnovelwp: the order of the latest listing"
+            },
+            "imageAttributes": {
+              "$ref": "#/$defs/list",
+              "description": "lightnovelwp: where the cover of a card is, in order"
+            },
+            "fetchFilters": {
+              "type": "boolean",
+              "description": "lightnovelwp: the genres and types are read from the filter form of the series page"
+            }
+          },
+          "additionalProperties": false
+        },
+        "details": {
+          "type": "object",
+          "properties": {
+            "seriesBlock": {
+              "type": "string",
+              "description": "lightnovelwp: the block of a series page that holds its details, which a chapter page or a post lacks; MangaThemesia's seriesDetailsSelector"
+            },
+            "seriesLink": {
+              "type": "string",
+              "description": "lightnovelwp: the link of a chapter page to its series, followed when its address is pasted in the search"
+            },
+            "title": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorTitle"
+            },
+            "titleHasTypeSuffix": {
+              "type": "boolean",
+              "description": "madara: titleHasTypeSuffix, a title written Title >> NOVEL"
+            },
+            "author": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorAuthor"
+            },
+            "artist": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorArtist"
+            },
+            "status": {
+              "type": "string",
+              "description": "The status; madara: mangaDetailsSelectorStatus, lightnovelwp: the status shown on its own"
+            },
+            "description": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorDescription"
+            },
+            "thumbnail": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorThumbnail"
+            },
+            "genres": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorGenre"
+            },
+            "tags": {
+              "type": "string",
+              "description": "madara: mangaDetailsSelectorTag"
+            },
+            "type": {
+              "type": "string",
+              "description": "madara: seriesTypeSelector"
+            },
+            "altTitles": {
+              "$ref": "#/$defs/altTitles"
+            },
+            "imageAttributes": {
+              "$ref": "#/$defs/list",
+              "description": "madara: where the cover is, in order, imageFromElement"
+            },
+            "thumbnailTransforms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/transform"
+              },
+              "description": "processThumbnail"
+            },
+            "cover": {
+              "type": "string",
+              "description": "lightnovelwp: the cover, whose title attribute is the title when the page has no other"
+            },
+            "info": {
+              "type": "string",
+              "description": "lightnovelwp: the lines written Label: value"
+            },
+            "labels": {
+              "type": "object",
+              "description": "lightnovelwp: the labels of the info lines, in the languages of the sites",
+              "properties": {
+                "author": {
+                  "$ref": "#/$defs/list"
+                },
+                "artist": {
+                  "$ref": "#/$defs/list"
+                },
+                "status": {
+                  "$ref": "#/$defs/list"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "chapters": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "page",
+                "ajaxPost",
+                "ajaxPostPaginated",
+                "adminAjax",
+                "adminAjaxGetChapters",
+                "indexPhp"
+              ],
+              "description": "madara: where the chapter list is, chapterMode"
+            },
+            "pageParam": {
+              "type": "string",
+              "description": "madara: chapterAjaxPaginatedParam"
+            },
+            "listSelector": {
+              "type": "string",
+              "description": "A chapter row; madara: chapterListSelector"
+            },
+            "urlSelector": {
+              "type": "string",
+              "description": "madara: chapterUrlSelector"
+            },
+            "nameSelector": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "madara: chapterNameSelector, the link text when null"
+            },
+            "dateSelector": {
+              "type": "string",
+              "description": "madara: chapterDateSelector"
+            },
+            "numberSelector": {
+              "type": "string",
+              "description": "lightnovelwp: the number of a chapter"
+            },
+            "titleSelector": {
+              "type": "string",
+              "description": "lightnovelwp: the title of a chapter, the name of the novel stripped from its start"
+            },
+            "priceSelector": {
+              "type": "string",
+              "description": "lightnovelwp: the price of a chapter"
+            },
+            "freePrices": {
+              "$ref": "#/$defs/list",
+              "description": "lightnovelwp: the prices that say a chapter is free; an empty price is free too"
+            },
+            "paidMark": {
+              "type": "string",
+              "description": "lightnovelwp: the mark of the number of a paid chapter"
+            },
+            "date": {
+              "$ref": "#/$defs/dateFormat"
+            },
+            "reverse": {
+              "type": "boolean",
+              "description": "The site lists its oldest chapter first"
+            },
+            "locked": {
+              "$ref": "#/$defs/lockedRule"
+            }
+          },
+          "additionalProperties": false
+        },
+        "chapterPage": {
+          "type": "object",
+          "properties": {
+            "protector": {
+              "type": "boolean",
+              "description": "madara: decrypts the chapter of #chapter-protector-data"
+            },
+            "singlePagerToList": {
+              "type": "boolean",
+              "description": "madara: asks a chapter split across pages again with ?style=list"
+            }
+          },
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "bodySelectors": {
+              "$ref": "#/$defs/list",
+              "description": "The body of a chapter: the first of these selectors that still holds text once cleaned"
+            },
+            "minimumTextLength": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "A chapter shorter than this, with no image, is an error: it catches challenge and not-found pages served with HTTP 200"
+            },
+            "imageAttributes": {
+              "$ref": "#/$defs/list",
+              "description": "Where the image of a body is, in order"
+            },
+            "lockedSelector": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A page matching this without the text is a locked chapter"
+            },
+            "cleanup": {
+              "$ref": "#/$defs/cleanup"
+            }
+          },
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "rateLimit": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rateLimit"
+              },
+              "description": "rateLimit in configureClient; the first rule that takes an address applies"
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "configureHeaders"
+            },
+            "timeouts": {
+              "type": "object",
+              "properties": {
+                "connectSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "readSeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "cleanup": {
+      "type": "object",
+      "description": "What is taken out of the body of a chapter before it is read, in this order.",
+      "properties": {
+        "removeElements": {
+          "$ref": "#/$defs/list",
+          "description": "Elements that never hold text"
+        },
+        "removeAds": {
+          "$ref": "#/$defs/list",
+          "description": "Advertising and share blocks"
+        },
+        "hiddenSelectors": {
+          "$ref": "#/$defs/list",
+          "description": "Hidden and decoy text"
+        },
+        "watermarks": {
+          "$ref": "#/$defs/list",
+          "description": "The watermarks a site slips between paragraphs"
+        },
+        "hiddenInlineStyles": {
+          "type": "boolean",
+          "description": "Removes the elements whose style says display:none, visibility:hidden, font-size:0 or opacity:0"
+        },
+        "hiddenByPageStyles": {
+          "type": "boolean",
+          "description": "Removes the elements that a rule of the <style> elements of the page hides, matched with its whole selector; the rules of @media and the other at-rules do not count. A site whose own styles hide text a reader opens, such as spoilers, sets it to false"
+        },
+        "stripInvisibleCharacters": {
+          "type": "boolean",
+          "description": "Strips the invisible characters and the Unicode tags"
+        },
+        "promotionalPatterns": {
+          "$ref": "#/$defs/list",
+          "description": "Regular expressions of promotional sentences, such as read at <site>, removed from the text; empty by default, a site opts in"
+        }
+      },
+      "additionalProperties": false
+    },
+    "altTitles": {
+      "type": "object",
+      "description": "The other titles of a novel, which the novel page shows and a migration searches; the server never stores them.",
+      "properties": {
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The element whose own text holds the other titles"
+        },
+        "split": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A regular expression the titles are cut at; null keeps one string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dateFormat": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "A java.time pattern, chapterDateFormat"
+        },
+        "locale": {
+          "type": "string",
+          "description": "A BCP 47 tag"
+        },
+        "zone": {
+          "type": "string",
+          "description": "A zone of java.time"
+        },
+        "fallback": {
+          "$ref": "#/$defs/list",
+          "description": "Patterns tried after the first"
+        },
+        "relative": {
+          "type": "boolean",
+          "description": "The site may write 3 days ago, today or yesterday, read with the words of the vocabulary"
+        },
+        "withoutYear": {
+          "type": "boolean",
+          "description": "chapterDatesWithoutYear: the site writes MM/dd alone"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rateLimit": {
+      "type": "object",
+      "properties": {
+        "permits": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "periodSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "intervalMillis": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hostOnly": {
+          "type": "boolean",
+          "description": "Counts only the requests to the host of the site"
+        },
+        "exceptPathPrefix": {
+          "$ref": "#/$defs/list",
+          "description": "Paths the rule does not count, such as /wp-content/uploads/"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "permits"
+      ]
+    },
+    "lockedRule": {
+      "type": "object",
+      "properties": {
+        "rowSelector": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A row of a locked chapter"
+        },
+        "mode": {
+          "enum": [
+            "hide",
+            "mark"
+          ],
+          "description": "hide leaves the chapter out; mark keeps it, and reading it fails as locked"
+        },
+        "linkStartsWith": {
+          "$ref": "#/$defs/list",
+          "description": "A row whose link starts with one of these has no address and is always left out"
+        }
+      },
+      "additionalProperties": false
+    },
+    "transform": {
+      "description": "A closed list; the engine refuses a name it does not know.",
+      "oneOf": [
+        {
+          "const": "stripWordPressSize"
+        },
+        {
+          "const": "trim"
+        },
+        {
+          "const": "forceHttps"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "replaceRegex": {
+              "type": "string"
+            },
+            "with": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "replaceRegex"
+          ]
+        }
+      ]
+    },
+    "list": {
+      "description": "A list of strings, or a change of the list of the theme: {\"add\": [...]} extends it, {\"set\": [...]} replaces it.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "set": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "vocabulary": {
+      "type": "object",
+      "description": "The words a theme reads in the pages of its sites.",
+      "properties": {
+        "placeholders": {
+          "$ref": "#/$defs/list",
+          "description": "What a site writes for a value it does not know yet, such as Updating"
+        },
+        "status": {
+          "type": "object",
+          "description": "The words of each status; completed is tried first",
+          "properties": {
+            "completed": {
+              "$ref": "#/$defs/list"
+            },
+            "ongoing": {
+              "$ref": "#/$defs/list"
+            },
+            "hiatus": {
+              "$ref": "#/$defs/list"
+            },
+            "cancelled": {
+              "$ref": "#/$defs/list"
+            }
+          },
+          "additionalProperties": false
+        },
+        "relativeDates": {
+          "type": "object",
+          "properties": {
+            "today": {
+              "$ref": "#/$defs/list"
+            },
+            "yesterday": {
+              "$ref": "#/$defs/list"
+            },
+            "year": {
+              "$ref": "#/$defs/list"
+            },
+            "month": {
+              "$ref": "#/$defs/list"
+            },
+            "week": {
+              "$ref": "#/$defs/list"
+            },
+            "day": {
+              "$ref": "#/$defs/list"
+            },
+            "hour": {
+              "$ref": "#/$defs/list"
+            },
+            "minute": {
+              "$ref": "#/$defs/list"
+            },
+            "second": {
+              "$ref": "#/$defs/list"
+            },
+            "duals": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Arabic words that hold their number, with what they stand for"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "filterOptions": {
+      "type": "object",
+      "description": "The choices of the filters; madara reads the four, lightnovelwp the order and the status.",
+      "properties": {
+        "orderBy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "adult": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "genreCondition": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "The key of a label of the app, such as sort_popular, or else the site's own text"
+        },
+        "value": {
+          "type": "string",
+          "description": "What the site takes"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ]
+    }
+  }
+}

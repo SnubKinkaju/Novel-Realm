@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 4,
+  "minAppEngine": 1,
+  "key": "novelbin",
+  "name": "NovelBin",
+  "language": "en",
+  "baseUrl": "https://novelbin.com",
+  "kotlin": "NovelBin",
+  "icon": "icons/novelbin.png",
+  "contentRating": "mixed",
+  "contentKind": "novel",
+  "notes": "A site of the readnovelfull template, read by the NovelBin class of the app: novels at /b/<slug>, every chapter from /ajax/chapter-archive, the text of #chr-content. Chapters sold for coins are listed locked. Its robots.txt, read on 2026-12-14, sets no Crawl-delay, so the pace is the app's own: two requests a second, the pace keiyoushi gives most of the sites it limits, and one search every 3.4 s, the interval LNReader found by trial to bring no 429, both on novelbin.com alone. Its pages name their covers at images.novelbin.com, a host its DNS no longer has (NXDOMAIN, and Cloudflare answers 530 for it), so the class reads them at images.nbreader.com, its sister host, which serves the same files at the same paths without a Referer, the covers saved before included. It allows /search and the /sort/ listings to every robot and disallows /b/, the pages of novels and chapters; /ajax/ falls under its closing Disallow: /, which the Allow: / of its Cloudflare group ties."
+}

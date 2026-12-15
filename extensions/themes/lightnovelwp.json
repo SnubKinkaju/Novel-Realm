@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "revision": 2,
+  "minAppEngine": 1,
+  "key": "lightnovelwp",
+  "engine": {
+    "kind": "lightnovelwp",
+    "derivedFrom": "LNReader/lnreader-plugins b068412, plugins/multisrc/lightnovelwp/template.ts, MIT License: the selectors, the info labels, the status words and the free prices it reads; the series block and the series link of a chapter page from keiyoushi/extensions-source f8ef75b4, lib-multisrc/mangathemesia (MangaThemesia.kt), Apache License 2.0; the engine is Novel Realm's"
+  },
+  "defaults": {
+    "catalogue": {
+      "seriesPath": "series",
+      "popularOrder": "popular",
+      "latestOrder": "update",
+      "itemSelector": "article",
+      "itemLinkSelector": "a[title]",
+      "imageAttributes": [
+        "data-src",
+        "data-lazy-src",
+        "src"
+      ],
+      "nextPageSelector": "div.pagination .next, div.hpage .r",
+      "fetchFilters": true
+    },
+    "details": {
+      "seriesBlock": "div.bigcontent, div.animefull, div.main-info, div.postbody",
+      "seriesLink": ".allc a[href]",
+      "title": ".entry-title",
+      "cover": ".ts-post-image",
+      "genres": ".genxed a, .sertogenre a",
+      "description": "div.entry-content, [itemprop=description]",
+      "info": ".spe span, .serl",
+      "status": "div.sertostat",
+      "labels": {
+        "author": [
+          "الكاتب",
+          "author",
+          "auteur",
+          "autor",
+          "yazar"
+        ],
+        "artist": [
+          "الفنان",
+          "artist",
+          "artiste",
+          "artista",
+          "çizer"
+        ],
+        "status": [
+          "الحالة",
+          "status",
+          "statut",
+          "estado",
+          "durum"
+        ]
+      },
+      "altTitles": {
+        "selector": ".alternative, .wd-full:contains(alt) span, .alter, .seriestualt",
+        "split": "[|/•,;]"
+      },
+      "thumbnailTransforms": []
+    },
+    "chapters": {
+      "listSelector": ".eplister li",
+      "numberSelector": ".epl-num",
+      "titleSelector": ".epl-title",
+      "dateSelector": ".epl-date",
+      "priceSelector": ".epl-price",
+      "freePrices": [
+        "free",
+        "gratuit",
+        "مجاني",
+        "livre"
+      ],
+      "paidMark": "🔒",
+      "date": {
+        "pattern": "MMMM d, yyyy",
+        "locale": "en",
+        "zone": "UTC",
+        "fallback": [],
+        "relative": true,
+        "withoutYear": false
+      },
+      "reverse": false,
+      "locked": {
+        "rowSelector": null,
+        "mode": "mark",
+        "linkStartsWith": [
+          "#",
+          "javascript:"
+        ]
+      }
+    },
+    "content": {
+      "bodySelectors": [
+        ".epcontent"
+      ],
+      "minimumTextLength": 200,
+      "imageAttributes": [
+        "data-lazy-src",
+        "data-src",
+        "data-cfsrc",
+        "src"
+      ],
+      "lockedSelector": null,
+      "cleanup": {
+        "removeElements": [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          "form",
+          "button",
+          "svg"
+        ],
+        "removeAds": [
+          "ins",
+          ".adsbygoogle",
+          ".code-block",
+          "[class^=ad-]",
+          "[class*=' ad-']",
+          ".sharedaddy",
+          ".jp-relatedposts",
+          ".ezoic-ad"
+        ],
+        "hiddenSelectors": [
+          "[hidden]",
+          "[aria-hidden=true]",
+          "[inert]",
+          ".sr-only"
+        ],
+        "watermarks": [
+          ".watermark",
+          ".watermark-hidden",
+          "[data-watermark]"
+        ],
+        "hiddenInlineStyles": true,
+        "hiddenByPageStyles": true,
+        "stripInvisibleCharacters": true,
+        "promotionalPatterns": []
+      }
+    },
+    "network": {
+      "rateLimit": [],
+      "headers": {}
+    }
+  },
+  "vocabulary": {
+    "placeholders": [],
+    "status": {
+      "completed": [
+        "مكتملة",
+        "completed",
+        "complété",
+        "completo",
+        "completado",
+        "tamamlandı"
+      ],
+      "ongoing": [
+        "مستمرة",
+        "ongoing",
+        "en cours",
+        "em andamento",
+        "en progreso",
+        "devam ediyor"
+      ],
+      "hiatus": [
+        "متوقفة",
+        "hiatus",
+        "en pause",
+        "hiato",
+        "pausa",
+        "pausado",
+        "duraklatıldı"
+      ],
+      "cancelled": []
+    },
+    "relativeDates": {
+      "today": [],
+      "yesterday": [],
+      "year": [],
+      "month": [],
+      "week": [],
+      "day": [],
+      "hour": [],
+      "minute": [],
+      "second": [],
+      "duals": {}
+    }
+  },
+  "filters": {
+    "orderBy": [
+      {
+        "label": "sort_default",
+        "value": ""
+      },
+      {
+        "label": "sort_alphabet",
+        "value": "title"
+      },
+      {
+        "label": "sort_alphabet_reverse",
+        "value": "titlereverse"
+      },
+      {
+        "label": "sort_updated",
+        "value": "update"
+      },
+      {
+        "label": "sort_added",
+        "value": "latest"
+      },
+      {
+        "label": "sort_popular",
+        "value": "popular"
+      },
+      {
+        "label": "sort_top_rated",
+        "value": "rating"
+      }
+    ],
+    "status": [
+      {
+        "label": "any",
+        "value": ""
+      },
+      {
+        "label": "status_ongoing",
+        "value": "ongoing"
+      },
+      {
+        "label": "status_hiatus",
+        "value": "hiatus"
+      },
+      {
+        "label": "status_completed",
+        "value": "completed"
+      }
+    ]
+  }
+}

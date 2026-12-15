@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 2,
+  "minAppEngine": 1,
+  "key": "archiveofourown-fr",
+  "name": "Archive of Our Own",
+  "language": "fr",
+  "baseUrl": "https://archiveofourown.org",
+  "kotlin": "ArchiveOfOurOwn",
+  "icon": "icons/archiveofourown.png",
+  "contentRating": "mixed",
+  "contentKind": "novel",
+  "notes": "The works search of the site filtered by work_search[language_id], read by the ArchiveOfOurOwn class of the app, which takes the language of this file. No covers."
+}
