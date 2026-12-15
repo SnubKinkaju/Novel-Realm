@@ -102,7 +102,7 @@ fun ResumeHero(hero: ResumeHeroSpec, onResume: () -> Unit, modifier: Modifier = 
             onClick = onResume)) {
         val tall = LocalDensity.current.fontScale >= 1.8f
         val minimum = (maxWidth / PANORAMA_RATIO).coerceIn(NrSize.gridMin, NrSize.expandedBar * 3)
-        owner.NovelArtwork(hero.book.coverUrl, null, Modifier.matchParentSize(),
+        NovelArtwork(hero.book.coverUrl, null, Modifier.matchParentSize(),
             CoverFrame(shape = NrShape.hero, artworkKey = hero.artworkKey))
         PanoramaShade(hero.artworkKey, tall, Modifier.matchParentSize())
         Column(Modifier.fillMaxWidth().heightIn(min = minimum).padding(NrSpace.lg),

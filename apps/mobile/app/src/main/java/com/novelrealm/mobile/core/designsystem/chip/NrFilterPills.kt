@@ -9,13 +9,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,22 +41,24 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 /**
  * A quiet filter at the head of a list: one small pill per choice, the chosen one filled in the ink of the page, the
  * others ringed with a hairline, as the filters of Instagram's messages. A choice's [NrChoice.count] rides at its end
- * in a small accent pill. It leaves the tabs above it the only tabs.
+ * in a small accent pill. It leaves the tabs above it the only tabs. In a row that scrolls, [followSelection] brings
+ * the chosen pill into view each time the choice changes, as when a pager the pills stand for moves under a swipe.
  */
 @Composable
-fun <T> NrFilterPills(group: NrChoiceGroup<T>, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> NrFilterPills(group: NrChoiceGroup<T>, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
+    followSelection: Boolean = false) {
     if (group.options.isEmpty()) return
 
     Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
         verticalAlignment = Alignment.CenterVertically) {
         group.options.forEach { option ->
-            FilterPill(option, option.id == group.selected) { onSelect(option.id) }
+            FilterPill(option, option.id == group.selected, followSelection) { onSelect(option.id) }
         }
     }
 }
 
 @Composable
-private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, onSelect: () -> Unit) {
+private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, follow: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val haptics = rememberNrHaptics()
     val motion = platformMotion()
@@ -63,8 +69,9 @@ private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, onSelect: () 
     val ring = if (selected) Color.Transparent else colors.outlineVariant
     val count = choice.count?.takeIf { it > 0 }
     val description = count?.let { "${choice.label}, $it" } ?: choice.label
+    val reveal = rememberPillReveal(follow, selected)
 
-    Box(Modifier.minimumInteractiveComponentSize().clip(NrShape.pill).background(fill)
+    Box(Modifier.bringIntoViewRequester(reveal).minimumInteractiveComponentSize().clip(NrShape.pill).background(fill)
         .border(NrLayout.hairline, ring, NrShape.pill)
         .selectable(selected, choice.enabled, Role.RadioButton) {
             if (!selected) {
@@ -76,6 +83,16 @@ private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, onSelect: () 
         contentAlignment = Alignment.Center) {
         PillLabel(choice.label, count, selected, ink)
     }
+}
+
+/** Brings the pill into view each time it becomes the chosen one, when it [follow]s the choice. */
+@Composable
+private fun rememberPillReveal(follow: Boolean, selected: Boolean): BringIntoViewRequester {
+    val reveal = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(follow, selected) { if (follow && selected) reveal.bringIntoView() }
+
+    return reveal
 }
 
 /** The label of a pill in its [ink], and its [count] at its end when there is one. */

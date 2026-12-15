@@ -1,8 +1,8 @@
 package com.novelrealm.mobile.core.data.offline
 
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.session.AccountKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 /** What the device keeps of the downloaded novels, which the catalog reads before or instead of the network. */
 interface OfflineShelf {
 
-    suspend fun chapter(chapterId: Long): ChapterDetailResponse?
+    suspend fun chapter(chapterId: Long): ChapterText?
 
     /** The downloaded chapters of a novel; empty when none is. */
     suspend fun chapters(novelId: Long): List<ChapterResponse>
@@ -23,7 +23,7 @@ interface OfflineShelf {
 
     /** A device with nothing downloaded, for the repositories built without downloads. */
     object Empty : OfflineShelf {
-        override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = null
+        override suspend fun chapter(chapterId: Long): ChapterText? = null
 
         override suspend fun chapters(novelId: Long): List<ChapterResponse> = emptyList()
 
@@ -82,7 +82,7 @@ class DownloadedShelf private constructor(
     suspend fun saveNovel(novel: NovelDetailResponse) = withContext(ioDispatcher) { novels.saveNovel(novel) }
 
     /** Its list reaches the disk with the next [flush] of its novel. */
-    suspend fun save(chapter: ChapterDetailResponse) = withContext(ioDispatcher) {
+    suspend fun save(chapter: ChapterText) = withContext(ioDispatcher) {
         novels.saveChapter(chapter)
         index.added(chapter.novelId, chapter.id)
     }
@@ -123,7 +123,7 @@ private class DownloadedReads(
 
     fun opened() = switching.update { (it - 1).coerceAtLeast(0) }
 
-    override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = settled {
+    override suspend fun chapter(chapterId: Long): ChapterText? = settled {
         index.load()
         index.novelOf(chapterId)?.let { files.readChapter(it, chapterId) }
     }

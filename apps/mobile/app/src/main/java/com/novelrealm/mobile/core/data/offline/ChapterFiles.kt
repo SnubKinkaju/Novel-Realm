@@ -3,12 +3,20 @@ package com.novelrealm.mobile.core.data.offline
 import android.content.Context
 import android.os.StatFs
 import android.os.storage.StorageManager
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.io.IOException
 
@@ -19,8 +27,9 @@ private const val PARTIAL_SUFFIX = ".part"
 
 /**
  * The downloaded chapters in the private files of the app: a folder per novel, named after its id, holds a file per
- * chapter, `<chapterId>.json`, the chapter as the API returns it, beside the novel and the list of its downloaded
- * chapters, which the novel page reads without a network. Every call blocks: the callers run it on the IO dispatcher.
+ * chapter, `<chapterId>.json`, its [ChapterText], which also reads the chapters as the API returned them that the
+ * versions before wrote, beside the novel and the list of its downloaded chapters, which the novel page reads without
+ * a network. Every call blocks: the callers run it on the IO dispatcher.
  * [DownloadedNovels] decides when they are written. [room] tells what the storage holding a file has left.
  */
 open class ChapterFiles(root: File, private val json: Json, internal val room: (File) -> Long = ::freeBytes) {
@@ -38,20 +47,20 @@ open class ChapterFiles(root: File, private val json: Json, internal val room: (
 
     fun chapterFile(novelId: Long, chapterId: Long): File = File(novelFolder(novelId), "$chapterId$CHAPTER_SUFFIX")
 
-    fun writeChapter(chapter: ChapterDetailResponse) {
-        val text = json.encodeToString(ChapterDetailResponse.serializer(), chapter)
+    fun writeChapter(chapter: ChapterText) {
+        val text = json.encodeToString(ChapterText.serializer(), chapter)
 
         write(chapterFile(chapter.novelId, chapter.id), text)
     }
 
-    fun readChapter(novelId: Long, chapterId: Long): ChapterDetailResponse? =
-        read(chapterFile(novelId, chapterId)) { json.decodeFromString(ChapterDetailResponse.serializer(), it) }
+    fun readChapter(novelId: Long, chapterId: Long): ChapterText? =
+        read(chapterFile(novelId, chapterId)) { json.decodeFromString(ChapterText.serializer(), it) }
 
     fun writeNovel(novel: NovelDetailResponse) =
-        write(File(novelFolder(novel.id), NOVEL_FILE), json.encodeToString(NovelDetailResponse.serializer(), novel))
+        write(File(novelFolder(novel.id), NOVEL_FILE), json.encodeToString(novelSerializer, novel))
 
     fun readNovel(novelId: Long): NovelDetailResponse? =
-        read(File(novelFolder(novelId), NOVEL_FILE)) { json.decodeFromString(NovelDetailResponse.serializer(), it) }
+        read(File(novelFolder(novelId), NOVEL_FILE)) { json.decodeFromString(novelSerializer, it) }
 
     /** The list of the downloaded chapters of a novel as its file holds it, in the order of their numbers. */
     fun readList(novelId: Long): List<ChapterResponse> =
@@ -71,11 +80,30 @@ open class ChapterFiles(root: File, private val json: Json, internal val room: (
         .toSet()
 
     companion object {
-        private val listSerializer = ListSerializer(ChapterResponse.serializer())
+        // The versions of the app from before the editions wrote files without their fields: these read as the
+        // novel's first edition, with no edition listed in a novel and no address for a chapter.
+        private val novelSerializer = AbsentFields(NovelDetailResponse.serializer()) {
+            mapOf("editions" to JsonArray(emptyList()))
+        }
+
+        private val listSerializer = ListSerializer(
+            AbsentFields(ChapterResponse.serializer()) { chapter ->
+                val novelId = (chapter["novelId"] as? JsonPrimitive)?.longOrNull
+
+                mapOf("editionId" to JsonPrimitive(novelId?.let(::legacyEditionId)), "address" to JsonNull)
+            },
+        )
 
         /** The reading order of a novel's chapters, by number then by id, on the device and from the server alike. */
         val chapterOrder: Comparator<ChapterResponse> =
             compareBy<ChapterResponse> { it.chapterNumber }.thenBy { it.id }
+
+        /**
+         * The edition of a chapter whose description names none, such as a chapter downloaded by a version before the
+         * editions or an update: the first edition of its novel, which took the novel's id when the novels became
+         * works with editions. A chapter downloaded since names its own.
+         */
+        fun legacyEditionId(novelId: Long): Long = novelId
     }
 }
 
@@ -157,8 +185,26 @@ private fun <T> read(file: File, decode: (String) -> T): T? {
     }
 }
 
-internal fun ChapterDetailResponse.summary(): ChapterResponse =
-    ChapterResponse(chapterNumber = chapterNumber, createdAt = createdAt, id = id, novelId = novelId, title = title)
+/** Reads an object with the [defaults] of the fields it lacks; the fields it holds keep their value. */
+private class AbsentFields<T>(
+    serializer: KSerializer<T>,
+    private val defaults: (JsonObject) -> Map<String, JsonElement>,
+) : JsonTransformingSerializer<T>(serializer) {
+
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonObject) JsonObject(defaults(element) + element) else element
+}
+
+internal fun ChapterText.summary(): ChapterResponse = ChapterResponse(
+    address = address,
+    chapterNumber = chapterNumber,
+    createdAt = createdAt,
+    editionId = editionId ?: ChapterFiles.legacyEditionId(novelId),
+    id = id,
+    novelId = novelId,
+    publishedAt = null,
+    title = title,
+)
 
 /** What the downloads take, [used], and what the storage holding them has left, [available], of its [total]. */
 data class StorageSpace(val used: Long, val available: Long, val total: Long)

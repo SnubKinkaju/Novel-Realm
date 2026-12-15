@@ -4,6 +4,7 @@ import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.mobile.core.data.catalog.RecentEntries
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -48,12 +49,15 @@ class PassageActivityMemory internal constructor(
 
     /**
      * Starts fetching the activity of a chapter being opened, in [scope], alongside its text. The panel of the text
-     * then takes this request with [opening] instead of sending its own once the text is drawn.
+     * then takes this request with [opening] instead of sending its own once the text is drawn. A chapter fetched
+     * ahead opens on the activity fetched then, as Mihon opens a chapter it preloaded without asking again.
      */
     fun request(chapterId: Long, scope: CoroutineScope): Deferred<ApiResult<ChapterActivityResponse>> =
         synchronized(openings) {
-            openings[chapterId]?.takeIf { it.isActive }
-                ?: scope.async { fetch(chapterId) }.also { openings[chapterId] = it }
+            val running = openings[chapterId]?.takeIf { it.isActive }
+            val ahead = activities[chapterId]?.let { CompletableDeferred(ApiResult.Success(it)) }
+
+            running ?: (ahead ?: scope.async { fetch(chapterId) }).also { openings[chapterId] = it }
         }
 
     /** The request [request] started for this opening, taken once; a new request without one. */

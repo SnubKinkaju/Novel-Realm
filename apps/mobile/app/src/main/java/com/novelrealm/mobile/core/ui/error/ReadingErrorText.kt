@@ -5,7 +5,12 @@ import com.novelrealm.mobile.R
 internal val catalogErrors = mapOf(
     "NOVEL_NOT_FOUND" to stringText(R.string.error_api_novel_not_found),
     "CHAPTER_NOT_FOUND" to stringText(R.string.error_api_chapter_not_found),
+    "EDITION_NOT_FOUND" to stringText(R.string.error_api_edition_not_found),
     "GENRE_IDS_REQUIRED" to stringText(R.string.error_api_genre_ids_required),
+    "SOURCE_UNKNOWN" to stringText(R.string.error_api_source_unknown),
+    "ADDRESS_NOT_ON_SOURCE" to stringText(R.string.error_api_address_not_on_source),
+    "SOURCE_LANGUAGE_MISMATCH" to stringText(R.string.error_api_source_language_mismatch),
+    "EDITION_FULL" to stringText(R.string.error_api_edition_full),
 )
 
 internal val libraryErrors = mapOf(
@@ -16,6 +21,7 @@ internal val libraryErrors = mapOf(
     "SHELF_OR_NOVEL_NOT_FOUND" to stringText(R.string.error_api_shelf_or_novel_not_found),
     "LIBRARY_ENTRY_EXISTS" to stringText(R.string.error_api_library_entry_exists),
     "LIBRARY_ENTRY_NOT_FOUND" to stringText(R.string.error_api_library_entry_not_found),
+    "CHAPTER_MAP_MISMATCH" to stringText(R.string.error_api_chapter_map_mismatch),
     "STATUS_REQUIRED" to stringText(R.string.error_api_status_required),
 )
 
@@ -39,6 +45,11 @@ internal val passageErrors = mapOf(
     "QUOTE_NOT_FOUND" to stringText(R.string.error_api_quote_not_found),
     "BLOCK_REQUIRED" to stringText(R.string.error_api_block_required),
     "BLOCK_INDEX_INVALID" to stringText(R.string.error_api_block_index_invalid),
+    "ANCHOR_INVALID" to stringText(R.string.error_api_anchor_invalid),
+    "PASSAGE_HASH_MISMATCH" to stringText(R.string.error_api_passage_hash_mismatch),
+    "EXCERPT_TOO_LONG" to pluralText(R.plurals.error_api_excerpt_too_long, "max"),
+    "QUOTE_TEXT_INVALID" to stringText(R.string.error_api_quote_text_invalid),
+    "ANNOTATION_SPOILER_HIDDEN" to stringText(R.string.error_api_annotation_spoiler_hidden),
     "SELECTION_START_REQUIRED" to stringText(R.string.error_api_selection_start_required),
     "SELECTION_START_INVALID" to stringText(R.string.error_api_selection_start_invalid),
     "SELECTION_END_REQUIRED" to stringText(R.string.error_api_selection_end_required),

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
@@ -43,7 +44,6 @@ fun NrAppearance.NrListRow(
 ) {
     val colors = this.colors
     val scheme = MaterialTheme.colorScheme
-    val height = if (row.supporting == null && row.overline == null) NrSize.row else NrSize.twoLineRow
     val input = when {
         row.onClick == null -> Modifier.semantics(mergeDescendants = true) {}
         row.enabled && row.onLongClick != null -> Modifier.nrPress(
@@ -54,7 +54,7 @@ fun NrAppearance.NrListRow(
     }
 
     Row(
-        modifier.fillMaxWidth().then(input).heightIn(min = height)
+        modifier.fillMaxWidth().then(input).heightIn(min = row.leastHeight())
             .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -73,3 +73,7 @@ fun NrAppearance.NrListRow(
         trailing?.invoke()
     }
 }
+
+/** The height the kit gives a row of one line or of two, unless the row gives its own. */
+private fun NrRowSpec.leastHeight(): Dp =
+    minHeight ?: if (supporting == null && overline == null) NrSize.row else NrSize.twoLineRow

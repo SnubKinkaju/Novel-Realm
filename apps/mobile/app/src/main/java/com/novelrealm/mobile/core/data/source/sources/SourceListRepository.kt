@@ -1,0 +1,99 @@
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/domain/source/interactor/GetEnabledSources.kt,
+// GetLanguagesWithSources.kt, ToggleSource.kt, ToggleSourcePin.kt and ToggleLanguage.kt, and
+// app/src/main/java/eu/kanade/domain/extension/interactor/GetExtensionSources.kt.
+// Modified for Novel Realm: one repository over the registry of the added extensions, with no stub sources; the
+// sources of an extension are those built from its site file.
+package com.novelrealm.mobile.core.data.source.sources
+
+import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
+import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
+import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
+import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** The sources of the extensions the member added, and the choices that filter them: languages, pins, hidden ones. */
+class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferencesStore) {
+
+    private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
+        combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
+
+    /**
+     * Mihon's `GetEnabledSources`: the sources of the enabled languages that are not hidden, by name, and the one used
+     * last a second time, marked, to head the list.
+     */
+    val enabledSources: Flow<List<SourceEntry>> = combine(
+        preferences.pinnedSources,
+        preferences.enabledLanguages,
+        preferences.hiddenSources,
+        preferences.lastUsedSource,
+        sources,
+    ) { pinned, languages, hidden, lastUsed, sources ->
+        sources.map { (source, icon) -> source.entry(pinned, icon) }
+            .filter { it.lang in languages && it.id.toString() !in hidden }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .flatMap { listOfNotNull(it, it.copy(usedLast = true).takeIf { _ -> it.id == lastUsed }) }
+    }.distinctUntilChanged()
+
+    /**
+     * Mihon's `GetLanguagesWithSources`: every source by language, the enabled languages first, the hidden sources
+     * last in theirs.
+     */
+    val languagesWithSources: Flow<Map<String, List<SourceEntry>>> = combine(
+        preferences.enabledLanguages,
+        preferences.hiddenSources,
+        sources,
+    ) { languages, hidden, sources ->
+        sources.map { (source, icon) -> source.entry(emptySet(), icon) }
+            .sortedWith(compareBy<SourceEntry> { it.id.toString() in hidden }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .groupBy { it.lang }
+            .toSortedMap(compareBy<String> { it !in languages }.then(SourceLanguages.order))
+    }.distinctUntilChanged()
+
+    /** Whether an added extension gives a source, shown or not: when none shows, the filter hides them all. */
+    val hasSources: Flow<Boolean> = registry.sources.map { it.isNotEmpty() }.distinctUntilChanged()
+
+    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages
+
+    val hiddenSources: Flow<Set<String>> = preferences.hiddenSources
+
+    /**
+     * Mihon's `GetExtensionSources`: the sources built from the site file of the extension [key], each with whether
+     * the Sources tab shows it, the switch of the details of the extension.
+     */
+    fun sourcesOf(key: String): Flow<List<ExtensionSource>> =
+        combine(preferences.hiddenSources, sources) { hidden, sources ->
+            sources.filter { (source, _) -> registry.siteOf(source.id)?.key == key }
+                .map { (source, icon) ->
+                    ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden)
+                }
+        }.distinctUntilChanged()
+
+    /** Mihon's « Enable all » and « Disable all » of an extension: shows or hides each of [sourceIds]. */
+    fun setShown(sourceIds: List<Long>, shown: Boolean) =
+        sourceIds.forEach { preferences.setSourceHidden(it, hidden = !shown) }
+
+    fun togglePin(sourceId: Long) =
+        preferences.setSourcePinned(sourceId, sourceId.toString() !in preferences.pinnedSources.value)
+
+    fun toggleHidden(sourceId: Long) =
+        preferences.setSourceHidden(sourceId, sourceId.toString() !in preferences.hiddenSources.value)
+
+    fun toggleLanguage(language: String) =
+        preferences.setLanguageEnabled(language, language !in preferences.enabledLanguages.value)
+}
+
+private fun CatalogueSource.entry(pinned: Set<String>, icon: ExtensionIcon?) =
+    SourceEntry(id, name, lang, supportsLatest, pinned = id.toString() in pinned, icon = icon)

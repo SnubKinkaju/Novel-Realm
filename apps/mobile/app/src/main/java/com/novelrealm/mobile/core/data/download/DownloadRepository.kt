@@ -1,7 +1,7 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.data.download
 
-import com.novelrealm.client.model.ChapterDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.offline.DownloadedShelf
 import com.novelrealm.mobile.core.data.offline.StorageSpace
 import com.novelrealm.mobile.core.data.session.AccountKey
@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-private const val RETRY_DELAY_MILLIS = 2_000L
 private const val POLL_MILLIS = 250L
 
 /**
@@ -107,7 +106,7 @@ class DownloadRepository private constructor(
             if (wanted.isEmpty() || !store.isOpen) return@withLock
 
             shelf.saveNovel(request.novel)
-            state.update { it.enqueue(wanted, request.novel.title, first) }
+            state.update { it.enqueue(wanted, request.novel, first) }
         }
     }
 
@@ -146,10 +145,11 @@ class DownloadRepository private constructor(
     }
 
     /**
-     * Downloads the queue, [PARALLEL_DOWNLOADS] chapters at a time, until nothing waits, the queue pauses, or the
-     * network it needs goes, which [issue] tells between two chapters: the chapters it was downloading then wait
-     * again, for the next run, and [waiting] says why. One run goes at a time, so a chapter still marked as
-     * downloading when it starts belongs to a run that was stopped. Nothing runs signed out, nor while accounts change.
+     * Downloads the queue, a chapter of each of [PARALLEL_DOWNLOADS] sites at a time, until nothing can start, the
+     * queue pauses, or the network it needs goes, which [issue] tells between two chapters: the chapters it was
+     * downloading then wait again, for the next run, and [waiting] says why. One run goes at a time, so a chapter still
+     * marked as downloading when it starts belongs to a run that was stopped. Nothing runs signed out, nor while
+     * accounts change.
      */
     suspend fun run(issue: () -> DownloadWait?): DownloadRun = runs.withLock {
         switches.startable()?.takeIf { store.isOpen }?.let { session -> download(issue, session) } ?: DownloadRun.DONE
@@ -226,6 +226,7 @@ class DownloadRepository private constructor(
             ended -> DownloadRun.DONE
             waitState.value != null -> DownloadRun.WAITING
             state.value.paused -> DownloadRun.PAUSED
+            state.value.waitsUntil(System.currentTimeMillis()) != null -> DownloadRun.HELD
             else -> DownloadRun.DONE
         }
 
@@ -236,7 +237,7 @@ class DownloadRepository private constructor(
         fun startNext(): Boolean {
             if (ended) return false
 
-            val next = state.value.nextToStart().filterNot { jobs.containsKey(it.chapterId) }
+            val next = state.value.nextToStart(System.currentTimeMillis()).filterNot { jobs.containsKey(it.chapterId) }
 
             next.forEach { item ->
                 state.update { it.started(item.chapterId) }
@@ -266,15 +267,13 @@ class DownloadRepository private constructor(
         /** The job leaves the map in any case, a crash included, so that the run never waits for it forever. */
         private suspend fun download(item: ChapterDownload) {
             try {
-                finish(item, fetcher.fetch(item.chapterId) { percent ->
-                    state.update { it.progressed(item.chapterId, percent) }
-                })
+                finish(item, fetcher.fetch(item))
             } finally {
                 jobs.remove(item.chapterId)
             }
         }
 
-        private suspend fun finish(item: ChapterDownload, result: ApiResult<ChapterDetailResponse>) {
+        private suspend fun finish(item: ChapterDownload, result: ApiResult<ChapterText>) {
             val id = item.chapterId
             val saved = result is ApiResult.Success && try {
                 shelf.save(result.data)
@@ -291,10 +290,9 @@ class DownloadRepository private constructor(
                 return
             }
 
-            val connection = (result as? ApiResult.Error)?.isConnectionFailure == true
-
-            if (connection) offline = true else delay(RETRY_DELAY_MILLIS * (item.attempts + 1))
-            state.update { it.failed(id, counted = !connection) }
+            if ((result as? ApiResult.Error)?.isConnectionFailure == true) offline = true
+            result.waitInRun(item)?.let { delay(it) }
+            state.update { it.afterFailure(item, result, System.currentTimeMillis()) }
         }
     }
 }

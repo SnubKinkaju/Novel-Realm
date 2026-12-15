@@ -27,9 +27,10 @@ internal fun parseInstant(iso: String?): Instant? {
 fun relativeDayLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): UiText =
     relativeDayLabel(iso, LocalDay.from(clock))
 
-internal fun relativeDayLabel(iso: String?, day: LocalDay): UiText {
-    val instant = parseInstant(iso) ?: return UiText.Resource(R.string.ui_date_earlier_label)
+internal fun relativeDayLabel(iso: String?, day: LocalDay): UiText =
+    parseInstant(iso)?.let { relativeDayLabel(it, day) } ?: UiText.Resource(R.string.ui_date_earlier_label)
 
+internal fun relativeDayLabel(instant: Instant, day: LocalDay): UiText {
     val date = instant.atZone(day.zone).toLocalDate()
     val today = day.date
 

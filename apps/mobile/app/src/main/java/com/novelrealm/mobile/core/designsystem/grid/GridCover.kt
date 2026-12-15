@@ -105,7 +105,7 @@ internal fun GridItemSelectable(
             .semantics { selected = selection.selected }
             .combinedClickable(
                 role = Role.Button, onClickLabel = stringResource(R.string.common_open),
-                    onLongClickLabel = stringResource(R.string.common_select),
+                    onLongClickLabel = selection.holdLabel ?: stringResource(R.string.common_select),
                 onClick = selection.open,
                 onLongClick = selection.hold,
             )
@@ -135,7 +135,9 @@ data class CoverBadges(
     val start: (@Composable RowScope.() -> Unit)? = null,
     val end: (@Composable RowScope.() -> Unit)? = null,
 )
-data class GridSelection(val selected: Boolean, val open: () -> Unit, val hold: (() -> Unit)?)
+/** Whether a cover is [selected], what a tap and a long press do, and what a screen reader says of [hold]. */
+data class GridSelection(val selected: Boolean, val open: () -> Unit, val hold: (() -> Unit)?,
+    val holdLabel: String? = null)
 
 data class GridArtwork(val cover: @Composable BoxScope.() -> Unit, val title: String? = null,
     val alpha: Float = 1f, val badges: CoverBadges = CoverBadges(), val resume: (() -> Unit)? = null,
