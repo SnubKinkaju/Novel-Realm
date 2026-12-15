@@ -349,7 +349,8 @@ class AppContainer(context: Context) {
     val libraryCoverHeaders by lazy { extensions.libraryCoverHeaders(libraryEditionRepository::editions) }
 
     val editionMoveRepository by lazy {
-        EditionMoveRepository(libraryEditionRepository, extensions.sourceNovelRepository, sheetReports, chapterApi)
+        EditionMoveRepository(libraryEditionRepository, extensions.sourceNovelRepository, sheetReports, chapterApi,
+            sheetLookup::remember)
     }
 
     val novelReadingRepository by lazy { offline.readingRepository(retrofit.create(NovelReadingApi::class.java)) }

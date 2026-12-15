@@ -19,6 +19,7 @@ import com.novelrealm.client.model.LibraryEditionMoveRequest
 import com.novelrealm.client.model.LibraryEditionMoveResponse
 import com.novelrealm.mobile.core.data.migration.search.Candidate
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
+import com.novelrealm.mobile.core.data.sheetreport.SourcePage
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.sheet.ReportedSheet
 import com.novelrealm.mobile.core.data.source.sheet.SheetReporter
@@ -43,13 +44,15 @@ sealed interface EditionMove {
 
 /**
  * Mihon's migration of one novel: the new novel is reported with its chapters, the chapters the member opened or
- * bookmarked are paired with those of the new edition by number, and the server moves the entry there.
+ * bookmarked are paired with those of the new edition by number, and the server moves the entry there. [known] learns
+ * the page reported, as a report from the novel's page teaches the browse that asked about it before.
  */
 class EditionMoveRepository(
     private val editions: LibraryEditionRepository,
     private val sources: SourceNovelRepository,
     private val reporter: SheetReporter,
     private val chapterApi: ChapterApi,
+    private val known: (SourcePage, ReportedSheet) -> Unit,
 ) {
 
     suspend fun move(novelId: Long, target: Candidate, options: MoveOptions): EditionMove {
@@ -75,6 +78,8 @@ class EditionMoveRepository(
         val listed = target.chapters.ifEmpty { sources.chapters(source, target.novel).getOrDefault(emptyList()) }
 
         val reported = sources.sheet(source, target.novel, listed)?.let { reporter.report(it) }
+
+        reported?.let { known(SourcePage(target.sourceId, target.novel.url), it) }
 
         return reported?.let { it to listed }
     }
