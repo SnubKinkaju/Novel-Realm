@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.migration.REPORTED
 import com.novelrealm.mobile.core.data.migration.libraryEdition
 import com.novelrealm.mobile.core.data.migration.search.MigrationPick
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
+import com.novelrealm.mobile.core.data.sheetreport.SourcePage
 import com.novelrealm.mobile.core.data.source.RECORDED_SLUG
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -99,6 +100,8 @@ class MigrationListViewModelTest {
             chapterMap = listOf(ChapterPairRequest(11, 101)), keepOldEntry = false, readChapters = true,
             toEditionId = REPORTED.editionId)), testbed.api.moves)
         assertEquals(listOf("beta"), testbed.sheets.map { it.siteKey })
+        assertEquals(listOf(SourcePage(testbed.sourceId("Beta"), testbed.sheets.single().novel.url) to REPORTED),
+            testbed.known)
     }
 
     @Test
@@ -113,6 +116,7 @@ class MigrationListViewModelTest {
 
         assertEquals(UiText.Resource(R.string.migration_unreported_message), item.error)
         assertEquals(emptyList<Any>(), testbed.api.moves)
+        assertEquals(emptyList<Any>(), testbed.known)
         assertFalse(model.uiState.value.finished)
     }
 

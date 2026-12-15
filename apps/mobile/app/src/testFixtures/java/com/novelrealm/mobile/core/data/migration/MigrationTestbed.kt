@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
 import com.novelrealm.mobile.core.data.migration.search.CandidateRepository
 import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
 import com.novelrealm.mobile.core.data.migration.settings.MigrationPreferencesStore
+import com.novelrealm.mobile.core.data.sheetreport.SourcePage
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.browse.SourceBrowseRepository
@@ -30,7 +31,7 @@ val REPORTED = ReportedSheet(novelId = 2, editionId = 20)
 /**
  * The migration of the tests, under [folder] on [dispatcher]: the extensions of [MIGRATION_SITES] answering as
  * chikari.moe was recorded, the preferences of Explorer and of the migration, the library of the server over [api],
- * and the reports of the novels moved to, which [reported] answers and [sheets] records.
+ * and the reports of the novels moved to, which [reported] answers, [sheets] records and [known] learns.
  */
 class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: CoroutineScope) {
 
@@ -43,6 +44,8 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     val registry = extensions.registry(preferences.addedExtensions, scope)
     val sheets = mutableListOf<SourceSheet>()
     var reported: ReportedSheet? = REPORTED
+    var known: List<Pair<SourcePage, ReportedSheet>> = emptyList()
+        private set
 
     val candidates = CandidateRepository(registry, extensions.index,
         GlobalSearchRepository(registry, preferences, dispatcher), preferences, dispatcher)
@@ -53,7 +56,7 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     val moves = EditionMoveRepository(editions, sources, { sheet ->
         sheets += sheet
         reported
-    }, chapterApi)
+    }, chapterApi, { page, sheet -> known = known + (page to sheet) })
 
     /** Reads the index and adds the extensions of [added]; the sources are built once the scheduler runs. */
     suspend fun start(added: List<String> = MIGRATION_SITES.map { it.key }) {
