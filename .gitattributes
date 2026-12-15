@@ -21,3 +21,4 @@ apps/web/src/lib/api/schema.d.ts linguist-generated
 # it: the files keep LF endings whatever the platform that commits them. The index is written by build-index.mjs.
 /extensions/** text eol=lf
 /extensions/index.json linguist-generated
+/extensions/icons/** binary
