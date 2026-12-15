@@ -5,6 +5,7 @@ import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.UpdateEntryResponse
 import com.novelrealm.mobile.core.data.download.ChapterDownloadStatus
 import com.novelrealm.mobile.core.data.download.DownloadPhase
+import com.novelrealm.mobile.core.data.offline.ChapterFiles
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
@@ -92,4 +93,5 @@ fun UpdatesUiState.selectionSummary(): UpdatesSelectionSummary {
 
 /** The chapter of an update, as the queue of downloads takes it. */
 fun UpdateEntryResponse.toChapter() = ChapterResponse(id = chapterId, novelId = novelId,
-    chapterNumber = chapterNumber, title = chapterTitle, createdAt = publishedAt)
+    chapterNumber = chapterNumber, title = chapterTitle, createdAt = publishedAt,
+    editionId = ChapterFiles.legacyEditionId(novelId), address = null, publishedAt = null)

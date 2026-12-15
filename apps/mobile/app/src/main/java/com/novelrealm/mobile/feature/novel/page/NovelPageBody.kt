@@ -29,6 +29,7 @@ import com.novelrealm.mobile.feature.novel.download.indicationOf
 import com.novelrealm.mobile.feature.novel.header.NovelActionRow
 import com.novelrealm.mobile.feature.novel.header.NovelDescriptionSection
 import com.novelrealm.mobile.feature.novel.header.NovelHeader
+import com.novelrealm.mobile.feature.novel.header.facts
 
 @Composable
 internal fun NovelPageBody(data: NovelPageData, list: LazyListState, padding: PaddingValues,
@@ -84,12 +85,16 @@ private fun LazyListScope.novelInformation(data: NovelPageData, top: Dp, wide: B
     onAction: (NovelDetailAction) -> Unit) {
     val novel = data.page.novel ?: return
     val search = data.navigation.onSearch
-    item("novel") { NovelHeader(novel, top, { search(it, null) }, wide = wide) }
+    item("novel") { NovelHeader(novel.facts(data.page.site), top, { search(it, null) }, wide = wide) }
 
     // Until the library answers, the heart cannot say whether the novel is in it, so it waits disabled.
     val library = data.library.takeIf { it.loaded } ?: data.library.copy(busy = true)
-    item("actions") { NovelActionRow(novel, library, onAction) }
-    item("description") { NovelDescriptionSection(novel, initiallyExpanded = wide) { search(it.name, it.id) } }
+    item("actions") { NovelActionRow(novel, library, webView = data.page.site?.webUrl != null, onAction) }
+    item("description") {
+        NovelDescriptionSection(novel, initiallyExpanded = wide) {
+            onAction(NovelDetailAction.SearchGenre(it.name, it.id))
+        }
+    }
 }
 
 private fun LazyListScope.chapterItems(data: NovelPageData, day: LocalDay, metadataInset: Dp?,
@@ -97,11 +102,12 @@ private fun LazyListScope.chapterItems(data: NovelPageData, day: LocalDay, metad
     val page = data.page
     val chapters = data.chapters
     metadataInset?.let { novelInformation(data, it, wide = false, onAction) }
+
+    if (page.awaitingChapters) return
+
     item("chapter-count") {
         ChapterListHeader(chapters.size, !page.selection.isActive) { onAction(NovelDetailAction.ShowFilters(true)) }
     }
-
-    if (page.awaitingChapters) return
 
     chapterListSection(ChapterListContent(chapters, page.listSummary(chapters.size), day) { chapter, label ->
         page.rowOf(chapter, label, data.downloads.indicationOf(chapter.id))

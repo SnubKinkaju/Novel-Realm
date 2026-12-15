@@ -7,7 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.account.MentionPlace
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -36,17 +36,20 @@ import kotlinx.coroutines.launch
  * kept in memory show meanwhile; a thread is requested only when the reader unfolds it. There is no optimistic
  * update: guessing locally would replay the rules of the server, such as touching the same emoji again removing it, and
  * a disagreement would make the emoji blink under the finger. What other readers change arrives live while the
- * chapter is shown.
+ * chapter is shown. The hashes of the paragraphs, computed by the reader, place the marks and anchor what is written.
  */
 class PassageSocialViewModel internal constructor(
     private val chapterId: Long,
     private val passageRepository: PassageRepository,
     private val updates: DiscussionUpdatesRepository,
     private val composerStore: DiscussionComposerStore,
+    private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
 
+    private var anchors = anchorRepository.cached(chapterId)
+
     private val mutableUiState =
-        MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.activities.cached(chapterId)))
+        MutableStateFlow(PassageSocialUiState().withActivity(passageRepository.activities.cached(chapterId), anchors))
     val uiState: StateFlow<PassageSocialUiState> = mutableUiState.asStateFlow()
 
     private val removals = DeferredCommits<Long>(viewModelScope) { pending ->
@@ -56,11 +59,7 @@ class PassageSocialViewModel internal constructor(
     private val mentions = MentionAutocomplete(
         suggestions = composerStore::mentionSuggestions,
         scope = viewModelScope,
-        place = {
-            val state = mutableUiState.value
-
-            state.threadBlock?.let { block -> MentionPlace.Passage(chapterId, block, replyTo = state.replyTo?.id) }
-        },
+        place = { mutableUiState.value.mentionPlace(chapterId, anchors) },
     ) { mentions -> mutableUiState.update { it.copy(mentions = mentions) } }
 
     private var threadRequest = 0L
@@ -108,7 +107,7 @@ class PassageSocialViewModel internal constructor(
             }
             is PassageSocialAction.ReactToBlock -> reactToBlock(action.blockIndex, action.emoji)
             is PassageSocialAction.Notice -> mutableUiState.update { it.afterNotice(action) }
-            is PassageSocialAction.OpenThread -> openThread(action.blockIndex, action.highlight)
+            is PassageSocialAction.OpenThread -> openThread(action)
             PassageSocialAction.CloseThread -> {
                 removals.commitAll()
                 threadRequest++
@@ -131,16 +130,20 @@ class PassageSocialViewModel internal constructor(
         }
     }
 
-    /** A failure stays silent: the reader is here to read, and missing marks under the text prevent nothing. */
+    /** A failure stays silent; the open thread is read again when the marks place other passages on its paragraph. */
     private fun loadActivity(opening: Boolean = false) {
         val request = ++activityRequest
         viewModelScope.launch {
             val result = if (opening) passageRepository.activities.opening(chapterId)
             else passageRepository.activity(chapterId)
 
-            result.dataOrNull()?.let { chapterActivity ->
-                if (request == activityRequest) mutableUiState.update { it.withActivity(chapterActivity) }
-            }
+            anchors = anchorRepository.cached(chapterId) ?: anchors
+
+            val chapterActivity = result.dataOrNull()?.takeIf { request == activityRequest } ?: return@launch
+            val before = mutableUiState.value
+
+            mutableUiState.update { it.withActivity(chapterActivity, anchors) }
+            before.threadReplacedIn(uiState.value, anchors)?.let { readThread(it) }
         }
     }
 
@@ -159,29 +162,25 @@ class PassageSocialViewModel internal constructor(
         if (openBlock != null && (ANY_BLOCK in blocks || openBlock in blocks)) readThread(openBlock)
     }
 
+    /** The emoji the member put on passages placed on the paragraph is removed by the anchors they were stored with. */
     private fun reactToBlock(blockIndex: Int, emoji: String) {
+        val targets = uiState.value.reactionAnchors(blockIndex, emoji, anchors)
+
         viewModelScope.launch {
-            when (val result = passageRepository.react(chapterId, blockIndex, emoji)) {
-                is ApiResult.Success -> mutableUiState.update { current ->
-                    val added = current.activity.isReactionAdded(blockIndex, emoji, result.data)
+            val results = passageRepository.react(chapterId, blockIndex, emoji, targets)
 
-                    current.copy(
-                        activity = current.activity.withReaction(blockIndex, result.data),
-                        celebration = if (added) emoji else current.celebration,
-                    )
-                }
-
-                is ApiResult.Error -> mutableUiState.update { it.copy(reactionError = result.toUiText()) }
-            }
+            mutableUiState.update { it.afterReactions(blockIndex, emoji, results) }
         }
     }
 
-    private fun openThread(blockIndex: Int, highlight: Long?) {
-        drafts.open(blockIndex, blockIndex in sendingBlocks)
+    private fun openThread(action: PassageSocialAction.OpenThread) {
+        drafts.open(action.blockIndex, action.blockIndex in sendingBlocks, action.moved)
 
-        if (highlight != null) mutableUiState.update { it.copy(highlightedCommentId = highlight) }
+        mutableUiState.update {
+            it.copy(landed = action.landed, highlightedCommentId = action.highlight ?: it.highlightedCommentId)
+        }
 
-        readThread(blockIndex, initial = true)
+        readThread(action.blockIndex, initial = true)
     }
 
     private fun send() {
@@ -203,7 +202,7 @@ class PassageSocialViewModel internal constructor(
         viewModelScope.launch {
             val result = passageRepository.comment(
                 chapterId = chapterId,
-                request = current.commentRequest(blockIndex, mentionedUserIds),
+                request = current.commentRequest(blockIndex, mentionedUserIds, anchors),
             )
 
             sendingBlocks.remove(blockIndex)
@@ -276,7 +275,8 @@ class PassageSocialViewModel internal constructor(
     private fun readThread(blockIndex: Int, initial: Boolean = false) {
         val request = ++threadRequest
         viewModelScope.launch {
-            val result = passageRepository.thread(chapterId, blockIndex)
+            val threadAnchors = uiState.value.threadAnchors(blockIndex, anchors)
+            val result = passageRepository.thread(chapterId, blockIndex, threadAnchors)
 
             if (request != threadRequest || mutableUiState.value.threadBlock != blockIndex) return@launch
 
@@ -290,7 +290,7 @@ class PassageSocialViewModel internal constructor(
                 val container = appContainer()
                 container.readerDiscussions.create(this) { composer ->
                     PassageSocialViewModel(chapterId, container.passageRepository,
-                        container.discussionUpdates, composer)
+                        container.discussionUpdates, composer, container.anchorRepository)
                 }
             }
         }

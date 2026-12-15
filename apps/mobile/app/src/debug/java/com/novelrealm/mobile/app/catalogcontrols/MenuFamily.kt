@@ -70,7 +70,7 @@ private fun NrAppearance.MenuExample(close: () -> Unit) {
                 NrText(NrTextRole.Item, book.title, Modifier.padding(NrSpace.lg))
             }), NrPreviewEvents({ opened = true }, { preview = true }, { preview = false }),
                 Modifier.fillMaxWidth(CATALOG_COVER_WIDTH).padding(horizontal = NrSpace.lg)) {
-                appearance.NovelCover(book.coverUrl, book.title, Modifier.fillMaxWidth())
+                NovelCover(book.coverUrl, book.title, Modifier.fillMaxWidth())
             }
         }
     }

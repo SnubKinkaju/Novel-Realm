@@ -16,12 +16,13 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsTitle
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 
+/** The count of the thread, and the quote of its passage when the text still holds it ([quotable]). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThreadSheetHeader(count: Long, onAction: (PassageSocialAction) -> Unit) {
+internal fun ThreadSheetHeader(count: Long, quotable: Boolean, onAction: (PassageSocialAction) -> Unit) {
     AppBar(commentsTitle(count).resolve(), options = AppBarOptions(actions = {
-        NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_passage_quote_label), Icons.Outlined.FormatQuote),
-            { onAction(PassageSocialAction.QuoteThreadBlock) })
+        if (quotable) NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_passage_quote_label),
+            Icons.Outlined.FormatQuote), { onAction(PassageSocialAction.QuoteThreadBlock) })
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
             { onAction(PassageSocialAction.CloseThread) })
     }, windowInsets = WindowInsets(0)))

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -51,6 +53,7 @@ import coil3.compose.AsyncImage
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.sheet.NovelSite
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
@@ -60,13 +63,26 @@ import kotlinx.coroutines.launch
 private const val BACKDROP_OPACITY = 0.2f
 private const val WIDE_COVER_WIDTH = 0.65f
 private const val SECONDARY_OPACITY = 0.78f
+private const val SOURCE_SEPARATOR = "•"
+
+/**
+ * What the header of a novel shows, whether the server keeps the novel or only its site lists it, the cover of a site
+ * asked with the [coverHeaders] of its source, and the [source] named after the status, as in Mihon.
+ */
+internal data class NovelFacts(val key: String, val title: String, val author: String, val status: NovelStatus,
+    val coverUrl: String?, val coverHeaders: Map<String, String> = emptyMap(), val source: SourceLine? = null)
+
+/** The name of the source of a novel, and whether the member added its extension, which Mihon warns of otherwise. */
+internal data class SourceLine(val name: String, val installed: Boolean = true)
+
+internal fun NovelDetailResponse.facts(site: NovelSite?) = NovelFacts(id.toString(), title, author, status,
+    coverImageUrl, site?.coverHeaders.orEmpty(), site?.let { SourceLine(it.name, it.installed) })
 
 @Composable
-internal fun NovelHeader(novel: NovelDetailResponse, topPadding: Dp, search: (String) -> Unit,
-    wide: Boolean = false) {
-    var coverOpen by rememberSaveable(novel.id) { mutableStateOf(false) }
+internal fun NovelHeader(novel: NovelFacts, topPadding: Dp, search: (String) -> Unit, wide: Boolean = false) {
+    var coverOpen by rememberSaveable(novel.key) { mutableStateOf(false) }
     val background = MaterialTheme.colorScheme.background
-    val backdrop = resolveImageUrl(novel.coverImageUrl)?.let { rememberCoverRequest(it) }
+    val backdrop = resolveImageUrl(novel.coverUrl)?.let { rememberCoverRequest(it, novel.coverHeaders) }
 
     Box(Modifier.fillMaxWidth()) {
         AsyncImage(backdrop, null, Modifier.matchParentSize().drawWithContent {
@@ -97,15 +113,15 @@ internal fun NovelHeader(novel: NovelDetailResponse, topPadding: Dp, search: (St
 }
 
 @Composable
-private fun HeaderCover(novel: NovelDetailResponse, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    NovelCover(novel.coverImageUrl, stringResource(R.string.novel_cover_description),
+private fun HeaderCover(novel: NovelFacts, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    NovelCover(novel.coverUrl, stringResource(R.string.novel_cover_description),
         modifier.clickable(onClick = onClick),
-        CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title,
-            artworkKey = novel.id.toString()))
+        CoverFrame(shape = MaterialTheme.shapes.extraSmall, fallbackTitle = novel.title, artworkKey = novel.key,
+            headers = novel.coverHeaders))
 }
 
 @Composable
-private fun NovelIdentity(novel: NovelDetailResponse, search: (String) -> Unit, centered: Boolean = false) {
+private fun NovelIdentity(novel: NovelFacts, search: (String) -> Unit, centered: Boolean = false) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val titleLabel = stringResource(R.string.novel_title_label)
@@ -126,7 +142,28 @@ private fun NovelIdentity(novel: NovelDetailResponse, search: (String) -> Unit, 
         HeaderFact(Icons.Outlined.PersonOutline, author, Modifier.combinedClickable(enabled = novel.author.isNotBlank(),
             onClick = { search(author) }, onLongClick = { copy(authorLabel, author) }))
         Spacer(Modifier.height(2.dp))
-        HeaderFact(statusIcon(novel.status), stringResource(statusLine(novel.status)))
+        StatusLine(novel.status, novel.source)
+    }
+}
+
+/** Mihon's line of the status and of the source, with a warning before a source that is not installed. */
+@Composable
+private fun StatusLine(status: NovelStatus, source: SourceLine?) {
+    Row(Modifier.alpha(SECONDARY_OPACITY), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(statusIcon(status), null, Modifier.size(16.dp))
+        Text(stringResource(statusLine(status)), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+
+        if (source == null) return@Row
+
+        Text(SOURCE_SEPARATOR, style = MaterialTheme.typography.titleSmall)
+
+        if (!source.installed) {
+            Icon(Icons.Filled.Warning, stringResource(R.string.novel_source_not_installed_description),
+                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+        }
+
+        Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

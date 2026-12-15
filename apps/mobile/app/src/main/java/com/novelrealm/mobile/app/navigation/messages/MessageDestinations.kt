@@ -50,9 +50,9 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack) {
         ConversationScreen(ConversationNavigation(nav.back, { id ->
             nav.navigate(PublicProfileRoute(id, fromConversation = true))
         },
-            { id -> nav.navigate(NovelDetailRoute(id)) }, { novel, chapter, block ->
-                nav.navigate(if (block == null) ReaderRoute(novel, chapter) else ReaderRoute(novel, chapter,
-                    block = block))
+            { id -> nav.navigate(NovelDetailRoute(id)) }, { novel, chapter, anchor ->
+                nav.navigate(if (anchor == null) ReaderRoute(novel, chapter) else ReaderRoute(novel, chapter,
+                    block = anchor.blockIndex, anchor = anchor.encode()))
             }, notifier::dismiss, { visible, pick, close -> MessageGifPickerScreen(visible, pick, close) },
             { card, modifier -> SharedQuoteScreen(card, ForgeNavigation::preview, modifier) },
             { nav.navigate(MessageSettingsRoute) }, onPost = { post -> nav.navigate(PostRoute(post)) }))

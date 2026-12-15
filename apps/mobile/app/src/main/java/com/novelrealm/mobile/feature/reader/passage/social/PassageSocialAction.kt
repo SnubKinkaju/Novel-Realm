@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.reader.passage.social
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 
 sealed interface PassageSocialAction {
     /** The server decides between adding and removing the emoji; the rain plays only when it is added. */
@@ -14,8 +15,17 @@ sealed interface PassageSocialAction {
 
     data object CelebrationShown : Notice
 
-    /** Opens the thread of a passage, with [highlight] a comment to bring into view and highlight. */
-    data class OpenThread(val blockIndex: Int, val highlight: Long? = null) : PassageSocialAction
+    /**
+     * Opens the thread of a passage, with [highlight] a comment to bring into view and highlight: of the paragraph at
+     * [blockIndex], or of the passage [moved] out of the text, its index then `NO_BLOCK`. [landed] is the passage a
+     * link placed on that paragraph, whose comments the thread holds even before the marks of the chapter arrive.
+     */
+    data class OpenThread(
+        val blockIndex: Int,
+        val highlight: Long? = null,
+        val moved: MovedPassage? = null,
+        val landed: StoredAnchor? = null,
+    ) : PassageSocialAction
 
     data object CloseThread : PassageSocialAction
 

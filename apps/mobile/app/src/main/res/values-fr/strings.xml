@@ -51,6 +51,7 @@
     <string name="common_library_title">Bibliothèque</string>
     <string name="common_recents_title">Récents</string>
     <string name="common_explore_title">Explorer</string>
+    <string name="common_report_waiting_message">Novel Realm est injoignable. Le roman sera envoyé dès que possible ; réessayez ensuite.</string>
     <string name="common_feed_title">Fil</string>
     <string name="common_profile_title">Profil</string>
     <string name="common_reviews_title">Avis</string>
@@ -65,6 +66,12 @@
     <string name="error_request_failed_message">Le serveur n’a pas pu traiter votre demande.</string>
     <string name="error_server_unavailable_message">Le serveur est indisponible pour le moment. Réessayez.</string>
     <string name="error_status_message">Une erreur est survenue (%1$d).</string>
+    <string name="error_site_cloudflare_message">Le site demande de vérifier que vous êtes humain. Ouvrez-le dans la WebView, puis réessayez.</string>
+    <string name="error_site_rate_limited_message">Le site demande de ralentir. Réessayez dans un instant.</string>
+    <string name="error_site_unreadable_message">Impossible de lire %1$s.</string>
+    <string name="error_site_http_message">HTTP %1$d, consultez le site dans la WebView.</string>
+    <string name="error_site_connection_message">Impossible de joindre le site. Vérifiez votre connexion.</string>
+    <string name="error_site_failed_message">La source n’a pas pu lire cette page.</string>
 
     <!-- kit -->
 
@@ -478,6 +485,50 @@
     <string name="notification_download_paused_message">Téléchargement en pause</string>
     <string name="notification_download_resume_label">Reprendre</string>
     <string name="notification_download_cancel_all_label">Tout annuler</string>
+    <string name="notification_library_progress_channel_title">Mise à jour de la bibliothèque</string>
+    <string name="notification_library_errors_channel_title">Erreurs de mise à jour de la bibliothèque</string>
+    <!-- %1$s: the share of the library checked, such as 40%. -->
+    <string name="notification_library_updating_title">Mise à jour de la bibliothèque… (%1$s)</string>
+    <string name="notification_library_warning_title">Avertissement</string>
+    <string name="notification_library_size_warning_message">Les mises à jour importantes nuisent aux sources et peuvent entraîner un ralentissement des mises à jour ainsi qu’une augmentation de l’utilisation de la batterie.</string>
+    <string name="notification_library_new_chapters_title">Des nouveaux chapitres ont été trouvés</string>
+    <plurals name="notification_library_new_chapters_summary">
+        <item quantity="one">Pour %1$d roman</item>
+        <item quantity="many">Pour %1$d romans</item>
+        <item quantity="other">Pour %1$d romans</item>
+    </plurals>
+    <plurals name="notification_library_chapters_generic_message">
+        <item quantity="one">%1$d nouveau chapitre</item>
+        <item quantity="many">%1$d nouveaux chapitres</item>
+        <item quantity="other">%1$d nouveaux chapitres</item>
+    </plurals>
+    <!-- %1$s: the chapter number. -->
+    <string name="notification_library_chapter_single_message">Chapitre %1$s</string>
+    <!-- %1$s: the chapter number. %2$d: the count of the other new chapters. -->
+    <string name="notification_library_chapter_single_and_more_message">Chapitre %1$s et %2$d autres</string>
+    <!-- %1$s: the chapter numbers, separated by commas. -->
+    <string name="notification_library_chapters_multiple_message">Chapitres %1$s</string>
+    <!-- %1$s: the first chapter numbers, separated by commas. %2$d: the count of the others. -->
+    <plurals name="notification_library_chapters_multiple_and_more_message">
+        <item quantity="one">Chapitres %1$s et 1 autre</item>
+        <item quantity="many">Chapitres %1$s et %2$d autres</item>
+        <item quantity="other">Chapitres %1$s et %2$d autres</item>
+    </plurals>
+    <string name="notification_library_mark_read_label">Marquer comme lu</string>
+    <string name="notification_library_view_chapters_label">Voir les chapitres</string>
+    <string name="notification_library_download_label">Télécharger</string>
+    <plurals name="notification_library_update_error_title">
+        <item quantity="one">%1$d mise à jour échouée</item>
+        <item quantity="many">%1$d mises à jour échouées</item>
+        <item quantity="other">%1$d mises à jour échouées</item>
+    </plurals>
+    <string name="notification_library_show_errors_message">Appuyez pour voir les détails</string>
+    <string name="notification_library_errors_file_title">Erreurs de mise à jour de la bibliothèque, par erreur et par source</string>
+    <string name="notification_library_no_chapters_error">Aucun chapitre trouvé</string>
+    <string name="notification_library_source_not_found_error">Source non trouvée</string>
+    <string name="notification_library_not_reported_error">Le serveur n’a pas pris les chapitres de la source</string>
+    <string name="notification_download_unknown_error_message">Impossible de télécharger le chapitre en raison d’une erreur inattendue</string>
+    <string name="notification_download_show_novel_label">Afficher le roman</string>
     <plurals name="notification_download_progress_message">
         <item quantity="one">En téléchargement · %1$d restant</item>
         <item quantity="many">En téléchargement · %1$d restants</item>
@@ -592,39 +643,121 @@
 
     <!-- explore -->
 
-    <string name="explore_sort_popularity_label">Popularité</string>
-    <string name="explore_sort_recent_label">Date d’ajout</string>
-    <string name="explore_sort_title_label">Titre</string>
-    <string name="explore_sort_rating_label">Note</string>
-    <string name="explore_status_any_label">Tous</string>
-    <string name="explore_status_ongoing_label">En cours</string>
-    <string name="explore_status_completed_label">Terminé</string>
+    <string name="explore_sources_tab_label">Sources</string>
+    <string name="explore_extensions_tab_label">Extensions</string>
     <string name="explore_layout_comfortable_label">Grille espacée</string>
     <string name="explore_layout_compact_label">Grille compacte</string>
     <string name="explore_layout_list_label">Liste</string>
-    <string name="explore_tab_novels_label">Romans</string>
-    <string name="explore_tab_readers_label">Lecteurs</string>
-    <string name="explore_status_label">Statut</string>
-    <string name="explore_filter_label">Filtrer</string>
-    <string name="explore_sort_label">Trier par</string>
-    <string name="explore_genres_label">Genres</string>
     <string name="explore_expanded_state">Développé</string>
     <string name="explore_collapsed_state">Réduit</string>
     <string name="explore_listing_popular_label">Populaire</string>
     <string name="explore_listing_latest_label">Récents</string>
     <string name="explore_display_mode_description">Mode d’affichage</string>
-    <plurals name="explore_active_filter_count">
-        <item quantity="one">%1$d filtre actif</item>
-        <item quantity="many">%1$d filtres actifs</item>
-        <item quantity="other">%1$d filtres actifs</item>
-    </plurals>
-    <string name="explore_reader_search_empty">Rechercher des lecteurs</string>
-    <string name="explore_reader_empty">Aucun lecteur</string>
-    <string name="explore_add_library_description">Ajouter à la bibliothèque</string>
-    <string name="explore_remove_library_description">Retirer de la bibliothèque</string>
-    <string name="explore_in_library_description">Dans la bibliothèque</string>
     <string name="explore_connection_unavailable_message">Connexion indisponible</string>
     <string name="explore_load_failed_message">Chargement impossible</string>
+    <string name="explore_last_used_header">Dernière utilisée</string>
+    <string name="explore_pinned_header">Épinglées</string>
+    <string name="explore_other_language_header">Autres</string>
+    <string name="explore_multi_language_header">Multi</string>
+    <string name="explore_pin_description">Épingler</string>
+    <string name="explore_unpin_description">Désépingler</string>
+    <string name="explore_hide_source_label">Masquer</string>
+    <string name="explore_sources_empty">Aucune source. Ajoutez des extensions dans l’onglet Extensions.</string>
+    <string name="explore_sources_filtered_empty">Aucune source affichée. Le filtre les masque, par langue ou une à une.</string>
+    <string name="explore_source_missing_message">Cette source n’est plus ajoutée. Ajoutez de nouveau son extension dans Explorer.</string>
+    <string name="explore_open_webview_label">Ouvrir dans la WebView</string>
+    <string name="explore_extensions_added_header">Ajoutées</string>
+    <string name="explore_extension_add_label">Ajouter</string>
+    <string name="explore_extension_remove_label">Retirer</string>
+    <string name="explore_extension_adult_label">18+</string>
+    <string name="explore_extension_needs_update_label">Mise à jour de l’app requise</string>
+    <string name="explore_extension_broken_label">Indisponible</string>
+    <string name="explore_extension_obsolete_label">Obsolète</string>
+    <string name="explore_extensions_empty">Aucune extension dans les langues choisies.</string>
+    <string name="explore_extension_settings_description">Paramètres</string>
+    <string name="explore_extension_details_description">Détails</string>
+    <string name="explore_extension_details_title">Infos sur l’extension</string>
+    <string name="explore_extension_version_label">Version</string>
+    <string name="explore_extension_language_label">Langue</string>
+    <string name="explore_extension_warning_label">Avertissement</string>
+    <string name="explore_extension_enable_all_label">Tout activer</string>
+    <string name="explore_extension_disable_all_label">Tout désactiver</string>
+    <string name="explore_extension_clear_cookies_label">Effacer les cookies</string>
+    <string name="explore_extension_cookies_cleared_message">Cookies effacés</string>
+    <string name="explore_extension_obsolete_message">Ce site a quitté l’index des extensions. Il peut ne plus fonctionner correctement. Il est recommandé de le retirer.</string>
+    <string name="explore_extension_needs_update_message">Ce site demande une version plus récente de l’app. Mettez l’app à jour pour le lire, ou retirez-le.</string>
+    <string name="explore_extension_broken_message">Le fichier de ce site est illisible. Une actualisation des extensions peut le rétablir. Sinon, retirez-le.</string>
+    <string name="explore_global_search_description">Recherche globale</string>
+    <string name="explore_languages_description">Langues</string>
+    <string name="explore_global_search_hint">Rechercher dans toutes les sources</string>
+    <string name="explore_global_search_all_label">Toutes</string>
+    <string name="explore_global_search_has_results_label">Avec résultats</string>
+    <string name="explore_global_search_no_sources_empty">Aucune source à rechercher. Épinglez des sources, ou cherchez dans toutes.</string>
+    <string name="explore_global_search_no_targets_empty">Aucune source à rechercher.</string>
+    <string name="explore_extensions_refresh_failed_message">Impossible d’actualiser les extensions.</string>
+    <string name="explore_rating_badge">%1$.1f</string>
+    <string name="explore_migrate_tab_label">Migrer</string>
+    <string name="explore_migrate_selection_prompt">Sélectionnez une source depuis laquelle migrer</string>
+    <string name="explore_migrate_library_empty">Votre bibliothèque est vide</string>
+    <string name="explore_migrate_sort_alpha_label">Alphabétiquement</string>
+    <string name="explore_migrate_sort_count_label">Romans au total</string>
+    <string name="explore_migrate_ascending_label">Croissant</string>
+    <string name="explore_migrate_descending_label">Décroissant</string>
+    <string name="explore_migrate_not_installed_label">Non installé</string>
+
+    <string name="migration_novels_empty">Aucun roman de cette source dans votre bibliothèque</string>
+    <string name="migration_continue_label">Continuer</string>
+    <string name="migration_selected_header">Sélectionnées</string>
+    <string name="migration_available_header">Disponibles</string>
+    <string name="migration_select_all_label">Tout sélectionner</string>
+    <string name="migration_select_none_label">Ne rien sélectionner</string>
+    <string name="migration_select_enabled_label">Sélectionner les sources activées</string>
+    <string name="migration_select_pinned_label">Sélectionner les sources épinglées</string>
+    <string name="migration_reorder_description">Réordonner</string>
+    <string name="migration_data_to_migrate_header">Données à migrer</string>
+    <string name="migration_flag_chapters_label">Chapitres</string>
+    <string name="migration_flag_categories_label">Catégories</string>
+    <string name="migration_extra_query_label">Mots-clés supplémentaires (facultatif)</string>
+    <string name="migration_extra_query_help">Aide à affiner les résultats de recherche en ajoutant des mots-clés supplémentaires</string>
+    <string name="migration_hide_unmatched_title">Masquer les romans sans correspondance</string>
+    <string name="migration_hide_without_updates_title">Masquer les romans sans chapitres récents</string>
+    <string name="migration_hide_without_updates_subtitle">Afficher le roman uniquement si sa correspondance a des chapitres supplémentaires</string>
+    <string name="migration_enhanced_options_warning">Ces options sont lentes et dangereuses, elles peuvent conduire à des restrictions de la part des sources</string>
+    <string name="migration_deep_search_title">Mode de recherche avancé</string>
+    <string name="migration_deep_search_subtitle">Décompose le titre en mots-clés pour une recherche plus large</string>
+    <string name="migration_prioritize_by_chapters_title">Correspondance selon le numéro de chapitre</string>
+    <string name="migration_prioritize_by_chapters_subtitle">Activée, choisit la correspondance la plus avancée. Sinon, la première correspondance selon l’ordre des sources.</string>
+    <string name="migration_list_title">Migration</string>
+    <string name="migration_list_progress_title">Migration (%1$d/%2$d)</string>
+    <string name="migration_no_match_label">Aucune alternative trouvée</string>
+    <string name="migration_latest_label">Dernier : %1$s</string>
+    <string name="migration_unknown_latest_label">Inconnu</string>
+    <string name="migration_search_manually_label">Rechercher manuellement</string>
+    <string name="migration_skip_label">Ne pas migrer</string>
+    <string name="migration_migrate_now_label">Migrer maintenant</string>
+    <string name="migration_copy_now_label">Copier maintenant</string>
+    <string name="migration_migrate_label">Migrer</string>
+    <string name="migration_copy_label">Copier</string>
+    <string name="migration_exit_title">Arrêter de migrer ?</string>
+    <string name="migration_stop_label">Arrêter</string>
+    <plurals name="migration_migrate_title">
+        <item quantity="one">Migrer %1$d roman ?</item>
+        <item quantity="many">Migrer %1$d romans ?</item>
+        <item quantity="other">Migrer %1$d romans ?</item>
+    </plurals>
+    <plurals name="migration_copy_title">
+        <item quantity="one">Copier %1$d roman ?</item>
+        <item quantity="many">Copier %1$d romans ?</item>
+        <item quantity="other">Copier %1$d romans ?</item>
+    </plurals>
+    <plurals name="migration_skipped_message">
+        <item quantity="one">%1$d roman a été ignoré</item>
+        <item quantity="many">%1$d romans ont été ignorés</item>
+        <item quantity="other">%1$d romans ont été ignorés</item>
+    </plurals>
+    <string name="migration_what_to_include_title">Sélectionner les données à inclure</string>
+    <string name="migration_no_chapters_message">Aucun chapitre trouvé, ce roman ne peut pas être utilisé pour la migration</string>
+    <string name="migration_unreported_message">Le serveur ne peut pas encore garder ce roman, il ne peut donc pas être suivi</string>
 
     <!-- feed -->
 
@@ -637,6 +770,7 @@
         <item quantity="other">%1$d nouvelles publications</item>
     </plurals>
     <string name="feed_publish_description">Publier</string>
+    <string name="feed_search_readers_description">Rechercher des lecteurs</string>
     <string name="feed_post_image_description">Image de la publication</string>
     <string name="feed_remove_card_description">Retirer la carte</string>
     <string name="feed_remove_image_description">Retirer l’image %1$d</string>
@@ -833,6 +967,10 @@
     <string name="library_selection_remove_label">Retirer de la bibliothèque</string>
     <string name="library_refresh_label">Mettre à jour la bibliothèque</string>
     <string name="library_open_random_label">Ouvrir un roman au hasard</string>
+    <string name="library_update_shelf_label">Mettre à jour l’étagère</string>
+    <string name="library_updating_library_message">Mise à jour de la bibliothèque</string>
+    <string name="library_updating_shelf_message">Mise à jour de l’étagère</string>
+    <string name="library_update_running_message">Une mise à jour est déjà en cours</string>
     <string name="library_new_novels_title">Nouveaux romans</string>
     <string name="library_selection_changed_message">La sélection a changé. Réessayez.</string>
     <string name="library_resume_cover_description">Reprendre « %1$s », chapitre %2$d, %3$d %% du chapitre</string>
@@ -1170,6 +1308,7 @@
         <item quantity="many">Roman retiré de %1$d étagères</item>
         <item quantity="other">Roman retiré de %1$d étagères</item>
     </plurals>
+    <string name="novel_source_not_installed_description">Source non installée</string>
     <string name="novel_status_completed">Terminé</string>
     <string name="novel_status_ongoing">En cours</string>
     <string name="novel_status_unknown">Inconnu</string>
@@ -1179,6 +1318,7 @@
     <string name="novel_unknown_author_label">Auteur inconnu</string>
     <string name="novel_in_library_label">Dans la bibliothèque</string>
     <string name="novel_add_to_library_label">Ajouter</string>
+    <string name="novel_rate_label">Noter</string>
     <string name="novel_reviews_rating_label">Avis · %1$.1f</string>
     <string name="novel_manage_shelves_description">Modifier les étagères</string>
     <string name="novel_description_empty">Aucune description</string>
@@ -1513,6 +1653,19 @@
     <string name="reader_phase_offline_message">Reconnectez-vous pour charger le chapitre.</string>
     <string name="reader_phase_unavailable_title">Chapitre indisponible</string>
     <string name="reader_phase_empty_title">Aucun texte</string>
+    <string name="reader_site_locked_title">Chapitre verrouillé</string>
+    <string name="reader_site_locked_message">Le site réserve ce chapitre à ses membres ou pour plus tard. Ouvrez-le dans la WebView pour le débloquer.</string>
+    <string name="reader_site_challenge_title">Vérification requise</string>
+    <string name="reader_site_challenge_message">Le site demande une vérification. Passez-la dans la WebView, puis réessayez.</string>
+    <string name="reader_site_rate_limited_title">Trop de requêtes</string>
+    <string name="reader_site_rate_limited_message">Le site demande de ralentir. Réessayez dans un instant.</string>
+    <string name="reader_site_not_found_title">Chapitre introuvable</string>
+    <string name="reader_site_not_found_message">Le site n’a plus ce chapitre.</string>
+    <string name="reader_site_images_only_title">Chapitre en images</string>
+    <string name="reader_site_images_only_message">Ce chapitre est fait d’images, que le lecteur n’affiche pas. Ouvrez-le dans la WebView pour le lire sur le site.</string>
+    <string name="reader_site_down_title">Site indisponible</string>
+    <string name="reader_site_down_message">Le site n’a pas répondu comme prévu. Réessayez plus tard.</string>
+    <string name="reader_site_open_webview_label">Ouvrir dans la WebView</string>
     <string name="reader_comment_add_label">Ajouter un commentaire</string>
     <string name="reader_comment_reply_label">Réponse à %1$s</string>
     <string name="reader_comment_reply_thread_label">Réponse au fil</string>
@@ -1562,6 +1715,10 @@
     <string name="reader_paragraph_select_description">Sélectionner le paragraphe</string>
     <string name="reader_passage_title">Commentaires</string>
     <string name="reader_passage_quote_label">Citer le passage</string>
+    <string name="reader_passage_moved_message">Ce passage n’est plus dans le chapitre : le texte a changé depuis.</string>
+    <string name="reader_passage_changed_message">Ce passage a changé depuis certains de ces commentaires.</string>
+    <string name="reader_quote_moved_notice">Le passage cité n’est plus dans le chapitre : le texte a changé depuis.</string>
+    <string name="reader_orphan_comments_description">Ouvrir les commentaires sans passage</string>
     <string name="reader_quote_saved_message">Citation enregistrée</string>
     <string name="reader_quote_create_card_label">Créer une carte</string>
     <string name="reader_quote_previous_word_action">Mot précédent</string>
@@ -1645,6 +1802,119 @@
     </plurals>
     <string name="review_summary_description">%1$s sur 5, %2$s</string>
 
+    <!-- source -->
+
+    <string name="source_filter_sort_label">Trier par</string>
+    <string name="source_filter_genres_label">Genres</string>
+    <string name="source_filter_status_label">Statut</string>
+    <string name="source_filter_any_label">Tous</string>
+    <string name="source_filter_sort_popular_label">Popularité</string>
+    <string name="source_filter_sort_top_rated_label">Mieux notés</string>
+    <string name="source_filter_sort_bingeable_label">Terminés, à dévorer</string>
+    <string name="source_filter_sort_gems_label">Pépites méconnues</string>
+    <string name="source_filter_sort_updated_label">Mis à jour récemment</string>
+    <string name="source_filter_sort_added_label">Ajoutés récemment</string>
+    <string name="source_filter_sort_bookmarked_label">Les plus suivis</string>
+    <string name="source_filter_status_ongoing_label">En cours</string>
+    <string name="source_filter_status_completed_label">Terminé</string>
+    <string name="source_filter_status_hiatus_label">En pause</string>
+    <string name="source_filter_status_cancelled_label">Abandonné</string>
+    <string name="source_filter_status_upcoming_label">À venir</string>
+    <string name="source_filter_sort_default_label">Par défaut</string>
+    <string name="source_filter_sort_relevance_label">Pertinence</string>
+    <string name="source_filter_sort_alphabet_label">De A à Z</string>
+    <string name="source_filter_sort_alphabet_reverse_label">De Z à A</string>
+    <string name="source_filter_sort_trending_label">Tendances</string>
+    <string name="source_filter_sort_views_label">Les plus vus</string>
+    <string name="source_filter_sort_most_chapters_label">Le plus de chapitres</string>
+    <string name="source_filter_author_label">Auteur</string>
+    <string name="source_filter_artist_label">Illustrateur</string>
+    <string name="source_filter_year_label">Année de sortie</string>
+    <string name="source_filter_type_label">Type</string>
+    <string name="source_filter_adult_label">Contenu adulte</string>
+    <string name="source_filter_adult_all_label">Tout</string>
+    <string name="source_filter_adult_none_label">Aucun</string>
+    <string name="source_filter_adult_only_label">Uniquement</string>
+    <string name="source_filter_genre_condition_label">Genres à respecter</string>
+    <string name="source_filter_genre_condition_or_label">L’un d’eux</string>
+    <string name="source_filter_genre_condition_and_label">Tous</string>
+    <string name="source_filter_keyword_label">Mot-clé</string>
+    <string name="source_filter_tags_label">Tags</string>
+    <string name="source_filter_min_pages_label">Pages minimum</string>
+    <string name="source_filter_max_pages_label">Pages maximum</string>
+    <string name="source_filter_min_rating_label">Note minimale, de 0 à 5</string>
+    <string name="source_filter_max_rating_label">Note maximale, de 0 à 5</string>
+    <string name="source_filter_status_inactive_label">Inactif</string>
+    <string name="source_filter_status_stub_label">Écourté</string>
+    <string name="source_filter_type_original_label">Original</string>
+    <string name="source_filter_type_fan_fiction_label">Fanfiction</string>
+    <string name="source_filter_sort_rating_label">Note</string>
+    <string name="source_filter_sort_release_date_label">Date de publication</string>
+    <string name="source_filter_sort_followers_label">Abonnés</string>
+    <string name="source_filter_sort_pages_label">Nombre de pages</string>
+    <string name="source_filter_sort_view_count_label">Vues</string>
+    <string name="source_filter_sort_title_label">Titre</string>
+    <string name="source_filter_sort_last_updated_label">Dernière mise à jour</string>
+    <string name="source_filter_content_warnings_label">Avertissements de contenu</string>
+    <string name="source_filter_genres_hint">Le filtre des genres peut ne pas marcher sur tous les sites</string>
+    <string name="source_filter_fetch_hint">Réinitialisez les filtres pour charger les genres</string>
+    <string name="source_filter_query_ignores_filters_hint">Une recherche par mots ignore les filtres</string>
+    <string name="source_filter_category_label">Catégorie</string>
+    <string name="source_filter_category_hint">Une catégorie est triée par popularité</string>
+    <string name="source_filter_genre_romance_label">Romance</string>
+    <string name="source_filter_genre_action_label">Action</string>
+    <string name="source_filter_genre_adventure_label">Aventure</string>
+    <string name="source_filter_genre_fantasy_label">Fantasy</string>
+    <string name="source_filter_genre_science_fiction_label">Science-fiction</string>
+    <string name="source_filter_genre_mystery_thriller_label">Mystère et thriller</string>
+    <string name="source_filter_genre_horror_label">Horreur</string>
+    <string name="source_filter_genre_paranormal_label">Paranormal</string>
+    <string name="source_filter_genre_werewolf_label">Loup-garou</string>
+    <string name="source_filter_genre_vampire_label">Vampire</string>
+    <string name="source_filter_genre_historical_fiction_label">Roman historique</string>
+    <string name="source_filter_genre_teen_fiction_label">Roman pour ados</string>
+    <string name="source_filter_genre_chick_lit_label">Chick lit</string>
+    <string name="source_filter_genre_humor_label">Humour</string>
+    <string name="source_filter_genre_poetry_label">Poésie</string>
+    <string name="source_filter_genre_short_story_label">Nouvelle</string>
+    <string name="source_filter_genre_general_fiction_label">Fiction générale</string>
+    <string name="source_filter_genre_spiritual_label">Spiritualité</string>
+    <string name="source_filter_genre_non_fiction_label">Non-fiction</string>
+    <string name="source_filter_genre_classics_label">Classiques</string>
+    <string name="source_filter_genre_fanfiction_label">Fanfiction</string>
+    <string name="source_filter_genre_random_label">Aléatoire</string>
+    <string name="source_filter_sort_kudos_label">Kudos</string>
+    <string name="source_filter_sort_hits_label">Vues</string>
+    <string name="source_filter_sort_bookmarks_label">Marque-pages</string>
+    <string name="source_filter_sort_comments_label">Commentaires</string>
+    <string name="source_filter_sort_word_count_label">Nombre de mots</string>
+    <string name="source_filter_sort_date_updated_label">Date de mise à jour</string>
+    <string name="source_filter_sort_date_posted_label">Date de publication</string>
+    <string name="source_filter_rating_label">Classification</string>
+    <string name="source_filter_rating_not_rated_label">Non classé</string>
+    <string name="source_filter_rating_general_label">Tout public</string>
+    <string name="source_filter_rating_teen_label">Adolescents et plus</string>
+    <string name="source_filter_rating_mature_label">Public averti</string>
+    <string name="source_filter_rating_explicit_label">Explicite</string>
+    <string name="source_filter_warnings_label">Avertissements</string>
+    <string name="source_filter_warning_not_used_label">L’auteur a choisi de ne pas utiliser d’avertissements</string>
+    <string name="source_filter_warning_none_label">Aucun avertissement ne s’applique</string>
+    <string name="source_filter_warning_violence_label">Violence explicite</string>
+    <string name="source_filter_warning_death_label">Mort d’un personnage principal</string>
+    <string name="source_filter_warning_non_con_label">Viol ou non-consentement</string>
+    <string name="source_filter_warning_underage_label">Relations sexuelles impliquant des mineurs</string>
+    <string name="source_filter_categories_label">Catégories</string>
+    <string name="source_filter_category_other_label">Autre</string>
+    <string name="source_filter_crossovers_label">Crossovers</string>
+    <string name="source_filter_single_chapter_label">Un seul chapitre uniquement</string>
+    <string name="source_filter_tags_hint">Séparez plusieurs tags par des virgules</string>
+    <string name="source_filter_fandoms_label">Fandoms</string>
+    <string name="source_filter_characters_label">Personnages</string>
+    <string name="source_filter_relationships_label">Relations</string>
+    <string name="source_filter_additional_tags_label">Tags supplémentaires</string>
+    <string name="source_filter_excluded_tags_label">Tags à exclure</string>
+    <string name="source_filter_word_range_label">Nombre de mots, comme &gt;10000 ou 1000-5000</string>
+
     <!-- settings -->
 
     <string name="settings_title">Paramètres</string>
@@ -1663,6 +1933,29 @@
     <string name="settings_battery_optimization_disabled_state">Déjà désactivée pour NovelRealm</string>
     <string name="settings_manufacturer_restrictions_title">Restrictions des fabricants</string>
     <string name="settings_manufacturer_restrictions_message">Certains fabricants arrêtent les applications en arrière-plan. Le site Don’t kill my app! explique comment l’éviter.</string>
+    <string name="settings_network_title">Réseau</string>
+    <string name="settings_clear_cookies_label">Effacer les cookies</string>
+    <string name="settings_cookies_cleared_message">Cookies effacés</string>
+    <string name="settings_clear_webview_data_label">Effacer les données WebView</string>
+    <string name="settings_webview_data_cleared_message">Données WebView effacées</string>
+    <string name="settings_clear_failed_message">Une erreur est survenue pendant l’effacement</string>
+    <string name="settings_doh_label">DNS sur HTTPS (DoH)</string>
+    <string name="settings_doh_disabled_label">Désactivé</string>
+    <string name="settings_user_agent_label">Agent utilisateur par défaut</string>
+    <string name="settings_user_agent_reset_label">Réinitialiser l’agent utilisateur par défaut</string>
+    <string name="settings_user_agent_invalid_message">Agent utilisateur invalide</string>
+    <string name="settings_verbose_logging_label">Rapports détaillés</string>
+    <string name="settings_verbose_logging_summary">Inclut les requêtes aux sites et leurs vérifications Cloudflare dans les traces système (réduit les performances de l’application)</string>
+    <string name="settings_restart_required_message">Nécessite un redémarrage de l’application pour prendre effet</string>
+    <string name="webview_forward_label">Suivant</string>
+    <string name="webview_refresh_label">Actualiser</string>
+    <string name="webview_open_in_browser_label">Ouvrir dans le navigateur</string>
+    <string name="webview_clear_cookies_label">Effacer les cookies</string>
+    <string name="webview_cookies_cleared_message">Cookies effacés</string>
+    <string name="webview_cloudflare_title">Vérification Cloudflare</string>
+    <string name="webview_cloudflare_message">Terminez la vérification sur cette page, puis revenez en arrière et réessayez.</string>
+    <string name="webview_unavailable_title">WebView est requis</string>
+    <string name="webview_unavailable_message">Installez ou activez Android System WebView pour ouvrir cette page.</string>
     <string name="settings_blocked_members_title">Membres bloqués</string>
     <string name="settings_unblock_label">Débloquer</string>
     <string name="settings_unblock_member_label">Débloquer @%1$s</string>
@@ -1704,7 +1997,7 @@
     <string name="settings_storage_summary">Utilisation du stockage, chapitres téléchargés</string>
     <string name="settings_privacy_title">Sécurité et confidentialité</string>
     <string name="settings_privacy_summary">Profil privé, visibilité, messages</string>
-    <string name="settings_advanced_summary">Optimisation de la batterie</string>
+    <string name="settings_advanced_summary">Optimisation de la batterie, réseau</string>
     <string name="settings_about_summary">Version et licences open source</string>
     <string name="settings_search_no_results">Aucun résultat trouvé</string>
     <string name="settings_search_clear_label">Effacer</string>
@@ -1721,6 +2014,33 @@
     <string name="settings_library_display_mode_label">Mode d’affichage</string>
     <string name="settings_shelves_title">Étagères</string>
     <string name="settings_shelf_sort_summary">Rendre les réglages de tri propres à chaque étagère</string>
+    <string name="settings_library_update_title">Mise à jour globale</string>
+    <string name="settings_library_update_interval_label">Mises à jour automatiques</string>
+    <string name="settings_library_update_off_label">Désactivé</string>
+    <string name="settings_library_update_12_hours_label">Toutes les 12 heures</string>
+    <string name="settings_library_update_daily_label">Tous les jours</string>
+    <string name="settings_library_update_2_days_label">Tous les 2 jours</string>
+    <string name="settings_library_update_3_days_label">Tous les 3 jours</string>
+    <string name="settings_library_update_weekly_label">Chaque semaine</string>
+    <string name="settings_library_update_restrictions_label">Restrictions matérielles pour les mises à jour automatiques</string>
+    <string name="settings_library_update_wifi_label">Uniquement en Wi-Fi</string>
+    <string name="settings_library_update_unmetered_label">Uniquement sur réseau illimité</string>
+    <string name="settings_library_update_charging_label">Lors de la charge</string>
+    <string name="settings_library_update_shelves_label">Étagères</string>
+    <!-- %1$s: the names of the shelves the update includes. -->
+    <string name="settings_library_update_include_summary">Inclure : %1$s</string>
+    <!-- %1$s: the names of the shelves the update excludes. -->
+    <string name="settings_library_update_exclude_summary">Exclure : %1$s</string>
+    <string name="settings_library_update_all_shelves_label">Toutes</string>
+    <string name="settings_library_update_no_shelf_label">Aucune</string>
+    <string name="settings_library_update_shelves_details">Les romans des étagères exclues ne seront pas mis à jour, même s’ils sont aussi sur des étagères incluses.</string>
+    <string name="settings_library_update_metadata_label">Actualiser automatiquement les métadonnées</string>
+    <string name="settings_library_update_metadata_summary">Vérifier s’il y a une nouvelle couverture ou un nouveau synopsis lors des mises à jour de la bibliothèque</string>
+    <string name="settings_library_update_smart_label">Mise à jour intelligente</string>
+    <string name="settings_library_update_skip_unread_label">Exclure s’il reste des chapitres à lire</string>
+    <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
+    <string name="settings_library_update_skip_unstarted_label">Exclure si la lecture n’a pas débuté</string>
+    <string name="settings_library_update_predict_label">Prédire la prochaine date de sortie</string>
     <string name="settings_profile_title">Profil</string>
     <string name="settings_private_profile_label">Profil privé</string>
     <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos citations et votre activité</string>
@@ -1842,7 +2162,12 @@
     <string name="error_api_language_invalid">Le code de langue est invalide.</string>
     <string name="error_api_novel_not_found">Aucun novel trouvé</string>
     <string name="error_api_chapter_not_found">Aucun chapitre trouvé</string>
+    <string name="error_api_edition_not_found">Aucune édition trouvée</string>
     <string name="error_api_genre_ids_required">Le paramètre genreIds est obligatoire</string>
+    <string name="error_api_source_unknown">Cette source ne fait pas partie des extensions</string>
+    <string name="error_api_address_not_on_source">L’adresse n’est pas sur le site de cette source</string>
+    <string name="error_api_source_language_mismatch">Cette source ne publie pas dans cette langue</string>
+    <string name="error_api_edition_full">Cette édition ne peut pas contenir plus de chapitres</string>
     <string name="error_api_shelf_not_found">Aucune étagère trouvée</string>
     <string name="error_api_shelf_name_taken">Vous avez déjà une étagère nommée « %1$s »</string>
     <string name="error_api_shelf_name_required">Le nom de l’étagère est obligatoire</string>
@@ -1854,6 +2179,7 @@
     <string name="error_api_shelf_or_novel_not_found">Étagère ou roman introuvable.</string>
     <string name="error_api_library_entry_exists">Ce roman est déjà dans votre bibliothèque</string>
     <string name="error_api_library_entry_not_found">Ce roman n’est pas dans votre bibliothèque</string>
+    <string name="error_api_chapter_map_mismatch">Les chapitres à reporter n’appartiennent pas à ces deux éditions</string>
     <string name="error_api_status_required">Le statut est obligatoire</string>
     <string name="error_api_favorite_exists">Ce chapitre est déjà dans vos favoris</string>
     <string name="error_api_favorite_not_found">Ce chapitre n’est pas dans vos favoris</string>
@@ -1875,6 +2201,15 @@
     <string name="error_api_quote_not_found">Citation introuvable</string>
     <string name="error_api_block_required">Le bloc est obligatoire</string>
     <string name="error_api_block_index_invalid">Index de bloc invalide</string>
+    <string name="error_api_anchor_invalid">Ce passage est introuvable : mettez l’application à jour.</string>
+    <string name="error_api_passage_hash_mismatch">Ce passage ne correspond pas au chapitre : rechargez le chapitre.</string>
+    <plurals name="error_api_excerpt_too_long">
+        <item quantity="one">Un extrait ne peut pas dépasser %1$d caractère.</item>
+        <item quantity="many">Un extrait ne peut pas dépasser %1$d caractères.</item>
+        <item quantity="other">Un extrait ne peut pas dépasser %1$d caractères.</item>
+    </plurals>
+    <string name="error_api_quote_text_invalid">La citation est vide ou contient des caractères impossibles à citer.</string>
+    <string name="error_api_annotation_spoiler_hidden">Ce passage est plus loin que votre lecture : révélez-le pour l’ouvrir.</string>
     <string name="error_api_selection_start_required">Le début de la sélection est obligatoire</string>
     <string name="error_api_selection_start_invalid">Début de sélection invalide</string>
     <string name="error_api_selection_end_required">La fin de la sélection est obligatoire</string>

@@ -7,25 +7,27 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.ChapterDetailResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
+import com.novelrealm.mobile.core.data.chapteractivity.PlacedChapter
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
-import com.novelrealm.mobile.core.data.reading.FavoriteRepository
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.data.reading.ChapterActivity
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository as NovelMarksRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.reader.failure.readerSiteFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,12 +42,15 @@ import kotlinx.coroutines.withContext
 /**
  * The chapter being read, its neighbours, and the reading progress the server keeps. The reading preferences come
  * from the same store as Profile › Reading, so that a change made from the reader shows there at once.
+ *
+ * The [marks] of the novel the page of the novel or an earlier reading left in memory open the chapter on its
+ * position at once, as Mihon reads its own database; without them, the chapter waits for those of the server, fetched
+ * beside its text. What the reader records goes into them too, for the page of the novel to show on its return.
  */
 class ReaderViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val chapterRepository: ChapterRepository,
-    private val progressRepository: ProgressRepository,
-    private val favoriteRepository: FavoriteRepository,
+    private val marks: NovelMarksRepository,
     private val preferencesStore: PreferencesStore,
     private val chapterActivity: ChapterActivityRepository,
 ) : ViewModel() {
@@ -60,12 +65,16 @@ class ReaderViewModel(
         initialValue = reading.value.copy(preferences = preferencesStore.state.value.reader),
     )
 
-    private val progress = ReaderProgress({ reading.value.chapter?.id }, { chapterId, read ->
-        reading.update { if (it.chapter?.id == chapterId) it.copy(isRead = read) else it }
-    }, progressRepository, ::write, ::notice)
+    private val novelId = reading.value.route.novelId
 
-    private val favorites = ReaderFavorites(favoriteRepository, { id, favorite ->
+    private val progress = ReaderProgress({ reading.value.chapter?.id }, { recorded ->
+        reading.update { if (it.chapter?.id == recorded.chapterId) it.copy(isRead = recorded.read) else it }
+        marks.kept.record(novelId, recorded)
+    }, marks.progressRepository, ::write, ::notice)
+
+    private val favorites = ReaderFavorites(marks.favoriteRepository, { id, favorite ->
         reading.update { if (it.chapter?.id == id) it.copy(isFavorite = favorite) else it }
+        marks.kept.bookmark(novelId, id, favorite)
     }, ::write, ::notice)
 
     private val writes = Mutex()
@@ -80,8 +89,17 @@ class ReaderViewModel(
     private var personalMissing = false
 
     init {
+        marks.kept.of(novelId)?.let { known ->
+            adopt(known)
+            personalLoaded.complete(Unit)
+        }
+
         loadChapter(requestedChapter)
-        viewModelScope.launch { loadNovel() }
+        viewModelScope.launch {
+            launch { loadChapterList(novelId) }
+            loadPersonal()
+            personalLoaded.complete(Unit)
+        }
     }
 
     fun onAction(action: ReaderAction) {
@@ -109,22 +127,24 @@ class ReaderViewModel(
         reading.update { it.copy(notices = it.notices + next) }
     }
 
-    private suspend fun loadNovel() = coroutineScope {
-        launch { loadChapterList(reading.value.route.novelId) }
-        loadPersonal()
-        personalLoaded.complete(Unit)
+    /** The marks kept while fresh, else the server's, which the chapter shown takes when they arrive after it. */
+    private suspend fun loadPersonal() {
+        val activity = marks.recent(novelId)
+
+        adopt(activity)
+        personalMissing = activity.progress == null || activity.bookmarks == null
+
+        if (!personalMissing) marks.kept.replace(novelId, progress.entries, favorites.ids)
     }
 
-    private suspend fun loadPersonal() = coroutineScope {
-        val novelId = reading.value.route.novelId
-        val savedProgress = async { progressRepository.getNovelProgress(novelId).dataOrNull() }
-        val savedFavorites = async { favoriteRepository.getForNovel(novelId).dataOrNull() }
-        val entries = savedProgress.await()
-        val bookmarks = savedFavorites.await()
+    private fun adopt(activity: ChapterActivity) {
+        activity.progress?.let(progress::adopt)
+        activity.bookmarks?.let(favorites::adopt)
+        reading.update { state ->
+            val shown = state.chapter?.id ?: return@update state
 
-        entries?.let { progress.entries = it.associateBy { entry -> entry.chapterId } }
-        bookmarks?.let { favorites.ids = it.map { favorite -> favorite.chapterId }.toSet() }
-        personalMissing = entries == null || bookmarks == null
+            state.copy(isFavorite = shown in favorites.ids, isRead = progress.entries[shown]?.read == true)
+        }
     }
 
     /**
@@ -157,9 +177,10 @@ class ReaderViewModel(
 
         load = viewModelScope.launch {
             val marks = chapterActivity.requestMarks(chapterId, viewModelScope)
+            val target = reading.value.route.passageAnchor(chapterId, chapterActivity, viewModelScope)
             val personal = if (kind == ChapterLoad.RETRY) retryNovel() else null
 
-            val result = chapterRepository.getChapter(chapterId)
+            val result = chapterRepository.getChapter(reading.value.route.novelId, chapterId)
             personalLoaded.await()
             personal?.join()
 
@@ -168,15 +189,17 @@ class ReaderViewModel(
             }
 
             when (result) {
-                is ApiResult.Success -> showChapter(chapterId, result.data)
+                is ApiResult.Success -> showChapter(chapterId, result.data, chapterActivity.place(result.data, target))
                 is ApiResult.Error -> reading.update {
-                    it.copy(isLoading = false, loadingAdjacent = false, error = result.toUiText(ServerUnavailable))
+                    it.copy(isLoading = false, loadingAdjacent = false, error = result.toUiText(ServerUnavailable),
+                        siteFailure = result.readerSiteFailure())
                 }
             }
         }
     }
 
-    private fun showChapter(chapterId: Long, chapter: ChapterDetailResponse) {
+    /** Shows [chapter] once its paragraphs are hashed, which its marks and the passage it opens on are [placed] by. */
+    private fun showChapter(chapterId: Long, chapter: ChapterText, placed: PlacedChapter) {
         val saved = progress.entries[chapterId]
         val route = savedStateHandle.showReading(chapterId, reading.value.route)
         val percent = route.openingPercent(chapterId, progress.entries)
@@ -192,12 +215,20 @@ class ReaderViewModel(
                 isLoading = false,
                 loadingAdjacent = false,
                 error = null,
+                siteFailure = null,
                 chapter = chapter,
                 initialPercent = percent,
                 initialPercentCountsText = progress.countsText(chapterId),
                 isFavorite = chapterId in favorites.ids,
                 isRead = saved?.read == true,
+                anchors = placed.anchors,
+                passage = placed.landing,
             ).withNeighbours()
+        }
+
+        // A comment whose passage is gone opens its thread apart; a quote has none, and says it is gone.
+        if (placed.landing is PassageLanding.Moved && route.commentId == NO_COMMENT) {
+            notice(UiText.Resource(R.string.reader_quote_moved_notice))
         }
     }
 
@@ -212,7 +243,9 @@ class ReaderViewModel(
 
         if (opened != state.chapter?.id || prepared == next) return
         prepared = next
-        viewModelScope.launch { chapterRepository.prepare(next, state.route.openingPercent(next, progress.entries)) }
+        viewModelScope.launch {
+            chapterRepository.prepare(state.route.novelId, next, state.route.openingPercent(next, progress.entries))
+        }
     }
 
     private fun shown(chapterId: Long) {
@@ -228,7 +261,7 @@ class ReaderViewModel(
         if (!newShowing) return
 
         write {
-            if (firstShowing && progressRepository.open(chapterId) is ApiResult.Error && opened == chapterId) {
+            if (firstShowing && marks.progressRepository.open(chapterId) is ApiResult.Error && opened == chapterId) {
                 opened = null
             }
 
@@ -253,16 +286,16 @@ class ReaderViewModel(
                 ReaderViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     chapterRepository = container.chapterRepository,
-                    progressRepository = container.progressRepository,
-                    favoriteRepository = container.favoriteRepository,
+                    marks = container.chapterActivityRepository,
                     preferencesStore = container.preferencesStore,
                     chapterActivity = ChapterActivityRepository(
                         container.notificationRepository,
                         container.passageRepository,
+                        container.anchorRepository,
                     ),
                 ).apply {
                     viewModelScope.launch {
-                        val book = container.novelRepository.cardBook(reading.value.route.novelId)
+                        val book = container.novelRepository.cardBook(novelId)
                         reading.update { it.copy(book = book) }
                     }
                 }

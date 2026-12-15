@@ -10,7 +10,7 @@ sealed interface GifPickerAction {
 
     data class ChangeQuery(val query: String) : GifPickerAction
 
-    /** A chip: it empties the field and shows its GIFs. */
+    /** A chip tapped while the reader types, or the page of the pager it settled on: it empties the field. */
     data class SelectShelf(val shelf: GifShelf) : GifPickerAction
 
     data object LoadMore : GifPickerAction

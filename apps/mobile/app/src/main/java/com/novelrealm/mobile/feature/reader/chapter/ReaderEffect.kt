@@ -141,7 +141,8 @@ private fun ReadingPositionEffect(
                     screen.focus.reached()
                     launch { screen.focus.highlight(opening.block) }
                 }
-                else -> Unit
+                // A passage gone from the text has no place on the page: its thread opens over where the page opens.
+                else -> screen.focus.reached()
             }
 
             screen.visit.initialized = true

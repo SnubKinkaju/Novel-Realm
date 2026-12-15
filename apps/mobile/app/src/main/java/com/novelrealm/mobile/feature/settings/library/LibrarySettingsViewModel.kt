@@ -8,7 +8,10 @@ import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.data.library.display.LibraryLayout
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateSettings
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateSettingsStore
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
+import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
@@ -25,6 +28,9 @@ internal data class LibrarySettingsUiState(
     val shelves: List<ShelfRowResponse> = emptyList(),
     val busy: Boolean = false,
     val error: ApiResult.Error? = null,
+    val update: LibraryUpdateSettings = LibraryUpdateSettings(),
+    /** The member whose shelves the update includes and excludes; null signed out, when the row is disabled. */
+    val account: Long? = null,
 )
 
 internal sealed interface LibrarySettingsAction {
@@ -32,11 +38,20 @@ internal sealed interface LibrarySettingsAction {
     data class Layout(val value: LibraryLayout) : LibrarySettingsAction
     data class Destination(val value: ShelfPreferenceResponse) : LibrarySettingsAction
     data class PerCategorySort(val value: Boolean) : LibrarySettingsAction
+    /** A change to the settings of the update of the library, which the member then chose on this device. */
+    data class Update(val change: (LibraryUpdateSettings) -> LibraryUpdateSettings) : LibrarySettingsAction
+    data class UpdateShelves(val included: Set<Long>, val excluded: Set<Long>) : LibrarySettingsAction
 }
 
-internal class LibrarySettingsViewModel(private val display: LibraryDisplayStore,
-    private val filing: ShelfFilingRepository) : ViewModel() {
-    private val state = MutableStateFlow(LibrarySettingsUiState(display.read().layout, display.perCategorySort))
+/** The settings of the library: its display, its shelves, and Mihon's global update kept by [updates]. */
+internal class LibrarySettingsViewModel(
+    private val display: LibraryDisplayStore,
+    private val filing: ShelfFilingRepository,
+    private val updates: LibraryUpdateSettingsStore,
+    private val session: SessionStore,
+) : ViewModel() {
+    private val state = MutableStateFlow(LibrarySettingsUiState(display.read().layout, display.perCategorySort,
+        update = updates.settings.value, account = session.userId()))
     val uiState: StateFlow<LibrarySettingsUiState> = state.asStateFlow()
 
     fun onAction(action: LibrarySettingsAction) {
@@ -51,11 +66,24 @@ internal class LibrarySettingsViewModel(private val display: LibraryDisplayStore
                 display.perCategorySort = action.value
                 state.update { it.copy(perCategorySort = action.value) }
             }
+            is LibrarySettingsAction.Update -> changeUpdate(action.change)
+            is LibrarySettingsAction.UpdateShelves -> state.value.account?.let { member ->
+                changeUpdate { it.withShelves(member, action.included, action.excluded) }
+            }
         }
     }
 
+    private fun changeUpdate(change: (LibraryUpdateSettings) -> LibraryUpdateSettings) {
+        updates.update { change(it).copy(chosen = true) }
+        state.update { it.copy(update = updates.settings.value) }
+    }
+
     private fun load() {
-        state.update { it.copy(layout = display.read().layout, error = null, busy = true) }
+        state.update {
+            it.copy(layout = display.read().layout, error = null, busy = true, update = updates.settings.value,
+                account = session.userId())
+        }
+
         viewModelScope.launch {
             val shelves = filing.summary()
             val preference = filing.preference()
@@ -80,7 +108,8 @@ internal class LibrarySettingsViewModel(private val display: LibraryDisplayStore
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                LibrarySettingsViewModel(container.libraryDisplayStore, container.shelfFilingRepository)
+                LibrarySettingsViewModel(container.libraryDisplayStore, container.shelfFilingRepository,
+                    container.libraryUpdateSettingsStore, container.sessionStore)
             }
         }
     }

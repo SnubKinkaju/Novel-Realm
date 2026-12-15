@@ -3,10 +3,15 @@ package com.novelrealm.mobile.feature.reader.passage.social
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.data.account.MentionPlace
+import com.novelrealm.mobile.core.data.anchor.AnchorTrio
+import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
+import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class PassageDraft(val text: String, val caret: Int, val gif: GifResponse?, val spoiler: Boolean,
@@ -21,11 +26,22 @@ internal data class PassageDraft(val text: String, val caret: Int, val gif: GifR
     }
 }
 
-internal fun PassageSocialUiState.commentRequest(block: Int, mentioned: List<Long>) = CreatePassageCommentRequest(
-    blockIndex = block, body = draft.trim(), spoiler = spoiler, parentId = replyTo?.id, mentionedUserIds = mentioned,
-    gifUrl = attachedGif?.url, gifPreviewUrl = attachedGif?.previewUrl,
-    gifId = attachedGif?.id?.takeIf { it.isNotBlank() }, gifWidth = attachedGif?.width, gifHeight = attachedGif?.height,
-)
+/**
+ * The comment of the draft on the paragraph at [block], with the anchor and the excerpt of the paragraph when the
+ * [anchors] of the chapter hold it.
+ */
+internal fun PassageSocialUiState.commentRequest(block: Int, mentioned: List<Long>, anchors: ChapterAnchors?):
+    CreatePassageCommentRequest {
+    val anchor = anchors.anchorOf(block)
+
+    return CreatePassageCommentRequest(
+        blockIndex = block, body = draft.trim(), spoiler = spoiler, parentId = replyTo?.id,
+        mentionedUserIds = mentioned, gifUrl = attachedGif?.url, gifPreviewUrl = attachedGif?.previewUrl,
+        gifId = attachedGif?.id?.takeIf { it.isNotBlank() }, gifWidth = attachedGif?.width,
+        gifHeight = attachedGif?.height, textHash = anchor?.textHash, prevHash = anchor?.previousHash,
+        nextHash = anchor?.nextHash, excerpt = anchor?.let { anchors?.excerptAt(block) },
+    )
+}
 
 internal fun PassageSocialUiState.afterPost(block: Int, created: PassageCommentResponse,
     parent: Long?): PassageSocialUiState {
@@ -42,8 +58,9 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
     private val update: ((PassageSocialUiState) -> PassageSocialUiState) -> Unit) {
     private val drafts = mutableMapOf<Int, PassageDraft>()
 
+    /** A passage gone from the text takes no comment: its thread shows no composer, and opens none. */
     fun edit(action: PassageSocialAction.Draft) {
-        if (state.value.isSending) return
+        if (state.value.isSending || state.value.moved != null) return
 
         when (action) {
             is PassageSocialAction.PickMention -> {
@@ -64,7 +81,7 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
         }
     }
 
-    fun open(blockIndex: Int, sending: Boolean) {
+    fun open(blockIndex: Int, sending: Boolean, moved: MovedPassage?) {
         val previous = state.value
         val saved = drafts.remove(blockIndex)
 
@@ -79,7 +96,7 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
         }
 
         update {
-            val opened = it.withThreadOpened(blockIndex).copy(isSending = sending)
+            val opened = it.withThreadOpened(blockIndex, moved).copy(isSending = sending)
             saved?.restore(opened) ?: opened
         }
     }
@@ -103,3 +120,44 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
         }
     }
 }
+
+/**
+ * The passages the thread of [block] is made of, each as stored, its index included, which tells apart identical
+ * lines: the paragraph as hashed now, then the passages placed on it, whose comments may hang on a former text of it,
+ * and the one a link opened the thread for. A thread of a passage gone from the text is made of that passage alone.
+ */
+internal fun PassageSocialUiState.threadAnchors(block: Int, anchors: ChapterAnchors?): List<StoredAnchor> {
+    moved?.takeIf { block == NO_BLOCK }?.let { return it.anchors }
+
+    val current = anchors.anchorOf(block)?.let { StoredAnchor(block, it.textHash, it.previousHash, it.nextHash) }
+    val linked = landed?.takeIf { block == threadBlock }
+
+    return (listOfNotNull(current) + placed[block].orEmpty().map { it.stored } + listOfNotNull(linked))
+        .distinctBy { it.blockIndex to it.trio }
+}
+
+/** The paragraph of the open thread when [after] places other passages on it, whose thread is then read again. */
+internal fun PassageSocialUiState.threadReplacedIn(after: PassageSocialUiState, anchors: ChapterAnchors?): Int? {
+    val block = threadBlock?.takeIf { it == after.threadBlock } ?: return null
+
+    val before = threadAnchors(block, anchors).map { anchor -> anchor.blockIndex to anchor.trio }
+    val now = after.threadAnchors(block, anchors).map { anchor -> anchor.blockIndex to anchor.trio }
+
+    return block.takeIf { before != now }
+}
+
+/**
+ * Where the mentions of the open thread are suggested from: the members of the thread of the passage placed on its
+ * paragraph with the most comments, else of the paragraph as hashed now, each named as stored.
+ */
+internal fun PassageSocialUiState.mentionPlace(chapterId: Long, anchors: ChapterAnchors?): MentionPlace? =
+    threadBlock?.let { block ->
+        val mostCommented = placed[block].orEmpty().filter { it.commentCount > 0 }.maxByOrNull { it.commentCount }
+        val passage = mostCommented?.stored ?: threadAnchors(block, anchors).firstOrNull()
+
+        MentionPlace.Passage(chapterId, passage?.blockIndex ?: block, replyTo?.id, passage?.trio)
+    }
+
+/** The anchor of the paragraph at [block] as hashed now; null without the hashes of the chapter, or past its end. */
+internal fun ChapterAnchors?.anchorOf(block: Int): AnchorTrio? =
+    this?.takeIf { block in it.hashes.indices }?.anchorAt(block)

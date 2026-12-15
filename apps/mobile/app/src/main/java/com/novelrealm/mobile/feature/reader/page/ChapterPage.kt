@@ -36,15 +36,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.novel.displayTitle
-import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
 import com.novelrealm.mobile.core.ui.visibility.onContentVisible
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.chapter.breakableHeading
+import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 import com.novelrealm.mobile.feature.reader.passage.text.ChapterTextPanel
 import com.novelrealm.mobile.feature.reader.passage.text.wordCount
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
@@ -64,7 +64,7 @@ data class PageDisplay(
 )
 
 data class ChapterPageContent(
-    val chapter: ChapterDetailResponse,
+    val chapter: ChapterText,
     val next: ChapterResponse?,
     val display: PageDisplay,
     val isRead: Boolean = false,
@@ -196,7 +196,7 @@ private fun PinWhileSelected(quote: QuoteSelectionState, index: Int) {
  * list.
  */
 @Composable
-private fun rememberPageType(style: ReaderStyle, chapter: ChapterDetailResponse, words: Int, fullscreen: Boolean):
+private fun rememberPageType(style: ReaderStyle, chapter: ChapterText, words: Int, fullscreen: Boolean):
     PageType {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
@@ -212,17 +212,15 @@ private fun rememberPageType(style: ReaderStyle, chapter: ChapterDetailResponse,
             window.height - insets.getTop(density) - insets.getBottom(density),
         )
 
-        val title = chapter.displayTitle.resolve()
+        val title = breakableHeading(chapter.displayTitle.resolve())
         val headingHeight = remember(measurer, title, estimate.width, inset, words, typography) {
             val titleStyle = typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
             val width = (estimate.width - 2 * inset).coerceAtLeast(1)
             val titleHeight = measurer.measure(title, titleStyle, constraints = Constraints.fixedWidth(width))
                 .size.height
-            val label = if (titleNamesNumber(title, chapter.chapterNumber)) 0f
-                else typography.labelSmall.lineHeight.toPx() + NrSpace.sm.toPx()
             val meta = if (words > 0) NrSpace.md.toPx() + typography.labelMedium.lineHeight.toPx() else 0f
 
-            (NrSpace.xxl * 2 + NrSpace.md + NrSpace.hair * 3).toPx() + label + titleHeight + meta
+            (NrSpace.xxl * 2 + NrSpace.md + NrSpace.hair * 3).toPx() + titleHeight + meta
         }
 
         PageType(measurer, style.textStyle, inset, style.paragraphSpacing.roundToPx(),

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
@@ -24,11 +25,12 @@ internal fun quotesKey(chapterId: Long): String = "quotes-$chapterId"
 /**
  * Creates a quote from the reader. Kept apart from the comments of the chapter: quoting is private and commenting
  * public, and one state for both would make each know the rules of the other, hence its own ViewModel rather than the
- * passage's.
+ * passage's. The quote carries the anchor of its passage, from the paragraphs the reader hashed for the chapter.
  */
 class ChapterQuoteViewModel(
     private val chapterId: Long,
     private val quoteRepository: QuoteRepository,
+    private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(ChapterQuoteUiState())
@@ -67,7 +69,7 @@ class ChapterQuoteViewModel(
 
         if (current.isSaving) return
 
-        val request = range.toRequest()
+        val request = range.toRequest(anchorRepository.cached(chapterId))
 
         mutableUiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
@@ -91,7 +93,10 @@ class ChapterQuoteViewModel(
 
     companion object {
         fun factory(chapterId: Long): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ChapterQuoteViewModel(chapterId, appContainer().quoteRepository) }
+            initializer {
+                val container = appContainer()
+                ChapterQuoteViewModel(chapterId, container.quoteRepository, container.anchorRepository)
+            }
         }
     }
 }

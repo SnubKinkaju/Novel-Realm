@@ -46,8 +46,9 @@ internal fun librarySearchScreen(
 }
 
 /**
- * The display of the library, then Mihon's « Catégories » group: the shelf of new novels, and the sort per shelf.
- * Until the account answers, the shelf of new novels shows the server's default, disabled, so no row moves.
+ * The display of the library, then Mihon's « Catégories » group: the shelf of new novels, and the sort per shelf; then
+ * Mihon's « Global update ». Until the account answers, the shelf of new novels shows the server's default, disabled,
+ * so no row moves.
  */
 internal fun libraryPreferences(state: LibrarySettingsUiState, label: (UiText) -> String,
     onAction: (LibrarySettingsAction) -> Unit):
@@ -68,5 +69,6 @@ internal fun libraryPreferences(state: LibrarySettingsUiState, label: (UiText) -
             Preference.Switch(label(UiText.Resource(R.string.settings_shelf_sort_summary)), state.perCategorySort,
                 { onAction(LibrarySettingsAction.PerCategorySort(it)) }),
         )),
+        libraryUpdatePreferences(state, label, onAction),
     )
 }

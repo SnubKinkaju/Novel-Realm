@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.app.notify.display
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.SourceKind
@@ -12,6 +14,11 @@ private const val EXTRA_COMMENT_ID = "${EXTRA_PREFIX}commentId"
 private const val EXTRA_BLOCK = "${EXTRA_PREFIX}block"
 private const val EXTRA_OPEN_COMMENTS = "${EXTRA_PREFIX}openComments"
 private const val NONE = -1L
+private const val OPEN_FLAGS =
+    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+
+/** The id of a notification the app posts by itself, which the server does not know: opening it marks nothing read. */
+const val LOCAL_NOTIFICATION_ID = 0L
 
 /** Where the event of a notification happened, as the server names it; any of it may be gone. */
 data class PushPlace(
@@ -79,4 +86,20 @@ fun pushTargetOf(intent: Intent): PushTarget? {
         block = intent.getIntExtra(EXTRA_BLOCK, NONE.toInt()).takeIf { it != NONE.toInt() },
         openComments = intent.getBooleanExtra(EXTRA_OPEN_COMMENTS, false),
     )
+}
+
+/**
+ * Opens the activity of the app at [target], or simply the app when it is null, as a tap on a notification does: the
+ * manifest launches it singleTop, so a running app receives the target in `onNewIntent`. The intent names no launcher
+ * action, which Android would match to the running task and only bring forward, dropping the target. [request] keeps
+ * the intents of notifications apart, their extras not counting.
+ */
+fun openAppIntent(context: Context, target: PushTarget?, request: Int): PendingIntent? {
+    val component = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return null
+    val intent = Intent().setComponent(component).addFlags(OPEN_FLAGS)
+
+    target?.writeTo(intent)
+
+    return PendingIntent.getActivity(context, request, intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }

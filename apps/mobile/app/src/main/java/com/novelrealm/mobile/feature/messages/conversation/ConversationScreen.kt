@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -69,7 +70,7 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     MoveWhenResumed(state.anchor != null) {
         state.anchor?.let {
             viewModel.onAction(ConversationAction.AnchorOpened)
-            navigation.onChapter(it.novelId, it.chapterId, it.blockIndex)
+            navigation.onChapter(it.novelId, it.chapterId, StoredAnchor.of(it))
         }
     }
 

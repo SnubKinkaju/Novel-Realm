@@ -40,7 +40,7 @@ class LibraryViewModel internal constructor(
     private val filing: ShelfFilingRepository,
     private val displayStore: LibraryDisplayStore,
     private val snapshotStore: LibrarySnapshotStore,
-    entries: LibraryRepository,
+    private val entries: LibraryRepository,
     progress: ProgressRepository,
 ) : ViewModel() {
     private val reader = snapshotStore.currentOwner
@@ -64,6 +64,7 @@ class LibraryViewModel internal constructor(
     private val freshness = Freshness()
     private var unreadNotifications: Long? = null
     private var refreshJob: Job? = null
+    private var headersJob: Job? = null
 
     init {
         // Preloaded since the start of the process, the snapshot is usually there already: then this applies it before
@@ -129,6 +130,9 @@ class LibraryViewModel internal constructor(
             }
             is LibraryAction.ApplyBatch -> apply(action.action)
             is LibraryAction.ShowDownloads -> state.update { it.withDownloads(action.downloads) }
+            // An update of the library that ended brings new chapters: the library loads again, without the pull.
+            LibraryAction.UpdateFinished -> refresh(pull = false)
+            is LibraryAction.Notify -> state.update { it.withNotice(action.text) }
             else -> shelves.edit(state.value, action)
         }
     }
@@ -155,13 +159,21 @@ class LibraryViewModel internal constructor(
 
     /**
      * The shelves, the preference and the remembered tab are asked together, so the grid needs one round trip; a
-     * second page is asked only when the shelves no longer hold the remembered tab.
+     * second page is asked only when the shelves no longer hold the remembered tab. The headers of the covers are asked
+     * again beside them, the novels of the library having perhaps changed, without holding the page.
      */
     private fun refresh(pull: Boolean) {
         refreshJob?.cancel()
+        headersJob?.cancel()
         covers.refresh()
         freshness.invalidate()
         state.update { it.copy(refreshing = pull, display = displayStore.read()) }
+        headersJob = viewModelScope.launch {
+            val headers = entries.coverHeaders()
+
+            state.update { it.copy(coverHeaders = headers) }
+        }
+
         refreshJob = viewModelScope.launch {
             val shelves = async { filing.summary() }
             val preference = async { filing.preference() }

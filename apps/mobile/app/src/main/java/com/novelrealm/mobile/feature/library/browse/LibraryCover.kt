@@ -65,6 +65,7 @@ internal data class LibraryCoverUiState(
     val downloadBadge: Int? = null,
     val selected: Boolean = false,
     val resume: CoverResume? = null,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 internal data class CoverResume(val chapterId: Long, val label: UiText)
@@ -78,7 +79,8 @@ internal fun LibraryUiState.coverOf(item: LibraryItemResponse): LibraryCoverUiSt
         unreadBadge = unread.takeIf { display.unreadBadge && it > 0 },
         downloadBadge = downloads.countOf(item.novel.id).takeIf { display.downloadBadge && it > 0 },
         selected = item.novel.id in selection,
-        resume = target?.let { CoverResume(it.chapterId, coverPlayLabel(item.novel.title, it)) })
+        resume = target?.let { CoverResume(it.chapterId, coverPlayLabel(item.novel.title, it)) },
+        headers = coverHeaders[item.novel.id].orEmpty())
 }
 
 private data class CoverActions(val click: () -> Unit, val hold: () -> Unit, val resume: (() -> Unit)?)
@@ -147,5 +149,6 @@ private fun CountBadges(cover: LibraryCoverUiState) {
 @Composable
 private fun Artwork(cover: LibraryCoverUiState, ratio: Float, modifier: Modifier = Modifier) {
     NovelCover(cover.coverUrl, null, modifier,
-        CoverFrame(ratio, MaterialTheme.shapes.extraSmall, artworkKey = cover.id.toString()))
+        CoverFrame(ratio, MaterialTheme.shapes.extraSmall, artworkKey = cover.id.toString(), headers = cover.headers,
+            library = true))
 }

@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.reader.quote.selection
 
 import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
+import com.novelrealm.mobile.core.ui.readertext.isServerWhitespace
 
 internal const val MAX_QUOTE_LENGTH = 500
 
@@ -84,10 +86,53 @@ private fun String.selectionOffset(requested: Int, boundary: QuoteBoundary): Int
     return if (boundary == QuoteBoundary.START) offset - 1 else offset + 1
 }
 
-/** The request that keeps this range as a quote, as the server anchors it. */
-internal fun QuoteRange.toRequest(): CreateQuoteRequest = CreateQuoteRequest(
-    blockIndex = start.block,
-    startOffset = start.offset,
-    endOffset = end.offset,
-    endBlockIndex = end.block.takeIf { it != start.block },
-)
+/**
+ * The request that keeps this range as a quote. With the [anchors] of the chapter it also carries what the server
+ * checks against its own text: the words selected, cut as it cuts them, the anchor of the first paragraph and, over
+ * several paragraphs, the hashes of the last one and of the whole range.
+ */
+internal fun QuoteRange.toRequest(anchors: ChapterAnchors?): CreateQuoteRequest {
+    val offsets = CreateQuoteRequest(
+        blockIndex = start.block,
+        startOffset = start.offset,
+        endOffset = end.offset,
+        endBlockIndex = end.block.takeIf { it != start.block },
+    )
+
+    if (anchors == null || !fits(anchors.blocks)) return offsets
+
+    val anchor = anchors.anchorAt(start.block)
+    val several = end.block != start.block
+
+    return offsets.copy(
+        text = quotedText(anchors.blocks).takeIf(::isQuotable),
+        textHash = anchor.textHash,
+        prevHash = anchor.previousHash,
+        nextHash = anchor.nextHash,
+        endTextHash = anchors.hashes[end.block].takeIf { several },
+        rangeHash = anchors.rangeHashOf(start.block, end.block).takeIf { several },
+    )
+}
+
+/**
+ * The words of the range as the server cuts them (`QuoteSelectionValidator.QuoteRange.capture`): its paragraphs apart,
+ * without the spaces that open or close the selection.
+ */
+private fun QuoteRange.quotedText(blocks: List<String>): String = (start.block..end.block).joinToString(
+    separator = PARAGRAPH_BREAK,
+) { index ->
+    val offsets = offsetsIn(index, blocks[index].length)
+    val part = blocks[index].substring(offsets.first, offsets.last + 1)
+    val opened = if (index == start.block) part.trimStart(::isServerWhitespace) else part
+
+    if (index == end.block) opened.trimEnd(::isServerWhitespace) else opened
+}
+
+/**
+ * Whether the server takes [text] as the words of a quote: not blank, within the limit, and with no control character
+ * but the line breaks and tabs. Otherwise the server cuts the words itself from the offsets.
+ */
+private fun isQuotable(text: String): Boolean = !text.all(::isServerWhitespace) && text.length <= MAX_QUOTE_LENGTH &&
+    text.none { it.category == CharCategory.CONTROL && it != '\n' && it != '\t' }
+
+private const val PARAGRAPH_BREAK = "\n\n"

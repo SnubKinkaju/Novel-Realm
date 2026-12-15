@@ -2,8 +2,10 @@ package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.client.model.PassageActivityResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.UserSearchResponse
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -18,12 +20,31 @@ import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 
 private const val MENTION_TRIGGER = "@"
 
+/**
+ * Passages gone from the text of the chapter, by their [anchors] as stored, whose comments show apart with what they
+ * kept of the text, [excerpt], when one of them names it.
+ */
+data class MovedPassage(val anchors: List<StoredAnchor>, val excerpt: String? = null)
+
 data class PassageSocialUiState(
-    /** Keyed by the block's current index, which the server re-anchors after a re-ingestion of the chapter. */
+    /** Keyed by the index of the paragraph shown, where the anchors of the passages place their marks. */
     val activity: Map<Int, BlockActivityResponse> = emptyMap(),
     /** Comments whose passage left the chapter: they are reported at the end of the chapter. */
     val orphanedComments: Long = 0,
+    /** The anchors of the commented passages gone from the text, whose thread the end of the chapter opens. */
+    val orphans: List<StoredAnchor> = emptyList(),
+    /**
+     * The passages placed on each paragraph, as the server lists them: their comments make its thread, and the
+     * reactions of the member on them are removed by their anchors.
+     */
+    val placed: Map<Int, List<PassageActivityResponse>> = emptyMap(),
+    /** The paragraphs holding a passage edited since, or placed beside one of its neighbours only. */
+    val changed: Set<Int> = emptySet(),
+    /** The paragraph of the open thread, `NO_BLOCK` for the thread of the passage [moved] out of the text. */
     val threadBlock: Int? = null,
+    val moved: MovedPassage? = null,
+    /** The passage a link opened the thread for, whose comments the thread holds before the marks place it. */
+    val landed: StoredAnchor? = null,
     val thread: List<PassageCommentResponse> = emptyList(),
     val threadLoading: Boolean = false,
     val threadLoadFailed: Boolean = false,
@@ -54,12 +75,21 @@ data class PassageSocialUiState(
     val draftBlock: Int? = null,
     val highlightedCommentId: Long? = null,
 ) {
+    /** A passage gone from the text takes no comment: the server anchors a comment on a paragraph of the text. */
     val canSend: Boolean
-        get() = !isSending && hasContent && draft.length <= PassageRepository.MAX_BODY_LENGTH
+        get() = !isSending && hasContent && draft.length <= PassageRepository.MAX_BODY_LENGTH && moved == null
 
-    /** The messages of the open thread, replies included, as the mark of its paragraph counts them. */
+    /**
+     * The messages of the open thread, replies included, as the mark of its paragraph counts them, or as loaded for a
+     * passage gone from the text, which has no mark.
+     */
     val threadCommentCount: Long
-        get() = threadBlock?.let { activity[it]?.commentCount } ?: 0L
+        get() = if (moved != null) thread.sumOf { 1L + it.replies.size }
+        else threadBlock?.let { activity[it]?.commentCount } ?: 0L
+
+    /** Whether the passage of the open thread changed since some of its comments were written. */
+    val threadChanged: Boolean
+        get() = moved == null && threadBlock in changed
 
     private val hasContent: Boolean
         get() = draft.isNotBlank() || attachedGif != null
@@ -90,9 +120,11 @@ internal fun PassageSocialUiState.afterDraft(action: PassageSocialAction.Draft):
 internal fun PassageSocialUiState.replyMention(comment: PassageCommentResponse): UserSearchResponse? =
     comment.asMentionCandidate()?.takeIf { draft.isEmpty() }
 
-internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int): PassageSocialUiState =
+internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int, moved: MovedPassage?): PassageSocialUiState =
     (if (draftBlock == blockIndex) this else withDraftCleared()).copy(
         threadBlock = blockIndex,
+        moved = moved,
+        landed = null,
         draftBlock = blockIndex,
         thread = emptyList(),
         threadLoading = true,
@@ -103,6 +135,8 @@ internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int): PassageSoci
 
 internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = copy(
     threadBlock = null,
+    moved = null,
+    landed = null,
     editing = false,
     threadLoading = false,
     threadLoadFailed = false,

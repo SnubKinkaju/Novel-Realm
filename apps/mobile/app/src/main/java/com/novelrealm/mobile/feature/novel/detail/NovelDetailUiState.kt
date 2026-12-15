@@ -4,6 +4,7 @@ import com.novelrealm.client.model.ChapterListViewResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.client.model.NovelResumeResponse
+import com.novelrealm.mobile.core.data.source.sheet.NovelSite
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.data.reading.ChapterProgress
@@ -42,7 +43,8 @@ data class NovelDetailUiState(
     val swipes: ChapterSwipeMode = ChapterSwipeMode.STANDARD,
     val selection: ChapterSelectionUiState = ChapterSelectionUiState(),
     val filter: ChapterListFilter = ChapterListFilter(),
-    val ascending: Boolean = true,
+    /** As Mihon's default, and as the page of a novel on its site: the newest chapters first. */
+    val ascending: Boolean = false,
     val searchOpen: Boolean = false,
     val isRefreshing: Boolean = false,
     val listError: UiText? = null,
@@ -55,6 +57,8 @@ data class NovelDetailUiState(
     /** The ordered chapters the ViewModel keeps until their key changes; see [orderedChapters]. */
     val listing: ChapterListing = ChapterListing(),
     val chapterTitlePattern: String = "%s",
+    /** The site the header names, and the source its genres are searched in and its WebView opens. */
+    val site: NovelSite? = null,
 ) {
     val orderKey: ChapterOrderKey
         get() = ChapterOrderKey(chapters, filter, ascending, progress.takeIf { filter.read != ReadFilter.ALL },

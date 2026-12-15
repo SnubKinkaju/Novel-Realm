@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -14,8 +13,6 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val SUMMARY_TAG_PREFIX = "summary:"
-private const val OPEN_FLAGS =
-    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
 
 // Notifications are told apart by their tag, the id of the server, which a Long would overflow as the Int id.
 private const val NOTIFICATION_ID = 0
@@ -97,24 +94,7 @@ class PushNotifier(context: Context) {
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
 
-    /**
-     * Opens the activity of the app, which the manifest launches singleTop: a running app receives the target in
-     * `onNewIntent`. The intent names no launcher action, which Android would match to the running task and only bring
-     * forward, dropping the target. One request code per notification keeps their intents apart.
-     */
-    private fun openIntent(target: PushTarget?): PendingIntent? {
-        val component = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)?.component
-            ?: return null
-
-        val intent = Intent().setComponent(component).addFlags(OPEN_FLAGS)
-
-        target?.writeTo(intent)
-
-        return PendingIntent.getActivity(
-            appContext,
-            target?.notificationId?.hashCode() ?: 0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-    }
+    // One request code per notification keeps their intents apart.
+    private fun openIntent(target: PushTarget?): PendingIntent? =
+        openAppIntent(appContext, target, target?.notificationId?.hashCode() ?: 0)
 }

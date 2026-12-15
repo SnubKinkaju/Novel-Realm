@@ -20,8 +20,8 @@ import com.novelrealm.mobile.R
 internal fun LazyListScope.chapterListSection(content: ChapterListContent, onAction: (NovelDetailAction) -> Unit) {
     if (content.chapters.isNotEmpty()) {
         items(content.chapters, key = { it.id }, contentType = { "chapter" }) { chapter ->
-            val label = remember(chapter.createdAt, content.day) {
-                relativeDayLabel(chapter.createdAt, content.day)
+            val label = remember(chapter.shownDate, content.day) {
+                relativeDayLabel(chapter.shownDate, content.day)
             }.resolve()
 
             ChapterRow(content.rowOf(chapter, label), onAction)

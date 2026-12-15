@@ -50,8 +50,17 @@ sealed interface NovelDetailAction {
 
     data object OpenReviews : NovelDetailAction
 
+    /** Mihon's WebView action: the page of the novel on its site, when the member added its extension. */
+    data object OpenWebView : NovelDetailAction
+
+    /** A tap on a genre: searched in the source of the novel when it is added, as in Mihon, else on the server. */
+    data class SearchGenre(val name: String, val id: Long) : NovelDetailAction
+
     /** « Envoyer en message »: the novel goes to the sheet of the root. */
     data object SendTo : NovelDetailAction
+
+    /** Mihon's migration of a novel of the library to another source. */
+    data object Migrate : NovelDetailAction
 
     /** A download of chapters, which the downloads' own ViewModel handles once the screen chose the chapters. */
     data class Download(val request: ChapterDownloadRequest) : NovelDetailAction

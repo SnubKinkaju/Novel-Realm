@@ -102,6 +102,11 @@
             android:name=".app.offline.DownloadActionReceiver"
             android:exported="false" />
 
+        <!-- The Cancel, Mark as read and Download buttons of the notifications of the library update (app/libraryupdate). -->
+        <receiver
+            android:name=".app.libraryupdate.LibraryUpdateActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name=".core.data.quotecard.CardFileProvider"
             android:authorities="${applicationId}.cards"
@@ -110,7 +115,10 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/quote_card_files" />
         </provider>
 
-        <!-- Shares the downloaded APK of an update with the installer, which cannot read the cache of the app. -->
+        <!--
+            Shares the downloaded APK of an update with the installer, which cannot read the cache of the app, and the
+            file of the failures of the library update with a reader of text.
+        -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

@@ -18,6 +18,9 @@ sealed interface ReaderAction {
 
     data object Retry : ReaderAction
 
+    /** Opens the page of the chapter on its site, as Mihon's « Open in WebView » of a reader error. */
+    data class OpenWebView(val url: String) : ReaderAction
+
     data object ToggleFavorite : ReaderAction
 
     /** “Send in a message” for the chapter read. */

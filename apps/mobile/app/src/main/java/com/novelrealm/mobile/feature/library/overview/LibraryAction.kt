@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.library.overview
 import com.novelrealm.client.model.ShelfPreferenceResponse
 import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
 import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadAction
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
 import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
@@ -12,6 +13,12 @@ sealed interface LibraryAction {
     data object OpenRandom : LibraryAction
     data class Start(val unreadNotifications: Long) : LibraryAction
     data object Refresh : LibraryAction
+    /** The pull of the library: it loads again, and the open shelf updates, as in Mihon. */
+    data object Pull : LibraryAction
+    data object UpdateLibrary : LibraryAction
+    data object UpdateShelf : LibraryAction
+    data class Notify(val text: UiText) : LibraryAction
+    data object UpdateFinished : LibraryAction
     data class Browse(val criteria: LibraryCriteria) : LibraryAction
     data object LoadMore : LibraryAction
     data class VisibleCovers(val ids: Set<Long>) : LibraryAction
@@ -32,6 +39,8 @@ sealed interface LibraryAction {
     data class OpenChapter(val novelId: Long, val chapterId: Long) : LibraryAction
     data object OpenExplore : LibraryAction
     data class OpenTask(val task: LibraryTask) : LibraryAction
+    /** Mihon's migration of the novels selected: the selection ends and the choice of the target sources opens. */
+    data class Migrate(val novelIds: List<Long>) : LibraryAction
     data class Downloads(val action: LibraryDownloadAction) : LibraryAction
     data class ShowDownloads(val downloads: LibraryDownloadUiState) : LibraryAction
 }

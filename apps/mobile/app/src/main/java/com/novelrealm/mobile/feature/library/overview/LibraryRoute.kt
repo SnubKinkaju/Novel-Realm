@@ -17,6 +17,8 @@ data class LibraryNavigation(
     val onOpenChapter: (Long, Long) -> Unit,
     val onOpenExplore: () -> Unit,
     val onTask: (LibraryTaskRoute) -> Unit,
+    /** Mihon's migration of the novels selected. */
+    val onMigrate: (novelIds: List<Long>) -> Unit = {},
     val selection: TabSelection = TabSelection(),
     val scrollToTop: Flow<Unit> = emptyFlow(),
     val bell: () -> NotificationBellSpec? = { null },

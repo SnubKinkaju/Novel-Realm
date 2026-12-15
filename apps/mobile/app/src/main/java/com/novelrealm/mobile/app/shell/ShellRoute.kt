@@ -1,9 +1,12 @@
 package com.novelrealm.mobile.app.shell
 
+import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.cardprinter.printingCards
 import com.novelrealm.mobile.app.navigation.profile.profileContentRoute
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBar
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
@@ -22,7 +25,6 @@ import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedScreen
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -74,12 +76,21 @@ internal fun inboxBell(unread: Long, open: (Any) -> Unit) = NotificationBellSpec
 
 /**
  * The Fil's tab. A post opens through [open], full screen over the shell like a novel, so that its page has no bottom
- * bar and the bar comes back with the Fil as it was, with no change of height under either screen. Its bar shows the
- * shell's [bell] and the count of conversations with [unreadMessages].
+ * bar and the bar comes back with the Fil as it was, with no change of height under either screen. [shell] adds what
+ * the shell lends it: its bell, the count of unread conversations, the requests to go to the top and its bottom bar.
  */
-internal fun EntryProviderScope<NavKey>.feedDestinations(open: (Any) -> Unit, topRequest: Flow<Unit>,
-    bell: () -> NotificationBellSpec?, unreadMessages: () -> Long) {
-    val routes = feedNavigation(open, open).copy(bell = bell, unreadMessages = unreadMessages, scrollToTop = topRequest)
+internal fun EntryProviderScope<NavKey>.feedDestinations(open: (Any) -> Unit,
+    shell: (FeedNavigation) -> FeedNavigation) {
+    val routes = shell(feedNavigation(open, open))
 
     entry<FeedRoute> { FeedScreen(routes.printingCards()) }
+}
+
+/** How far the bar has left under the screen [top]: only the Fil's slides away with its list, as X's does. */
+internal fun barHidden(top: NavKey, hidden: Float): Float = if (top == FeedRoute) hidden else 0f
+
+/** The bottom bar of the shell, which slides away with the Fil's header while the Fil is the screen shown. */
+@Composable
+internal fun ShellBottomBar(top: () -> NavKey, hiding: NrHidingBarState, bar: @Composable () -> Unit) {
+    NrHidingBar({ barHidden(top(), hiding.hidden) }, content = bar)
 }

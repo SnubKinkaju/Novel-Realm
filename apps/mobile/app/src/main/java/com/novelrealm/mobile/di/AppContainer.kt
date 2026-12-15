@@ -3,6 +3,7 @@ package com.novelrealm.mobile.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.novelrealm.client.api.AnnotationAnchorApi
 import com.novelrealm.client.api.AuthApi
 import com.novelrealm.client.api.CategoryApi
 import com.novelrealm.client.api.ChapterApi
@@ -14,7 +15,6 @@ import com.novelrealm.client.api.ChapterMentionApi
 import com.novelrealm.client.api.ChapterProgressApi
 import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.api.DirectMessageApi
-import com.novelrealm.client.api.GenreApi
 import com.novelrealm.client.api.GifApi
 import com.novelrealm.client.api.GifFavoriteApi
 import com.novelrealm.client.api.HistoryApi
@@ -22,9 +22,11 @@ import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.api.UpdatesApi
 import com.novelrealm.client.api.LibraryBatchApi
 import com.novelrealm.client.api.LibraryBrowseApi
+import com.novelrealm.client.api.LibraryEditionApi
 import com.novelrealm.client.api.LibraryEntryApi
 import com.novelrealm.client.api.LibraryFilingApi
 import com.novelrealm.client.api.LibraryMarkApi
+import com.novelrealm.client.api.LibraryNewsApi
 import com.novelrealm.client.api.MemberCommentsApi
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
@@ -47,6 +49,7 @@ import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
+import com.novelrealm.client.api.SheetApi
 import com.novelrealm.client.api.ShelfOrderApi
 import com.novelrealm.client.api.ShelfPreferenceApi
 import com.novelrealm.client.api.SocialFeedApi
@@ -54,6 +57,7 @@ import com.novelrealm.client.api.SocialInboxApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.account.AuthRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
@@ -62,8 +66,10 @@ import com.novelrealm.mobile.core.data.carddesign.StoredCards
 import com.novelrealm.mobile.core.data.catalog.CatalogDisplayStore
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
-import com.novelrealm.mobile.core.data.catalog.RecentQueryStore
+import com.novelrealm.mobile.core.data.chaptertext.ServerChapterText
 import com.novelrealm.mobile.core.data.language.AppLanguageStore
+import com.novelrealm.mobile.core.data.migration.move.EditionMoveRepository
+import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
 import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.data.catalog.SearchRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
@@ -82,6 +88,8 @@ import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryMembership
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateRequestStore
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateSettingsStore
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
@@ -118,6 +126,9 @@ import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.sheetreport.ServerNovelPage
+import com.novelrealm.mobile.core.data.sheetreport.SheetFirstUseRepository
+import com.novelrealm.mobile.core.data.sheetreport.SheetShelving
 import com.novelrealm.mobile.core.network.safeApiCall
 import com.novelrealm.mobile.core.ui.readertext.ReaderTextWarmup
 import java.io.File
@@ -126,6 +137,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.create
 
@@ -200,8 +212,6 @@ class AppContainer(context: Context) {
     val catalogDisplayStore by lazy { CatalogDisplayStore(appContext) }
     val chapterGestureStore by lazy { ChapterGestureStore(appContext) }
 
-    fun recentQueryStore() = RecentQueryStore(appContext, sessionStore)
-
     fun recentReaderStore() = RecentReaderStore(appContext, sessionStore)
 
     val libraryDisplayStore: LibraryDisplayStore by lazy { LibraryDisplayStore(appContext) }
@@ -212,15 +222,47 @@ class AppContainer(context: Context) {
     }
 
     internal val network by lazy { AppNetwork(tokenStore, sessionStore, appContext.cacheDir) }
-    private val offline by lazy { OfflineGraph(appContext, network, appScope, sessionStore) }
+    private val offline by lazy { OfflineGraph(appContext, network, appScope, sessionStore) { chapterTexts } }
     val downloadRepository get() = offline.downloadRepository
     val downloadSettingsStore get() = offline.settingsStore
     val pendingProgressStore get() = offline.pendingProgressStore
     val historyChanges get() = offline.historyChanges
     private val retrofit get() = network.retrofit
 
+    // The sites are reached apart from the API: their client never carries the member's token or the API's cookies.
+    // The index of the extensions and the sources read the sites with it alone.
+    private val extensions by lazy {
+        ExtensionsGraph(appContext, appScope, { retrofit.create(SheetApi::class.java) }, sessionStore)
+    }
+
+    val siteNetwork get() = extensions.network
+
+    /** The calls of the images: those of the API share its connections, those of a site go through its source. */
+    val imageCalls: Call.Factory by lazy { extensions.imageCalls(network.downloadClient) }
+    val networkSettingsStore get() = extensions.settingsStore
+    val siteBrowsingStore get() = extensions.browsingStore
+    val sourcePreferencesStore get() = extensions.sourcePreferencesStore
+    val extensionIndexRepository get() = extensions.indexRepository
+    val sourceRegistry get() = extensions.sourceRegistry
+    val sourceListRepository get() = extensions.sourceListRepository
+    val extensionListRepository get() = extensions.extensionListRepository
+    val sourceBrowseRepository get() = extensions.sourceBrowseRepository
+    val globalSearchRepository get() = extensions.globalSearchRepository
+    val sourceNovelRepository get() = extensions.sourceNovelRepository
+    val sheetReports get() = extensions.sheetReports
+    val pendingSheets get() = extensions.pendingSheets
+    val sheetLookup get() = extensions.sheetLookup
+    val sheetFirstUse by lazy {
+        SheetFirstUseRepository(sheetReports, sheetLookup,
+            ServerNovelPage(novelRepository, chapterRepository, chapterActivityRepository), novelReadingRepository,
+            SheetShelving(libraryRepository, shelfFilingRepository))
+    }
+
+    val migrationPreferencesStore get() = extensions.migrationPreferencesStore
+    val migrationPickStore get() = extensions.migrationPickStore
+    val candidateRepository get() = extensions.candidateRepository
+
     private val novelApi: NovelApi by lazy { retrofit.create(NovelApi::class.java) }
-    private val genreApi: GenreApi by lazy { retrofit.create(GenreApi::class.java) }
     private val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     private val passageActivityApi: PassageActivityApi by lazy { retrofit.create(PassageActivityApi::class.java) }
     private val passageCommentApi: PassageCommentApi by lazy { retrofit.create(PassageCommentApi::class.java) }
@@ -232,16 +274,26 @@ class AppContainer(context: Context) {
         AuthRepository(authApi, sessionStore, preferencesStore, unregisterDevice = pushDeviceRepository::unregister)
     }
 
-    val searchRepository by lazy {
-        SearchRepository(novelRepository, retrofit.create(MemberFollowApi::class.java))
+    val searchRepository by lazy { SearchRepository(novelRepository) }
+
+    val novelRepository: NovelRepository by lazy {
+        NovelRepository(novelApi, offline.shelf) { novel -> extensions.novelSites.of(novel) }
     }
 
-    val novelRepository: NovelRepository by lazy { NovelRepository(novelApi, genreApi, offline.shelf) }
+    private val chapterApi: ChapterApi by lazy { retrofit.create(ChapterApi::class.java) }
+
+    // The reader and the downloads read a chapter from the site of its edition, the server's text as the fallback.
+    private val chapterTexts by lazy {
+        extensions.chapterTexts(ServerChapterText(chapterApi)) { novelRepository.cardBook(it)?.editions.orEmpty() }
+    }
+
     val chapterRepository by lazy {
-        val preparation = ReaderChapterPreparation({ passageRepository },
+        val preparation = ReaderChapterPreparation({ passageRepository }, { anchorRepository },
             ReaderTextWarmup(appContext, Dispatchers.Default), preferencesStore)
 
-        ChapterRepository(retrofit.create(ChapterApi::class.java), offline.shelf, preparation)
+        val siteSync = extensions.siteChapterSync(novelRepository::cardBook)
+
+        ChapterRepository(chapterApi, offline.shelf, preparation, chapterTexts, siteSync::sync)
     }
 
     val commentRepository: CommentRepository by lazy {
@@ -257,6 +309,8 @@ class AppContainer(context: Context) {
     val passageRepository: PassageRepository by lazy {
         PassageRepository(passageActivityApi, passageCommentApi).also { sessionStore.register(it.activities) }
     }
+
+    val anchorRepository by lazy { AnchorRepository(retrofit.create(AnnotationAnchorApi::class.java)) }
 
     private val libraryMembership by lazy { LibraryMembership(sessionStore::userId) }
 
@@ -277,7 +331,27 @@ class AppContainer(context: Context) {
         )
     }
 
-    val libraryRepository by lazy { LibraryRepository(retrofit.create(LibraryEntryApi::class.java), libraryMembership) }
+    val libraryRepository by lazy {
+        LibraryRepository(retrofit.create(LibraryEntryApi::class.java), libraryMembership, libraryCoverHeaders::byNovel)
+    }
+
+    val libraryUpdateSettingsStore by lazy { LibraryUpdateSettingsStore(appContext) }
+    val libraryUpdateRequests by lazy { LibraryUpdateRequestStore() }
+    val libraryRefreshRepository by lazy {
+        extensions.libraryRefresh(retrofit.create(LibraryNewsApi::class.java), libraryUpdateSettingsStore,
+            sessionStore::userId)
+    }
+
+    val libraryEditionRepository by lazy {
+        LibraryEditionRepository(retrofit.create(LibraryEditionApi::class.java), libraryMembership)
+    }
+
+    val libraryCoverHeaders by lazy { extensions.libraryCoverHeaders(libraryEditionRepository::editions) }
+
+    val editionMoveRepository by lazy {
+        EditionMoveRepository(libraryEditionRepository, extensions.sourceNovelRepository, sheetReports, chapterApi)
+    }
+
     val novelReadingRepository by lazy { offline.readingRepository(retrofit.create(NovelReadingApi::class.java)) }
     val progressRepository by lazy { offline.progressRepository(retrofit.create(ChapterProgressApi::class.java)) }
     val historyRepository by lazy { HistoryRepository(retrofit.create(HistoryApi::class.java)) }
@@ -351,6 +425,7 @@ class AppContainer(context: Context) {
             readerDiscussions
             commentRepository
             passageRepository
+            anchorRepository
             quoteRepository
         }
     }

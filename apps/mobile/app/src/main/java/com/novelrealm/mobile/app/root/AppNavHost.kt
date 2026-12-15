@@ -23,6 +23,11 @@ import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
 import com.novelrealm.mobile.app.navigation.inbox.routeOf
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
 import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
+import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
+import com.novelrealm.mobile.app.navigation.explore.handover
+import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
+import com.novelrealm.mobile.app.navigation.explore.searchGenre
+import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.notice.RootNoticeLayer
 import com.novelrealm.mobile.app.notice.rememberRootNotice
@@ -46,6 +51,7 @@ import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.RetainedDisplay
 import com.novelrealm.mobile.core.ui.navigation.SceneTransitions
+import com.novelrealm.mobile.core.ui.navigation.topRoute
 import com.novelrealm.mobile.core.ui.navigation.asRoute
 import com.novelrealm.mobile.core.ui.navigation.retainedScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
@@ -62,6 +68,7 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.explore.lookup.NovelLookupNavigation
 import com.novelrealm.mobile.feature.explore.lookup.NovelLookupRoute
 import com.novelrealm.mobile.feature.explore.lookup.NovelLookupScreen
+import com.novelrealm.mobile.feature.explore.migrationconfig.MigrationConfigRoute
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.member.lists.MemberListsNavigation
 import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
@@ -107,6 +114,7 @@ import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostScreen
+import com.novelrealm.mobile.feature.webview.page.WebViewRoute
 
 @Composable
 internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
@@ -165,8 +173,11 @@ private fun RootDisplay(stack: RouteStack, inputs: RootInputs) {
     val provider = remember(stack) { entryProvider<NavKey> { rootDestinations(stack, current) } }
     val entries = rememberRouteEntries(stack.places, stack.entries, provider)
     val transitions = remember(direction) {
-        SceneTransitions(push = { current.value.appearance.motion.slide(direction) },
-            pop = { current.value.appearance.motion.slide(-direction) })
+        SceneTransitions(push = {
+            val motion = current.value.appearance.motion
+
+            motion.handover(initialState.topRoute, targetState.topRoute) ?: motion.slide(direction)
+        }, pop = { current.value.appearance.motion.slide(-direction) })
     }
 
     RetainedDisplay(entries, onBack = { stack.pop() }, transitions = transitions)
@@ -187,6 +198,9 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
     memberDestinations(stack, send)
     contentDestinations(stack, inputs, sendTo)
     messageDestinations(stack)
+    exploreDestinations(stack)
+    migrationDestinations(stack)
+    webViewDestinations(stack)
 }
 
 /** The tab shell, whose navigation is kept as long as its entry, so that its back stacks are never built again. */
@@ -293,6 +307,10 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack, in
                 onOpenReviews = { id, caughtUp -> nav.navigate(ReviewsRoute(id, caughtUp = caughtUp)) },
                 onSearch = { term, genreId -> nav.navigate(NovelLookupRoute(term, genreId)) },
                 onSendTo = sendTo,
+                onMigrate = { id -> nav.navigate(MigrationConfigRoute(listOf(id))) },
+                onSourceGenre = { sourceId, genre -> nav.move { searchGenre(sourceId, genre) } },
+                onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
+                opening = nav.route<NovelDetailRoute>().request,
             ),
         )
     }
@@ -317,6 +335,7 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack, in
                 onCreateCard = { source -> nav.navigate(ForgeRoute.from(source)) },
                 onOpenUser = { userId -> nav.navigate(PublicProfileRoute(userId)) },
                 onSendTo = sendTo,
+                onOpenWebView = { url -> nav.navigate(WebViewRoute(url)) },
             ),
         )
     }

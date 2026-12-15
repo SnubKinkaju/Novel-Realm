@@ -66,7 +66,7 @@ private fun ShelfGrid(content: ShelfContent, grid: LazyGridState, onEvent: (Page
     val count = if (landscape) display.landscapeColumns else display.portraitColumns
     val list = display.layout == LibraryLayout.LIST
     val covers = remember(content.items, display, state.downloads, state.selection, state.resumeTargets,
-        state.filingShelfId) { content.items.map(state::coverOf) }
+        state.filingShelfId, state.coverHeaders) { content.items.map(state::coverOf) }
 
     val layout = LibraryGridLayout(list, count.coerceAtMost(MAX_LIBRARY_COLUMNS), listVerticalInset = 8.dp)
     LazyLibraryGrid(layout, grid, Modifier.fillMaxSize()) {
