@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 
 /**
@@ -35,7 +36,8 @@ import com.novelrealm.module.catalog.novel.NovelCatalogService;
  * rolled-back transaction of a {@code @DataJpaTest}, and removes the reader and the novel it created, with their review.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, ReviewService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, ReviewService.class, UserDirectoryService.class,
+        WorkMergeLogService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ReviewServiceIntegrationTest {
 

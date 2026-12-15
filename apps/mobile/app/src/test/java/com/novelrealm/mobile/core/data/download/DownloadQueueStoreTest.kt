@@ -12,6 +12,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
+private const val NOW = 1_000_000L
+
 class DownloadQueueStoreTest {
 
     @get:Rule
@@ -71,7 +73,7 @@ class DownloadQueueStoreTest {
         var lines = store.linesWritten(queue)
 
         while (queue.items.isNotEmpty()) {
-            queue.nextToStart().forEach { queue = queue.started(it.chapterId) }
+            queue.nextToStart(NOW).forEach { queue = queue.started(it.chapterId) }
             lines += store.linesWritten(queue)
             queue = queue.completed(queue.running.first().chapterId)
             lines += store.linesWritten(queue)

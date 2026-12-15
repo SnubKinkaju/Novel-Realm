@@ -15,7 +15,7 @@ private val Chapters = (1..20).map { number ->
     chapterResponse(id = number * 10L, novelId = NOVEL_ID, chapterNumber = number)
 }
 
-private val Page = NovelDetailUiState(novelId = NOVEL_ID, isLoading = false, chapters = Chapters)
+private val Page = NovelDetailUiState(novelId = NOVEL_ID, isLoading = false, chapters = Chapters, ascending = true)
 
 class ChapterMarkingTest {
 

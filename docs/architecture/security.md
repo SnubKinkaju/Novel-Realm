@@ -61,7 +61,7 @@ The administrators import novels, follow the ingestion, review the reports of th
 
 ## Sign-in limits
 
-`AttemptThrottleService` of `account.throttle` bounds password guesses and the accounts one client creates. Each limit counts the attempts of one key within a window that its first attempt opens, and the API answers `429` with `Retry-After` once the count goes over. The following table gives the limits of `app.auth.throttle`:
+`AttemptThrottleService` of `account.throttle` bounds password guesses, the accounts one client creates, and the sheets one member reports with the works and the chapters those reports add. Each limit counts the attempts of one key within a window that its first attempt opens, and the API answers `429` with `Retry-After` once the count goes over. The following table gives the limits of `app.auth.throttle`:
 
 | Limit | Key | Attempts | Window |
 |---|---|---|---|
@@ -70,6 +70,9 @@ The administrators import novels, follow the ingestion, review the reports of th
 | `registrations-per-address` | The address of the client | 10 | 1 hour |
 | `password-failures-per-account` | The account whose current password is checked before a change | 10 | 15 minutes |
 | `welcome-mails` | Every account together | 100 | 1 hour |
+| `sheet-reports-per-member` | The member who reports a sheet, as [Sheet reports](../features/sheets.md#who-may-report-and-how-much) explains | 1,000 | 1 hour |
+| `sheet-creations-per-member` | The member whose report creates a work | 30 | 1 hour |
+| `sheet-chapters-per-member` | The member whose reports add chapters, each chapter counting as one attempt | 60,000 | 1 hour |
 
 An email is counted before its password is checked, so concurrent guesses cannot all pass, and a successful sign-in or password check clears its count. The address of a client is the `CF-Connecting-IP` header that Cloudflare writes over whatever the client sent; the socket address serves only a call that bypasses Cloudflare, such as one on the server or in development. Past the cap of welcome mails, accounts are still created, without the mail, so that the mailbox of the project is never suspended for bulk sending. The counters live in memory, belong to the single API container and start again when it restarts. `application-dev.yml` raises the limits per address for the web e2e specs, and `AuthenticationGateTest` and `AttemptThrottleServiceTest` hold the limits.
 

@@ -12,20 +12,26 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+
+import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
+import com.novelrealm.module.passage.annotation.AnchorRequest;
 
 /**
- * The threads hooked to the passages. The block indexes are those of the current version of the chapter, the ones the
- * app displays; moving the stored anchors onto them is the service's business.
+ * The threads hooked to the passages. An older app names a block by its index in the current version of the chapter,
+ * the one it displays; moving the stored anchors onto it is the service's business. An app that hashes its blocks names
+ * the passage of a thread as it is stored: the index it was written at, its hash, {@code hash}, and those of its
+ * neighbours, {@code prev} and {@code next}.
  */
 @RestController
 @RequestMapping("/api")
@@ -46,8 +52,15 @@ class PassageCommentController {
 
     @GetMapping("/chapters/{chapterId}/passages/{block}/comments")
     ResponseEntity<List<PassageCommentResponse>> thread(
-            @PathVariable Long chapterId, @PathVariable("block") int blockIndex, Authentication authentication) {
-        return ResponseEntity.ok(threadService.thread(authentication.getName(), chapterId, blockIndex));
+            @PathVariable Long chapterId,
+            @PathVariable("block") int blockIndex,
+            @RequestParam(name = "hash", required = false) @Nullable String textHash,
+            @RequestParam(name = "prev", required = false) @Nullable String prevHash,
+            @RequestParam(name = "next", required = false) @Nullable String nextHash,
+            Authentication authentication) {
+        AnchorRequest passage = new AnchorRequest(blockIndex, textHash, prevHash, nextHash);
+
+        return ResponseEntity.ok(threadService.thread(authentication.getName(), chapterId, passage));
     }
 
     @PostMapping("/chapters/{chapterId}/passages/comments")

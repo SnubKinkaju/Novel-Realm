@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.library.filing.FilingRequest.ShelfPlacementRequest;
 import com.novelrealm.module.library.membership.LibraryMembershipService;
@@ -28,9 +29,11 @@ class LibraryFilingService {
     private final ShelfPreferenceService preferences;
     private final ShelfOrderService shelves;
     private final LibraryItemRepository items;
+    private final WorkMergeLogService mergeLog;
 
     LibraryFilingService(JdbcClient jdbc, UserDirectoryService users, NovelCatalogService novels, LibraryMembershipService memberships,
-                         ShelfPreferenceService preferences, ShelfOrderService shelves, LibraryItemRepository items) {
+                         ShelfPreferenceService preferences, ShelfOrderService shelves, LibraryItemRepository items,
+                         WorkMergeLogService mergeLog) {
         this.jdbc = jdbc;
         this.users = users;
         this.novels = novels;
@@ -38,11 +41,13 @@ class LibraryFilingService {
         this.preferences = preferences;
         this.shelves = shelves;
         this.items = items;
+        this.mergeLog = mergeLog;
     }
 
+    /** The novel as the member files it; an id a merge absorbed answers the work it went to, as the entry did. */
     @Transactional(readOnly = true)
     public LibraryItemResponse get(String email, long novel) {
-        return require(users.requireIdByEmail(email), novel);
+        return require(users.requireIdByEmail(email), mergeLog.currentWorkOf(novel));
     }
 
     private LibraryItemResponse require(long owner, long novel) {

@@ -11,10 +11,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
@@ -29,39 +28,22 @@ import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_SQUARE
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
-import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
-import com.novelrealm.mobile.feature.explore.catalog.ExploreUiState
-import com.novelrealm.mobile.feature.explore.catalog.ExploreViewModel
-import com.novelrealm.mobile.feature.explore.filters.ExploreFilters
-import com.novelrealm.mobile.feature.explore.results.PageFooterItem
-import com.novelrealm.mobile.feature.explore.results.ResultMessage
-import com.novelrealm.mobile.feature.explore.results.pageFooter
 
 @Composable
 internal fun NovelLookupScreen(route: NovelLookupRoute, navigation: NovelLookupNavigation,
-    model: ExploreViewModel = viewModel(factory = ExploreViewModel.Factory)) {
+    model: NovelLookupViewModel = viewModel(factory = NovelLookupViewModel.Factory)) {
     val page by model.uiState.collectAsStateWithLifecycle()
-    SideEffect(route) {
-        val genreId = route.genreId
-
-        if (genreId != null) {
-            model.onAction(ExploreAction.EditFilters(ExploreFilters(included = setOf(genreId))))
-            model.onAction(ExploreAction.ApplyFilters)
-        } else {
-            model.onAction(ExploreAction.ChangeQuery(route.term))
-        }
-    }
 
     LookupResults(route.term, page, navigation, model::onAction)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LookupResults(term: String, page: ExploreUiState, navigation: NovelLookupNavigation,
-    onAction: (ExploreAction) -> Unit) {
+internal fun LookupResults(term: String, page: NovelLookupUiState, navigation: NovelLookupNavigation,
+    onAction: (NovelLookupAction) -> Unit) {
     val list = rememberLazyListState()
 
-    if (page.canLoadNextPage && page.pageError == null) LoadMoreEffect(list) { onAction(ExploreAction.LoadMore) }
+    if (page.canLoadNextPage && page.pageError == null) LoadMoreEffect(list) { onAction(NovelLookupAction.LoadMore) }
 
     Scaffold(bars = ScaffoldBars(topBar = { scroll ->
         AppBar(term, options = AppBarOptions(navigateUp = navigation.onBack, scrollBehavior = scroll))
@@ -72,7 +54,7 @@ internal fun LookupResults(term: String, page: ExploreUiState, navigation: Novel
                 page.error != null || page.novels.isEmpty() ->
                     ResultMessage(page.error,
                         stringResource(com.novelrealm.mobile.R.string.common_no_results_empty)) {
-                        onAction(ExploreAction.Retry)
+                        onAction(NovelLookupAction.Retry)
                     }
                 else -> LazyColumn(state = list) {
                     items(page.novels, key = { it.id }) { book ->
@@ -87,7 +69,7 @@ internal fun LookupResults(term: String, page: ExploreUiState, navigation: Novel
                     }
 
                     page.pageFooter?.let { footer ->
-                        item("footer") { PageFooterItem(footer) { onAction(ExploreAction.LoadMore) } }
+                        item("footer") { PageFooterItem(footer) { onAction(NovelLookupAction.LoadMore) } }
                     }
                 }
             }

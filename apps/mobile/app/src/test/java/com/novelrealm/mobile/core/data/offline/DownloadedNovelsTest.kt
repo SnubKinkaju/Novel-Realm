@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.core.data.offline
 
-import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.core.data.chaptertext.chapterText
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -29,8 +29,7 @@ class DownloadedNovelsTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun chapter(id: Long, novelId: Long = NOVEL) =
-        chapterDetailResponse(chapterResponse(id, novelId, id.toInt()))
+    private fun chapter(id: Long, novelId: Long = NOVEL) = chapterText(chapterResponse(id, novelId, id.toInt()), "")
 
     @Test
     fun parallelDownloadsOfOneNovelLoseNoChapterOfItsList() = runBlocking {

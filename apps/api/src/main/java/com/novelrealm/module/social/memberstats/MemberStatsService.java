@@ -100,12 +100,24 @@ class MemberStatsService {
     }
 
     private Library library(long member) {
+        // A work merged from two sources holds the chapters of both: it is finished once the edition the member follows
+        // it through, else its default one, is read to its end.
         Map<Long, Novel> novels = jdbc.sql("""
-                SELECT n.id, n.title, n.cover_image_url, (SELECT count(*) FROM chapters c WHERE c.novel_id = n.id) AS chapters
-                FROM novels n WHERE n.id IN (%s)
+                SELECT n.id, n.title, n.cover_image_url,
+                       count(c.id) > 0 AND count(c.id) = count(p.chapter_id) AS finished
+                FROM novels n
+                CROSS JOIN LATERAL (SELECT coalesce(
+                    (SELECT le.edition_id FROM library_entry le WHERE le.user_id = :member AND le.novel_id = n.id),
+                    (SELECT e.id FROM novel_editions e WHERE e.novel_id = n.id
+                     ORDER BY e.merged_at ASC NULLS FIRST, e.id LIMIT 1)) AS id) edition
+                LEFT JOIN chapters c ON c.edition_id = edition.id
+                LEFT JOIN chapter_progress p ON p.chapter_id = c.id AND p.user_id = :member AND p.is_read
+                WHERE n.id IN (%s)
+                GROUP BY n.id, n.title, n.cover_image_url
                 """.formatted(READ_NOVELS)).param("member", member)
                 .query((row, index) -> Map.entry(row.getLong("id"),
-                        new Novel(row.getString("title"), row.getString("cover_image_url"), row.getLong("chapters"))))
+                        new Novel(row.getString("title"), row.getString("cover_image_url"),
+                                row.getBoolean("finished"))))
                 .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         Map<Long, List<Genre>> genres = jdbc.sql("""
                 SELECT ng.novel_id, g.id, g.name FROM novel_genre ng JOIN genres g ON g.id = ng.genre_id
@@ -141,7 +153,7 @@ class MemberStatsService {
             Novel novel = library.novels().get(entry.getKey());
             LocalDateTime last = entry.getValue().stream().map(Read::time).max(Comparator.naturalOrder()).orElseThrow();
 
-            return novel != null && novel.chapters() > 0 && entry.getValue().size() >= novel.chapters() && scope.covers(last);
+            return novel != null && novel.finished() && scope.covers(last);
         }).count();
     }
 
@@ -230,9 +242,10 @@ class MemberStatsService {
 
     record Genre(long id, String name) {}
 
-    record Novel(String title, @Nullable String coverUrl, long chapters) {}
+    /** A novel read, {@code finished} once every chapter of the edition the member reads it in is read. */
+    record Novel(String title, @Nullable String coverUrl, boolean finished) {}
 
-    /** What the readings refer to: the novels read, with their length, and their genres. */
+    /** What the readings refer to: the novels read, whether each is finished, and their genres. */
     record Library(Map<Long, Novel> novels, Map<Long, List<Genre>> genres) {}
 
     record Scope(StatsPeriod period, ZoneId zone, LocalDate today, boolean owner) {

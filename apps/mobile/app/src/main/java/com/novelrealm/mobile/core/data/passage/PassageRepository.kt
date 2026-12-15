@@ -12,16 +12,24 @@ import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.ReactToPassageRequest
 import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.VoteOnCommentRequest
+import com.novelrealm.mobile.core.data.anchor.AnchorTrio
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
+import com.novelrealm.mobile.core.data.anchor.alsoLogMismatch
+import com.novelrealm.mobile.core.data.anchor.logAnchorMismatch
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
 
 /**
  * The reactions and comments attached to a passage (a block) of a chapter. The activity of every block comes in one
  * call, a chapter often having fifty paragraphs scrolled past in one gesture; a thread loads only when it is opened.
+ * A reaction and a comment carry the anchor of their paragraph; an older server refused one its own text hashes
+ * otherwise, which [mismatchLog] receives.
  */
 class PassageRepository(
     private val passageActivityApi: PassageActivityApi,
     private val passageCommentApi: PassageCommentApi,
+    private val mismatchLog: (String) -> Unit = ::logAnchorMismatch,
 ) {
 
     /** The activity of the last chapters, which the reader opens with and the panel of the text then takes. */
@@ -30,15 +38,64 @@ class PassageRepository(
     /** Always a new request, which [activities] then holds. */
     suspend fun activity(chapterId: Long): ApiResult<ChapterActivityResponse> = activities.fetch(chapterId)
 
-    suspend fun thread(chapterId: Long, blockIndex: Int): ApiResult<List<PassageCommentResponse>> =
-        safeApiCall { passageCommentApi.thread(chapterId, blockIndex) }
+    /**
+     * The thread of the paragraph at [blockIndex], made of the comments written on each of [anchors], oldest first: a
+     * paragraph edited since keeps the comments of its former text. Each passage is named as stored, by the index it
+     * was written at too, which tells identical lines apart. Without an anchor, the server finds the comments of the
+     * paragraph it holds at [blockIndex].
+     */
+    suspend fun thread(
+        chapterId: Long,
+        blockIndex: Int,
+        anchors: List<StoredAnchor>,
+    ): ApiResult<List<PassageCommentResponse>> {
+        val threads = anchors.ifEmpty { listOf(null) }.map { anchor ->
+            safeApiCall {
+                passageCommentApi.thread(chapterId, anchor?.blockIndex ?: blockIndex, anchor?.textHash,
+                    anchor?.previousHash, anchor?.nextHash)
+            }
+        }
+
+        val failure = threads.filterIsInstance<ApiResult.Error>().firstOrNull()
+        val comments = threads.flatMap { it.dataOrNull().orEmpty() }
+        val merged = if (threads.size == 1) comments else comments.distinctBy { it.id }.oldestFirst()
+
+        return failure ?: ApiResult.Success(merged)
+    }
 
     suspend fun comment(chapterId: Long, request: CreatePassageCommentRequest): ApiResult<PassageCommentResponse> =
         safeApiCall { passageCommentApi.comment(chapterId, request) }
+            .alsoLogMismatch(chapterId, request.blockIndex, mismatchLog)
 
-    /** Adds or removes the emoji on the block: the server decides which from the current state. */
-    suspend fun react(chapterId: Long, blockIndex: Int, emoji: String): ApiResult<PassageReactionResponse> =
-        safeApiCall { passageActivityApi.react(chapterId, ReactToPassageRequest(blockIndex, emoji)) }
+    /**
+     * Adds or removes the emoji on the paragraph at [blockIndex], whose [anchor] the app computed: the server decides
+     * which from the current state.
+     */
+    suspend fun react(
+        chapterId: Long,
+        blockIndex: Int,
+        emoji: String,
+        anchor: AnchorTrio?,
+    ): ApiResult<PassageReactionResponse> {
+        val request = ReactToPassageRequest(blockIndex, emoji, nextHash = anchor?.nextHash,
+            prevHash = anchor?.previousHash, textHash = anchor?.textHash)
+
+        return safeApiCall { passageActivityApi.react(chapterId, request) }
+            .alsoLogMismatch(chapterId, blockIndex, mismatchLog)
+    }
+
+    /**
+     * Adds or removes the emoji on each passage of [targets], named as stored, or on the paragraph at [blockIndex] by
+     * its index alone without one: one answer per request.
+     */
+    suspend fun react(
+        chapterId: Long,
+        blockIndex: Int,
+        emoji: String,
+        targets: List<StoredAnchor>,
+    ): List<ApiResult<PassageReactionResponse>> =
+        if (targets.isEmpty()) listOf(react(chapterId, blockIndex, emoji, anchor = null))
+        else targets.map { react(chapterId, it.blockIndex, emoji, it.trio) }
 
     suspend fun reactToComment(annotationId: Long, emoji: String): ApiResult<CommentReactionsResponse> =
         safeApiCall { passageCommentApi.reactToComment(annotationId, ReactToCommentRequest(emoji)) }
@@ -57,3 +114,6 @@ class PassageRepository(
         const val MAX_BODY_LENGTH = 1_000
     }
 }
+
+/** The server numbers the comments as they are written: the smaller number is the older comment. */
+private fun List<PassageCommentResponse>.oldestFirst(): List<PassageCommentResponse> = sortedBy { it.id }

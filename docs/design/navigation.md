@@ -7,7 +7,7 @@ The following diagram shows the tabs and the first-level screens they open:
 ```mermaid
 flowchart TB
   accTitle: The tabs and the first-level screens of the app
-  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens a novel or a public profile, the Feed opens a post, the composer or the messages, and the Profile opens the settings. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
+  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the composer, the messages or the search for readers, which opens a public profile, and the Profile opens the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
   subgraph shell["Shell: the five tabs"]
     library["Library"]
     recents["Recents"]
@@ -16,8 +16,13 @@ flowchart TB
     profile["Profile"]
   end
   novel["Novel"]
+  browse["Browse of a source"]
+  globalsearch["Global search"]
+  sitenovel["Novel of a site"]
+  migration["Migration"]
   reader["Reader"]
   reviews["Reviews"]
+  readers["Search for readers"]
   member["Public profile"]
   post["Post"]
   composer["Composer"]
@@ -27,11 +32,19 @@ flowchart TB
   library --> novel
   library --> reader
   recents --> reader
-  explore --> novel
-  explore --> member
+  explore --> browse
+  explore --> globalsearch
+  explore --> migration
+  library --> migration
+  novel --> migration
+  browse --> sitenovel
+  globalsearch --> sitenovel
+  sitenovel --> novel
   feed --> post
   feed --> composer
   feed --> messages
+  feed --> readers
+  readers --> member
   profile --> settings
   novel --> reader
   novel --> reviews
@@ -46,11 +59,11 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 |---|---|---|---|
 | Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with the library tasks (manage, file, filters, display, destination) that open inside the shell through `LibraryTaskRoute`. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
-| Explore | **Explorer** | `ExploreRoute` | The catalogue of novels with its search and filters, and the way to other readers' profiles. |
-| Feed | **Fil** | `FeedRoute` | The feed of posts; its bar opens the composer and the messages, and a dot on the tab marks unread messages. |
+| Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the sites of the index and the sources the library reads its novels through. |
+| Feed | **Fil** | `FeedRoute` | The feed of posts; its bar opens the search for readers and the messages, its publish button the composer, and a dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 
-Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
+Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. On the Fil alone, the bottom bar leaves with the feed's header as the list scrolls down, as X's does, by the distance scrolled, and comes back as soon as the list scrolls up; it is shown at the top of the list, when a sheet or the composer opens, when the Fil's tab is tapped again, and while TalkBack explores the screen (`NrHidingBar` in `core/designsystem/hidingheader/`). Every other tab keeps it in place. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
 
 System back, the predictive gesture included, closes the topmost transient element first, as in Mihon: the keyboard, then a menu, a sheet or a dialog, then a search or a selection, and only then the screen. Back on a tab other than the library goes back to the library, and back on the library leaves the app. The shell and the page of a novel stay composed under the screens opened over them (`RetainedDisplay` in `core/ui/navigation/`); while covered they only keep their composition, so their back handlers, and the one of the tabs' back stack (`StartedNavDisplay`), give back up to the screen shown.
 
@@ -60,17 +73,27 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 
 | Screen | Route | Opened from |
 |---|---|---|
-| Novel | `NovelDetailRoute` | A cover in the library, Recents, Explore, a post or a profile |
+| Novel | `NovelDetailRoute` | A cover in the library, Recents, a post or a profile, and the novel of a site once the server keeps it |
 | Reader | `ReaderRoute` | A novel, the continue action of the library, Recents, or a notification about a chapter or a comment |
 | Reviews | `ReviewsRoute` | A novel |
 | Search by term or genre | `NovelLookupRoute` | A term or a genre on the page of a novel |
-| Public profile | `PublicProfileRoute` | A member's name or avatar anywhere, and the reader search |
+| Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
+| Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |
+| Languages | `LanguageFilterRoute` | The bar of either page of Explorer |
+| Novel of a site | `SourceNovelRoute` | A cover in the browse of a source or in the global search |
+| Novels of a source to migrate | `MigrateNovelsRoute` | A source of the Migrate page of Explorer |
+| Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |
+| Migration list | `MigrationListRoute` | The target sources of several novels, in place of their screen |
+| Manual search of a migration | `MigrateSearchRoute` | The target sources of one novel, in place of their screen, or a row of the migration list |
+| Search for readers | `ReaderSearchRoute` | The search of the Fil's bar, **Trouver des lecteurs** at the end of **Abonnements**, and **Voir tout** on the readers suggested in the Fil, under a profile or in a list of followed members |
+| Public profile | `PublicProfileRoute` | A member's name or avatar anywhere, and the search for readers |
 | Post | `PostRoute` | The feed, a profile or a link |
 | Composer | `ComposerRoute` | The feed, or a quote card made in La Forge |
 | Forge | `ForgeRoute` | A passage selected in the reader, to make a quote card |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
 | Inbox | `InboxRoute` | The bell of any tab, or a notification without a target |
 | Settings | `SettingsRoute` and its sub-screens | The profile |
+| Web page | `WebViewRoute` | An extension of Explorer, the browse of a source, a failed page of a source, the novel of a site, or the novel of the server whose extension is added |
 
 The settings open their own sub-screens: appearance, reader settings, account and profile editing, library, downloads and storage, notifications, privacy and blocked members, advanced settings, about and licences, and a search across all of them. Their routes are declared in `app/navigation/settings/` and `app/root/AppNavHost.kt`. Forward and back navigation between these screens slide along one axis, and a switch of tab fades through in place, as [Design system](design-system.md#movement-and-touch) describes.
 

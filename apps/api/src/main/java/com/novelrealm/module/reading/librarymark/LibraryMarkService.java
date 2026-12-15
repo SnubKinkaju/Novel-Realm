@@ -73,7 +73,7 @@ class LibraryMarkService {
         Map<Long,List<Long>> unread = new LinkedHashMap<>();
         jdbc.sql("""
                 SELECT e.novel_id,e.added_at,c.id,coalesce(p.is_read,false)
-                FROM library_entry e LEFT JOIN chapters c ON c.novel_id=e.novel_id
+                FROM library_entry e LEFT JOIN chapters c ON c.edition_id=e.edition_id
                 LEFT JOIN chapter_progress p ON p.chapter_id=c.id AND p.user_id=e.user_id
                 WHERE e.user_id=:user AND e.novel_id IN (:ids) ORDER BY e.novel_id,c.id
                 """).param("user",user).param("ids",novels).query((r,i) -> {

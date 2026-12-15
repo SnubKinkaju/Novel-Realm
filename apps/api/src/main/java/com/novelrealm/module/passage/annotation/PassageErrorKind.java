@@ -28,7 +28,12 @@ public enum PassageErrorKind implements ErrorKind {
     QUOTE_CARD_LONG_REWRITE(HttpStatus.BAD_REQUEST),
     QUOTE_CARD_TOO_MANY_MARKS(HttpStatus.BAD_REQUEST),
     QUOTE_CARD_INVALID_LAYOUT(HttpStatus.BAD_REQUEST),
-    QUOTE_CARD_PHOTO_FIRST(HttpStatus.CONFLICT);
+    QUOTE_CARD_PHOTO_FIRST(HttpStatus.CONFLICT),
+    ANCHOR_INVALID(HttpStatus.BAD_REQUEST),
+    PASSAGE_HASH_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT),
+    EXCERPT_TOO_LONG(HttpStatus.BAD_REQUEST),
+    QUOTE_TEXT_INVALID(HttpStatus.BAD_REQUEST),
+    ANNOTATION_SPOILER_HIDDEN(HttpStatus.FORBIDDEN);
 
     private final HttpStatus status;
 
@@ -44,7 +49,7 @@ public enum PassageErrorKind implements ErrorKind {
     @Override
     public List<String> args() {
         return switch (this) {
-            case QUOTE_TOO_LONG -> List.of("max");
+            case QUOTE_TOO_LONG, EXCERPT_TOO_LONG -> List.of("max");
             default -> List.of();
         };
     }

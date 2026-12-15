@@ -4,9 +4,7 @@ package com.novelrealm.mobile.feature.novel.bars
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
-import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import android.content.Intent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -22,19 +20,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import com.novelrealm.mobile.core.designsystem.appbar.AppBar
-import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
-import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.ui.novel.ReadingStatus
@@ -69,25 +59,18 @@ internal fun NovelTopBar(page: NovelDetailUiState, library: NovelLibraryUiState,
         return
     }
 
-    val wide = usesTwoNovelPanes()
-    val first by remember(list, wide) { derivedStateOf { !wide && list.firstVisibleItemIndex == 0 } }
-    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemScrollOffset > 0 } }
-    // The fades are read while drawing, so that their frames redraw the bar without composing it again.
-    val titleAlpha = animateFloatAsState(if (first) 0f else 1f, label = "title")
-    val surfaceAlpha = animateFloatAsState(if (!first || scrolled) 1f else 0f, label = "bar")
-    val chrome = pageChromeColor()
     val filterColor = if (page.filter.isActive) MaterialTheme.colorScheme.primary else LocalContentColor.current
 
-    AppBar(titleContent = { AppBarTitle(page.novel?.title, Modifier.graphicsLayer { alpha = titleAlpha.value }) },
-        Modifier.drawBehind { drawRect(chrome.copy(alpha = surfaceAlpha.value)) }, AppBarOptions(
-        navigateUp = { onAction(NovelDetailAction.Back) }, backgroundColor = Color.Transparent, actions = {
-            DownloadMenu { onAction(NovelDetailAction.Download(it)) }
-            IconButton({ onAction(NovelDetailAction.ShowFilters(true)) }) {
-                Icon(Icons.Outlined.FilterList, stringResource(R.string.common_filter_label), tint = filterColor)
-            }
+    val headerList = list.takeUnless { usesTwoNovelPanes() }
 
-            NovelOverflow(page, library, onAction)
-        }))
+    NovelPageBar(page.novel?.title, headerList, { onAction(NovelDetailAction.Back) }) {
+        DownloadMenu { onAction(NovelDetailAction.Download(it)) }
+        IconButton({ onAction(NovelDetailAction.ShowFilters(true)) }) {
+            Icon(Icons.Outlined.FilterList, stringResource(R.string.common_filter_label), tint = filterColor)
+        }
+
+        NovelOverflow(page, library, onAction)
+    }
 }
 
 @Composable
@@ -111,6 +94,9 @@ private fun NovelOverflow(page: NovelDetailUiState, library: NovelLibraryUiState
 
                 DropdownMenuItem(text = { Text(stringResource(R.string.novel_reading_status_label)) },
                     onClick = { open = false; status = true })
+
+                DropdownMenuItem(text = { Text(stringResource(R.string.migration_migrate_label)) },
+                    onClick = { open = false; onAction(NovelDetailAction.Migrate) })
             }
 
             DropdownMenuItem(text = { Text(stringResource(R.string.common_send_in_message)) }, onClick = {

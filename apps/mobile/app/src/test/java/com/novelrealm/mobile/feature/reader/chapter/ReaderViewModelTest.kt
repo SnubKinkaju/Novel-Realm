@@ -1,11 +1,14 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository as NovelMarks
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterProgressResponse
 import com.novelrealm.client.model.NotificationReadResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
@@ -374,12 +377,12 @@ class ReaderViewModelTest {
     private fun readerViewModel(chapterId: Long) = ReaderViewModel(
         savedStateHandle = SavedStateHandle(mapOf("novelId" to NOVEL_ID, "chapterId" to chapterId)),
         chapterRepository = ChapterRepository(chapterApi),
-        progressRepository = ProgressRepository(progressApi),
-        favoriteRepository = FavoriteRepository(favoriteApi),
+        marks = NovelMarks(ProgressRepository(progressApi), FavoriteRepository(favoriteApi)),
         preferencesStore = preferencesStore,
         chapterActivity = ChapterActivityRepository(
             notificationRepository(notificationApi),
             PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+            AnchorRepository(FakeAnnotationAnchorApi(), mainDispatcherRule.dispatcher),
         ),
     )
 }

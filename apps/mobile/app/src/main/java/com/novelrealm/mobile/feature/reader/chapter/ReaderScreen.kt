@@ -37,7 +37,6 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
 import com.novelrealm.mobile.feature.reader.page.ChapterPage
@@ -56,7 +55,6 @@ import com.novelrealm.mobile.feature.reader.page.Reflow
 import com.novelrealm.mobile.feature.reader.page.opening
 import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
-import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBanner
@@ -88,6 +86,7 @@ fun ReaderScreen(
                 is ReaderAction.CreateCard -> navigation.onCreateCard(action.source)
                 is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
                 ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)
+                is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
                 else -> viewModel.onAction(action)
             }
         },
@@ -105,16 +104,15 @@ internal fun NrAppearance.ReaderContent(
     val chapter = uiState.chapter
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
     val chapterId = chapter?.id ?: NO_CHAPTER_ID
-    val requested = chapterId == uiState.route.chapterId
-    val block = if (requested) uiState.route.block else NO_BLOCK
-    val comment = if (requested) uiState.route.commentId else NO_COMMENT
+    val focus = remember(chapterId) { uiState.passageFocus() }
 
     QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
         uiState.cardPassage(text)?.let { passage ->
-            onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId, anchor = range.toRequest())))
+            val anchor = range.toRequest(uiState.anchors)
+            onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId, anchor = anchor)))
         }
     }) { quote ->
-        val screen = rememberReaderScreenState(chapterId, quote, block, comment)
+        val screen = rememberReaderScreenState(chapterId, quote, focus)
         val scope = rememberCoroutineScope()
         val onScreenAction: (ReaderAction) -> Unit = { action -> screen.act(action, scope, onAction) }
 

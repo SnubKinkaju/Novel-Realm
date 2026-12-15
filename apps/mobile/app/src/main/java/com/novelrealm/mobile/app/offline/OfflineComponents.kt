@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
@@ -94,11 +95,27 @@ class OfflineComponents(context: Context, private val sources: OfflineSources, p
     fun downloadNewChapters(novelId: Long, count: Int) {
         if (!sources.settings.settings.value.downloadNewChapters) return
 
+        enqueue(novelId) { it.takeLast(count.coerceAtLeast(1)) }
+    }
+
+    /**
+     * The chapters [chapterIds] of a novel: those the Download button of a notification [asked] for, or those an
+     * update of the library found, when the settings download new chapters.
+     */
+    fun downloadChapters(novelId: Long, chapterIds: List<Long>, asked: Boolean) {
+        val wanted = chapterIds.toSet()
+
+        if (asked || sources.settings.settings.value.downloadNewChapters) {
+            enqueue(novelId) { chapters -> chapters.filter { it.id in wanted } }
+        }
+    }
+
+    private fun enqueue(novelId: Long, pick: (List<ChapterResponse>) -> List<ChapterResponse>) {
         scope.launch {
             val novel = sources.novels.getNovelDetail(novelId).dataOrNull() ?: return@launch
             val chapters = sources.chapters.getChapters(novelId).dataOrNull() ?: return@launch
 
-            sources.downloads.enqueue(DownloadRequest(novel, chapters.takeLast(count.coerceAtLeast(1))))
+            sources.downloads.enqueue(DownloadRequest(novel, pick(chapters)))
         }
     }
 }

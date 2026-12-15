@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
     language    VARCHAR(16)
                 CONSTRAINT users_language_check CHECK (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
+    -- the member is told of new chapters and the app updates the library (2026-12-14_24_library_news)
+    auto_library_update BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)
@@ -67,24 +69,80 @@ CREATE TABLE IF NOT EXISTS novels (
 CREATE UNIQUE INDEX IF NOT EXISTS novels_source_id_uq
     ON novels (source, source_id) WHERE source IS NOT NULL;
 
--- Chapitres rattachés directement au roman (structure plate, web novel).
+-- The editions of a work, one per source that publishes it, keyed by the source and the address of the novel there
+-- (2026-12-14_21_works_and_editions): its path on the site, as the app's extension of the source names it, such as
+-- /novels/<slug> on chikari. The source 'legacy' holds the novels stored before the catalogue had a source.
+CREATE TABLE IF NOT EXISTS novel_editions (
+    id               BIGSERIAL PRIMARY KEY,
+    novel_id         BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    source           VARCHAR(32) NOT NULL,
+    address          VARCHAR(512) NOT NULL,
+    language         VARCHAR(16) NOT NULL,
+    chapter_count    INT,
+    latest_number    NUMERIC(10,2),
+    last_chapter_at  TIMESTAMPTZ,
+    last_checked_at  TIMESTAMPTZ,
+    reported_by      BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_reported_at TIMESTAMPTZ,
+    merged_at        TIMESTAMPTZ,                       -- when a merge brought it into its work; null for its own
+    -- A change of the fields of its sheet one member reported, until a second one reports it (2026-12-14_23).
+    pending_sheet_change VARCHAR(64),
+    pending_sheet_by     BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    -- The last member who checked it at its site; last_checked_at moves once two members did within the hour.
+    reported_check_at    TIMESTAMPTZ,
+    reported_check_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT novel_editions_source_address_uq UNIQUE (source, address)
+);
+
+CREATE INDEX IF NOT EXISTS idx_novel_editions_novel ON novel_editions (novel_id);
+
+-- The merges of two works by an administrator (2026-12-14_25_work_merge): the absorbed work's editions went to the kept
+-- work and its row went, and the reads of a novel follow its id to the kept work. kept_novel_id has no foreign key,
+-- since the kept work may be absorbed in its turn.
+CREATE TABLE IF NOT EXISTS work_merge (
+    id                BIGSERIAL PRIMARY KEY,
+    kept_novel_id     BIGINT NOT NULL,
+    absorbed_novel_id BIGINT NOT NULL,
+    absorbed_title    VARCHAR(255) NOT NULL,
+    merged_by         BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    merged_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT work_merge_absorbed_uq UNIQUE (absorbed_novel_id),
+    CONSTRAINT work_merge_two_works_check CHECK (kept_novel_id <> absorbed_novel_id)
+);
+
+-- The chapters of an edition. novel_id repeats the work of the edition, which the queries by novel read.
 CREATE TABLE IF NOT EXISTS chapters (
     id             BIGSERIAL PRIMARY KEY,
     novel_id       BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    edition_id     BIGINT NOT NULL REFERENCES novel_editions(id) ON DELETE CASCADE,
     chapter_number INT NOT NULL,                       -- ordre dans le roman
     title          VARCHAR(255) NOT NULL,
     content        TEXT NOT NULL,
     source_number  NUMERIC(10,2),                      -- n° réel chez la source (float, ex. 1.5)
     locked         BOOLEAN NOT NULL DEFAULT FALSE,     -- chapitre premium / verrouillé côté source
+    address        VARCHAR(512),                       -- its path at its source as the app names it, or null
+    published_at   TIMESTAMPTZ,                        -- when the source published it, once reported
+    -- The member whose report alone vouches for it, until another member lists it (2026-12-14_23_sheet_reports).
+    unconfirmed_by BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    -- Added by a report before chapters the edition held: its number comes after chapters it precedes on the site.
+    listed_late    BOOLEAN NOT NULL DEFAULT FALSE,
     created_at     TIMESTAMP NOT NULL,                 -- "derniers chapitres" (Accueil)
     updated_at     TIMESTAMP NOT NULL,
-    -- Pas deux fois le même n° pour un roman. Contrainte NOMMÉE explicitement :
-    -- laissée anonyme, PostgreSQL la baptise « chapters_novel_id_chapter_number_key »,
-    -- alors que les bases déjà en service portent « chapters_novel_chapter_uq ». Même
-    -- contrainte, deux noms — et un nom, ça se référence (ON CONFLICT ON CONSTRAINT,
-    -- suppression d'index…). On fige donc celui qui existe déjà.
-    CONSTRAINT chapters_novel_chapter_uq UNIQUE (novel_id, chapter_number)
+    -- The key of a chapter within its edition: two editions of a merged work may hold the same number.
+    CONSTRAINT chapters_edition_chapter_uq UNIQUE (edition_id, chapter_number)
 );
+
+-- One chapter per address within an edition, the key of the chapters a sheet report adds
+-- (2026-12-14_23_sheet_reports); a chapter without an address, as a legacy chapter is, is left out.
+CREATE UNIQUE INDEX IF NOT EXISTS chapters_edition_address_uq
+    ON chapters (edition_id, address) WHERE address IS NOT NULL;
+
+-- The reads of the chapters of a work, in the order of their numbers.
+CREATE INDEX IF NOT EXISTS idx_chapters_novel_number ON chapters (novel_id, chapter_number);
+
+-- The chapters a member alone vouches for, which the deletion of the member removes.
+CREATE INDEX IF NOT EXISTS idx_chapters_unconfirmed ON chapters (unconfirmed_by) WHERE unconfirmed_by IS NOT NULL;
 
 -- Genres : table de référence (Fantasy, Romance, …).
 CREATE TABLE IF NOT EXISTS genres (
@@ -104,6 +162,7 @@ CREATE TABLE IF NOT EXISTS novel_genre (
 CREATE TABLE IF NOT EXISTS library_entry (
     user_id   BIGINT NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
     novel_id  BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    edition_id BIGINT NOT NULL REFERENCES novel_editions(id), -- the edition the member reads the novel in
     status    VARCHAR(20) NOT NULL
               CHECK (status IN ('PLAN_TO_READ', 'READING', 'COMPLETED', 'PAUSED')), 
     added_at  TIMESTAMP NOT NULL,                      -- tri "date d'ajout"
@@ -113,6 +172,10 @@ CREATE TABLE IF NOT EXISTS library_entry (
 -- Les lecteurs d'un roman, prévenus de ses nouveaux chapitres.
 CREATE INDEX IF NOT EXISTS idx_library_entry_novel
     ON library_entry (novel_id);
+
+-- The readers of an edition, told of the chapters reported of it (2026-12-14_24_library_news).
+CREATE INDEX IF NOT EXISTS idx_library_entry_edition
+    ON library_entry (edition_id);
 
 -- Étagères créées par l'utilisateur pour ranger sa bibliothèque.
 CREATE SEQUENCE IF NOT EXISTS category_position_seq;
@@ -311,6 +374,14 @@ CREATE TABLE IF NOT EXISTS passage_annotation (
     -- seul paragraphe et pour tout ce qui n'est pas une citation.
     end_block_index  INT,
     quote_range_hash VARCHAR(32),
+    -- The neighbours of the anchored paragraph, frozen when the row is written: the hash of the paragraph before
+    -- (NULL on the first one) and after (NULL on the last one). A comment also keeps the first 150 characters of its
+    -- paragraph, shown once the paragraph is gone (db/migrations/2026-12-14_22_passage_three_hashes.sql).
+    prev_hash        VARCHAR(32),
+    next_hash        VARCHAR(32),
+    excerpt          VARCHAR(150),
+    -- The app sends the text of a quote, which the API and the database both cap at 500 characters.
+    CONSTRAINT passage_annotation_quoted_text_length_check CHECK (length(quoted_text) <= 500),
     CONSTRAINT passage_annotation_quote_range_check CHECK (
         (end_block_index IS NULL AND quote_range_hash IS NULL)
         OR (kind = 'QUOTE' AND end_block_index IS NOT NULL AND end_block_index > block_index
@@ -741,14 +812,19 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- The one gate of what a member wrote about a chapter: posts, quotes, profile comments, shares and excerpts. It opens to
--- the author and to whoever read that chapter or a later one of its novel. Otherwise an item its author marked as a
--- spoiler stays closed, and an unmarked one follows the viewer's mode: open on a novel they have not started
--- (READING), never open (ALWAYS), always open (NEVER). An item about no chapter is always open.
+-- the author and to whoever read that chapter or a later one of its edition: the numbers of two editions of a work
+-- never compare. A later chapter is one the edition holds after it in the order of the site, which the server's numbers
+-- follow, and whose number at the site, when both have one, is not lower: a chapter a report added late, before
+-- chapters already there, opens nothing but itself. Otherwise an item its author marked as a spoiler stays closed, and
+-- an unmarked one follows the viewer's mode: open on a novel they have not started in any edition (READING), never
+-- open (ALWAYS), always open (NEVER). An item about no chapter is always open.
 CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint, marked boolean) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT chapter IS NULL OR viewer = author
-        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.novel_id = place.novel_id
+        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.edition_id = place.edition_id
             AND later.chapter_number >= place.chapter_number
+            AND (later.id = place.id OR (NOT later.listed_late AND (later.source_number IS NULL
+                OR place.source_number IS NULL OR later.source_number >= place.source_number)))
             JOIN chapter_progress progress ON progress.chapter_id = later.id AND progress.user_id = viewer
             WHERE place.id = chapter AND progress.is_read)
         OR (NOT marked AND CASE coalesce((SELECT spoiler_mode FROM social_preference WHERE user_id = viewer), 'READING')

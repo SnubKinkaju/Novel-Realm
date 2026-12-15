@@ -5,6 +5,7 @@
         "module.account :: admin",
         "module.catalog :: novel",
         "module.catalog :: chapter",
+        "module.catalog :: edition",
         "platform.web"
     })
 @NullMarked

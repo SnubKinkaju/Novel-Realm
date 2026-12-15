@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "revision": 3,
+  "minAppEngine": 1,
+  "userAgentChromeFloor": 149,
+  "themes": [
+    {
+      "key": "madara",
+      "path": "themes/madara.json",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "sites": [
+    {
+      "key": "chikari",
+      "path": "sites/en/chikari.json",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "3880320a781f3cd1c4cc089e43e31e5f81e6ba20ca1a45504b15d03ebd4a34ff",
+      "name": "Chikari",
+      "language": "en",
+      "kotlin": "Chikari"
+    },
+    {
+      "key": "romans",
+      "path": "sites/fr/romans.json",
+      "revision": 2,
+      "minAppEngine": 1,
+      "sha256": "bc372d30c2568b9c407c16a97befe4a76178b9b0a793427c76bde8b56f52283d",
+      "name": "Romans",
+      "language": "fr",
+      "theme": "madara"
+    },
+    {
+      "key": "polyglot",
+      "path": "sites/all/polyglot.json",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "cffa9b119ebf4b88463397ce450d7405bdf673e204748eb7c6721322ba5f845d",
+      "name": "Polyglot",
+      "language": "all",
+      "theme": "madara"
+    },
+    {
+      "key": "altered",
+      "path": "sites/en/altered.json",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "name": "Altered",
+      "language": "en",
+      "theme": "madara"
+    },
+    {
+      "key": "escaping",
+      "path": "../application.properties",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

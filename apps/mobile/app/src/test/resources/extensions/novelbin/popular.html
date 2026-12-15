@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html class="dark-background">
+
+<head>
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#34495e">
+    <title>Popular Novels | Novel Bin</title>
+    <meta property="og:title" content="Popular Novels | Novel Bin">
+    <meta itemprop="name" content="Popular Novels | Novel Bin">
+    <meta name="description" itemprop="description" content="Browse popular novels across multiple genres on Novel Bin.">
+    <meta property="og:description" content="Browse popular novels across multiple genres on Novel Bin.">
+    <meta itemprop="description" content="Browse popular novels across multiple genres on Novel Bin.">
+    <meta name="robots" content="index,follow">
+    <meta property="og:url" content="https://novelbin.com/sort/top-view-novel">
+    <link rel="canonical" href="https://novelbin.com/sort/top-view-novel">
+    <meta property="og:type" content="website">
+    <meta name="referrer" content="origin-when-cross-origin">
+    <meta property="og:image" content="/img/home.jpg">
+    <meta property="og:locale" content="us">
+    <meta property="og:site_name" content="Novel Bin">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Popular Novels | Novel Bin">
+    <meta name="twitter:description" content="Browse popular novels across multiple genres on Novel Bin.">
+    <meta name="twitter:image" content="/img/home.jpg">
+    <meta charset="UTF-8">
+    <link rel="shortcut icon" href="/img/novelbin-favicon.ico?v&#x3D;1" type="image/x-icon">
+    <link rel="icon" type="image/x-icon" href="/img/novelbin-favicon.ico?v&#x3D;1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0">
+    <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+    <meta http-equiv="x-dns-prefetch-control" content="on">
+    <link rel="dns-prefetch" href="https://images.novelbin.com">
+    <link rel="preconnect" href="https://images.novelbin.com">
+    <meta http-equiv="Content-Language" content="en">
+    <link rel="preload" href="/fonts/RobotoCondensed-Regular.woff" as="font" crossorigin="anonymous">
+    <link rel="preload" href="/fonts/glyphicons-halflings-regular.woff2" as="font" crossorigin="anonymous">
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="https://novelbin.com/sitemap-index.xml">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link href="/css/style.min.css?v=1.1373" rel="stylesheet" type="text/css">
+    <link href="/css/legacy-brand-refresh.css?v=25" rel="stylesheet" type="text/css">
+    <link href="/css/legacy-bootstrap-ui.css?v=23" rel="stylesheet" type="text/css">
+    <link href="/css/novel-feedback.css?v=4" rel="stylesheet" type="text/css">
+    <link href="/css/related-novels.css?v=8" rel="stylesheet" type="text/css">
+
+
+
+    <link href="/css/list-filter.css?v=3" rel="stylesheet" type="text/css">
+    <meta name="csrf-token" content="">
+    <link rel="manifest" href="/site.webmanifest">
+
+    <!-- Must load before scripts.min.js: it gates the A/D chapter shortcuts. -->
+    <!-- Must load before scripts.min.js and chapter-reader.js: both render
+         chapter paragraph spacing through window.formatChapterBreaks. -->
+    <!-- Hop thoai Report cua trang doc (scripts.min.js + chapter-reader.js goi). -->
+    </head>
+
+<body class="dark-background notification-panel-dark">
+    <div id="wrapper">
+    <header class="header classic-header" style="display: block">
+        <div class="navbar navbar-default navbar-static-top" role="navigation" id="nav">
+            <div class="container classic-header__inner">
+                <div class="navbar-header classic-header__brand">
+                    <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#classic-header-menu"
+                        aria-controls="classic-header-menu" aria-expanded="false"><span
+                            class="sr-only">Show menu</span><span class="icon-bar"></span><span
+                            class="icon-bar"></span><span class="icon-bar"></span>
+                    </button>
+                    <div class="navbar-brand-container">
+                        <a class="header-logo" href="/" title="Novel Bin" aria-label="Novel Bin home">
+                            <img src="/img/logo.png?v=8" alt="" width="48" height="48">
+                            <span class="site-wordmark">Novel Bin</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="navbar-collapse collapse classic-header__collapse" id="classic-header-menu">
+                    <form class="navbar-form navbar-right classic-header__search" action="/search" role="search">
+                        <div class="input-group search-holder"><input class="form-control" id="search-input" type="search"
+                                name="keyword" placeholder="Search..." aria-label="Search novels">
+                            <div class="input-group-btn"><button class="btn btn-default" type="submit" aria-label="Submit search"><span
+                                        class="glyphicon glyphicon-search" aria-hidden="true"></span></button></div>
+                        </div>
+                        <div class="list-group list-search-res hide"></div>
+                    </form>
+                    <ul class="control nav navbar-nav classic-header__nav">
+                        <li class="dropdown classic-header__nav-item classic-header__nav-item--novels"><a href="#" class="dropdown-toggle classic-header__nav-trigger"
+                                data-toggle="dropdown" title="" aria-haspopup="true" aria-expanded="false"><span
+                                    class="glyphicon glyphicon-list" aria-hidden="true"></span> <span class="classic-header__nav-label">Novel List</span> <span class="caret" aria-hidden="true"></span></a>
+                            <ul class="dropdown-menu" role="menu">
+                                <li><a href="https://novelbin.com/sort/latest" title="Latest Release">Latest Release</a></li>
+                                <li><a href="https://novelbin.com/sort/top-hot-novel" title="Hot Novel">Hot Novel</a></li>
+                                <li><a href="https://novelbin.com/sort/completed" title="Completed Novel">Completed Novel</a>
+                                </li>
+                                <li><a href="https://novelbin.com/sort/top-view-novel" title="Most Popular">Most Popular</a></li>
+                            </ul>
+                        </li>
+                        <li class="dropdown classic-header__nav-item classic-header__nav-item--genres"><a href="#" class="dropdown-toggle classic-header__nav-trigger"
+                                data-toggle="dropdown" title="" aria-haspopup="true" aria-expanded="false"><span
+                                    class="glyphicon glyphicon-list" aria-hidden="true"></span> <span class="classic-header__nav-label">Genre</span> <span class="caret" aria-hidden="true"></span></a>
+                            <div class="dropdown-menu multi-column">
+                                <div class="row" data-header-genres-grid></div>
+                                <template data-header-genre-template>
+                                    <li data-header-genre-item><a href="/genre/action"
+                                            title="Action">Action</a></li>
+                                    <li data-header-genre-item><a href="/genre/adventure"
+                                            title="Adventure">Adventure</a></li>
+                                    <li data-header-genre-item><a href="/genre/comedy"
+                                            title="Comedy">Comedy</a></li>
+                                    <li data-header-genre-item><a href="/genre/drama"
+                                            title="Drama">Drama</a></li>
+                                    <li data-header-genre-item><a href="/genre/eastern"
+                                            title="Eastern">Eastern</a></li>
+                                    <li data-header-genre-item><a href="/genre/fan-fiction"
+                                            title="Fan-fiction">Fan-fiction</a></li>
+                                    <li data-header-genre-item><a href="/genre/fantasy"
+                                            title="Fantasy">Fantasy</a></li>
+                                    <li data-header-genre-item><a href="/genre/game"
+                                            title="Game">Game</a></li>
+                                    <li data-header-genre-item><a href="/genre/gender-bender"
+                                            title="Gender bender">Gender bender</a></li>
+                                    <li data-header-genre-item><a href="/genre/general"
+                                            title="General">General</a></li>
+                                    <li data-header-genre-item><a href="/genre/harem"
+                                            title="Harem">Harem</a></li>
+                                    <li data-header-genre-item><a href="/genre/historical"
+                                            title="Historical">Historical</a></li>
+                                    <li data-header-genre-item><a href="/genre/horror"
+                                            title="Horror">Horror</a></li>
+                                    <li data-header-genre-item><a href="/genre/isekai"
+                                            title="Isekai">Isekai</a></li>
+                                    <li data-header-genre-item><a href="/genre/josei"
+                                            title="Josei">Josei</a></li>
+                                    <li data-header-genre-item><a href="/genre/litrpg"
+                                            title="Litrpg">Litrpg</a></li>
+                                    <li data-header-genre-item><a href="/genre/magic"
+                                            title="Magic">Magic</a></li>
+                                    <li data-header-genre-item><a href="/genre/magical-realism"
+                                            title="Magical realism">Magical realism</a></li>
+                                    <li data-header-genre-item><a href="/genre/martial-arts"
+                                            title="Martial arts">Martial arts</a></li>
+                                    <li data-header-genre-item><a href="/genre/mature"
+                                            title="Mature">Mature</a></li>
+                                    <li data-header-genre-item><a href="/genre/mecha"
+                                            title="Mecha">Mecha</a></li>
+                                    <li data-header-genre-item><a href="/genre/military"
+                                            title="Military">Military</a></li>
+                                    <li data-header-genre-item><a href="/genre/movies"
+                                            title="Movies">Movies</a></li>
+                                    <li data-header-genre-item><a href="/genre/mystery"
+                                            title="Mystery">Mystery</a></li>
+                                    <li data-header-genre-item><a href="/genre/psychological"
+                                            title="Psychological">Psychological</a></li>
+                                    <li data-header-genre-item><a href="/genre/realistic"
+                                            title="Realistic">Realistic</a></li>
+                                    <li data-header-genre-item><a href="/genre/reincarnation"
+                                            title="Reincarnation">Reincarnation</a></li>
+                                    <li data-header-genre-item><a href="/genre/romance"
+                                            title="Romance">Romance</a></li>
+                                    <li data-header-genre-item><a href="/genre/school-life"
+                                            title="School life">School life</a></li>
+                                    <li data-header-genre-item><a href="/genre/sci-fi"
+                                            title="Sci-fi">Sci-fi</a></li>
+                                    <li data-header-genre-item><a href="/genre/seinen"
+                                            title="Seinen">Seinen</a></li>
+                                    <li data-header-genre-item><a href="/genre/shoujo"
+                                            title="Shoujo">Shoujo</a></li>
+                                    <li data-header-genre-item><a href="/genre/shoujo-ai"
+                                            title="Shoujo ai">Shoujo ai</a></li>
+                                    <li data-header-genre-item><a href="/genre/shounen"
+                                            title="Shounen">Shounen</a></li>
+                                    <li data-header-genre-item><a href="/genre/shounen-ai"
+                                            title="Shounen ai">Shounen ai</a></li>
+                                    <li data-header-genre-item><a href="/genre/slice-of-life"
+                                            title="Slice of life">Slice of life</a></li>
+                                    <li data-header-genre-item><a href="/genre/smut"
+                                            title="Smut">Smut</a></li>
+                                    <li data-header-genre-item><a href="/genre/sports"
+                                            title="Sports">Sports</a></li>
+                                    <li data-header-genre-item><a href="/genre/supernatural"
+                                            title="Supernatural">Supernatural</a></li>
+                                    <li data-header-genre-item><a href="/genre/system"
+                                            title="System">System</a></li>
+                                    <li data-header-genre-item><a href="/genre/thriller"
+                                            title="Thriller">Thriller</a></li>
+                                    <li data-header-genre-item><a href="/genre/tragedy"
+                                            title="Tragedy">Tragedy</a></li>
+                                    <li data-header-genre-item><a href="/genre/urban"
+                                            title="Urban">Urban</a></li>
+                                    <li data-header-genre-item><a href="/genre/wuxia"
+                                            title="Wuxia">Wuxia</a></li>
+                                    <li data-header-genre-item><a href="/genre/xianxia"
+                                            title="Xianxia">Xianxia</a></li>
+                                    <li data-header-genre-item><a href="/genre/xuanhuan"
+                                            title="Xuanhuan">Xuanhuan</a></li>
+                                    <li data-header-genre-item><a href="/genre/yaoi"
+                                            title="Yaoi">Yaoi</a></li>
+                                    <li data-header-genre-item><a href="/genre/yuri"
+                                            title="Yuri">Yuri</a></li>
+                                </template>
+                            </div>
+                        </li>
+                        <li class="dropdown" id="options"><a href="javascript:void(0)" class="dropdown-toggle"
+                                data-toggle="dropdown" aria-expanded="false"><span class="glyphicon glyphicon-cog"></span>
+                                Options <span class="caret"></span></a>
+                            <div class="dropdown-menu dropdown-menu-right settings notranslate" translate="no">
+                                <form class="form-horizontal">
+                                    <div class="form-group form-group-sm reader-theme-row"><span class="col-sm-2 col-md-5 control-label" id="option-background-label">Theme</span>
+                                        <div class="col-sm-5 col-md-7"><div class="reader-theme-picker" data-theme-picker>
+                                            <button type="button" class="reader-theme-picker__trigger" data-theme-picker-toggle aria-haspopup="true" aria-expanded="false" aria-labelledby="option-background-label reader-theme-current"><span class="reader-swatch__chip" data-theme-picker-chip aria-hidden="true">Aa</span><span class="reader-theme-picker__name" id="reader-theme-current" data-theme-picker-name></span><span class="caret" aria-hidden="true"></span></button>
+                                            <div class="reader-theme-picker__list" role="radiogroup" aria-labelledby="option-background-label" data-theme-picker-list hidden>
+                                                <label class="reader-theme-option" style="--swatch-bg: #F4F4F4; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#F4F4F4"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Light</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #FFF8EA; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#FFF8EA"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Paper</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #F6EDD4; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#F6EDD4"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Sepia</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #1F2129; --swatch-fg: rgba(255, 255, 255, .6);"><input type="radio" name="option-background" value="#1F2129"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Night</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #232323; --swatch-fg: rgba(255, 255, 255, .6);"><input type="radio" name="option-background" value="#232323"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Classic</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #000000; --swatch-fg: rgba(255, 255, 255, .6);"><input type="radio" name="option-background" value="#000000"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Black (AMOLED)</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #E9EBEE; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#E9EBEE"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Light blue</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #F4F4E4; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#F4F4E4"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Light yellow</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #EAE4D3; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#EAE4D3"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Legacy sepia</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #D5D8DC; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#D5D8DC"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Dark blue</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #FAFAC8; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#FAFAC8"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Dark yellow</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #EFEFAB; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#EFEFAB"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">Wood grain</span></label>
+                                                <label class="reader-theme-option" style="--swatch-bg: #FFF; --swatch-fg: #2B2B2B;"><input type="radio" name="option-background" value="#FFF"><span class="reader-swatch__chip" aria-hidden="true">Aa</span><span class="reader-theme-option__name">White</span></label>
+                                            </div>
+                                        </div></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label">Text brightness</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="text-brightness-soft"><input type="radio" name="text-brightness" id="text-brightness-soft" value="soft"> Soft</label><label class="radio-inline" for="text-brightness-normal"><input type="radio" name="text-brightness" id="text-brightness-normal" value="normal"> Normal</label><label class="radio-inline" for="text-brightness-bright"><input type="radio" name="text-brightness" id="text-brightness-bright" value="bright"> Bright</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label" for="option-font-family">Font family</label>
+                                        <div class="col-sm-5 col-md-7"><select class="form-control" id="option-font-family">
+                                            <option value="'Merriweather', Georgia, 'Times New Roman', serif">Merriweather</option>
+                                            <option value="'Nunito Sans', 'Segoe UI', Arial, sans-serif">Nunito Sans</option>
+                                            <option value="OpenDyslexic, 'Comic Sans MS', sans-serif">OpenDyslexic</option>
+                                            <option value="'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif">Palatino Linotype (desktop)</option>
+                                            <option value="Bookerly, Georgia, serif">Bookerly</option>
+                                            <option value="Minion, Georgia, serif">Minion</option>
+                                            <option value="'Segoe UI', sans-serif">Segoe UI (desktop)</option>
+                                            <option value="Roboto, sans-serif">Roboto</option>
+                                            <option value="'Roboto Condensed', sans-serif">Roboto Condensed</option>
+                                            <option value="'Patrick Hand', sans-serif">Patrick Hand</option>
+                                            <option value="'Noticia Text', Georgia, serif">Noticia Text</option>
+                                            <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                                            <option value="Verdana, sans-serif">Verdana (desktop)</option>
+                                            <option value="Tahoma, sans-serif">Tahoma (desktop)</option>
+                                            <option value="Arial, sans-serif">Arial</option>
+                                        </select></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label" for="option-font-size">Font size</label>
+                                        <div class="col-sm-5 col-md-7"><div class="reader-font-size"><button type="button" class="btn btn-default btn-sm" data-font-step="-1" aria-label="Smaller text" title="Smaller text">A&minus;</button><select class="form-control" id="option-font-size">
+                                                <option value="16px">16</option>
+                                                <option value="18px">18</option>
+                                                <option value="20px">20</option>
+                                                <option value="22px">22</option>
+                                                <option value="24px">24</option>
+                                                <option value="26px">26</option>
+                                                <option value="28px">28</option>
+                                                <option value="30px">30</option>
+                                                <option value="32px">32</option>
+                                                <option value="34px">34</option>
+                                                <option value="36px">36</option>
+                                                <option value="38px">38</option>
+                                                <option value="40px">40</option>
+                                            </select><button type="button" class="btn btn-default btn-sm" data-font-step="1" aria-label="Larger text" title="Larger text">A+</button></div></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label" for="option-line-height">Line height</label>
+                                        <div class="col-sm-5 col-md-7"><select class="form-control" id="option-line-height">
+                                            <option value="100%">100%</option>
+                                            <option value="120%">120%</option>
+                                            <option value="140%">140%</option>
+                                            <option value="160%">160%</option>
+                                            <option value="180%">180%</option>
+                                            <option value="200%">200%</option>
+                                        </select></div>
+                                    </div>
+                                    <div class="form-group form-group-sm reader-width-row"><label class="col-sm-2 col-md-5 control-label">Page width</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="page-width-compact"><input type="radio" name="page-width" id="page-width-compact" value="compact"> Compact</label><label class="radio-inline" for="page-width-standard"><input type="radio" name="page-width" id="page-width-standard" value="standard"> Standard</label><label class="radio-inline" for="page-width-wide"><input type="radio" name="page-width" id="page-width-wide" value="wide"> Wide</label><label class="radio-inline" for="page-width-full"><input type="radio" name="page-width" id="page-width-full" value="full"> Full</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label">Paragraph spacing</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="onebreak-no"><input type="radio" name="onebreak-switch" id="onebreak-no" value="no" checked=""> Wide</label><label class="radio-inline" for="onebreak-yes"><input type="radio" name="onebreak-switch" id="onebreak-yes" value="yes"> Compact</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label">Text align</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="text-align-left"><input type="radio" name="text-align" id="text-align-left" value="left"> Left</label><label class="radio-inline" for="text-align-justify"><input type="radio" name="text-align" id="text-align-justify" value="justify"> Justify</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label">Indent</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="text-indent-yes"><input type="radio" name="text-indent" id="text-indent-yes" value="yes"> On</label><label class="radio-inline" for="text-indent-no"><input type="radio" name="text-indent" id="text-indent-no" value="no"> Off</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm"><label class="col-sm-2 col-md-5 control-label">Auto
+                                            next chapter</label>
+                                        <div class="col-sm-5 col-md-7"><label class="radio-inline" for="autoload-yes"><input type="radio" name="autoload-switch" id="autoload-yes" value="yes"> On</label><label class="radio-inline" for="autoload-no"><input type="radio" name="autoload-switch" id="autoload-no" value="no" checked=""> Off</label></div>
+                                    </div>
+                                    <div class="form-group form-group-sm reader-reset-row"><div class="col-xs-12 text-right"><button type="button" class="btn btn-link btn-xs" data-reader-reset>Reset to defaults</button></div></div>
+                                </form>
+                            </div>
+                        </li>
+                    </ul>
+    
+                    <div class="navbar-btn navbar-right classic-header__actions" role="group" aria-label="Header utilities">
+    
+                        <button id="toggle-dark-mode" type="button" title="Dark mode" aria-label="Toggle Theme" class="btn btn-default">
+                            <span data-theme-toggle-icon aria-hidden="true">
+                                <svg data-theme-icon="sun" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                    hidden>
+                                    <circle cx="12" cy="12" r="4"></circle>
+                                    <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+                                </svg>
+                                <svg data-theme-icon="moon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                    >
+                                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                                </svg>
+                            </span> <span class="classic-header__action-label classic-header__action-label--mobile">Theme</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    
+    
+    <main id="container" >
+        <div class="navbar-breadcrumb" style="display: block">
+            <div class="container breadcrumb-container">
+                <ol class="breadcrumb" itemscope="" itemtype="http://schema.org/BreadcrumbList">
+                    <li itemprop="itemListElement" itemscope="" itemtype="http://schema.org/ListItem"><a href="/"><span
+                                class="glyphicon glyphicon-home"></span></a><a itemprop="item" href="/"
+                            title="Novel Bin"><span itemprop="name">Novel</span></a>
+                        <meta itemprop="position" content="1">
+                    </li>
+                    <li itemprop="itemListElement" itemscope="" itemtype="http://schema.org/ListItem" class="active">
+                        <h1><a itemprop="item" href="https://novelbin.com/sort/top-view-novel"
+                                title="Popular Novels"><span itemprop="name">Popular Novels</span></a></h1>
+                        <meta itemprop="position" content="2">
+                    </li>
+                </ol>
+            </div>
+        </div>
+        <div class="container" id="list-page">
+            <div class="col-xs-12 col-sm-12 col-md-9 col-novel-main archive">
+                <div class="list list-novel col-xs-12">
+                    <div class="header-list">
+                        <h2>Popular Novels</h2>
+
+
+
+
+                    </div>
+                        <div class="list-filter-bar" data-list-filter>
+                            <label class="list-filter-item">
+                                <span class="list-filter-label">Sort by</span>
+                                <select class="list-filter-select" data-list-filter-select aria-label="Sort novels">
+                                    <option value="/sort/top-view-novel?sort&#x3D;LASTEST" >Last updated</option>
+                                    <option value="/sort/top-view-novel?sort&#x3D;NEW" >Recently added</option>
+                                    <option value="/sort/top-view-novel?sort&#x3D;ALL_TIME" >Top (most viewed)</option>
+                                    <option value="/sort/top-view-novel" selected>Popular this week</option>
+                                    <option value="/sort/top-view-novel?sort&#x3D;RATING" >Top rated</option>
+                                    <option value="/sort/top-view-novel?sort&#x3D;CHAPTERS" >Most chapters</option>
+                                </select>
+                            </label>
+                            <label class="list-filter-item">
+                                <span class="list-filter-label">Status</span>
+                                <select class="list-filter-select" data-list-filter-select aria-label="Filter by status">
+                                    <option value="/sort/top-view-novel" selected>All novels</option>
+                                    <option value="/sort/top-view-novel/ongoing" >Ongoing only</option>
+                                    <option value="/sort/top-view-novel/completed" >Completed only</option>
+                                </select>
+                            </label>
+                            <noscript>
+                                <div class="list-filter-links">
+                                    <a href="/sort/top-view-novel?sort&#x3D;LASTEST">Last updated</a>
+                                    <a href="/sort/top-view-novel?sort&#x3D;NEW">Recently added</a>
+                                    <a href="/sort/top-view-novel?sort&#x3D;ALL_TIME">Top (most viewed)</a>
+                                    
+                                    <a href="/sort/top-view-novel?sort&#x3D;RATING">Top rated</a>
+                                    <a href="/sort/top-view-novel?sort&#x3D;CHAPTERS">Most chapters</a>
+                                    
+                                    <a href="/sort/top-view-novel/ongoing">Ongoing only</a>
+                                    <a href="/sort/top-view-novel/completed">Completed only</a>
+                                </div>
+                            </noscript>
+                        </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-copper-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Copper Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-copper-lantern"
+                                        title="The Copper Lantern">The Copper Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Tobin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-copper-lantern/chapter-3268-the-long-tide"
+                                    title="Chapter 3268 The Long Tide">
+                                    <span  class="chr-text chapter-title"> Chapter 3268 The Long Tide</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-silver-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Silver Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-silver-lantern"
+                                        title="The Silver Lantern">The Silver Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Marlo Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-silver-lantern/chapter-888-a-door-in-the-fog"
+                                    title="Chapter 888 A Door in the Fog">
+                                    <span  class="chr-text chapter-title"> Chapter 888 A Door in the Fog</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-quiet-lantern.jpg?v&#x3D;1790072279744"
+                                    class="cover novel-cover-loading" alt="The Quiet Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-quiet-lantern"
+                                        title="The Quiet Lantern">The Quiet Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Ines Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-quiet-lantern/chapter-2762-lanterns-at-dusk"
+                                    title="Chapter 2762 Lanterns at Dusk">
+                                    <span  class="chr-text chapter-title"> Chapter 2762 Lanterns at Dusk</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-hollow-lantern.jpg?v&#x3D;1796747594660"
+                                    class="cover novel-cover-loading" alt="The Hollow Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-hollow-lantern"
+                                        title="The Hollow Lantern">The Hollow Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-hollow-lantern/chapter-700-salt-and-cedar"
+                                    title="Chapter 700 Salt and Cedar">
+                                    <span  class="chr-text chapter-title"> Chapter 700 Salt and Cedar</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-amber-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Amber Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-amber-lantern"
+                                        title="The Amber Lantern">The Amber Lantern</a></h3>
+
+                                <span class="label-title label-full"></span>
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Halden Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-amber-lantern/chapter-4851-paper-boats"
+                                    title="Chapter 4851 Paper Boats">
+                                    <span  class="chr-text chapter-title"> Chapter 4851 Paper Boats</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-winter-lantern.jpg?v&#x3D;1794496212693"
+                                    class="cover novel-cover-loading" alt="The Winter Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-winter-lantern"
+                                        title="The Winter Lantern">The Winter Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-winter-lantern/chapter-1555-the-last-bell"
+                                    title="Chapter 1555 The Last Bell">
+                                    <span  class="chr-text chapter-title"> Chapter 1555 The Last Bell</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-velvet-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Velvet Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-velvet-lantern"
+                                        title="The Velvet Lantern">The Velvet Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Petra Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-velvet-lantern/chapter-369-under-the-granary"
+                                    title="Chapter 369 Under the Granary">
+                                    <span  class="chr-text chapter-title"> Chapter 369 Under the Granary</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-iron-lantern.jpg?v&#x3D;1792907016232"
+                                    class="cover novel-cover-loading" alt="The Iron Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-iron-lantern"
+                                        title="The Iron Lantern">The Iron Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Soren Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-iron-lantern/chapter-5033-quiet-ledgers"
+                                    title="Chapter 5033 Quiet Ledgers">
+                                    <span  class="chr-text chapter-title"> Chapter 5033 Quiet Ledgers</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-pale-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Pale Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-pale-lantern"
+                                        title="The Pale Lantern">The Pale Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Wren Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-pale-lantern/chapter-1213-the-kiln-wakes"
+                                    title="Chapter 1213 The Kiln Wakes">
+                                    <span  class="chr-text chapter-title"> Chapter 1213 The Kiln Wakes</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-distant-lantern.jpg?v&#x3D;1795886183053"
+                                    class="cover novel-cover-loading" alt="The Distant Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-distant-lantern"
+                                        title="The Distant Lantern">The Distant Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-distant-lantern/1939"
+                                    title="Chapter 1942 North Wind">
+                                    <span  class="chr-text chapter-title"> Chapter 1942 North Wind</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-gilded-lantern.jpg?v&#x3D;1790072343823"
+                                    class="cover novel-cover-loading" alt="The Gilded Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-gilded-lantern"
+                                        title="The Gilded Lantern">The Gilded Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Ada Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-gilded-lantern/chapter-1322-two-keys"
+                                    title="Chapter 1322 Two Keys">
+                                    <span  class="chr-text chapter-title"> Chapter 1322 Two Keys</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-lunar-lantern.jpg?v&#x3D;1796802789985"
+                                    class="cover novel-cover-loading" alt="The Lunar Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-lunar-lantern"
+                                        title="The Lunar Lantern">The Lunar Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-lunar-lantern/chapter-249-the-market-closes"
+                                    title="Chapter 249 The Market Closes">
+                                    <span  class="chr-text chapter-title"> Chapter 249 The Market Closes</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-silent-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Silent Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-silent-lantern"
+                                        title="The Silent Lantern">The Silent Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Milo Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-silent-lantern/chapter-661-copper-thread"
+                                    title="Chapter 661 Copper Thread">
+                                    <span  class="chr-text chapter-title"> Chapter 661 Copper Thread</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-tidal-lantern.jpg?v&#x3D;1796674468882"
+                                    class="cover novel-cover-loading" alt="The Tidal Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-tidal-lantern"
+                                        title="The Tidal Lantern">The Tidal Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Vale </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-tidal-lantern/chapter-146-the-night-ferry"
+                                    title="Chapter 146 The Night Ferry">
+                                    <span  class="chr-text chapter-title"> Chapter 146 The Night Ferry</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-woven-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Woven Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-woven-lantern"
+                                        title="The Woven Lantern">The Woven Lantern</a></h3>
+
+                                <span class="label-title label-full"></span>
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Rowan Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-woven-lantern/chapter-1531-beacon-hill"
+                                    title="Chapter 1531 Beacon Hill">
+                                    <span  class="chr-text chapter-title"> Chapter 1531 Beacon Hill</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-ashen-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Ashen Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-ashen-lantern"
+                                        title="The Ashen Lantern">The Ashen Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Elsie Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-ashen-lantern/chapter-1147-a-borrowed-coat"
+                                    title="Chapter 1147 A Borrowed Coat">
+                                    <span  class="chr-text chapter-title"> Chapter 1147 A Borrowed Coat</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-brass-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Brass Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-brass-lantern"
+                                        title="The Brass Lantern">The Brass Lantern</a></h3>
+
+                                <span class="label-title label-full"></span>
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Tobin Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-brass-lantern/chapter-2-the-long-tide"
+                                    title="Chapter 2 The Long Tide">
+                                    <span  class="chr-text chapter-title"> Chapter 2 The Long Tide</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-cedar-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Cedar Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-cedar-lantern"
+                                        title="The Cedar Lantern">The Cedar Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Marlo Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-cedar-lantern/chapter-5456-a-door-in-the-fog"
+                                    title="Chapter 5456 A Door in the Fog">
+                                    <span  class="chr-text chapter-title"> Chapter 5456 A Door in the Fog</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-dusky-lantern.jpg"
+                                    class="cover novel-cover-loading" alt="The Dusky Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-dusky-lantern"
+                                        title="The Dusky Lantern">The Dusky Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Ines Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-dusky-lantern/chapter-199-the-ferryman-waits"
+                                    title="Chapter 199 The Ferryman Waits">
+                                    <span  class="chr-text chapter-title"> Chapter 199 The Ferryman Waits</span></a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-3">
+                            <div><img src="https://images.novelbin.com/novel_80_113/the-painted-lantern.jpg?v&#x3D;1790072278157"
+                                    class="cover novel-cover-loading" alt="The Painted Lantern"
+                                    loading="lazy" decoding="async"></div>
+                        </div>
+                        <div class="col-xs-7">
+                            <div><span class="glyphicon glyphicon-book"></span>
+                                <h3 class="novel-title"><a href="https://novelbin.com/b/the-painted-lantern"
+                                        title="The Painted Lantern">The Painted Lantern</a></h3>
+
+                                <span class="label-title label-hot"></span>
+
+                                <span class="author"><span
+                                        class="glyphicon glyphicon-pencil"></span>Corin Ashby </span>
+                            </div>
+                        </div>
+                        <div class="col-xs-2 text-info">
+                            <div><a href="https://novelbin.com/b/the-painted-lantern/chapter-4634-salt-and-cedar"
+                                    title="Chapter 4634 Salt and Cedar">
+                                    <span  class="chr-text chapter-title"> Chapter 4634 Salt and Cedar</span></a>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </div>
+            </div>
+            <div class="visible-md-block visible-lg-block col-md-3 text-center col-sidebar">
+                <div class="list list-novel list-genre col-xs-12">
+                    <div class="header-list">
+                        <h4>Genres</h4>
+                    </div>
+                    <div class="row">
+                        <div class="col-xs-6"><a href="/genre/action" title="Action">Action</a></div>
+                        <div class="col-xs-6"><a href="/genre/adult" title="Adult">Adult</a></div>
+                        <div class="col-xs-6"><a href="/genre/adventure" title="Adventure">Adventure</a></div>
+                        <div class="col-xs-6"><a href="/genre/comedy" title="Comedy">Comedy</a></div>
+                        <div class="col-xs-6"><a href="/genre/drama" title="Drama">Drama</a></div>
+                        <div class="col-xs-6"><a href="/genre/eastern" title="Eastern">Eastern</a></div>
+                        <div class="col-xs-6"><a href="/genre/ecchi" title="Ecchi">Ecchi</a></div>
+                        <div class="col-xs-6"><a href="/genre/fan-fiction" title="Fan-fiction">Fan-fiction</a></div>
+                        <div class="col-xs-6"><a href="/genre/fantasy" title="Fantasy">Fantasy</a></div>
+                        <div class="col-xs-6"><a href="/genre/game" title="Game">Game</a></div>
+                        <div class="col-xs-6"><a href="/genre/gender-bender" title="Gender bender">Gender bender</a></div>
+                        <div class="col-xs-6"><a href="/genre/general" title="General">General</a></div>
+                        <div class="col-xs-6"><a href="/genre/harem" title="Harem">Harem</a></div>
+                        <div class="col-xs-6"><a href="/genre/historical" title="Historical">Historical</a></div>
+                        <div class="col-xs-6"><a href="/genre/horror" title="Horror">Horror</a></div>
+                        <div class="col-xs-6"><a href="/genre/isekai" title="Isekai">Isekai</a></div>
+                        <div class="col-xs-6"><a href="/genre/josei" title="Josei">Josei</a></div>
+                        <div class="col-xs-6"><a href="/genre/lgbt+" title="Lgbt+">Lgbt+</a></div>
+                        <div class="col-xs-6"><a href="/genre/litrpg" title="Litrpg">Litrpg</a></div>
+                        <div class="col-xs-6"><a href="/genre/magic" title="Magic">Magic</a></div>
+                        <div class="col-xs-6"><a href="/genre/magical-realism" title="Magical realism">Magical realism</a></div>
+                        <div class="col-xs-6"><a href="/genre/martial-arts" title="Martial arts">Martial arts</a></div>
+                        <div class="col-xs-6"><a href="/genre/mature" title="Mature">Mature</a></div>
+                        <div class="col-xs-6"><a href="/genre/mecha" title="Mecha">Mecha</a></div>
+                        <div class="col-xs-6"><a href="/genre/military" title="Military">Military</a></div>
+                        <div class="col-xs-6"><a href="/genre/movies" title="Movies">Movies</a></div>
+                        <div class="col-xs-6"><a href="/genre/mystery" title="Mystery">Mystery</a></div>
+                        <div class="col-xs-6"><a href="/genre/psychological" title="Psychological">Psychological</a></div>
+                        <div class="col-xs-6"><a href="/genre/realistic" title="Realistic">Realistic</a></div>
+                        <div class="col-xs-6"><a href="/genre/reincarnation" title="Reincarnation">Reincarnation</a></div>
+                        <div class="col-xs-6"><a href="/genre/romance" title="Romance">Romance</a></div>
+                        <div class="col-xs-6"><a href="/genre/school-life" title="School life">School life</a></div>
+                        <div class="col-xs-6"><a href="/genre/sci-fi" title="Sci-fi">Sci-fi</a></div>
+                        <div class="col-xs-6"><a href="/genre/seinen" title="Seinen">Seinen</a></div>
+                        <div class="col-xs-6"><a href="/genre/shoujo" title="Shoujo">Shoujo</a></div>
+                        <div class="col-xs-6"><a href="/genre/shoujo-ai" title="Shoujo ai">Shoujo ai</a></div>
+                        <div class="col-xs-6"><a href="/genre/shounen" title="Shounen">Shounen</a></div>
+                        <div class="col-xs-6"><a href="/genre/shounen-ai" title="Shounen ai">Shounen ai</a></div>
+                        <div class="col-xs-6"><a href="/genre/slice-of-life" title="Slice of life">Slice of life</a></div>
+                        <div class="col-xs-6"><a href="/genre/smut" title="Smut">Smut</a></div>
+                        <div class="col-xs-6"><a href="/genre/sports" title="Sports">Sports</a></div>
+                        <div class="col-xs-6"><a href="/genre/supernatural" title="Supernatural">Supernatural</a></div>
+                        <div class="col-xs-6"><a href="/genre/system" title="System">System</a></div>
+                        <div class="col-xs-6"><a href="/genre/thriller" title="Thriller">Thriller</a></div>
+                        <div class="col-xs-6"><a href="/genre/tragedy" title="Tragedy">Tragedy</a></div>
+                        <div class="col-xs-6"><a href="/genre/urban" title="Urban">Urban</a></div>
+                        <div class="col-xs-6"><a href="/genre/wuxia" title="Wuxia">Wuxia</a></div>
+                        <div class="col-xs-6"><a href="/genre/xianxia" title="Xianxia">Xianxia</a></div>
+                        <div class="col-xs-6"><a href="/genre/xuanhuan" title="Xuanhuan">Xuanhuan</a></div>
+                        <div class="col-xs-6"><a href="/genre/yaoi" title="Yaoi">Yaoi</a></div>
+                        <div class="col-xs-6"><a href="/genre/yuri" title="Yuri">Yuri</a></div>
+                    </div>
+                </div>                <div class="list list-novel list-side col-xs-12">
+                    <div class="header-list">
+                        <h4>Hot Novel</h4>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-1">1</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-copper-lantern"
+                                        title="The Copper Lantern">The Copper Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/supernatural">Supernatural</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-2">2</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-northern-lantern"
+                                        title="The Northern Lantern">The Northern Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/drama">Drama</a>,  
+                                <a href="https://novelbin.com/genre/eastern">Eastern</a>,  
+                                <a href="https://novelbin.com/genre/system">System</a>,  
+                                <a href="https://novelbin.com/genre/xianxia">Xianxia</a>,  
+                                <a href="https://novelbin.com/genre/xuanhuan">Xuanhuan</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-3">3</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-sunken-lantern"
+                                        title="The Sunken Lantern">The Sunken Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/game">Game</a>,  
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/harem">Harem</a>,  
+                                <a href="https://novelbin.com/genre/sci-fi">Sci-fi</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/urban">Urban</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-4">4</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-hollow-lantern"
+                                        title="The Hollow Lantern">The Hollow Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/comedy">Comedy</a>,  
+                                <a href="https://novelbin.com/genre/drama">Drama</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/system">System</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-5">5</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-quiet-lantern"
+                                        title="The Quiet Lantern">The Quiet Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/comedy">Comedy</a>,  
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/harem">Harem</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/sci-fi">Sci-fi</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-6">6</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-silver-lantern"
+                                        title="The Silver Lantern">The Silver Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/sci-fi">Sci-fi</a>,  
+                                <a href="https://novelbin.com/genre/supernatural">Supernatural</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-7">7</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-lunar-lantern"
+                                        title="The Lunar Lantern">The Lunar Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/mystery">Mystery</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/shounen">Shounen</a>,  
+                                <a href="https://novelbin.com/genre/supernatural">Supernatural</a>,  
+                                <a href="https://novelbin.com/genre/system">System</a>,  
+                                <a href="https://novelbin.com/genre/xianxia">Xianxia</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-8">8</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-gilded-lantern"
+                                        title="The Gilded Lantern">The Gilded Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/shounen">Shounen</a>,  
+                                <a href="https://novelbin.com/genre/supernatural">Supernatural</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-9">9</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-cedar-lantern"
+                                        title="The Cedar Lantern">The Cedar Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adventure">Adventure</a>,  
+                                <a href="https://novelbin.com/genre/comedy">Comedy</a>,  
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/harem">Harem</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/xianxia">Xianxia</a> 
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row hot-item">
+                        <div class="col-xs-12">
+                            <div class="hot-num top-10">10</div>
+                            <div class="s-title">
+                                <h3><a href="https://novelbin.com/b/the-paper-lantern"
+                                        title="The Paper Lantern">The Paper Lantern</a></h3>
+                            </div>
+                            <div class="genre nowrap">
+                             
+                                <a href="https://novelbin.com/genre/fantasy">Fantasy</a>,  
+                                <a href="https://novelbin.com/genre/action">Action</a>,  
+                                <a href="https://novelbin.com/genre/adult">Adult</a>,  
+                                <a href="https://novelbin.com/genre/romance">Romance</a>,  
+                                <a href="https://novelbin.com/genre/eastern">Eastern</a>,  
+                                <a href="https://novelbin.com/genre/system">System</a>,  
+                                <a href="https://novelbin.com/genre/harem">Harem</a> 
+                            </div>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        <div class="container text-center pagination-container">
+            <div class="col-xs-12 col-sm-12 col-md-9 col-novel-main">
+
+                <ul class="pagination pagination-sm">
+                    <li class="first  disabled "><a
+                            href="https://novelbin.com/sort/top-view-novel" rel="next">« First</a></li>
+                    <li class="prev disabled "><a
+                            href="https://novelbin.com/sort/top-view-novel">«</a></li>
+
+                    <li class="active" ><a
+                            href="https://novelbin.com/sort/top-view-novel"><span>
+                                1</span></a></li>
+                    <li ><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;2"><span>
+                                2</span></a></li>
+                    <li ><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;3"><span>
+                                3</span></a></li>
+                    <li ><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;4"><span>
+                                4</span></a></li>
+                    <li ><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;5"><span>
+                                5</span></a></li>
+
+                    <li class="next "><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;2">»</a></li>
+                    <li class="last "><a
+                            href="https://novelbin.com/sort/top-view-novel?page&#x3D;1412" rel="next">Last »</a></li>
+                </ul>
+
+            </div>
+        </div>
+    </main>
+    <footer class="footer">
+        <div class="container">
+            <div class="hidden-xs col-sm-5 short-intro"><strong>Novel Bin</strong>
+                Read English-translated light novels, web novels, Korean novels, and Chinese novels for free.
+                Discover popular stories across multiple genres and follow the latest chapters updated regularly.
+                <p>&nbsp;</p>
+            </div>
+            <ul class="col-xs-12 col-sm-7 list-unstyled">
+                <li class="text-right pull-right"><a href="/contact" title="Contact">Contact</a> -
+                    <a href="/privacy-policy" title="ToS">ToS</a> 
+                    <a class="backtop" href="#" rel="nofollow" title=""><span class="glyphicon glyphicon-upload"></span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </footer>
+</div>
+    </body>
+
+</html>

@@ -22,6 +22,7 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.edition.SourceFreshnessProjection;
 import com.novelrealm.module.catalog.genre.GenreEntity;
 
 /**
@@ -220,5 +221,19 @@ class NovelEntity {
 
     void setLastSyncedAt(Instant lastSyncedAt) {
         this.lastSyncedAt = lastSyncedAt;
+    }
+
+    /** Adds the genres of a work merged into this one to its own. */
+    void takeGenresOf(NovelEntity absorbed) {
+        genres.addAll(absorbed.genres);
+    }
+
+    /** Takes the source identity and the freshness of a work merged into this one, which came from no source. */
+    void takeSourceOf(NovelEntity absorbed) {
+        this.source = absorbed.source;
+        this.sourceId = absorbed.sourceId;
+        this.sourceSlug = absorbed.sourceSlug;
+        this.lastSyncedAt = absorbed.lastSyncedAt;
+        setFreshness(absorbed.getFreshness());
     }
 }

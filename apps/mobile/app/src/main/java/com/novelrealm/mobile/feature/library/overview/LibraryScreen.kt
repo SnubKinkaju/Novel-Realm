@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SelectedEntryRequest
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateScope
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -42,6 +43,9 @@ import com.novelrealm.mobile.feature.library.browse.LibraryPages
 import com.novelrealm.mobile.feature.library.browse.PageEvent
 import com.novelrealm.mobile.feature.library.browse.libraryFeedback
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadPanel
+import com.novelrealm.mobile.feature.library.update.LibraryUpdateAction
+import com.novelrealm.mobile.feature.library.update.LibraryUpdatePanel
+import com.novelrealm.mobile.feature.library.update.updateScope
 import com.novelrealm.mobile.feature.library.header.LibraryChromeState
 import com.novelrealm.mobile.feature.library.header.LibraryHeader
 import com.novelrealm.mobile.feature.library.header.LibraryHeaderActions
@@ -78,26 +82,42 @@ internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotific
 
     val scope = rememberCoroutineScope()
 
-    LibraryDownloadPanel { downloads, onDownload ->
-        val dispatch: (LibraryAction) -> Unit = remember(viewModel, onDownload, scope) {
-            { action ->
-                when (action) {
-                    LibraryAction.OpenRandom -> { scope.launch { viewModel.randomNovel()?.let(routes.onOpenNovel) } }
-                    is LibraryAction.OpenNovel -> routes.onOpenNovel(action.novelId)
-                    is LibraryAction.OpenChapter -> routes.onOpenChapter(action.novelId, action.chapterId)
-                    LibraryAction.OpenExplore -> routes.onOpenExplore()
-                    is LibraryAction.OpenTask -> routes.onTask(LibraryTaskRoute(action.task))
-                    is LibraryAction.Downloads -> onDownload(action.action)
-                    else -> viewModel.onAction(action)
+    // The actions read the shelf shown when they run: a read here would recompose the whole screen at each new state.
+    LibraryUpdatePanel({ viewModel.onAction(LibraryAction.Notify(it)) },
+        { viewModel.onAction(LibraryAction.UpdateFinished) }) { update ->
+        LibraryDownloadPanel { downloads, onDownload ->
+            val dispatch: (LibraryAction) -> Unit = remember(viewModel, onDownload, scope, update) {
+                { action ->
+                    when (action) {
+                        LibraryAction.OpenRandom -> {
+                            scope.launch { viewModel.randomNovel()?.let(routes.onOpenNovel) }
+                        }
+                        is LibraryAction.OpenNovel -> routes.onOpenNovel(action.novelId)
+                        is LibraryAction.OpenChapter -> routes.onOpenChapter(action.novelId, action.chapterId)
+                        LibraryAction.OpenExplore -> routes.onOpenExplore()
+                        is LibraryAction.OpenTask -> routes.onTask(LibraryTaskRoute(action.task))
+                        is LibraryAction.Migrate -> {
+                            viewModel.onAction(LibraryAction.EndSelection)
+                            routes.onMigrate(action.novelIds)
+                        }
+                        is LibraryAction.Downloads -> onDownload(action.action)
+                        LibraryAction.Pull -> {
+                            viewModel.onAction(LibraryAction.Refresh)
+                            update(LibraryUpdateAction.Update(state.criteria.updateScope()))
+                        }
+                        LibraryAction.UpdateLibrary -> update(LibraryUpdateAction.Update(LibraryUpdateScope.Library))
+                        LibraryAction.UpdateShelf -> update(LibraryUpdateAction.Update(state.criteria.updateScope()))
+                        else -> viewModel.onAction(action)
+                    }
                 }
             }
+
+            // The view model selects among the novels its downloads show; until it holds these, the frame shows them.
+            SideEffect(downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
+
+            val shown = remember(state, downloads) { state.withDownloads(downloads) }
+            LibraryContent(shown, dispatch, navigation, modifier)
         }
-
-        // The view model selects among the novels its downloads show; until it holds these, the frame shows them too.
-        SideEffect(downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
-
-        val shown = remember(state, downloads) { state.withDownloads(downloads) }
-        LibraryContent(shown, dispatch, navigation, modifier)
     }
 }
 

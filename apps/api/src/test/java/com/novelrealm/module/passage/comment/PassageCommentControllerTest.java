@@ -20,10 +20,12 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.passage.annotation.AnchorRequest;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
@@ -63,7 +65,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void givesTheThreadOfABlock() {
-        when(threadService.thread(EMAIL, 4L, 2)).thenReturn(List.of(COMMENT));
+        when(threadService.thread(EMAIL, 4L, AnchorRequest.unhashed(2))).thenReturn(List.of(COMMENT));
 
         assertThat(mvc.get().uri("/api/chapters/4/passages/2/comments"))
                 .hasStatus(HttpStatus.OK)
@@ -79,14 +81,44 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void postsACommentOnABlockWithoutSpoilerWhenTheFieldIsLeftOut() {
-        when(commentService.comment(EMAIL, 4L, new CreatePassageCommentRequest(2, "Wow", null, null, null, null, null, null, null, null)))
-                .thenReturn(COMMENT);
+        CreatePassageCommentRequest unhashed = new CreatePassageCommentRequest(
+                2, "Wow", null, null, null, null, null, null, null, null, null, null, null, null);
+        when(commentService.comment(EMAIL, 4L, unhashed)).thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/passages/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":2,\"body\":\"Wow\"}"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson().isLenientlyEqualTo("{\"id\": 10, \"body\": \"Wow\"}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void looksTheThreadUpByTheHashesOfTheBlockAndOfItsNeighbours() {
+        String hash = "0123456789abcdef";
+        when(threadService.thread(EMAIL, 4L, new AnchorRequest(2, hash, hash, null))).thenReturn(List.of(COMMENT));
+
+        assertThat(mvc.get().uri("/api/chapters/4/passages/2/comments?hash=" + hash + "&prev=" + hash))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isLenientlyEqualTo("[{\"id\": 10}]");
+        assertThat(mvc.get().uri("/api/chapters/4/passages/2/comments?prev=" + hash))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("{\"code\": \"ANCHOR_INVALID\"}");
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void refusesAnExcerptLongerThanTheExcerptKept() {
+        MvcTestResult refused = mvc.post().uri("/api/chapters/4/passages/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"blockIndex\":2,\"body\":\"Wow\",\"excerpt\":\"" + "x".repeat(151) + "\"}")
+                .exchange();
+
+        assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("EXCERPT_TOO_LONG");
+        assertThat(refused).bodyJson().extractingPath("$.violations[0].args.max").isEqualTo("150");
+
+        verify(commentService, never()).comment(any(), any(), any());
     }
 
     @Test

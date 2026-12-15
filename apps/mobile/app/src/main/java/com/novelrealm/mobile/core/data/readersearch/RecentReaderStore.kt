@@ -17,7 +17,7 @@ internal fun recentReaders(previous: List<RecentReader>, reader: RecentReader): 
 
 /**
  * The profiles last opened from « Rechercher des lecteurs », newest first, per account and never sent to the server.
- * A session without a member ID keeps them in memory, as [com.novelrealm.mobile.core.data.catalog.RecentQueryStore].
+ * A session without a member ID keeps them in memory, until sign-in can identify the owner.
  */
 class RecentReaderStore internal constructor(private val preferences: SharedPreferences, private val memberId: Long?) {
     constructor(context: Context, session: SessionStore) : this(

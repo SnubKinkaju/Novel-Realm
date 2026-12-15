@@ -18,8 +18,8 @@ import com.novelrealm.module.ingestion.sync.ChapterDownloadService.Outcome;
 
 /**
  * Keeps the stored novels of the source up to date. One detail request per novel tells whether anything changed at
- * the source; only then are the chapters above the highest stored one requested. A novel that fails is counted and
- * left for the next run, without stopping the others.
+ * the source; only then are the chapters above the highest stored one requested, unless members' reports store the
+ * chapters of the novel. A novel that fails is counted and left for the next run, without stopping the others.
  */
 @Service
 class NovelMaintenanceService {
@@ -83,9 +83,9 @@ class NovelMaintenanceService {
             return;
         }
 
-        List<Integer> added = pullNewChapters(stored);
+        List<Integer> added = catalog.chaptersFromReports(stored.id()) ? List.of() : pullNewChapters(stored);
         tally.importedChapters += added.size();
-        catalog.refresh(stored.id(), current.toImport(source.sourceKey()));
+        catalog.refresh(stored.id(), current.toImport(source.sourceKey(), source.novelAddress(current.slug())));
         chapters.announce(stored.id(), stored.slug(), added);
 
         if (!added.isEmpty()) {

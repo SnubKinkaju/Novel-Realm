@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.reader.page
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
@@ -103,7 +105,8 @@ class ReaderScreenStateTest {
     }
 
     private fun screenState(blocks: List<String>): ReaderScreenState {
-        val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(FakeQuoteApi(), unusedApi()))
+        val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(FakeQuoteApi(), unusedApi()),
+            AnchorRepository(FakeAnnotationAnchorApi()))
         val state = mutableStateOf(viewModel.uiState.value)
         val quote = QuoteSelectionState(blocks, state) { action ->
             viewModel.onAction(action)

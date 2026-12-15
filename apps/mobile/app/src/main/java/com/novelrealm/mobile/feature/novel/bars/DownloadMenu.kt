@@ -29,12 +29,12 @@ private const val MAX_DIGITS = 4
 
 /** The download button of the top bar and its menu, as Mihon's DownloadDropdownMenu: next chapters, unread or all. */
 @Composable
-internal fun DownloadMenu(onRequest: (ChapterDownloadRequest) -> Unit) {
+internal fun DownloadMenu(enabled: Boolean = true, onRequest: (ChapterDownloadRequest.Amount) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var custom by rememberSaveable { mutableStateOf(false) }
 
     Box {
-        IconButton({ open = !open }) { Icon(Icons.Outlined.Download,
+        IconButton({ open = !open }, enabled = enabled) { Icon(Icons.Outlined.Download,
             stringResource(R.string.common_download)) }
         DropdownMenu(open, { open = false }) {
             DownloadAmount.entries.forEach { amount ->

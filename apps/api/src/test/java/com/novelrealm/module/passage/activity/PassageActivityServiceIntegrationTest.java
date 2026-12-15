@@ -31,6 +31,8 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.PassageConfig;
+import com.novelrealm.module.passage.annotation.PassageHashValidator;
 
 /**
  * Toggles that commit, each in a transaction of its own as in production: the test runs outside the rolled-back
@@ -38,7 +40,7 @@ import com.novelrealm.module.passage.annotation.PassageAnchorService;
  */
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, PassageActivityService.class, PassageAnchorService.class,
-        UserDirectoryService.class})
+        PassageHashValidator.class, PassageConfig.class, UserDirectoryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PassageActivityServiceIntegrationTest {
 
@@ -78,9 +80,12 @@ class PassageActivityServiceIntegrationTest {
         chapterId = jdbc.sql("""
                         WITH novel AS (
                             INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        SELECT id, 1, 'Chapter', :content, now(), now() FROM novel RETURNING id
+                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id),
+                        edition AS (
+                            INSERT INTO novel_editions (novel_id, source, address, language)
+                            SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id, id)
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT novel_id, id, 1, 'Chapter', :content, now(), now() FROM edition RETURNING id
                         """)
                 .param("slug", "reactions-" + suffix)
                 .param("content", TWIN_CONTENT)
@@ -97,8 +102,8 @@ class PassageActivityServiceIntegrationTest {
 
     @Test
     void aReactionOnABlockLeavesTheReactionOnItsTwinAlone() {
-        service.react(email, chapterId, new ReactToPassageRequest(0, FIRE));
-        service.react(email, chapterId, new ReactToPassageRequest(2, FIRE));
+        service.react(email, chapterId, reaction(0, FIRE));
+        service.react(email, chapterId, reaction(2, FIRE));
 
         ChapterActivityResponse activity = service.activity(email, chapterId);
 
@@ -123,7 +128,7 @@ class PassageActivityServiceIntegrationTest {
 
         assertThat(service.activity(email, chapterId).blocks()).containsExactly(
                 new BlockActivityResponse(0, 0, List.of(new EmojiTallyResponse(HEART, 1)), List.of(HEART)));
-        assertThat(service.react(email, chapterId, new ReactToPassageRequest(0, HEART)).reactions()).isEmpty();
+        assertThat(service.react(email, chapterId, reaction(0, HEART)).reactions()).isEmpty();
         assertThat(service.activity(email, chapterId).blocks()).isEmpty();
     }
 
@@ -133,7 +138,7 @@ class PassageActivityServiceIntegrationTest {
         CountDownLatch start = new CountDownLatch(1);
         Callable<Void> toggle = () -> {
             start.await();
-            service.react(email, chapterId, new ReactToPassageRequest(0, FIRE));
+            service.react(email, chapterId, reaction(0, FIRE));
 
             return null;
         };
@@ -149,10 +154,14 @@ class PassageActivityServiceIntegrationTest {
             pool.shutdownNow();
         }
 
-        assertThat(service.react(email, chapterId, new ReactToPassageRequest(0, FIRE)).reactions()).isEmpty();
+        assertThat(service.react(email, chapterId, reaction(0, FIRE)).reactions()).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM passage_annotation WHERE chapter_id = :chapter")
                 .param("chapter", chapterId)
                 .query(Long.class)
                 .single()).isZero();
+    }
+
+    private static ReactToPassageRequest reaction(int blockIndex, String emoji) {
+        return new ReactToPassageRequest(blockIndex, emoji, null, null, null);
     }
 }

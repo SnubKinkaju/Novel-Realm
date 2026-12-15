@@ -7,12 +7,17 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
+import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.serialization.Serializable
 
 /** No comment to reach: the reader opens as it would from the novel. */
@@ -31,6 +36,11 @@ data class ReaderRoute(
      * under the chapter with [openComments].
      */
     val commentId: Long = NO_COMMENT,
+    /**
+     * Where the passage of [block] was written, as a shared quote carries it (`StoredAnchor.encode`): the reader places
+     * it on its text rather than trusting [block], which the text may have moved since.
+     */
+    val anchor: String? = null,
 ) : NavKey, TracedRoute {
     override val opening: Opening get() = Opening.Reader
 
@@ -47,6 +57,8 @@ data class ReaderNavigation(
     val onCreateCard: (CardSource) -> Unit = {},
     /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */
     val onSendTo: (MessageShareResponse) -> Unit = {},
+    /** The page of the chapter on its site, in the WebView. */
+    val onOpenWebView: (String) -> Unit = {},
 )
 
 @NonRestartableComposable
@@ -63,7 +75,24 @@ internal fun SavedStateHandle.readerRoute(): ReaderRoute = ReaderRoute(
     fromTop = get<Boolean>(ReaderRoute::fromTop.name) ?: false,
     openComments = get<Boolean>(ReaderRoute::openComments.name) ?: false,
     commentId = get<Long>(ReaderRoute::commentId.name) ?: NO_COMMENT,
+    anchor = get<String>(ReaderRoute::anchor.name),
 )
+
+/**
+ * Starts fetching where the passage the route opens [chapterId] on was written: as the shared quote of the route
+ * carries it, or as the server keeps the passage comment to show. Null when the route names no passage of [chapterId],
+ * or names it by its index only.
+ */
+internal fun ReaderRoute.passageAnchor(
+    chapterId: Long,
+    activity: ChapterActivityRepository,
+    scope: CoroutineScope,
+): Deferred<StoredAnchor?>? = when {
+    chapterId != this.chapterId -> null
+    anchor != null -> CompletableDeferred(StoredAnchor.decode(anchor))
+    block >= 0 && commentId != NO_COMMENT -> activity.requestAnchor(commentId, scope)
+    else -> null
+}
 
 // The reader moves between chapters without changing its route, and the navigation restores only the route after the
 // death of the process: the reader keeps where it is under keys of its own, apart from the route's argument names.

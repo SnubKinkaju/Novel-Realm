@@ -9,14 +9,16 @@ import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.data.passage.passageReaction
+import com.novelrealm.mobile.core.network.ApiResult
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 private const val BLOCK = 4
 private const val FIRE = "🔥"
 private const val HEART = "❤️"
+private const val SERVER_ERROR = 500
 
 class PassageSocialUiStateUpdatesTest {
 
@@ -24,37 +26,51 @@ class PassageSocialUiStateUpdatesTest {
     fun aReactionOnABlockWithoutActivityAddsTheBlock() {
         val reaction = passageReaction(BLOCK, listOf(FIRE), listOf(emojiTally(FIRE, 1)))
 
-        val activity = emptyMap<Int, BlockActivityResponse>().withReaction(BLOCK, reaction)
+        val state = PassageSocialUiState().afterReactions(BLOCK, FIRE, listOf(ApiResult.Success(reaction)))
 
         val expected = blockActivity(BLOCK, reactions = listOf(emojiTally(FIRE, 1)), myReactions = listOf(FIRE))
-        assertEquals(mapOf(BLOCK to expected), activity)
+        assertEquals(mapOf(BLOCK to expected), state.activity)
     }
 
     @Test
     fun removingTheLastReactionOfABlockWithoutCommentsDropsItsMark() {
-        val before = mapOf(BLOCK to blockActivity(BLOCK, reactions = listOf(emojiTally(FIRE, 1))))
+        val fire = blockActivity(BLOCK, reactions = listOf(emojiTally(FIRE, 1)))
+        val before = PassageSocialUiState(activity = mapOf(BLOCK to fire))
 
-        assertEquals(emptyMap<Int, BlockActivityResponse>(), before.withReaction(BLOCK, passageReaction(BLOCK)))
+        val after = before.afterReactions(BLOCK, FIRE, listOf(ApiResult.Success(passageReaction(BLOCK))))
+
+        assertEquals(emptyMap<Int, BlockActivityResponse>(), after.activity)
     }
 
     @Test
     fun aReactionKeepsTheCommentCountOfTheBlock() {
         val block = blockActivity(BLOCK, commentCount = 2, reactions = listOf(emojiTally(FIRE, 1)))
-        val before = mapOf(BLOCK to block)
+        val before = PassageSocialUiState(activity = mapOf(BLOCK to block))
 
-        val after = before.withReaction(BLOCK, passageReaction(BLOCK))
+        val after = before.afterReactions(BLOCK, FIRE, listOf(ApiResult.Success(passageReaction(BLOCK))))
 
-        assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 2)), after)
+        assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 2)), after.activity)
     }
 
     @Test
     fun aReactionIsAddedOnlyWhenTheEmojiWasNotTheReadersBefore() {
-        val mine = mapOf(BLOCK to blockActivity(BLOCK, myReactions = listOf(FIRE)))
-        val answer = passageReaction(BLOCK, myReactions = listOf(FIRE, HEART))
+        val mine = PassageSocialUiState(activity = mapOf(BLOCK to blockActivity(BLOCK, myReactions = listOf(FIRE))))
+        val answer = listOf(ApiResult.Success(passageReaction(BLOCK, myReactions = listOf(FIRE, HEART))))
+        val none = listOf(ApiResult.Success(passageReaction(BLOCK)))
 
-        assertTrue(mine.isReactionAdded(BLOCK, HEART, answer))
-        assertFalse(mine.isReactionAdded(BLOCK, FIRE, answer))
-        assertFalse(emptyMap<Int, BlockActivityResponse>().isReactionAdded(BLOCK, HEART, passageReaction(BLOCK)))
+        assertEquals(HEART, mine.afterReactions(BLOCK, HEART, answer).celebration)
+        assertNull(mine.afterReactions(BLOCK, FIRE, answer).celebration)
+        assertNull(PassageSocialUiState().afterReactions(BLOCK, HEART, none).celebration)
+    }
+
+    @Test
+    fun aFailedTouchShowsItsErrorAndKeepsTheMark() {
+        val before = PassageSocialUiState(activity = mapOf(BLOCK to blockActivity(BLOCK, myReactions = listOf(FIRE))))
+
+        val after = before.afterReactions(BLOCK, FIRE, listOf(ApiResult.Error(SERVER_ERROR, "Down")))
+
+        assertEquals(before.activity, after.activity)
+        assertNotNull(after.reactionError)
     }
 
     @Test

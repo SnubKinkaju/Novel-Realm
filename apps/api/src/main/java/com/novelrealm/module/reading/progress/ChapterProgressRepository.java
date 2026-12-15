@@ -59,14 +59,27 @@ interface ChapterProgressRepository extends JpaRepository<ChapterProgressEntity,
             """, nativeQuery = true)
     List<ChapterProgressEntity> findInNovel(@Param("userId") Long userId, @Param("novelId") Long novelId);
 
+    /**
+     * Every novel with chapters, counted in the edition the reader follows it through, else in its default edition, the
+     * edition a merge brought in last: the chapters of another edition of the work are neither in the total nor read.
+     */
     @Query(value = """
-            SELECT chapter.novel_id AS "novelId", COUNT(*) AS "readChapters"
-            FROM chapter_progress progress
-            JOIN chapters chapter ON chapter.id = progress.chapter_id
-            WHERE progress.user_id = :userId AND progress.is_read
-            GROUP BY chapter.novel_id
+            WITH followed AS (
+                SELECT DISTINCT ON (edition.novel_id) edition.novel_id,
+                       coalesce(entry.edition_id, edition.id) AS edition_id
+                FROM novel_editions edition
+                LEFT JOIN library_entry entry ON entry.novel_id = edition.novel_id AND entry.user_id = :userId
+                ORDER BY edition.novel_id, edition.merged_at ASC NULLS FIRST, edition.id)
+            SELECT followed.novel_id AS "novelId", COUNT(*) AS "totalChapters",
+                   COUNT(progress.chapter_id) AS "readChapters"
+            FROM followed
+            JOIN chapters chapter ON chapter.edition_id = followed.edition_id
+            LEFT JOIN chapter_progress progress
+                   ON progress.chapter_id = chapter.id AND progress.user_id = :userId AND progress.is_read
+            GROUP BY followed.novel_id
+            ORDER BY followed.novel_id
             """, nativeQuery = true)
-    List<NovelReadCount> countReadPerNovel(@Param("userId") Long userId);
+    List<NovelChapterCount> countChaptersPerNovel(@Param("userId") Long userId);
 
     /** The latest reading first; the chapter id breaks the ties so that the pages stay stable. */
     @Query(value = "SELECT progress.* " + HISTORY_FROM + " ORDER BY progress.read_at DESC, progress.chapter_id DESC",
@@ -101,8 +114,10 @@ interface ChapterProgressRepository extends JpaRepository<ChapterProgressEntity,
             """, nativeQuery = true)
     int deleteInNovel(@Param("userId") Long userId, @Param("novelId") Long novelId);
 
-    interface NovelReadCount {
+    interface NovelChapterCount {
         Long getNovelId();
+
+        long getTotalChapters();
 
         long getReadChapters();
     }

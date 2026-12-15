@@ -11,7 +11,8 @@ import org.junit.Test
 
 class LibrarySettingsScreenTest {
     private fun destinationRow(state: LibrarySettingsUiState): Preference.Choice<*> {
-        val group = libraryPreferences(state, UiText::toString) {}.last() as Preference.Group
+        val shelves = UiText.Resource(R.string.settings_shelves_title).toString()
+        val group = libraryPreferences(state, UiText::toString) {}.single { it.title == shelves } as Preference.Group
 
         return group.items.first() as Preference.Choice<*>
     }

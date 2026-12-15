@@ -25,7 +25,7 @@ class MemberStatsServiceTest {
     private static final Genre FANTASY = new Genre(1, "Fantasy");
     private static final Genre ROMANCE = new Genre(2, "Romance");
     private static final Library LIBRARY = new Library(
-            Map.of(10L, new Novel("Short", null, 2), 20L, new Novel("Long", "/long.jpg", 100)),
+            Map.of(10L, new Novel("Short", null, true), 20L, new Novel("Long", "/long.jpg", false)),
             Map.of(10L, List.of(FANTASY), 20L, List.of(FANTASY, ROMANCE)));
     private static final List<Reading> READINGS = List.of(
             new Reading(10, Instant.parse("2026-12-04T22:30:00Z")),

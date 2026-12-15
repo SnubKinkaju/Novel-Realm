@@ -2,10 +2,11 @@
 package com.novelrealm.mobile.core.data.download
 
 import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.client.model.NovelDetailResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** How many chapters download at once. */
+/** How many sites download at once, one chapter each, as Mihon's downloader runs its sources. */
 const val PARALLEL_DOWNLOADS = 3
 
 /**
@@ -40,16 +41,25 @@ data class DownloadQueue(val items: List<ChapterDownload> = emptyList(), val pau
         return copy(items = retried + fresh)
     }
 
-    /** The next chapters to start, in the order of the queue, so that at most [limit] download at once. */
-    fun nextToStart(limit: Int = PARALLEL_DOWNLOADS): List<ChapterDownload> {
+    /**
+     * The next chapters to start at [now], in epoch milliseconds, in the order of the queue: each site has a queue of
+     * its own, which downloads one chapter at a time so that the site is asked at its pace, and at most [limit] sites
+     * download at once. A site that asked the app to pause starts nothing before the pause is over.
+     */
+    fun nextToStart(now: Long, limit: Int = PARALLEL_DOWNLOADS): List<ChapterDownload> {
         if (paused) return emptyList()
 
-        val free = (limit - running.size).coerceAtLeast(0)
+        val busy = running.mapTo(HashSet()) { it.source }
+        val free = (limit - busy.size).coerceAtLeast(0)
+        val held = items.filter { it.holdsItsSite(now) }.mapTo(HashSet()) { it.source }
 
-        return items.filter { it.state == DownloadPhase.QUEUED }.take(free)
+        return items.filter { it.state == DownloadPhase.QUEUED && it.source !in busy && it.source !in held }
+            .distinctBy { it.source }
+            .take(free)
     }
 
-    fun started(chapterId: Long) = change(chapterId) { it.copy(state = DownloadPhase.DOWNLOADING, progress = 0) }
+    fun started(chapterId: Long) =
+        change(chapterId) { it.copy(state = DownloadPhase.DOWNLOADING, progress = 0, waitsUntil = 0L) }
 
     fun progressed(chapterId: Long, percent: Int) = change(chapterId) {
         if (it.state == DownloadPhase.DOWNLOADING) it.copy(progress = percent.coerceIn(0, COMPLETE)) else it
@@ -57,13 +67,23 @@ data class DownloadQueue(val items: List<ChapterDownload> = emptyList(), val pau
 
     fun completed(chapterId: Long) = copy(items = items.filterNot { it.chapterId == chapterId })
 
-    /** A failure the server gave counts as an attempt; a network gone does not, the chapter just waits again. */
-    fun failed(chapterId: Long, counted: Boolean) = change(chapterId) { item ->
-        val attempts = if (counted) item.attempts + 1 else item.attempts
-        val state = if (attempts >= MAX_ATTEMPTS) DownloadPhase.ERROR else DownloadPhase.QUEUED
+    /**
+     * A failure the site or the server gave counts as an attempt; a network gone does not, the chapter just waits
+     * again. A [final] failure, which no attempt can help, puts the chapter in error at once. The chapter keeps the
+     * [reason] of the failure, which its notification says.
+     */
+    fun failed(chapterId: Long, counted: Boolean, final: Boolean = false, reason: String? = null) =
+        change(chapterId) { item ->
+            val attempts = when {
+                final -> MAX_ATTEMPTS
+                counted -> item.attempts + 1
+                else -> item.attempts
+            }
 
-        item.copy(state = state, progress = 0, attempts = attempts)
-    }
+            val state = if (attempts >= MAX_ATTEMPTS) DownloadPhase.ERROR else DownloadPhase.QUEUED
+
+            item.copy(state = state, progress = 0, attempts = attempts, failure = reason)
+        }
 
     /** Restored after the process died: nothing downloads any more. */
     fun restored() = copy(items = items.map { item ->
@@ -84,8 +104,12 @@ data class DownloadQueue(val items: List<ChapterDownload> = emptyList(), val pau
 }
 
 /** The chapters of a novel queued, at the head of the queue when [first], as Mihon's « Download now ». */
-internal fun DownloadQueue.enqueue(chapters: List<ChapterResponse>, novelTitle: String, first: Boolean): DownloadQueue {
-    val queued = enqueue(chapters.map { it.toDownload(novelTitle) })
+internal fun DownloadQueue.enqueue(
+    chapters: List<ChapterResponse>,
+    novel: NovelDetailResponse,
+    first: Boolean,
+): DownloadQueue {
+    val queued = enqueue(chapters.map { it.toDownload(novel) })
 
     return if (first) chapters.asReversed().fold(queued) { moved, chapter -> moved.moveToTop(chapter.id) } else queued
 }

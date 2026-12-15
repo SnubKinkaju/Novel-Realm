@@ -18,7 +18,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 class AuthoredPassageCommentServiceTest {
 
     private static final long READER_ID = 3L;
-    private static final Anchor ANCHOR = new Anchor(4L, 2, "hash");
+    private static final Anchor ANCHOR = new Anchor(4L, 2, "hash", null, null);
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final AuthoredPassageCommentService service = new AuthoredPassageCommentService(annotationRepository);
@@ -27,7 +27,7 @@ class AuthoredPassageCommentServiceTest {
     void givesTheLatestCommentsOfTheReaderWithTheirStoredAnchor() {
         PassageAnnotationEntity root = PassageAnnotationEntity.comment(8L, ANCHOR, null, "Root");
         PassageAnnotationEntity reply = PassageAnnotationEntity.comment(READER_ID, ANCHOR, root, "Reply");
-        reply.hideAsSpoiler();
+        reply.markSpoiler(true);
         ReflectionTestUtils.setField(reply, "id", 11L);
         when(annotationRepository.findByUserIdAndKindOrderByCreatedAtDesc(
                 READER_ID, PassageAnnotationKind.COMMENT, PageRequest.of(0, 5))).thenReturn(List.of(reply));

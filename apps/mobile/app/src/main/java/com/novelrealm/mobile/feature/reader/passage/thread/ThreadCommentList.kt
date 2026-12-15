@@ -97,7 +97,9 @@ private fun ThreadRows(content: ThreadRowsContent, list: LazyListState, onAction
                 uiState.threadLoading -> item { NrSkeleton(NrSkeletonPattern.Row) }
                 uiState.threadLoadFailed -> item {
                     DiscussionError(uiState.error?.resolve().orEmpty(), Modifier.padding(NrSpace.lg),
-                        onRetry = { uiState.threadBlock?.let { onAction(PassageSocialAction.OpenThread(it)) } })
+                        onRetry = { uiState.threadBlock?.let {
+                            onAction(PassageSocialAction.OpenThread(it, moved = uiState.moved, landed = uiState.landed))
+                        } })
                 }
                 shown.isEmpty() && uiState.arrivals.isEmpty() -> item {
                     EmptyScreen(stringResource(R.string.reader_comment_empty), Modifier.fillParentMaxHeight(EMPTY_AREA))

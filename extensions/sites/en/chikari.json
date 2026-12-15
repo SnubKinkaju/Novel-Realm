@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 4,
+  "minAppEngine": 1,
+  "key": "chikari",
+  "name": "Chikari",
+  "language": "en",
+  "baseUrl": "https://chikari.moe",
+  "kotlin": "Chikari",
+  "icon": "icons/chikari.png",
+  "contentRating": "safe",
+  "contentKind": "novel",
+  "notes": "A JSON API, /api/series and /api/novels, read by the Chikari class of the app. The body of a chapter that carries text tags (p, br, strong, em and the like) is read as HTML into paragraphs; a body without them, or with only story brackets such as <Skill Acquired>, is plain text."
+}

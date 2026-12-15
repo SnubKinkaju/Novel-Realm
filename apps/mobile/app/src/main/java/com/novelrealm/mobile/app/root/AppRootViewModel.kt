@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
+import com.novelrealm.mobile.app.notify.display.LOCAL_NOTIFICATION_ID
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.notify.display.pushTargetOf
 import com.novelrealm.mobile.app.notify.display.writeTo
@@ -86,7 +87,9 @@ class AppRootViewModel(
     private fun opened(target: PushTarget) {
         pendingTarget.update { pending -> pending.takeUnless { it == target } }
 
-        if (target.conversationId == null) viewModelScope.launch { openedPush.open(target.notificationId) }
+        val known = target.conversationId == null && target.notificationId != LOCAL_NOTIFICATION_ID
+
+        if (known) viewModelScope.launch { openedPush.open(target.notificationId) }
     }
 
     private fun retainArrival(handle: SavedStateHandle) {

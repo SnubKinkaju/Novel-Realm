@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.client.model.SourceKind
@@ -78,7 +80,7 @@ class PassageSocialViewModelTest {
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository(notificationApi))
 
         return PassageSocialViewModel(chapterId, PassageRepository(passageActivityApi, FakePassageCommentApi()),
-            updates, composer)
+            updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))
     }
 
     private fun <T> answer(value: T): T = failure?.let { throw it } ?: value

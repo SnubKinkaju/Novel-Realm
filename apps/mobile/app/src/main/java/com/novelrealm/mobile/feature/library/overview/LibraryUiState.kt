@@ -50,6 +50,7 @@ data class LibraryUiState(
     val notices: List<LibraryNotice> = emptyList(),
     val downloads: LibraryDownloadUiState = LibraryDownloadUiState(),
     val tabPages: Map<String, LibraryTabPage> = emptyMap(),
+    val coverHeaders: Map<Long, Map<String, String>> = emptyMap(),
 ) {
     val message: UiText? get() = notices.firstOrNull()?.text
     val filtered: Boolean get() = criteria.query.isNotBlank() || criteria.status != null || criteria.unread ||

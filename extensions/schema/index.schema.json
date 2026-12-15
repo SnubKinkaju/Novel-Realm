@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "index.schema.json",
+  "title": "Index of the extensions",
+  "description": "What the app downloads first: every theme and site file with its revision and the sha256 of its bytes, and the logo of each site with the sha256 of its own, so that the app fetches only what changed and refuses a file whose bytes differ. build-index.mjs writes it; only userAgentChromeFloor is edited by hand.",
+  "type": "object",
+  "required": ["schema", "revision", "minAppEngine", "userAgentChromeFloor", "themes", "sites"],
+  "properties": {
+    "schema": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 1, "description": "Bumped by build-index.mjs whenever an entry changes; an app never goes back to a lower revision." },
+    "minAppEngine": { "type": "integer", "minimum": 1 },
+    "userAgentChromeFloor": { "type": "integer", "minimum": 1, "description": "The lowest Chrome version the user agent of the app announces to the sites, so that an old WebView does not send an old user agent that Cloudflare refuses." },
+    "themes": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "sites": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["key", "path", "revision", "minAppEngine", "sha256"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "path": { "type": "string", "pattern": "^(themes/[a-z0-9-]+|sites/[a-z]{2,3}(-[A-Za-z0-9]+)*/[a-z0-9-]+)\\.json$", "description": "Relative to this folder, and to the address of index.json." },
+        "revision": { "type": "integer", "minimum": 1 },
+        "minAppEngine": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "name": { "type": "string" },
+        "language": { "type": "string" },
+        "theme": { "type": "string" },
+        "kotlin": { "type": "string" },
+        "icon": { "$ref": "#/$defs/icon" }
+      }
+    },
+    "icon": {
+      "type": "object",
+      "description": "The logo a site file names, with the sha256 of its bytes: the app downloads it when it lacks those bytes, and draws the letter of the site while it has none.",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^icons/[a-z0-9-]+\\.(png|webp)$" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

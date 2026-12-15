@@ -23,6 +23,19 @@ data class ChapterDownload(
     val progress: Int = 0,
     /** The failed attempts so far; the queue gives up after [MAX_ATTEMPTS]. */
     val attempts: Int = 0,
+    /** The edition the chapter is read from; null for a queue of a version before the editions, the first one. */
+    val editionId: Long? = null,
+    /** The address of the chapter on the site of its edition, when the server knows it. */
+    val address: String? = null,
+    /** The site of the edition, which has a queue of its own; empty for an older queue. */
+    val source: String = "",
+    /** Why the last attempt failed, the reason of its error such as a code of a site failure; null when unknown. */
+    val failure: String? = null,
+    /**
+     * Until when, in epoch milliseconds, the chapter and the other chapters of its site wait for the pause the site
+     * asked for; 0 when the site asked for none.
+     */
+    val waitsUntil: Long = 0L,
 )
 
 /** What the indicator of a chapter shows: its state, and its progress while it downloads. */
@@ -38,17 +51,30 @@ enum class DownloadWait { NO_NETWORK, NO_WIFI }
 
 const val MAX_ATTEMPTS = 3
 
-/** How a run of the queue ended: emptied, paused by the user, or stopped to wait for the network it needs. */
-enum class DownloadRun { DONE, PAUSED, WAITING }
+/**
+ * How a run of the queue ended: emptied, paused by the user, stopped to wait for the network it needs, or [HELD] with
+ * only chapters whose sites asked the app to pause left, which a run downloads once the first pause is over.
+ */
+enum class DownloadRun { DONE, PAUSED, WAITING, HELD }
 
 /** The novel the chapters belong to, as the queue and the novel page of the device need it. */
 data class DownloadRequest(val novel: NovelDetailResponse, val chapters: List<ChapterResponse>)
 
-internal fun ChapterResponse.toDownload(novelTitle: String) = ChapterDownload(
+internal fun ChapterResponse.toDownload(novel: NovelDetailResponse) = ChapterDownload(
     novelId = novelId,
-    novelTitle = novelTitle,
+    novelTitle = novel.title,
     chapterId = id,
     chapterNumber = chapterNumber,
     chapterTitle = title,
     publishedAt = createdAt,
+    editionId = editionId,
+    address = address,
+    source = novel.editions.firstOrNull { it.id == editionId }?.source.orEmpty(),
 )
+
+/** The chapters in error that were not in [before]: those the queue just gave up on. */
+fun DownloadQueue.failedSince(before: DownloadQueue): List<ChapterDownload> {
+    val known = before.items.filter { it.state == DownloadPhase.ERROR }.mapTo(HashSet()) { it.chapterId }
+
+    return items.filter { it.state == DownloadPhase.ERROR && it.chapterId !in known }
+}

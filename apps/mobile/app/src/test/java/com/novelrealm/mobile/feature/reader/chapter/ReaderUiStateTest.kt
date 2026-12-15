@@ -37,4 +37,12 @@ class ReaderUiStateTest {
         assertEquals(SAVED_PERCENT, resumePercent(saved))
         assertEquals(0, resumePercent(saved.copy(read = true)))
     }
+
+    @Test
+    fun aHeadingMayBreakAfterTheHyphensOfACompoundWordButNowhereElse() {
+        val heading = breakableHeading("Chapter 277: Two-Hundred-and-Seventy-Seven - Self-made")
+
+        assertEquals("Chapter 277: Two-\u200BHundred-\u200Band-\u200BSeventy-\u200BSeven - Self-\u200Bmade", heading)
+        assertEquals("Chapitre 3 - 12-14", breakableHeading("Chapitre 3 - 12-14"))
+    }
 }

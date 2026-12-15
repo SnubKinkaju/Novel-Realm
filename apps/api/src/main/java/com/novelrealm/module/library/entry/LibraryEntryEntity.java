@@ -11,7 +11,10 @@ import jakarta.persistence.IdClass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-/** A novel a reader follows, with their reading status: the pair (user, novel) is the key. */
+/**
+ * A novel a reader follows, with their reading status and the edition they read it in: the pair (user, novel) is the
+ * key.
+ */
 @Entity
 @Table(name = "library_entry")
 @IdClass(LibraryEntryId.class)
@@ -25,6 +28,9 @@ class LibraryEntryEntity {
     @Column(name = "novel_id")
     private Long novelId;
 
+    @Column(name = "edition_id", nullable = false)
+    private Long editionId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ReadingStatus status;
@@ -36,9 +42,10 @@ class LibraryEntryEntity {
     }
 
     /** The time is that of the creation until {@link #onAdd()} sets that of the insert. */
-    LibraryEntryEntity(Long userId, Long novelId, ReadingStatus status) {
+    LibraryEntryEntity(Long userId, Long novelId, Long editionId, ReadingStatus status) {
         this.userId = userId;
         this.novelId = novelId;
+        this.editionId = editionId;
         this.status = status;
         this.addedAt = Instant.now();
     }
@@ -54,6 +61,10 @@ class LibraryEntryEntity {
 
     Long getNovelId() {
         return novelId;
+    }
+
+    Long getEditionId() {
+        return editionId;
     }
 
     ReadingStatus getStatus() {

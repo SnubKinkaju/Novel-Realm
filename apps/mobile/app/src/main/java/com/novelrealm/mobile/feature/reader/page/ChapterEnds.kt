@@ -15,9 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,10 +24,9 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -37,10 +34,9 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.ui.novel.displayTitle
-import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
-import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.chapter.breakableHeading
+import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsPanel
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterDiscussion
 import com.novelrealm.mobile.feature.reader.passage.text.OrphanedCommentsPanel
@@ -49,25 +45,15 @@ import com.novelrealm.mobile.feature.reader.passage.text.readingMinutes
 /** A short gradient stroke parts the title from the text, without the stiffness of a full-width divider. */
 @Composable
 internal fun NrAppearance.ChapterHeading(
-    chapter: ChapterDetailResponse,
+    chapter: ChapterText,
     wordCount: Int,
     foreground: Color,
 ) {
     val colors = this.colors
-    val scheme = MaterialTheme.colorScheme
-    val title = chapter.displayTitle.resolve()
-    val locale = LocalConfiguration.current.locales[0]
+    val title = breakableHeading(chapter.displayTitle.resolve())
+
+    // As in Mihon, the name of the chapter alone: its number shows only where the chapter has no name.
     Column {
-        if (!titleNamesNumber(title, chapter.chapterNumber)) {
-            BasicText(
-                text = stringResource(R.string.reader_chapter_end_heading, chapter.chapterNumber).uppercase(locale),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
-                    color = scheme.primary),
-            )
-
-            Spacer(Modifier.height(NrSpace.sm))
-        }
-
         BasicText(
             text = title,
             modifier = Modifier.semantics { heading() },
@@ -116,7 +102,7 @@ internal fun ColumnScope.ChapterEndSection(
     Box(Modifier.fillMaxWidth().padding(horizontal = inset).onPlaced {
         screen.discussionTop = it.positionInParent().y.toInt()
     }) {
-        val revealed = screen.focus.requestedComment.takeIf { screen.focus.requestedBlock < 0 } ?: NO_COMMENT
+        val revealed = screen.focus.discussionComment
         ChapterCommentsPanel(ChapterDiscussion(screen.chapterId, revealed), content.display.style,
             onOpenUser = { onAction(ReaderAction.OpenUser(it)) })
     }

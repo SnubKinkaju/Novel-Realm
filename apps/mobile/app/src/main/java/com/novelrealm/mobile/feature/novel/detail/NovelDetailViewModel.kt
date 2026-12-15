@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
+import com.novelrealm.mobile.core.data.reading.NovelReadingShown
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
 import com.novelrealm.mobile.core.ui.error.toUiText
@@ -56,6 +57,9 @@ class NovelDetailViewModel(
     /** Whether the marks of the member arrived, which makes the page worth drawing again at its next opening. */
     private var marksKnown = false
 
+    /** Whether the page read the sites of a novel the server listed no chapter of, which Mihon does once. */
+    private var sitesRead = false
+
     private val session = activityRepository.session()
 
     init {
@@ -69,18 +73,29 @@ class NovelDetailViewModel(
             fetch(refresh = true)
         }
 
-        // The chapter the resume bar shows is made ready for the reader before the tap, the last one shown alone.
+        // The chapter the resume bar shows is made ready for the reader before the tap, the last one shown alone, from
+        // what the device keeps: the page reads no site before the member opens a chapter.
         viewModelScope.launch {
             uiState.map { state -> state.resumeTarget?.opening(state.resume) }.distinctUntilChanged()
-                .collectLatest { opening -> opening?.let { chapterRepository.prepare(it.chapterId, it.percent) } }
+                .collectLatest { opening ->
+                    opening?.let { chapterRepository.prepare(novelId, it.chapterId, it.percent, keptOnly = true) }
+                }
         }
     }
 
-    /** A page opened again in the session draws what it last showed, then refreshes it under the indicator. */
+    /**
+     * A page opened again in the session draws what it last showed, then refreshes it under the indicator; so does a
+     * page the reader opened over, whose novel and marks the reader read. The marks the reader recorded since win.
+     */
     private fun seeded(): NovelDetailUiState? {
         val novel = novelRepository.cachedDetail(novelId)
         val chapters = chapterRepository.cachedChapters(novelId)
-        val reading = activityRepository.lastShown(novelId)
+        val marks = activityRepository.kept.of(novelId)
+        val shown = activityRepository.lastShown(novelId)
+        val reading = marks?.let { known ->
+            (shown ?: NovelReadingShown(emptyMap(), emptySet(), null, null))
+                .copy(progress = known.progress.orEmpty(), bookmarks = known.bookmarks.orEmpty())
+        } ?: shown
 
         return if (novel == null || chapters == null || reading == null) null
         else mutableUiState.value.shownAgain(novel, chapters, reading)
@@ -98,7 +113,7 @@ class NovelDetailViewModel(
                 edit { it.copy(swipes = action.mode) }
             }
             is ChapterViewAction -> views.onAction(action)
-            NovelDetailAction.Refresh -> load(refresh = true)
+            NovelDetailAction.Refresh -> load(refresh = true, fromSites = true)
             NovelDetailAction.RefreshProgress -> refreshOnReturn()
             else -> {
                 val change = mutableUiState.value.markFor(action)
@@ -114,16 +129,23 @@ class NovelDetailViewModel(
         mutableUiState.update { transform(it).reordered() }
     }
 
-    private fun load(refresh: Boolean = false) {
+    private fun load(refresh: Boolean = false, fromSites: Boolean = false) {
         if (refresh && mutableUiState.value.isRefreshing) return
 
         edit { if (refresh) it.copy(isRefreshing = true) else it.copy(isLoading = true, error = null) }
-        fetch(refresh)
+        fetch(refresh, fromSites)
     }
 
-    private fun fetch(refresh: Boolean) {
+    /**
+     * The pull to refresh reads the chapters of the sites too, [fromSites], as Mihon's refreshes from the source; so
+     * does the first list that holds no chapter, as Mihon reads the chapters of a manga it holds none of.
+     */
+    private fun fetch(refresh: Boolean, fromSites: Boolean = false) {
+        val chapterList = if (fromSites) chapterRepository::refreshChapters else chapterRepository::getChapters
+
         viewModelScope.launch {
-            val chapters = async { chapterRepository.getChapters(novelId).dataOrNull() }
+            val chapters = async { chapterList(novelId).dataOrNull() }
+
             val progress = launch { refreshProgress() }
             val detail = novelRepository.getNovelDetail(novelId)
 
@@ -138,9 +160,23 @@ class NovelDetailViewModel(
 
             if (!refresh) edit { it.showingNovel(detail) }
 
+            // As Mihon's header names the source of a manga: the site of the novel, and whether its extension is added.
+            detail.dataOrNull()?.let { novel ->
+                launch {
+                    val site = novelRepository.siteOf(novel)
+
+                    edit { it.copy(site = site) }
+                }
+            }
+
             val fetched = chapters.await()
             progress.join()
             edit { it.afterNovelLoad(detail, fetched, refresh) }
+
+            if (fetched?.isEmpty() == true && !fromSites && !sitesRead) {
+                sitesRead = true
+                load(refresh = true, fromSites = true)
+            }
         }
     }
 
@@ -155,17 +191,32 @@ class NovelDetailViewModel(
         }
     }
 
+    /**
+     * Back from the reader, the page shows the marks the reader recorded, as Mihon's page reads them from its
+     * database, and asks the server only where to resume; without them, it asks for the marks too.
+     */
     private fun refreshOnReturn() {
         val swipes = ChapterSwipeMode.stored(gestureStore.read())
-        edit { it.copy(swipes = swipes) }
+        val known = activityRepository.kept.of(novelId)
 
-        if (!mutableUiState.value.isLoading) viewModelScope.launch { refreshProgress(withView = false) }
+        edit {
+            it.copy(swipes = swipes, progress = known?.progress ?: it.progress,
+                favoriteChapterIds = known?.bookmarks ?: it.favoriteChapterIds)
+        }
+
+        if (mutableUiState.value.isLoading) return
+
+        viewModelScope.launch {
+            if (known == null) refreshProgress(withView = false) else changes.withLock { refreshResume() }
+        }
     }
 
+    /** The marks as the memory keeps them once the server answered: the reader's, recorded meanwhile, stay. */
     private suspend fun refreshActivity() {
-        val activity = activityRepository.forNovel(novelId)
+        val answer = activityRepository.forNovel(novelId)
+        val activity = activityRepository.kept.of(novelId) ?: answer
 
-        if (activity.progress != null && activity.bookmarks != null) marksKnown = true
+        if (answer.progress != null && answer.bookmarks != null) marksKnown = true
         edit {
             it.copy(progress = activity.progress ?: it.progress, favoriteChapterIds = activity.bookmarks
                 ?: it.favoriteChapterIds)
@@ -193,6 +244,10 @@ class NovelDetailViewModel(
                 if (!change.bookmark) refreshResume()
             }
         }
+
+        val marked = mutableUiState.value
+
+        activityRepository.kept.replace(novelId, marked.progress, marked.favoriteChapterIds)
     }
 
     companion object {

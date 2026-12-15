@@ -47,12 +47,16 @@ class MemberStatsControllerIntegrationTest {
         author = member();
         viewer = member();
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         long chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 1, 'Title', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'Title', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
                 .params(author, chapter).update();
@@ -82,6 +86,27 @@ class MemberStatsControllerIntegrationTest {
         assertThat(shown.get("days").isNull()).isTrue();
         assertThat(call(author, "?preview=true", 200).get("hours").isNull()).isTrue();
         call(author, "?tz=Mars/Olympus", 400);
+    }
+
+    @Test
+    void aWorkMergedFromAnotherSourceIsFinishedOnceTheEditionTheMemberFollowsIsRead() throws Exception {
+        long merged = jdbc.sql("""
+                INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
+                VALUES (?, 'romans', '/roman/' || ?, 'fr', now()) RETURNING id
+                """).params(novel, novel).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT ?, ?, number, 'Title', '', now(), now() FROM generate_series(1, 3) AS number
+                """).params(novel, merged).update();
+
+        assertThat(call(author, "?period=ALL&tz=Europe/Paris", 200).get("novelsCompleted").asLong()).isOne();
+
+        jdbc.sql("""
+                INSERT INTO library_entry (user_id, novel_id, edition_id, status, added_at)
+                VALUES (?, ?, ?, 'READING', now())
+                """).params(author, novel, merged).update();
+
+        assertThat(call(author, "?period=ALL&tz=Europe/Paris", 200).get("novelsCompleted").asLong()).isZero();
     }
 
     private JsonNode call(long member, String query, int expected) throws Exception {

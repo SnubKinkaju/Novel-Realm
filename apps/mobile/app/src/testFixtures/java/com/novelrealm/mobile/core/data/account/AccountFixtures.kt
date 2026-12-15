@@ -17,6 +17,7 @@ fun userRepository(
 /** A user signed in with an email, with neither bio, images nor preferences, which a test completes with `copy`. */
 fun user(id: Long, pseudo: String, email: String? = null): UserResponse = UserResponse(
     admin = false,
+    autoLibraryUpdate = false,
     avatarUrl = null,
     bannerUrl = null,
     bio = null,
@@ -32,6 +33,7 @@ fun user(id: Long, pseudo: String, email: String? = null): UserResponse = UserRe
 /** The answer of a login: the fields of [user] and the token of the session. */
 fun loginResponse(user: UserResponse, token: String): LoginResponse = LoginResponse(
     admin = user.admin,
+    autoLibraryUpdate = user.autoLibraryUpdate,
     avatarUrl = user.avatarUrl,
     bannerUrl = user.bannerUrl,
     bio = user.bio,

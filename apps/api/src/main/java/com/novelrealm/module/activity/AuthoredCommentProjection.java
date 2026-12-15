@@ -9,7 +9,7 @@ import com.novelrealm.module.passage.authored.AuthoredPassageCommentProjection;
 
 /**
  * A message of the feed before it is placed in its novel and chapter, whichever table it comes from. A passage comment
- * carries its anchor as stored; a message under a chapter has none.
+ * carries its anchor as stored, and the start of its block when it was kept; a message under a chapter has neither.
  */
 record AuthoredCommentProjection(
         MyCommentResponse.Kind kind,
@@ -22,6 +22,9 @@ record AuthoredCommentProjection(
         Long chapterId,
         @Nullable Integer storedBlockIndex,
         @Nullable String storedTextHash,
+        @Nullable String storedPrevHash,
+        @Nullable String storedNextHash,
+        @Nullable String storedExcerpt,
         Instant createdAt
 ) {
     static AuthoredCommentProjection of(AuthoredChapterCommentProjection comment) {
@@ -34,6 +37,9 @@ record AuthoredCommentProjection(
                 false,
                 comment.reply(),
                 comment.chapterId(),
+                null,
+                null,
+                null,
                 null,
                 null,
                 comment.createdAt());
@@ -51,10 +57,18 @@ record AuthoredCommentProjection(
                 comment.chapterId(),
                 comment.blockIndex(),
                 comment.textHash(),
+                comment.prevHash(),
+                comment.nextHash(),
+                comment.excerpt(),
                 comment.createdAt());
     }
 
     boolean onPassage() {
         return kind == MyCommentResponse.Kind.PASSAGE;
+    }
+
+    /** A passage comment whose excerpt was not kept, which only the text of its chapter can place and quote. */
+    boolean needsText() {
+        return onPassage() && storedExcerpt == null;
     }
 }

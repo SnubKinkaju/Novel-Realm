@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,7 +16,8 @@ data class ConversationNavigation(
     val onBack: () -> Unit,
     val onMember: (Long) -> Unit,
     val onNovel: (Long) -> Unit,
-    val onChapter: (Long, Long, Int?) -> Unit,
+    /** Opens a chapter, at the passage of a quote when it carries its [StoredAnchor], placed by the reader. */
+    val onChapter: (Long, Long, StoredAnchor?) -> Unit,
     val onRead: (Long) -> Unit,
     val gifPicker: @Composable BoxScope.(Boolean, (GifResponse) -> Unit, () -> Unit) -> Unit,
     val quoteCard: @Composable (MessageShareResponse, Modifier) -> Unit,

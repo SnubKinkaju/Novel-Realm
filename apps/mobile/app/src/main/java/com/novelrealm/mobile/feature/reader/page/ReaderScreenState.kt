@@ -15,9 +15,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.chapter.ReaderUiState
+import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
@@ -102,10 +104,17 @@ fun CoverPageEffect(covering: Boolean, chrome: ReaderChromeState) {
 
 /**
  * The passage the reader came for, as a quote or a notification names it. [requestedComment] is a comment to show: in
- * the thread of the passage once the page reached it, or in the discussion under the chapter without a passage.
+ * the thread of the passage once the page reached it, in the thread of the passage [moved] out of the text, or in the
+ * discussion under the chapter without a passage. [landed] is the passage as stored that the link placed on the
+ * paragraph, whose comments its thread holds.
  */
 @Stable
-class PassageFocus(val requestedBlock: Int = NO_BLOCK, val requestedComment: Long = NO_COMMENT) {
+class PassageFocus(
+    val requestedBlock: Int = NO_BLOCK,
+    val requestedComment: Long = NO_COMMENT,
+    val moved: MovedPassage? = null,
+    val landed: StoredAnchor? = null,
+) {
 
     var highlightedBlock by mutableIntStateOf(NO_BLOCK)
         private set
@@ -114,8 +123,12 @@ class PassageFocus(val requestedBlock: Int = NO_BLOCK, val requestedComment: Lon
     var threadComment by mutableLongStateOf(NO_COMMENT)
         private set
 
+    /** The comment to show in the discussion under the chapter, as it has no passage. */
+    val discussionComment: Long
+        get() = requestedComment.takeIf { requestedBlock < 0 && moved == null } ?: NO_COMMENT
+
     fun reached() {
-        if (requestedBlock >= 0) threadComment = requestedComment
+        if (requestedBlock >= 0 || moved != null) threadComment = requestedComment
     }
 
     fun threadOpened() {
@@ -219,13 +232,13 @@ internal fun progressFromScroll(previous: Int, current: Int, inDiscussion: Boole
     current.takeIf { previous != UNMEASURED_PERCENT && previous < FULL_PERCENT && it != UNMEASURED_PERCENT &&
         !inDiscussion }
 
+/** The state of the page of [chapterId], which brings [focus] into view on opening; [focus] is kept per chapter. */
 @Composable
 fun rememberReaderScreenState(
-    chapterId: Long, quote: QuoteSelectionState, requestedBlock: Int, requestedComment: Long = NO_COMMENT,
+    chapterId: Long, quote: QuoteSelectionState, focus: PassageFocus = PassageFocus(),
 ): ReaderScreenState {
     val chrome = rememberReaderChromeState()
     val swipe = rememberChapterSwipeState()
-    val focus = remember(chapterId) { PassageFocus(requestedBlock, requestedComment) }
     val page = key(chapterId) {
         rememberSaveable(quote.blocks, saver = ChapterList.saver(quote.blocks)) {
             ChapterList(LazyListState(), quote.blocks)

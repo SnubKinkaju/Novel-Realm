@@ -3,6 +3,7 @@ package com.novelrealm.module.notification.bell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -19,9 +20,11 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.transaction.TestTransaction;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.chapter.ChaptersAddedEvent;
+import com.novelrealm.module.catalog.sheet.ChaptersReportedEvent;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -31,11 +34,12 @@ import com.novelrealm.module.library.entry.LibraryEntryService;
 
 @DataJpaTest
 @RecordApplicationEvents
-@Import({PostgresContainerConfiguration.class, NotificationListener.class})
+@Import({PostgresContainerConfiguration.class, NotificationListener.class, UserDirectoryService.class})
 class NotificationListenerTest {
 
     private static final long MESSAGE_ID = 77L;
     private static final int BLOCK_INDEX = 12;
+    private static final long EDITION_ID = 41L;
 
     @Autowired
     private TestEntityManager entities;
@@ -76,14 +80,18 @@ class NotificationListenerTest {
                 VALUES ('other', 'other@example.com', 'LOCAL', now(), now()) RETURNING id
                 """, Map.of());
         novel = insert("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
+                    VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, Map.of());
         chapter = insert("""
-                INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (:novelId, 1, 'Chapter', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = :novelId RETURNING id
                 """, Map.of("novelId", novel));
-        when(chapterCatalog.requireChapter(chapter)).thenReturn(new ChapterResponse(chapter, novel, 1, "Chapter", java.time.Instant.EPOCH));
+        when(chapterCatalog.requireChapter(chapter)).thenReturn(new ChapterResponse(chapter, novel, novel, 1, "Chapter", null, java.time.Instant.EPOCH));
     }
 
     @Test
@@ -225,10 +233,11 @@ class NotificationListenerTest {
     }
 
     @Test
-    void newChaptersLightTheBellOfEachReaderAwaitingThem() {
-        when(libraryEntries.readerIdsAwaitingChapters(novel)).thenReturn(List.of(otherReader, recipient));
+    void newChaptersLightTheBellOfEachReaderOfTheirEditionAwaitingThemWhoTurnedTheLibraryUpdateOn() {
+        updatesTheLibrary(recipient, author);
+        when(libraryEntries.readerIdsAwaitingChapters(EDITION_ID)).thenReturn(List.of(otherReader, recipient, author));
 
-        events.publishEvent(new ChaptersAddedEvent(novel, chapter, 3));
+        events.publishEvent(new ChaptersAddedEvent(novel, EDITION_ID, chapter, 3));
 
         assertThat(notifications.findAll()).hasSize(2).allSatisfy(notification -> {
             assertThat(notification.getType()).isEqualTo(NotificationType.NEW_CHAPTER);
@@ -240,7 +249,41 @@ class NotificationListenerTest {
 
         assertThat(published.stream(NotificationCreatedEvent.class))
                 .extracting(NotificationCreatedEvent::recipientId)
-                .containsExactlyInAnyOrder(recipient, otherReader);
+                .containsExactlyInAnyOrder(recipient, author);
+    }
+
+    @Test
+    void reportedChaptersLightTheBellOfTheReadersOfTheEditionWithTheLibraryUpdateButNotOfTheirReporter() {
+        long edition = novel;
+        updatesTheLibrary(recipient, author);
+        when(libraryEntries.readerIdsAwaitingChapters(edition))
+                .thenReturn(List.of(author, otherReader, recipient));
+
+        events.publishEvent(new ChaptersReportedEvent(
+                novel, edition, chapter, List.of(new BigDecimal("12"), new BigDecimal("12.5")), author));
+
+        assertThat(notifications.findAll()).singleElement().satisfies(notification -> {
+            assertThat(notification.getType()).isEqualTo(NotificationType.NEW_CHAPTER);
+            assertThat(notification.getUserId()).isEqualTo(recipient);
+            assertThat(notification.getNovelId()).isEqualTo(novel);
+            assertThat(notification.getChapterId()).isEqualTo(chapter);
+            assertThat(notification.getEventCount()).isEqualTo(2);
+        });
+
+        assertThat(published.stream(NotificationCreatedEvent.class)).singleElement()
+                .isEqualTo(new NotificationCreatedEvent(
+                        notifications.findAll().getFirst().getId(), recipient, NotificationType.NEW_CHAPTER));
+    }
+
+    @Test
+    void reportedChaptersNobodyAwaitsLightNoBell() {
+        updatesTheLibrary(recipient);
+        when(libraryEntries.readerIdsAwaitingChapters(novel)).thenReturn(List.of());
+
+        events.publishEvent(new ChaptersReportedEvent(novel, novel, chapter, List.of(BigDecimal.TEN), author));
+
+        assertThat(notifications.count()).isZero();
+        assertThat(published.stream(NotificationCreatedEvent.class)).isEmpty();
     }
 
     private MessagePostedEvent messageOf(long messageAuthor) {
@@ -250,6 +293,15 @@ class NotificationListenerTest {
 
     private MessagePostedEvent message(String body) {
         return new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, author, chapter, BLOCK_INDEX, body);
+    }
+
+    private void updatesTheLibrary(long... members) {
+        for (long member : members) {
+            entities.getEntityManager()
+                    .createNativeQuery("UPDATE users SET auto_library_update = true WHERE id = :member")
+                    .setParameter("member", member)
+                    .executeUpdate();
+        }
     }
 
     private void hide(long member) {

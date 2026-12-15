@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": 2,
+  "minAppEngine": 1,
+  "key": "wattpad",
+  "name": "Wattpad",
+  "language": "en",
+  "baseUrl": "https://www.wattpad.com",
+  "kotlin": "Wattpad",
+  "icon": "icons/wattpad.png",
+  "contentRating": "mixed",
+  "contentKind": "novel",
+  "notes": "The JSON API /api/v3/stories with language 1 and the page of each part, read by the Wattpad class of the app. Parts sold for coins read as locked."
+}

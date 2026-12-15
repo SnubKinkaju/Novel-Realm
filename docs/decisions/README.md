@@ -21,5 +21,8 @@ The following table lists the records:
 | [0011 Distribute the app outside the Play Store](0011-distribute-the-app-outside-the-play-store.md) | proposed | 2026-12-04 |
 | [0012 Build the Android app on Mihon](0012-build-the-android-app-on-mihon.md) | proposed | 2026-07-24 |
 | [0013 Organise the documentation by subject](0013-organise-the-documentation-by-subject.md) | proposed | 2026-12-06 |
+| [0014 Read the chapters on the device and keep the community on the server](0014-read-the-chapters-on-the-device-and-keep-the-community-on-the-server.md) | proposed | 2026-12-13 |
+| [0015 Publish a work in one edition per source and merge works by hand](0015-publish-a-work-in-one-edition-per-source-and-merge-works-by-hand.md) | proposed | 2026-12-14 |
+| [0016 Ship the extensions as JSON files of the repository](0016-ship-the-extensions-as-json-files-of-the-repository.md) | proposed | 2026-12-14 |
 
 The guides that these decisions shape are listed in [Novel Realm documentation](../README.md).

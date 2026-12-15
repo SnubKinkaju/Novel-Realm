@@ -1,8 +1,8 @@
 package com.novelrealm.mobile.core.data.offline
 
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -35,7 +35,7 @@ class DownloadedNovels(private val files: ChapterFiles) {
     }
 
     /** The chapter is on the device once its file is written: a list the disk refuses later does not undo it. */
-    suspend fun saveChapter(chapter: ChapterDetailResponse) = withNovel(chapter.novelId) {
+    suspend fun saveChapter(chapter: ChapterText) = withNovel(chapter.novelId) {
         val list = list(chapter.novelId)
 
         unwritten[chapter.novelId]?.let { novel ->

@@ -1,0 +1,103 @@
+package com.novelrealm.mobile.core.data.source
+
+import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
+import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
+import com.novelrealm.mobile.core.data.source.index.sha256Hex
+import com.novelrealm.mobile.core.data.source.registry.SourceFactory
+import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** The slug of the novel the recorded answers of chikari.moe describe. */
+const val RECORDED_SLUG = "i-shall-seal-the-heavens"
+
+/** The request of the text of chapter 1 of [RECORDED_SLUG]. */
+const val RECORDED_READ = "/api/novels/$RECORDED_SLUG/chapters/1/read"
+
+private const val INDEX_URL = "https://raw.example.org/o/r/main/extensions/index.json"
+
+/**
+ * A site of the index of the tests. Each is read by the Chikari source, so that every site answers as chikari.moe was
+ * recorded; a site needing an engine newer than 1 is listed only, as the app cannot read it. A site at [baseUrl] is
+ * read there rather than at `https://<key>.example.org`. A site with a [logo] names `icons/<logo>.png`, which the sites
+ * of one logo share; its bytes are no image, which the screenshots never decode.
+ */
+data class TestSite(
+    val key: String,
+    val name: String,
+    val language: String = "en",
+    val minAppEngine: Int = 1,
+    val adult: Boolean = false,
+    val baseUrl: String? = null,
+    val logo: String? = null,
+)
+
+/** The path of the logo of [site] in the folder of the extensions, null when it has none. */
+fun logoPath(site: TestSite): String? = site.logo?.let { "icons/$it.png" }
+
+/**
+ * The extensions of the tests, under [folder]: an index of [sites] bundled as the APK bundles it, with no network for
+ * the index, and the recorded answers of chikari.moe for every site, on [ioDispatcher].
+ */
+class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispatcher: CoroutineDispatcher) {
+
+    val site = SiteStub(::recordedChikari)
+
+    val index = ExtensionIndexRepository(
+        indexUrl = INDEX_URL.toHttpUrl(),
+        client = site.client,
+        store = ExtensionFileStore(File(folder, "extensions")),
+        bundled = bundledFiles(sites)::get,
+        ioDispatcher = ioDispatcher,
+    )
+
+    /** The sources of the sites in [added], built in [scope] as the app builds them, reading through [network]. */
+    fun registry(
+        added: StateFlow<Set<String>>,
+        scope: CoroutineScope,
+        network: OkHttpClient = site.client,
+    ): SourceRegistry =
+        SourceRegistry(index.catalog, added, SourceFactory(network, File(folder, "filters"), scope), scope)
+}
+
+private fun bundledFiles(sites: List<TestSite>): Map<String, ByteArray> {
+    val files = sites.filter { it.minAppEngine == 1 }.associate { "sites/${it.language}/${it.key}.json" to it.file() }
+    val logos = sites.mapNotNull(::logoPath).associateWith { "the logo at $it".encodeToByteArray() }
+    val entries = sites.map { it.entry(files["sites/${it.language}/${it.key}.json"], logos) }
+    val index = """{"schema":1,"revision":1,"minAppEngine":1,"userAgentChromeFloor":150,"themes":[],""" +
+        """"sites":[${entries.joinToString(",")}]}"""
+
+    return files + logos + ("index.json" to index.encodeToByteArray())
+}
+
+private fun TestSite.file(): ByteArray {
+    val rating = if (adult) "mixed" else "safe"
+    val address = baseUrl ?: "https://$key.example.org"
+
+    return ("""{"schema":1,"revision":1,"minAppEngine":1,"key":"$key","name":"$name","language":"$language",""" +
+        """"baseUrl":"$address","kotlin":"Chikari","contentRating":"$rating"}""").encodeToByteArray()
+}
+
+private fun TestSite.entry(file: ByteArray?, logos: Map<String, ByteArray>): String {
+    val icon = logoPath(this)?.let { path ->
+        ""","icon":{"path":"$path","sha256":"${sha256Hex(logos.getValue(path))}"}"""
+    }
+
+    return """{"key":"$key","path":"sites/$language/$key.json","revision":1,"minAppEngine":$minAppEngine,""" +
+        """"sha256":"${sha256Hex(file ?: ByteArray(0))}","name":"$name","language":"$language"${icon.orEmpty()}}"""
+}
+
+/** chikari.moe as recorded under src/test/resources/extensions/chikari, whatever the host, with its chapter 1. */
+private fun recordedChikari(request: Request): SiteAnswer? = when (request.url.encodedPath) {
+    "/api/series" -> SiteAnswer(recorded("chikari/series.json"))
+    "/api/genres" -> SiteAnswer(recorded("chikari/genres.json"))
+    "/api/novels/$RECORDED_SLUG" -> SiteAnswer(recorded("chikari/novel.json"))
+    "/api/novels/$RECORDED_SLUG/chapters" -> SiteAnswer(recorded("chikari/chapters.json"))
+    RECORDED_READ -> SiteAnswer(recorded("chikari/read.json"))
+    else -> null
+}

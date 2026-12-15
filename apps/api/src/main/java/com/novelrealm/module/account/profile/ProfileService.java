@@ -16,6 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
 import com.novelrealm.module.account.user.UserEntity;
@@ -23,6 +24,7 @@ import com.novelrealm.module.account.user.UserNotFoundException;
 import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.storage.FileStorageService;
+import com.novelrealm.platform.web.ApiException;
 
 /** The signed-in user's own account: the profile, the password, the pictures, and the deletion of the account. */
 @Service
@@ -75,8 +77,12 @@ class ProfileService {
             user.setLanguage(language);
         }
 
+        if (request.autoLibraryUpdate() != null) {
+            user.setAutoLibraryUpdate(request.autoLibraryUpdate());
+        }
+
         if (request.pseudo() != null) {
-            user.setPseudo(validPseudo(request.pseudo()));
+            user.setPseudo(freePseudoOf(user, validPseudo(request.pseudo())));
         }
 
         if (request.bio() != null) {
@@ -179,15 +185,29 @@ class ProfileService {
 
     private static void requireObjectOrNull(@Nullable JsonNode preferences) {
         if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
-            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PREFERENCES_NOT_AN_OBJECT);
+            throw new InvalidProfileFieldException(AccountErrorKind.PREFERENCES_NOT_AN_OBJECT);
         }
+    }
+
+    /**
+     * The pseudo {@code pseudo}, unless another member goes by it, whatever its case. The member's own pseudo, or a
+     * change of its case, stays free: accounts created before the check may share one, and each profile edit sends it.
+     */
+    private String freePseudoOf(UserEntity user, String pseudo) {
+        boolean ownPseudo = pseudo.equalsIgnoreCase(user.getPseudo());
+
+        if (!ownPseudo && userRepository.existsByPseudoIgnoreCaseAndIdNot(pseudo, user.getId())) {
+            throw new ApiException(AccountErrorKind.PSEUDO_TAKEN);
+        }
+
+        return pseudo;
     }
 
     private static String validPseudo(String pseudo) {
         String cleaned = pseudo.strip();
 
         if (cleaned.length() < PSEUDO_MIN_LENGTH || cleaned.length() > PSEUDO_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PSEUDO_LENGTH,
+            throw new InvalidProfileFieldException(AccountErrorKind.PSEUDO_LENGTH,
                     Map.of("min", PSEUDO_MIN_LENGTH, "max", PSEUDO_MAX_LENGTH));
         }
 
@@ -206,7 +226,7 @@ class ProfileService {
         String serialized = mergePatch(parsed(stored), preferences).toString();
 
         if (serialized.length() > PREFERENCES_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PREFERENCES_TOO_LARGE);
+            throw new InvalidProfileFieldException(AccountErrorKind.PREFERENCES_TOO_LARGE);
         }
 
         return serialized;

@@ -31,6 +31,9 @@ val TARGET_PACKAGE: String = argument("targetAppId")
 /** The title the reader journeys open, through the search of Explorer: one whose chapters are long enough to scroll. */
 val READER_NOVEL: String = argument("benchmarkNovel") ?: "Shadow Slave"
 
+/** The source the journeys browse and search, [READER_NOVEL] among its novels: benchmarkSource, or Chikari. */
+val BENCHMARK_SOURCE: String = argument("benchmarkSource") ?: "Chikari"
+
 /**
  * The frames of a journey. FrameTimingMetric reads them from the RenderThread of the app in the system trace, which the
  * owner's Xiaomi phone leaves unnamed in some iterations: the measurement then fails. There, benchmarkFrames=gfxinfo

@@ -9,6 +9,8 @@ import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.client.model.QuoteCardDesign
 import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.data.anchor.alsoLogMismatch
+import com.novelrealm.mobile.core.data.anchor.logAnchorMismatch
 import com.novelrealm.mobile.core.data.carddesign.CardDesignServer
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
@@ -23,7 +25,15 @@ private const val PAGE_SIZE = 20
 private const val JPEG = "image/jpeg"
 private const val CHANGES_BUFFER = 16
 
-class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: QuoteCardApi) : CardDesignServer {
+/**
+ * The quotes of the member and their cards. A quote carries the anchor of its passage, which the server refuses when
+ * its own text hashes otherwise: [mismatchLog] receives that refusal.
+ */
+class QuoteRepository(
+    private val quoteApi: QuoteApi,
+    private val cardApi: QuoteCardApi,
+    private val mismatchLog: (String) -> Unit = ::logAnchorMismatch,
+) : CardDesignServer {
     private val changes = MutableSharedFlow<Long>(extraBufferCapacity = CHANGES_BUFFER)
 
     /**
@@ -34,6 +44,7 @@ class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: Quote
 
     suspend fun create(chapterId: Long, request: CreateQuoteRequest): ApiResult<QuoteResponse> {
         val result = safeApiCall { quoteApi.create(chapterId, request) }
+            .alsoLogMismatch(chapterId, request.blockIndex, mismatchLog)
 
         if (result is ApiResult.Success) changes.tryEmit(result.data.id)
 
@@ -57,7 +68,7 @@ class QuoteRepository(private val quoteApi: QuoteApi, private val cardApi: Quote
 
     suspend fun counts(): ApiResult<List<NovelQuoteCountResponse>> = safeApiCall { quoteApi.counts() }
 
-    /** The only call that makes the server read a whole chapter: it is made only when the reader goes to the quote. */
+    /** The quote placed by the server on its text, with its anchor as stored for the app to place it on its own. */
     suspend fun anchor(quoteId: Long): ApiResult<QuoteAnchorResponse> = safeApiCall { quoteApi.anchor(quoteId) }
 
     suspend fun delete(quoteId: Long): ApiResult<Unit> = safeApiCall { quoteApi.delete(quoteId) }

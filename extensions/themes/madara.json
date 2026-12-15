@@ -1,0 +1,410 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "minAppEngine": 1,
+  "key": "madara",
+  "engine": {
+    "kind": "madara",
+    "derivedFrom": "keiyoushi/extensions-source f8ef75b4, lib-multisrc/madara (MadaraBase.kt, Madara.kt, MadaraNoAjax.kt), Apache License 2.0; the text of the chapters is Novel Realm's"
+  },
+  "defaults": {
+    "site": {
+      "contentPath": "manga",
+      "genrePath": "manga-genre",
+      "archivePathFromHome": false,
+      "usesPostId": true,
+      "sendViewCount": true
+    },
+    "catalogue": {
+      "mode": "ajax",
+      "ajaxTemplate": "madara-core/content/content-archive",
+      "pageSize": 25,
+      "latest": true,
+      "chapterType": "text",
+      "orderParam": "m_orderby",
+      "searchParam": "s",
+      "itemSelector": "div.page-item-detail, .manga__item, .c-tabs-item__content",
+      "itemLinkSelector": ".post-title a",
+      "searchCardSelector": ".c-tabs-item__content",
+      "nextPageSelector": "div.nav-previous, a.nextpostslink, #navigation-ajax",
+      "searchByAltTitles": true,
+      "filters": {
+        "enabled": true,
+        "fetchGenres": true,
+        "genresSelector": "div.genres"
+      }
+    },
+    "details": {
+      "title": "div.post-title h3, div.post-title h1, #manga-title > h1",
+      "titleHasTypeSuffix": false,
+      "author": "div.author-content > a, div.manga-authors > a",
+      "artist": "div.artist-content > a",
+      "status": "div.summary-content, div.summary-heading:contains(Status) + div",
+      "description": "div.description-summary div.summary__content, div.summary_content div.post-content_item > h5 + div, div.summary_content div.manga-excerpt",
+      "thumbnail": "div.summary_image img",
+      "genres": "div.genres-content a",
+      "tags": "div.tags-content a",
+      "type": ".post-content_item:contains(Type) .summary-content",
+      "altTitles": {
+        "selector": ".post-content_item:contains(Alt) .summary-content",
+        "split": "[;|•]"
+      },
+      "imageAttributes": [
+        "data-src",
+        "data-lazy-src",
+        "data-lzl-src",
+        "data-cfsrc",
+        "data-manga-src",
+        "srcset",
+        "src"
+      ],
+      "thumbnailTransforms": []
+    },
+    "chapters": {
+      "mode": "ajaxPost",
+      "pageParam": "t",
+      "listSelector": "li.wp-manga-chapter",
+      "urlSelector": "a",
+      "nameSelector": null,
+      "dateSelector": "span.chapter-release-date",
+      "date": {
+        "pattern": "MMMM d, yyyy",
+        "locale": "en",
+        "zone": "UTC",
+        "fallback": [],
+        "relative": true,
+        "withoutYear": false
+      },
+      "reverse": false,
+      "locked": {
+        "rowSelector": ".premium-block",
+        "mode": "mark",
+        "linkStartsWith": [
+          "#",
+          "javascript:"
+        ]
+      }
+    },
+    "chapterPage": {
+      "protector": true,
+      "singlePagerToList": true
+    },
+    "content": {
+      "bodySelectors": [
+        ".reading-content .text-left",
+        ".reading-content .text-right",
+        ".text-chapter-content",
+        ".text-content",
+        ".reading-content",
+        ".entry-content"
+      ],
+      "minimumTextLength": 200,
+      "imageAttributes": [
+        "data-src",
+        "data-lazy-src",
+        "data-lzl-src",
+        "data-cfsrc",
+        "data-manga-src",
+        "srcset",
+        "src"
+      ],
+      "lockedSelector": ".content-blocked.login-required",
+      "cleanup": {
+        "removeElements": [
+          "script",
+          "style",
+          "noscript",
+          "iframe",
+          "form",
+          "button",
+          "svg"
+        ],
+        "removeAds": [
+          "ins",
+          ".adsbygoogle",
+          ".code-block",
+          "[class^=ad-]",
+          "[class*=' ad-']",
+          ".sharedaddy",
+          ".jp-relatedposts",
+          ".ezoic-ad"
+        ],
+        "hiddenSelectors": [
+          "[hidden]",
+          "[aria-hidden=true]",
+          "[inert]",
+          ".sr-only"
+        ],
+        "watermarks": [
+          ".watermark",
+          ".watermark-hidden",
+          "[data-watermark]"
+        ],
+        "hiddenInlineStyles": true,
+        "hiddenByPageStyles": true,
+        "stripInvisibleCharacters": true,
+        "promotionalPatterns": []
+      }
+    },
+    "network": {
+      "rateLimit": [],
+      "headers": {}
+    }
+  },
+  "vocabulary": {
+    "placeholders": [
+      "Updating",
+      "Atualizando"
+    ],
+    "status": {
+      "completed": [
+        "completed",
+        "completo",
+        "completado",
+        "concluído",
+        "concluido",
+        "finalizado",
+        "achevé",
+        "terminé",
+        "hoàn thành",
+        "مكتملة",
+        "مكتمل",
+        "已完结",
+        "tamamlandı",
+        "đã hoàn thành",
+        "завершено",
+        "tamamlanan",
+        "complété"
+      ],
+      "ongoing": [
+        "ongoing",
+        "on going",
+        "updating",
+        "продолжается",
+        "em lançamento",
+        "em andamento",
+        "en cours",
+        "ativo",
+        "lançando",
+        "đang tiến hành",
+        "còn nữa",
+        "devam ediyor",
+        "in corso",
+        "in arrivo",
+        "مستمرة",
+        "مستمر",
+        "en curso",
+        "emision",
+        "curso",
+        "en marcha",
+        "publicandose",
+        "publicándose",
+        "en emision",
+        "en emisión",
+        "连载中",
+        "đang làm",
+        "em postagem",
+        "devam eden",
+        "em progresso",
+        "atualizações semanais",
+        "виходить",
+        "đang ra"
+      ],
+      "hiatus": [
+        "on hold",
+        "hiatus",
+        "pausado",
+        "en espera",
+        "durduruldu",
+        "beklemede",
+        "đang chờ",
+        "متوقف",
+        "en pause",
+        "заморожено",
+        "en attente",
+        "tạm dừng"
+      ],
+      "cancelled": [
+        "canceled",
+        "cancelled",
+        "cancelado",
+        "iptal edildi",
+        "đã hủy",
+        "ملغي",
+        "abandonné",
+        "заброшено",
+        "annulé"
+      ]
+    },
+    "relativeDates": {
+      "today": [
+        "today",
+        "hoje",
+        "hoy"
+      ],
+      "yesterday": [
+        "yesterday",
+        "ontem",
+        "ayer",
+        "يوم واحد"
+      ],
+      "year": [
+        "year",
+        "año",
+        "ano",
+        "năm",
+        "yıl",
+        "سنة",
+        "سنوات"
+      ],
+      "month": [
+        "month",
+        "mes",
+        "tháng",
+        "ay",
+        "شهر",
+        "أشهر",
+        "شهور"
+      ],
+      "week": [
+        "week",
+        "semana",
+        "tuần",
+        "hafta",
+        "أسبوع",
+        "أسابيع"
+      ],
+      "day": [
+        "day",
+        "día",
+        "dia",
+        "jour",
+        "hari",
+        "gün",
+        "ngày",
+        "giorni",
+        "أيام",
+        "天"
+      ],
+      "hour": [
+        "hour",
+        "hora",
+        "heure",
+        "jam",
+        "saat",
+        "giờ",
+        "ore",
+        "ساعة",
+        "ساعات",
+        "小时"
+      ],
+      "minute": [
+        "minute",
+        "minuto",
+        "min",
+        "menit",
+        "dakika",
+        "phút",
+        "دقيقة",
+        "دقائق"
+      ],
+      "second": [
+        "second",
+        "segundo",
+        "sec",
+        "detik",
+        "saniye",
+        "giây",
+        "ثانية",
+        "ثوان"
+      ],
+      "duals": {
+        "ثانيتين": "2 ثوان",
+        "دقيقتين": "2 دقائق",
+        "ساعتين": "2 ساعات",
+        "يومين": "2 أيام",
+        "أسبوعين": "2 أسابيع",
+        "شهرين": "2 أشهر",
+        "سنتين": "2 سنوات"
+      }
+    }
+  },
+  "filters": {
+    "orderBy": [
+      {
+        "label": "sort_relevance",
+        "value": ""
+      },
+      {
+        "label": "sort_updated",
+        "value": "latest"
+      },
+      {
+        "label": "sort_alphabet",
+        "value": "alphabet"
+      },
+      {
+        "label": "sort_top_rated",
+        "value": "rating"
+      },
+      {
+        "label": "sort_trending",
+        "value": "trending"
+      },
+      {
+        "label": "sort_views",
+        "value": "views"
+      },
+      {
+        "label": "sort_added",
+        "value": "new-manga"
+      }
+    ],
+    "status": [
+      {
+        "label": "status_completed",
+        "value": "end"
+      },
+      {
+        "label": "status_ongoing",
+        "value": "on-going"
+      },
+      {
+        "label": "status_cancelled",
+        "value": "canceled"
+      },
+      {
+        "label": "status_hiatus",
+        "value": "on-hold"
+      },
+      {
+        "label": "status_upcoming",
+        "value": "upcoming"
+      }
+    ],
+    "adult": [
+      {
+        "label": "adult_all",
+        "value": ""
+      },
+      {
+        "label": "adult_none",
+        "value": "0"
+      },
+      {
+        "label": "adult_only",
+        "value": "1"
+      }
+    ],
+    "genreCondition": [
+      {
+        "label": "genre_condition_or",
+        "value": ""
+      },
+      {
+        "label": "genre_condition_and",
+        "value": "1"
+      }
+    ]
+  }
+}

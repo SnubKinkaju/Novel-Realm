@@ -16,13 +16,17 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.EditionResponse;
+import com.novelrealm.module.catalog.edition.EditionService;
 import com.novelrealm.module.catalog.genre.GenreEntity;
 import com.novelrealm.module.catalog.genre.GenreResponse;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchCriteria;
 import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchOrder;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, NovelCatalogService.class})
+@Import({PostgresContainerConfiguration.class, NovelCatalogService.class, EditionService.class,
+        WorkMergeLogService.class})
 class NovelCatalogServiceTest {
 
     private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
@@ -84,13 +88,15 @@ class NovelCatalogServiceTest {
     }
 
     @Test
-    void showsTheNovelWithItsGenresByNameAndItsRating() {
+    void showsTheNovelWithItsGenresByNameItsRatingAndItsEditions() {
         GenreEntity romance = entities.persist(new GenreEntity("Romance"));
         GenreEntity action = entities.persist(new GenreEntity("Action"));
         NovelEntity novel = novel("saga", "Saga", NovelStatus.ONGOING);
         novel.setDescription("A long saga");
         novel.setGenres(Set.of(romance, action));
         Long novelId = entities.persistFlushFind(novel).getId();
+        edition(novelId, "chikari", "saga");
+        edition(novelId, "legacy", "saga");
         entities.clear();
 
         NovelDetailResponse detail = catalog.detail(novelId);
@@ -100,11 +106,45 @@ class NovelCatalogServiceTest {
         assertThat(detail.genres()).extracting(GenreResponse::name).containsExactly("Action", "Romance");
         assertThat(detail.averageRating()).isZero();
         assertThat(detail.ratingCount()).isZero();
+        assertThat(detail.editions()).extracting(EditionResponse::source).containsExactly("chikari", "legacy");
     }
 
     @Test
     void failsToShowAnUnknownNovel() {
         assertThatThrownBy(() -> catalog.detail(-1L)).isInstanceOf(NovelNotFoundException.class);
+    }
+
+    @Test
+    void anAbsorbedIdShowsTheWorkItWasMergedIntoAtTheEndOfTheChain() {
+        Long kept = entities.persistFlushFind(novel("kept", "Kept", NovelStatus.ONGOING)).getId();
+        merged(kept, kept + 1_000);
+        merged(kept + 1_000, kept + 2_000);
+        entities.clear();
+
+        assertThat(catalog.detail(kept + 2_000).id()).isEqualTo(kept);
+        assertThat(catalog.detail(kept + 1_000).id()).isEqualTo(kept);
+        assertThatThrownBy(() -> catalog.detail(kept + 3_000)).isInstanceOf(NovelNotFoundException.class);
+    }
+
+    private void merged(Long kept, Long absorbed) {
+        entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO work_merge (kept_novel_id, absorbed_novel_id, absorbed_title)
+                        VALUES (:kept, :absorbed, 'Absorbed')
+                        """)
+                .setParameter("kept", kept)
+                .setParameter("absorbed", absorbed)
+                .executeUpdate();
+    }
+
+    private void edition(Long novelId, String source, String address) {
+        entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO novel_editions (novel_id, source, address, language)
+                        VALUES (:novel, :source, :address, 'en')
+                        """)
+                .setParameter("novel", novelId)
+                .setParameter("source", source)
+                .setParameter("address", address)
+                .executeUpdate();
     }
 
     private static NovelEntity novel(String slug, String title, NovelStatus status) {

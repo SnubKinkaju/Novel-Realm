@@ -2,12 +2,17 @@ package com.novelrealm.mobile.core.data.download
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val NOW = 1_000_000L
+private const val PAUSE_MILLIS = 60_000L
+
 class DownloadQueueTest {
 
-    private fun download(id: Long, novelId: Long = 1L) = ChapterDownload(novelId, "Roman", id, id.toInt(), "")
+    private fun download(id: Long, novelId: Long = 1L, source: String = "") =
+        ChapterDownload(novelId, "Roman", id, id.toInt(), "", source = source)
 
     private fun queueOf(vararg ids: Long) = DownloadQueue().enqueue(ids.map { download(it) })
 
@@ -19,13 +24,52 @@ class DownloadQueueTest {
     }
 
     @Test
-    fun atMostThreeChaptersDownloadAtOnceInTheOrderOfTheQueue() {
-        var queue = queueOf(1L, 2L, 3L, 4L, 5L)
+    fun aSiteDownloadsOneChapterAtATimeAndAtMostThreeSitesDownloadAtOnce() {
+        var queue = DownloadQueue().enqueue(listOf(download(1L, source = "a"), download(2L, source = "a"),
+            download(3L, source = "b"), download(4L, source = "c"), download(5L, source = "d")))
 
-        queue.nextToStart().forEach { queue = queue.started(it.chapterId) }
+        queue.nextToStart(NOW).forEach { queue = queue.started(it.chapterId) }
 
-        assertEquals(listOf(1L, 2L, 3L), queue.running.map { it.chapterId })
-        assertEquals(emptyList<ChapterDownload>(), queue.nextToStart())
+        assertEquals(listOf(1L, 3L, 4L), queue.running.map { it.chapterId })
+        assertEquals(emptyList<ChapterDownload>(), queue.nextToStart(NOW))
+    }
+
+    @Test
+    fun theNextChapterOfASiteStartsOnceItsChapterLeftTheQueue() {
+        val queue = DownloadQueue().enqueue(listOf(download(1L, source = "a"), download(2L, source = "a")))
+            .started(1L)
+
+        assertEquals(emptyList<ChapterDownload>(), queue.nextToStart(NOW))
+        assertEquals(listOf(2L), queue.completed(1L).nextToStart(NOW).map { it.chapterId })
+    }
+
+    @Test
+    fun aSiteThatAskedForAPauseStartsNothingUntilItIsOverWhileTheOtherSitesDownload() {
+        val queue = DownloadQueue().enqueue(listOf(download(1L, source = "a"), download(2L, source = "a"),
+            download(3L, source = "b"))).started(1L).failed(1L, counted = true).waits(1L, NOW + PAUSE_MILLIS)
+
+        assertEquals(listOf(3L), queue.nextToStart(NOW).map { it.chapterId })
+        assertEquals(NOW + PAUSE_MILLIS, queue.waitsUntil(NOW))
+        assertEquals(listOf(1L, 3L), queue.nextToStart(NOW + PAUSE_MILLIS).map { it.chapterId })
+        assertNull(queue.waitsUntil(NOW + PAUSE_MILLIS))
+    }
+
+    @Test
+    fun aChapterThatStartsAgainNoLongerHoldsItsSiteAndOneInErrorHoldsNothing() {
+        val held = queueOf(1L).started(1L).failed(1L, counted = true).waits(1L, NOW + PAUSE_MILLIS)
+        val inError = queueOf(1L).started(1L).failed(1L, counted = true, final = true).waits(1L, NOW + PAUSE_MILLIS)
+
+        assertEquals(0L, held.started(1L).items.single().waitsUntil)
+        assertNull(inError.waitsUntil(NOW))
+        assertEquals(DownloadPhase.ERROR, inError.statusOf(1L)?.state)
+    }
+
+    @Test
+    fun aFailureNoAttemptCanHelpPutsTheChapterInErrorAtOnce() {
+        val queue = queueOf(1L, 2L).started(1L).failed(1L, counted = true, final = true)
+
+        assertEquals(DownloadPhase.ERROR, queue.statusOf(1L)?.state)
+        assertEquals(listOf(2L), queue.nextToStart(NOW).map { it.chapterId })
     }
 
     @Test
@@ -37,6 +81,16 @@ class DownloadQueueTest {
         assertEquals(DownloadPhase.ERROR, queue.statusOf(1L)?.state)
         assertFalse(queue.hasWork)
         assertEquals(DownloadPhase.QUEUED, queue.resume().statusOf(1L)?.state)
+    }
+
+    @Test
+    fun theChapterKeepsWhyItFailedAndTheQueueTellsWhichJustGaveUp() {
+        val before = queueOf(1L, 2L).started(1L).failed(1L, counted = true, final = true, reason = "SITE_DOWN")
+        val after = before.started(2L).failed(2L, counted = true, final = true)
+
+        assertEquals("SITE_DOWN", before.items.first().failure)
+        assertEquals(listOf(2L), after.failedSince(before).map { it.chapterId })
+        assertEquals(emptyList<ChapterDownload>(), after.failedSince(after))
     }
 
     @Test
@@ -52,7 +106,7 @@ class DownloadQueueTest {
         val queue = queueOf(1L, 2L).started(1L).progressed(1L, 40).pause()
 
         assertEquals(ChapterDownloadStatus(DownloadPhase.QUEUED, 0), queue.statusOf(1L))
-        assertEquals(emptyList<ChapterDownload>(), queue.nextToStart())
+        assertEquals(emptyList<ChapterDownload>(), queue.nextToStart(NOW))
         assertTrue(queue.resume().hasWork)
     }
 

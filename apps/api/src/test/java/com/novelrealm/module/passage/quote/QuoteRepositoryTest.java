@@ -93,7 +93,7 @@ class QuoteRepositoryTest {
         quote(reader, chapter, "One", "2026-12-01T00:00:00Z");
         quote(reader, chapter, "Two", "2026-12-01T00:00:00Z");
         quote(reader, otherChapter, "Three", "2026-12-01T00:00:00Z");
-        entities.persist(PassageAnnotationEntity.reaction(reader, new Anchor(chapter, 0, "hash"), "🔥"));
+        entities.persist(PassageAnnotationEntity.reaction(reader, new Anchor(chapter, 0, "hash", null, null), "🔥"));
 
         List<ChapterQuoteCountProjection> counts = quotes.countQuotesByChapter(reader);
 
@@ -113,7 +113,7 @@ class QuoteRepositoryTest {
         long single = quote(reader, chapter, "Before", "2026-12-01T00:00:00Z");
         QuoteSpan span = new QuoteSpan(2, "span-hash");
         Long multiple = Objects.requireNonNull(entities.persistAndGetId(
-                PassageAnnotationEntity.quote(reader, new Anchor(chapter, 1, "first"), new Quotation(0, 3, text, span)),
+                PassageAnnotationEntity.quote(reader, new Anchor(chapter, 1, "first", null, null), new Quotation(0, 3, text, span)),
                 Long.class));
         entities.flush();
         entities.clear();
@@ -126,7 +126,7 @@ class QuoteRepositoryTest {
 
     private long quote(long userId, long chapterId, String text, String createdAt) {
         PassageAnnotationEntity quote = entities.persistAndFlush(PassageAnnotationEntity.quote(
-                userId, new Anchor(chapterId, 0, "hash"), new Quotation(0, text.length(), text)));
+                userId, new Anchor(chapterId, 0, "hash", null, null), new Quotation(0, text.length(), text, null)));
         entities.getEntityManager()
                 .createNativeQuery("UPDATE passage_annotation SET created_at = :createdAt WHERE id = :id")
                 .setParameter("createdAt", Instant.parse(createdAt))
@@ -146,15 +146,19 @@ class QuoteRepositoryTest {
 
     private long novel(String slug) {
         return insert("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES (:name, 'Title ' || :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                    VALUES (:name, 'Title ' || :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, slug);
     }
 
     private long chapter(long novelId, int number) {
         return ((Number) entities.getEntityManager().createNativeQuery("""
-                        INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                        VALUES (:novelId, :number, 'Chapter', 'Text', now(), now()) RETURNING id
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                        SELECT novel_id, id, :number, 'Chapter', 'Text', now(), now()
+                        FROM novel_editions WHERE novel_id = :novelId RETURNING id
                         """)
                 .setParameter("novelId", novelId)
                 .setParameter("number", number)

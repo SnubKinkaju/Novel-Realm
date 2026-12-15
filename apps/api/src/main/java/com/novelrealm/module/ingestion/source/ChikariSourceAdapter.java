@@ -28,6 +28,7 @@ class ChikariSourceAdapter implements SourcePort {
     private static final String NOVEL = "/api/novels/{slug}";
     private static final String CHAPTERS = "/api/novels/{slug}/chapters";
     private static final String CHAPTER_TEXT = "/api/novels/{slug}/chapters/{number}/read";
+    private static final String NOVEL_PAGE = "/novels/";
 
     private static final String OFFSET = "offset";
     private static final String LIMIT = "limit";
@@ -113,7 +114,7 @@ class ChikariSourceAdapter implements SourcePort {
     /** The number travels in the path without trailing zeros, {@code 12} rather than {@code 12.00}, as the reader. */
     @Override
     public SourceChapterResponse fetchChapter(String slug, BigDecimal number) {
-        String plainNumber = number.stripTrailingZeros().toPlainString();
+        String plainNumber = plain(number);
         JsonNode chapter = client.get(uri -> uri.path(CHAPTER_TEXT).build(slug, plainNumber),
                 "text of chapter " + plainNumber + " of '" + slug + "'");
 
@@ -122,6 +123,18 @@ class ChikariSourceAdapter implements SourcePort {
                 chapter.path(TITLE).asString(""),
                 chapter.path("body").asString(""),
                 chapter.path("locked").asBoolean(false));
+    }
+
+    /** The page of the novel on the site, {@code /novels/saga}, as the Chikari source of the app names it. */
+    @Override
+    public String novelAddress(String slug) {
+        return NOVEL_PAGE + slug;
+    }
+
+    /** The page of the chapter, {@code /novels/saga/12}, its number as the path of its text writes it. */
+    @Override
+    public String chapterAddress(String slug, BigDecimal number) {
+        return novelAddress(slug) + "/" + plain(number);
     }
 
     /**
@@ -146,6 +159,10 @@ class ChikariSourceAdapter implements SourcePort {
         }
 
         return firstNamed != null ? firstNamed : UNKNOWN_AUTHOR;
+    }
+
+    private static String plain(BigDecimal number) {
+        return number.stripTrailingZeros().toPlainString();
     }
 
     static @Nullable String blankToNull(String text) {

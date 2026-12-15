@@ -4,6 +4,8 @@ import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.catalog.novelDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterTextSource
+import com.novelrealm.mobile.core.data.chaptertext.chapterText
 import com.novelrealm.mobile.core.data.offline.AccountFolders
 import com.novelrealm.mobile.core.data.offline.ChapterFiles
 import com.novelrealm.mobile.core.data.offline.DownloadIndex
@@ -11,6 +13,7 @@ import com.novelrealm.mobile.core.data.offline.DownloadedShelf
 import com.novelrealm.mobile.core.data.offline.scan
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,13 +25,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,7 +37,6 @@ import kotlin.coroutines.CoroutineContext
 private const val NOVEL = 3L
 private const val READER = 7L
 private const val OTHER = 8L
-private const val OK = 200
 private const val UNAUTHORIZED = 401
 private const val MID_BATCH_MILLIS = 4_000L
 private const val SETTLE_MILLIS = 1_000L
@@ -57,31 +52,21 @@ class DownloadRepositoryAccountTest {
     private val session = SessionStore(tokens)
     private val requests = mutableListOf<String>()
 
-    /** Answers `GET /api/chapters/{id}` as the API does: with the chapter under a token, with a 401 without one. */
-    private val server = Interceptor { chain ->
-        val id = chain.request().url.pathSegments.last().toLong()
+    /** Answers the text of a chapter as the API does: under a token, with a 401 without one. */
+    private val server = ChapterTextSource { id, _ ->
         val token = tokens.getToken()
-        val chapter = chapterDetailResponse(chapterResponse(id, NOVEL, id.toInt()), "Texte $id")
 
         requests += "${token ?: "no-token"} $id"
 
-        Response.Builder()
-            .request(chain.request())
-            .protocol(Protocol.HTTP_1_1)
-            .code(if (token == null) UNAUTHORIZED else OK)
-            .message("stub")
-            .body(json.encodeToString(ChapterDetailResponse.serializer(), chapter).toResponseBody(
-                "application/json".toMediaType()))
-            .build()
+        if (token == null) ApiResult.Error(UNAUTHORIZED, "")
+        else ApiResult.Success(chapterText(chapterResponse(id, NOVEL, id.toInt()), "Texte $id"))
     }
 
     private fun TestScope.downloads(
         scope: CoroutineScope,
         disk: CoroutineDispatcher = StandardTestDispatcher(testScheduler),
     ): DownloadRepository {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        val client = OkHttpClient.Builder().addInterceptor(server).build()
-        val fetcher = ChapterFetcher(client, "http://localhost/".toHttpUrl(), json, dispatcher)
+        val fetcher = ChapterFetcher(server)
         val folders = AccountFolders(folder.root)
         val files = ChapterFiles(folders.chapters(null), json)
         val shelf = DownloadedShelf(files, DownloadIndex(files::scan), disk, folders)

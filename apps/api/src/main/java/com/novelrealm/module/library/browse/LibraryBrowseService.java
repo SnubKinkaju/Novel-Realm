@@ -23,11 +23,11 @@ import com.novelrealm.platform.web.PageResponse;
  */
 @Service
 class LibraryBrowseService {
-    private static final String CHAPTERS = "FROM chapters c WHERE c.novel_id=n.id";
+    private static final String CHAPTERS = "FROM chapters c WHERE c.edition_id=e.edition_id";
     private static final String SCOPED = """
             WITH scoped AS (
                 SELECT e.novel_id, e.status, e.added_at, n.title, n.author, %s AS sort_key,
-                    (SELECT count(*) FROM chapters c WHERE c.novel_id=n.id AND NOT EXISTS
+                    (SELECT count(*) FROM chapters c WHERE c.edition_id=e.edition_id AND NOT EXISTS
                        (SELECT FROM chapter_progress p WHERE p.user_id=e.user_id AND p.chapter_id=c.id AND p.is_read)) AS unread
                 FROM library_entry e JOIN novels n ON n.id=e.novel_id WHERE e.user_id=:owner
             """;

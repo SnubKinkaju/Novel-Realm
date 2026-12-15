@@ -1,0 +1,29 @@
+package com.novelrealm.mobile.feature.explore.sourcebrowse
+
+import com.novelrealm.mobile.core.data.source.filter.FilterList
+import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
+
+sealed interface BrowseSourceAction {
+
+    /** The Popular or the Latest chip, which resets the filters as in Mihon. */
+    data class SelectListing(val latest: Boolean) : BrowseSourceAction
+
+    /** The text of the search bar, null once it closes. */
+    data class ChangeQuery(val query: String?) : BrowseSourceAction
+
+    data class Search(val query: String) : BrowseSourceAction
+
+    data class ShowFilters(val shown: Boolean) : BrowseSourceAction
+
+    /** The filter sheet edited a filter of [filters] in place. */
+    data class UpdateFilters(val filters: FilterList) : BrowseSourceAction
+
+    data object ResetFilters : BrowseSourceAction
+
+    data object ApplyFilters : BrowseSourceAction
+
+    data class SetLayout(val layout: BrowseLayout) : BrowseSourceAction
+
+    /** Back on the screen: the covers per row may have changed in the settings of the library. */
+    data object ReadColumns : BrowseSourceAction
+}

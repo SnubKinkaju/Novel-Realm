@@ -60,7 +60,7 @@ class LibraryEntryControllerTest {
 
     @Test
     void addsANovelWithCreated() {
-        when(libraryEntryService.add(EMAIL, new AddLibraryEntryRequest(7L, ReadingStatus.READING)))
+        when(libraryEntryService.add(EMAIL, new AddLibraryEntryRequest(7L, ReadingStatus.READING, null)))
                 .thenReturn(new LibraryEntryService.EntryAddition(ENTRY, true));
 
         assertThat(mvc.post().uri("/api/library").with(csrf())

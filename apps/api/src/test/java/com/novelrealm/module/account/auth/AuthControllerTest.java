@@ -39,8 +39,8 @@ class AuthControllerTest {
     private static final String REGISTRATION =
             "{\"pseudo\":\"Alice\",\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}";
     private static final UserResponse OWN = new UserResponse(
-            1L, "Alice", EMAIL, null, null, null, null, AuthProviderType.LOCAL, null, Instant.parse("2026-01-01T00:00:00Z"),
-            false);
+            1L, "Alice", EMAIL, null, false, null, null, null, AuthProviderType.LOCAL, null,
+            Instant.parse("2026-01-01T00:00:00Z"), false);
 
     @Autowired
     private MockMvcTester mvc;

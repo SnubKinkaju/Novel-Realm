@@ -224,7 +224,7 @@ private fun Modifier.keyboardActions(swipe: NrSwipeSpec, keyboard: Boolean): Mod
 }
 
 /** Touch exploration, watched by one listener for the whole process rather than by one per row. */
-private object TouchExploration {
+internal object TouchExploration {
     private var watched: State<Boolean>? = null
 
     fun active(context: Context): Boolean =

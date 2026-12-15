@@ -52,7 +52,8 @@ private fun ThreadSheetBody(uiState: PassageSocialUiState, showComments: Boolean
             else Modifier.fillMaxHeight(RESTING_HEIGHT)
         val accessories = maxHeight * ACCESSORY_HEIGHT
         Column(Modifier.fillMaxWidth().then(frame)) {
-            ThreadSheetHeader(uiState.threadCommentCount, onAction)
+            ThreadSheetHeader(uiState.threadCommentCount, quotable = uiState.moved == null, onAction)
+            ThreadPassageNotice(uiState)
 
             if (showComments) {
                 ThreadCommentList(uiState, onAction, Modifier.weight(1f))
@@ -80,7 +81,8 @@ private fun ThreadFooter(uiState: PassageSocialUiState, onAction: (PassageSocial
             DiscussionError(it.resolve(), Modifier.padding(horizontal = NrSpace.lg))
         }
 
-        if (uiState.isSending) return@Column
+        // The comments of a passage gone from the text are read only: a new one would have no paragraph to answer.
+        if (uiState.isSending || uiState.moved != null) return@Column
 
         if (uiState.editing) PassageComposerSection(uiState, onAction, attachmentsHeight = accessories)
         else {

@@ -52,7 +52,16 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun NovelDescriptionSection(novel: NovelDetailResponse, initiallyExpanded: Boolean = false,
     search: (GenreResponse) -> Unit) {
-    var expanded by rememberSaveable(novel.id) { mutableStateOf(initiallyExpanded) }
+    NovelDescriptionSection(NovelAbout(novel.id.toString(), novel.description, novel.genres.map { it.name }),
+        initiallyExpanded) { name -> novel.genres.firstOrNull { it.name == name }?.let(search) }
+}
+
+/** The description of a novel and the names of its genres, from the server or from its site. */
+internal data class NovelAbout(val key: String, val description: String, val genres: List<String>)
+
+@Composable
+internal fun NovelDescriptionSection(novel: NovelAbout, initiallyExpanded: Boolean = false, search: (String) -> Unit) {
+    var expanded by rememberSaveable(novel.key) { mutableStateOf(initiallyExpanded) }
     Column(Modifier.fillMaxWidth()) {
         DescriptionText(novel.description, expanded) { expanded = !expanded }
 
@@ -88,7 +97,7 @@ private fun DescriptionChevron(expanded: Boolean, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun GenreChips(genres: List<GenreResponse>, expanded: Boolean, search: (GenreResponse) -> Unit) {
+private fun GenreChips(genres: List<String>, expanded: Boolean, search: (String) -> Unit) {
     val spacing = Arrangement.spacedBy(4.dp)
     val modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp).animateContentSize()
 
@@ -96,13 +105,13 @@ private fun GenreChips(genres: List<GenreResponse>, expanded: Boolean, search: (
         WrappingRow(4.dp, modifier.padding(horizontal = 16.dp)) { genres.forEach { GenreChip(it, search) } }
     } else {
         LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = spacing) {
-            items(genres, key = { it.id }) { GenreChip(it, search) }
+            items(genres) { GenreChip(it, search) }
         }
     }
 }
 
 @Composable
-private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
+private fun GenreChip(genre: String, search: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -110,7 +119,7 @@ private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
     Box {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             SuggestionChip(onClick = { open = true }, modifier = Modifier.padding(vertical = 4.dp),
-                label = { Text(genre.name, style = MaterialTheme.typography.bodySmall) })
+                label = { Text(genre, style = MaterialTheme.typography.bodySmall) })
         }
 
         DropdownMenu(open, onDismissRequest = { open = false }) {
@@ -122,7 +131,7 @@ private fun GenreChip(genre: GenreResponse, search: (GenreResponse) -> Unit) {
             DropdownMenuItem(text = { Text(stringResource(R.string.novel_copy_genre_label)) },
                 onClick = {
                     open = false
-                    scope.launch { clipboard.setClipEntry(ClipData.newPlainText(genreLabel, genre.name).toClipEntry()) }
+                    scope.launch { clipboard.setClipEntry(ClipData.newPlainText(genreLabel, genre).toClipEntry()) }
                 })
         }
     }

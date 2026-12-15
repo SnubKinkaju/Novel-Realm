@@ -1,102 +1,150 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/BrowseTab.kt and
+// presentation-core TabbedScreen.kt.
+// Modified for Novel Realm: the tabs Sources, Extensions and Migrate under the bar of the shell with its bell; the tab
+// the shell asks to bring to its top is the one shown.
 package com.novelrealm.mobile.feature.explore.catalog
 
-import android.content.res.Configuration
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.SoftwareKeyboardController
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarTitle
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabRow
+import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabs
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
-import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.designsystem.tabs.CountedTab
 import com.novelrealm.mobile.core.ui.notification.NotificationBell
-import com.novelrealm.mobile.feature.explore.filters.FilterSheet
-import com.novelrealm.mobile.feature.explore.search.DisplayMenu
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryPanel
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionsAction
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionsList
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionsNavigation
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionsViewModel
+import com.novelrealm.mobile.feature.explore.migratesources.MigrateSourcesNavigation
+import com.novelrealm.mobile.feature.explore.migratesources.MigrateSourcesPanel
+import com.novelrealm.mobile.feature.explore.sources.SourcesNavigation
+import com.novelrealm.mobile.feature.explore.sources.SourcesPanel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 
+private val NoInsets = WindowInsets(0, 0, 0, 0)
+
+/**
+ * Explorer, as Mihon's Browse: the sources of the added extensions, the extensions of the index, and the sources of
+ * the library to migrate from. The search of the bar is the Extensions tab's, as in Mihon; the Sources tab searches
+ * every source from its global search.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
-    viewModel: ExploreViewModel = viewModel(factory = ExploreViewModel.Factory)) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var filters by rememberSaveable { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    ReloadEffect { viewModel.onAction(ExploreAction.ReadColumns) }
-
-    BrowseLibraryPanel(onEditShelves = navigation.onEditShelves) { membership ->
-        val send: (ExploreAction) -> Unit = { action ->
-            viewModel.onAction(action)
-            navigation.follow(action, membership, keyboard) { filters = true }
+    extensionsModel: ExtensionsViewModel = viewModel(factory = ExtensionsViewModel.Factory)) {
+    val pager = rememberPagerState { ExploreTab.entries.size }
+    val extensions by extensionsModel.uiState.collectAsStateWithLifecycle()
+    val tab = ExploreTab.entries[pager.currentPage]
+    val sources = remember(navigation, pager) {
+        SourcesNavigation(navigation.onOpenSource, navigation.scrollToTop.whileShown(ExploreTab.Sources, pager)) {
+            navigation.onLanguages(true)
         }
+    }
 
-        Scaffold(modifier, bars = ScaffoldBars(snackbarHost = { NrSnackbarHost(membership.notices) }, topBar = {
-                BrowseToolbar(state, send) {
-                    if (!(state.searching && state.tab == SearchTab.Readers)) {
-                        DisplayMenu(state.layout) { send(ExploreAction.SetLayout(it)) }
-                    }
+    val extensionsNavigation = remember(navigation, pager) {
+        ExtensionsNavigation(navigation.onOpenSite, navigation.onExtensionDetails,
+            navigation.scrollToTop.whileShown(ExploreTab.Extensions, pager))
+    }
 
-                    NotificationBell(navigation.bell)
-                }
-            }), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0.dp))) { padding ->
+    val migrate = remember(navigation, pager) {
+        MigrateSourcesNavigation(navigation.onMigrateSource,
+            navigation.scrollToTop.whileShown(ExploreTab.Migrate, pager))
+    }
 
-            val display = BrowseDisplay(state.layout, membership.ids, state.columns.count(landscape),
-                navigation.scrollToTop)
-            ExploreGrid(state, display, send, Modifier.padding(padding))
+    val notices = NrNoticeQueue(extensions.notices) { id, _ ->
+        extensionsModel.onAction(ExtensionsAction.NoticeShown(id))
+    }
+
+    Scaffold(modifier, bars = ScaffoldBars(snackbarHost = { NrSnackbarHost(notices) }, topBar = {
+        Column {
+            val searchable = tab == ExploreTab.Extensions
+
+            SearchToolbar(extensions.searchQuery.takeIf { searchable },
+                { extensionsModel.onAction(ExtensionsAction.Search(it)) },
+                options = SearchToolbarOptions(
+                    titleContent = { AppBarTitle(stringResource(R.string.common_explore_title)) },
+                    searchEnabled = searchable, windowInsets = NoInsets,
+                    actions = {
+                        ExploreActions(tab, navigation)
+                        NotificationBell(navigation.bell)
+                    },
+                ))
+
+            NrPagerTabRow(NrPagerTabs(ExploreTab.entries.map { CountedTab(stringResource(it.label)) }, pager,
+                pinned = true))
         }
-
-        if (filters) FilterSheet(state, send) { filters = false }
-    }
-}
-
-private fun ExploreNavigation.follow(action: ExploreAction, membership: BrowseMembership,
-    keyboard: SoftwareKeyboardController?, openFilters: () -> Unit) {
-    when (action) {
-        is ExploreAction.OpenNovel -> { keyboard?.hide(); onOpenNovel(action.novelId) }
-        is ExploreAction.OpenReader -> { keyboard?.hide(); onOpenReader(action.readerId) }
-        is ExploreAction.ToggleLibrary -> membership.toggle(action.novelId, action.title)
-        is ExploreAction.Search -> if (!action.open) keyboard?.hide()
-        ExploreAction.OpenFilters -> openFilters()
-        else -> Unit
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BrowseToolbar(state: ExploreUiState, send: (ExploreAction) -> Unit,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    SearchToolbar(state.filter.query.takeIf { state.searching }, { query ->
-            val action = when {
-                query == null -> ExploreAction.Search(false)
-                state.searching -> ExploreAction.ChangeQuery(query)
-                else -> ExploreAction.Search(true)
+    }), options = ScaffoldOptions(contentWindowInsets = NoInsets)) { padding ->
+        HorizontalPager(pager, Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1,
+            verticalAlignment = Alignment.Top, key = { ExploreTab.entries[it].name },
+        ) { page ->
+            when (ExploreTab.entries[page]) {
+                ExploreTab.Sources -> SourcesPanel(sources)
+                ExploreTab.Extensions -> ExtensionsList(extensions, extensionsNavigation, extensionsModel::onAction)
+                ExploreTab.Migrate -> MigrateSourcesPanel(migrate)
             }
-
-            send(action)
-        }, options = SearchToolbarOptions(
-            titleContent = { AppBarTitle(stringResource(com.novelrealm.mobile.R.string.common_explore_title)) },
-            onSearch = { send(ExploreAction.CommitQuery) },
-            onClickCloseSearch = { send(ExploreAction.Search(false)) },
-            windowInsets = WindowInsets(0.dp),
-            actions = actions,
-        ))
+        }
+    }
 }
+
+/**
+ * Mihon's actions of each tab: the global search and the filter of the sources, the languages of the extensions; the
+ * Migrate tab has none, its guide being Mihon's own site.
+ */
+@Composable
+private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigation) {
+    when (tab) {
+        ExploreTab.Sources -> {
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_global_search_description),
+                Icons.Outlined.TravelExplore), navigation.onGlobalSearch)
+
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
+                { navigation.onLanguages(true) })
+        }
+        ExploreTab.Extensions -> NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_languages_description),
+            Icons.Outlined.Translate), { navigation.onLanguages(false) })
+        ExploreTab.Migrate -> Unit
+    }
+}
+
+/** The shell's request to bring a list to its top, kept for [tab] while it is the page shown. */
+private fun Flow<Unit>.whileShown(tab: ExploreTab, pager: PagerState): Flow<Unit> =
+    filter { pager.currentPage == tab.ordinal }

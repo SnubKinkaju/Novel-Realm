@@ -10,9 +10,9 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.edition.SourceFreshnessProjection;
 import com.novelrealm.module.catalog.novel.NovelImportRequest;
 import com.novelrealm.module.catalog.novel.NovelStatus;
-import com.novelrealm.module.catalog.novel.SourceFreshnessProjection;
 
 /**
  * A novel as a source describes it, in a shape independent of the provider's JSON. A novel of a catalogue page lacks
@@ -65,10 +65,10 @@ public record SourceNovelResponse(
         return new SourceFreshnessProjection(chapterCount, latestNumber, lastChapterAt);
     }
 
-    /** The novel as the catalogue stores it for this source. */
-    public NovelImportRequest toImport(String source) {
-        return new NovelImportRequest(source, sourceId, slug, title, author, description, coverUrl, novelStatus(), nsfw,
-                genres, freshness());
+    /** The novel as the catalogue stores it for this source, at its address there. */
+    public NovelImportRequest toImport(String source, String address) {
+        return new NovelImportRequest(source, sourceId, slug, address, title, author, description, coverUrl,
+                novelStatus(), nsfw, genres, freshness());
     }
 
     private static boolean meansOver(String word) {

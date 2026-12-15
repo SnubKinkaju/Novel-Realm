@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
@@ -145,7 +147,7 @@ class PassageSocialViewModelGifTest {
     ): PassageSocialViewModel {
         val passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi())
 
-        return PassageSocialViewModel(0, passages, updates, identity)
+        return PassageSocialViewModel(0, passages, updates, identity, AnchorRepository(FakeAnnotationAnchorApi()))
     }
 
     private fun viewModel(gifsAvailable: Boolean): PassageSocialViewModel {

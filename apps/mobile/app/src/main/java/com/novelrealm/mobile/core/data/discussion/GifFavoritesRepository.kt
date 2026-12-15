@@ -53,21 +53,27 @@ class GifFavoritesRepository(
         return sending.withLock { settle(member, change) }
     }
 
-    /** Sends the device's own favourites once, then the queued changes, then takes the server's list. */
+    /**
+     * Sends the device's own favourites once, then the queued changes, then takes the server's list: the list it
+     * started from when there was nothing to send, as when the reader opens, else the list once they are sent.
+     */
     suspend fun sync(): ApiResult<Unit> = sending.withLock {
         val member = account() ?: return@withLock ApiResult.Success(Unit)
 
         store.select(member)
 
-        val server = when (val result = safeApiCall { api.list() }) {
-            is ApiResult.Success -> result.data
-            is ApiResult.Error -> return@withLock result
+        val listed = safeApiCall { api.list() }
+        val server = when (listed) {
+            is ApiResult.Success -> listed.data
+            is ApiResult.Error -> return@withLock listed
         }
+
+        val unchanged = nothingToSend(member, server)
 
         importDeviceFavorites(member, server)?.let { return@withLock it }
         flush(member)?.let { return@withLock it }
 
-        when (val result = safeApiCall { api.list() }) {
+        when (val result = if (unchanged) listed else safeApiCall { api.list() }) {
             is ApiResult.Success -> {
                 synced += member
                 ApiResult.Success(store.replace(member, result.data.map { it.toGif() }))
@@ -87,6 +93,12 @@ class GifFavoritesRepository(
         if (member == null || sending.withLock { member in synced }) return ApiResult.Success(Unit)
 
         return sync()
+    }
+
+    private fun nothingToSend(member: String, server: List<GifFavoriteResponse>): Boolean {
+        val held = server.mapTo(HashSet()) { it.id }
+
+        return store.pending(member).isEmpty() && store.deviceFavorites(member).all { it.id in held }
     }
 
     // The favourites the server already has keep their place; the others fill the room left under the cap. A refusal

@@ -64,8 +64,11 @@ class NovelReadingGateTest {
                 INSERT INTO users (pseudo, email, created_at, updated_at) VALUES ('Reader', ?, now(), now()) RETURNING id
                 """).param(EMAIL).query(Long.class).single();
         novel = jdbc.sql("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Novel', 'Author', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
+                    VALUES ('Novel', 'Author', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         first = chapter(1);
         second = chapter(2);
@@ -85,6 +88,30 @@ class NovelReadingGateTest {
         assertThat(target(next).chapterId()).isEqualTo(second);
         assertThat(target(next).scrollPosition()).isEqualTo(42);
         assertThat(next.lastFinished()).isNull();
+    }
+
+    @Test
+    void resumesInTheEditionTheReaderFollowsTheNovelThroughElseInItsDefaultEdition() {
+        long merged = jdbc.sql("""
+                INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
+                VALUES (?, 'other', 'merged', 'en', now()) RETURNING id
+                """).param(novel).query(Long.class).single();
+        long mergedFirst = jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT ?, ?, number, 'Chapter', 'Text', now(), now() FROM generate_series(1, 3) AS number
+                ORDER BY number RETURNING id
+                """).params(novel, merged).query(Long.class).list().getFirst();
+
+        assertThat(resume.resolve(reader, novel).totalChapters()).isEqualTo(2);
+        assertThat(target(resume.resolve(reader, novel)).chapterId()).isEqualTo(first);
+
+        jdbc.sql("""
+                INSERT INTO library_entry (user_id, novel_id, edition_id, status, added_at)
+                VALUES (?, ?, ?, 'READING', now())
+                """).params(reader, novel, merged).update();
+
+        assertThat(resume.resolve(reader, novel).totalChapters()).isEqualTo(3);
+        assertThat(target(resume.resolve(reader, novel)).chapterId()).isEqualTo(mergedFirst);
     }
 
     @Test
@@ -148,8 +175,9 @@ class NovelReadingGateTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters (novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, ?, 'Chapter', 'Text', now(), now()) RETURNING id
-                """).param(novel).param(number).query(Long.class).single();
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, ?, 'Chapter', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(number).param(novel).query(Long.class).single();
     }
 }

@@ -19,6 +19,7 @@ class AttemptThrottleServiceTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final long ACCOUNT = 7L;
+    private static final long MEMBER_ID = 21L;
 
     private final SteppedClock clock = new SteppedClock();
     private final AttemptThrottleService throttle = new AttemptThrottleService(new ThrottleProperties(
@@ -26,7 +27,48 @@ class AttemptThrottleServiceTest {
             new Limit(5, Duration.ofMinutes(1)),
             new Limit(2, Duration.ofHours(1)),
             new Limit(3, Duration.ofMinutes(15)),
-            new Limit(2, Duration.ofHours(1))), clock);
+            new Limit(2, Duration.ofHours(1)),
+            new Limit(2, Duration.ofHours(1)),
+            new Limit(1, Duration.ofHours(1)),
+            new Limit(100, Duration.ofHours(1))), clock);
+
+    @Test
+    void aMemberReportsSheetsUpToTheLimitWithinTheHourThenAgainOnceItCloses() {
+        throttle.requireSheetReportAllowed(MEMBER_ID);
+        throttle.requireSheetReportAllowed(MEMBER_ID);
+
+        assertThatThrownBy(() -> throttle.requireSheetReportAllowed(MEMBER_ID))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThatCode(() -> throttle.requireSheetReportAllowed(MEMBER_ID + 1)).doesNotThrowAnyException();
+
+        clock.advance(Duration.ofHours(1));
+
+        assertThatCode(() -> throttle.requireSheetReportAllowed(MEMBER_ID)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aMemberCreatesWorksUpToTheirOwnLimitWhichTheReportsLeave() {
+        throttle.requireSheetReportAllowed(MEMBER_ID);
+        throttle.requireSheetCreationAllowed(MEMBER_ID);
+
+        assertThatThrownBy(() -> throttle.requireSheetCreationAllowed(MEMBER_ID))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThatCode(() -> throttle.requireSheetReportAllowed(MEMBER_ID)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aMemberAddsChaptersUpToTheLimitWithinTheHourCountedByTheirNumber() {
+        throttle.requireSheetChaptersAllowed(MEMBER_ID, 60);
+        throttle.requireSheetChaptersAllowed(MEMBER_ID, 40);
+
+        assertThatThrownBy(() -> throttle.requireSheetChaptersAllowed(MEMBER_ID, 1))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThatCode(() -> throttle.requireSheetChaptersAllowed(MEMBER_ID + 1, 100)).doesNotThrowAnyException();
+
+        clock.advance(Duration.ofHours(1));
+
+        assertThatCode(() -> throttle.requireSheetChaptersAllowed(MEMBER_ID, 100)).doesNotThrowAnyException();
+    }
 
     @Test
     void anEmailIsRefusedOnceItsFailuresReachTheLimitUntilItsWindowCloses() {

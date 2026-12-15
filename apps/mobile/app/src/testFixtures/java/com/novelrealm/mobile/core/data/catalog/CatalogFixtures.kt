@@ -25,6 +25,7 @@ fun novelDetailResponse(id: Long, title: String = "Roman $id") = NovelDetailResp
     coverImageUrl = null,
     createdAt = "",
     description = "",
+    editions = emptyList(),
     genres = emptyList(),
     id = id,
     ratingCount = 0,
@@ -44,6 +45,7 @@ fun novelPage(vararg novels: NovelResponse, number: Int = 0, pages: Int = 1, tot
 fun chapterResponse(id: Long, novelId: Long, chapterNumber: Int, title: String = "") =
     ChapterResponse(
         chapterNumber = chapterNumber, id = id, novelId = novelId, title = title, createdAt = "2026-01-01T00:00:00Z",
+        editionId = novelId, address = null, publishedAt = null,
     )
 
 /** The detail of [chapter], with [content] as its text. */

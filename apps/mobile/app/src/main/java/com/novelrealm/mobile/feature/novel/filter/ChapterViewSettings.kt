@@ -17,7 +17,7 @@ internal fun NovelDetailUiState.showView(view: ChapterListViewResponse): NovelDe
     val next = settings.asFilter(filter.query)
 
     return after(NovelDetailAction.ChangeFilter(next)).copy(
-        savedView = view, ascending = settings.sortDirection != ChapterDirection.DESC,
+        savedView = view, ascending = settings.sortDirection == ChapterDirection.ASC,
     )
 }
 
@@ -26,7 +26,7 @@ internal fun ChapterViewRequest.inheriting(parent: ChapterViewRequest) = Chapter
     displayMode = displayMode ?: parent.displayMode ?: ChapterDisplay.TITLE_AND_NUMBER,
     readFilter = readFilter ?: parent.readFilter ?: ChapterReadFilter.ALL,
     sortBy = sortBy ?: parent.sortBy ?: ChapterSort.NUMBER,
-    sortDirection = sortDirection ?: parent.sortDirection ?: ChapterDirection.ASC,
+    sortDirection = sortDirection ?: parent.sortDirection ?: ChapterDirection.DESC,
 )
 
 private fun ChapterViewRequest.asFilter(query: String): ChapterListFilter {

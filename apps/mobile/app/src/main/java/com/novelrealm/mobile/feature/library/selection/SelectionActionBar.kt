@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.RemoveDone
+import androidx.compose.material.icons.rounded.SwapCalls
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
@@ -29,6 +30,8 @@ internal fun LibrarySelectionBar(state: LibraryUiState, categories: () -> Unit, 
         SelectionCommand(stringResource(R.string.common_mark_read), Icons.Rounded.DoneAll, { mark(true) }, ready),
         SelectionCommand(stringResource(R.string.common_mark_unread), Icons.Rounded.RemoveDone,
             { mark(false) }, ready),
+        SelectionCommand(stringResource(R.string.migration_migrate_label), Icons.Rounded.SwapCalls,
+            { send(LibraryAction.Migrate(state.selectedItems.map { it.novel.id })) }, ready),
         SelectionCommand(stringResource(R.string.library_selection_remove_label), Icons.Rounded.Delete, remove, ready),
     ), windowInsets = WindowInsets(0))
 }

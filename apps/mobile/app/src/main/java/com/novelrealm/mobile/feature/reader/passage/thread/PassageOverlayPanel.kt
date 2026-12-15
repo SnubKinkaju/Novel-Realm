@@ -69,7 +69,8 @@ internal fun BoxScope.PassageOverlayPanel(
 
         // A sheet shown while the reader still slides in stays hidden: it opens once the screen settled.
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        viewModel.onAction(PassageSocialAction.OpenThread(focus.requestedBlock, focus.threadComment))
+        viewModel.onAction(
+            PassageSocialAction.OpenThread(focus.requestedBlock, focus.threadComment, focus.moved, focus.landed))
         focus.threadOpened()
     }
 

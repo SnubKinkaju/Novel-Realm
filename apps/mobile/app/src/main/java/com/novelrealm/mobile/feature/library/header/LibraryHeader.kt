@@ -68,7 +68,12 @@ private fun LibraryOverflow(state: LibraryUiState, send: (LibraryAction) -> Unit
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem({ Text(stringResource(R.string.library_refresh_label)) }, {
                 open = false
-                send(LibraryAction.Refresh)
+                send(LibraryAction.UpdateLibrary)
+            })
+
+            DropdownMenuItem({ Text(stringResource(R.string.library_update_shelf_label)) }, {
+                open = false
+                send(LibraryAction.UpdateShelf)
             })
 
             DropdownMenuItem({ Text(stringResource(R.string.library_open_random_label)) }, {

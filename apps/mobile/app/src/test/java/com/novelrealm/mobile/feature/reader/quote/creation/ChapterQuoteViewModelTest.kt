@@ -4,6 +4,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import app.cash.turbine.test
 import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.quote
@@ -24,6 +26,7 @@ private val WORD = QuoteRange.inBlock(BLOCK_INDEX, 3, 11)
 private val SPAN = QuoteRange(WORD.start, QuotePosition(BLOCK_INDEX + 2, 4))
 private const val START_OFFSET = 3
 private const val END_OFFSET = 11
+private val TEXT = listOf("Zero.", "One.", "Two.", "Il pleuvait sur la mer.", "Four.").joinToString("\n")
 private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 class ChapterQuoteViewModelTest {
@@ -46,7 +49,8 @@ class ChapterQuoteViewModelTest {
         }
     }
 
-    private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi, unusedApi()))
+    private val anchors = AnchorRepository(FakeAnnotationAnchorApi())
+    private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi, unusedApi()), anchors)
 
     @Test
     fun selectingAWordAndCancellingClearsTheRange() = runTest {
@@ -90,6 +94,19 @@ class ChapterQuoteViewModelTest {
 
         viewModel.onAction(ChapterQuoteAction.ConfirmationShown)
         assertEquals(ChapterQuoteUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun aQuoteSavedOnceTheReaderHashedTheChapterCarriesTheAnchorOfItsPassage() = runTest {
+        val hashed = anchors.anchorsOf(CHAPTER_ID, TEXT)
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
+
+        viewModel.onAction(ChapterQuoteAction.Save)
+
+        val request = requests.single()
+        assertEquals("pleuvait", request.text)
+        assertEquals(hashed.anchorAt(BLOCK_INDEX).textHash, request.textHash)
+        assertEquals(hashed.anchorAt(BLOCK_INDEX).nextHash, request.nextHash)
     }
 
     @Test

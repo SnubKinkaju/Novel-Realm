@@ -1,0 +1,87 @@
+package com.novelrealm.mobile.feature.explore.extensions
+
+import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"))
+
+class ExtensionsViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+
+    private fun TestScope.viewModel(): ExtensionsViewModel {
+        val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
+
+        return ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences))
+    }
+
+    private fun ExtensionsViewModel.rows() = uiState.value.items.map {
+        when (it) {
+            ExtensionListItem.AddedHeader -> "# added"
+            is ExtensionListItem.LanguageHeader -> "# ${it.language}"
+            is ExtensionListItem.Item -> it.extension.name
+        }
+    }
+
+    @Test
+    fun theOpeningRefreshReadsTheIndexAndEndsEvenOffline() = runTest {
+        val model = viewModel()
+
+        model.refreshed()
+
+        assertFalse(model.uiState.value.isRefreshing)
+        assertEquals(listOf("# en", "Alpha", "Zeta"), model.rows())
+    }
+
+    @Test
+    fun anAddedSiteMovesUnderTheAddedHeaderAndBackWhenRemoved() = runTest {
+        val model = viewModel()
+
+        model.refreshed()
+        model.onAction(ExtensionsAction.Add("zeta"))
+        runCurrent()
+
+        val added = model.rows()
+
+        preferences.setExtensionAdded("zeta", added = false)
+        runCurrent()
+
+        assertEquals(listOf("# added", "Zeta", "# en", "Alpha"), added)
+        assertEquals(emptySet<String>(), preferences.addedExtensions.value)
+        assertEquals(listOf("# en", "Alpha", "Zeta"), model.rows())
+    }
+
+    @Test
+    fun theSearchFiltersTheSites() = runTest {
+        val model = viewModel()
+
+        model.refreshed()
+        model.onAction(ExtensionsAction.Search("zet"))
+
+        assertEquals("zet", model.uiState.value.searchQuery)
+        assertEquals(listOf("# en", "Zeta"), model.rows())
+    }
+}
+
+/** The state once the refresh of the index ended, on the threads of OkHttp. */
+private suspend fun ExtensionsViewModel.refreshed() = uiState.first { !it.isLoading && !it.isRefreshing }

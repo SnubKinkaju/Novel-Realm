@@ -50,4 +50,16 @@ data class GifPickerUiState(
         }
 
     fun isFavorite(gif: GifResponse): Boolean = gif in favoriteSet
+
+    /**
+     * What the page of [page] shows in the pager of the shelves: this state on the page of the chosen shelf. A page a
+     * swipe only uncovers shows what that shelf will show once chosen: the favourites at once, the others loading.
+     */
+    fun pageOf(page: GifShelf): GifPickerUiState =
+        if (page == selectedShelf) {
+            this
+        } else {
+            copy(query = "", shelf = page, results = emptyList(), nextPosition = "", loading = true,
+                loadingMore = false, error = null)
+        }
 }

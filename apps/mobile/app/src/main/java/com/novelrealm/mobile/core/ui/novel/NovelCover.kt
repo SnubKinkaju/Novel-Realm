@@ -1,59 +1,60 @@
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/manga/components/MangaCover.kt and
+// app/src/main/res/drawable/cover_error.xml (the placeholder and the error cover).
+// Modified for Novel Realm: the frame of the Nr* kit, the headers of a source, the covers kept for the library, and the
+// copy in memory of another size.
 package com.novelrealm.mobile.core.ui.novel
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.image.LibraryCoverImage
 
 const val COVER_RATIO_BOOK = NrLayout.coverRatio
 const val COVER_RATIO_SQUARE = 1f
 
+/** How a cover is framed, and asked: with the [headers] of its source, and from the covers kept for the [library]. */
 @Immutable
 data class CoverFrame(val ratio: Float = COVER_RATIO_BOOK, val shape: Shape = NrShape.medium,
-    val fallbackTitle: String? = null, val artworkKey: String? = null)
+    val fallbackTitle: String? = null, val artworkKey: String? = null, val headers: Map<String, String> = emptyMap(),
+    val library: Boolean = false)
 
 private val bindings = listOf(Accents.emerald, Accents.azure, Accents.crimson, Accents.amber, Accents.violet)
 
@@ -61,112 +62,92 @@ internal fun coverTone(key: String) = bindings[Math.floorMod(key.hashCode(), bin
 
 @Composable
 fun NovelCover(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
-    frame: CoverFrame = CoverFrame()) =
-    materialAppearance().NovelCover(coverUrl, contentDescription, modifier, frame)
-
-@Composable
-fun NrAppearance.NovelCover(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
     frame: CoverFrame = CoverFrame()) {
-    this.NovelArtwork(coverUrl, contentDescription, modifier.aspectRatio(frame.ratio), frame)
+    NovelArtwork(coverUrl, contentDescription, modifier.aspectRatio(frame.ratio), frame)
 }
 
+/**
+ * As Mihon's MangaCover, a cover is the image alone, its placeholder and its error cover painters of the image rather
+ * than nodes under it; with no address, it is the error cover alone.
+ */
 @Composable
 internal fun NovelArtwork(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
-    frame: CoverFrame = CoverFrame()) =
-    materialAppearance().NovelArtwork(coverUrl, contentDescription, modifier, frame)
-
-@Composable
-internal fun NrAppearance.NovelArtwork(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
     frame: CoverFrame = CoverFrame()) {
     val url = if (coverUrl?.startsWith("android.resource://") == true) coverUrl else resolveImageUrl(coverUrl)
-    val named = frame.fallbackTitle ?: contentDescription
-    val title = named?.takeUnless { it.isBlank() }
-    val tone = coverTone(frame.artworkKey ?: named ?: coverUrl.orEmpty())
+    val brokenImage = rememberVectorPainter(Icons.Filled.BrokenImage)
+    val missing = remember(brokenImage) { MissingCoverPainter(brokenImage) }
 
-    val mark = if (title == null) rememberVectorPainter(Icons.AutoMirrored.Outlined.MenuBook) else null
-    val missing = remember(tone, mark) { BlankCoverPainter(tone, mark) }
-    var failed by remember(url) { mutableStateOf(url == null) }
-    val onFail: (() -> Unit)? = if (title == null) null else { { failed = true } }
-
-    // As Mihon's MangaCover, the blank cover is a painter of the image, not a node under it: nothing is composed under
-    // a loaded image, and only a cover with a title composes it, once it knows it has no image.
-    Box(modifier.clip(frame.shape).clearAndSetSemantics {
+    val clipped = modifier.clip(frame.shape).clearAndSetSemantics {
         contentDescription?.let { this.contentDescription = it }
-    }, contentAlignment = Alignment.BottomStart) {
-        if (url == null) {
-            Spacer(Modifier.matchParentSize().paint(missing))
-        } else {
-            CoverImage(url, tone, missing, onFail)
-        }
+    }
 
-        if (failed && title != null) {
-            Text(title, Modifier.padding(NrSpace.md), color = NrSharedTokens.Light.onMedia,
-                fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium, maxLines = 4,
-                overflow = TextOverflow.Ellipsis)
-        }
+    if (url == null) {
+        Spacer(clipped.paint(missing))
+    } else {
+        CoverImage(rememberCoverRequest(url, frame.headers, frame.library), missing, clipped)
     }
 }
 
 /**
  * The cover at the size of its place, which draws at once the copy in memory of the same image at another size, such
- * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives.
+ * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives. A cover of a site
+ * is asked with the [headers] of its source, as Mihon's covers are, such as the Referer a site asks of its images. A
+ * cover of the [library] is kept apart from those of the browses, as Mihon keeps the covers of its library.
  */
 @Composable
-fun rememberCoverRequest(url: String): ImageRequest {
+fun rememberCoverRequest(url: String, headers: Map<String, String> = emptyMap(), library: Boolean = false):
+    ImageRequest {
     val context = LocalContext.current.applicationContext
 
-    return remember(context, url) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build() }
+    return remember(context, url, headers, library) {
+        val kept = library && url.startsWith("http")
+        val request = ImageRequest.Builder(context).data(if (kept) LibraryCoverImage(url) else url)
+            .placeholderMemoryCacheKey(url)
+
+        if (headers.isNotEmpty()) {
+            request.httpHeaders(NetworkHeaders.Builder().apply { headers.forEach { (name, value) -> set(name, value) } }
+                .build())
+        }
+
+        request.build()
+    }
 }
 
 @Composable
-private fun BoxScope.CoverImage(url: String, tone: Color, missing: Painter, onFail: (() -> Unit)?) {
-    val onState: ((AsyncImagePainter.State) -> Unit)? = onFail?.let { fail ->
-        { state -> if (state is AsyncImagePainter.State.Error) fail() }
-    }
+private fun CoverImage(request: ImageRequest, missing: Painter, modifier: Modifier = Modifier) {
+    val states = remember(missing) { { state: AsyncImagePainter.State -> coverState(state, missing) } }
 
-    AsyncImage(rememberCoverRequest(url), null, Modifier.matchParentSize(),
-        transform = rememberCoverStates(tone, missing), onState = onState, contentScale = ContentScale.Crop)
+    AsyncImage(request, null, modifier, transform = states, contentScale = ContentScale.Crop)
 }
 
-/** The blank cover while the image loads without a copy in memory, and with [missing] once it failed. */
-@Composable
-private fun rememberCoverStates(tone: Color, missing: Painter): (AsyncImagePainter.State) -> AsyncImagePainter.State {
-    val loading = remember(tone) { BlankCoverPainter(tone) }
-
-    return remember(loading, missing) { { state -> coverState(state, loading, missing) } }
+/**
+ * Mihon's placeholder while the image loads without a copy in memory, which keeps the copy of another size when there
+ * is one, and Mihon's error cover once it failed.
+ */
+private fun coverState(state: AsyncImagePainter.State, missing: Painter): AsyncImagePainter.State = when (state) {
+    is AsyncImagePainter.State.Loading -> if (state.painter == null) state.copy(painter = loadingCover) else state
+    is AsyncImagePainter.State.Error -> state.copy(painter = missing)
+    else -> state
 }
 
-private fun coverState(state: AsyncImagePainter.State, loading: Painter, missing: Painter): AsyncImagePainter.State =
-    when (state) {
-        is AsyncImagePainter.State.Loading -> if (state.painter == null) state.copy(painter = loading) else state
-        is AsyncImagePainter.State.Error -> state.copy(painter = missing)
-        else -> state
-    }
+/** Mihon's CoverPlaceholderColor, a grey that reads on a light page and a dark one alike. */
+private val coverPlaceholder = Color(0x1F888888)
+private val loadingCover = ColorPainter(coverPlaceholder)
+private val placeholderTint = ColorFilter.tint(coverPlaceholder)
 
-private val shade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)))
-private val markTint = ColorFilter.tint(NrSharedTokens.Light.onMedia)
-private const val SPINE_POSITION = 0.08f
-private const val SPINE_ALPHA = 0.3f
+/** Mihon's cover_error sets its icon of 24 dp in a square of 120 dp cropped to the cover: a fifth of its long side. */
+private const val BROKEN_IMAGE_SHARE = 0.2f
 
-/** The tone of a cover with its shade, its spine and, for a cover with no title, a book in its centre. */
-private class BlankCoverPainter(private val tone: Color, private val mark: Painter? = null) : Painter() {
+/** Mihon's cover_error: the placeholder's grey, and a broken image of the same grey in its centre. */
+private class MissingCoverPainter(private val mark: Painter) : Painter() {
     override val intrinsicSize: Size = Size.Unspecified
 
     override fun DrawScope.onDraw() {
-        val spine = size.width * SPINE_POSITION
+        val side = size.maxDimension * BROKEN_IMAGE_SHARE
 
-        drawRect(tone)
-        drawRect(shade)
-        drawLine(NrSharedTokens.Light.onMedia.copy(alpha = SPINE_ALPHA), Offset(spine, 0f), Offset(spine, size.height))
-
-        mark?.let { drawMark(it) }
-    }
-
-    private fun DrawScope.drawMark(mark: Painter) {
-        val side = NrSize.iconAction.toPx()
-
+        drawRect(coverPlaceholder)
         translate((size.width - side) / 2, (size.height - side) / 2) {
-            with(mark) { draw(Size(side, side), colorFilter = markTint) }
+            with(mark) { draw(Size(side, side), colorFilter = placeholderTint) }
         }
     }
 }

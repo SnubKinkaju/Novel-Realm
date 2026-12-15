@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,9 +19,14 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
+import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 
 private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com/"
@@ -29,16 +35,29 @@ private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com/"
 internal data class BackgroundActivity(val optimized: Boolean, val onBattery: () -> Unit, val onHelp: () -> Unit)
 
 @Composable
-internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
+    viewModel: AdvancedSettingsViewModel = viewModel(factory = AdvancedSettingsViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val notices = NrNoticeQueue(state.notices) { id, _ -> viewModel.onAction(AdvancedSettingsAction.NoticeShown(id)) }
+
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_advanced_title), onBack),
-        advancedPreferences(backgroundActivity()), modifier)
+        advancedPreferences(backgroundActivity(), state, viewModel::onAction), modifier,
+        NrScreenFeedback(notices = notices))
 }
 
 @Composable
-internal fun advancedSearchScreen(): List<Preference> = advancedPreferences(backgroundActivity())
+internal fun advancedSearchScreen(
+    viewModel: AdvancedSettingsViewModel = viewModel(factory = AdvancedSettingsViewModel.Factory),
+): List<Preference> {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    return advancedPreferences(backgroundActivity(), state) {}
+}
+
+/** Mihon's order: the background activity, then the network. */
 @Composable
-internal fun advancedPreferences(background: BackgroundActivity): List<Preference> = listOf(
+internal fun advancedPreferences(background: BackgroundActivity, network: AdvancedSettingsUiState,
+    onAction: (AdvancedSettingsAction) -> Unit): List<Preference> = listOf(
     Preference.Group(stringResource(R.string.settings_background_activity_title), listOf(
         Preference.Text(stringResource(R.string.settings_disable_battery_optimization_label), PreferenceOptions(
             if (background.optimized) stringResource(R.string.settings_battery_optimization_summary)
@@ -47,7 +66,32 @@ internal fun advancedPreferences(background: BackgroundActivity): List<Preferenc
         Preference.Text(stringResource(R.string.settings_manufacturer_restrictions_title), PreferenceOptions(
             stringResource(R.string.settings_manufacturer_restrictions_message)), onClick = background.onHelp),
     )),
+    networkPreferences(network, onAction),
 )
+
+@Composable
+private fun networkPreferences(state: AdvancedSettingsUiState, onAction: (AdvancedSettingsAction) -> Unit) =
+    Preference.Group(stringResource(R.string.settings_network_title), listOf(
+        Preference.Text(stringResource(R.string.settings_clear_cookies_label),
+            onClick = { onAction(AdvancedSettingsAction.ClearCookies) }),
+        Preference.Text(stringResource(R.string.settings_clear_webview_data_label),
+            onClick = { onAction(AdvancedSettingsAction.ClearWebViewData) }),
+        Preference.Choice(stringResource(R.string.settings_doh_label), state.doh, dohEntries(),
+            { onAction(AdvancedSettingsAction.ChooseDoh(it)) }),
+        Preference.EditText(stringResource(R.string.settings_user_agent_label), state.userAgent,
+            { onAction(AdvancedSettingsAction.EditUserAgent(it)) }),
+        Preference.Text(stringResource(R.string.settings_user_agent_reset_label), visible = state.customUserAgent,
+            onClick = { onAction(AdvancedSettingsAction.ResetUserAgent) }),
+        Preference.Switch(stringResource(R.string.settings_verbose_logging_label), state.verboseLogging,
+            { onAction(AdvancedSettingsAction.SetVerboseLogging(it)) },
+            PreferenceOptions(stringResource(R.string.settings_verbose_logging_summary))),
+    ))
+
+@Composable
+@ReadOnlyComposable
+private fun dohEntries(): Map<DohProvider?, String> =
+    mapOf<DohProvider?, String>(null to stringResource(R.string.settings_doh_disabled_label)) +
+        DohProvider.entries.associateWith { it.label }
 
 @Composable
 private fun backgroundActivity(): BackgroundActivity {

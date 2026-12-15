@@ -2,7 +2,10 @@ package com.novelrealm.module.account.directory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -66,6 +69,15 @@ class UserDirectoryServiceTest {
 
         assertThat(directory.mentionCandidates("al", List.of(2L), 1L, 8))
                 .containsExactly(new UserCardProjection(2L, "Alba", AVATAR), new UserCardProjection(3L, "Alpha", AVATAR));
+    }
+
+    @Test
+    void theAutoLibraryUpdatersOfNobodyAreNobodyWithoutAQuery() {
+        when(userRepository.findAutoLibraryUpdaters(new Long[] {1L, 2L})).thenReturn(List.of(2L));
+
+        assertThat(directory.autoLibraryUpdatersAmong(List.of(1L, 2L))).containsExactly(2L);
+        assertThat(directory.autoLibraryUpdatersAmong(List.of())).isEmpty();
+        verify(userRepository, times(1)).findAutoLibraryUpdaters(any());
     }
 
     private static UserEntity user(Long id, String pseudo) {

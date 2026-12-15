@@ -45,6 +45,12 @@ import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 
 private const val COMPLETE_PERCENT = 100
 
+/**
+ * The date a row shows, Mihon's upload date: when the source published the chapter, else when the server learnt of
+ * it, the day a member first read the novel for a source that gives no date.
+ */
+internal val ChapterResponse.shownDate: String get() = publishedAt ?: createdAt
+
 data class ChapterRowUiState(
     val chapter: ChapterResponse,
     val progress: ChapterProgress?,
@@ -122,7 +128,7 @@ private fun ChapterSubtitle(row: ChapterRowUiState) {
     val style = MaterialTheme.typography.bodySmall
     Row(verticalAlignment = Alignment.CenterVertically) {
         val dateColor = color.copy(alpha = if (row.read) ContentAlpha.DISABLED else ContentAlpha.SECONDARY)
-        Text(row.dateLabel ?: relativeDayLabel(row.chapter.createdAt).resolve(), style = style, color = dateColor)
+        Text(row.dateLabel ?: relativeDayLabel(row.chapter.shownDate).resolve(), style = style, color = dateColor)
         row.startedPercent?.let {
             Text(stringResource(R.string.novel_chapter_progress_short, it), style = style,
                 color = color.copy(alpha = ContentAlpha.DISABLED))

@@ -69,4 +69,16 @@ class GifPickerUiStateTest {
         assertTrue(state.isFavorite(gif(id = "owl", url = "https://gif/owl.gif")))
         assertFalse(state.isFavorite(DOG))
     }
+
+    @Test
+    fun thePageOfTheChosenShelfShowsTheStateAndAnotherPageItsShelfAsItWillLoad() {
+        val state = GifPickerUiState(shelf = GifShelf.LOL, results = listOf(CAT), nextPosition = "2",
+            favorites = listOf(DOG))
+
+        assertEquals(state, state.pageOf(GifShelf.LOL))
+        assertEquals(GifPickerContent.LOADING, state.pageOf(GifShelf.SAD).content)
+        assertFalse(state.pageOf(GifShelf.SAD).canLoadMore)
+        assertEquals(listOf(DOG), state.pageOf(GifShelf.FAVORITES).shownGifs)
+        assertEquals(GifPickerContent.GRID, state.pageOf(GifShelf.FAVORITES).content)
+    }
 }

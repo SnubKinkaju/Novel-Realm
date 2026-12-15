@@ -33,7 +33,7 @@ class ComposerUiStateTest {
         novelCoverImageUrl = "/c.jpg", novelId = 3, novelTitle = "Les Marées d'Ardent", read = true,
         readAt = "2026-12-06T10:00:00Z", scrollPosition = 0)
     private val chapter = ChapterResponse(chapterNumber = 14, createdAt = "2026-12-01T00:00:00Z", id = 140, novelId = 3,
-        title = "La tempête")
+        title = "La tempête", editionId = 3, address = null, publishedAt = null)
 
     @Test
     fun aCardReplacesTheImagesAndHoldsTheBookToItsChapter() {

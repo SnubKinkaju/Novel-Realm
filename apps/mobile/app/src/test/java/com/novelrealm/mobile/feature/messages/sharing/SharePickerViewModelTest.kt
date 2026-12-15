@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.messages.sharing
 
 import com.novelrealm.client.api.QuoteCardApi
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.MessageKind
@@ -9,10 +8,10 @@ import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.offline.OfflineShelf
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
@@ -54,7 +53,7 @@ class SharePickerViewModelTest {
     }
 
     private val chapters = ChapterRepository(api, object : OfflineShelf {
-        override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = null
+        override suspend fun chapter(chapterId: Long): ChapterText? = null
 
         override suspend fun chapters(novelId: Long): List<ChapterResponse> = chaptersUpTo(2)
 
@@ -69,7 +68,7 @@ class SharePickerViewModelTest {
             _, _, _ -> error("The picker of chapters reads no card")
         } as QuoteCardApi
 
-        return SharePickerViewModel(NovelRepository(FakeNovelApi(), FakeGenreApi()), chapters,
+        return SharePickerViewModel(NovelRepository(FakeNovelApi()), chapters,
             QuoteRepository(FakeQuoteApi(), cards), HistoryRepository(FakeHistoryApi()))
     }
 

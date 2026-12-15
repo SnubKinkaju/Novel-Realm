@@ -9,12 +9,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ForegroundInfo
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.app.notify.display.LOCAL_NOTIFICATION_ID
+import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.app.notify.display.openAppIntent
+import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
 import com.novelrealm.mobile.core.data.download.ChapterDownload
 import com.novelrealm.mobile.core.data.download.DownloadQueue
 import com.novelrealm.mobile.core.data.download.DownloadWait
@@ -24,13 +29,15 @@ private const val WARNING_CHANNEL = "downloader_error"
 private const val PROGRESS_ID = -201
 private const val PAUSED_ID = -202
 private const val WARNING_ID = -203
+private const val CHAPTER_ERROR_ID = -204
 private const val COMPLETE = 100
 private const val TITLE_LENGTH = 15
 private const val LINE_LENGTH = 30
 
 /**
  * The notifications of the queue, as Mihon's DownloadNotifier: the progress of the chapter downloading, with Pause; the
- * queue paused, with Reprendre and Tout annuler; and the warning of a queue the network holds back.
+ * queue paused, with Reprendre and Tout annuler; the warning of a queue the network holds back; and the chapter the
+ * queue gave up on, with a button to its novel.
  */
 class DownloadNotifier(context: Context) {
 
@@ -94,6 +101,22 @@ class DownloadNotifier(context: Context) {
 
     fun dismissProgress() = manager.cancel(PROGRESS_ID)
 
+    /** Mihon's error of a chapter: the novel and the chapter, why it failed, and Show novel. */
+    fun showChapterError(item: ChapterDownload) {
+        val text = appContext.getString(item.failureMessage())
+        val novel = PushTarget(LOCAL_NOTIFICATION_ID, item.novelId)
+
+        post(CHAPTER_ERROR_ID, builder(WARNING_CHANNEL)
+            .setContentTitle("${item.novelTitle}: ${item.chapterName(appContext)}")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setAutoCancel(true)
+            .addAction(0, appContext.getString(R.string.notification_download_show_novel_label),
+                openAppIntent(appContext, novel, "download-error:${item.novelId}".hashCode()))
+            .build())
+    }
+
     private fun progressOf(queue: DownloadQueue): Notification {
         val current = queue.running.firstOrNull()
         val progress = current?.progress ?: 0
@@ -139,12 +162,23 @@ fun DownloadWait.message(context: Context): String = when (this) {
 }
 
 /** Mihon's « Titre - chapitre », each part cut short so that the line fits. */
-private fun ChapterDownload.notificationTitle(context: Context): String {
-    val chapter = if (chapterTitle.isBlank()) {
-        context.getString(R.string.notification_download_chapter_title, chapterNumber)
-    } else chapterTitle
+private fun ChapterDownload.notificationTitle(context: Context): String =
+    "${novelTitle.chop(TITLE_LENGTH)} - ${chapterName(context)}".chop(LINE_LENGTH)
 
-    return "${novelTitle.chop(TITLE_LENGTH)} - $chapter".chop(LINE_LENGTH)
+private fun ChapterDownload.chapterName(context: Context): String = chapterTitle.ifBlank {
+    context.getString(R.string.notification_download_chapter_title, chapterNumber)
+}
+
+/** What the reader says of the failure the site gave, else Mihon's unexpected error. */
+@StringRes
+internal fun ChapterDownload.failureMessage(): Int = when (SiteFailure.entries.firstOrNull { it.code == failure }) {
+    SiteFailure.LOCKED -> R.string.reader_site_locked_message
+    SiteFailure.CHALLENGE -> R.string.reader_site_challenge_message
+    SiteFailure.RATE_LIMITED -> R.string.reader_site_rate_limited_message
+    SiteFailure.NOT_FOUND -> R.string.reader_site_not_found_message
+    SiteFailure.IMAGES_ONLY -> R.string.reader_site_images_only_message
+    SiteFailure.DOWN -> R.string.reader_site_down_message
+    null -> R.string.notification_download_unknown_error_message
 }
 
 private fun String.chop(length: Int): String = if (this.length <= length) this else take(length - 1) + "…"

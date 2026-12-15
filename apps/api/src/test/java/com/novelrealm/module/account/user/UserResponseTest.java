@@ -13,22 +13,27 @@ class UserResponseTest {
     private static final String PREFERENCES = "{\"accent\":\"gold\"}";
 
     @Test
-    void theOwnViewCarriesTheEmailThePreferencesAndTheAdministratorFlag() {
-        UserResponse response = UserResponse.own(user(PREFERENCES), true);
+    void theOwnViewCarriesTheEmailThePreferencesTheLibraryUpdateAndTheAdministratorFlag() {
+        UserEntity user = user(PREFERENCES);
+        user.setAutoLibraryUpdate(true);
+
+        UserResponse response = UserResponse.own(user, true);
 
         assertThat(response.id()).isEqualTo(7L);
         assertThat(response.email()).isEqualTo(EMAIL);
+        assertThat(response.autoLibraryUpdate()).isTrue();
         assertThat(response.preferences()).isEqualTo(JsonMapper.shared().readTree(PREFERENCES));
         assertThat(response.admin()).isTrue();
     }
 
     @Test
-    void thePublicViewHidesTheEmailThePreferencesAndTheAdministratorFlag() {
+    void thePublicViewHidesTheEmailThePreferencesTheLibraryUpdateAndTheAdministratorFlag() {
         UserResponse response = UserResponse.publicView(user(PREFERENCES));
 
         assertThat(response.pseudo()).isEqualTo("Alice");
         assertThat(response.avatarUrl()).isEqualTo("/uploads/avatars/a.png");
         assertThat(response.email()).isNull();
+        assertThat(response.autoLibraryUpdate()).isNull();
         assertThat(response.preferences()).isNull();
         assertThat(response.admin()).isFalse();
     }

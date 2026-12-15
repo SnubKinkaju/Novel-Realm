@@ -33,7 +33,9 @@ internal fun libraryFeedback(state: LibraryUiState, deviceOffline: Boolean = fal
     val phase = libraryPhase(failure, presentation.offline, presentation.present, presentation.firstLoad)
     val banner = failure.takeIf { presentation.present && !presentation.offline }
 
-    val pull = if (state.selecting) null else NrRefresh(state.refreshing && presentation.present, refresh)
+    val pull = if (state.selecting) null else NrRefresh(state.refreshing && presentation.present) {
+        send(LibraryAction.Pull)
+    }
 
     return NrScreenFeedback(phase, pull, banner, state.notices(send))
 }

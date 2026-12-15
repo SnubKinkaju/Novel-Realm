@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,11 +32,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import com.novelrealm.mobile.app.navigation.explore.exploreNavigation
 import com.novelrealm.mobile.app.recents.RecentsNavigation
 import com.novelrealm.mobile.app.recents.RecentsRoute
 import com.novelrealm.mobile.app.recents.RecentsScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
+import com.novelrealm.mobile.core.designsystem.hidingheader.rememberNrHidingBarState
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
@@ -51,9 +54,9 @@ import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.navigation.topRoute
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.selection.TabSelection
-import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
 import com.novelrealm.mobile.feature.explore.catalog.ExploreScreen
+import com.novelrealm.mobile.feature.explore.migrationconfig.MigrationConfigRoute
 import com.novelrealm.mobile.feature.history.overview.HistoryNavigation
 import com.novelrealm.mobile.feature.library.overview.LibraryNavigation
 import com.novelrealm.mobile.feature.library.overview.LibraryRoute
@@ -64,7 +67,6 @@ import com.novelrealm.mobile.feature.library.shelves.LibraryTaskScreen
 import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileScreen
-import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.updates.overview.UpdatesNavigation
 import kotlinx.coroutines.flow.Flow
@@ -100,6 +102,7 @@ fun ShellScreen(
     val requests = remember { TopLevelDestination.entries.associateWith { MutableSharedFlow<Unit>(
         extraBufferCapacity = 1) } }
     val account = AvatarIdentity(shell.accountId, shell.pseudo, shell.avatarUrl)
+    val hiding = rememberNrHidingBarState()
     val bar: @Composable () -> Unit = {
         ShellNavigationBar(selected, account, ShellBarStyle(rail = rail, messages = shell.messageUnread > 0)) { tab ->
             stacks.selectTab(selected, tab) { requests.getValue(tab).tryEmit(Unit) }
@@ -111,10 +114,12 @@ fun ShellScreen(
             TabSelection({ selecting = it }) { selectedTab(stacks.shown.top) == tab }
         }
 
-        ShellTabs({ unread.value }, requests::getValue, selection::getValue, { bell.value }, { messages.value })
+        ShellTabs({ unread.value }, requests::getValue, selection::getValue, { bell.value }, { messages.value },
+            hiding)
     }
 
-    val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bar else null)
+    val bottomBar: @Composable () -> Unit = { ShellBottomBar({ stacks.shown.top }, hiding, bar) }
+    val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bottomBar else null)
     val owner = checkNotNull(LocalViewModelStoreOwner.current) { "The shell has no ViewModels" }
     FeedRequestEffect(navigation, stacks)
 
@@ -215,6 +220,7 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
                     onOpenChapter = openReader,
                     onOpenExplore = openExplore,
                     onTask = { route -> nav.move { pushSingleTop(route) } },
+                    onMigrate = { ids -> open(MigrationConfigRoute(ids)) },
                     selection = tabs.selection(TopLevelDestination.Library),
                     scrollToTop = tabs.topRequest(TopLevelDestination.Library),
                     bell = tabs.bell,
@@ -235,20 +241,19 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
         ))
     }
 
-    screen<ExploreRoute>(stack) { nav ->
+    screen<ExploreRoute>(stack) { _ ->
         val tabs = inputs.value.tabs
 
-        ExploreScreen(navigation = ExploreNavigation(
-            onOpenNovel, onOpenReader = { id -> open(PublicProfileRoute(id)) },
-            onEditShelves = { nav.navigate(LibraryTaskRoute.Manage) },
-            scrollToTop = tabs.topRequest(TopLevelDestination.Explore),
-            bell = tabs.bell,
-        ))
+        ExploreScreen(navigation = exploreNavigation(open).copy(
+            scrollToTop = tabs.topRequest(TopLevelDestination.Explore), bell = tabs.bell))
     }
 
     // The tabs' holder lives as long as the shell, so the Fil's entry may keep the one it is built with.
     val feed = inputs.value.tabs
-    feedDestinations(open, feed.topRequest(TopLevelDestination.Feed), feed.bell, feed.messages)
+    feedDestinations(open) { routes ->
+        routes.copy(bell = feed.bell, unreadMessages = feed.messages, scrollToTop = feed.topRequest(
+            TopLevelDestination.Feed), bottomBar = feed.bottomBar)
+    }
 
     entry<ProfileRoute> {
         val tabs = inputs.value.tabs
@@ -260,11 +265,11 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
 
 /**
  * What the shell hands its tabs: the counts, the requests to go to the top, the link of each tab's selection to the
- * bar, and the bell and the unread messages.
+ * bar, the bell and the unread messages, and the bottom bar the Fil slides away with its list.
  */
 private data class ShellTabs(val unread: () -> Long, val topRequest: (TopLevelDestination) -> Flow<Unit>,
     val selection: (TopLevelDestination) -> TabSelection, val bell: () -> NotificationBellSpec?,
-    val messages: () -> Long)
+    val messages: () -> Long, val bottomBar: NrHidingBarState)
 
 /** Shows the Fil when a screen over the shell asks for it, as a post published from La Forge does. */
 @Composable

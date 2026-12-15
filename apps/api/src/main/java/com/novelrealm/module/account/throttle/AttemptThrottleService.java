@@ -12,8 +12,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.novelrealm.module.account.throttle.ThrottleProperties.Limit;
 
 /**
- * Bounds the password guesses and the accounts one client creates: a fixed window per key, opened by its first
- * attempt, counted in memory. The counters belong to the single API container and start again when it restarts.
+ * Bounds the password guesses, the accounts one client creates, and the sheets one member reports with the works and
+ * the chapters those reports add: a fixed window per key, opened by its first attempt, counted in memory. The counters
+ * belong to the single API container and start again when it restarts.
  *
  * <p>The address of a client is the {@value #CLIENT_ADDRESS_HEADER} header that Cloudflare writes over whatever the
  * client sent. {@code getRemoteAddr()} cannot be trusted behind it: the {@code framework} strategy of
@@ -78,6 +79,37 @@ public class AttemptThrottleService {
     }
 
     /**
+     * Counts a report of a sheet by this member before it runs. The library update of an app reports each novel it
+     * checks, most of them adding nothing, so the limit stands well above a library; the reports that create a work
+     * have their own, {@link #requireSheetCreationAllowed}.
+     *
+     * @throws TooManyAttemptsException when this member reported too many sheets in the window
+     */
+    public void requireSheetReportAllowed(long memberId) {
+        countWithinLimit(Kind.SHEET_REPORT_MEMBER, String.valueOf(memberId));
+    }
+
+    /**
+     * Counts a work that a report of this member creates, before it is created: a work is visible to every member, and
+     * a member opens a bounded number of novels nobody reported within the window.
+     *
+     * @throws TooManyAttemptsException when this member created too many works in the window
+     */
+    public void requireSheetCreationAllowed(long memberId) {
+        countWithinLimit(Kind.SHEET_CREATION_MEMBER, String.valueOf(memberId));
+    }
+
+    /**
+     * Counts the chapters a report of this member adds, before they are stored: what a report costs is the chapters it
+     * stores, up to thousands, where a library update adds a few to each novel.
+     *
+     * @throws TooManyAttemptsException when this member added too many chapters in the window
+     */
+    public void requireSheetChaptersAllowed(long memberId, int chapters) {
+        countWithinLimit(Kind.SHEET_CHAPTERS_MEMBER, String.valueOf(memberId), chapters);
+    }
+
+    /**
      * Counts a welcome mail against the cap of every account together, which keeps the mailbox of the project from
      * being suspended for sending in bulk.
      */
@@ -86,7 +118,11 @@ public class AttemptThrottleService {
     }
 
     private void countWithinLimit(Kind kind, String subject) {
-        Window window = count(kind, subject);
+        countWithinLimit(kind, subject, 1);
+    }
+
+    private void countWithinLimit(Kind kind, String subject, int attempts) {
+        Window window = count(kind, subject, attempts);
         Limit limit = limit(kind);
 
         if (window.attempts() > limit.attempts()) {
@@ -95,12 +131,16 @@ public class AttemptThrottleService {
     }
 
     private Window count(Kind kind, String subject) {
+        return count(kind, subject, 1);
+    }
+
+    private Window count(Kind kind, String subject, int attempts) {
         Instant now = clock.instant();
         Limit limit = limit(kind);
         sweepIfDue(now);
 
         return windows.compute(new Key(kind, subject), (key, window) ->
-                window != null && window.isOpen(limit, now) ? window.next() : new Window(now, 1));
+                window != null && window.isOpen(limit, now) ? window.plus(attempts) : new Window(now, attempts));
     }
 
     /** Drops the closed windows now and then, so that the keys an attacker invents do not pile up. */
@@ -121,6 +161,9 @@ public class AttemptThrottleService {
             case REGISTRATION_ADDRESS -> limits.registrationsPerAddress();
             case PASSWORD_ACCOUNT -> limits.passwordFailuresPerAccount();
             case WELCOME_MAIL -> limits.welcomeMails();
+            case SHEET_REPORT_MEMBER -> limits.sheetReportsPerMember();
+            case SHEET_CREATION_MEMBER -> limits.sheetCreationsPerMember();
+            case SHEET_CHAPTERS_MEMBER -> limits.sheetChaptersPerMember();
         };
     }
 
@@ -130,7 +173,10 @@ public class AttemptThrottleService {
         return cloudflare == null || cloudflare.isBlank() ? request.getRemoteAddr() : cloudflare.strip();
     }
 
-    private enum Kind { LOGIN_EMAIL, LOGIN_ADDRESS, REGISTRATION_ADDRESS, PASSWORD_ACCOUNT, WELCOME_MAIL }
+    private enum Kind {
+        LOGIN_EMAIL, LOGIN_ADDRESS, REGISTRATION_ADDRESS, PASSWORD_ACCOUNT, WELCOME_MAIL, SHEET_REPORT_MEMBER,
+        SHEET_CREATION_MEMBER, SHEET_CHAPTERS_MEMBER
+    }
 
     private record Key(Kind kind, String subject) {}
 
@@ -140,8 +186,8 @@ public class AttemptThrottleService {
             return now.isBefore(start.plus(limit.window()));
         }
 
-        Window next() {
-            return new Window(start, attempts + 1);
+        Window plus(int more) {
+            return new Window(start, attempts + more);
         }
 
         /** Rounded up to the second, the unit of {@code Retry-After}. */

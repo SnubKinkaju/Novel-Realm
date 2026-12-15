@@ -14,6 +14,7 @@ import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUi
 import com.novelrealm.mobile.feature.reader.comment.discussion.withNextPage
 import com.novelrealm.mobile.feature.reader.live.followDiscussion
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -51,11 +52,16 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
         }
     }
 
+    /** The first page and the total are asked together, the total shown once the page is. */
     fun load() {
         update { it.copy(isLoading = true, error = null, endReached = false) }
         nextPage = 0
 
+        val request = revision
+
         scope.launch {
+            val total = async { commentRepository.getCount(chapterId) }
+
             when (val result = commentRepository.getComments(chapterId, page = 0, size = COMMENT_PAGE_SIZE)) {
                 is ApiResult.Success -> {
                     nextPage = 1
@@ -63,11 +69,12 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
                         it.copy(isLoading = false, threads = result.data.content, endReached = result.data.isLastPage)
                     }
 
-                    refreshTotal()
+                    showTotal(request, total.await())
                 }
 
-                is ApiResult.Error -> update {
-                    it.copy(isLoading = false, error = result.toUiText())
+                is ApiResult.Error -> {
+                    total.cancel()
+                    update { it.copy(isLoading = false, error = result.toUiText()) }
                 }
             }
         }
@@ -146,13 +153,12 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
     /** The total counts the replies too, which the loaded threads do not tell. */
     private fun refreshTotal() {
         val request = revision
-        scope.launch {
-            val result = commentRepository.getCount(chapterId)
+        scope.launch { showTotal(request, commentRepository.getCount(chapterId)) }
+    }
 
-            if (result is ApiResult.Success && revision == request) {
-                update { it.copy(total = result.data) }
-            }
-        }
+    /** A total asked before a comment was sent is left out: the send changed it. */
+    private fun showTotal(request: Long, result: ApiResult<Long>) {
+        if (result is ApiResult.Success && revision == request) update { it.copy(total = result.data) }
     }
 }
 

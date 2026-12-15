@@ -58,8 +58,11 @@ class SocialFeedControllerIntegrationTest {
         viewer = member("Viewer");
         neighbor = member("Neighbor");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', '/cover-spoiler.jpg', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', '/cover-spoiler.jpg', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = chapter(1);
         jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) SELECT unnest(?::bigint[]), now()")
@@ -77,8 +80,10 @@ class SocialFeedControllerIntegrationTest {
         long shared = shelf(author, "Shared");
         long secret = shelf(author, "Secret");
         long foreign = shelf(viewer, "Other");
-        jdbc.sql("INSERT INTO library_entry(user_id, novel_id, status, added_at) VALUES (?, ?, 'READING', now())")
-                .params(author.id(), novel).update();
+        jdbc.sql("""
+                INSERT INTO library_entry(user_id, novel_id, edition_id, status, added_at)
+                SELECT ?, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = ?
+                """).params(author.id(), novel).update();
         jdbc.sql("INSERT INTO category_novel(user_id, category_id, novel_id) VALUES (?, ?, ?)").params(author.id(), shared, novel).update();
 
         assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
@@ -517,8 +522,11 @@ class SocialFeedControllerIntegrationTest {
     }
 
     private long chapter(int number) {
-        return jdbc.sql("INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at) VALUES (?, ?, 'Title', 'Secret passage', now(), now()) RETURNING id")
-                .params(novel, number).query(Long.class).single();
+        return jdbc.sql("""
+                INSERT INTO chapters(novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, ?, 'Title', 'Secret passage', now(), now() FROM novel_editions WHERE novel_id = ?
+                RETURNING id
+                """).params(number, novel).query(Long.class).single();
     }
 
     private long shelf(Member member, String name) {

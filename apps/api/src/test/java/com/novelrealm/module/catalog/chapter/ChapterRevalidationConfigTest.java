@@ -19,9 +19,10 @@ class ChapterRevalidationConfigTest {
     private final RevalidationFilter filter = new ChapterRevalidationConfig().chapterRevalidationFilter();
 
     @Test
-    void theClientsKeepAChapterAndTheChapterListOfANovel() throws ServletException, IOException {
+    void theClientsKeepAChapterAndTheChapterListOfANovelAndOfAnEdition() throws ServletException, IOException {
         assertThat(etagOf("/api/chapters/320")).startsWith("W/\"");
         assertThat(etagOf("/api/chapters/novel/19")).startsWith("W/\"");
+        assertThat(etagOf("/api/editions/19/chapters")).startsWith("W/\"");
     }
 
     /** A stream would wait for its end behind the filter. */

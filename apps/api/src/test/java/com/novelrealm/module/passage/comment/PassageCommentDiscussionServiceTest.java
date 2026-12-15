@@ -33,7 +33,7 @@ class PassageCommentDiscussionServiceTest {
     private static final long THREAD_AUTHOR_ID = 8L;
     private static final long MENTIONED_ID = 9L;
     private static final long CHAPTER_ID = 4L;
-    private static final Anchor ANCHOR = new Anchor(CHAPTER_ID, 0, "hash");
+    private static final Anchor ANCHOR = new Anchor(CHAPTER_ID, 0, "hash", null, null);
     private static final List<Long> MENTIONED = List.of(THREAD_AUTHOR_ID, MENTIONED_ID);
 
     private final MentionService mentions = mock(MentionService.class);

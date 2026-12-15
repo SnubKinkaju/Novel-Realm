@@ -37,7 +37,7 @@ class ProfileCommentsViewModelTest {
         createdAt = "2026-12-05T12:00:00Z", edited = false, gifPreviewUrl = null, gifUrl = null, id = 5,
         kind = MemberCommentKind.CHAPTER, likes = 0, mentions = emptyList(), novelCoverUrl = null, novelId = 1,
         novelTitle = "Roman", passageExcerpt = null, reply = false, replyCount = 0, spoiler = false,
-        spoilerHidden = false)
+        spoilerHidden = false, textHash = null, prevHash = null, nextHash = null)
 
     private val store = ViewModelStore()
 

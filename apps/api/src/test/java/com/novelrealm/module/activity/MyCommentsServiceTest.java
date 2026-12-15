@@ -49,7 +49,7 @@ class MyCommentsServiceTest {
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(chapterCatalog.chaptersByIds(anyCollection()))
-                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, 3, "Chapter", java.time.Instant.EPOCH)));
+                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 3, "Chapter", null, java.time.Instant.EPOCH)));
         when(chapterCatalog.contentsByIds(List.of(CHAPTER_ID))).thenReturn(Map.of(CHAPTER_ID, "Intro\n" + LONG_BLOCK));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(
                 NOVEL_ID, "Blades", "Author", "Description", null, NovelStatus.ONGOING, Instant.EPOCH)));
@@ -82,7 +82,7 @@ class MyCommentsServiceTest {
 
         assertThat(comment.kind()).isEqualTo(MyCommentResponse.Kind.PASSAGE);
         assertThat(comment.blockIndex()).isEqualTo(1);
-        assertThat(comment.passageExcerpt()).hasSize(160).endsWith("A…");
+        assertThat(comment.passageExcerpt()).hasSize(150).endsWith("A…");
         assertThat(comment.novelTitle()).isEqualTo("Blades");
         assertThat(comment.chapterNumber()).isEqualTo(3);
     }
@@ -94,6 +94,6 @@ class MyCommentsServiceTest {
 
     private static AuthoredPassageCommentProjection passageComment(long id, int hoursAfterMidnight, String textHash) {
         return new AuthoredPassageCommentProjection(id, "Text", null, null, false, false, CHAPTER_ID, 0, textHash,
-                MIDNIGHT.plusSeconds(hoursAfterMidnight * 3600L));
+                null, null, null, MIDNIGHT.plusSeconds(hoursAfterMidnight * 3600L));
     }
 }

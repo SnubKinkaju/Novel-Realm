@@ -16,9 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 
-/** The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. */
+/**
+ * The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. The reads by
+ * an id a merge absorbed answer the reviews of the work it went to.
+ */
 @Service
 class ReviewService {
 
@@ -28,19 +32,21 @@ class ReviewService {
     private final ReviewRepository reviewRepository;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
+    private final WorkMergeLogService mergeLog;
 
-    ReviewService(
-            ReviewRepository reviewRepository, UserDirectoryService userDirectory, NovelCatalogService novelCatalog) {
+    ReviewService(ReviewRepository reviewRepository, UserDirectoryService userDirectory,
+            NovelCatalogService novelCatalog, WorkMergeLogService mergeLog) {
         this.reviewRepository = reviewRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
+        this.mergeLog = mergeLog;
     }
 
     @Transactional(readOnly = true)
     Page<ReviewResponse> listForNovel(Long novelId, int page, int size) {
-        novelCatalog.requireNovel(novelId);
+        Long workId = novelCatalog.requireCurrentNovel(novelId).id();
         PageRequest request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
-        Page<ReviewEntity> reviews = reviewRepository.findByNovelId(novelId, request);
+        Page<ReviewEntity> reviews = reviewRepository.findByNovelId(workId, request);
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
@@ -53,7 +59,7 @@ class ReviewService {
     ReviewResponse getOwn(String email, Long novelId) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
 
-        return ReviewResponse.from(requireReview(author.id(), novelId), author);
+        return ReviewResponse.from(requireReview(author.id(), mergeLog.currentWorkOf(novelId)), author);
     }
 
     /**
@@ -87,8 +93,8 @@ class ReviewService {
 
     @Transactional(readOnly = true)
     ReviewSummaryResponse summarizeWithDistribution(Long novelId) {
-        novelCatalog.requireNovel(novelId);
-        Map<Integer, Long> counts = reviewRepository.countByRating(novelId).stream()
+        Long workId = novelCatalog.requireCurrentNovel(novelId).id();
+        Map<Integer, Long> counts = reviewRepository.countByRating(workId).stream()
                 .collect(Collectors.toMap(
                         ReviewRepository.RatingBucket::getRating,
                         ReviewRepository.RatingBucket::getCount));
@@ -99,7 +105,7 @@ class ReviewService {
             distribution.put(rating, counts.getOrDefault(rating, 0L));
         }
 
-        ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(novelId);
+        ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(workId);
 
         return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution);
     }

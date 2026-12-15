@@ -32,7 +32,7 @@ class MyCommentResponseServiceTest {
     @Test
     void leavesOutAMessageWhoseChapterIsGoneAndLoadsNoTextForChapterComments() {
         when(chapterCatalog.chaptersByIds(anyCollection()))
-                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, 3, "Chapter", java.time.Instant.EPOCH)));
+                .thenReturn(Map.of(CHAPTER_ID, new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 3, "Chapter", null, java.time.Instant.EPOCH)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(
                 NOVEL_ID, "Blades", "Author", "Description", null, NovelStatus.ONGOING, Instant.EPOCH)));
 
@@ -49,8 +49,29 @@ class MyCommentResponseServiceTest {
         verify(chapterCatalog, never()).contentsByIds(anyCollection());
     }
 
+    @Test
+    void quotesTheExcerptAPassageCommentKeptWithoutReadingTheText() {
+        when(chapterCatalog.chaptersByIds(anyCollection()))
+                .thenReturn(Map.of(CHAPTER_ID,
+                        new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 3, "Chapter", null, Instant.EPOCH)));
+        when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(
+                NOVEL_ID, "Blades", "Author", "Description", null, NovelStatus.ONGOING, Instant.EPOCH)));
+        AuthoredCommentProjection kept = new AuthoredCommentProjection(MyCommentResponse.Kind.PASSAGE, 1L, "Text", null,
+                null, false, false, CHAPTER_ID, 6, "0123456789abcdef", null, "fedcba9876543210", "The block",
+                Instant.EPOCH);
+
+        MyCommentResponse response = service.describe(List.of(kept)).getFirst();
+
+        assertThat(response.blockIndex()).isEqualTo(6);
+        assertThat(response.passageExcerpt()).isEqualTo("The block");
+        assertThat(response.textHash()).isEqualTo("0123456789abcdef");
+        assertThat(response.prevHash()).isNull();
+        assertThat(response.nextHash()).isEqualTo("fedcba9876543210");
+        verify(chapterCatalog, never()).contentsByIds(anyCollection());
+    }
+
     private static AuthoredCommentProjection chapterComment(long id, long chapterId) {
         return new AuthoredCommentProjection(MyCommentResponse.Kind.CHAPTER, id, "Text", null, null, false, false,
-                chapterId, null, null, Instant.EPOCH);
+                chapterId, null, null, null, null, null, Instant.EPOCH);
     }
 }

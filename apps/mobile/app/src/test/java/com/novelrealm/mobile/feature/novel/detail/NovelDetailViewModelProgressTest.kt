@@ -9,7 +9,6 @@ import com.novelrealm.client.model.ChapterProgressResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
@@ -96,7 +95,7 @@ class NovelDetailViewModelProgressTest {
     private val viewModel by lazy {
         NovelDetailViewModel(
             novelId = NOVEL_ID,
-            novelRepository = NovelRepository(FakeNovelApi().apply { onFindById = { Novel } }, FakeGenreApi()),
+            novelRepository = NovelRepository(FakeNovelApi().apply { onFindById = { Novel } }),
             readingRepository = NovelReadingRepository(novelReading),
             chapterRepository = ChapterRepository(FakeChapterApi().apply {
                 onFindAllByNovel = { Chapters }

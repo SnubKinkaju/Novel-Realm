@@ -14,6 +14,8 @@ import com.novelrealm.mobile.core.data.download.DownloadRepository
 import com.novelrealm.mobile.core.data.download.DownloadRun
 import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
 import com.novelrealm.mobile.core.data.download.DownloadWait
+import com.novelrealm.mobile.core.data.download.failedSince
+import com.novelrealm.mobile.core.data.download.waitsUntil
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -32,7 +34,8 @@ class DownloadWorkerDeps(
 /**
  * Runs the queue of downloads in WorkManager, as Mihon's DownloadWorker: it checks the network itself, so that a queue
  * held back by it says why in the queue and in a notification instead of waiting in silence, then shows the progress
- * in a notification and outlives the app. A queue that waits comes back by itself once the network fits.
+ * and each chapter it gives up on in a notification and outlives the app. A queue that waits comes back by itself once
+ * the network fits, or once the pause its sites asked for is over.
  */
 class DownloadWorker(
     context: Context,
@@ -57,7 +60,16 @@ class DownloadWorker(
             Unit
         }
 
-        val progress = launch { downloads.queue.collect(deps.notifier::showProgress) }
+        val progress = launch {
+            var before = downloads.queue.value
+
+            downloads.queue.collect { queue ->
+                deps.notifier.showProgress(queue)
+                queue.failedSince(before).forEach(deps.notifier::showChapterError)
+                before = queue
+            }
+        }
+
         val run = downloads.run(issue)
 
         progress.cancel()
@@ -65,10 +77,20 @@ class DownloadWorker(
         when (run) {
             DownloadRun.WAITING -> return@coroutineScope waitForNetwork()
             DownloadRun.PAUSED -> deps.notifier.showPaused(downloads.queue.value)
+            DownloadRun.HELD -> waitForSites()
             DownloadRun.DONE -> deps.notifier.dismissProgress()
         }
 
         Result.success()
+    }
+
+    // The sites left asked the app to pause: no worker waits through the pause, the queue runs again once it is over.
+    private fun waitForSites() {
+        val now = System.currentTimeMillis()
+        val pause = deps.downloads.queue.value.waitsUntil(now)?.minus(now) ?: 0L
+
+        deps.notifier.dismissProgress()
+        startAfter(applicationContext, pause)
     }
 
     private fun waitForNetwork(): Result {
@@ -98,6 +120,17 @@ class DownloadWorker(
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                 .setInitialDelay(RETRY_DELAY_SECONDS, TimeUnit.SECONDS)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request)
+        }
+
+        /** Runs the queue again after [delayMillis], once this run ends, on any network: the run checks it. */
+        private fun startAfter(context: Context, delayMillis: Long) {
+            val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE,

@@ -1,0 +1,78 @@
+package com.novelrealm.mobile.feature.explore.languages
+
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
+import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"), TestSite("lumiere", "Lumière", "fr"))
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32], application = ScreenshotApplication::class)
+class LanguageFilterViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+
+    private suspend fun TestScope.viewModel(sources: Boolean): LanguageFilterViewModel {
+        val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
+        val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
+
+        extensions.index.load()
+        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
+        runCurrent()
+
+        return LanguageFilterViewModel(SourceListRepository(registry, preferences),
+            ExtensionListRepository(extensions.index, preferences), SavedStateHandle(mapOf("sources" to sources)))
+    }
+
+    private fun LanguageFilterViewModel.summary() = uiState.value.groups.map { group ->
+        "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.shown}" }
+    }
+
+    @Test
+    fun anEnabledLanguageListsItsSourcesAndAHiddenOneShowsUnchecked() = runTest {
+        val model = viewModel(sources = true)
+
+        runCurrent()
+
+        val zeta = model.uiState.value.groups.first().sources.first { it.source.name == "Zeta" }.source.id
+
+        model.onAction(LanguageFilterAction.ToggleSource(zeta))
+        model.onAction(LanguageFilterAction.ToggleLanguage("fr"))
+        runCurrent()
+
+        assertEquals(listOf("en:true Alpha=true Zeta=false", "fr:true Lumière=true"), model.summary())
+    }
+
+    @Test
+    fun theExtensionsModeListsTheLanguagesOfTheIndexOnly() = runTest {
+        val model = viewModel(sources = false)
+
+        runCurrent()
+
+        assertEquals(listOf("en:true", "fr:false"), model.summary())
+        assertEquals(false, model.uiState.value.sources)
+    }
+}

@@ -56,6 +56,17 @@ class PassageActivityMemoryTest {
     }
 
     @Test
+    fun aChapterFetchedAheadOpensOnItsActivityWithoutAskingAgain() = runTest {
+        memory.prefetch(CHAPTER_ID)
+        memory.request(CHAPTER_ID, backgroundScope)
+
+        val activity = memory.opening(CHAPTER_ID).dataOrNull()
+
+        assertEquals(listOf(CHAPTER_ID), calls)
+        assertEquals(1L, activity?.blocks?.single()?.commentCount)
+    }
+
+    @Test
     fun theNextMemberNeverStartsFromTheActivityThePreviousOneFetched() = runTest {
         memory.prefetch(CHAPTER_ID)
         memory.request(CHAPTER_ID + 1, backgroundScope).await()

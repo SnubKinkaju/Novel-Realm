@@ -13,6 +13,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingHeaderState
 import com.novelrealm.mobile.core.designsystem.hidingheader.nrHidingHeader
 import com.novelrealm.mobile.core.designsystem.hidingheader.rememberNrHidingHeaderState
@@ -89,10 +91,31 @@ fun FeedScreen(navigation: FeedNavigation, modifier: Modifier = Modifier,
     val topRequest = navigation.scrollToTop
 
     TabMemory(tabs)
+    BarEffects(tabs, navigation.bottomBar)
     SideEffect { header.pinned = { tabs.lists[pager.currentPage].atTop(header.heightPx) } }
     LaunchedEffect(topRequest) { topRequest.collect { merge(pager.currentPage) } }
 
     FeedFrame(tabs, navigation, merge, modifier)
+}
+
+/**
+ * The shell's bottom bar follows the header while the Fil shows, as X's leaves with the header of its timeline, and
+ * both come back whenever the list shown is at its top, as when it can no longer scroll.
+ */
+@Composable
+private fun BarEffects(tabs: FeedTabs, bottomBar: NrHidingBarState?) {
+    val header = tabs.header
+    val lists = tabs.lists
+    val pager = tabs.pager
+
+    DisposableEffect(bottomBar, header) {
+        bottomBar?.follow(header)
+        onDispose { bottomBar?.release(header) }
+    }
+
+    LaunchedEffect(header, pager) {
+        snapshotFlow { lists[pager.currentPage].atTop(header.heightPx) }.collect { top -> if (top) header.show() }
+    }
 }
 
 /** A list at its top, where the header covers nothing but the list's own room. */
@@ -151,6 +174,12 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
         tween(Duration.normal), label = "publish rise")
     val shown = { with(density) { FeedHeaderHeight + header.offset.toDp() } }
     val pill = Modifier.offset { IntOffset(0, (shown() + NrSpace.md).roundToPx()) }
+    val compose = remember(header, navigation.compose) {
+        {
+            header.show()
+            navigation.compose()
+        }
+    }
 
     Box(modifier.fillMaxSize().clipToBounds().nrHidingHeader(header)) {
         // A pull starts at the top of a list, where the header always shows.
@@ -159,12 +188,12 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
             FeedPages(tabs, navigation)
         }
 
-        FeedHeader(FeedHeaderSpec(scopeLabels, tabs.pager, navigation.messages,
+        FeedHeader(FeedHeaderSpec(scopeLabels, tabs.pager, navigation.readers, navigation.messages,
             navigation.unreadMessages, navigation.bell) { merge(page) },
             Modifier.offset { IntOffset(0, header.offset.roundToInt()) })
         ArrivalsPill(Arrivals(state.pending.size, state.pending.map { it.author }) { merge(page) },
             Modifier.align(Alignment.TopCenter).then(pill))
-        PublishButton(navigation.compose,
+        PublishButton(compose,
             Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset { IntOffset(0, -rise.roundToPx()) })
         Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { notice = it.height }) {
             NrSnackbarHost(NrNoticeQueue(state.shownNotices) { id, result ->
@@ -184,6 +213,9 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
     val elsewhere = FeedElsewhere({ scope.launch { pager.animateScrollToPage(FeedScope.Community.ordinal) } },
         navigation.readers, navigation.member)
     val sharing = rememberPostSharing(navigation) { tabs.models[tabs.pager.currentPage].onAction(FeedAction.Say(it)) }
+    val sheet = menu != null || tabs.states.any { it.reporting != null || it.blocking != null }
+
+    SideEffect(sheet) { if (sheet) tabs.header.show() }
 
     HorizontalPager(tabs.pager, Modifier.fillMaxSize(), key = { FeedScope.entries[it].name }) { index ->
         val model = tabs.models[index]

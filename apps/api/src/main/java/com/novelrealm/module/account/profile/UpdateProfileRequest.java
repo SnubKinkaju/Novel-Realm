@@ -17,6 +17,9 @@ import com.novelrealm.module.account.failure.AccountErrorKind;
  * bio. {@code preferences} is an opaque JSON object of the clients (accent, theme, reader settings), merged into
  * the stored one as a JSON merge patch: absent leaves them, a key set to {@code null} removes that key, an explicit
  * {@code null} clears them all.
+ *
+ * @param autoLibraryUpdate turns the automatic update of the library on or off, which also decides whether the member
+ *                          is told of new chapters
  */
 record UpdateProfileRequest(
         @Size(min = 3, max = 30, message = "{PSEUDO_LENGTH}")
@@ -28,6 +31,9 @@ record UpdateProfileRequest(
         @Schema(description = "Member language tag. Omitting it or sending null preserves the current language.",
                 maxLength = UpdateProfileRequest.MAX_LANGUAGE_LENGTH, pattern = UpdateProfileRequest.TAG_PATTERN)
         @Nullable String language,
+
+        @Schema(description = "Automatic library update. Omitting it or sending null preserves the current choice.")
+        @Nullable Boolean autoLibraryUpdate,
 
         @Nullable JsonNode preferences
 ) {

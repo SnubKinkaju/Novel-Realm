@@ -35,7 +35,7 @@ class ChapterRowAccessibilityTest {
     @Test
     fun aReadChapterExposesEveryActionOnTheSameFocusTargetAtDoubleFontSize() {
         val chapter = ChapterResponse(chapterNumber = 3, id = 12L, novelId = 1L, title = "La vigie",
-            createdAt = "2026-01-01T00:00:00Z")
+            createdAt = "2026-01-01T00:00:00Z", editionId = 1L, address = null, publishedAt = null)
         val row = ChapterRowUiState(chapter, ChapterProgress(12L, read = true), bookmarked = true,
             selected = false)
         val sent = mutableListOf<NovelDetailAction>()
@@ -73,7 +73,7 @@ class ChapterRowAccessibilityTest {
     @Test
     fun oppositeRowActionsRemainRepeatableAfterAChapterChanges() {
         val chapter = ChapterResponse(chapterNumber = 4, id = 18L, novelId = 1L, title = "Le phare",
-            createdAt = "2026-01-01T00:00:00Z")
+            createdAt = "2026-01-01T00:00:00Z", editionId = 1L, address = null, publishedAt = null)
         val sent = mutableListOf<NovelDetailAction>()
 
         compose.setContent {

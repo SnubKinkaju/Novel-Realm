@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.novelrealm.module.catalog.edition.EditionResponse;
 import com.novelrealm.module.catalog.genre.GenreResponse;
 import com.novelrealm.module.catalog.browsing.NovelSort.NovelSortDirection;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
@@ -138,14 +139,17 @@ class NovelControllerTest {
 
     @Test
     @WithMockUser
-    void showsANovelWithItsGenresAndRating() {
+    void showsANovelWithItsGenresRatingAndEditions() {
+        EditionResponse edition = new EditionResponse(5L, 1L, "chikari", "/novels/saga", "en", 12, null);
         when(novelCatalogService.detail(1L)).thenReturn(new NovelDetailResponse(1L, "Saga", "Author", "Text", null,
-                NovelStatus.COMPLETED, CREATED_AT, List.of(new GenreResponse(2L, "Action")), 4.5, 2));
+                NovelStatus.COMPLETED, CREATED_AT, List.of(new GenreResponse(2L, "Action")), 4.5, 2, List.of(edition)));
 
         assertThat(mvc.get().uri("/api/novels/1"))
                 .hasStatusOk()
                 .bodyJson().isLenientlyEqualTo("""
-                        {"genres": [{"id": 2, "name": "Action"}], "averageRating": 4.5, "ratingCount": 2}""");
+                        {"genres": [{"id": 2, "name": "Action"}], "averageRating": 4.5, "ratingCount": 2,
+                         "editions": [{"id": 5, "novelId": 1, "source": "chikari", "address": "/novels/saga",
+                                       "language": "en", "chapterCount": 12, "lastCheckedAt": null}]}""");
     }
 
     @Test

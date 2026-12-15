@@ -2,32 +2,42 @@
 package com.novelrealm.mobile.feature.explore.shelving
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.data.sheetreport.SourcePage
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfChoice
 import com.novelrealm.mobile.core.ui.shelfchoice.ShelfChoiceDialog
 
+/** The library around a browse of the sites: [content] shows the novels with their place in it. */
 @Composable
-internal fun BrowseLibraryPanel(onEditShelves: () -> Unit,
-    model: BrowseLibraryViewModel = viewModel(factory = BrowseLibraryViewModel.Factory),
+internal fun BrowseLibraryPanel(model: BrowseLibraryViewModel = viewModel(factory = BrowseLibraryViewModel.Factory),
     content: @Composable (BrowseMembership) -> Unit) {
-    val state by model.uiState.collectAsStateWithLifecycle()
+    val state = model.uiState.collectAsStateWithLifecycle()
+    val membership = remember(model, state) { BrowseMembership(state, model::onAction) }
+
     ReloadEffect { model.onAction(BrowseLibraryAction.Refresh) }
 
-    val notices = NrNoticeQueue(state.notices) { id, _ ->
-        model.onAction(BrowseLibraryAction.Finish(id))
-    }
+    content(membership)
+    ShelfPickerDialog(membership)
+}
 
-    content(BrowseMembership(state.ids, notices) { id, _ -> model.onAction(BrowseLibraryAction.Toggle(id)) })
-    state.picker?.let { picker ->
-        key(picker.book) {
-            ShelfChoiceDialog(ShelfChoice(picker.choices.shelves, emptySet(), !picker.saving),
-                onConfirm = { model.onAction(BrowseLibraryAction.Choose(it.present)) },
-                onDismiss = { model.onAction(BrowseLibraryAction.Dismiss) }, onManage = onEditShelves)
-        }
+/** The place of the novel at [page]: its cover recomposes when that place changes, not when another novel's does. */
+@Composable
+internal fun BrowseMembership.rememberCover(page: SourcePage): State<CoverMembership> =
+    remember(this, page) { derivedStateOf { cover(page) } }
+
+@Composable
+private fun ShelfPickerDialog(membership: BrowseMembership) {
+    val picker = membership.picker ?: return
+
+    key(picker.page) {
+        ShelfChoiceDialog(ShelfChoice(picker.choices.shelves, emptySet(), !picker.saving),
+            onConfirm = { membership.onAction(BrowseLibraryAction.Choose(it.present)) },
+            onDismiss = { membership.onAction(BrowseLibraryAction.Dismiss) })
     }
 }

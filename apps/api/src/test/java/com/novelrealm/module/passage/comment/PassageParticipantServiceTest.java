@@ -22,6 +22,7 @@ import com.novelrealm.module.discussion.mention.ConversationRole;
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
 import com.novelrealm.module.discussion.mention.MentionSuggestionService;
 import com.novelrealm.module.discussion.mention.ParticipantProjection;
+import com.novelrealm.module.passage.annotation.AnchorRequest;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
@@ -32,8 +33,9 @@ class PassageParticipantServiceTest {
     private static final String EMAIL = "reader@example.com";
     private static final long READER_ID = 1L;
     private static final long CHAPTER_ID = 4L;
-    private static final int BLOCK = 2;
-    private static final Anchor ANCHOR = new Anchor(CHAPTER_ID, BLOCK, "hash");
+    private static final int BLOCK_INDEX = 2;
+    private static final AnchorRequest BLOCK = AnchorRequest.unhashed(BLOCK_INDEX);
+    private static final Anchor ANCHOR = new Anchor(CHAPTER_ID, BLOCK_INDEX, "hash", null, null);
 
     private final PassageThreadService threadService = mock(PassageThreadService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
@@ -93,10 +95,11 @@ class PassageParticipantServiceTest {
 
     @Test
     void aBlockOutsideTheChapterIsRefused() {
-        when(threadService.commentsOf(CHAPTER_ID, 7, HiddenMembersProjection.none()))
+        AnchorRequest outside = AnchorRequest.unhashed(7);
+        when(threadService.commentsOf(CHAPTER_ID, outside, HiddenMembersProjection.none()))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
-        assertThatThrownBy(() -> service.suggest(EMAIL, CHAPTER_ID, 7, "an", null))
+        assertThatThrownBy(() -> service.suggest(EMAIL, CHAPTER_ID, outside, "an", null))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
                     assertThat(error.args()).isEqualTo(Map.of());

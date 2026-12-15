@@ -12,6 +12,11 @@ import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -49,12 +54,44 @@ class UserRepository(
     private val ownAvatar: OwnAvatarStore? = null,
 ) {
 
-    suspend fun getMe(): ApiResult<UserResponse> = safeApiCall { profileApi.me() }.alsoOwnImages()
+    private val reading = AtomicReference<CompletableDeferred<ApiResult<UserResponse>>?>(null)
+
+    /**
+     * The account, as `GET /users/me` answers it. A read asked while another is under way waits for its answer instead
+     * of sending its own: the start of a session reads the account for its language and for its library update at once.
+     */
+    suspend fun getMe(): ApiResult<UserResponse> {
+        val read = CompletableDeferred<ApiResult<UserResponse>>()
+        val running = checkNotNull(reading.updateAndGet { it ?: read })
+
+        if (running !== read) return awaitOrRetry(running, ::getMe)
+
+        try {
+            return safeApiCall { profileApi.me() }.alsoOwnImages().also(read::complete)
+        } finally {
+            reading.compareAndSet(read, null)
+            read.cancel()
+        }
+    }
 
     suspend fun syncLanguage(language: String) {
         val account = getMe().dataOrNull() ?: return
 
         if (account.language != language) safeApiCall { profileApi.updateMe(UpdateProfileRequest(language = language)) }
+    }
+
+    /**
+     * Brings the server's `autoLibraryUpdate` to [enabled], when it differs; the answer is the choice the server kept,
+     * null when it could not be read.
+     */
+    suspend fun syncAutoLibraryUpdate(enabled: Boolean): Boolean? {
+        val account = getMe().dataOrNull() ?: return null
+
+        return if (account.autoLibraryUpdate == enabled) enabled else {
+            val written = safeApiCall { profileApi.updateMe(UpdateProfileRequest(autoLibraryUpdate = enabled)) }
+
+            written.dataOrNull()?.autoLibraryUpdate ?: account.autoLibraryUpdate
+        }
     }
 
     /**
@@ -74,8 +111,8 @@ class UserRepository(
         safeApiCall {
             when (place) {
                 is MentionPlace.Chapter -> chapterMentionApi.suggest(place.chapterId, query, place.replyTo)
-                is MentionPlace.Passage ->
-                    passageMentionApi.suggest(place.chapterId, place.blockIndex, query, place.replyTo)
+                is MentionPlace.Passage -> passageMentionApi.suggest(place.chapterId, place.blockIndex, query,
+                    place.replyTo, place.anchor?.textHash, place.anchor?.previousHash, place.anchor?.nextHash)
             }
         }
 
@@ -116,6 +153,14 @@ class UserRepository(
     }
 
     suspend fun deleteAccount(): ApiResult<Unit> = safeApiCall { profileApi.deleteMe() }
+}
+
+// The read of another caller that was cancelled leaves this one to read for itself, by [retry].
+private suspend fun <T> awaitOrRetry(running: CompletableDeferred<T>, retry: suspend () -> T): T = try {
+    running.await()
+} catch (_: CancellationException) {
+    currentCoroutineContext().ensureActive()
+    retry()
 }
 
 private fun imagePart(bytes: ByteArray, mimeType: String?): MultipartBody.Part =

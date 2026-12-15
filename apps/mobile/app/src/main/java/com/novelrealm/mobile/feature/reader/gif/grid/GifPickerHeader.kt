@@ -30,8 +30,9 @@ internal fun GifSearchField(query: String, onQueryChange: (String) -> Unit, modi
 }
 
 /**
- * The chips under the search: the trending GIFs, the favourites with their count, then the quick searches. None is
- * chosen while the reader types; choosing one puts the keyboard away.
+ * The chips under the search: the trending GIFs, the favourites with their count, then the quick searches, one per
+ * page of the pager under them. None is chosen while the reader types; choosing one puts the keyboard away. The chosen
+ * one scrolls into view as a swipe moves the pager.
  */
 @Composable
 internal fun GifShelves(selected: GifShelf?, favorites: Int, onSelect: (GifShelf) -> Unit) {
@@ -44,5 +45,6 @@ internal fun GifShelves(selected: GifShelf?, favorites: Int, onSelect: (GifShelf
     NrFilterPills(NrChoiceGroup(choices, selected), { shelf ->
         focusManager.clearFocus()
         shelf?.let(onSelect)
-    }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = NrSpace.md, vertical = NrSpace.xs))
+    }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = NrSpace.md, vertical = NrSpace.xs),
+        followSelection = true)
 }

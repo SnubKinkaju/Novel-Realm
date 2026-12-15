@@ -50,7 +50,7 @@ public class ShelfOrderService {
         return jdbc.sql("""
                 SELECT count(*), count(*) FILTER (WHERE NOT EXISTS (SELECT FROM category_novel cn
                            WHERE cn.user_id = le.user_id AND cn.novel_id = le.novel_id)),
-                       coalesce(sum((SELECT count(*) FROM chapters c WHERE c.novel_id = le.novel_id
+                       coalesce(sum((SELECT count(*) FROM chapters c WHERE c.edition_id = le.edition_id
                            AND NOT EXISTS (SELECT FROM chapter_progress p WHERE p.user_id = le.user_id
                                AND p.chapter_id = c.id AND p.is_read))),0)
                   FROM library_entry le WHERE le.user_id = ?

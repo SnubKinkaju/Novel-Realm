@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "minAppEngine": 1,
+  "key": "polyglot",
+  "name": "Polyglot",
+  "language": "all",
+  "baseUrl": "https://polyglot.example",
+  "theme": "madara"
+}

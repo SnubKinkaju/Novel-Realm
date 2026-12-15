@@ -7,6 +7,9 @@ import androidx.test.uiautomator.UiObject2
 
 private const val LIBRARY_TABS_SWIPED = 3
 
+/** The row of the category tabs is the short scrollable at the top of the library, above its tall grid. */
+private const val TAB_ROW_SHARE = 8
+
 fun UiDevice.awaitLibrary() {
     poll("the library") { libraryTitle() }
     firstCover()
@@ -26,6 +29,10 @@ fun UiDevice.openFirstNovel() {
 private fun UiDevice.firstCover(): UiObject2 = poll("the first cover of the library") {
     mainScrollable("the grid of the library").findObject(By.longClickable(true))
 }
+
+/** The row of the category tabs of the library; null for a library without categories, which shows no row. */
+internal fun UiDevice.libraryTabRow(): UiObject2? =
+    findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() < displayHeight / TAB_ROW_SHARE }
 
 fun UiDevice.backToLibrary() {
     pressBack()

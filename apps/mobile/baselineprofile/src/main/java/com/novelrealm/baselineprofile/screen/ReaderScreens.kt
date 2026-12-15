@@ -36,6 +36,7 @@ private val POSITION = By.text(Pattern.compile("Chapitre \\d+ sur \\d+"))
 private val PASSAGE_COMMENTS = By.desc(Pattern.compile("\\d+ commentaires?"))
 private val THREAD_TITLE = By.text(Pattern.compile("Commentaires( · \\d+)?"))
 private val REPLIES = By.text(Pattern.compile("Afficher \\d+ réponses?"))
+private val REPLY = By.desc("Répondre")
 private val QUOTE = By.desc("Citer le passage")
 private val QUOTE_TOOLBAR = By.desc("Créer une carte")
 private val SELECTION_END = By.desc("Fin de la sélection")
@@ -132,10 +133,17 @@ fun UiDevice.browseSettingsSheet() {
     closeSheet(SETTINGS_TITLE, "the reading settings")
 }
 
-/** Opens the comments of the first paragraph that has some, scrolls them, unfolds replies, and closes them. */
+/**
+ * Opens the comments of the first paragraph that has some, scrolls them, unfolds replies, and closes them. A thread of
+ * a few comments fits its sheet, whose list then does not scroll: it is scrolled only once its comments show and
+ * overflow the sheet.
+ */
 fun UiDevice.browsePassageComments() {
     clickUntil(THREAD_TITLE, "the comments of a passage") { findObject(PASSAGE_COMMENTS) }
-    flingDown(SHEET_FLINGS) { sheetScrollable("the comments of the passage") }
+    await(REPLY, "the comments of the passage")
+
+    if (shownSheetScrollable() != null) flingDown(SHEET_FLINGS) { sheetScrollable("the comments of the passage") }
+
     findObject(REPLIES)?.click()
     waitForIdle()
     closeSheet(THREAD_TITLE, "the comments of the passage")

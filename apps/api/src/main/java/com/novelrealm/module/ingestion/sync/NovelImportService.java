@@ -20,7 +20,8 @@ import com.novelrealm.module.ingestion.sync.ChapterDownloadService.Outcome;
 /**
  * Imports one novel, or completes it: stores the novel and its genres, then every chapter the catalogue lacks. Running
  * it again stores nothing twice. There is no transaction around it: each chapter is stored on its own, so that an
- * import cut short at chapter 1800 of 3000 keeps 1799, and the next run goes on from there.
+ * import cut short at chapter 1800 of 3000 keeps 1799, and the next run goes on from there. A novel members reported
+ * with its chapters before the import keeps them as the reports number them: the import stores none.
  */
 @Service
 class NovelImportService {
@@ -72,7 +73,15 @@ class NovelImportService {
     private ImportResult importTracked(String slug) {
         SourceNovelResponse novel = source.fetchNovel(slug);
         progress.enter(ImportStatus.LISTING_CHAPTERS, novel.title(), novel.chapterCount());
-        NovelImportResponse stored = catalog.upsert(novel.toImport(source.sourceKey()));
+        NovelImportResponse stored = catalog.upsert(
+                novel.toImport(source.sourceKey(), source.novelAddress(novel.slug())));
+
+        if (catalog.chaptersFromReports(stored.id())) {
+            catalog.recordSync(stored.id(), novel.freshness());
+            log.info("Import of '{}' done: its chapters are those members report.", slug);
+
+            return new ImportResult(slug, stored.created(), 0, 0, 0, 0);
+        }
 
         // The chapters stored already count as done, so that the progress shows the novel as it stands.
         Set<Integer> storedNumbers = catalog.chapterNumbers(stored.id());

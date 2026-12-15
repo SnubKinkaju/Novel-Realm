@@ -10,7 +10,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-private val adminCodes = setOf("ADMIN_ONLY", "IMPORT_QUEUE_FULL", "IMPORT_QUEUED", "FULL_SYNC_STARTED")
+private val adminCodes = setOf(
+    "ADMIN_ONLY",
+    "IMPORT_QUEUE_FULL",
+    "IMPORT_QUEUED",
+    "FULL_SYNC_STARTED",
+    "WORK_MERGE_SAME_WORK",
+    "WORK_ABSORBED",
+    "WORK_MERGE_TWO_SOURCES",
+)
 
 class ApiErrorTextContractTest {
     private val contract = Json.parseToJsonElement(File("../../api/openapi.json").readText()).jsonObject

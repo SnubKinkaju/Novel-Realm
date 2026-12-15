@@ -1,0 +1,160 @@
+package com.novelrealm.mobile.feature.explore.extensiondetails
+
+import android.content.Context
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
+import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
+import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
+import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+private val SITES = listOf(TestSite("alpha", "Alpha", adult = true), TestSite("zeta", "Zeta"))
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32], application = ScreenshotApplication::class)
+class ExtensionDetailsViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val network = SiteNetwork(SiteNetworkConfig(context, File(context.cacheDir, "sites"), null,
+        SiteUserAgent({ 150 }))).also { it.cookieJar.removeAll() }
+
+    private lateinit var sources: SourceListRepository
+
+    private suspend fun TestScope.viewModel(key: String = "alpha", load: Boolean = true): ExtensionDetailsViewModel {
+        val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
+        val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
+
+        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
+
+        if (load) extensions.index.load()
+
+        runCurrent()
+        sources = SourceListRepository(registry, preferences)
+
+        return ExtensionDetailsViewModel(SavedStateHandle(mapOf("key" to key)),
+            ExtensionListRepository(extensions.index, preferences), sources,
+            SiteBrowsingStore(context, network, mainDispatcherRule.dispatcher, mainDispatcherRule.dispatcher))
+    }
+
+    @Test
+    fun theDetailsShowTheSiteAndItsSourceEnabled() = runTest {
+        val model = viewModel()
+
+        runCurrent()
+
+        val state = model.uiState.value
+
+        assertEquals(false, state.isLoading)
+        assertEquals("Alpha" to 1, state.extension?.let { it.name to it.version })
+        assertEquals(listOf("Alpha" to true), state.sources.map { it.source.name to it.enabled })
+    }
+
+    @Test
+    fun anAddedSiteWhoseIndexIsNotReadYetIsStillLoading() = runTest {
+        val model = viewModel(load = false)
+
+        runCurrent()
+
+        assertEquals(true to false, model.uiState.value.let { it.isLoading to it.removed })
+    }
+
+    @Test
+    fun theSwitchOfASourceHidesItInTheSourcesTabAndShowsItAgain() = runTest {
+        val model = viewModel()
+
+        runCurrent()
+
+        val alpha = model.uiState.value.sources.single().source.id
+
+        model.onAction(ExtensionDetailsAction.ToggleSource(alpha))
+        runCurrent()
+
+        val hidden = sources.enabledSources.first().map { it.name }
+        val switch = model.uiState.value.sources.single().enabled
+
+        model.onAction(ExtensionDetailsAction.ToggleSource(alpha))
+        runCurrent()
+
+        assertEquals(listOf("Zeta") to false, hidden to switch)
+        assertEquals(listOf("Alpha", "Zeta"), sources.enabledSources.first().map { it.name })
+    }
+
+    @Test
+    fun disableAllAndEnableAllSwitchEverySourceOfTheExtension() = runTest {
+        val model = viewModel()
+
+        runCurrent()
+        model.onAction(ExtensionDetailsAction.SetAllSources(enabled = false))
+        runCurrent()
+
+        val disabled = model.uiState.value.sources.map { it.enabled }
+
+        model.onAction(ExtensionDetailsAction.SetAllSources(enabled = true))
+        runCurrent()
+
+        assertEquals(listOf(false), disabled)
+        assertEquals(listOf(true), model.uiState.value.sources.map { it.enabled })
+    }
+
+    @Test
+    fun removingTheSiteTakesItOutOfTheAddedOnesAndClosesTheScreen() = runTest {
+        val model = viewModel()
+
+        runCurrent()
+        model.onAction(ExtensionDetailsAction.Remove)
+        runCurrent()
+
+        assertEquals(setOf("zeta"), preferences.addedExtensions.value)
+        assertTrue(model.uiState.value.removed)
+    }
+
+    @Test
+    fun clearingTheCookiesClearsThoseOfTheSiteAndSaysSo() = runTest {
+        val model = viewModel()
+        val alpha = "https://alpha.example.org/".toHttpUrl()
+        val zeta = "https://zeta.example.org/".toHttpUrl()
+
+        listOf(alpha, zeta).forEach { network.cookieJar.saveFromResponse(it, listOfNotNull(Cookie.parse(it, "a=b"))) }
+        runCurrent()
+        model.onAction(ExtensionDetailsAction.ClearCookies)
+        runCurrent()
+
+        assertTrue(network.cookieJar.get(alpha).all { it.value.isBlank() })
+        assertEquals(listOf("b"), network.cookieJar.get(zeta).map { it.value })
+        assertEquals(listOf(UiText.Resource(R.string.explore_extension_cookies_cleared_message)),
+            model.uiState.value.notices.map { it.message })
+    }
+}

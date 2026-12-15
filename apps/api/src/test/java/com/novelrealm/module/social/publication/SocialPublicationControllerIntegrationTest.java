@@ -62,8 +62,11 @@ class SocialPublicationControllerIntegrationTest {
         author = member("Author");
         viewer = member("Viewer");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Marées', 'Writer', '', 'COMPLETED', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Marées', 'Writer', '', 'COMPLETED', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
     }
 
@@ -179,6 +182,21 @@ class SocialPublicationControllerIntegrationTest {
         assertThat(get(viewer, "/api/social/composer/novels?q=%25").size()).isZero();
     }
 
+    @Test
+    void aWorkMergedFromALongerSourceIsFinishedAtTheLastChapterOfItsDefaultEdition() throws Exception {
+        long last = chapter(1);
+        jdbc.sql("""
+                WITH merged AS (
+                    INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
+                    VALUES (?, 'romans', '/roman/' || ?, 'fr', now()) RETURNING id, novel_id)
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, number, 'Title', '', now(), now() FROM merged, generate_series(1, 3) AS number
+                """).params(novel, novel).update();
+        call(viewer, "PUT", "/api/progress/chapters/" + last + "/finish", null, 204);
+
+        assertThat(get(viewer, "/api/social/composer").at("/finished/novelId").asLong()).isEqualTo(novel);
+    }
+
     private Path stored(JsonNode image) {
         return Path.of("build/test-uploads").resolve(image.get("url").asString().substring("/uploads/".length()));
     }
@@ -206,9 +224,10 @@ class SocialPublicationControllerIntegrationTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, ?, 'Title', 'Text', now(), now()) RETURNING id
-                """).params(novel, number).query(Long.class).single();
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, ?, 'Title', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).params(number, novel).query(Long.class).single();
     }
 
     private JsonNode get(Member member, String path) throws Exception {

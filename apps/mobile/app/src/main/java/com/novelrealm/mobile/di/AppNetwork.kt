@@ -5,12 +5,14 @@ import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.messages.MessageFolderConverter
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.sheetreport.DecimalNumberSerializer
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.LanguageInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
 import java.io.File
+import java.math.BigDecimal
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
@@ -50,7 +52,10 @@ internal class AppNetwork(
         Json {
             ignoreUnknownKeys = true
             isLenient = true
-            serializersModule = SerializersModule { contextual(UUID::class, MessageUuidSerializer) }
+            serializersModule = SerializersModule {
+                contextual(UUID::class, MessageUuidSerializer)
+                contextual(BigDecimal::class, DecimalNumberSerializer)
+            }
         }
     }
 

@@ -33,7 +33,7 @@ class PassageCommentResponseServiceTest {
     private static final long READER_ID = 3L;
     private static final long WRITER_ID = 8L;
     private static final long GONE_ID = 9L;
-    private static final Anchor ANCHOR = new Anchor(4L, 0, "hash");
+    private static final Anchor ANCHOR = new Anchor(4L, 0, "hash", null, null);
     private static final HiddenMembersProjection NOBODY = HiddenMembersProjection.none();
 
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);

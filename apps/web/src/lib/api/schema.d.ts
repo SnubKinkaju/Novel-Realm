@@ -2,6 +2,22 @@
  * Generated from apps/api/openapi.json by scripts/generate-api-types.mjs: do not edit.
  */
 export interface paths {
+    "/api/admin/editions/{editionId}/unconfirmed-chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["UnconfirmedChapter_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/ingestion/novels/{slug}": {
         parameters: {
             query?: never;
@@ -108,6 +124,22 @@ export interface paths {
         get?: never;
         put: operations["MemberSafety_markReviewed"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/works/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkMerge_merge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -514,6 +546,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions/{editionId}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Chapter_findAllByEdition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/favorites/chapters": {
         parameters: {
             query?: never;
@@ -706,6 +754,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LibraryEdition_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/items": {
         parameters: {
             query?: never;
@@ -714,6 +778,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["LibraryBrowse_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LibraryNews_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/news/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LibraryNews_editions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -763,6 +859,22 @@ export interface paths {
         };
         get?: never;
         put: operations["LibraryFiling_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/{novelId}/edition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LibraryEdition_reading"];
+        put: operations["LibraryEdition_move"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1938,6 +2050,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/passages/annotations/{annotationId}/anchor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnnotationAnchor_anchor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passages/comments/{annotationId}/reactions": {
         parameters: {
             query?: never;
@@ -2316,6 +2444,38 @@ export interface paths {
         get: operations["Release_latest"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Sheet_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sheets/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Sheet_lookup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2757,6 +2917,8 @@ export interface components {
         };
         AddLibraryEntryRequest: {
             /** Format: int64 */
+            editionId?: number | null;
+            /** Format: int64 */
             novelId: number;
             status?: components["schemas"]["ReadingStatus"] | null;
         };
@@ -2774,6 +2936,24 @@ export interface components {
             /** Format: int64 */
             novelId: number;
             title: string;
+        };
+        AnnotationAnchorResponse: {
+            /** Format: int64 */
+            annotationId: number;
+            /** Format: int32 */
+            blockCount: number;
+            /** Format: int32 */
+            blockIndex: number;
+            /** Format: int64 */
+            chapterId: number;
+            excerpt: string | null;
+            kind: components["schemas"]["PassageAnnotationKind"];
+            nextHash: string | null;
+            /** Format: int64 */
+            novelId: number;
+            prevHash: string | null;
+            rangeHash: string | null;
+            textHash: string;
         };
         /** @enum {string} */
         AudienceChoice: "EVERYONE" | "FOLLOWING" | "NOBODY";
@@ -2860,6 +3040,7 @@ export interface components {
             blocks: components["schemas"]["BlockActivityResponse"][];
             /** Format: int64 */
             orphanedComments: number;
+            passages: components["schemas"]["PassageActivityResponse"][];
         };
         ChapterCommentResponse: {
             avatarUrl: string | null;
@@ -2937,6 +3118,12 @@ export interface components {
             disabledIds: number[];
             enabledIds: number[];
         };
+        ChapterPairRequest: {
+            /** Format: int64 */
+            fromChapterId: number;
+            /** Format: int64 */
+            toChapterId: number;
+        };
         ChapterProgressResponse: {
             /** Format: int64 */
             chapterId: number;
@@ -2949,14 +3136,19 @@ export interface components {
         /** @enum {string} */
         ChapterReadFilter: "ALL" | "UNREAD" | "IN_PROGRESS" | "READ";
         ChapterResponse: {
+            address: string | null;
             /** Format: int32 */
             chapterNumber: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
+            editionId: number;
+            /** Format: int64 */
             id: number;
             /** Format: int64 */
             novelId: number;
+            /** Format: date-time */
+            publishedAt: string | null;
             title: string;
         };
         /** @enum {string} */
@@ -3027,6 +3219,7 @@ export interface components {
             /** Format: int32 */
             blockIndex: number;
             body?: string | null;
+            excerpt?: string | null;
             /** Format: int32 */
             gifHeight?: number | null;
             gifId?: string | null;
@@ -3035,9 +3228,12 @@ export interface components {
             /** Format: int32 */
             gifWidth?: number | null;
             mentionedUserIds?: number[] | null;
+            nextHash?: string | null;
             /** Format: int64 */
             parentId?: number | null;
+            prevHash?: string | null;
             spoiler?: boolean | null;
+            textHash?: string | null;
         };
         CreateQuoteRequest: {
             /** Format: int32 */
@@ -3046,8 +3242,14 @@ export interface components {
             endBlockIndex?: number | null;
             /** Format: int32 */
             endOffset: number;
+            endTextHash?: string | null;
+            nextHash?: string | null;
+            prevHash?: string | null;
+            rangeHash?: string | null;
             /** Format: int32 */
             startOffset: number;
+            text?: string | null;
+            textHash?: string | null;
         };
         CreateSocialPostRequest: {
             /** Format: int64 */
@@ -3204,6 +3406,31 @@ export interface components {
             mentionedUserIds?: number[] | null;
             text: string;
         };
+        EditionNewsResponse: {
+            /** Format: int32 */
+            chapterCount: number | null;
+            /** Format: int64 */
+            editionId: number;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            latestNumber: number | null;
+            newChapters: components["schemas"]["NewChapterResponse"][];
+            recentlyChecked: boolean;
+            truncated: boolean;
+        };
+        EditionResponse: {
+            address: string;
+            /** Format: int32 */
+            chapterCount: number | null;
+            /** Format: int64 */
+            id: number;
+            language: string;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            /** Format: int64 */
+            novelId: number;
+            source: string;
+        };
         /** @enum {string} */
         EffectiveAudience: "EVERYONE" | "FOLLOWING" | "FOLLOWERS" | "NOBODY";
         EmojiTallyResponse: {
@@ -3303,6 +3530,12 @@ export interface components {
             /** Format: int32 */
             width: number;
         };
+        HeldEditionRequest: {
+            /** Format: int64 */
+            editionId: number;
+            /** Format: int32 */
+            latestChapterNumber?: number | null;
+        };
         HistoryEntryResponse: {
             /** Format: int64 */
             chapterId: number;
@@ -3353,6 +3586,37 @@ export interface components {
         };
         /** @enum {string} */
         LibraryBrowseSort: "ADDED" | "TITLE" | "UNREAD" | "TOTAL_CHAPTERS" | "LAST_READ" | "LAST_UPDATE" | "LATEST_CHAPTER" | "CHAPTER_FETCH_DATE" | "RANDOM";
+        LibraryEditionMoveRequest: {
+            categories: boolean;
+            chapterMap: components["schemas"]["ChapterPairRequest"][];
+            keepOldEntry: boolean;
+            readChapters: boolean;
+            /** Format: int64 */
+            toEditionId: number;
+        };
+        LibraryEditionMoveResponse: {
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: int64 */
+            editionId: number;
+            /** Format: int64 */
+            novelId: number;
+            status: components["schemas"]["ReadingStatus"];
+        };
+        LibraryEditionResponse: {
+            categoryIds: number[];
+            edition: components["schemas"]["EditionResponse"];
+            /** Format: int32 */
+            latestChapterNumber: number | null;
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            readChapters: number;
+            status: components["schemas"]["NovelStatus"];
+            title: string;
+            /** Format: int64 */
+            totalChapters: number;
+        };
         LibraryEntryResponse: {
             /** Format: date-time */
             addedAt: string;
@@ -3385,6 +3649,27 @@ export interface components {
         LibraryMarkSelectionRequest: {
             novelIds: number[];
         };
+        LibraryNewsRequest: {
+            editions: components["schemas"]["HeldEditionRequest"][];
+        };
+        LibraryNewsResponse: {
+            editions: components["schemas"]["EditionNewsResponse"][];
+            /** Format: int64 */
+            recheckAfterSeconds: number;
+        };
+        LibraryNovelEditionResponse: {
+            edition: components["schemas"]["EditionResponse"];
+            novel: components["schemas"]["NovelResponse"];
+        };
+        LibraryReadingResponse: {
+            /** Format: int64 */
+            chapterCount: number;
+            chapters: components["schemas"]["ReadChapterResponse"][];
+            edition: components["schemas"]["EditionResponse"];
+            latestNumber: number | null;
+            /** Format: int64 */
+            novelId: number;
+        };
         LibraryResumeResponse: {
             /** Format: date-time */
             lastOpenedAt: string;
@@ -3400,6 +3685,7 @@ export interface components {
         };
         LoginResponse: {
             admin: boolean;
+            autoLibraryUpdate: boolean | null;
             avatarUrl: string | null;
             bannerUrl: string | null;
             bio: string | null;
@@ -3443,16 +3729,19 @@ export interface components {
             /** Format: int64 */
             likes: number;
             mentions: components["schemas"]["MemberMentionResponse"][];
+            nextHash: string | null;
             novelCoverUrl: string | null;
             /** Format: int64 */
             novelId: number;
             novelTitle: string;
             passageExcerpt: string | null;
+            prevHash: string | null;
             reply: boolean;
             /** Format: int64 */
             replyCount: number;
             spoiler: boolean;
             spoilerHidden: boolean;
+            textHash: string | null;
         };
         MemberFaceResponse: {
             avatarUrl: string | null;
@@ -3630,13 +3919,27 @@ export interface components {
             /** Format: int64 */
             id: number;
             kind: components["schemas"]["Kind"];
+            nextHash: string | null;
             novelCoverUrl: string | null;
             /** Format: int64 */
             novelId: number;
             novelTitle: string;
             passageExcerpt: string | null;
+            prevHash: string | null;
             reply: boolean;
             spoiler: boolean;
+            textHash: string | null;
+        };
+        NewChapterResponse: {
+            address: string | null;
+            /** Format: int32 */
+            chapterNumber: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            publishedAt: string | null;
+            sourceNumber: number | null;
+            title: string;
         };
         NotificationReadResponse: {
             /** Format: int32 */
@@ -3691,6 +3994,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             description: string;
+            editions: components["schemas"]["EditionResponse"][];
             genres: components["schemas"]["GenreResponse"][];
             /** Format: int64 */
             id: number;
@@ -3832,6 +4136,19 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        PassageActivityResponse: {
+            /** Format: int32 */
+            blockIndex: number;
+            /** Format: int64 */
+            commentCount: number;
+            myReactions: string[];
+            nextHash: string | null;
+            prevHash: string | null;
+            reactions: components["schemas"]["EmojiTallyResponse"][];
+            textHash: string;
+        };
+        /** @enum {string} */
+        PassageAnnotationKind: "REACTION" | "COMMENT" | "HIGHLIGHT" | "QUOTE";
         PassageCommentResponse: {
             avatarUrl: string | null;
             body: string;
@@ -3866,7 +4183,10 @@ export interface components {
             /** Format: int32 */
             blockIndex: number;
             myReactions: string[];
+            nextHash: string | null;
+            prevHash: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
+            textHash: string;
         };
         PinnedPostRequest: {
             /** Format: int64 */
@@ -3951,11 +4271,17 @@ export interface components {
         QuoteAnchorResponse: {
             alive: boolean;
             /** Format: int32 */
+            blockCount: number;
+            /** Format: int32 */
             blockIndex: number;
             /** Format: int64 */
             chapterId: number;
+            nextHash: string | null;
             /** Format: int64 */
             novelId: number;
+            prevHash: string | null;
+            rangeHash: string | null;
+            textHash: string;
         };
         QuoteCardDesign: {
             kept: components["schemas"]["CardRange"] | null;
@@ -4003,6 +4329,9 @@ export interface components {
             /** Format: int32 */
             blockIndex: number;
             emoji: string;
+            nextHash?: string | null;
+            prevHash?: string | null;
+            textHash?: string | null;
         };
         ReactionResponse: {
             emoji: string;
@@ -4016,6 +4345,16 @@ export interface components {
             pseudo: string;
             /** Format: int64 */
             userId: number;
+        };
+        ReadChapterResponse: {
+            bookmarked: boolean;
+            /** Format: int32 */
+            chapterNumber: number;
+            /** Format: int64 */
+            id: number;
+            read: boolean;
+            sourceNumber: number | null;
+            title: string;
         };
         /** @enum {string} */
         ReadingStatus: "PLAN_TO_READ" | "READING" | "COMPLETED" | "PAUSED";
@@ -4043,6 +4382,14 @@ export interface components {
         };
         /** @enum {string} */
         ReportReason: "SPOILER" | "HARASSMENT" | "INAPPROPRIATE" | "SPAM" | "OTHER";
+        ReportedChapterResponse: {
+            address: string;
+            /** Format: int32 */
+            chapterNumber: number;
+            /** Format: int64 */
+            id: number;
+            sourceNumber: number | null;
+        };
         ResumeChapter: {
             /** Format: int64 */
             chapterId: number;
@@ -4095,6 +4442,56 @@ export interface components {
             name: string;
             /** Format: int64 */
             novelCount: number;
+        };
+        SheetAddressRequest: {
+            address: string;
+            source: string;
+        };
+        SheetChapterRequest: {
+            address: string;
+            name?: string | null;
+            number?: number | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
+        };
+        SheetLookupRequest: {
+            entries: components["schemas"]["SheetAddressRequest"][];
+        };
+        SheetLookupResponse: {
+            address: string;
+            /** Format: double */
+            averageRating: number;
+            /** Format: int64 */
+            editionId: number;
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            readerCount: number;
+            source: string;
+        };
+        SheetReportRequest: {
+            address: string;
+            author?: string | null;
+            chapters: components["schemas"]["SheetChapterRequest"][];
+            coverUrl?: string | null;
+            description?: string | null;
+            genres?: string[] | null;
+            language: string;
+            source: string;
+            status?: components["schemas"]["NovelStatus"] | null;
+            title: string;
+        };
+        SheetReportResponse: {
+            /** Format: int32 */
+            added: number;
+            chapters: components["schemas"]["ReportedChapterResponse"][];
+            created: boolean;
+            /** Format: int64 */
+            editionId: number;
+            /** Format: int64 */
+            novelId: number;
         };
         /** @enum {string} */
         ShelfDestinationType: "UNCATEGORIZED" | "ASK" | "CATEGORY";
@@ -4348,6 +4745,12 @@ export interface components {
         TypingRequest: {
             typing: boolean;
         };
+        UnconfirmedChapterPurgeResponse: {
+            /** Format: int64 */
+            editionId: number;
+            /** Format: int32 */
+            removed: number;
+        };
         UnreadCountResponse: {
             /** Format: int64 */
             count: number;
@@ -4388,6 +4791,8 @@ export interface components {
             status: components["schemas"]["ReadingStatus"];
         };
         UpdateProfileRequest: {
+            /** @description Automatic library update. Omitting it or sending null preserves the current choice. */
+            autoLibraryUpdate?: boolean | null;
             bio?: string | null;
             /** @description Member language tag. Omitting it or sending null preserves the current language. */
             language?: string | null;
@@ -4401,6 +4806,7 @@ export interface components {
         };
         UserResponse: {
             admin: boolean;
+            autoLibraryUpdate: boolean | null;
             avatarUrl: string | null;
             bannerUrl: string | null;
             bio: string | null;
@@ -4455,6 +4861,23 @@ export interface components {
             /** Format: int32 */
             value: number;
         };
+        WorkMergeRequest: {
+            /** Format: int64 */
+            absorbedNovelId: number;
+            /** Format: int64 */
+            keptNovelId: number;
+        };
+        WorkMergeResponse: {
+            /** Format: int64 */
+            absorbedNovelId: number;
+            absorbedTitle: string;
+            /** Format: int64 */
+            keptNovelId: number;
+            /** Format: date-time */
+            mergedAt: string;
+            /** Format: int64 */
+            mergedBy: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -4466,6 +4889,7 @@ export type ActiveImport = components['schemas']['ActiveImport'];
 export type AddLibraryEntryRequest = components['schemas']['AddLibraryEntryRequest'];
 export type AddNovelToCategoryRequest = components['schemas']['AddNovelToCategoryRequest'];
 export type AnchorNovelResponse = components['schemas']['AnchorNovelResponse'];
+export type AnnotationAnchorResponse = components['schemas']['AnnotationAnchorResponse'];
 export type AudienceChoice = components['schemas']['AudienceChoice'];
 export type AuthProviderType = components['schemas']['AuthProviderType'];
 export type BatchMarkChaptersReadRequest = components['schemas']['BatchMarkChaptersReadRequest'];
@@ -4494,6 +4918,7 @@ export type ChapterFavoriteResponse = components['schemas']['ChapterFavoriteResp
 export type ChapterListViewResponse = components['schemas']['ChapterListViewResponse'];
 export type ChapterLiveResponse = components['schemas']['ChapterLiveResponse'];
 export type ChapterMarksRequest = components['schemas']['ChapterMarksRequest'];
+export type ChapterPairRequest = components['schemas']['ChapterPairRequest'];
 export type ChapterProgressResponse = components['schemas']['ChapterProgressResponse'];
 export type ChapterReadFilter = components['schemas']['ChapterReadFilter'];
 export type ChapterResponse = components['schemas']['ChapterResponse'];
@@ -4532,6 +4957,8 @@ export type DirectReactionRequest = components['schemas']['DirectReactionRequest
 export type DirectReportRequest = components['schemas']['DirectReportRequest'];
 export type DirectReportResponse = components['schemas']['DirectReportResponse'];
 export type EditRequest = components['schemas']['EditRequest'];
+export type EditionNewsResponse = components['schemas']['EditionNewsResponse'];
+export type EditionResponse = components['schemas']['EditionResponse'];
 export type EffectiveAudience = components['schemas']['EffectiveAudience'];
 export type EmojiTallyResponse = components['schemas']['EmojiTallyResponse'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
@@ -4548,6 +4975,7 @@ export type GifFavoriteRequest = components['schemas']['GifFavoriteRequest'];
 export type GifFavoriteResponse = components['schemas']['GifFavoriteResponse'];
 export type GifPageResponse = components['schemas']['GifPageResponse'];
 export type GifResponse = components['schemas']['GifResponse'];
+export type HeldEditionRequest = components['schemas']['HeldEditionRequest'];
 export type HistoryEntryResponse = components['schemas']['HistoryEntryResponse'];
 export type IngestionJobResponse = components['schemas']['IngestionJobResponse'];
 export type IngestionStatusResponse = components['schemas']['IngestionStatusResponse'];
@@ -4556,11 +4984,18 @@ export type LatestReleaseResponse = components['schemas']['LatestReleaseResponse
 export type LibraryBatchRequest = components['schemas']['LibraryBatchRequest'];
 export type LibraryBrowseResponse = components['schemas']['LibraryBrowseResponse'];
 export type LibraryBrowseSort = components['schemas']['LibraryBrowseSort'];
+export type LibraryEditionMoveRequest = components['schemas']['LibraryEditionMoveRequest'];
+export type LibraryEditionMoveResponse = components['schemas']['LibraryEditionMoveResponse'];
+export type LibraryEditionResponse = components['schemas']['LibraryEditionResponse'];
 export type LibraryEntryResponse = components['schemas']['LibraryEntryResponse'];
 export type LibraryItemResponse = components['schemas']['LibraryItemResponse'];
 export type LibraryMarkApplyRequest = components['schemas']['LibraryMarkApplyRequest'];
 export type LibraryMarkPreviewResponse = components['schemas']['LibraryMarkPreviewResponse'];
 export type LibraryMarkSelectionRequest = components['schemas']['LibraryMarkSelectionRequest'];
+export type LibraryNewsRequest = components['schemas']['LibraryNewsRequest'];
+export type LibraryNewsResponse = components['schemas']['LibraryNewsResponse'];
+export type LibraryNovelEditionResponse = components['schemas']['LibraryNovelEditionResponse'];
+export type LibraryReadingResponse = components['schemas']['LibraryReadingResponse'];
 export type LibraryResumeResponse = components['schemas']['LibraryResumeResponse'];
 export type LibrarySortDirection = components['schemas']['LibrarySortDirection'];
 export type LoginRequest = components['schemas']['LoginRequest'];
@@ -4590,6 +5025,7 @@ export type MessagingSettingsRequest = components['schemas']['MessagingSettingsR
 export type MessagingSettingsResponse = components['schemas']['MessagingSettingsResponse'];
 export type MessagingStreamResponse = components['schemas']['MessagingStreamResponse'];
 export type MyCommentResponse = components['schemas']['MyCommentResponse'];
+export type NewChapterResponse = components['schemas']['NewChapterResponse'];
 export type NotificationReadResponse = components['schemas']['NotificationReadResponse'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
 export type NotificationStreamResponse = components['schemas']['NotificationStreamResponse'];
@@ -4610,6 +5046,8 @@ export type PageResponseNotificationResponse = components['schemas']['PageRespon
 export type PageResponseNovelResponse = components['schemas']['PageResponseNovelResponse'];
 export type PageResponseQuoteResponse = components['schemas']['PageResponseQuoteResponse'];
 export type PageResponseReviewResponse = components['schemas']['PageResponseReviewResponse'];
+export type PassageActivityResponse = components['schemas']['PassageActivityResponse'];
+export type PassageAnnotationKind = components['schemas']['PassageAnnotationKind'];
 export type PassageCommentResponse = components['schemas']['PassageCommentResponse'];
 export type PassageReactionResponse = components['schemas']['PassageReactionResponse'];
 export type PinnedPostRequest = components['schemas']['PinnedPostRequest'];
@@ -4633,12 +5071,14 @@ export type ReactToCommentRequest = components['schemas']['ReactToCommentRequest
 export type ReactToPassageRequest = components['schemas']['ReactToPassageRequest'];
 export type ReactionResponse = components['schemas']['ReactionResponse'];
 export type ReactorResponse = components['schemas']['ReactorResponse'];
+export type ReadChapterResponse = components['schemas']['ReadChapterResponse'];
 export type ReadingStatus = components['schemas']['ReadingStatus'];
 export type ReceiptRequest = components['schemas']['ReceiptRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type RemovalRequest = components['schemas']['RemovalRequest'];
 export type ReplyResponse = components['schemas']['ReplyResponse'];
 export type ReportReason = components['schemas']['ReportReason'];
+export type ReportedChapterResponse = components['schemas']['ReportedChapterResponse'];
 export type ResumeChapter = components['schemas']['ResumeChapter'];
 export type ResumeMode = components['schemas']['ResumeMode'];
 export type ResumeScopeType = components['schemas']['ResumeScopeType'];
@@ -4647,6 +5087,12 @@ export type ReviewSummaryResponse = components['schemas']['ReviewSummaryResponse
 export type SaveChapterPositionRequest = components['schemas']['SaveChapterPositionRequest'];
 export type SelectedEntryRequest = components['schemas']['SelectedEntryRequest'];
 export type SharedShelfResponse = components['schemas']['SharedShelfResponse'];
+export type SheetAddressRequest = components['schemas']['SheetAddressRequest'];
+export type SheetChapterRequest = components['schemas']['SheetChapterRequest'];
+export type SheetLookupRequest = components['schemas']['SheetLookupRequest'];
+export type SheetLookupResponse = components['schemas']['SheetLookupResponse'];
+export type SheetReportRequest = components['schemas']['SheetReportRequest'];
+export type SheetReportResponse = components['schemas']['SheetReportResponse'];
 export type ShelfDestinationType = components['schemas']['ShelfDestinationType'];
 export type ShelfOrderRequest = components['schemas']['ShelfOrderRequest'];
 export type ShelfPlacementRequest = components['schemas']['ShelfPlacementRequest'];
@@ -4681,6 +5127,7 @@ export type SuggestedQuote = components['schemas']['SuggestedQuote'];
 export type SuggestionKind = components['schemas']['SuggestionKind'];
 export type SuggestionReasonResponse = components['schemas']['SuggestionReasonResponse'];
 export type TypingRequest = components['schemas']['TypingRequest'];
+export type UnconfirmedChapterPurgeResponse = components['schemas']['UnconfirmedChapterPurgeResponse'];
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
 export type UnreadResponse = components['schemas']['UnreadResponse'];
 export type UpdateChapterCommentRequest = components['schemas']['UpdateChapterCommentRequest'];
@@ -4693,8 +5140,48 @@ export type UserSearchResponse = components['schemas']['UserSearchResponse'];
 export type UserStatsResponse = components['schemas']['UserStatsResponse'];
 export type ValidationErrorResponse = components['schemas']['ValidationErrorResponse'];
 export type VoteOnCommentRequest = components['schemas']['VoteOnCommentRequest'];
+export type WorkMergeRequest = components['schemas']['WorkMergeRequest'];
+export type WorkMergeResponse = components['schemas']['WorkMergeResponse'];
 export type $defs = Record<string, never>;
 export interface operations {
+    UnconfirmedChapter_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                editionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnconfirmedChapterPurgeResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     AdminIngestion_importNovel: {
         parameters: {
             query?: never;
@@ -5000,6 +5487,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WorkMerge_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMergeResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
             };
             /** @description Not authenticated */
             401: {
@@ -6073,7 +6609,11 @@ export interface operations {
     };
     PassageComment_thread: {
         parameters: {
-            query?: never;
+            query?: {
+                hash?: string;
+                prev?: string;
+                next?: string;
+            };
             header?: never;
             path: {
                 chapterId: number;
@@ -6115,6 +6655,9 @@ export interface operations {
             query?: {
                 q?: string;
                 replyTo?: number;
+                hash?: string;
+                prev?: string;
+                next?: string;
             };
             header?: never;
             path: {
@@ -6457,6 +7000,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Chapter_findAllByEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                editionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterResponse"][];
                 };
             };
             /** @description Not authenticated */
@@ -7105,6 +7686,42 @@ export interface operations {
             };
         };
     };
+    LibraryEdition_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryNovelEditionResponse"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     LibraryBrowse_items: {
         parameters: {
             query?: {
@@ -7132,6 +7749,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryBrowseResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    LibraryNews_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryNewsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryNewsResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    LibraryNews_editions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEditionResponse"][];
                 };
             };
             /** @description Not authenticated */
@@ -7470,6 +8172,95 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    LibraryEdition_reading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                novelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryReadingResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    LibraryEdition_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                novelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryEditionMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEditionMoveResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -11124,6 +11915,46 @@ export interface operations {
             };
         };
     };
+    AnnotationAnchor_anchor: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                annotationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationAnchorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PassageComment_commentReactors: {
         parameters: {
             query?: never;
@@ -12255,6 +13086,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LatestReleaseResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Sheet_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Edition known already */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetReportResponse"];
+                };
+            };
+            /** @description Work and edition created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetReportResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Sheet_lookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetLookupResponse"][];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
                 };
             };
             /** @description Not authenticated */

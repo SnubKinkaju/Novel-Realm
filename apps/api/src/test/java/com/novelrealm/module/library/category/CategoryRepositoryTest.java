@@ -81,8 +81,11 @@ class CategoryRepositoryTest {
 
     private long novel(String slug) {
         return insert("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES (:name, 'Title ' || :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
+                    VALUES (:name, 'Title ' || :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, slug);
     }
 

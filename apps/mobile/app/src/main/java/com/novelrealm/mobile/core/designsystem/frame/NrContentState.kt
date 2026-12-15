@@ -93,12 +93,14 @@ internal fun NrCompactMessage(message: NrMessage, modifier: Modifier = Modifier)
     }
 }
 
-/** [icon] marks the button of the message's action, not the message itself. */
+/** [icon] marks the buttons of the message's actions that bring none, not the message itself. */
 @Composable
 internal fun NrMessageState(message: NrMessage, icon: ImageVector, modifier: Modifier = Modifier) {
     val text = listOf(message.title, message.detail).filter { it.isNotBlank() }.joinToString("\n")
-    val action = message.action?.takeIf { it.enabled }?.let { EmptyScreenCommand(it.label, icon, it.onClick) }
-    EmptyScreen(text, modifier, listOfNotNull(action))
+    val actions = listOfNotNull(message.action, message.other).filter { it.enabled }
+        .map { EmptyScreenCommand(it.label, it.icon ?: icon, it.onClick) }
+
+    EmptyScreen(text, modifier, actions)
 }
 
 @Composable

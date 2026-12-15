@@ -90,7 +90,7 @@ internal fun NrAppearance.CatalogBookDetail(book: NovelGridCard, close: () -> Un
     NrScreen(NrFrame.Detail(NrTopBarSpec(book.title, close))) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(NrSpace.lg),
             verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            this@CatalogBookDetail.NovelCover(book.coverUrl, null, Modifier.fillMaxWidth(CATALOG_COVER_WIDTH))
+            NovelCover(book.coverUrl, null, Modifier.fillMaxWidth(CATALOG_COVER_WIDTH))
             book.author?.let { NrText(NrTextRole.Body, it) }
         }
     }

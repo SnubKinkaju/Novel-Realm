@@ -14,10 +14,10 @@ The following table lists the thirteen business modules and what each owns, as t
 |---|---|
 | `account` | Accounts, registration and sign-in with a password or Google, the profile and its images, the sign-in limits, the admin allow-list and the directory through which other modules read members. |
 | `activity` | The "my comments" page: everything a member wrote under chapters and on passages, in one list. |
-| `catalog` | Novels, chapters and their blocks of text, genres, the browsing and search of the catalogue, and the rating sort. |
+| `catalog` | Novels, the editions that publish them, chapters and their blocks of text, genres, the browsing and search of the catalogue, the rating sort, the sheets members report from the sources and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the last two. |
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions and their suggestions, the GIF search proxy and the favourite GIFs, and the live stream of a chapter. |
 | `ingestion` | The mirror of novels and chapters from their source, on a schedule and from the admin endpoints. [Novel ingestion](../features/ingestion.md) describes it. |
-| `library` | Library entries and their reading statuses, shelves with their order, memberships and preferences, and the batch actions on a selection. |
+| `library` | Library entries and their reading statuses, shelves with their order, memberships and preferences, the batch actions on a selection, what is new for the editions of a library before the app reads their sources, and the move of an entry to another edition. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
 | `notification` | The bell and its read state, the notices of follows, the push devices and the push through FCM, and the stream of the bell. |
 | `passage` | Passage annotations anchored on a block of a chapter: comments, reactions, quotes and quote cards. |
@@ -76,13 +76,14 @@ flowchart LR
   module_activity -- "chapter, novel" --> module_catalog
   module_activity -- "authored" --> module_discussion
   module_activity -- "authored" --> module_passage
+  module_catalog -- "admin, directory, throttle" --> module_account
   module_discussion -- "directory" --> module_account
   module_discussion -- "chapter, novel" --> module_catalog
   module_discussion --> platform_stream
   module_ingestion -- "admin" --> module_account
-  module_ingestion -- "chapter, novel" --> module_catalog
+  module_ingestion -- "chapter, edition, novel" --> module_catalog
   module_library -- "directory" --> module_account
-  module_library -- "novel" --> module_catalog
+  module_library -- "edition, merge, novel" --> module_catalog
   module_messaging -- "admin, directory" --> module_account
   module_messaging -- "chapter, novel" --> module_catalog
   module_messaging -- "message" --> module_discussion
@@ -90,7 +91,7 @@ flowchart LR
   module_messaging -- "feed" --> module_social
   module_messaging --> platform_stream
   module_notification -- "directory" --> module_account
-  module_notification -- "chapter, novel" --> module_catalog
+  module_notification -- "chapter, merge, novel, sheet" --> module_catalog
   module_notification -- "message" --> module_discussion
   module_notification -- "entry" --> module_library
   module_notification -- "delivery" --> module_messaging
@@ -101,18 +102,18 @@ flowchart LR
   module_passage -- "live, mention, message, reaction, vote" --> module_discussion
   module_passage --> platform_storage
   module_reading -- "directory" --> module_account
-  module_reading -- "chapter, novel" --> module_catalog
-  module_reading -- "entry" --> module_library
+  module_reading -- "chapter, edition, merge, novel" --> module_catalog
+  module_reading -- "entry, migration" --> module_library
   module_review -- "directory" --> module_account
-  module_review -- "novel" --> module_catalog
+  module_review -- "merge, novel" --> module_catalog
   module_social -- "admin, directory" --> module_account
-  module_social -- "chapter" --> module_catalog
+  module_social -- "chapter, merge" --> module_catalog
   module_social -- "quote, quotecard" --> module_passage
   module_social --> platform_storage
 ```
 <!-- module-graph:end -->
 
-An arrow goes from the module that uses to the module or library it uses, labelled with the named interfaces it reaches; an arrow without a label reaches a whole library. Every module but `ingestion` and `release` also declares `platform.web`, and so does `platform.storage`: those arrows are left out to keep the graph readable. `catalog` and `account` depend on no other module, every other module but `release` reaches both and `release` depends on nothing at all. With eighteen nodes the graph is larger than the other diagrams of the guides, since it is the component view of the whole API.
+An arrow goes from the module that uses to the module or library it uses, labelled with the named interfaces it reaches; an arrow without a label reaches a whole library. Every module but `ingestion` and `release` also declares `platform.web`, and so does `platform.storage`: those arrows are left out to keep the graph readable. `account` depends on no other module and `catalog` on `account` alone, for the directory of members and the limits of the sheet reports; every other module but `release` reaches both and `release` depends on nothing at all. With eighteen nodes the graph is larger than the other diagrams of the guides, since it is the component view of the whole API.
 
 The graph is the one the code declares, not a drawing. `ModuleGraphGateTest` reads the modules with Spring Modulith and fails when the block between the two `module-graph` markers of this page differs from their declarations, and `mise api:module-graph` writes the block again. `ModularityGateTest` fails when the code reaches beyond what a module declares, cycles included. Both tests run with every test of the API, in `mise api:test` and in the API job of CI.
 
@@ -142,7 +143,8 @@ The following table lists every event, who publishes it and when, who listens an
 | `ReplyPostedEvent` | `discussion.thread` and `passage.comment` | A reply is posted: one event for the author of the thread and one for the author of the message it answers. | `notification.bell`, which writes a `COMMENT_REPLY`. | In the transaction |
 | `MentionPostedEvent` | `discussion.thread` and `passage.comment` | A message mentions someone not already told of it as a reply. | `notification.bell`, which writes a `MENTION`. | In the transaction |
 | `ReactionPostedEvent` | `discussion.comment` and `passage.comment` | A reader puts an emoji, or a vote for, on the message of someone else; removing one, and a vote against, publish nothing. | `notification.bell`, which writes a `REACTION` or grows the unread one of that message. | In the transaction |
-| `ChaptersAddedEvent` | `catalog.chapter`, called once per novel at the end of its import by the ingestion | A run stored chapters of a novel that had some already, never on its first import. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader whose library entry is `READING` or `PLAN_TO_READ`. | In the transaction |
+| `ChaptersAddedEvent` | `catalog.chapter`, called once per novel at the end of its import by the ingestion | A run stored chapters of a novel that had some already, never on its first import. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader whose library entry is `READING` or `PLAN_TO_READ` and who turned the automatic update of the library on. | In the transaction |
+| `ChaptersReportedEvent` | `catalog.sheet` | A sheet report added chapters past the latest one of an edition that had chapters, 20 at most, with the member who reported them. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader of that edition whose library entry is `READING` or `PLAN_TO_READ` and who turned the automatic update of the library on, the reporter excepted. | In the transaction |
 | `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, which rings the devices, and `notification.stream`. | After the commit |
 | `NotificationReadEvent` | `notification.bell` | A notification, or the whole bell, is marked read. | `notification.stream`, and `notification.push`, which sends the devices a silent message so that they clear the notifications read elsewhere. | After the commit |
 | `DiscussionChangedEvent` | `discussion.thread`, `discussion.comment` and `passage.comment` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes. | `discussion.live`, which tells the readers of the chapter. | After the commit |
@@ -174,7 +176,7 @@ In the production stack, the nginx of the web container passes `/api/notificatio
 
 Most responses of the API leave with the `no-store` that the security chain writes, but the chapters and the page of a novel are kept by the clients and revalidated. `RevalidationFilter` of `platform.web` gives the responses of the paths it is built with a weak ETag and `Cache-Control: max-age=0, private`, and answers `304` without a body to a request whose `If-None-Match` names that ETag. The server still builds the response; only the transfer is saved. A response stale from the start is revalidated at each use. Yet a client that cannot reach the server may still show it, which is how the app shows a novel and its chapters offline.
 
-Two configurations of `catalog` build the filter. `ChapterRevalidationConfig` covers `GET /api/chapters/{id}` and the chapter list `GET /api/chapters/novel/{novelId}`, which weighs hundreds of kilobytes for a long novel. `NovelRevalidationConfig` covers `GET /api/novels/{id}`, whose numeric path keeps the searches beside it out of the cache. The filter leaves alone a response that sets a cookie, such as one that renews the token, since a client that revalidated it later would receive a stale token. It also leaves alone every path it was not built with, because it holds the whole body until it is written and would stop the events of a stream. `RevalidationFilterTest` covers these cases.
+Two configurations of `catalog` build the filter. `ChapterRevalidationConfig` covers `GET /api/chapters/{id}` and the chapter lists `GET /api/chapters/novel/{novelId}` and `GET /api/editions/{editionId}/chapters`, which weigh hundreds of kilobytes for a long novel. The list of an edition is cut from the list of its novel and carries the ETag of that list, which changes whenever a chapter of the novel does. `NovelRevalidationConfig` covers `GET /api/novels/{id}`, whose numeric path keeps the searches beside it out of the cache. The filter leaves alone a response that sets a cookie, such as one that renews the token, since a client that revalidated it later would receive a stale token. It also leaves alone every path it was not built with, because it holds the whole body until it is written and would stop the events of a stream. `RevalidationFilterTest` covers these cases.
 
 ## Scheduled work
 

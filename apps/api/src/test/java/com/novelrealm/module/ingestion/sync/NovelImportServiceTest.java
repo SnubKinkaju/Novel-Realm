@@ -3,7 +3,9 @@ package com.novelrealm.module.ingestion.sync;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,6 +64,7 @@ class NovelImportServiceTest {
     void storesTheMissingChaptersAndCountsTheOthers() {
         when(source.sourceKey()).thenReturn(SOURCE);
         when(source.fetchNovel("saga")).thenReturn(SAGA);
+        when(source.novelAddress("saga")).thenReturn("/novels/saga");
         when(catalog.upsert(any())).thenReturn(new NovelImportResponse(NOVEL_ID, true));
         when(catalog.chapterNumbers(NOVEL_ID)).thenReturn(Set.of(1));
         when(source.listChapters("saga", 0, SOURCE_PAGE_SIZE)).thenReturn(new SourcePageResponse<>(
@@ -75,9 +78,27 @@ class NovelImportServiceTest {
         ImportResult result = importer.importNovel("saga");
 
         assertThat(result).isEqualTo(new ImportResult("saga", true, 1, 1, 1, 1));
-        verify(catalog).upsert(argThat(novel -> novel.status() == NovelStatus.COMPLETED && novel.sourceId() == 42));
+        verify(catalog).upsert(argThat(novel -> novel.status() == NovelStatus.COMPLETED && novel.sourceId() == 42
+                && novel.address().equals("/novels/saga")));
         verify(catalog).recordSync(NOVEL_ID, SAGA.freshness());
         verify(catalog).announceChapters(NOVEL_ID, List.of(3));
+        assertThat(progress.snapshot().active()).isNull();
+    }
+
+    @Test
+    void leavesTheChaptersOfANovelMembersReportedFirstToTheirReports() {
+        when(source.sourceKey()).thenReturn(SOURCE);
+        when(source.fetchNovel("saga")).thenReturn(SAGA);
+        when(source.novelAddress("saga")).thenReturn("/novels/saga");
+        when(catalog.upsert(any())).thenReturn(new NovelImportResponse(NOVEL_ID, false));
+        when(catalog.chaptersFromReports(NOVEL_ID)).thenReturn(true);
+
+        ImportResult result = importer.importNovel("saga");
+
+        assertThat(result).isEqualTo(new ImportResult("saga", false, 0, 0, 0, 0));
+        verify(catalog).recordSync(NOVEL_ID, SAGA.freshness());
+        verify(source, never()).listChapters(any(), anyInt(), anyInt());
+        verify(catalog, never()).addChapter(any());
         assertThat(progress.snapshot().active()).isNull();
     }
 

@@ -39,11 +39,12 @@ fun JourneyRule.journey(
 )
 
 /** The scrollable of the sheet over the screen: the tallest one that starts below the top. */
-internal fun UiDevice.sheetScrollable(what: String): UiObject2 = poll(what) {
-    findObjects(By.scrollable(true))
-        .filter { it.visibleBounds.top > displayHeight / SHEET_TOP_SHARE }
-        .maxByOrNull { it.visibleBounds.height() }
-}
+internal fun UiDevice.sheetScrollable(what: String): UiObject2 = poll(what) { shownSheetScrollable() }
+
+/** The scrollable of the sheet over the screen, null when it shows none: a list that fits its sheet does not scroll. */
+internal fun UiDevice.shownSheetScrollable(): UiObject2? = findObjects(By.scrollable(true))
+    .filter { it.visibleBounds.top > displayHeight / SHEET_TOP_SHARE }
+    .maxByOrNull { it.visibleBounds.height() }
 
 /** Flings the [list] down at most [times] times, then back up as far, stopping at either end. */
 internal fun flingBoth(times: Int, list: () -> UiObject2) {

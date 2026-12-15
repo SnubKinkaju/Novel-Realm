@@ -3,7 +3,7 @@ package com.novelrealm.mobile.di
 import android.content.Context
 import com.novelrealm.client.api.ChapterProgressApi
 import com.novelrealm.client.api.NovelReadingApi
-import com.novelrealm.mobile.BuildConfig
+import com.novelrealm.mobile.core.data.chaptertext.ChapterTextSource
 import com.novelrealm.mobile.core.data.download.ChapterFetcher
 import com.novelrealm.mobile.core.data.download.DownloadQueueStore
 import com.novelrealm.mobile.core.data.download.DownloadRepository
@@ -22,17 +22,18 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.textposition.TextPositionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
  * What the app keeps for reading without a network: the downloaded chapters, their queue and settings, and the reading
- * progress waiting for the server. The catalog and the progress repositories of the container read through it.
+ * progress waiting for the server. The catalog and the progress repositories of the container read through it. The
+ * queue reads the chapters where the reader reads them, [texts], which the container builds once it is asked for.
  */
 internal class OfflineGraph(
     context: Context,
     private val network: AppNetwork,
     private val scope: CoroutineScope,
     private val session: SessionStore,
+    private val texts: () -> ChapterTextSource,
 ) {
 
     private val appContext: Context = context.applicationContext
@@ -52,9 +53,8 @@ internal class OfflineGraph(
 
     val pendingProgressStore: PendingProgressStore by lazy { PendingProgressStore(appContext).also(session::register) }
 
-    // The client of the API without its logging, which would read a chapter whole before the queue could count it.
     val downloadRepository: DownloadRepository by lazy {
-        val fetcher = ChapterFetcher(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), network.json, Dispatchers.IO)
+        val fetcher = ChapterFetcher { chapterId, chapter -> texts().text(chapterId, chapter) }
         val queue = DownloadQueueStore(appContext, folders::queue)
 
         DownloadRepository(downloadedShelf, fetcher, queue, settingsStore, scope).also { session.register(it.session) }

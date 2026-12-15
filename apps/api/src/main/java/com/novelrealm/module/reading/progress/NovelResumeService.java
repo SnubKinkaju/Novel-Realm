@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.edition.EditionService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
+import com.novelrealm.module.library.entry.LibraryEntryService;
 import com.novelrealm.module.reading.resume.NovelResumeResponse;
 import com.novelrealm.module.reading.resume.NovelResumeResponse.FinishedChapter;
 import com.novelrealm.module.reading.resume.NovelResumeResponse.ResumeChapter;
@@ -28,18 +30,28 @@ public class NovelResumeService {
     private final NovelCatalogService novels;
     private final ChapterCatalogService catalog;
     private final ChapterProgressRepository repository;
+    private final LibraryEntryService libraryEntries;
+    private final EditionService editions;
 
-    NovelResumeService(NovelCatalogService novels, ChapterCatalogService catalog, ChapterProgressRepository repository) {
+    NovelResumeService(NovelCatalogService novels, ChapterCatalogService catalog, ChapterProgressRepository repository,
+            LibraryEntryService libraryEntries, EditionService editions) {
         this.novels = novels;
         this.catalog = catalog;
         this.repository = repository;
+        this.libraryEntries = libraryEntries;
+        this.editions = editions;
     }
 
-    /** Resolve catalog order and reader progress together; the progress of a chapter the list lacks is left out. */
+    /**
+     * Resolve catalog order and reader progress together, in the edition the reader follows the novel through, else
+     * in its default edition; the progress of a chapter the list lacks is left out. An id a merge absorbed resumes the
+     * work it went to.
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public NovelResumeResponse resolve(long userId, long novelId) {
-        novels.requireNovel(novelId);
-        List<ChapterResponse> chapters = catalog.chaptersOfNovel(novelId);
+    public NovelResumeResponse resolve(long userId, long requestedId) {
+        long novelId = novels.requireCurrentNovel(requestedId).id();
+        Long editionId = libraryEntries.editionOf(userId, novelId).orElseGet(() -> editions.defaultEditionOf(novelId));
+        List<ChapterResponse> chapters = catalog.chaptersOfEdition(editionId);
 
         if (chapters.isEmpty()) {
             return new NovelResumeResponse(0, 0, ResumeMode.EMPTY, null, null);

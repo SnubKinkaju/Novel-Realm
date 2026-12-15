@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -65,7 +66,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void keepsAQuote() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19, null))).thenReturn(CREATED);
+        when(quoteService.create(EMAIL, 4L, selection(1, 0, 19, null))).thenReturn(CREATED);
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -77,7 +78,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersOkWithTheFirstQuoteWhenTheSameRangeIsKeptAgain() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 0, 19, null)))
+        when(quoteService.create(EMAIL, 4L, selection(1, 0, 19, null)))
                 .thenReturn(new QuoteService.QuoteCreation(QUOTE, false));
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
@@ -90,13 +91,45 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void acceptsAnOptionalEndingBlockWithAnOffsetLocalToIt() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 9, 2, 3))).thenReturn(CREATED);
+        when(quoteService.create(EMAIL, 4L, selection(1, 9, 2, 3))).thenReturn(CREATED);
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blockIndex\":1,\"startOffset\":9,\"endOffset\":2,\"endBlockIndex\":3}"))
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson().isStrictlyEqualTo(QUOTE_JSON);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void passesTheTextAndTheHashesOfAnAppThatHashesItsBlocks() {
+        String hash = "0123456789abcdef";
+        CreateQuoteRequest hashed = new CreateQuoteRequest(1, 0, 2, 2, "Her\n\nblade", hash, null, hash, hash, hash);
+        when(quoteService.create(EMAIL, 4L, hashed)).thenReturn(CREATED);
+
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":2,\"endBlockIndex\":2,"
+                                + "\"text\":\"Her\\n\\nblade\",\"textHash\":\"" + hash + "\","
+                                + "\"nextHash\":\"" + hash + "\",\"endTextHash\":\"" + hash + "\","
+                                + "\"rangeHash\":\"" + hash + "\"}"))
+                .hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void refusesAHashOfAnotherShapeOrATextTooLong() {
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":2,\"rangeHash\":\"ABC\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("ANCHOR_INVALID");
+        assertThat(mvc.post().uri("/api/chapters/4/quotes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blockIndex\":1,\"startOffset\":0,\"endOffset\":2,\"text\":\""
+                                + "x".repeat(501) + "\"}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("QUOTE_TOO_LONG");
     }
 
     @Test
@@ -111,7 +144,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersBadRequestForAnEmptySelection() {
-        when(quoteService.create(EMAIL, 4L, new CreateQuoteRequest(1, 3, 4, null)))
+        when(quoteService.create(EMAIL, 4L, selection(1, 3, 4, null)))
                 .thenThrow(new ApiException(PassageErrorKind.SELECTION_EMPTY));
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
@@ -160,12 +193,15 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void tellsWhereAQuoteStandsToday() {
-        when(quoteService.resolveAnchor(EMAIL, 9L)).thenReturn(new QuoteAnchorResponse(false, -1, 4L, 7L));
+        when(quoteService.resolveAnchor(EMAIL, 9L)).thenReturn(
+                new QuoteAnchorResponse(false, -1, 4L, 7L, "0123456789abcdef", null, "fedcba9876543210", 1, null));
 
         assertThat(mvc.get().uri("/api/quotes/9/anchor"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
-                .isStrictlyEqualTo("{\"alive\": false, \"blockIndex\": -1, \"chapterId\": 4, \"novelId\": 7}");
+                .isStrictlyEqualTo("{\"alive\": false, \"blockIndex\": -1, \"chapterId\": 4, \"novelId\": 7,"
+                        + " \"textHash\": \"0123456789abcdef\", \"prevHash\": null,"
+                        + " \"nextHash\": \"fedcba9876543210\", \"blockCount\": 1, \"rangeHash\": null}");
     }
 
     @Test
@@ -208,5 +244,10 @@ class QuoteControllerTest {
     @Test
     void refusesAnAnonymousReader() {
         assertThat(mvc.get().uri("/api/me/quotes")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    private static CreateQuoteRequest selection(
+            int blockIndex, int startOffset, int endOffset, @Nullable Integer endBlock) {
+        return new CreateQuoteRequest(blockIndex, startOffset, endOffset, endBlock, null, null, null, null, null, null);
     }
 }

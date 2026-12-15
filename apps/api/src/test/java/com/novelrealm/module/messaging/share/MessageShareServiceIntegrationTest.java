@@ -44,8 +44,11 @@ class MessageShareServiceIntegrationTest {
         bob = api.member("Bob");
         carol = api.member("Carol");
         novel = jdbc.sql("""
-                INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id
+                WITH novel AS (
+                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                INSERT INTO novel_editions (novel_id, source, address, language)
+                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         api.follow(bob, alice);
         messages = MessagingApiClient.CHATS + "/" + api.open(alice, bob) + "/messages";
@@ -115,8 +118,9 @@ class MessageShareServiceIntegrationTest {
     @Test
     void aVeiledPostStaysVeiledForTheRecipientUntilRevealed() throws Exception {
         long chapter = jdbc.sql("""
-                INSERT INTO chapters(novel_id, chapter_number, title, content, created_at, updated_at)
-                VALUES (?, 1, 'Chapter', 'Text', now(), now()) RETURNING id
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now()
+                FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         long post = post(carol, "La fin", chapter);
         long id = share(alice, post, 201).get("id").asLong();

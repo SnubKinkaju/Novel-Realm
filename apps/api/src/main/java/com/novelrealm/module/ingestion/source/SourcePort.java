@@ -25,4 +25,13 @@ public interface SourcePort {
     SourcePageResponse<SourceChapterEntryResponse> listChapters(String slug, int offset, int limit);
 
     SourceChapterResponse fetchChapter(String slug, BigDecimal number);
+
+    /**
+     * The address of a novel at the source, as the app's extension of the source names its page: the path on the site,
+     * which keys the edition of the source, so that a report of the page finds the novel the ingestion stored.
+     */
+    String novelAddress(String slug);
+
+    /** The address of a chapter at the source, as the app's extension of the source names it. */
+    String chapterAddress(String slug, BigDecimal number);
 }

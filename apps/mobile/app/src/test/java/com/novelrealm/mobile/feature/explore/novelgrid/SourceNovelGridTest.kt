@@ -1,0 +1,95 @@
+package com.novelrealm.mobile.feature.explore.novelgrid
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryUiState
+import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
+import com.novelrealm.mobile.testing.SCREENSHOT_SDK
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val NOVEL_COUNT = 100
+private const val FAR_DOWN = 60
+
+/** The place of the browse of a source in its novels, kept as Mihon keeps it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
+class SourceNovelGridTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val display = NovelGridDisplay(BrowseLayout.List, 1, 1, BrowseMembership(mutableStateOf(
+        BrowseLibraryUiState())) {}, { _, _ -> }, null)
+
+    @Test
+    fun aNovelOpenedThenClosedLeavesTheGridWhereTheMemberLeftIt() {
+        val popular = listing("Popular")
+        var browsing by mutableStateOf(true)
+
+        // As the back stack does: the browse leaves the composition under the novel, and its saved state stays.
+        compose.setContent {
+            val saved = rememberSaveableStateHolder()
+
+            if (browsing) saved.SaveableStateProvider("browse") { Grid(popular) }
+        }
+
+        scrollFarDown()
+        compose.runOnIdle { browsing = false }
+        compose.runOnIdle { browsing = true }
+
+        compose.onNodeWithText("Popular $FAR_DOWN").assertExists()
+        compose.onNodeWithText("Popular 0").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRecreatedScreenOpensTheGridWhereTheMemberLeftIt() {
+        val popular = listing("Popular")
+        val restoration = StateRestorationTester(compose)
+
+        restoration.setContent { Grid(popular) }
+        scrollFarDown()
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Popular $FAR_DOWN").assertExists()
+        compose.onNodeWithText("Popular 0").assertDoesNotExist()
+    }
+
+    @Test
+    fun anotherListingOpensAtItsTop() {
+        var shown by mutableStateOf(listing("Popular"))
+
+        compose.setContent { Grid(shown) }
+        scrollFarDown()
+        compose.runOnIdle { shown = listing("Latest") }
+
+        compose.onNodeWithText("Latest 0").assertExists()
+    }
+
+    private fun scrollFarDown() {
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(FAR_DOWN)
+        compose.onNodeWithText("Popular 0").assertDoesNotExist()
+    }
+
+    /** A listing read anew at each collection: its first frame has no novel yet, as a page still loading. */
+    private fun listing(name: String): Flow<PagingData<SNovel>> =
+        flowOf(PagingData.from((0 until NOVEL_COUNT).map { SNovel("/$name/$it", "$name $it") }))
+
+    @Composable
+    private fun Grid(novels: Flow<PagingData<SNovel>>) = SourceNovelGrid(novels.collectAsLazyPagingItems(), display)
+}

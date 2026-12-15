@@ -136,6 +136,8 @@ The following table lists the variables that Compose sets, or that keep the defa
 | `NOVELREALM_VERSION` | none | The deployed server version. Older deployments also use it as the app version. |
 | `NOVELREALM_APP_VERSION` | `NOVELREALM_VERSION` when empty | The published APK version advertised by the API. Deploy supplies it through the release Compose override. |
 | `INGESTION_CRON` and the other `INGESTION_*` variables | see [Ingestion settings](#ingestion-settings) | The pace and the source of the ingestion. Compose does not pass them: to change one in the stack, add it to the `environment` of `api`. |
+| `PASSAGE_VERIFY_HASHES`, `PASSAGE_BACKFILL_ANCHORS` | `true` | The check of the passage hashes the app sends, and the backfill of the anchors at start, described in [Passage anchor settings](#passage-anchor-settings). Compose does not pass them either. |
+| `EXTENSIONS_INDEX_URL` | the `extensions/index.json` of the `main` branch on GitHub | Where the API reads the index of the extensions, described in [Extensions index settings](#extensions-index-settings). Compose does not pass it either. |
 | `VITE_USE_POLLING` | `true` in development | Makes Vite poll the files, since file events do not always cross a Docker bind mount. |
 | `VITE_API_URL` | `http://localhost:8080` in `apps/web/.env.development`, empty in `apps/web/.env.production` | Base address of the API for the web site. Empty in production, so that the bundle calls `/api/` on its own origin and nginx relays it: the same bundle works from any address. |
 
@@ -162,7 +164,7 @@ The following table lists the variables that the tasks of `tools/tasks/` read:
 | `hibernate.format_sql` and the `org.hibernate.SQL` logger | `true` and `debug` in the `dev` profile only | Every statement appears, formatted, in the logs of the development stack. Production logs none: in the load test the formatting alone took 5 % of the CPU and the log about 1 KB per request. An environment variable cannot turn it back on, since Spring lowercases the logger names it reads from the environment; a server that needs it for a while adds `-Dlogging.level.org.hibernate.SQL=debug` to the `JAVA_TOOL_OPTIONS` of the `api` container, next to the two options of the image. |
 | `server.tomcat.max-connections` | `SERVER_MAX_CONNECTIONS`, 20,000 | Tomcat's own default is 8,192, which the streams of open apps filled in the load test. The Hikari pool stays at 10 connections and the request threads at Tomcat's 200 platform threads, with virtual threads off: a larger pool only moved the wait into PostgreSQL, and virtual threads let every request wait for the pool at once until the heap ran out. |
 | `spring.servlet.multipart` | `8MB` per file, `9MB` per request | The transport limit of an upload; the limit of each kind of image is checked by the API, as [Security and privacy](../architecture/security.md#uploads) explains. |
-| `app.auth.throttle` | per email, address or account | The limits of the sign-in, the registration and the check of the current password, described in [Security and privacy](../architecture/security.md#sign-in-limits); `application-dev.yml` raises the limits per address for the web e2e specs. |
+| `app.auth.throttle` | per email, address, account or member | The limits of the sign-in, the registration and the check of the current password, described in [Security and privacy](../architecture/security.md#sign-in-limits), and of the sheet reports, 1,000 reports, 30 works created and 60,000 chapters added per member and hour, described in [Sheet reports](../features/sheets.md#who-may-report-and-how-much); `application-dev.yml` raises the limits per address for the web e2e specs. |
 | `spring.task.scheduling.pool.size` | `2` | The scheduler that the jobs of every module share, so that one slow job never holds back the heartbeat of the streams; [The API and its modules](../architecture/api.md#scheduled-work) lists the jobs. |
 | `springdoc.api-docs.enabled` | `false`, `true` in the `dev` profile and the tests | Production serves no description of its API. The other `springdoc` settings keep the committed `apps/api/openapi.json` stable: OpenAPI 3.0, keys sorted and pretty-printed, the records of query parameters flattened, `application/json` as the default media type. There is no Swagger UI. |
 | `server.request.header.forwarded.strategy` | `framework` | Behind the tunnel or nginx, requests reach Spring at `http://api:8080`. This setting trusts the `X-Forwarded-*` headers of the proxy to rebuild the public address, without which the Google sign-in fails with `redirect_uri_mismatch`. |
@@ -190,6 +192,27 @@ The block `novelrealm.ingestion` of `application.yml` sets the pace and the sour
 | `app.admin-emails` | `ADMIN_EMAILS` | empty | Comma-separated emails allowed to call the admin endpoints. |
 
 Of these variables, the base Compose file passes `INGESTION_ENABLED` and `ADMIN_EMAILS` only. [Novel ingestion](../features/ingestion.md) explains what a run does, and [Run the ingestion](../runbooks/run-the-ingestion.md) how to start and follow one.
+
+## Passage anchor settings
+
+The block `novelrealm.passage` of `application.yml` governs the anchors of the comments, reactions and quotes on a paragraph, which [Reading](../features/reading.md#passage-anchors) explains. Each value can be overridden by its environment variable, which Compose does not pass: to change one in the stack, add it to the `environment` of `api`. The following table lists them:
+
+| Property | Variable | Default | Role |
+|---|---|---|---|
+| `verify-hashes` | `PASSAGE_VERIFY_HASHES` | `true` | Compares the hashes of what the app writes with those of the text of the chapter, and logs what differs and a quote whose text differs. It never refuses: the app may read a text the site moved or edited since, and the row keeps the anchor the app wrote. Off, the API compares nothing and stores the anchor all the same. |
+| `backfill-anchors` | `PASSAGE_BACKFILL_ANCHORS` | `true` (`false` in the tests) | Fills, at every start, the neighbours of the reactions, comments, quotes and highlights written before the anchors kept them, and the excerpt of the comments. The job is idempotent: a row it filled is not read again. |
+
+The API has no metrics registry, so the `passage` module counts in its log, each kind of line numbered since the start. A paragraph the app hashed that the server's text holds at another index or between other neighbours writes `Passage anchor drift #n on chapter c block b: fields` at the level `INFO`: the site moved or edited the text around it, which is expected. A paragraph the server's text holds nowhere writes the warning `Passage hash mismatch #n on chapter c block b: fields`; a quote whose text differs writes `Passage text difference #n`, and the backfill ends with `Passage anchor backfill: n annotations filled.` A count of mismatches that grows means that the app and the server no longer split or hash a chapter alike, or that sites rewrite their chapters: the purge of the texts waits on it.
+
+## Extensions index settings
+
+The block `novelrealm.extensions` of `application.yml` says where the API reads the index of the extensions, the same `index.json` the app reads, with the site files it lists. The API checks a sheet report against it: the source must be listed, publish in the language reported and serve the addresses reported, as [Sheet reports](../features/sheets.md#the-index-of-the-extensions-on-the-server) explains. The following table lists the setting:
+
+| Property | Variable | Default | Role |
+|---|---|---|---|
+| `index-url` | `EXTENSIONS_INDEX_URL` | `https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json` | The address of the index, read through the resource loader of Spring: an `https:` address, a `file:` path or a `classpath:` resource. Each site file is read relative to it, at the `path` the index gives. |
+
+The API reads the index at the first report, keeps it for an hour, and keeps its last good copy when a later reading fails, trying again five minutes later. A local stack that tests extensions not yet merged into `main` points the variable at the folder of the repository, such as `file:/extensions/index.json` with the folder `extensions` mounted read-only into the `api` container: Compose passes neither, so both are added to the `api` service of a local override. The tests read the fixtures of `apps/api/src/test/resources/extensions` and never the network.
 
 ## The Android app build
 

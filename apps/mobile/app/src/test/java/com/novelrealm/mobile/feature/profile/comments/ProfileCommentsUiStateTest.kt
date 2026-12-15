@@ -52,6 +52,6 @@ class ProfileCommentsUiStateTest {
             chapterTitle = "", createdAt = "2026-12-05T12:00:00Z", edited = false, gifPreviewUrl = null,
             gifUrl = null, id = id, kind = kind, likes = 0, mentions = emptyList(), novelCoverUrl = null,
             novelId = 1, novelTitle = "Roman", passageExcerpt = null, reply = false, replyCount = 0,
-            spoiler = false, spoilerHidden = false,
+            spoiler = false, spoilerHidden = false, textHash = null, prevHash = null, nextHash = null,
         )
 }

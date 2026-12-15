@@ -62,6 +62,10 @@ public class UserEntity {
     @Column(length = 16)
     private @Nullable String language;
 
+    // Whether the member is told of the new chapters of their library, which the app also checks in the background.
+    @Column(nullable = false)
+    private boolean autoLibraryUpdate;
+
     protected UserEntity() {}
 
     /** The times are those of the creation until {@link #onCreate()} sets those of the insert. */
@@ -166,6 +170,14 @@ public class UserEntity {
 
     public void setLanguage(@Nullable String language) {
         this.language = language;
+    }
+
+    public boolean isAutoLibraryUpdate() {
+        return autoLibraryUpdate;
+    }
+
+    public void setAutoLibraryUpdate(boolean autoLibraryUpdate) {
+        this.autoLibraryUpdate = autoLibraryUpdate;
     }
 
     public @Nullable String getPreferences() {

@@ -79,7 +79,7 @@ fun NrNovelCard(card: NrNovelCardSpec, actions: NovelGridActions, modifier: Modi
         if (actions.onLongClick != null) onLongClick(label = select, action = null)
     }
     val cover: @Composable BoxScope.() -> Unit = {
-        owner.NovelArtwork(book.coverUrl, null, Modifier.fillMaxSize(), CoverFrame(shape =
+        NovelArtwork(book.coverUrl, null, Modifier.fillMaxSize(), CoverFrame(shape =
             MaterialTheme.shapes.extraSmall,
             artworkKey = card.artworkKey))
 
@@ -136,7 +136,7 @@ private fun NrAppearance.CardJacket(card: NrNovelCardSpec, modifier: Modifier = 
     val colors = appearance.colors
     val scheme = MaterialTheme.colorScheme
     Box(modifier.clip(NrShape.medium)) {
-        appearance.NovelCover(card.book.coverUrl, null, Modifier.fillMaxWidth(),
+        NovelCover(card.book.coverUrl, null, Modifier.fillMaxWidth(),
             CoverFrame(artworkKey = card.artworkKey))
         if (card.selected == true) {
             Box(Modifier.matchParentSize().background(colors.overlay).border(NrLayout.focusStroke,

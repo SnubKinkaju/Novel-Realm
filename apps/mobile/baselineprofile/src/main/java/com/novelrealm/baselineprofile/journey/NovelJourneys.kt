@@ -4,8 +4,12 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 
 private const val READER_FLINGS = 4
+private const val SOURCE_SHOWN_MS = 3_000L
+private val TAB_LABEL: Pattern = Pattern.compile("(?s).+")
 
 /**
  * Waits for the chapters of a novel page: its resume bar, which shows once the chapters and the reading position have
@@ -15,25 +19,68 @@ fun UiDevice.awaitNovelPage() {
     pollOnScreen("the chapters of the novel page") { findObject(NOVEL_RESUME) ?: findObject(NOVEL_CHAPTERS) }
 }
 
-/** Opens the page of [READER_NOVEL] through the search of Explorer, which finds it in the library or out of it. */
-fun UiDevice.openReaderNovel() {
-    openExploreTab()
-    searchExplore(READER_NOVEL)
-    clickUntil(NOVEL_RESUME, "the page of $READER_NOVEL") { findObject(exploreCover(READER_NOVEL)) }
+/** Opens the page of [READER_NOVEL] from the library of the account. */
+fun UiDevice.openReaderNovel() = openLibraryNovel(READER_NOVEL)
+
+/**
+ * Opens the page of the novel [title] from the library, on the first of its category tabs that shows its cover: the
+ * journeys read what the account keeps, which needs no site, and the page opens from the server as a member opens it.
+ * Each tab is opened once, the row scrolled sideways for those out of sight.
+ */
+fun UiDevice.openLibraryNovel(title: String) {
+    val cover = By.longClickable(true).hasDescendant(By.text(title))
+    val opened = mutableSetOf<String>()
+
+    clickUntil(NOVEL_RESUME, "the page of $title in the library") {
+        libraryTitle()?.let { findObject(cover) ?: null.also { openOtherTab(opened) } }
+    }
+}
+
+/** Opens the first category tab not in [opened], or scrolls the row sideways when it shows none. */
+private fun UiDevice.openOtherTab(opened: MutableSet<String>) {
+    val row = libraryTabRow() ?: return
+    val tab = row.findObjects(By.clickable(true))
+        .firstNotNullOfOrNull { tab -> tab.findObject(By.text(TAB_LABEL))?.text?.takeIf { it !in opened }?.to(tab) }
+
+    if (tab == null) {
+        row.scroll(Direction.RIGHT, 1f)
+    } else {
+        opened += tab.first
+        tab.second.click()
+    }
 }
 
 /**
- * Opens the Explorer tab and waits for its listings, which Explorer alone shows: the search button of the library
- * would answer for a tab that did not change, and a touch lost on the tab would not be tried again.
+ * Opens the Explorer tab on its sources, the extension of [BENCHMARK_SOURCE] added first when the sources do not list
+ * it: a phone the journeys run on for the first time has none.
  */
-fun UiDevice.openExploreTab() {
-    clickUntil(CATALOG_HEADER, "the Explorer tab") { tab(EXPLORE_TAB) }
+fun UiDevice.openSources() {
+    clickUntil(EXPLORE_TABS, "the Explorer tab") { tab(EXPLORE_TAB) }
+    findObject(SOURCES_TAB)?.click()
+
+    if (!wait(Until.hasObject(SOURCE_ROW), SOURCE_SHOWN_MS)) addSource()
 }
 
-/** From the catalog of Explorer, opens its search, which its tabs of results show, and types [title] in it. */
-fun UiDevice.searchExplore(title: String) {
-    clickUntil(NOVELS_TAB, "the search of Explorer") { findObject(SEARCH_BUTTON) }
-    await(TEXT_FIELD, "the search field").text = title
+/** From the sources, opens the browse of [BENCHMARK_SOURCE] on its popular novels. */
+fun UiDevice.openSource() {
+    clickUntil(BROWSE_LISTING, "the browse of $BENCHMARK_SOURCE") { findObject(SOURCE_ROW) }
+}
+
+/** From the browse of a source, searches it for [title] and waits for its cover in the results. */
+fun UiDevice.searchSource(title: String) {
+    clickUntil(TEXT_FIELD, "the search of the source") { findObject(SEARCH_BUTTON) }.text = title
+    pressEnter()
+    await(exploreCover(title), "$title in the results")
+}
+
+/** Adds the extension of [BENCHMARK_SOURCE] from the Extensions tab, then comes back to the sources. */
+private fun UiDevice.addSource() {
+    clickUntil(EXTENSION_ADD, "the extensions") { findObject(EXTENSIONS_TAB) }
+    findObjects(By.hasDescendant(SOURCE_ROW).hasDescendant(EXTENSION_ADD))
+        .minByOrNull { it.visibleBounds.height() }
+        ?.findObject(EXTENSION_ADD)
+        ?.click()
+    clickUntil(SOURCE_ROW, "the source $BENCHMARK_SOURCE") { findObject(SOURCES_TAB) }
 }
 
 /** The title of a cover, not the clickable title of a novel page, nor the text of a search field. */

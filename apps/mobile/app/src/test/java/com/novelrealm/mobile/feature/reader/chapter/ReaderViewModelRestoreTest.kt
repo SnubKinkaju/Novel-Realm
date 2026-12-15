@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.ChapterProgressResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
@@ -13,6 +15,7 @@ import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository as NovelMarks
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
@@ -205,8 +208,10 @@ class ReaderViewModelRestoreTest {
     private fun reader(handle: SavedStateHandle, positions: TextPositionStore = TextPositionStore()) = ReaderViewModel(
         savedStateHandle = handle,
         chapterRepository = ChapterRepository(chapterApi),
-        progressRepository = ProgressRepository(progressApi, textPositions = positions),
-        favoriteRepository = FavoriteRepository(FakeChapterFavoriteApi()),
+        marks = NovelMarks(
+            ProgressRepository(progressApi, textPositions = positions),
+            FavoriteRepository(FakeChapterFavoriteApi()),
+        ),
         preferencesStore = PreferencesStore(
             storage = InMemorySharedPreferences(),
             scope = CoroutineScope(mainDispatcherRule.dispatcher),
@@ -215,6 +220,7 @@ class ReaderViewModelRestoreTest {
         chapterActivity = ChapterActivityRepository(
             notificationRepository(FakeNotificationApi()),
             PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+            AnchorRepository(FakeAnnotationAnchorApi(), mainDispatcherRule.dispatcher),
         ),
     )
 }

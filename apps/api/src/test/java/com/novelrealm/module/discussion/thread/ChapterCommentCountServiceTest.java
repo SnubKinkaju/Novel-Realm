@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,12 +21,16 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
+import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 
 class ChapterCommentCountServiceTest {
 
     private static final long NOVEL_ID = 7L;
+    /** The work a merge moved the novel into. */
+    private static final long KEPT_ID = 8L;
     private static final long CHAPTER_ID = 1L;
     private static final String EMAIL = "reader@example.com";
     private static final long READER_ID = 3L;
@@ -48,6 +53,7 @@ class ChapterCommentCountServiceTest {
 
     @Test
     void countsTheMessagesOfTheChaptersOfANovelByTheNovelWithoutListingItsChapters() {
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
         when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of(count(2L, 5)));
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEqualTo(Map.of(2L, 5L));
@@ -75,16 +81,29 @@ class ChapterCommentCountServiceTest {
 
     @Test
     void countsNothingForANovelWithoutMessages() {
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
         when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of());
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEmpty();
     }
 
     @Test
+    void countsTheMessagesOfTheWorkAMergeMovedTheNovelInto() {
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(KEPT_ID));
+        when(commentRepository.countByNovel(KEPT_ID, BLOCKED.asParameter())).thenReturn(List.of(count(2L, 5)));
+
+        assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEqualTo(Map.of(2L, 5L));
+    }
+
+    @Test
     void answersMissingForAnUnknownNovel() {
-        when(novelCatalog.requireNovel(NOVEL_ID)).thenThrow(new NovelNotFoundException(NOVEL_ID));
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenThrow(new NovelNotFoundException(NOVEL_ID));
 
         assertThatThrownBy(() -> service.countsByNovel(EMAIL, NOVEL_ID)).isInstanceOf(NovelNotFoundException.class);
+    }
+
+    private static NovelResponse novel(long id) {
+        return new NovelResponse(id, "Saga", "Author", "", null, NovelStatus.ONGOING, Instant.EPOCH);
     }
 
     private static ChapterCommentCount count(long chapterId, long count) {

@@ -6,6 +6,7 @@ import com.novelrealm.baselineprofile.journey.READER_NOVEL
 import com.novelrealm.baselineprofile.journey.awaitLibrary
 import com.novelrealm.baselineprofile.journey.openChapter
 import com.novelrealm.baselineprofile.journey.openReaderNovel
+import com.novelrealm.baselineprofile.journey.openSources
 import com.novelrealm.baselineprofile.journey.openingMetrics
 import com.novelrealm.baselineprofile.journey.signInOnce
 import com.novelrealm.baselineprofile.screen.COMMENTS_NOVEL
@@ -21,19 +22,20 @@ import com.novelrealm.baselineprofile.screen.browseSettingsSheet
 import com.novelrealm.baselineprofile.screen.closeReviews
 import com.novelrealm.baselineprofile.screen.draftReview
 import com.novelrealm.baselineprofile.screen.editCategories
-import com.novelrealm.baselineprofile.screen.filterByGenre
+import com.novelrealm.baselineprofile.screen.globalSearch
 import com.novelrealm.baselineprofile.screen.journey
-import com.novelrealm.baselineprofile.screen.lookUpGenre
 import com.novelrealm.baselineprofile.screen.openDownloadQueue
-import com.novelrealm.baselineprofile.screen.openExplore
 import com.novelrealm.baselineprofile.screen.openFirstChapter
 import com.novelrealm.baselineprofile.screen.openHistory
 import com.novelrealm.baselineprofile.screen.openNovel
 import com.novelrealm.baselineprofile.screen.openReviews
 import com.novelrealm.baselineprofile.screen.openSettings
+import com.novelrealm.baselineprofile.screen.openSiteNovel
+import com.novelrealm.baselineprofile.screen.openSourceBrowse
+import com.novelrealm.baselineprofile.screen.pinSource
 import com.novelrealm.baselineprofile.screen.placeReading
 import com.novelrealm.baselineprofile.screen.quotePassage
-import com.novelrealm.baselineprofile.screen.scrollCatalog
+import com.novelrealm.baselineprofile.screen.scrollBrowse
 import com.novelrealm.baselineprofile.screen.scrollChapters
 import com.novelrealm.baselineprofile.screen.selectChapters
 import com.novelrealm.baselineprofile.screen.selectInLibrary
@@ -79,7 +81,7 @@ class LibraryScreenJourneys {
     fun downloadQueue() = benchmark.journey(setup = { device.openSettings() }) { device.openDownloadQueue() }
 }
 
-/** The catalog of Explorer: its opening apart from its scrolling, its search, its genre filter, and a lookup. */
+/** Explorer: its sources, the browse of a source apart from its scrolling, its search, the global search, a site. */
 class ExploreScreenJourneys {
 
     @get:Rule
@@ -89,19 +91,27 @@ class ExploreScreenJourneys {
     fun signIn() = signInOnce()
 
     @Test
-    fun openExplore() = benchmark.journey(setup = {}) { device.openExplore() }
+    fun openSources() = benchmark.journey(setup = {}) { device.openSources() }
 
     @Test
-    fun scrollExplore() = benchmark.journey(setup = { device.openExplore() }) { device.scrollCatalog() }
+    fun openBrowse() = benchmark.journey(setup = { device.openSources() }) { device.openSourceBrowse() }
 
     @Test
-    fun searchCatalog() = benchmark.journey(setup = { device.openExplore() }) { device.browseSearch() }
+    fun scrollBrowse() = benchmark.journey(setup = { device.openSourceBrowse() }) { device.scrollBrowse() }
 
     @Test
-    fun filterByGenre() = benchmark.journey(setup = { device.openExplore() }) { device.filterByGenre() }
+    fun searchSource() = benchmark.journey(setup = { device.openSourceBrowse() }) { device.browseSearch() }
 
     @Test
-    fun lookUpGenre() = benchmark.journey(setup = { device.openReaderNovel() }) { device.lookUpGenre() }
+    fun globalSearch() = benchmark.journey(setup = {
+        device.openSources()
+        device.pinSource()
+    }) { device.globalSearch() }
+
+    @Test
+    fun openSiteNovel() = benchmark.journey(setup = { device.openSourceBrowse() }, openingMetrics()) {
+        device.openSiteNovel()
+    }
 }
 
 /** The novel page: its opening apart from the scrolling of its chapters, their selection, and its reviews. */
