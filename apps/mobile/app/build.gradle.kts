@@ -103,6 +103,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
+        // The index of the extensions (site and theme files) the app downloads silently. One value, so the folder can
+        // move to a repository of its own without touching the code.
+        buildConfigField(
+            "String",
+            "EXTENSIONS_INDEX_URL",
+            "\"https://raw.githubusercontent.com/SnubKinkaju/Novel-Realm/main/extensions/index.json\"",
+        )
         firebaseValues.forEach { (field, value) -> buildConfigField("String", field, "\"$value\"") }
     }
 
@@ -256,10 +263,21 @@ val generateApiClient = tasks.register<GenerateTask>("generateApiClient") {
     importMappings = mapOf("JsonObject" to "kotlinx.serialization.json.JsonObject")
 }
 
-// AGP sets the output directory, build/generated/kotlin/generateApiClient, the same for every variant.
+// Of the extensions/ folder of the repository, the app reads the index, themes/, sites/ and the logos of icons/, at the
+// root of its assets: the files it falls back on offline, or before its first download. Its scripts, schemas and README
+// stay out of the APK.
+val extensionAssets = tasks.register<Sync>("extensionAssets") {
+    from(rootProject.file("../../extensions")) {
+        include("index.json", "themes/*.json", "sites/**/*.json", "icons/*.png", "icons/*.webp")
+    }
+}
+
+// AGP sets the output directories, build/generated/kotlin/generateApiClient and build/generated/assets/extensionAssets,
+// the same for every variant.
 androidComponents {
     onVariants { variant ->
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateApiClient, GenerateTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(extensionAssets) { it.destinationDirectory }
     }
 }
 
@@ -314,6 +332,13 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
+    implementation(libs.okhttp.brotli)
+    implementation(libs.okhttp.dnsoverhttps)
+    implementation(libs.androidx.webkit)
+    implementation(libs.jsoup)
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+    implementation(libs.string.similarity)
     implementation(libs.kotlinx.serialization.json)
 
     // Push notifications: Firebase Cloud Messaging without the google-services plugin, and WorkManager for the catch-up

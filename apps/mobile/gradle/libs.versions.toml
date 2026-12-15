@@ -39,6 +39,12 @@ profileinstaller = "1.4.1"
 # The trace sections of the openings of the app, which the journeys read with TraceSectionMetric. Compose already
 # resolves 1.2.0; the app declares what it calls.
 tracing = "1.2.0"
+# The sources engine, ported from Mihon and keiyoushi with the versions Mihon uses: the WebView that passes Cloudflare,
+# the HTML parser of the site themes, the paging of Explorer and the title similarity of the migration.
+webkit = "1.18.0"
+jsoup = "1.24.1"
+paging = "3.5.3"
+stringSimilarity = "0.1.0"
 
 [libraries]
 androidx-core = { group = "androidx.core", name = "core", version.ref = "core" }
@@ -62,6 +68,9 @@ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = 
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+# The client of the sites, as in Mihon: Brotli bodies, and DNS over HTTPS when the member picks a provider
+okhttp-brotli = { group = "com.squareup.okhttp3", name = "okhttp-brotli", version.ref = "okhttp" }
+okhttp-dnsoverhttps = { group = "com.squareup.okhttp3", name = "okhttp-dnsoverhttps", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
@@ -72,6 +81,12 @@ androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-
 # The ViewModels of each entry of a back stack, cleared once the entry leaves it; it shares the version of Lifecycle.
 androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleRuntimeKtx" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+# Sources engine
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
+androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
+string-similarity = { group = "com.aallam.similarity", name = "string-similarity-kotlin", version.ref = "stringSimilarity" }
 # Images
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 # Coil 3 has no network fetcher of its own: this one loads the images through the OkHttp client of the app

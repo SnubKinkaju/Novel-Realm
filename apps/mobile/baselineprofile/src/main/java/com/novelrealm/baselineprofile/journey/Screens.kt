@@ -21,10 +21,13 @@ internal val EXPLORE_TAB: BySelector = By.text("Explorer")
 internal val PROFILE_TAB: BySelector = By.text("Profil")
 internal val SEARCH_BUTTON: BySelector = By.desc("Rechercher")
 internal val TEXT_FIELD: BySelector = By.clazz("android.widget.EditText")
-// The library has a search button and a search field too: Explorer shows itself by its listings, its search by the
-// tabs of the results.
-internal val CATALOG_HEADER: BySelector = By.text("Populaire")
-internal val NOVELS_TAB: BySelector = By.text("Romans")
+// The library has a search button and a search field too: Explorer shows itself by its tabs, a browse by its listings.
+internal val SOURCES_TAB: BySelector = By.text("Sources")
+internal val EXTENSIONS_TAB: BySelector = By.text("Extensions")
+internal val EXPLORE_TABS: BySelector = By.hasDescendant(SOURCES_TAB).hasDescendant(EXTENSIONS_TAB)
+internal val SOURCE_ROW: BySelector = By.text(BENCHMARK_SOURCE)
+internal val EXTENSION_ADD: BySelector = By.desc("Ajouter")
+internal val BROWSE_LISTING: BySelector = By.text("Populaire")
 // The cover in the header of a novel page, which shows once the novel has loaded, before its chapters.
 internal val NOVEL_PAGE: BySelector = By.desc("Couverture du roman")
 internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*"))
@@ -34,7 +37,8 @@ internal val NOVEL_CHAPTERS: BySelector = By.text(Pattern.compile("\\d+ (chapitr
 // title, out of sight when the chapter opens at the position where the reading stopped.
 internal val READER_TEXT: BySelector =
     By.scrollable(true).hasDescendant(By.longClickable(true).text(Pattern.compile("(?s).{$PARAGRAPH_LENGTH,}")), 2)
-internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil de .*"))
+// The photo of the header of a profile, « Photo de profil : pseudo », and the one it opens, « Photo de profil de … ».
+internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil.*"))
 internal val PROFILE_QUOTES_TAB: BySelector = By.text("Citations")
 internal val NOTIFICATION_ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
 
