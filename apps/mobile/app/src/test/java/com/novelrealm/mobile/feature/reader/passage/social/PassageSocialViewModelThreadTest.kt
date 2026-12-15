@@ -7,6 +7,8 @@ import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
@@ -103,7 +105,7 @@ class PassageSocialViewModelThreadTest {
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
 
         return PassageSocialViewModel(chapterId, PassageRepository(passageActivityApi, passageCommentApi),
-            updates, composer)
+            updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))
     }
 
     private fun <T> answer(value: T): T = failure?.let { throw it } ?: value

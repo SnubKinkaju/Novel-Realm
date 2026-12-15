@@ -4,6 +4,9 @@ import com.novelrealm.mobile.core.data.preferences.OwnAvatar
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.MultipartBody
 import okio.Buffer
@@ -68,5 +71,71 @@ class UserRepositoryTest {
 
         withAvatars.deleteImage(ImageKind.AVATAR)
         assertEquals(OwnAvatar(1, "Lia", null), avatars.avatar.value)
+    }
+
+    @Test
+    fun theChoiceOfTheAutomaticUpdateIsWrittenOnlyWhenTheServerKeepsAnother() = runTest {
+        val written = mutableListOf<Boolean?>()
+        profileApi.onMe = { USER.copy(autoLibraryUpdate = false) }
+        profileApi.onUpdateMe = { request ->
+            written += request.autoLibraryUpdate
+            USER.copy(autoLibraryUpdate = request.autoLibraryUpdate == true)
+        }
+
+        val kept = listOf(repository.syncAutoLibraryUpdate(false), repository.syncAutoLibraryUpdate(true))
+
+        assertEquals(listOf(false, true), kept)
+        assertEquals(listOf<Boolean?>(true), written)
+    }
+
+    @Test
+    fun readsOfTheAccountAskedTogetherShareOneRequest() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        var requests = 0
+        profileApi.onMe = {
+            requests++
+            answer.await()
+            USER
+        }
+
+        val language = async { repository.getMe() }
+        val libraryUpdate = async { repository.getMe() }
+
+        runCurrent()
+        answer.complete(Unit)
+
+        val answers = listOf(language, libraryUpdate).map { it.await() }
+
+        assertEquals(listOf(ApiResult.Success(USER), ApiResult.Success(USER)), answers)
+        assertEquals(1, requests)
+
+        repository.getMe()
+
+        assertEquals(2, requests)
+    }
+
+    @Test
+    fun aReadLeftByItsCallerIsAskedAgainByTheOneThatWaitedForIt() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        var requests = 0
+        profileApi.onMe = {
+            requests++
+            answer.await()
+            USER
+        }
+
+        val left = async { repository.getMe() }
+
+        runCurrent()
+
+        val waiting = async { repository.getMe() }
+
+        runCurrent()
+        left.cancel()
+        runCurrent()
+        answer.complete(Unit)
+
+        assertEquals(ApiResult.Success(USER), waiting.await())
+        assertEquals(2, requests)
     }
 }

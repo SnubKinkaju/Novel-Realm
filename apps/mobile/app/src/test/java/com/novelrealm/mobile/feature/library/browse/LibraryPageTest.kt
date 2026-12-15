@@ -61,6 +61,16 @@ class LibraryPageTest {
     }
 
     @Test
+    fun aCoverIsAskedWithTheHeadersOfTheSourceOfItsNovel() {
+        val read = LibraryItemResponse("date", emptyList(), "member", followedNovel(1), 0, ReadingStatus.READING, 3)
+        val chikari = mapOf("Referer" to "https://chikari.moe/")
+        val state = LibraryUiState(coverHeaders = mapOf(1L to chikari))
+
+        assertEquals(chikari, state.coverOf(read).headers)
+        assertEquals(emptyMap<String, String>(), state.coverOf(read.copy(novel = followedNovel(2))).headers)
+    }
+
+    @Test
     fun badgesCountOnlyUnreadChaptersAndDoNotGoNegativeDuringUpdates() {
         val item = LibraryItemResponse("date", emptyList(), "member", followedNovel(1), 1, ReadingStatus.READING, 4)
         assertEquals(3L, item.unreadCount())

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.root
 
+import com.novelrealm.mobile.app.notify.display.LOCAL_NOTIFICATION_ID
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.data.account.FakeAuthApi
@@ -100,6 +101,20 @@ class AppRootViewModelTest {
 
         assertNull(viewModel.uiState.value.pendingTarget)
         assertEquals(listOf(30L), markedRead)
+    }
+
+    // The new chapters an update of the library found are the app's own notifications, which the server never sent.
+    @Test
+    fun aNotificationOfTheAppItselfOpensWithoutMarkingAnythingRead() = runTest {
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7L)
+
+        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val target = PushTarget(notificationId = LOCAL_NOTIFICATION_ID, novelId = 1, chapterId = 10)
+
+        viewModel.onAction(AppRootAction.NotificationOpened(target))
+
+        assertTrue(markedRead.isEmpty())
+        assertTrue(retries.isEmpty())
     }
 
     @Test

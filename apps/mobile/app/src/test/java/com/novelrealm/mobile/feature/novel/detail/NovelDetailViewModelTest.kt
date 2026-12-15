@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.novel.detail
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.sheet.NovelSite
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.ChapterDirection
 import com.novelrealm.mobile.feature.novel.filter.InheritedView
@@ -12,7 +13,6 @@ import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
@@ -82,17 +82,41 @@ class NovelDetailViewModelTest {
     }
 
     @Test
-    fun theChapterTheResumeBarOpensIsFetchedAheadForTheReaderOnceTheBarShowsIt() = runTest {
+    fun theChapterTheResumeBarOpensIsReadFromNoSourceBeforeTheMemberOpensIt() = runTest {
         val chapterAnswer = CompletableDeferred<List<ChapterResponse>>()
         backend.chapterAnswer = chapterAnswer
 
-        backend.viewModel()
-
-        assertEquals(emptyList<Long>(), backend.fetchedChapters)
-
+        val viewModel = backend.viewModel()
         chapterAnswer.complete(listOf(Chapter3, Chapter1, Chapter2))
 
-        assertEquals(listOf(Chapter2.id), backend.fetchedChapters)
+        assertEquals(Chapter2, viewModel.uiState.value.resumeChapter)
+        assertEquals(emptyList<Long>(), backend.fetchedChapters)
+    }
+
+    @Test
+    fun aNovelTheServerListsNoChapterOfReadsItsSitesOnceAsMihonDoes() = runTest {
+        backend.chapterAnswer = CompletableDeferred(emptyList())
+        backend.onSiteSync = {
+            backend.chapterAnswer = CompletableDeferred(listOf(Chapter1))
+            true
+        }
+
+        val viewModel = backend.viewModel()
+
+        assertEquals(1, backend.siteSyncs)
+        assertEquals(listOf(Chapter1), viewModel.uiState.value.orderedChapters)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun aSiteThatListsNoChapterEitherIsReadOnlyOnce() = runTest {
+        backend.chapterAnswer = CompletableDeferred(emptyList())
+
+        val viewModel = backend.viewModel()
+
+        assertEquals(1, backend.siteSyncs)
+        assertEquals(emptyList<ChapterResponse>(), viewModel.uiState.value.orderedChapters)
+        assertFalse(viewModel.uiState.value.isRefreshing)
     }
 
     @Test
@@ -116,6 +140,17 @@ class NovelDetailViewModelTest {
     }
 
     @Test
+    fun thePageNamesTheSiteOfTheNovelWithTheSourceItsGenresAreSearchedIn() = runTest {
+        val site = NovelSite(sourceId = 7L, name = "Alpha", installed = true, webUrl = "https://alpha.example.org/a")
+
+        backend.site = site
+
+        val viewModel = backend.viewModel()
+
+        assertEquals(site, viewModel.uiState.value.site)
+    }
+
+    @Test
     fun aFailedNovelShowsItsErrorAndRetryLoadsAgain() = runTest {
         backend.novelFailure = IOException("offline")
 
@@ -131,7 +166,7 @@ class NovelDetailViewModelTest {
     }
 
     @Test
-    fun theShowingDuringTheLoadRefreshesNothingAndALaterOneReloadsTheProgressButNotTheNovel() = runTest {
+    fun theShowingDuringTheLoadRefreshesNothingAndALaterOneAsksOnlyWhereToResume() = runTest {
         val novelAnswer = CompletableDeferred<NovelDetailResponse>()
         backend.novelAnswer = novelAnswer
 
@@ -144,9 +179,13 @@ class NovelDetailViewModelTest {
         assertEquals(bookmarksOfTheLoad, backend.bookmarkCalls)
 
         novelAnswer.complete(Novel)
+
+        val resumesOfTheLoad = backend.resumeCalls
+
         viewModel.onAction(NovelDetailAction.RefreshProgress)
-        assertEquals(callsOfTheLoad + 1, backend.progressCalls)
-        assertEquals(bookmarksOfTheLoad + 1, backend.bookmarkCalls)
+        assertEquals(callsOfTheLoad, backend.progressCalls)
+        assertEquals(bookmarksOfTheLoad, backend.bookmarkCalls)
+        assertEquals(resumesOfTheLoad + 1, backend.resumeCalls)
         assertEquals(1, backend.novelCalls)
     }
 
@@ -184,6 +223,7 @@ private class NovelBackendFake {
 
     var novelAnswer = CompletableDeferred(Novel)
     var novelFailure: Exception? = null
+    var site: NovelSite? = null
 
     var progressCalls = 0
         private set
@@ -220,6 +260,9 @@ private class NovelBackendFake {
     var bookmarkCalls = 0
         private set
 
+    var resumeCalls = 0
+        private set
+
     private val favoriteApi = FakeChapterFavoriteApi().apply {
         onListForNovel = { novelId ->
             bookmarkCalls += 1
@@ -229,13 +272,25 @@ private class NovelBackendFake {
 
     val gestures = InMemorySharedPreferences()
 
+    /** The reports of the chapters of the sites, which [onSiteSync] answers: true when the server took some. */
+    var siteSyncs = 0
+        private set
+
+    var onSiteSync: () -> Boolean = { false }
+
     fun viewModel() = NovelDetailViewModel(
         novelId = NOVEL_ID,
-        novelRepository = NovelRepository(novelApi, FakeGenreApi()),
+        novelRepository = NovelRepository(novelApi) { site },
         readingRepository = NovelReadingRepository(FakeNovelReadingApi().apply {
-            onResume = { NovelResumeResponse(null, ResumeMode.RESUME, 1, ResumeChapter(Chapter2.id, 2, 0), 3) }
+            onResume = {
+                resumeCalls += 1
+                NovelResumeResponse(null, ResumeMode.RESUME, 1, ResumeChapter(Chapter2.id, 2, 0), 3)
+            }
         }),
-        chapterRepository = ChapterRepository(chapterApi),
+        chapterRepository = ChapterRepository(chapterApi, siteSync = { _, _ ->
+            siteSyncs += 1
+            onSiteSync()
+        }),
         gestureStore = ChapterGestureStore(gestures),
         activityRepository = ChapterActivityRepository(
             progressRepository = ProgressRepository(progressApi),

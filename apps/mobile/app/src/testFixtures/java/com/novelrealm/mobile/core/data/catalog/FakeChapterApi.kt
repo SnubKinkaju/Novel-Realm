@@ -11,9 +11,12 @@ import com.novelrealm.client.model.ChapterResponse
 class FakeChapterApi : ChapterApi {
 
     var onFindAllByNovel: suspend (Long) -> List<ChapterResponse> = { emptyList() }
+    var onFindAllByEdition: suspend (Long) -> List<ChapterResponse> = { emptyList() }
     var onFindById: suspend (Long) -> ChapterDetailResponse = { throw UnsupportedOperationException() }
 
     override suspend fun findAllByNovel(novelId: Long): List<ChapterResponse> = onFindAllByNovel(novelId)
+
+    override suspend fun findAllByEdition(editionId: Long): List<ChapterResponse> = onFindAllByEdition(editionId)
 
     override suspend fun findById(id: Long): ChapterDetailResponse = onFindById(id)
 }

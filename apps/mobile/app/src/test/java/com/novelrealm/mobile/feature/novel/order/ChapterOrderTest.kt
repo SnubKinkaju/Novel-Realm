@@ -42,7 +42,7 @@ class ChapterOrderTest {
 
     @Test
     fun aBookmarkKeepsTheOrderedListOfAnUnfilteredPage() {
-        val page = NovelDetailUiState(NOVEL_ID, chapters = listOf(Early, Late, Offset),
+        val page = NovelDetailUiState(NOVEL_ID, chapters = listOf(Early, Late, Offset), ascending = true,
             filter = ChapterListFilter(sortBy = ChapterSort.ADDED_AT)).reordered()
 
         val bookmarked = page.copy(favoriteChapterIds = setOf(Late.id)).reordered()
@@ -52,7 +52,7 @@ class ChapterOrderTest {
 
     @Test
     fun readingAChapterOrdersAgainAPageFilteredOnItsUnreadChapters() {
-        val page = NovelDetailUiState(NOVEL_ID, chapters = listOf(Early, Late, Offset),
+        val page = NovelDetailUiState(NOVEL_ID, chapters = listOf(Early, Late, Offset), ascending = true,
             filter = ChapterListFilter(read = ReadFilter.UNREAD)).reordered()
 
         val read = page.copy(progress = mapOf(Late.id to ChapterProgress(chapterId = Late.id, read = true)))

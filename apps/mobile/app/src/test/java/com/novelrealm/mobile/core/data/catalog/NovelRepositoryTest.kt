@@ -1,16 +1,18 @@
 package com.novelrealm.mobile.core.data.catalog
 
-import com.novelrealm.client.api.GenreApi
 import com.novelrealm.client.api.NovelApi
-import com.novelrealm.client.model.ChapterDetailResponse
 import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.NovelDetailResponse
 import com.novelrealm.client.model.NovelStatus
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.offline.OfflineShelf
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.testing.ServerStub
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -37,6 +39,29 @@ private const val NOVEL_ID = 19L
 
 /** The requests the repository sends through the generated client, checked on the wire, and what it reads back. */
 class NovelRepositoryTest {
+
+    @Test
+    fun theReaderAndTheTextOfItsChapterAskingForTheBookAtOnceShareOneRequest() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var asked = 0
+        val repository = NovelRepository(FakeNovelApi().apply {
+            onFindById = { id ->
+                asked += 1
+                gate.await()
+                novelDetailResponse(id = id)
+            }
+        })
+
+        val reader = async { repository.cardBook(NOVEL_ID) }
+        val text = async { repository.cardBook(NOVEL_ID) }
+
+        runCurrent()
+        gate.complete(Unit)
+
+        assertEquals(NOVEL_ID, reader.await()?.id)
+        assertEquals(NOVEL_ID, text.await()?.id)
+        assertEquals(1, asked)
+    }
 
     @Test
     fun theFiltersBecomeTheQueryOfTheCatalogue() = runTest {
@@ -99,7 +124,7 @@ class NovelRepositoryTest {
             .client(OkHttpClient.Builder().addInterceptor(server).build())
             .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
             .build()
-        return NovelRepository(retrofit.create(NovelApi::class.java), retrofit.create(GenreApi::class.java), offline)
+        return NovelRepository(retrofit.create(NovelApi::class.java), offline)
     }
 }
 
@@ -107,7 +132,7 @@ class NovelRepositoryTest {
 private class RecordingShelf : OfflineShelf {
     val asked = mutableListOf<Long>()
 
-    override suspend fun chapter(chapterId: Long): ChapterDetailResponse? = null
+    override suspend fun chapter(chapterId: Long): ChapterText? = null
 
     override suspend fun chapters(novelId: Long): List<ChapterResponse> = emptyList()
 

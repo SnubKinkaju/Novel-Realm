@@ -15,10 +15,12 @@ import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
 import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
 import com.novelrealm.mobile.core.data.library.followedNovel
+import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateRequestStore
 import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.feature.library.download.LibraryDownloadViewModel
+import com.novelrealm.mobile.feature.library.update.LibraryUpdateViewModel
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
@@ -69,6 +71,7 @@ class LibraryScreenScreenshotTest {
 
         screenshots.provide(LibraryViewModel::class.java, library)
         screenshots.provide(LibraryDownloadViewModel::class.java, downloads)
+        screenshots.provide(LibraryUpdateViewModel::class.java, LibraryUpdateViewModel(LibraryUpdateRequestStore()))
 
         screenshots.capture("library", { screenshots.compose.onAllNodes(hasText(titles.first()))
             .fetchSemanticsNodes().isNotEmpty() }) {

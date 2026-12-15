@@ -4,9 +4,11 @@ import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.PageResponseQuoteResponse
+import com.novelrealm.client.model.PassageActivityResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.PassageReactionResponse
 import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 
 private const val CREATED_AT = "2026-01-01T00:00:00Z"
 private const val QUOTE_PAGE_SIZE = 20
@@ -56,8 +58,27 @@ fun blockActivity(
     reactions = reactions,
 )
 
-fun chapterActivity(blocks: List<BlockActivityResponse> = emptyList(), orphanedComments: Long = 0) =
-    ChapterActivityResponse(blocks = blocks, orphanedComments = orphanedComments)
+fun chapterActivity(
+    blocks: List<BlockActivityResponse> = emptyList(),
+    orphanedComments: Long = 0,
+    passages: List<PassageActivityResponse> = emptyList(),
+) = ChapterActivityResponse(blocks = blocks, orphanedComments = orphanedComments, passages = passages)
+
+/** The activity of a passage written as [anchor] says on the paragraph then at [blockIndex]. */
+fun passageActivity(
+    blockIndex: Int,
+    anchor: AnchorTrio,
+    commentCount: Long = 0,
+    reactions: List<EmojiTallyResponse> = emptyList(),
+): PassageActivityResponse = PassageActivityResponse(
+    blockIndex = blockIndex,
+    commentCount = commentCount,
+    myReactions = emptyList(),
+    nextHash = anchor.nextHash,
+    prevHash = anchor.previousHash,
+    reactions = reactions,
+    textHash = anchor.textHash,
+)
 
 fun passageReaction(
     blockIndex: Int,
@@ -66,7 +87,10 @@ fun passageReaction(
 ): PassageReactionResponse = PassageReactionResponse(
     blockIndex = blockIndex,
     myReactions = myReactions,
+    nextHash = null,
+    prevHash = null,
     reactions = reactions,
+    textHash = "",
 )
 
 /** A quote of chapter 1 of an untitled novel, taken at a fixed instant. */

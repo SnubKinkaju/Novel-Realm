@@ -29,7 +29,8 @@ class ChapterListSectionTest {
         val before = Instant.parse("2026-03-12T22:59:59Z")
         val zone = ZoneOffset.ofHours(1)
         val day = mutableStateOf(LocalDay.from(Clock.fixed(before, zone)))
-        val chapter = ChapterResponse(1, before.toString(), 1, 1, "La vigie")
+        val chapter = ChapterResponse(chapterNumber = 1, createdAt = before.toString(), id = 1, novelId = 1,
+            title = "La vigie", editionId = 1, address = null, publishedAt = null)
         val row = ChapterRowUiState(chapter, null, bookmarked = false, selected = false)
         val summary = ChapterListSummary(1, 1, filtered = false, ascending = true, failed = false)
         compose.setContent {

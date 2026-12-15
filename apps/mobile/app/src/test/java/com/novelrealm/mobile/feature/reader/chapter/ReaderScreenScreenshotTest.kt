@@ -4,11 +4,13 @@ import androidx.compose.ui.test.hasText
 import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.client.model.FrequentReactionResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.catalog.novelDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.chapterText
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -87,7 +89,7 @@ class ReaderScreenScreenshotTest {
     fun aChapterReadsOnItsPaperAboveItsDiscussion() {
         provideThePanels()
 
-        val chapter = chapterDetailResponse(chapters[1], paragraphs.joinToString("\n"))
+        val chapter = chapterText(chapters[1], paragraphs.joinToString("\n"))
         val state = ReaderUiState(route = ReaderRoute(NOVEL, CHAPTER), isLoading = false, chapter = chapter,
             book = novelDetailResponse(NOVEL, "Les Marées d’Ardent")).withChapters(chapters)
 
@@ -109,15 +111,16 @@ class ReaderScreenScreenshotTest {
 
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(scope = scope), notificationRepository())
 
+        val anchors = AnchorRepository(FakeAnnotationAnchorApi())
         screenshots.provide(ChapterQuoteViewModel::class.java,
-            ChapterQuoteViewModel(CHAPTER, QuoteRepository(FakeQuoteApi(), unusedApi())), quotesKey(CHAPTER))
+            ChapterQuoteViewModel(CHAPTER, QuoteRepository(FakeQuoteApi(), unusedApi()), anchors), quotesKey(CHAPTER))
         val passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi())
         val comments = CommentRepository(
             FakeChapterCommentApi().apply { onList = { _, _ -> chapterCommentPage(listOf(comment)) } },
             FakeChapterCommentFeedbackApi())
 
         screenshots.provide(PassageSocialViewModel::class.java, PassageSocialViewModel(CHAPTER, passages, updates,
-            composer), passagesKey(CHAPTER))
+            composer, anchors), passagesKey(CHAPTER))
         screenshots.provide(ChapterCommentsViewModel::class.java, ChapterCommentsViewModel(CHAPTER, comments, updates,
             composer), commentsKey(CHAPTER))
 

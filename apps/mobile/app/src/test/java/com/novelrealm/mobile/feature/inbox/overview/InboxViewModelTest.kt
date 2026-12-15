@@ -5,7 +5,6 @@ import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.model.SocialInboxResponse
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
@@ -87,7 +86,7 @@ class InboxViewModelTest {
     private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(),
         unusedApi<MemberSuggestionApi>())
 
-    private fun viewModel() = InboxViewModel(inbox, NovelRepository(FakeNovelApi(), FakeGenreApi()), relationships)
+    private fun viewModel() = InboxViewModel(inbox, NovelRepository(FakeNovelApi()), relationships)
 
     @Test
     fun theFirstPageCountsBothSourcesAndKeepsTheirOpaqueIds() = runTest {

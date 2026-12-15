@@ -58,8 +58,8 @@ class PassageSocialUiStateTest {
         val closed =
             openDraft().copy(draftBlock = BLOCK, gifPickerOpen = false, mentions = MentionSuggestionsUiState.Closed)
 
-        val same = closed.withThreadOpened(BLOCK)
-        val other = closed.withThreadOpened(BLOCK + 1)
+        val same = closed.withThreadOpened(BLOCK, moved = null)
+        val other = closed.withThreadOpened(BLOCK + 1, moved = null)
 
         assertEquals("@Alice superbe", same.draft)
         assertEquals(Gif, same.attachedGif)

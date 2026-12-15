@@ -1,0 +1,48 @@
+package com.novelrealm.mobile.feature.explore.globalsearch
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryUiState
+import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
+import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
+import com.novelrealm.mobile.testing.SCREENSHOT_SDK
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import com.novelrealm.mobile.testing.ScreenshotRule
+import java.io.IOException
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+private const val SOURCES = 12L
+
+/** The rows of a global search reorder as the sources answer: the list stays at its top while they do. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
+class GlobalSearchScreenTest {
+    @get:Rule val screen = ScreenshotRule()
+
+    @Test
+    fun theTopOfTheListStaysShownWhenItsFirstRowSinksBelowTheOthers() {
+        val searches = (1..SOURCES).map { id ->
+            SourceSearch(SourceEntry(id, "Source $id", "fr", true, pinned = false),
+                SearchItemResult.Error(IOException("offline")))
+        }
+
+        var state by mutableStateOf(GlobalSearchUiState(searchQuery = "mer", items = searches))
+        val membership = BrowseMembership(mutableStateOf(BrowseLibraryUiState())) {}
+        val links = GlobalSearchLinks(GlobalSearchNavigation({}, { _, _, _ -> }, { _, _ -> }), membership)
+        screen.show { GlobalSearchContent(state, links, {}) }
+        screen.compose.onNodeWithText("Source 1").assertIsDisplayed()
+
+        state = state.copy(items = searches.drop(1) + searches.first())
+        screen.compose.waitForIdle()
+
+        screen.compose.onNodeWithText("Source 2").assertIsDisplayed()
+    }
+}

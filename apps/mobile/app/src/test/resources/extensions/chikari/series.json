@@ -1,0 +1,41 @@
+{
+ "items": [
+  {
+   "id": 410,
+   "slug": "i-shall-seal-the-heavens",
+   "title": "I Shall Seal the Heavens",
+   "type": "",
+   "status": "completed",
+   "is_nsfw": false,
+   "chapter_count": 1616,
+   "cover_url": "https://cdn.example.org/novels/413/cover.webp",
+   "cover_thumbhash": "abc",
+   "latest_chapter": 1616.0,
+   "last_chapter_at": "2025-07-31T05:33:08.027468+00:00",
+   "rating": 8.8,
+   "rating_count": 12,
+   "views": 122836,
+   "medium": "novel"
+  },
+  {
+   "id": 7,
+   "slug": "a-quiet-river",
+   "title": "A Quiet River",
+   "type": "",
+   "status": "releasing",
+   "is_nsfw": false,
+   "chapter_count": 3,
+   "cover_url": "",
+   "cover_thumbhash": null,
+   "latest_chapter": 3.0,
+   "last_chapter_at": null,
+   "rating": null,
+   "rating_count": 0,
+   "views": 5,
+   "medium": "novel"
+  }
+ ],
+ "total": 74,
+ "limit": 36,
+ "offset": 36
+}

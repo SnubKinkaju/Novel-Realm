@@ -8,6 +8,7 @@ import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.VoteOnCommentRequest
+import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 
 /**
  * A [PassageCommentApi] that answers each call through its `on...` handler, which a test replaces to answer, record,
@@ -16,6 +17,12 @@ import com.novelrealm.client.model.VoteOnCommentRequest
 class FakePassageCommentApi : PassageCommentApi {
 
     var onThread: suspend (blockIndex: Int) -> List<PassageCommentResponse> = { emptyList() }
+
+    /** The anchors the thread requests named, null for a request by index only. */
+    val threadAnchors = mutableListOf<AnchorTrio?>()
+
+    /** The block indexes the thread requests named, in the same order. */
+    val threadBlocks = mutableListOf<Int>()
     var onComment: suspend (CreatePassageCommentRequest) -> PassageCommentResponse =
         { throw UnsupportedOperationException() }
     var onReactToComment: suspend (Long, ReactToCommentRequest) -> CommentReactionsResponse =
@@ -25,7 +32,18 @@ class FakePassageCommentApi : PassageCommentApi {
     var onCommentReactors: suspend (Long) -> List<ReactorResponse> = { emptyList() }
     var onDelete: suspend (Long) -> Unit = {}
 
-    override suspend fun thread(chapterId: Long, block: Int): List<PassageCommentResponse> = onThread(block)
+    override suspend fun thread(
+        chapterId: Long,
+        block: Int,
+        hash: String?,
+        prev: String?,
+        next: String?,
+    ): List<PassageCommentResponse> {
+        threadAnchors += hash?.let { AnchorTrio(it, prev, next) }
+        threadBlocks += block
+
+        return onThread(block)
+    }
 
     override suspend fun comment(
         chapterId: Long,

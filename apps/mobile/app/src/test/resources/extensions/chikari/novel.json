@@ -1,0 +1,68 @@
+{
+ "id": 410,
+ "slug": "i-shall-seal-the-heavens",
+ "title": "I Shall Seal the Heavens",
+ "type": "",
+ "status": "completed",
+ "is_nsfw": false,
+ "description": "A synthetic description.\n\nSecond paragraph.",
+ "year": null,
+ "chapter_count": 3,
+ "stored_chapter_count": 3,
+ "latest_number": 3.0,
+ "cover_url": "https://cdn.example.org/novels/413/cover.webp",
+ "cover_thumbhash": "abc",
+ "last_chapter_at": "2025-07-31T05:33:08.027468+00:00",
+ "rating": 8.8,
+ "rating_count": 12,
+ "views": 122836,
+ "comment_count": 37,
+ "review_count": 4,
+ "reading_mode": "text",
+ "medium": "novel",
+ "genres": [
+  {
+   "slug": "action",
+   "name": "Action"
+  },
+  {
+   "slug": "fantasy",
+   "name": "Fantasy"
+  }
+ ],
+ "tags": [
+  {
+   "id": 2895,
+   "name": "Synthetic Tag",
+   "is_spoiler": false
+  }
+ ],
+ "authors": [
+  {
+   "name": "Translator Name",
+   "slug": "translator",
+   "role": "translator"
+  },
+  {
+   "name": "耳根",
+   "slug": "耳根",
+   "role": "author"
+  }
+ ],
+ "alt_titles": [
+  "Demon Sealer",
+  "ISSTH",
+  "I Shall Seal the Heavens",
+  "我欲封天"
+ ],
+ "chapters_head": [
+  {
+   "number": 3.0,
+   "volume": "",
+   "title": "Chapter 3",
+   "lang": "en",
+   "created_at": "2025-07-31T05:32:59.262915+00:00"
+  }
+ ],
+ "chapters_tail": []
+}

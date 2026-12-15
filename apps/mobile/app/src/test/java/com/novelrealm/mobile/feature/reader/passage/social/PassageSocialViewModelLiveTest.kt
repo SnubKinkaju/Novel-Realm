@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -152,7 +154,7 @@ class PassageSocialViewModelLiveTest {
             notificationRepository())
 
         val viewModel = PassageSocialViewModel(CHAPTER_ID, PassageRepository(passageActivityApi, passageCommentApi),
-            updates, composer)
+            updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))
 
         viewModel.onAction(PassageSocialAction.OpenThread(OPEN_BLOCK))
         backgroundScope.launch { viewModel.uiState.collect {} }

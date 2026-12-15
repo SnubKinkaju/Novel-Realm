@@ -31,7 +31,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import com.novelrealm.client.model.ChapterDetailResponse
+import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
 import com.novelrealm.mobile.core.data.preferences.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
@@ -132,7 +132,7 @@ class AppThemePickerTest {
     @Test
     fun theReaderUsesTheAppPaletteForItsBarsAndSettingsAroundSepiaPaper() {
         val paper = ReaderPreferences(theme = ReaderTheme.SEPIA, inTextComments = false, inTextReactions = false)
-        val chapter = ChapterDetailResponse(1, "La mer monte.\n\n".repeat(32), "", 1L, 1L, "Les marées")
+        val chapter = ChapterText(1L, 1L, 1, "Les marées", "La mer monte.\n\n".repeat(32))
         val state = ReaderUiState(isLoading = false, chapter = chapter, preferences = paper)
         val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
         compose.setContent {

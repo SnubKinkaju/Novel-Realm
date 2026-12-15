@@ -1,0 +1,95 @@
+package com.novelrealm.mobile.core.sitenetwork.sites
+
+import android.content.Context
+import com.novelrealm.mobile.core.network.AuthInterceptor
+import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
+import com.novelrealm.mobile.core.network.LanguageInterceptor
+import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareInterceptor
+import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
+import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimitInterceptor
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import java.io.File
+import okhttp3.Dns
+import okhttp3.brotli.BrotliInterceptor
+import okhttp3.dnsoverhttps.DnsOverHttps
+import okhttp3.logging.HttpLoggingInterceptor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32], application = ScreenshotApplication::class)
+class SiteNetworkTest {
+
+    private val context: Context = RuntimeEnvironment.getApplication()
+
+    private val cache = File(context.cacheDir, "site_network_cache")
+
+    private fun network(doh: DohProvider? = null, log: ((String) -> Unit)? = null) =
+        SiteNetwork(SiteNetworkConfig(context, cache, doh, SiteUserAgent({ 150 }), log))
+
+    @Test
+    fun theSitesClientCarriesNothingOfTheNovelRealmApi() {
+        val client = network().client
+        val apiPieces = listOf(AuthInterceptor::class, LanguageInterceptor::class, CacheFallbackInterceptor::class)
+        val pieces = (client.interceptors + client.networkInterceptors).map { it::class }
+
+        assertTrue(pieces.none { it in apiPieces })
+    }
+
+    @Test
+    fun theClientRunsMihonsInterceptorsInMihonsOrder() {
+        val classes = network().client.interceptors.map { it::class }
+
+        assertEquals(listOf(UncaughtExceptionInterceptor::class, UserAgentInterceptor::class,
+            BrotliInterceptor::class, CloudflareInterceptor::class, RateLimitInterceptor::class), classes)
+    }
+
+    @Test
+    fun theClientLogsTheHeadersOfTheSitesOnlyWithTheVerboseLoggingAndNeverTheirCookies() {
+        val logging = network(log = {}).client.networkInterceptors.single() as HttpLoggingInterceptor
+
+        assertTrue(network().client.networkInterceptors.isEmpty())
+        assertEquals(HttpLoggingInterceptor.Level.HEADERS, logging.level)
+        assertTrue(headersRedacted(logging, "Cookie", "Set-Cookie", "Authorization"))
+    }
+
+    @Test
+    fun theClientSharesItsCookiesWithTheWebViewsAndCachesInItsOwnFolder() {
+        val network = network()
+        val client = network.client
+
+        assertSame(network.cookieJar, client.cookieJar)
+        assertEquals(cache, client.cache?.directory)
+    }
+
+    @Test
+    fun theClientWaitsAsMihonsDoes() {
+        val client = network().client
+
+        assertEquals(30_000, client.connectTimeoutMillis)
+        assertEquals(30_000, client.readTimeoutMillis)
+        assertEquals(120_000, client.callTimeoutMillis)
+    }
+
+    @Test
+    fun theClientResolvesThroughTheChosenProviderOnly() {
+        assertSame(Dns.SYSTEM, network().client.dns)
+        assertEquals("https://cloudflare-dns.com/dns-query",
+            (network(DohProvider.CLOUDFLARE).client.dns as? DnsOverHttps)?.url.toString())
+    }
+}
+
+/** Whether [logging] hides the values of the headers [names]: OkHttp keeps its list of them private. */
+private fun headersRedacted(logging: HttpLoggingInterceptor, vararg names: String): Boolean {
+    val field = HttpLoggingInterceptor::class.java.getDeclaredField("headersToRedact").apply { isAccessible = true }
+    val redacted = (field.get(logging) as Set<*>).map { it.toString().lowercase() }
+
+    return names.all { it.lowercase() in redacted }
+}

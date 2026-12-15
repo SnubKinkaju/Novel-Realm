@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -112,6 +113,33 @@ class ChapterCommentsViewModelTest {
             assertFalse(state.endReached)
             assertTrue(state.gifAvailable)
         }
+    }
+
+    @Test
+    fun theTotalIsAskedBesideTheFirstPageAndShowsOnceThePageIs() = runTest {
+        val asked = mutableListOf<String>()
+        val page = CompletableDeferred<Unit>()
+
+        count = 1
+        commentApi.onList = { _, index ->
+            asked += "page"
+            page.await()
+            chapterCommentPage(listOf(MyRoot), page = index, totalPages = 1)
+        }
+
+        commentApi.onCount = {
+            asked += "count"
+            CommentCountResponse(count)
+        }
+
+        val viewModel = viewModel()
+
+        assertEquals(setOf("page", "count"), asked.toSet())
+        assertEquals(0L, viewModel.uiState.value.total)
+
+        page.complete(Unit)
+
+        assertEquals(1L, viewModel.uiState.value.total)
     }
 
     @Test

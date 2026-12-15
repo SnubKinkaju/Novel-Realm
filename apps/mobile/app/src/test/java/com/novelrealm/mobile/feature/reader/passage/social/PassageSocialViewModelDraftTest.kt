@@ -8,6 +8,8 @@ import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.MentionPlace
@@ -85,7 +87,7 @@ class PassageSocialViewModelDraftTest {
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
 
         return PassageSocialViewModel(CHAPTER_ID, PassageRepository(FakePassageActivityApi(), passageCommentApi),
-            updates, composer)
+            updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))
     }
 
     /** The ViewModel with the thread of [BLOCK] open, where a draft can be sent. */

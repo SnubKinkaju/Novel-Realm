@@ -1,0 +1,35 @@
+{
+ "items": [
+  {
+   "number": 3.0,
+   "volume": "",
+   "title": "Chapter 3: Synthetic",
+   "lang": "en",
+   "created_at": "2025-07-31T05:32:59.262915+00:00"
+  },
+  {
+   "number": "2.50",
+   "volume": "",
+   "title": "",
+   "lang": "en",
+   "created_at": "2025-07-31T05:32:59Z"
+  },
+  {
+   "number": null,
+   "volume": "",
+   "title": "An entry without a number",
+   "lang": "en",
+   "created_at": null
+  },
+  {
+   "number": 1,
+   "volume": "",
+   "title": "Chapter 1",
+   "lang": "en",
+   "created_at": "not a date"
+  }
+ ],
+ "total": 4,
+ "limit": 100,
+ "offset": 0
+}

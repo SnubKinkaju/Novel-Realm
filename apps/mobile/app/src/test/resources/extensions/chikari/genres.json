@@ -1,0 +1,17 @@
+[
+ {
+  "slug": "action",
+  "name": "Action",
+  "count": 120
+ },
+ {
+  "slug": "fantasy",
+  "name": "Fantasy",
+  "count": 1738
+ },
+ {
+  "slug": "",
+  "name": "Unnamed",
+  "count": 1
+ }
+]

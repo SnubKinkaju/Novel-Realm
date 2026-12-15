@@ -14,8 +14,6 @@ import com.novelrealm.client.model.NovelResponse
 import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.feature.explore.catalog.ExploreAction
-import com.novelrealm.mobile.feature.explore.catalog.ExploreUiState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,8 +25,8 @@ class NovelLookupScreenTest {
     fun retriesOnlyTheFailedPageAndKeepsTheLoadedBookClickable() {
         val book = NovelResponse("Mira", null, "", "", 7L, NovelStatus.ONGOING, "Rivages")
         val error = ApiResult.Error(null, "Offline")
-        val page = mutableStateOf(ExploreUiState())
-        val actions = mutableListOf<ExploreAction>()
+        val page = mutableStateOf(NovelLookupUiState(isLoading = false))
+        val actions = mutableListOf<NovelLookupAction>()
         val opened = mutableListOf<Long>()
         var backs = 0
         compose.setContent {
@@ -38,22 +36,25 @@ class NovelLookupScreenTest {
         }
 
         compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_no_results_empty)).assertIsDisplayed()
-        compose.runOnIdle { page.value = ExploreUiState(error = error) }
+        compose.runOnIdle { page.value = NovelLookupUiState(isLoading = false, error = error) }
         compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.explore_connection_unavailable_message)).assertIsDisplayed()
         compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).performClick()
-        assertEquals(listOf(ExploreAction.Retry), actions)
+        assertEquals(listOf(NovelLookupAction.Retry), actions)
 
-        compose.runOnIdle { page.value = ExploreUiState(novels = listOf(book), pageError = error) }
+        compose.runOnIdle {
+            page.value = NovelLookupUiState(novels = listOf(book), isLoading = false, pageError = error)
+        }
 
         val row = hasText(book.title) and hasText(book.author) and hasClickAction()
         compose.onAllNodes(row).assertCountEquals(1)
         compose.onNode(row).performClick()
         assertEquals(listOf(book.id), opened)
         compose.onNodeWithText(appString(com.novelrealm.mobile.R.string.common_retry)).performClick()
-        assertEquals(listOf(ExploreAction.Retry, ExploreAction.LoadMore), actions)
+        assertEquals(listOf(NovelLookupAction.Retry, NovelLookupAction.LoadMore), actions)
 
         compose.runOnIdle {
-            page.value = ExploreUiState(novels = listOf(book, book.copy(id = 8, title = "Brumes")), endReached = true)
+            val books = listOf(book, book.copy(id = 8, title = "Brumes"))
+            page.value = NovelLookupUiState(books, isLoading = false, endReached = true)
         }
 
         compose.onNode(row).assertIsDisplayed()

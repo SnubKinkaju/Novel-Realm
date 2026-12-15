@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.account
 import com.novelrealm.client.api.ChapterMentionApi
 import com.novelrealm.client.api.PassageMentionApi
 import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 
 data class MentionQuery(val place: MentionPlace, val query: String?)
 
@@ -19,7 +20,14 @@ class FakeMentionApis : ChapterMentionApi, PassageMentionApi {
         block: Int,
         q: String?,
         replyTo: Long?,
-    ): List<MentionSuggestionResponse> = answer(MentionQuery(MentionPlace.Passage(chapterId, block, replyTo), q))
+        hash: String?,
+        prev: String?,
+        next: String?,
+    ): List<MentionSuggestionResponse> {
+        val anchor = hash?.let { AnchorTrio(it, prev, next) }
+
+        return answer(MentionQuery(MentionPlace.Passage(chapterId, block, replyTo, anchor), q))
+    }
 
     private suspend fun answer(query: MentionQuery): List<MentionSuggestionResponse> {
         queries += query

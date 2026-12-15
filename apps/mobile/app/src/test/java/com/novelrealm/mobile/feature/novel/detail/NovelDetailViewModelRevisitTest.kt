@@ -10,13 +10,13 @@ import com.novelrealm.client.model.ResumeMode
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
-import com.novelrealm.mobile.core.data.catalog.FakeGenreApi
 import com.novelrealm.mobile.core.data.catalog.FakeNovelApi
 import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.catalog.novelDetailResponse
 import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.reading.ChapterGestureStore
+import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.FakeNovelReadingApi
@@ -53,10 +53,7 @@ class NovelDetailViewModelRevisitTest {
     private var marksFail = false
     private var marksAsked = 0
 
-    private val novels = NovelRepository(
-        FakeNovelApi().apply { onFindById = { server.await(); Novel } },
-        FakeGenreApi(),
-    )
+    private val novels = NovelRepository(FakeNovelApi().apply { onFindById = { server.await(); Novel } })
 
     private val chapters = ChapterRepository(FakeChapterApi().apply {
         onFindAllByNovel = { server.await(); listOf(Chapter2, Chapter1) }
@@ -127,18 +124,21 @@ class NovelDetailViewModelRevisitTest {
         assertEquals(1, marksAsked)
     }
 
-    /** The marks of the refresh were asked before the chapter was read in the reader. */
+    /** The marks of the refresh were asked before the chapter was read in the reader, which recorded it meanwhile. */
     @Test
-    fun aReturnFromTheReaderDuringTheRefreshAsksForTheMarksAgain() {
+    fun aReturnFromTheReaderDuringTheRefreshShowsWhatTheReaderRecordedWithoutAskingAgain() {
         visitAndLeave()
         server = CompletableDeferred()
         marksAsked = 0
 
         val viewModel = open().second
+        activity.kept.record(NOVEL_ID, ChapterProgress(Chapter2.id, read = true))
         viewModel.onAction(NovelDetailAction.RefreshProgress)
         server.complete(Unit)
 
-        assertEquals(2, marksAsked)
+        assertEquals(1, marksAsked)
+        assertTrue(viewModel.uiState.value.isRead(Chapter2.id))
+        assertTrue(viewModel.uiState.value.isRead(Chapter1.id))
     }
 
     @Test

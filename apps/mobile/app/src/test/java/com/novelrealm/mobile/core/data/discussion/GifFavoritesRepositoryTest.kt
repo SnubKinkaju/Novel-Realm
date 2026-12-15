@@ -36,7 +36,7 @@ class GifFavoritesRepositoryTest {
         api.favorites.getValue(ALICE).removeAll { it.id == "cat" }
         repository.sync()
 
-        assertEquals(listOf("list", "import cat", "list", "list", "list"), api.calls)
+        assertEquals(listOf("list", "import cat", "list", "list"), api.calls)
         assertEquals(listOf(owl), repository.favorites().value)
     }
 
@@ -97,7 +97,7 @@ class GifFavoritesRepositoryTest {
         repository.sync()
 
         assertEquals(emptyList<Any>(), api.favorites.getValue(ALICE))
-        assertEquals(listOf("list", "list", "list", "remove cat", "remove dog", "list"), api.calls)
+        assertEquals(listOf("list", "list", "remove cat", "remove dog", "list"), api.calls)
     }
 
     @Test

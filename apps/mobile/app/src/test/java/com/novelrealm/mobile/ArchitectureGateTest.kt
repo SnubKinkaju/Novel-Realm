@@ -20,7 +20,7 @@ private val ALLOWED = mapOf(
     "core" to emptySet(),
 )
 
-private val CORE_CONCERNS = setOf("network", "data", "designsystem", "ui")
+private val CORE_CONCERNS = setOf("network", "sitenetwork", "data", "designsystem", "ui")
 private val APP_SEES_OF_A_FEATURE = listOf("Route", "Navigation", "Screen")
 private val GENERATED_APIS = listOf("$CLIENT.api", "$CLIENT.infrastructure")
 private val HTTP_LIBRARIES = listOf("retrofit2", "okhttp3")
@@ -108,21 +108,23 @@ class ArchitectureGateTest {
 
     @Test
     fun dataAndNetworkHoldNoCompose() {
-        val refused = importsRefused(listOf("core.data", "core.network")) { inPackage(it, "androidx.compose") }
+        val refused = importsRefused(listOf("core.data", "core.network", "core.sitenetwork")) {
+            inPackage(it, "androidx.compose")
+        }
 
         assertEquals(emptyList<String>(), refused)
     }
 
     @Test
     fun networkNeverReadsTheRepositoriesOrStores() {
-        val refused = importsRefused(listOf("core.network")) { inPackage(it, "$ROOT.core.data") }
+        val refused = importsRefused(listOf("core.network", "core.sitenetwork")) { inPackage(it, "$ROOT.core.data") }
 
         assertEquals(emptyList<String>(), refused)
     }
 
     @Test
     fun theDesignSystemKnowsNothingOfTheProduct() {
-        val product = listOf("$ROOT.core.data", "$ROOT.core.network", "$ROOT.core.ui", CLIENT)
+        val product = listOf("$ROOT.core.data", "$ROOT.core.network", "$ROOT.core.sitenetwork", "$ROOT.core.ui", CLIENT)
 
         assertEquals(emptyList<String>(), importsRefused(listOf("core.designsystem")) { reachesAny(it, product) })
     }
@@ -145,7 +147,7 @@ class ArchitectureGateTest {
 
     @Test
     fun onlyTheDataLayerAndTheContainerUseTheGeneratedApis() {
-        val places = listOf("app", "feature", "core.network", "core.designsystem", "core.ui")
+        val places = listOf("app", "feature", "core.network", "core.sitenetwork", "core.designsystem", "core.ui")
 
         assertEquals(emptyList<String>(), importsRefused(places) { reachesAny(it, GENERATED_APIS) })
     }

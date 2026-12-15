@@ -19,7 +19,7 @@ private const val BASE_URL = "http://localhost/"
 private const val JSON_MEDIA_TYPE = "application/json"
 private const val USER_JSON = """{"id":1,"pseudo":"Lia","email":"lia@example.org","bio":null,"avatarUrl":null,
     "bannerUrl":null,"provider":"GOOGLE","preferences":{"accent":"azure"},"createdAt":"2026-01-01T00:00:00Z",
-    "admin":false,"language":"fr"}"""
+    "admin":false,"language":"fr","autoLibraryUpdate":false}"""
 
 /** The requests the account sends through the generated client, and the answers it reads, checked on the wire. */
 class UserRepositoryWireTest {

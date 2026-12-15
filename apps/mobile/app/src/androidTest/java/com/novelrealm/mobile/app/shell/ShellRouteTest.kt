@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
+import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedScreen
 import org.junit.Assert.assertEquals
@@ -31,6 +32,19 @@ class ShellRouteTest {
         compose.onNodeWithContentDescription("Messages").performClick()
         compose.onNodeWithContentDescription(text(R.string.common_notifications_title)).performClick()
         compose.runOnIdle { assertEquals(listOf(MailboxRoute(), InboxRoute), destinations) }
+    }
+
+    @Test
+    fun theSearchOfTheFilOpensTheSearchForReaders() {
+        val destinations = mutableListOf<Any>()
+        compose.setContent {
+            NovelRealmTheme {
+                FeedScreen(feedNavigation({ destinations += it }) {})
+            }
+        }
+
+        compose.onNodeWithContentDescription(text(R.string.feed_search_readers_description)).performClick()
+        compose.runOnIdle { assertEquals(listOf(ReaderSearchRoute()), destinations) }
     }
 }
 

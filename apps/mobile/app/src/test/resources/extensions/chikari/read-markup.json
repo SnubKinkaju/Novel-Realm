@@ -1,0 +1,18 @@
+{
+ "number": 4.0,
+ "title": "Chapter 4",
+ "novel_title": "I Shall Seal the Heavens",
+ "novel_slug": "i-shall-seal-the-heavens",
+ "volume": "",
+ "lang": "en",
+ "created_at": "2025-07-31T05:31:07.740337+00:00",
+ "locked": false,
+ "lock_reason": "",
+ "club_block": null,
+ "protected_window": 0,
+ "prev_number": null,
+ "next_number": 2.5,
+ "latest_number": 3.0,
+ "receipt": "",
+ "body": "<strong>CH4 A Synthetic Heading </strong>\r\n\r\nA synthetic line with <em>emphasis</em> and a <Skill Acquired> notice.\r\n\r\n<p>A synthetic paragraph of its own.</p>\n"
+}

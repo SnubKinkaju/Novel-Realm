@@ -2,23 +2,32 @@ package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.ChapterProgressResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.catalog.ChapterRepository
 import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
 import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
 import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.chaptertext.ChapterTextSource
+import com.novelrealm.mobile.core.data.chaptertext.ServerChapterText
+import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
+import com.novelrealm.mobile.core.data.chaptertext.siteError
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository as NovelMarks
+import com.novelrealm.mobile.core.data.reading.ChapterProgress
 import com.novelrealm.mobile.core.data.reading.FakeChapterFavoriteApi
 import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
 import com.novelrealm.mobile.core.data.reading.FavoriteRepository
 import com.novelrealm.mobile.core.data.reading.ProgressRepository
 import com.novelrealm.mobile.core.data.reading.chapterProgress
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.reader.failure.ReaderSiteFailure
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -34,6 +43,10 @@ import org.junit.Test
 
 private const val NOVEL_ID = 5L
 private const val SAVED_PERCENT = 40
+
+/** Older than the marks the app keeps stand in for the server's. */
+private const val MARKS_AGE = 120_000L
+private const val PAGE = "https://chikari.moe/novels/la-vigie/2"
 
 private val First = chapterResponse(id = 21L, novelId = NOVEL_ID, chapterNumber = 1)
 private val Second = chapterResponse(id = 22L, novelId = NOVEL_ID, chapterNumber = 2)
@@ -79,22 +92,34 @@ class ReaderViewModelLoadingTest {
         }
     }
 
-    private val repository = ChapterRepository(chapterApi)
+    /** What the site of the edition says of the chapters, when it withholds them. */
+    private var withheld: SiteFailure? = null
+
+    private val texts = ChapterTextSource { id, chapter ->
+        withheld?.let { siteError(it, PAGE) } ?: ServerChapterText(chapterApi).text(id, chapter)
+    }
+
+    private val repository = ChapterRepository(chapterApi, texts = texts)
 
     @Test
-    fun theChapterIsFetchedWithoutWaitingForTheChapterList() = runTest {
+    fun theChapterIsReadOnceItsListSaysWhereFromAndTheListIsAskedForOnce() = runTest {
         listGate = CompletableDeferred()
         progress = listOf(chapterProgress(chapterId = Second.id, scrollPosition = SAVED_PERCENT))
 
         val reader = readerViewModel(Second.id)
 
+        assertNull(reader.uiState.value.chapter)
+        assertEquals(emptyList<Long>(), chapterRequests)
+
+        listGate?.complete(Unit)
+
         val opened = reader.uiState.value
+
         assertEquals(Second.id, opened.chapter?.id)
         assertEquals(SAVED_PERCENT, opened.initialPercent)
-        assertNull(opened.nextChapter)
-        listGate?.complete(Unit)
-        assertEquals(First, reader.uiState.value.previousChapter)
-        assertEquals(Third, reader.uiState.value.nextChapter)
+        assertEquals(First, opened.previousChapter)
+        assertEquals(Third, opened.nextChapter)
+        assertEquals(listOf(NOVEL_ID), listRequests)
     }
 
     @Test
@@ -177,11 +202,85 @@ class ReaderViewModelLoadingTest {
         assertEquals(SAVED_PERCENT, reader.uiState.value.initialPercent)
     }
 
-    private fun readerViewModel(chapterId: Long) = ReaderViewModel(
+    @Test
+    fun aChapterItsSiteWithholdsSaysWhyAndARetryReadsItOnceItCan() = runTest {
+        withheld = SiteFailure.CHALLENGE
+
+        val reader = readerViewModel(Second.id)
+
+        assertEquals(ReaderSiteFailure(SiteFailure.CHALLENGE, PAGE), reader.uiState.value.siteFailure)
+        assertNull(reader.uiState.value.chapter)
+
+        withheld = null
+        reader.onAction(ReaderAction.Retry)
+
+        assertNull(reader.uiState.value.siteFailure)
+        assertEquals(Second.id, reader.uiState.value.chapter?.id)
+    }
+
+    @Test
+    fun theChapterOpensOnThePositionTheAppKeepsWithoutWaitingForTheServer() = runTest {
+        progressGate = CompletableDeferred()
+
+        val marks = novelMarks().apply {
+            kept.startEmpty(NOVEL_ID)
+            kept.record(NOVEL_ID, ChapterProgress(Second.id, scrollPosition = SAVED_PERCENT))
+        }
+
+        val reader = readerViewModel(Second.id, marks)
+
+        assertEquals(Second.id, reader.uiState.value.chapter?.id)
+        assertEquals(SAVED_PERCENT, reader.uiState.value.initialPercent)
+        assertFalse(reader.uiState.value.isLoading)
+    }
+
+    @Test
+    fun marksKeptLongAgoOpenTheChapterAndTheServersFollowItOnceTheyArrive() = runTest {
+        val marks = novelMarks().apply { kept.startEmpty(NOVEL_ID) }
+
+        time += MARKS_AGE
+        progressGate = CompletableDeferred()
+        progress = listOf(chapterProgress(chapterId = Second.id, read = true))
+
+        val reader = readerViewModel(Second.id, marks)
+
+        assertEquals(Second.id, reader.uiState.value.chapter?.id)
+        assertFalse(reader.uiState.value.isRead)
+
+        progressGate?.complete(Unit)
+
+        assertTrue(reader.uiState.value.isRead)
+    }
+
+    @Test
+    fun aChapterFinishedInTheReaderIsReadForThePageOfTheNovelWithoutAskingTheServer() = runTest {
+        val marks = novelMarks()
+        val reader = readerViewModel(Second.id, marks)
+
+        reader.onAction(ReaderAction.Finish)
+
+        assertEquals(true, marks.kept.of(NOVEL_ID)?.progress?.get(Second.id)?.read)
+    }
+
+    @Test
+    fun aFailureOfTheServerIsNoFailureOfTheSite() = runTest {
+        offline = true
+
+        val reader = readerViewModel(Second.id)
+
+        assertNull(reader.uiState.value.siteFailure)
+        assertTrue(reader.uiState.value.error != null)
+    }
+
+    private var time = 0L
+
+    private fun novelMarks() =
+        NovelMarks(ProgressRepository(progressApi), FavoriteRepository(FakeChapterFavoriteApi()), clock = { time })
+
+    private fun readerViewModel(chapterId: Long, marks: NovelMarks = novelMarks()) = ReaderViewModel(
         savedStateHandle = SavedStateHandle(mapOf("novelId" to NOVEL_ID, "chapterId" to chapterId)),
         chapterRepository = repository,
-        progressRepository = ProgressRepository(progressApi),
-        favoriteRepository = FavoriteRepository(FakeChapterFavoriteApi()),
+        marks = marks,
         preferencesStore = PreferencesStore(
             storage = InMemorySharedPreferences(),
             scope = CoroutineScope(mainDispatcherRule.dispatcher),
@@ -190,6 +289,7 @@ class ReaderViewModelLoadingTest {
         chapterActivity = ChapterActivityRepository(
             notificationRepository(FakeNotificationApi()),
             PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
+            AnchorRepository(FakeAnnotationAnchorApi(), mainDispatcherRule.dispatcher),
         ),
     )
 }

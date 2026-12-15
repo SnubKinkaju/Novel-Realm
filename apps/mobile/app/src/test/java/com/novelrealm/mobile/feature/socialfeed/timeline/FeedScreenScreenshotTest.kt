@@ -1,12 +1,30 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.PostContentResponse
 import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostKind
+import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
@@ -15,6 +33,13 @@ import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrScreen
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBar
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
+import com.novelrealm.mobile.core.designsystem.navigation.NavigationBar
+import com.novelrealm.mobile.core.designsystem.navigation.NavigationDestination
+import com.novelrealm.mobile.core.designsystem.navigation.NavigationItems
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -22,6 +47,7 @@ import com.novelrealm.mobile.testing.ScreenshotRule
 import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -30,7 +56,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The Fil on « Abonnements », with a note on a book, a review and a plain note. */
+/** The Fil on « Abonnements », with a note on a book, a review and a plain note, and the search of its bar. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
@@ -65,10 +91,58 @@ class FeedScreenScreenshotTest {
         }
     }
 
-    private fun model(community: Boolean): FeedViewModel {
+    @Test
+    fun theSearchOfTheBarOpensTheSearchForReaders() {
+        var searches = 0
+        val navigation = FeedNavigation({ searches++ }, {}, {}, {}, {}, { _, _ -> })
+        val compose = screenshots.compose
+        screenshots.show { FeedScreen(navigation, following = model(community = false), community = model(true)) }
+
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.feed_search_readers_description))
+            .performClick()
+
+        compose.runOnIdle { assertEquals(1, searches) }
+    }
+
+    @Test
+    fun scrollingTheFeedDownHidesTheBottomBarAndScrollingUpBringsItBack() {
+        val bar = NrHidingBarState()
+        val navigation = FeedNavigation({}, {}, {}, {}, {}, { _, _ -> }, bottomBar = bar)
+        val older = (4L..15L).map { id ->
+            socialPost(id, "2024-10-${id.toString().padStart(2, '0')}T09:00:00Z", text = "Note $id du fil")
+        }
+
+        val compose = screenshots.compose
+        screenshots.show {
+            NrScreen(NrFrame.Tab(bottomBar = { NrHidingBar({ bar.hidden }, Modifier.testTag(BAR)) { TabBar() } })) {
+                FeedScreen(navigation, Modifier.padding(it), following = model(false, posts + older),
+                    community = model(true))
+            }
+        }
+
+        compose.waitUntil(LOAD_TIMEOUT) { compose.onAllNodes(hasText(posts.first().content?.text.orEmpty()))
+            .fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(BAR).assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeUp(startY = height * SWIPE_FROM, endY = top) }
+        compose.onNodeWithTag(BAR).assertIsNotDisplayed()
+        screenshots.record("feed-bar-hidden")
+        compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + SHORT_SWIPE) }
+
+        compose.onNodeWithTag(BAR).assertIsDisplayed()
+    }
+
+    @Composable
+    private fun TabBar() {
+        val tabs = listOf(NavigationDestination(0, "Bibliothèque", Icons.Outlined.CollectionsBookmark),
+            NavigationDestination(1, "Fil", Icons.AutoMirrored.Outlined.Article))
+
+        NavigationBar(NavigationItems(tabs, 1) {})
+    }
+
+    private fun model(community: Boolean, shown: List<SocialPostResponse> = posts): FeedViewModel {
         val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
             override suspend fun feed(scope: SocialFeedApi.ScopeFeed?, cursor: String?, limit: Int?) =
-                CursorPageResponseSocialPostResponse(if (community) emptyList() else posts, null)
+                CursorPageResponseSocialPostResponse(if (community) emptyList() else shown, null)
         }
 
         val scope = CoroutineScope(Dispatchers.Main)
@@ -79,5 +153,12 @@ class FeedScreenScreenshotTest {
 
         return FeedViewModel(SocialFeedRepository(feed, community), publications, members.relationships,
             members.members, outbox)
+    }
+
+    private companion object {
+        const val BAR = "bottom bar"
+        const val LOAD_TIMEOUT = 5_000L
+        const val SHORT_SWIPE = 300f
+        const val SWIPE_FROM = 0.7f
     }
 }

@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.data.reading.ChapterActivityRepository as NovelMarks
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.di.AppContainerOwner
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
@@ -242,10 +243,10 @@ internal class ReaderPageRobot(private val compose: ReaderRule) {
         viewModel = ReaderViewModel(
             savedStateHandle = handle,
             chapterRepository = container.chapterRepository,
-            progressRepository = container.progressRepository,
-            favoriteRepository = container.favoriteRepository,
+            marks = NovelMarks(container.progressRepository, container.favoriteRepository),
             preferencesStore = container.preferencesStore,
-            chapterActivity = ChapterActivityRepository(container.notificationRepository, container.passageRepository),
+            chapterActivity = ChapterActivityRepository(container.notificationRepository, container.passageRepository,
+                container.anchorRepository),
         )
 
         show { Reader() }
