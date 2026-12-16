@@ -162,6 +162,7 @@ internal class NovelRefresh(
             it.copy(phase = if (failure == null) ChapterListPhase.READY else ChapterListPhase.FAILED,
                 hold = ListingHold.None)
         }
+
         failure?.let(onFailure)
     }
 }
