@@ -1,11 +1,12 @@
 {
   "schema": 1,
-  "revision": 3,
+  "revision": 4,
   "minAppEngine": 1,
   "key": "royalroad",
   "name": "Royal Road",
   "language": "en",
   "baseUrl": "https://www.royalroad.com",
+  "coverHosts": ["https://www.royalroadcdn.com"],
   "kotlin": "RoyalRoad",
   "icon": "icons/royalroad.png",
   "contentRating": "safe",

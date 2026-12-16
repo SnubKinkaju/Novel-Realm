@@ -1,11 +1,12 @@
 {
   "schema": 1,
-  "revision": 4,
+  "revision": 5,
   "minAppEngine": 1,
   "key": "novelbin",
   "name": "NovelBin",
   "language": "en",
   "baseUrl": "https://novelbin.com",
+  "coverHosts": ["https://images.nbreader.com"],
   "kotlin": "NovelBin",
   "icon": "icons/novelbin.png",
   "contentRating": "mixed",
