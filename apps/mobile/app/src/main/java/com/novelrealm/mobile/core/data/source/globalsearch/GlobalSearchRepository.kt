@@ -9,20 +9,25 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/
 // SearchViewModel.kt (getEnabledSources, getSelectedSources and the search of one source).
-// Modified for Novel Realm: the sources of the added extensions, and the first page of each source as the site gives
-// it, with no local copy.
+// Modified for Novel Realm: the sources of the added extensions; the first page of each source stored as rows of the
+// phone in one transaction, as Mihon's search does through networkToLocalManga, or as the site gives it for the smart
+// search of a migration.
 package com.novelrealm.mobile.core.data.source.globalsearch
 
-import com.novelrealm.mobile.core.data.source.browse.coverHeaders
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.novellookup.toDomainNovel
+import com.novelrealm.mobile.core.data.source.browse.BrowsedRows
 import com.novelrealm.mobile.core.data.source.browse.siteCache
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.http.uncachedUnlessKept
 import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.toggle
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** As Mihon: five sources are searched at once, the others wait for a free place. */
@@ -34,16 +39,17 @@ private const val PARALLEL_SEARCHES = 5
  */
 class GlobalSearchRepository(
     private val registry: SourceRegistry,
-    private val preferences: SourcePreferencesStore,
+    private val preferences: SourcePreferences,
+    private val rows: BrowsedRows,
     ioDispatcher: CoroutineDispatcher,
 ) {
     private val searches = ioDispatcher.limitedParallelism(PARALLEL_SEARCHES)
 
     /** The sources a search reaches, only the pinned ones when [pinnedOnly], as Mihon's default. */
     fun sources(pinnedOnly: Boolean): List<SourceEntry> {
-        val languages = preferences.enabledLanguages.value
-        val hidden = preferences.hiddenSources.value
-        val pinned = preferences.pinnedSources.value
+        val languages = preferences.enabledLanguages.get()
+        val hidden = preferences.disabledSources.get()
+        val pinned = preferences.pinnedSources.get()
 
         return registry.getCatalogueSources()
             .filter { it.lang in languages && it.id.toString() !in hidden }
@@ -52,19 +58,26 @@ class GlobalSearchRepository(
             .sortedWith(compareBy({ !it.pinned }, { "${it.name.lowercase()} (${it.lang})" }))
     }
 
-    /** The headers the covers of the source [sourceId] are asked with. */
-    fun coverHeaders(sourceId: Long): Map<String, String> = registry.get(sourceId)?.coverHeaders().orEmpty()
-
     /** Mihon's filter of a global search that shows only the sources with results, kept from one search to the next. */
-    val hasResultsOnly: StateFlow<Boolean> get() = preferences.hasResultsOnly
+    val hasResultsOnly: Flow<Boolean> get() = preferences.globalSearchFilterState.changes()
 
-    fun toggleHasResultsOnly() = preferences.setHasResultsOnly(!preferences.hasResultsOnly.value)
+    fun toggleHasResultsOnly() = preferences.globalSearchFilterState.toggle()
+
+    /** Mihon's search of one source: the first page of [query] on [sourceId], as rows of the phone. */
+    suspend fun search(sourceId: Long, query: String): List<Novel> {
+        val novels = searchSite(sourceId, query).map { it.toDomainNovel(sourceId) }.distinctBy { it.url }
+
+        return rows.networkToLocalNovel(novels)
+    }
+
+    /** The row of [novel] as it changes, as a card of a result shows it; [novel] itself if it is gone. */
+    fun subscribe(novel: Novel): Flow<Novel> = rows.getNovel.subscribe(novel.url, novel.source).map { it ?: novel }
 
     /**
-     * The first page of [query] on the source [sourceId], with its default filters; a search that failed or found
-     * nothing leaves no answer in the cache of the site, so that the next search asks it again.
+     * The first page of [query] on the source [sourceId] as its site gives it, with its default filters; a search
+     * that failed or found nothing leaves no answer in the cache of the site, so that the next search asks it again.
      */
-    suspend fun search(sourceId: Long, query: String): List<SNovel> {
+    suspend fun searchSite(sourceId: Long, query: String): List<SNovel> {
         val source: CatalogueSource = checkNotNull(registry.get(sourceId)) { "The source $sourceId was removed" }
 
         return withContext(searches) {

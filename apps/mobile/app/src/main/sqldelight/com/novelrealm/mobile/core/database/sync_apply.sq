@@ -1,0 +1,117 @@
+-- The writes the sync makes beside the apply of each pulled value: a refused row marked again when the index of the
+-- extensions changed, two categories made one, and the reading time a copied profile has not sent yet.
+
+markNovelDirty:
+UPDATE novel
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE source_id = :sourceId
+AND remote_url = :url;
+
+-- A row made from a snapshot, which the site has not filled yet, takes the cover a later snapshot names.
+fillSnapshotCover:
+UPDATE novel
+SET remote_cover = :cover
+WHERE id = :id
+AND state_initialized = 0
+AND remote_cover IS NULL;
+
+markChapterDirty:
+UPDATE chapter
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE remote_url = :chapterUrl
+AND novel_id IN (SELECT id FROM novel WHERE source_id = :sourceId AND remote_url = :url);
+
+markCategoryDirty:
+UPDATE category
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE uuid = :uuid
+AND name_modified_at > 0;
+
+markPreferenceDirty:
+UPDATE synced_preference
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE `key` = :key
+AND modified_at > 0;
+
+-- The memberships of a category absorbed by another move to the one kept; where a novel already has one there, the
+-- later of the two stays.
+repointMemberships:
+INSERT INTO novel_category(novel_id, category_id, member, modified_at, sync_dirty, sync_version)
+SELECT novel_id, :kept, member, modified_at, sync_dirty, sync_version
+FROM novel_category
+WHERE category_id = :absorbed
+ON CONFLICT(novel_id, category_id) DO UPDATE SET
+    member = excluded.member,
+    modified_at = excluded.modified_at,
+    sync_dirty = max(novel_category.sync_dirty, excluded.sync_dirty),
+    sync_version = novel_category.sync_version + 1
+WHERE excluded.modified_at > novel_category.modified_at;
+
+deleteMembershipsOf:
+DELETE FROM novel_category
+WHERE category_id = :categoryId;
+
+-- A category this device made and never pushed, which another of the same name replaces.
+deleteUnsyncedCategory:
+DELETE FROM category
+WHERE id = :id
+AND id > 0
+AND server_category_id IS NULL;
+
+getNamedCategories:
+SELECT id, uuid, name, server_category_id
+FROM category
+WHERE id > 0
+AND deleted_at IS NULL
+AND name_modified_at > 0
+ORDER BY id;
+
+-- The reading time a profile copied into another had not sent: it is sent from the one it joins.
+addUnsyncedDuration:
+INSERT INTO history(novel_id, chapter_id, read_duration, read_duration_unsynced, sync_dirty, sync_version)
+SELECT novel_id, id, :duration, :duration, 1, 1
+FROM chapter
+WHERE id = :chapterId
+ON CONFLICT(chapter_id) DO UPDATE SET
+    read_duration = history.read_duration + excluded.read_duration,
+    read_duration_unsynced = history.read_duration_unsynced + excluded.read_duration_unsynced,
+    sync_dirty = 1,
+    sync_version = history.sync_version + 1;
+
+-- The rows a profile copied into another: the one it joins pushes them, whichever value won.
+markCopiedNovel:
+UPDATE novel
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+markCopiedMemberships:
+UPDATE novel_category
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE novel_id = :novelId;
+
+markCopiedChapter:
+UPDATE chapter
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+markCopiedPosition:
+UPDATE chapter_position
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE chapter_id = :chapterId;
+
+markCopiedReading:
+UPDATE history
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE chapter_id = :chapterId;
+
+-- The reading time a push sent no longer waits, and the reading loses its mark if it did not change during the push.
+subtractSentDuration:
+UPDATE history
+SET read_duration_unsynced = max(0, read_duration_unsynced - :sent)
+WHERE chapter_id = :chapterId;
+
+clearHistoryDirty:
+UPDATE history
+SET sync_dirty = 0
+WHERE chapter_id = :chapterId
+AND sync_version = :syncVersion;

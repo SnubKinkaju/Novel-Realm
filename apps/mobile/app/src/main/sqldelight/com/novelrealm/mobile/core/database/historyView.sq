@@ -1,0 +1,78 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/view/historyView.sq.
+-- Modified for Novel Realm: manga renamed novel; the readings removed from History, NULL since they travel, left out;
+-- the hash of the custom cover, which the cover fetcher reads where Mihon's reads a file named by the novel's id.
+CREATE VIEW historyView AS
+SELECT
+    history.id AS id,
+    novel.id AS novelId,
+    chapter.id AS chapterId,
+    novel.remote_title AS title,
+    novel.remote_cover AS thumbnailUrl,
+    novel.source_id AS sourceId,
+    novel.user_favorite_at IS NOT NULL AS favorite,
+    novel.state_cover_last_modified AS coverLastModified,
+    novel.user_cover AS customCover,
+    chapter.remote_chapter_number AS chapterNumber,
+    history.read_at AS readAt,
+    history.read_duration AS readDuration,
+    max_read.read_at AS maxReadAt,
+    max_read.chapter_id AS maxReadAtChapterId
+FROM novel
+JOIN chapter
+ON novel.id = chapter.novel_id
+JOIN history
+ON chapter.id = history.chapter_id
+JOIN (
+    SELECT novel_id, chapter_id, max(read_at) AS read_at
+    FROM history
+    WHERE read_at IS NOT NULL
+    GROUP BY novel_id
+) AS max_read
+ON chapter.novel_id = max_read.novel_id
+WHERE history.read_at IS NOT NULL;
+
+getHistory:
+SELECT
+    id,
+    novelId,
+    chapterId,
+    title,
+    thumbnailUrl,
+    sourceId,
+    favorite,
+    coverLastModified,
+    customCover,
+    chapterNumber,
+    readAt,
+    readDuration
+FROM historyView
+WHERE maxReadAtChapterId = historyView.chapterId
+AND lower(historyView.title) LIKE ('%' || :query || '%')
+ORDER BY readAt DESC;
+
+getLatestHistory:
+SELECT
+    id,
+    novelId,
+    chapterId,
+    title,
+    thumbnailUrl,
+    sourceId,
+    favorite,
+    coverLastModified,
+    customCover,
+    chapterNumber,
+    readAt,
+    readDuration
+FROM historyView
+ORDER BY readAt DESC
+LIMIT 1;

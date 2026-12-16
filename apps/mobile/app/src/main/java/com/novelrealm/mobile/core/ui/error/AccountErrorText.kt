@@ -20,8 +20,6 @@ internal val accountErrors = mapOf(
     "WRONG_CURRENT_PASSWORD" to stringText(R.string.error_api_wrong_current_password),
     "PASSWORD_MANAGED_BY_GOOGLE" to stringText(R.string.error_api_password_managed_by_google),
     "USER_NOT_FOUND" to stringText(R.string.error_api_user_not_found),
-    "PREFERENCES_NOT_AN_OBJECT" to stringText(R.string.error_api_preferences_not_an_object),
-    "PREFERENCES_TOO_LARGE" to stringText(R.string.error_api_preferences_too_large),
     "TOO_MANY_ATTEMPTS" to pluralText(R.plurals.error_api_too_many_attempts, "minutes"),
     "LANGUAGE_INVALID" to stringText(R.string.error_api_language_invalid),
 )

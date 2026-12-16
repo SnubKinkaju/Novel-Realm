@@ -1,0 +1,48 @@
+-- The link lane: the novels waiting for their server ids, the reason the job runs and when it may run next.
+CREATE TABLE link_job(
+    novel_id INTEGER NOT NULL PRIMARY KEY REFERENCES novel(id) ON DELETE CASCADE,
+    reason INTEGER NOT NULL,
+    next_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    refused_at INTEGER,
+    last_error TEXT
+);
+
+getJob:
+SELECT *
+FROM link_job
+WHERE novel_id = :novelId;
+
+getDueJobs:
+SELECT *
+FROM link_job
+WHERE next_at <= :now
+ORDER BY reason DESC, next_at
+LIMIT :limit;
+
+-- When the lane next has work, so that it sleeps until then.
+getNextAt:
+SELECT min(next_at) AS next_at
+FROM link_job;
+
+-- A second request for a novel already waiting keeps the more urgent reason and the earlier time.
+enqueue:
+INSERT INTO link_job(novel_id, reason, next_at)
+VALUES (:novelId, :reason, :nextAt)
+ON CONFLICT(novel_id) DO UPDATE SET
+    reason = max(link_job.reason, excluded.reason),
+    next_at = min(link_job.next_at, excluded.next_at);
+
+recordFailure:
+UPDATE link_job
+SET attempts = attempts + 1, next_at = :nextAt, last_error = :error
+WHERE novel_id = :novelId;
+
+recordRefusal:
+UPDATE link_job
+SET attempts = attempts + 1, next_at = :nextAt, refused_at = :refusedAt, last_error = :error
+WHERE novel_id = :novelId;
+
+remove:
+DELETE FROM link_job
+WHERE novel_id = :novelId;

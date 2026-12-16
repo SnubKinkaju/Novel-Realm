@@ -1,21 +1,24 @@
 package com.novelrealm.mobile.core.ui.novel
 
-import com.novelrealm.client.model.ChapterDetailResponse
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 private val LeadingNumber = Regex("""^\s*(?:\p{L}+\.?\s*)?0*(\d+)(?!\d|[.,]\d)""")
 
-val ChapterResponse.displayTitle: UiText
-    get() = chapterDisplayTitle(title, chapterNumber)
+/**
+ * The title of a chapter as the site names it, or its number where the site gives it no name. [chapterNumber] is the
+ * number the phone recognized, -1 when it read none.
+ */
+fun chapterDisplayTitle(title: String, chapterNumber: Double): UiText =
+    if (title.isNotBlank() || chapterNumber < 0) UiText.Raw(title)
+    else UiText.Resource(R.string.common_chapter_number, listOf(formatChapterNumber(chapterNumber)))
 
-val ChapterDetailResponse.displayTitle: UiText
-    get() = chapterDisplayTitle(title, chapterNumber)
-
-fun chapterDisplayTitle(title: String, chapterNumber: Int): UiText =
-    if (title.isNotBlank()) UiText.Raw(title)
-    else UiText.Resource(R.string.common_chapter_number, listOf(chapterNumber))
+/** Mihon's form of a chapter number: up to three decimals, none when it is whole. */
+fun formatChapterNumber(number: Double): String =
+    DecimalFormat("#.###", DecimalFormatSymbols(Locale.ROOT)).format(number)
 
 fun chapterLine(title: String, chapterNumber: Int, short: Boolean = false): UiText {
     val shown = title.trim()

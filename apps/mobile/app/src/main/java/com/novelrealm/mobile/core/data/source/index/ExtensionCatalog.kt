@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 /**
  * The themes and sites this build can use, and those it cannot, as the newest index at hand lists them, with the
  * [icons] of the sites by their key: only those whose bytes are at hand, so that a site without one shows its letter.
+ * [families] gives the family of each site the index lists, its own key unless it is a variant of another site.
  */
 data class ExtensionCatalog(
     val revision: Int,
@@ -15,7 +16,10 @@ data class ExtensionCatalog(
     val sites: List<SiteDefinition>,
     val unavailable: List<UnavailableExtension>,
     val icons: Map<String, ExtensionIcon> = emptyMap(),
+    val families: Map<String, String> = emptyMap(),
 ) {
+    fun familyOf(key: String): String = families[key] ?: key
+
     companion object {
         val EMPTY = ExtensionCatalog(0, SiteUserAgent.BUILT_IN_CHROME_FLOOR, emptyList(), emptyList(), emptyList())
     }
@@ -82,6 +86,7 @@ internal fun assembleCatalog(
         sites = sites.usable(),
         unavailable = themes.unusable() + sites.unusable(),
         icons = icons.toMap(),
+        families = newest.sites.associate { it.key to it.family },
     )
 }
 

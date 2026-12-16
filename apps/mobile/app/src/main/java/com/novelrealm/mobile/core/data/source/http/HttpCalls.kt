@@ -11,11 +11,16 @@
 // (await, awaitSuccess), and from keiyoushi/extensions-source at f8ef75b4, core/src/main/kotlin/keiyoushi/network/
 // OkHttp.kt (call, get, post) and core/src/main/kotlin/keiyoushi/utils/Json.kt (parseAs).
 // Modified for Novel Realm: without RxJava, without the Fetch tags of keiyoushi's browser headers, with the Json
-// passed by the caller rather than injected, and parseAs decoding from the stream of the body without okio's Json.
+// passed by the caller rather than injected, and parseAs decoding from the stream of the body without okio's Json; a
+// 403 or 503 of a Cloudflare server fails as a challenge, by the check of Tachiyomi's CloudflareInterceptor before
+// cf-mitigated, so that it is offered in the WebView rather than tried again.
 package com.novelrealm.mobile.core.data.source.http
 
+import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.currentCoroutineContext
@@ -74,7 +79,14 @@ private fun IOException.withCallerStack(callStack: Array<StackTraceElement>): IO
 /** Sends this call without blocking a thread, whatever the code of the answer. */
 suspend fun Call.await(): Response = await(Exception(CALLER).stackTrace)
 
-/** As [await], failing with [HttpException] when the code of the answer is not 2xx. */
+/** The codes and the servers of a page of Cloudflare that blocks the request, as Tachiyomi's interceptor read them. */
+private val CLOUDFLARE_CODES = setOf(HTTP_FORBIDDEN, HTTP_UNAVAILABLE)
+private val CLOUDFLARE_SERVERS = setOf("cloudflare-nginx", "cloudflare")
+
+/**
+ * As [await], failing with [HttpException] when the code of the answer is not 2xx, or with a challenge when Cloudflare
+ * answered in place of the site.
+ */
 suspend fun Call.awaitSuccess(): Response {
     val callStack = Exception(CALLER).stackTrace
     val response = await(callStack)
@@ -82,10 +94,17 @@ suspend fun Call.awaitSuccess(): Response {
     if (!response.isSuccessful) {
         response.close()
 
-        throw HttpException(response.code, response.request.url.toString()).apply { stackTrace = callStack }
+        throw response.failure().apply { stackTrace = callStack }
     }
 
     return response
+}
+
+private fun Response.failure(): SiteException {
+    val url = request.url.toString()
+    val cloudflare = code in CLOUDFLARE_CODES && header("Server") in CLOUDFLARE_SERVERS
+
+    return if (cloudflare) CloudflareChallengeException(url) else HttpException(code, url)
 }
 
 /** Sends [request] as built, failing with [HttpException] on a code outside 2xx when [ensureSuccess]. */

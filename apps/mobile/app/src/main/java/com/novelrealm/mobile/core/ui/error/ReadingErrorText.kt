@@ -6,34 +6,23 @@ internal val catalogErrors = mapOf(
     "NOVEL_NOT_FOUND" to stringText(R.string.error_api_novel_not_found),
     "CHAPTER_NOT_FOUND" to stringText(R.string.error_api_chapter_not_found),
     "EDITION_NOT_FOUND" to stringText(R.string.error_api_edition_not_found),
-    "GENRE_IDS_REQUIRED" to stringText(R.string.error_api_genre_ids_required),
     "SOURCE_UNKNOWN" to stringText(R.string.error_api_source_unknown),
     "ADDRESS_NOT_ON_SOURCE" to stringText(R.string.error_api_address_not_on_source),
     "SOURCE_LANGUAGE_MISMATCH" to stringText(R.string.error_api_source_language_mismatch),
     "EDITION_FULL" to stringText(R.string.error_api_edition_full),
 )
 
-internal val libraryErrors = mapOf(
-    "SHELF_NOT_FOUND" to stringText(R.string.error_api_shelf_not_found),
-    "SHELF_NAME_TAKEN" to stringText(R.string.error_api_shelf_name_taken, "name"),
-    "SHELF_NAME_REQUIRED" to stringText(R.string.error_api_shelf_name_required),
-    "SHELF_NAME_TOO_LONG" to pluralText(R.plurals.error_api_shelf_name_too_long, "max"),
-    "SHELF_OR_NOVEL_NOT_FOUND" to stringText(R.string.error_api_shelf_or_novel_not_found),
-    "LIBRARY_ENTRY_EXISTS" to stringText(R.string.error_api_library_entry_exists),
-    "LIBRARY_ENTRY_NOT_FOUND" to stringText(R.string.error_api_library_entry_not_found),
-    "CHAPTER_MAP_MISMATCH" to stringText(R.string.error_api_chapter_map_mismatch),
-    "STATUS_REQUIRED" to stringText(R.string.error_api_status_required),
-)
-
-internal val readingErrors = mapOf(
-    "FAVORITE_EXISTS" to stringText(R.string.error_api_favorite_exists),
-    "FAVORITE_NOT_FOUND" to stringText(R.string.error_api_favorite_not_found),
-    "DUPLICATE_SELECTION" to stringText(R.string.error_api_duplicate_selection),
-    "FOLLOWED_NOVEL_NOT_FOUND" to stringText(R.string.error_api_followed_novel_not_found),
-    "RESUME_LIMIT_INVALID" to stringText(R.string.error_api_resume_limit_invalid),
-    "CONFLICTING_CHAPTER_STATES" to stringText(R.string.error_api_conflicting_chapter_states),
-    "CHAPTER_OUTSIDE_NOVEL" to stringText(R.string.error_api_chapter_outside_novel),
-    "PERCENT_OUT_OF_RANGE" to stringText(R.string.error_api_percent_out_of_range, "min", "max"),
+internal val syncErrors = mapOf(
+    "SYNC_ACCOUNT_MISMATCH" to stringText(R.string.error_api_sync_account_mismatch),
+    "SYNC_BATCH_TOO_LARGE" to stringText(R.string.error_api_sync_batch_too_large, "max"),
+    "SYNC_COVER_HASH_MISMATCH" to stringText(R.string.error_api_sync_cover_hash_mismatch),
+    "SYNC_COVER_NOT_FOUND" to stringText(R.string.error_api_sync_cover_not_found),
+    "SYNC_SOURCE_INVALID" to stringText(R.string.error_api_sync_source_invalid),
+    "SYNC_ADDRESS_INVALID" to stringText(R.string.error_api_sync_address_invalid),
+    "SYNC_NOTES_TOO_LONG" to stringText(R.string.error_api_sync_notes_too_long),
+    "SYNC_QUOTA_REACHED" to stringText(R.string.error_api_sync_quota_reached),
+    "SYNC_COVER_QUOTA_REACHED" to stringText(R.string.error_api_sync_cover_quota_reached),
+    "SYNC_PREFERENCE_INVALID" to stringText(R.string.error_api_sync_preference_invalid),
 )
 
 internal val passageErrors = mapOf(

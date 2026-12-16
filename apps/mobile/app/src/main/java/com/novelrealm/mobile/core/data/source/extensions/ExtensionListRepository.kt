@@ -21,8 +21,10 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.IndexRefresh
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.getAndSet
+import com.novelrealm.mobile.core.preference.store.toggle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -31,11 +33,16 @@ private val byName = compareBy<ExtensionItem, String>(String.CASE_INSENSITIVE_OR
 /** The extensions of the index, which the member adds or removes with no install step. */
 class ExtensionListRepository(
     private val index: ExtensionIndexRepository,
-    private val preferences: SourcePreferencesStore,
+    private val preferences: SourcePreferences,
 ) {
 
+    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages.changes()
+
+    /** The keys of the extensions the member added, Mihon's installed extensions. */
+    val addedExtensions: Flow<Set<String>> = preferences.addedExtensions.changes()
+
     val extensions: Flow<Extensions> =
-        combine(preferences.enabledLanguages, preferences.addedExtensions, index.catalog) { languages, added, catalog ->
+        combine(enabledLanguages, addedExtensions, index.catalog) { languages, added, catalog ->
             val items = catalog.items()
             val (mine, others) = items.partition { it.key in added }
 
@@ -44,20 +51,15 @@ class ExtensionListRepository(
         }
 
     /** Mihon's `GetExtensionLanguages`: the languages of the index, the enabled ones first. */
-    val languages: Flow<List<String>> = combine(preferences.enabledLanguages, index.catalog) { enabled, catalog ->
+    val languages: Flow<List<String>> = combine(enabledLanguages, index.catalog) { enabled, catalog ->
         catalog.items().map { it.language }.distinct()
             .sortedWith(compareBy<String> { it !in enabled }.then(SourceLanguages.order))
     }
 
-    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages
+    fun setAdded(key: String, added: Boolean) =
+        preferences.addedExtensions.getAndSet { if (added) it + key else it - key }
 
-    /** The keys of the extensions the member added, Mihon's installed extensions. */
-    val addedExtensions: Flow<Set<String>> = preferences.addedExtensions
-
-    fun setAdded(key: String, added: Boolean) = preferences.setExtensionAdded(key, added)
-
-    fun toggleLanguage(language: String) =
-        preferences.setLanguageEnabled(language, language !in preferences.enabledLanguages.value)
+    fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 
     // As Mihon's obsolete extensions: those the member added that the index no longer lists, once an index is read.
     private fun obsolete(added: Set<String>, listed: List<ExtensionItem>, catalog: ExtensionCatalog) =

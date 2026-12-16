@@ -1,0 +1,62 @@
+-- "Clear all history" and "remove this novel from History", kept as one record per scope that travels, so that the
+-- readings another device holds, or pushes late, are cleared too. The scope is '*' or '<family key>|<novel url>'.
+import kotlin.Boolean;
+
+CREATE TABLE history_clear(
+    scope TEXT NOT NULL PRIMARY KEY,
+    cleared_at INTEGER NOT NULL,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+getAll:
+SELECT *
+FROM history_clear;
+
+getClear:
+SELECT *
+FROM history_clear
+WHERE scope = :scope;
+
+-- The write funnel of a clear. The newest clear of a scope is the one that counts.
+insert:
+INSERT INTO history_clear(scope, cleared_at, sync_dirty)
+VALUES (:scope, :clearedAt, 1)
+ON CONFLICT(scope) DO UPDATE SET
+    cleared_at = max(history_clear.cleared_at, excluded.cleared_at),
+    sync_dirty = 1;
+
+fromSync:
+INSERT INTO history_clear(scope, cleared_at)
+VALUES (:scope, :clearedAt)
+ON CONFLICT(scope) DO UPDATE SET
+    cleared_at = max(history_clear.cleared_at, excluded.cleared_at);
+
+getDirtyClears:
+SELECT *
+FROM history_clear
+WHERE sync_dirty = 1;
+
+-- The time of the clear stands for its version: a newer clear made during the push stays to send.
+clearDirty:
+UPDATE history_clear
+SET sync_dirty = 0
+WHERE scope = :scope
+AND cleared_at = :clearedAt;
+
+markStampedDirty:
+UPDATE history_clear
+SET sync_dirty = 1;
+
+-- The scope a clear of one novel names: its family and its address, the same on every device.
+getNovelScope:
+SELECT source.family || '|' || novel.remote_url
+FROM novel
+JOIN source ON source.id = novel.source_id
+WHERE novel.id = :novelId;
+
+getNovelIdsInScope:
+SELECT novel.id
+FROM novel
+JOIN source ON source.id = novel.source_id
+WHERE source.family = :family
+AND novel.remote_url = :url;

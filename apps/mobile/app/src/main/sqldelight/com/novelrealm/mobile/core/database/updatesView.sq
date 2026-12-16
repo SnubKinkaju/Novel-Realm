@@ -1,0 +1,94 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/view/updatesView.sq.
+-- Modified for Novel Realm: manga renamed novel; no excluded scanlators; the position from chapter_position; the
+-- chapters the site stopped listing left out; the window counted from the time a chapter was found, since a site may
+-- give no upload date; the categories a novel left out of the filters; the hash of the custom cover, which the cover
+-- fetcher reads where Mihon's reads a file named by the novel's id.
+CREATE VIEW updatesView AS
+SELECT
+    novel.id AS novelId,
+    novel.remote_title AS novelTitle,
+    chapter.id AS chapterId,
+    chapter.remote_name AS chapterName,
+    chapter.remote_scanlator AS scanlator,
+    chapter.remote_url AS chapterUrl,
+    chapter.user_read AS read,
+    chapter.user_bookmark AS bookmark,
+    coalesce(chapter_position.block, 0) AS block,
+    coalesce(chapter_position.block_offset, 0) AS blockOffset,
+    chapter.state_block_count AS blockCount,
+    novel.source_id AS sourceId,
+    novel.user_favorite_at IS NOT NULL AS favorite,
+    novel.remote_cover AS thumbnailUrl,
+    novel.state_cover_last_modified AS coverLastModified,
+    novel.user_cover AS customCover,
+    chapter.remote_date_upload AS dateUpload,
+    chapter.state_date_fetch AS dateFetch
+FROM novel
+JOIN chapter
+ON novel.id = chapter.novel_id
+LEFT JOIN chapter_position
+ON chapter_position.chapter_id = chapter.id
+WHERE novel.user_favorite_at IS NOT NULL
+AND chapter.state_date_fetch > novel.user_favorite_at
+AND chapter.state_removed_at IS NULL
+ORDER BY chapter.state_date_fetch DESC;
+
+getRecentUpdatesWithFilters:
+SELECT *
+FROM updatesView
+WHERE dateFetch > :after
+AND (:read IS NULL OR read = :read)
+-- Started is some progress without the chapter read; not started is no progress at all
+AND (
+    :started IS NULL
+    OR (:started = 1 AND (block > 0 OR blockOffset > 0) AND read = 0)
+    OR (:started = 0 AND block = 0 AND blockOffset = 0 AND read = 0)
+)
+AND (:bookmarked IS NULL OR bookmark = :bookmarked)
+AND (
+    :includedEmpty
+    OR EXISTS (
+        SELECT 1 FROM novel_category
+        WHERE novel_category.novel_id = novelId
+        AND novel_category.member = 1
+        AND novel_category.category_id IN :includedCategories
+    )
+    OR (0 IN :includedCategories AND NOT EXISTS (
+        SELECT 1 FROM novel_category WHERE novel_category.novel_id = novelId AND novel_category.member = 1)
+    )
+)
+AND (
+    :excludedEmpty
+    OR (
+        NOT EXISTS (
+            SELECT 1 FROM novel_category
+            WHERE novel_category.novel_id = novelId
+            AND novel_category.member = 1
+            AND novel_category.category_id IN :excludedCategories
+        )
+        AND (
+            0 NOT IN :excludedCategories
+            OR EXISTS (
+                SELECT 1 FROM novel_category WHERE novel_category.novel_id = novelId AND novel_category.member = 1)
+        )
+    )
+)
+ORDER BY dateFetch DESC
+LIMIT :limit;
+
+getUpdatesByReadStatus:
+SELECT *
+FROM updatesView
+WHERE read = :read
+AND dateFetch > :after
+ORDER BY dateFetch DESC
+LIMIT :limit;

@@ -51,7 +51,7 @@ abstract class KeiSource(
 
     override val supportsLatest: Boolean get() = true
 
-    override val id: Long by lazy { generateId(site.key, lang, versionId) }
+    override val key: String get() = site.key
 
     /**
      * The budgets the source declares for its hosts, which the registry of the sites gives each of [hosts], so that

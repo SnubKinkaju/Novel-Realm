@@ -25,6 +25,7 @@ import coil3.size.Scale
 import coil3.toBitmap
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.language.localized
+import com.novelrealm.mobile.core.data.startup.AppFolders
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -43,10 +44,15 @@ private const val JPEG_QUALITY = 92
  */
 data class CardShipment(val pages: List<Bitmap>, val chapter: Int?, val caption: String, val target: String? = null)
 
-class CardMediaRepository(private val context: Context, private val worker: CoroutineDispatcher) {
+/** [folders] are the app's folders as the start resolved them, which a screen opening a profile asks for again. */
+class CardMediaRepository(
+    private val context: Context,
+    private val worker: CoroutineDispatcher,
+    private val folders: AppFolders = AppFolders(context),
+) {
     fun cards(account: String) = QuoteCardStore(
-        File(context.noBackupFilesDir, "quote-cards"), File(context.cacheDir, "quote-card-photos"),
-        File(context.noBackupFilesDir, "quote-card-styles"), account,
+        File(folders.noBackup, "quote-cards"), File(folders.cache, "quote-card-photos"),
+        File(folders.noBackup, "quote-card-styles"), account,
     )
 
     /** Read at each use in the app's chosen language, so a card is worded like the screen that makes it. */

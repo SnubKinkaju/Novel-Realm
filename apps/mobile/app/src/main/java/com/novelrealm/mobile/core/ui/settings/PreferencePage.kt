@@ -37,7 +37,9 @@ internal fun PreferencePage(
 
             val phase = feedback.phase
 
-            if (phase == NrPhase.Content || phase is NrPhase.Offline && phase.hasContent) {
+            val hasContent = phase is NrPhase.Offline && phase.hasContent || phase is NrPhase.Error && phase.hasContent
+
+            if (phase == NrPhase.Content || hasContent) {
                 content(PaddingValues(bottom = inset.calculateBottomPadding()))
             }
         }

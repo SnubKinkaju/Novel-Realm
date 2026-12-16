@@ -3,14 +3,10 @@ package com.novelrealm.mobile.core.data.session
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.novelrealm.mobile.core.data.vault.LegacySecureFile
-import com.novelrealm.mobile.core.data.vault.LegacySession
 import com.novelrealm.mobile.core.data.vault.SealedTokenVault
 import com.novelrealm.mobile.core.data.vault.TokenVault
-import com.novelrealm.mobile.core.data.vault.moveTo
 
 private const val IDENTITY_FILE_NAME = "novelrealm_session"
-private const val KEY_TOKEN = "jwt_token"
 private const val KEY_SIGNED_IN = "signed_in"
 private const val KEY_PSEUDO = "user_pseudo"
 private const val KEY_USER_ID = "user_id"
@@ -26,18 +22,15 @@ private const val NO_USER_ID = -1L
  */
 class TokenStore internal constructor(
     private val vault: TokenVault,
-    private val legacy: LegacySession? = null,
     openIdentity: () -> SharedPreferences,
 ) {
 
     constructor(context: Context) : this(
         vault = SealedTokenVault(context),
-        legacy = LegacySecureFile(context),
         openIdentity = { context.getSharedPreferences(IDENTITY_FILE_NAME, Context.MODE_PRIVATE) },
     )
 
-    private val identity: SharedPreferences by lazy { openIdentity().also(::adoptLegacyIdentity) }
-    private val legacySession: Map<String, Any> by lazy { legacy?.moveTo(vault, KEY_TOKEN).orEmpty() }
+    private val identity: SharedPreferences by lazy(openIdentity)
     private val tokenLock = Any()
     private var token: String? = null
     private var tokenRead = false
@@ -55,7 +48,7 @@ class TokenStore internal constructor(
     /** Waits for the Keystore the first time: call it off the main thread. */
     fun getToken(): String? = synchronized(tokenLock) {
         if (!tokenRead) {
-            token = vault.read() ?: (legacySession[KEY_TOKEN] as? String)?.takeIf { it.isNotBlank() }
+            token = vault.read()
             tokenRead = true
         }
 
@@ -77,9 +70,6 @@ class TokenStore internal constructor(
     fun getUserId(): Long? = identity.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
 
     fun clear() {
-        // A legacy session not moved yet would otherwise come back at the next read of the token.
-        legacySession
-
         synchronized(tokenLock) {
             vault.clear()
             token = null
@@ -97,20 +87,5 @@ class TokenStore internal constructor(
         vault.write(value)
         token = value
         tokenRead = true
-    }
-
-    // Older versions still kept who is signed in with the token: the first launch after the update reads it there
-    // once, on the main thread, and never again.
-    private fun adoptLegacyIdentity(plain: SharedPreferences) {
-        if (plain.contains(KEY_SIGNED_IN)) return
-
-        val userId = legacySession[KEY_USER_ID] as? Long
-
-        plain.edit {
-            putBoolean(KEY_SIGNED_IN, hasToken())
-            putString(KEY_PSEUDO, legacySession[KEY_PSEUDO] as? String)
-
-            if (userId != null) putLong(KEY_USER_ID, userId)
-        }
     }
 }

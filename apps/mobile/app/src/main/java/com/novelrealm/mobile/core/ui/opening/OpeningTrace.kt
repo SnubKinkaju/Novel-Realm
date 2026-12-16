@@ -61,6 +61,13 @@ object OpeningTrace {
         view.invalidate()
     }
 
+    /** Ends the section of [route]'s opening without a frame: the member went back before its screen opened. */
+    fun abandon(route: Any) {
+        val opening = (route as? TracedRoute)?.opening ?: return
+
+        if (opening !in drawing && started.remove(opening)) Trace.endAsyncSection(opening.section, opening.ordinal)
+    }
+
     private fun end(opening: Opening) {
         drawing.remove(opening)
 

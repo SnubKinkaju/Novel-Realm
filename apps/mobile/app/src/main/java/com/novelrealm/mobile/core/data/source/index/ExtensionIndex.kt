@@ -25,7 +25,11 @@ data class ExtensionIndex(
     val sites: List<ExtensionEntry> = emptyList(),
 )
 
-/** One file of the index; [path] is relative to the index, in the repository as at its address. */
+/**
+ * One file of the index; [path] is relative to the index, in the repository as at its address. A site that is a
+ * language variant of another names the other's key as its [identity]: both are one family, under which the sync
+ * stores a novel, so that the novels of either site travel between devices as those of one source.
+ */
 @Serializable
 data class ExtensionEntry(
     val key: String,
@@ -38,9 +42,12 @@ data class ExtensionEntry(
     val theme: String? = null,
     val kotlin: String? = null,
     val icon: ExtensionIcon? = null,
+    val identity: String? = null,
 ) {
     /** Whether [path] names a theme or a site file, and nothing outside the folder of the extensions. */
     val hasSafePath: Boolean get() = SAFE_PATH.matches(path)
+
+    val family: String get() = identity ?: key
 }
 
 /**

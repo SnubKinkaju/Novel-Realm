@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.outbox
 
+import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
@@ -21,16 +22,29 @@ data class OutboxPost(val draft: PostDraft, val phase: OutboxPhase) {
 }
 
 /**
- * Where a post goes: the images to the composer's server, the post to the publications, and first the card of a
- * quote, given to the server if it lacks it, whose failure never stops the post.
+ * Where a post goes: the images to the composer's server, the post to the publications, after the [steps] that
+ * prepare it.
  */
 class OutboxServers(
     val composer: ComposerRepository,
     val publications: SocialPublicationRepository,
+    val steps: OutboxSteps = OutboxSteps(),
+)
+
+/**
+ * What a post needs before it leaves: the card of its quote, given to the server if it lacks it, whose failure never
+ * stops the post, and the server's ids of its book, a novel of the phone and maybe one of its chapters, which [links]
+ * gives once the sync was flushed and the link lane asked at once, null when the server does not know the book yet.
+ */
+class OutboxSteps(
     val cards: suspend (Long) -> Unit = {},
+    val links: suspend (novelId: Long, chapterId: Long?) -> LinkedBook? = { _, _ -> null },
 )
 
 sealed interface PostFailure {
     data class Request(val error: ApiResult.Error) : PostFailure
     data object Interrupted : PostFailure
+
+    /** The server does not know the book of the post yet: a retry asks the link lane again. */
+    data object Unlinked : PostFailure
 }

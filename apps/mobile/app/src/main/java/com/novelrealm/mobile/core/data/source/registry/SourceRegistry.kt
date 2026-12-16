@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -75,11 +77,13 @@ class SourceRegistry(
      * The source of the site [key] of the catalog, whether the member added its extension or not: the novels of the
      * library read their chapters from the sites the server read them from, which the member never added.
      */
-    fun sourceOfSite(key: String): CatalogueSource? {
-        val current = catalog.value
+    fun sourceOfSite(key: String): CatalogueSource? = catalog.value.sourceOf(key)
 
-        return current.sites.firstOrNull { it.key == key }?.let { sourceOf(it, current.themes) }
-    }
+    /** The source of the site [key], waited for until the catalog holds the site, as it does once the index loads. */
+    suspend fun awaitSourceOfSite(key: String): CatalogueSource = catalog.mapNotNull { it.sourceOf(key) }.first()
+
+    private fun ExtensionCatalog.sourceOf(key: String): CatalogueSource? =
+        sites.firstOrNull { it.key == key }?.let { sourceOf(it, themes) }
 
     // The reader, the update of the library and the downloads may ask for one site at once: the source is built
     // under the lock of its key, so that they share one client and one budget.

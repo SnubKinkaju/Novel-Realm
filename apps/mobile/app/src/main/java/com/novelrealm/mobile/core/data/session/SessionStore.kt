@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.session
 
+import com.novelrealm.mobile.core.network.ACCOUNT_DELETED_REASON
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,9 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * The single source of truth of the session, shared by the sign-in screens and the network layer.
  *
  * The session can end away from the sign-in screens: any call answered with a 401, once the token expired, makes the
- * network layer call [onUnauthorized]. The entry point of the app observes [isAuthenticated] and brings the user back
- * to the sign-in screen, wherever they were. Every holder of what belongs to the account hears the session start and
- * end through [register].
+ * network layer call [onUnauthorized], with the reason the server gave. The entry point of the app observes
+ * [isAuthenticated] and brings the user back to the sign-in screen, wherever they were. Every holder of what belongs
+ * to the account hears the session start and end through [register].
  */
 class SessionStore(private val tokenStore: TokenStore) {
 
@@ -33,6 +34,11 @@ class SessionStore(private val tokenStore: TokenStore) {
     /** True only when the session ended on a 401, so that the sign-in screen can say why. */
     val sessionExpired: StateFlow<Boolean> = mutableSessionExpired.asStateFlow()
 
+    private val mutableAccountDeleted = MutableStateFlow(false)
+
+    /** True when that 401 said the account itself was deleted, on another device or on the web site. */
+    val accountDeleted: StateFlow<Boolean> = mutableAccountDeleted.asStateFlow()
+
     /** [store] hears every start and end of a session from now on, and at once the account signed in, if any. */
     fun register(store: SessionScoped) {
         scoped += store
@@ -44,6 +50,7 @@ class SessionStore(private val tokenStore: TokenStore) {
         userId?.let(tokenStore::saveUserId)
         mutablePseudo.value = pseudo
         mutableSessionExpired.value = false
+        mutableAccountDeleted.value = false
 
         val account = signedInAccount()
 
@@ -66,6 +73,7 @@ class SessionStore(private val tokenStore: TokenStore) {
     fun onLoggedOut() {
         clearSession()
         mutableSessionExpired.value = false
+        mutableAccountDeleted.value = false
     }
 
     /**
@@ -77,16 +85,26 @@ class SessionStore(private val tokenStore: TokenStore) {
         deleted?.let { account -> scoped.forEach { it.onAccountDeleted(account) } }
     }
 
-    /** Called from network threads, by several calls failing at once: only the first one ends the session. */
-    fun onUnauthorized() {
+    /**
+     * Called from network threads, by several calls failing at once: only the first one ends the session. When the
+     * server says the account was deleted ([ACCOUNT_DELETED_REASON]), the device also forgets what it kept of it.
+     */
+    fun onUnauthorized(reason: String? = null) {
         if (!mutableIsAuthenticated.value) return
 
+        val account = mutableAccount.value
+        val deleted = reason == ACCOUNT_DELETED_REASON
+
         clearSession()
+        mutableAccountDeleted.value = deleted
         mutableSessionExpired.value = true
+
+        if (deleted) account?.let { gone -> scoped.forEach { it.onAccountDeleted(gone) } }
     }
 
     fun acknowledgeExpiry() {
         mutableSessionExpired.value = false
+        mutableAccountDeleted.value = false
     }
 
     private fun clearSession() {

@@ -1,0 +1,272 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/data/chapter.sq.
+-- Modified for Novel Realm: manga renamed novel; no scanlator filter; the position moved to chapter_position; the
+-- reader's finish, a stamp per group of member columns, the sync flags and the statements that apply a pulled or echoed
+-- value; the number of blocks of the text, the time the site stopped listing the chapter and the provisional flag of a
+-- chapter not yet seen in a complete site list.
+import kotlin.Boolean;
+import kotlin.time.Instant;
+import kotlinx.serialization.json.JsonObject;
+
+CREATE TABLE chapter(
+    id INTEGER NOT NULL PRIMARY KEY,
+    novel_id INTEGER NOT NULL,
+    remote_url TEXT NOT NULL,
+    remote_name TEXT NOT NULL,
+    remote_scanlator TEXT,
+    remote_chapter_number REAL NOT NULL,
+    remote_date_upload INTEGER AS Instant,
+    remote_order INTEGER NOT NULL,
+    remote_memo BLOB AS JsonObject NOT NULL,
+    user_read INTEGER AS Boolean NOT NULL DEFAULT 0,
+    user_read_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_bookmark INTEGER AS Boolean NOT NULL DEFAULT 0,
+    user_bookmark_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_finished_at INTEGER AS Instant,
+    user_finished_modified_at INTEGER NOT NULL DEFAULT 0,
+    state_date_fetch INTEGER AS Instant NOT NULL,
+    state_block_count INTEGER,
+    state_removed_at INTEGER AS Instant,
+    state_provisional INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_version INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(novel_id, remote_url),
+    FOREIGN KEY(novel_id) REFERENCES novel(id) ON DELETE CASCADE
+);
+
+CREATE INDEX chapter_novel_index ON chapter(novel_id);
+CREATE INDEX chapter_state_date_fetch_index ON chapter(state_date_fetch);
+CREATE INDEX chapter_unread_state_date_fetch_index ON chapter(state_date_fetch) WHERE user_read = 0;
+CREATE INDEX chapter_sync_dirty_index ON chapter(novel_id) WHERE sync_dirty = 1;
+
+getChapterById:
+SELECT *
+FROM chapter
+WHERE id = :id;
+
+-- The chapters the member sees: those the site still lists, with how far each was read.
+getChaptersByNovelId:
+SELECT
+    chapter.*,
+    coalesce(chapter_position.block, 0) AS block,
+    coalesce(chapter_position.block_offset, 0) AS block_offset
+FROM chapter
+LEFT JOIN chapter_position ON chapter_position.chapter_id = chapter.id
+WHERE chapter.novel_id = :novelId
+AND chapter.state_removed_at IS NULL;
+
+-- Every chapter row of a novel, those the site stopped listing included, as the site list sync compares them.
+getAllChaptersByNovelId:
+SELECT *
+FROM chapter
+WHERE novel_id = :novelId;
+
+-- The rows of the chapters one page of a site list names, those the site stopped listing included.
+getChaptersByNovelIdAndUrls:
+SELECT *
+FROM chapter
+WHERE novel_id = :novelId
+AND remote_url IN :remoteUrls;
+
+-- The stamps of the read and bookmark marks, which a carry-over copies.
+getMarkStamps:
+SELECT id, user_read_modified_at, user_bookmark_modified_at
+FROM chapter
+WHERE id IN :chapterIds;
+
+getChaptersByNovelIds:
+SELECT *
+FROM chapter
+WHERE novel_id IN :novelIds
+ORDER BY novel_id, remote_url;
+
+getChapterSummaryByNovelId:
+SELECT count(*) AS total, max(remote_chapter_number) AS latest_chapter_number
+FROM chapter
+WHERE novel_id = :novelId
+AND state_removed_at IS NULL;
+
+getChapterCounts:
+SELECT novel_id, count(*) AS chapter_count
+FROM chapter
+WHERE novel_id IN :novelIds
+AND state_removed_at IS NULL
+GROUP BY novel_id;
+
+getBookmarkedChaptersByNovelId:
+SELECT *
+FROM chapter
+WHERE novel_id = :novelId
+AND user_bookmark = 1
+AND state_removed_at IS NULL;
+
+getChapterByUrlAndNovelId:
+SELECT *
+FROM chapter
+WHERE novel_id = :novelId
+AND remote_url = :remoteUrl;
+
+removeChaptersWithIds:
+DELETE FROM chapter
+WHERE id IN :chapterIds;
+
+-- Of the chapters a complete site list dropped, those that hold nothing of the member's go for good: no mark ever set,
+-- no position, no reading in the history.
+deleteUnmarked:
+DELETE FROM chapter
+WHERE id IN :chapterIds
+AND user_read_modified_at = 0
+AND user_bookmark_modified_at = 0
+AND user_finished_modified_at = 0
+AND NOT EXISTS (SELECT 1 FROM chapter_position WHERE chapter_position.chapter_id = chapter.id)
+AND NOT EXISTS (SELECT 1 FROM history WHERE history.chapter_id = chapter.id);
+
+markRemoved:
+UPDATE chapter
+SET state_removed_at = :removedAt
+WHERE id IN :chapterIds;
+
+-- A chapter a complete site list names is no longer provisional, and lists again if the site had dropped it.
+markListed:
+UPDATE chapter
+SET state_provisional = 0, state_removed_at = NULL
+WHERE id IN :chapterIds;
+
+insert:
+INSERT INTO chapter(
+    novel_id, remote_url, remote_name, remote_scanlator, remote_chapter_number,
+    remote_date_upload, remote_order, remote_memo, state_date_fetch, state_provisional
+)
+VALUES (
+    :novelId, :remoteUrl, :remoteName, :remoteScanlator, :remoteChapterNumber,
+    :remoteDateUpload, :remoteOrder, :remoteMemo, :stateDateFetch, :stateProvisional
+)
+-- Two syncs of the same novel can race: the chapter the other one already stored is skipped rather than failing the
+-- whole batch.
+ON CONFLICT(novel_id, remote_url) DO NOTHING
+RETURNING id;
+
+updateRemote:
+UPDATE chapter
+SET remote_name = :remoteName,
+    remote_scanlator = coalesce(:remoteScanlator, remote_scanlator),
+    remote_chapter_number = :remoteChapterNumber,
+    remote_order = :remoteOrder,
+    remote_date_upload = coalesce(:remoteDateUpload, remote_date_upload),
+    remote_memo = :remoteMemo
+WHERE id = :id;
+
+-- The order of a complete site list, written once it completes.
+setOrder:
+UPDATE chapter
+SET remote_order = :remoteOrder
+WHERE id = :id;
+
+setBlockCount:
+UPDATE chapter
+SET state_block_count = :blockCount
+WHERE id = :id;
+
+-- The write funnel of the member's columns: each group set takes the stamp and marks the row for the sync.
+update:
+UPDATE chapter SET
+    user_read = CASE WHEN :readSet THEN :userRead ELSE user_read END,
+    user_read_modified_at = CASE WHEN :readSet THEN :stamp ELSE user_read_modified_at END,
+    user_bookmark = CASE WHEN :bookmarkSet THEN :userBookmark ELSE user_bookmark END,
+    user_bookmark_modified_at = CASE WHEN :bookmarkSet THEN :stamp ELSE user_bookmark_modified_at END,
+    user_finished_at = CASE WHEN :finishedSet THEN :userFinishedAt ELSE user_finished_at END,
+    user_finished_modified_at = CASE WHEN :finishedSet THEN :stamp ELSE user_finished_modified_at END,
+    state_date_fetch = coalesce(:stateDateFetch, state_date_fetch),
+    sync_dirty = CASE WHEN :memberSet THEN 1 ELSE sync_dirty END,
+    sync_version = CASE WHEN :memberSet THEN sync_version + 1 ELSE sync_version END
+WHERE id = :id;
+
+-- "Mark all read" in one statement rather than one per chapter.
+setRead:
+UPDATE chapter
+SET user_read = :userRead,
+    user_read_modified_at = :stamp,
+    sync_dirty = 1,
+    sync_version = sync_version + 1
+WHERE id IN :chapterIds;
+
+-- The carry-over of a renamed chapter: the marks of the row the site dropped, with their stamps, on the row it lists,
+-- and its fetch date, so that the renamed chapter does not come back as an update.
+carryOver:
+UPDATE chapter
+SET user_read = CASE WHEN :carryRead THEN 1 ELSE user_read END,
+    user_read_modified_at = CASE WHEN :carryRead THEN :readStamp ELSE user_read_modified_at END,
+    user_bookmark = CASE WHEN :carryBookmark THEN 1 ELSE user_bookmark END,
+    user_bookmark_modified_at = CASE WHEN :carryBookmark THEN :bookmarkStamp ELSE user_bookmark_modified_at END,
+    state_date_fetch = coalesce(:stateDateFetch, state_date_fetch),
+    sync_dirty = CASE WHEN :carryRead OR :carryBookmark THEN 1 ELSE sync_dirty END,
+    sync_version = CASE WHEN :carryRead OR :carryBookmark THEN sync_version + 1 ELSE sync_version END
+WHERE id = :id;
+
+getNovelIdsWithDirtyChapters:
+SELECT DISTINCT novel_id
+FROM chapter
+WHERE sync_dirty = 1;
+
+getDirtyChaptersByNovelId:
+SELECT *
+FROM chapter
+WHERE novel_id = :novelId
+AND sync_dirty = 1;
+
+clearDirty:
+UPDATE chapter
+SET sync_dirty = 0
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+markStampedDirty:
+UPDATE chapter
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE user_read_modified_at > 0
+OR user_bookmark_modified_at > 0
+OR user_finished_modified_at > 0;
+
+readFromSync:
+UPDATE chapter
+SET user_read = :value, user_read_modified_at = :at
+WHERE id = :id
+AND (:at > user_read_modified_at OR (:at = user_read_modified_at AND user_read IS NOT :value));
+
+bookmarkFromSync:
+UPDATE chapter
+SET user_bookmark = :value, user_bookmark_modified_at = :at
+WHERE id = :id
+AND (:at > user_bookmark_modified_at OR (:at = user_bookmark_modified_at AND user_bookmark IS NOT :value));
+
+finishedFromSync:
+UPDATE chapter
+SET user_finished_at = :value, user_finished_modified_at = :at
+WHERE id = :id
+AND (:at > user_finished_modified_at OR (:at = user_finished_modified_at AND user_finished_at IS NOT :value));
+
+readFromEcho:
+UPDATE chapter
+SET user_read = :value, user_read_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+bookmarkFromEcho:
+UPDATE chapter
+SET user_bookmark = :value, user_bookmark_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+finishedFromEcho:
+UPDATE chapter
+SET user_finished_at = :value, user_finished_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;

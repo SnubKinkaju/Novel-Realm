@@ -69,6 +69,7 @@ internal data class ChapterText(val body: String = "", val locked: Boolean = fal
 private const val TEXT_TAG = "/?(?:p|br|strong|b|em|i|u|s|span|div|h[1-6]|hr|blockquote|sup|sub|small|center)" +
     """(?:\s+[a-zA-Z-]+=(?:"[^"]*"|'[^']*'|[^\s"'<>]+))*\s*/?>"""
 
+private val TITLE_NUMBER = Regex("""\bchapter\s+(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
 private val MARKUP = Regex("<$TEXT_TAG", RegexOption.IGNORE_CASE)
 
 private val TEXT_BRACKET = Regex("<(?!$TEXT_TAG)", RegexOption.IGNORE_CASE)
@@ -106,15 +107,53 @@ internal fun NovelDetail.toSNovel(url: String): SNovel = SNovel(
     initialized = true,
 )
 
-/** The chapter of [slug], or null without a number: the site serves a chapter only by its number. */
-internal fun ChapterEntry.toSChapter(slug: String): SChapter? = plainNumber(number)?.let { plain ->
-    SChapter(
-        url = "$NOVEL_PATH$slug/$plain",
-        name = title,
-        chapterNumber = plain.toFloat(),
-        dateUpload = tryParseInstant(createdAt),
-    )
+/**
+ * The chapter of [slug], or null without a number: the site serves a chapter only by its number. A [prologue], a
+ * chapter before the first one its title numbers, is chapter 0, as keiyoushi's extensions number it.
+ */
+internal fun ChapterEntry.toSChapter(slug: String, prologue: Boolean = false): SChapter? =
+    plainNumber(number)?.let { plain ->
+        SChapter(
+            url = "$NOVEL_PATH$slug/$plain",
+            name = title,
+            chapterNumber = titleNumber(title) ?: if (prologue) 0f else plain.toFloat(),
+            dateUpload = tryParseInstant(createdAt),
+        )
+    }
+
+/**
+ * The chapters of a list the site gives newest first, page by page. The chapters after the last one a page's titles
+ * number wait for the next page, which tells whether a numbered chapter is older: those no numbered chapter follows
+ * are the prologues of the novel, numbered 0 once the list ends. A list whose titles number none keeps the site's
+ * numbers.
+ */
+internal class ChikariChapterList(private val slug: String) {
+
+    private val held = mutableListOf<ChapterEntry>()
+    private var numbered = false
+
+    /** The chapters of the next page, with those held from the page before, but those that wait in turn. */
+    fun page(entries: List<ChapterEntry>): List<SChapter> {
+        val all = held + entries
+        val told = all.indexOfLast { titleNumber(it.title) != null } + 1
+
+        if (told > 0) numbered = true
+
+        held.clear()
+        held += all.drop(told)
+
+        return all.take(told).mapNotNull { it.toSChapter(slug) }
+    }
+
+    /** The chapters still held once the list ended. */
+    fun end(): List<SChapter> = held.mapNotNull { it.toSChapter(slug, prologue = numbered) }.also { held.clear() }
 }
+
+/**
+ * The number the title gives, « Chapter 858 » for 858, as keiyoushi's extensions set it from the name: the site's own
+ * numbers skip some and run one ahead of the titles, which the address alone keeps.
+ */
+private fun titleNumber(title: String): Float? = TITLE_NUMBER.find(title)?.groupValues?.get(1)?.toFloatOrNull()
 
 // As the API's adapter: the first author whose role is author, else the first named.
 private fun List<Author>.authorName(): String? {

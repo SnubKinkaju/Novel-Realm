@@ -48,8 +48,8 @@ class ReaderTextWarmup(context: Context, dispatcher: CoroutineDispatcher) {
     private var running: Job? = null
     private val warmed = ArrayDeque<Warming>()
 
-    /** Warms the paragraphs of [content] opened at [percent], from the one the reader opens on. */
-    fun warm(chapterId: Long, content: String, type: ReaderType, percent: Int) {
+    /** Warms the paragraphs of [content] opened on the paragraph [block], from that one. */
+    fun warm(chapterId: Long, content: String, type: ReaderType, block: Int) {
         if (!enabled) return
 
         val density = Density(appContext)
@@ -66,7 +66,7 @@ class ReaderTextWarmup(context: Context, dispatcher: CoroutineDispatcher) {
 
             if (warmed.size > WARM_CHAPTERS) warmed.removeFirst()
 
-            running = scope.launch { warming.measure(content, percent, density) }
+            running = scope.launch { warming.measure(content, block, density) }
             running?.invokeOnCompletion { cause -> if (cause != null) forget(warming) }
         }
     }
@@ -76,7 +76,7 @@ class ReaderTextWarmup(context: Context, dispatcher: CoroutineDispatcher) {
         synchronized(this) { warmed.remove(warming) }
     }
 
-    private suspend fun Warming.measure(content: String, percent: Int, density: Density) {
+    private suspend fun Warming.measure(content: String, block: Int, density: Density) {
         val direction = if (appContext.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
             LayoutDirection.Rtl
         } else LayoutDirection.Ltr
@@ -86,7 +86,7 @@ class ReaderTextWarmup(context: Context, dispatcher: CoroutineDispatcher) {
         val blocks = readerBlocks(content)
         var left = MAX_CHARACTERS
 
-        for (index in openingOrder(blocks, percent)) {
+        for (index in openingOrder(blocks, block)) {
             if (left <= 0) return
             coroutineContext.ensureActive()
             measurer.measure(blocks[index], style, constraints = constraints)

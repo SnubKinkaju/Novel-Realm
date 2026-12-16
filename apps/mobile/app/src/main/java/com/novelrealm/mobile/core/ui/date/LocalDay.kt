@@ -72,7 +72,9 @@ internal fun systemDateFormatter(): DateTimeFormatter {
 
 @Composable
 internal fun rememberDateFormatter(): DateTimeFormatter {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
+    // The application's context has the file's place and its contents in memory, both read as the app started; the
+    // context of an activity would look for the folder of the preferences on the disk again.
     val storage = remember(context) { context.getSharedPreferences(CalendarDateFormat.STORAGE, Context.MODE_PRIVATE) }
 
     fun readFormat() = CalendarDateFormat.stored(storage.getString(CalendarDateFormat.KEY, null))

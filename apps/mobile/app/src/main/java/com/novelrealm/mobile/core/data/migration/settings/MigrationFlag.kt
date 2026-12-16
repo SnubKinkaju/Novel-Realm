@@ -13,8 +13,21 @@
 // the downloads stay with the old novel.
 package com.novelrealm.mobile.core.data.migration.settings
 
-/** What a migration carries to the new novel besides the entry: Mihon's « Chapters » and « Categories ». */
-enum class MigrationFlag { Chapters, Categories }
+/**
+ * What a migration carries to the new novel besides the entry: Mihon's « Chapters » and « Categories », kept as Mihon's
+ * bits of one number.
+ */
+enum class MigrationFlag(val flag: Int) {
+    Chapters(0b00001),
+    Categories(0b00010),
+    ;
+
+    companion object {
+        fun fromBit(bit: Int): Set<MigrationFlag> = entries.filterTo(mutableSetOf()) { bit and it.flag != 0 }
+
+        fun toBit(flags: Set<MigrationFlag>): Int = flags.fold(0) { bits, flag -> bits or flag.flag }
+    }
+}
 
 /** How the Migrate tab sorts the sources of the library: by name, or by the count of their novels. */
 enum class MigrationSortMode { Alphabetical, Total }

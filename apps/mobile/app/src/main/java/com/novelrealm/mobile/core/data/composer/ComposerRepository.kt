@@ -17,8 +17,8 @@ import okio.BufferedSink
 import okio.source
 
 /**
- * What the composer asks of the server: its suggestions, the novels a post can name, the rules, the images, and the
- * member's own account, whose face sits beside the field.
+ * What the composer asks of the server: its suggestions, the rules, the images, and the member's own account, whose
+ * face sits beside the field.
  */
 class ComposerRepository(private val composer: ComposerApi, private val media: SocialMediaApi,
     private val profile: ProfileApi? = null, private val images: DraftImageEncoder? = null) {
@@ -28,8 +28,6 @@ class ComposerRepository(private val composer: ComposerApi, private val media: S
     suspend fun context() = safeApiCall { composer.context() }
 
     suspend fun me(): ApiResult<UserResponse>? = profile?.let { api -> safeApiCall { api.me() } }
-
-    suspend fun novels(query: String) = safeApiCall { composer.novels(query.trim().ifBlank { null }) }
 
     suspend fun acceptTerms() = safeApiCall { composer.acceptTerms() }
 

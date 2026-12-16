@@ -61,12 +61,6 @@ class NotificationRepository(
 
     suspend fun unreadIds(ids: List<Long>): ApiResult<List<Long>> = safeApiCall { notificationApi.unreadIds(ids) }
 
-    suspend fun markChapterRead(chapterId: Long) = reads.readTarget {
-        inbox.readTarget({ it.kind == "NEW_CHAPTER" && it.chapterId == chapterId }) {
-            notificationApi.markChapterRead(chapterId)
-        }
-    }
-
     /** Sent once a session for each comment, until a new notification may concern it again. */
     suspend fun markCommentRead(kind: SourceKind, id: Long) = reads.readOnce(kind to id) {
         inbox.readTarget({ it.commentKind == kind.value && it.commentId == id }) {
