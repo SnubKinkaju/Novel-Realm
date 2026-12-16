@@ -2,107 +2,83 @@ package com.novelrealm.baselineprofile.screen
 
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
+import com.novelrealm.baselineprofile.journey.EXPLORE_TAB
 import com.novelrealm.baselineprofile.journey.LIBRARY_TAB
-import com.novelrealm.baselineprofile.journey.READER_NOVEL
-import com.novelrealm.baselineprofile.journey.TEXT_FIELD
-import com.novelrealm.baselineprofile.journey.await
-import com.novelrealm.baselineprofile.journey.awaitLibrary
-import com.novelrealm.baselineprofile.journey.backTo
+import com.novelrealm.baselineprofile.journey.SEED_LAST_READ
+import com.novelrealm.baselineprofile.journey.SEED_NOVEL
+import com.novelrealm.baselineprofile.journey.SEED_SHELF
+import com.novelrealm.baselineprofile.journey.SOURCES_TAB
 import com.novelrealm.baselineprofile.journey.clickUntil
-import com.novelrealm.baselineprofile.journey.libraryTabRow
+import com.novelrealm.baselineprofile.journey.findInRow
 import com.novelrealm.baselineprofile.journey.mainScrollable
-import com.novelrealm.baselineprofile.journey.retrying
+import com.novelrealm.baselineprofile.journey.pollOnScreen
 import com.novelrealm.baselineprofile.journey.tab
 import java.util.regex.Pattern
 
-internal val SELECTION_EXIT: BySelector = By.desc("Quitter la sélection")
-internal val SELECT_ALL: BySelector = By.desc("Tout sélectionner")
-
-private val LIBRARY_OPTIONS = By.desc("Filtre")
-private val MORE_OPTIONS = By.desc("Plus d’options")
-private val SORT_TAB = By.text("Tri")
-private val EDIT_SHELVES = By.text("Modifier les catégories")
-private val ADD_SHELF = By.desc("Ajouter")
-private val RENAME_SHELF = By.desc("Renommer la catégorie")
-private val CANCEL = By.text("Annuler")
+// The library, the novel page, the reader and History on the library of the seed (journey/SignIn.kt): its novels are
+// "Seed novel N" on the shelves "Seed 1" to "Seed 5", and its chapter texts are sentences of a made-up story.
 private val RECENTS_TAB = By.text("Récents")
-private val HISTORY_TAB = By.text("Historique")
-private val HISTORY_COVER = By.desc(Pattern.compile("Couverture de .*"))
-private val SEARCH = By.desc("Rechercher")
-private val CLEAR_HISTORY = By.desc("Effacer l’historique")
+private val HISTORY_PAGE = By.text("Historique")
+private val MIGRATE_TAB = By.text("Migrer")
+private val SEED_SHELVES = By.hasDescendant(By.text(SEED_SHELF)).hasDescendant(By.text("Seed 2"))
+private val RESUME = By.text(Pattern.compile("Commencer|Reprendre.*"))
+private val SEED_TEXT = By.textContains("caravan")
+private val SEED_SOURCE = By.text(Pattern.compile("seed", Pattern.CASE_INSENSITIVE))
 
-private const val HISTORY_FLINGS = 2
+private const val GRID_FLINGS = 3
+private const val CHAPTER_FLINGS = 3
+private const val TEXT_FLINGS = 2
 
-/**
- * Opens each category tab of the library from its row, then the first again: each tab loads a page of its own. The row
- * is found again for each click, since the pager rebuilds the page under it.
- */
-fun UiDevice.browseLibraryTabs() {
-    val count = retrying("the tabs of the library") { libraryTabRow()?.findObjects(By.clickable(true))?.size }
+/** The cover of [title] in the library, its title under it, rather than the same words in a search field. */
+private fun libraryCover(title: String): BySelector = By.clazz("android.widget.TextView").text(title)
 
-    check(count > 1) { "The library shows $count category tab: the account needs a category" }
-    ((1 until count) + 0).forEach { index ->
-        retrying("the category tab $index") {
-            libraryTabRow()?.findObjects(By.clickable(true))?.getOrNull(index)?.click()
-        }
+/** From another tab, opens the library and waits for the shelf of the seed. */
+fun UiDevice.openLibrary() {
+    clickUntil(SEED_SHELVES, "the library and its shelves") { tab(LIBRARY_TAB) }
+}
 
-        waitForIdle()
+/** Shows the shelf of [SEED_NOVEL], scrolled down to its cover, wherever the sort of the library puts it. */
+fun UiDevice.openSeedShelf() {
+    pollOnScreen("the cover of $SEED_NOVEL") {
+        findInRow(SEED_SHELVES, By.text(SEED_SHELF))?.click()
+        findObject(libraryCover(SEED_NOVEL))
+            ?: mainScrollable("the library").scrollUntil(Direction.DOWN, Until.findObject(libraryCover(SEED_NOVEL)))
     }
-
-    awaitLibrary()
 }
 
-/**
- * Long-presses the first cover of the library, which selects it and swaps the bottom bar for the actions of the
- * selection, selects every cover, and leaves the selection with back, which brings the bottom bar again.
- */
-fun UiDevice.selectInLibrary() {
-    retrying("a cover of the library") {
-        mainScrollable("the grid of the library").findObject(By.longClickable(true))?.longClick()
-    }
+fun UiDevice.scrollLibrary() = flingBoth(GRID_FLINGS) { mainScrollable("the library") }
 
-    await(SELECTION_EXIT, "the selection of the library")
-    check(wait(Until.gone(LIBRARY_TAB), CONTENT_TIMEOUT_MS)) { "The bottom bar stays under the selection" }
-    await(SELECT_ALL, "the selection of every cover").click()
-    backTo(LIBRARY_TAB, "the bottom bar of the library")
+/** From the shelf of [SEED_NOVEL], opens its novel page and waits for its chapters and its resume button. */
+fun UiDevice.openSeedNovel() {
+    clickUntil(RESUME, "the novel page of $SEED_NOVEL") { findObject(libraryCover(SEED_NOVEL)) }
 }
 
-/** Opens the sheet of the filters, the sort and the display of the library, and goes through its three tabs. */
-fun UiDevice.browseLibraryOptions() {
-    clickUntil(SORT_TAB, "the options of the library") { findObject(LIBRARY_OPTIONS) }
-    listOf("Tri", "Affichage", "Filtre").forEach { label ->
-        await(By.text(label), "the tab $label of the options").click()
-        waitForIdle()
-    }
+fun UiDevice.scrollChapters() = flingBoth(CHAPTER_FLINGS) { mainScrollable("the chapters") }
 
-    pressBack()
-    check(wait(Until.gone(SORT_TAB), CONTENT_TIMEOUT_MS)) { "The options of the library stay open" }
+/** From the novel page, opens the reader on the chapter to read next and waits for its text. */
+fun UiDevice.resumeNovel() {
+    clickUntil(SEED_TEXT, "the text of the chapter") { findObject(RESUME) }
 }
 
-/** Opens the categories from the menu, opens the renaming of the first and cancels it, then goes back. */
-fun UiDevice.editCategories() {
-    clickUntil(EDIT_SHELVES, "the menu of the library") { findObject(MORE_OPTIONS) }
-    clickUntil(ADD_SHELF, "the categories") { findObject(EDIT_SHELVES) }
-    clickUntil(CANCEL, "the renaming of a category") { await(RENAME_SHELF, "the list of the categories") }
-    findObject(CANCEL).click()
-    await(RENAME_SHELF, "the list of the categories after the renaming")
-    backTo(LIBRARY_TAB, "the library")
-    awaitLibrary()
-}
+/** Scrolls the text of the chapter a little, never to its end, which would finish the chapter the journeys reopen. */
+fun UiDevice.scrollText() = flingBoth(TEXT_FLINGS) { mainScrollable("the text of the chapter") }
 
-/** Opens the Recents tab, then its history, which lists the chapters read last. */
+/** From another tab, opens the Recents tab on its History page and waits for the novel read last. */
 fun UiDevice.openHistory() {
-    clickUntil(HISTORY_TAB, "the Recents tab") { tab(RECENTS_TAB) }
-    clickUntil(HISTORY_COVER, "the history") { findObject(HISTORY_TAB) }
+    clickUntil(HISTORY_PAGE, "the Récents tab") { tab(RECENTS_TAB) }
+    clickUntil(By.text(SEED_LAST_READ), "the history") { findObject(HISTORY_PAGE) }
 }
 
-/** Scrolls the history, then searches it for [READER_NOVEL] and goes back to the whole history. */
-fun UiDevice.browseHistory() {
-    flingBoth(HISTORY_FLINGS) { mainScrollable("the history") }
-    clickUntil(TEXT_FIELD, "the search of the history") { findObject(SEARCH) }.text = READER_NOVEL
-    await(By.desc("Couverture de $READER_NOVEL"), "$READER_NOVEL in the history")
-    backTo(CLEAR_HISTORY, "the whole history")
+/** From History, resumes the novel read last and waits for its text. */
+fun UiDevice.resumeFromHistory() {
+    clickUntil(SEED_TEXT, "the text of the chapter") { findObject(By.text(SEED_LAST_READ)) }
+}
+
+/** Opens the Migrer tab of Explorer and waits for the source of the seed among the sources of the library. */
+fun UiDevice.openMigrate() {
+    clickUntil(SOURCES_TAB, "the Explorer tab") { tab(EXPLORE_TAB) }
+    clickUntil(SEED_SOURCE, "the sources of the library") { findObject(MIGRATE_TAB) }
 }

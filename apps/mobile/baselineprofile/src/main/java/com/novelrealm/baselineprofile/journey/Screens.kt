@@ -14,8 +14,7 @@ import java.util.regex.Pattern
 // What the journeys recognise on screen. The app sets no test tags, so these are its visible French labels and the
 // descriptions of its icons: a label that changes in the app changes here.
 internal val SIGN_IN_BUTTON: BySelector = By.text("Se connecter")
-// The bottom bar shows on every tab, Explorer, the Fil and the profile among them: its tab « Bibliothèque » alone does
-// not tell that the library shows, the title of the library's top bar does.
+// The tab of the library in the bottom bar, which every tab shows: the start of the app waits for it.
 internal val LIBRARY_TAB: BySelector = By.text("Bibliothèque")
 internal val EXPLORE_TAB: BySelector = By.text("Explorer")
 internal val PROFILE_TAB: BySelector = By.text("Profil")
@@ -28,22 +27,10 @@ internal val EXPLORE_TABS: BySelector = By.hasDescendant(SOURCES_TAB).hasDescend
 internal val SOURCE_ROW: BySelector = By.text(BENCHMARK_SOURCE)
 internal val EXTENSION_ADD: BySelector = By.desc("Ajouter")
 internal val BROWSE_LISTING: BySelector = By.text("Populaire")
-// The cover in the header of a novel page, which shows once the novel has loaded, before its chapters.
-internal val NOVEL_PAGE: BySelector = By.desc("Couverture du roman")
-internal val NOVEL_RESUME: BySelector = By.text(Pattern.compile("Commencer|Reprendre ch\\. .*"))
-// The count above the chapter list, which shows once the chapters have loaded, on a novel read to its end too.
-internal val NOVEL_CHAPTERS: BySelector = By.text(Pattern.compile("\\d+ (chapitres?|visibles? sur \\d+)"))
-// The reader is the one list whose items are long paragraphs that a long press opens: its reading time sits above the
-// title, out of sight when the chapter opens at the position where the reading stopped.
-internal val READER_TEXT: BySelector =
-    By.scrollable(true).hasDescendant(By.longClickable(true).text(Pattern.compile("(?s).{$PARAGRAPH_LENGTH,}")), 2)
 // The photo of the header of a profile, « Photo de profil : pseudo », and the one it opens, « Photo de profil de … ».
 internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil.*"))
 internal val PROFILE_QUOTES_TAB: BySelector = By.text("Citations")
 internal val NOTIFICATION_ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
-
-/** The length from which a text is a paragraph of a chapter rather than a label or a title. */
-private const val PARAGRAPH_LENGTH = 80
 
 /** How long a screen may take to show its content, a network request included. */
 internal const val CONTENT_TIMEOUT_MS = 15_000L
@@ -56,9 +43,6 @@ private const val BACK_PRESSES = 3
 private const val BACK_ARRIVAL_MS = 3_000L
 private const val LOG_TAG = "NovelRealmBenchmark"
 
-/** The top bar of a screen sits in the first quarter of the display, the tab row of a profile below it. */
-private const val TOP_BAR_SHARE = 4
-
 /** What a failure reports of the screen: enough labels to tell which screen it was, each cut short. */
 private const val LABELS_REPORTED = 30
 private const val LABEL_LENGTH = 40
@@ -67,22 +51,12 @@ private val LABELED: Pattern = Pattern.compile("(?s).+")
 internal fun UiDevice.await(selector: BySelector, what: String): UiObject2 =
     wait(Until.findObject(selector), CONTENT_TIMEOUT_MS) ?: error("Timed out waiting for $what, ${screenShown()}")
 
-/**
- * The tallest scrollable that covers most of the screen: the grid of a library tab, the text of a chapter. The tabs of
- * the library scroll too, and show before the grid has loaded.
- */
+/** The tallest scrollable that covers most of the screen: the grid of a browse, the list of a settings screen. */
 internal fun UiDevice.mainScrollable(what: String): UiObject2 = poll(what) {
     findObjects(By.scrollable(true))
         .filter { it.visibleBounds.height() > displayHeight / 2 }
         .maxByOrNull { it.visibleBounds.height() }
 }
-
-/** The title of the library's top bar, which the library alone shows: the other tabs show only its tab. */
-internal fun UiDevice.libraryTitle(): UiObject2? =
-    findObjects(LIBRARY_TAB).firstOrNull { it.visibleBounds.bottom < displayHeight / TOP_BAR_SHARE }
-
-internal fun UiDevice.flingMain(what: String, direction: Direction): Boolean =
-    retrying("a fling of $what") { mainScrollable(what).fling(direction) }
 
 /**
  * Clicks what [target] finds until [arrival] shows. A list that reloads may replace its item under the click, and the

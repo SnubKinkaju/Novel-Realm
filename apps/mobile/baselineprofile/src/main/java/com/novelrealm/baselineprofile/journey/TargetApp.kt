@@ -28,8 +28,20 @@ val INSTALLED: CompilationMode = CompilationMode.Partial(BaselineProfileMode.Req
 val TARGET_PACKAGE: String = argument("targetAppId")
     ?: error("targetAppId is missing: run the module through Gradle, or pass -e targetAppId to am instrument")
 
-/** The title the reader journeys open, through the search of Explorer: one whose chapters are long enough to scroll. */
+/** The title the Explorer journeys search their source for. */
 val READER_NOVEL: String = argument("benchmarkNovel") ?: "Shadow Slave"
+
+/**
+ * The novel of the seed the library, novel page and reader journeys open: on the first shelf of the seed and on its
+ * first screen in the default sort by title, 370 of its chapters read, the text of the next one downloaded.
+ */
+const val SEED_NOVEL = "Seed novel 10"
+
+/** The shelf of [SEED_NOVEL]. */
+const val SEED_SHELF = "Seed 1"
+
+/** The novel of the seed read last, at the top of History, the text of its next chapter downloaded. */
+const val SEED_LAST_READ = "Seed novel 1"
 
 /** The source the journeys browse and search, [READER_NOVEL] among its novels: benchmarkSource, or Chikari. */
 val BENCHMARK_SOURCE: String = argument("benchmarkSource") ?: "Chikari"
@@ -58,17 +70,35 @@ enum class OpeningSection(val section: String, val label: String) {
 }
 
 /**
+ * The trace sections the app writes around its reads and writes of the database, as core/database/trace/
+ * TraceSection.kt of :app names them: from the start of a screen's view model to its first state with content, a write
+ * of the member, the open of the database, a chunk of a sync. The [label] names the metric.
+ */
+enum class DataSection(val section: String, val label: String) {
+    LibraryFirst("first:library", "libraryFirst"),
+    NovelFirst("first:novel", "novelFirst"),
+    ReaderFirst("first:reader", "readerFirst"),
+    HistoryFirst("first:history", "historyFirst"),
+    UpdatesFirst("first:updates", "updatesFirst"),
+    Favorite("write:favorite", "writeFavorite"),
+    ReadOne("write:readOne", "writeReadOne"),
+    ReadMany("write:readMany", "writeReadMany"),
+    DatabaseOpen("db:open", "databaseOpen"),
+}
+
+/**
  * What an opening journey measures besides its frames. ArtMetric: the class loading, verification and JIT the opening
  * pays, much of it a sign of code the baseline profile misses, little of it a cost of composition and text. The
  * latency of [section], when the opening has one: the first one of each iteration, read from the app's process, so a
- * phone whose RenderThread the trace leaves unnamed still reports it.
+ * phone whose RenderThread the trace leaves unnamed still reports it. The [data] sections the opening runs, the first
+ * of each.
  */
 @OptIn(ExperimentalMetricApi::class)
-fun openingMetrics(section: OpeningSection? = null): List<Metric> = listOfNotNull(
+fun openingMetrics(section: OpeningSection? = null, vararg data: DataSection): List<Metric> = listOfNotNull(
     frameMetric(),
     ArtMetric(),
     section?.let { TraceSectionMetric(it.section, TraceSectionMetric.Mode.First, it.label) },
-)
+) + data.map { TraceSectionMetric(it.section, TraceSectionMetric.Mode.First, it.label) }
 
 /**
  * The account the tests sign in with when the app has no session, from the instrumentation arguments
@@ -86,5 +116,5 @@ internal fun credentials(): Pair<String, String> {
     return email to password
 }
 
-private fun argument(name: String): String? =
+internal fun argument(name: String): String? =
     InstrumentationRegistry.getArguments().getString(name)?.takeIf { it.isNotBlank() }

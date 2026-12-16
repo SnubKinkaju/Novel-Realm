@@ -3,8 +3,6 @@ package com.novelrealm.baselineprofile.screen
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import com.novelrealm.baselineprofile.journey.BENCHMARK_SOURCE
-import com.novelrealm.baselineprofile.journey.NOVEL_CHAPTERS
-import com.novelrealm.baselineprofile.journey.NOVEL_PAGE
 import com.novelrealm.baselineprofile.journey.SOURCE_ROW
 import com.novelrealm.baselineprofile.journey.READER_NOVEL
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
@@ -13,7 +11,6 @@ import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import com.novelrealm.baselineprofile.journey.exploreCover
 import com.novelrealm.baselineprofile.journey.mainScrollable
-import com.novelrealm.baselineprofile.journey.openLibraryNovel
 import com.novelrealm.baselineprofile.journey.openSource
 import com.novelrealm.baselineprofile.journey.openSources
 import com.novelrealm.baselineprofile.journey.poll
@@ -58,18 +55,3 @@ fun UiDevice.globalSearch() {
     pressEnter()
     await(exploreCover(READER_NOVEL), "$READER_NOVEL among the results")
 }
-
-/**
- * Opens the first novel of the popular ones of the source: its page from the site, or the page of the server's novel
- * when the server knows it.
- */
-fun UiDevice.openSiteNovel() {
-    clickUntil(NOVEL_PAGE, "the page of a novel of the source") {
-        mainScrollable("the browse").findObject(By.clickable(true))
-    }
-
-    await(NOVEL_CHAPTERS, "the chapters of the novel")
-}
-
-/** Opens the page of the novel [title] from the library of the account. */
-fun UiDevice.openNovel(title: String) = openLibraryNovel(title)
