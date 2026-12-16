@@ -45,6 +45,15 @@ webkit = "1.18.0"
 jsoup = "1.24.1"
 paging = "3.5.3"
 stringSimilarity = "0.1.0"
+# The local database of each profile, with the versions Mihon uses: SQLDelight generates the queries, the eygraber
+# driver runs them on androidx.sqlite's bundled SQLite, the same build of SQLite on every phone.
+sqldelight = "2.4.1"
+sqldelightAndroidxDriver = "0.2.2"
+androidxSqlite = "2.7.1"
+# The local backup, Mihon's .tachibk: protobuf messages written through okio's gzip sink.
+okio = "3.18.2"
+# The notes of a novel in Markdown, rendered as Mihon renders its Markdown, at the version it uses.
+markdown = "0.46.0"
 
 [libraries]
 androidx-core = { group = "androidx.core", name = "core", version.ref = "core" }
@@ -87,12 +96,25 @@ jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
 string-similarity = { group = "com.aallam.similarity", name = "string-similarity-kotlin", version.ref = "stringSimilarity" }
+# Local database
+sqldelight-androidx-driver = { group = "com.eygraber", name = "sqldelight-androidx-driver", version.ref = "sqldelightAndroidxDriver" }
+sqldelight-async = { group = "app.cash.sqldelight", name = "async-extensions", version.ref = "sqldelight" }
+sqldelight-coroutines = { group = "app.cash.sqldelight", name = "coroutines-extensions", version.ref = "sqldelight" }
+sqldelight-sqlite-dialect338 = { group = "app.cash.sqldelight", name = "sqlite-3-38-dialect", version.ref = "sqldelight" }
+# The in-memory database of the unit tests, on the JVM's SQLite
+sqldelight-sqlite-driver = { group = "app.cash.sqldelight", name = "sqlite-driver", version.ref = "sqldelight" }
+androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "androidxSqlite" }
+# Local backup
+kotlinx-serialization-protobuf = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-protobuf", version.ref = "kotlinxSerialization" }
+okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
 # Images
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 # Coil 3 has no network fetcher of its own: this one loads the images through the OkHttp client of the app
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 # Animated GIFs: Coil draws only their first frame without this decoder
 coil-gif = { group = "io.coil-kt.coil3", name = "coil-gif", version.ref = "coil" }
+# Markdown
+markdown-core = { group = "com.mikepenz", name = "multiplatform-markdown-renderer", version.ref = "markdown" }
 
 compose-rules-detekt = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "composeRules" }
 konsist = { group = "com.lemonappdev", name = "konsist", version.ref = "konsist" }
@@ -116,3 +138,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapiGenerator" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
