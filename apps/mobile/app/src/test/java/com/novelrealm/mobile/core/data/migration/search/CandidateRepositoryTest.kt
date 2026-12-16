@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.migration.search
 
 import com.novelrealm.mobile.core.data.migration.MigrationTestbed
 import com.novelrealm.mobile.core.data.source.RECORDED_SLUG
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -34,8 +35,8 @@ class CandidateRepositoryTest {
     fun theTargetsAreTheSourcesAddedInTheEnabledLanguagesEachPinnedOrHidden() = runTest {
         val testbed = testbed(added = listOf("alpha", "beta", "lumiere"))
 
-        testbed.preferences.setSourcePinned(testbed.sourceId("Beta"), pinned = true)
-        testbed.preferences.setSourceHidden(testbed.sourceId("Alpha"), hidden = true)
+        testbed.preferences.pinnedSources += testbed.sourceId("Beta").toString()
+        testbed.preferences.disabledSources += testbed.sourceId("Alpha").toString()
 
         val targets = testbed.candidates.targetSources().associate { it.entry.name to (it.entry.pinned to it.hidden) }
 
@@ -70,8 +71,8 @@ class CandidateRepositoryTest {
         assertEquals("/novels/$RECORDED_SLUG", found?.novel?.url)
         assertEquals("Beta", found?.sourceName)
         assertEquals(listOf("Demon Sealer", "ISSTH", "我欲封天"), found?.novel?.altTitles)
-        assertEquals(3, found?.chapters?.size)
-        assertEquals(3f, found?.latestNumber)
+        assertEquals(3L, found?.chapterCount)
+        assertEquals(3.0, found?.latestNumber)
     }
 
     @Test
@@ -83,5 +84,19 @@ class CandidateRepositoryTest {
             CandidateSearch(deep = true, extraQuery = null))
 
         assertNull(found)
+    }
+
+    @Test
+    fun aMatchIsARowOfThePhoneWithItsDetailsAndItsChaptersStored() = runTest {
+        val testbed = testbed()
+
+        val found = checkNotNull(testbed.candidates.search(NOVEL, listOf(TITLE), testbed.sourceId("Beta"),
+            CandidateSearch(deep = false, extraQuery = null)))
+        val stored = testbed.rows.novels.getNovelById(found.novel.id)
+        val again = testbed.candidates.searchSource(testbed.sourceId("Beta"), TITLE)
+
+        assertEquals(found.novel.id, stored.id)
+        assertEquals(listOf("Demon Sealer", "ISSTH", "我欲封天"), stored.altTitles)
+        assertEquals(found.novel.id, again.first { it.url == found.novel.url }.id)
     }
 }

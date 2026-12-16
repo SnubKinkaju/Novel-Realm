@@ -1,16 +1,11 @@
 package com.novelrealm.mobile.core.data.account
 
-import com.novelrealm.mobile.core.data.preferences.AppTheme
-import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.client.model.LoginRequest
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,19 +17,18 @@ class AuthRepositoryTest {
     private val authApi = FakeAuthApi()
 
     @Test
-    fun signingInAppliesTheAccountThemeBeforeOpeningTheShell() = runTest {
-        val preferences = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
-        val remote = buildJsonObject { put("appTheme", "nord"); put("pureBlack", true) }
-        authApi.onLogin = { loginResponse(user(42, "Lectrice").copy(preferences = remote), TOKEN) }
+    fun aRegistrationSignsInWithTheTrimmedNamesAndTheSamePassword() = runTest {
+        val logins = mutableListOf<LoginRequest>()
+        authApi.onRegister = { user(42, it.pseudo) }
+        authApi.onLogin = { request ->
+            logins += request
+            loginResponse(user(42, "Lectrice"), TOKEN)
+        }
 
-        val repo = AuthRepository(authApi, session, preferences)
-        repo.login("lectrice@example.com", "secret")
-        assertEquals(AppThemeChoice(AppTheme.NORD, true), preferences.state.value.themeChoice)
+        AuthRepository(authApi, session).register(" Lectrice ", " lectrice@example.com ", "secret")
 
-        preferences.onSessionEnded()
-        authApi.onLogin = { loginResponse(user(43, "Voisin"), TOKEN) }
-        repo.login("voisin@example.com", "secret")
-        assertEquals(AppThemeChoice(), preferences.state.value.themeChoice)
+        assertEquals(listOf(LoginRequest(email = "lectrice@example.com", password = "secret")), logins)
+        assertEquals("Lectrice", session.pseudo.value)
     }
 
     @Test

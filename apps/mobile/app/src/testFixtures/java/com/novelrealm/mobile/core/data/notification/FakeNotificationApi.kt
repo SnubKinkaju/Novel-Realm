@@ -42,7 +42,6 @@ class FakeNotificationApi : NotificationApi, SocialInboxApi {
     var onUnreadCount: suspend () -> UnreadCountResponse = { UnreadCountResponse(0) }
     var onMarkRead: suspend (Long) -> Unit = {}
     var onMarkAllRead: suspend () -> Unit = {}
-    var onMarkChapterRead: suspend (Long) -> NotificationReadResponse = { NotificationReadResponse(0, 0) }
     var onMarkCommentRead: suspend (SourceKind, Long) -> NotificationReadResponse =
         { _, _ -> NotificationReadResponse(0, 0) }
     var onUnreadIds: suspend (List<Long>) -> List<Long> = { it }
@@ -70,8 +69,6 @@ class FakeNotificationApi : NotificationApi, SocialInboxApi {
     override suspend fun markRead(id: Long) = onMarkRead(id)
 
     override suspend fun markAllRead() = onMarkAllRead()
-
-    override suspend fun markChapterRead(chapterId: Long) = onMarkChapterRead(chapterId)
 
     override suspend fun markCommentRead(kind: SourceKind, commentId: Long) = onMarkCommentRead(kind, commentId)
 

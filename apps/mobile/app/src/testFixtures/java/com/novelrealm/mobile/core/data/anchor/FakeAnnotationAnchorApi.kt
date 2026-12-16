@@ -39,6 +39,8 @@ fun annotationAnchor(annotationId: Long, chapterId: Long, anchor: StoredAnchor):
         prevHash = anchor.previousHash,
         rangeHash = anchor.rangeHash,
         textHash = anchor.textHash,
+        chapterRef = null,
+        novelRef = null,
     )
 
 /** The error the server answers with [status] and the code [reason]. */

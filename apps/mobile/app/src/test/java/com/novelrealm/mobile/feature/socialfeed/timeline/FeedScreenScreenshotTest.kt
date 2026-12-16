@@ -65,7 +65,8 @@ class FeedScreenScreenshotTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val book = PostBookResponse(author = "Iris Valen", chapterId = 12, chapterNumber = 12,
-        chapterTitle = "Le retour", coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent")
+        chapterTitle = "Le retour", coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent",
+        chapterRef = null, novelRef = null)
 
     private val posts = listOf(
         socialPost(3, "2024-11-02T18:30:00Z", text = "Ce chapitre douze, quelle claque. La scène du ponton !")

@@ -1,18 +1,24 @@
 package com.novelrealm.mobile.core.data.source.browse
 
 import androidx.paging.PagingSource
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.CachingSite
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
+import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.filter.FilterList
 import com.novelrealm.mobile.core.data.source.http.get
+import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.novel.NovelsPage
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.database.DatabaseFixture
 import java.io.IOException
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,13 +32,21 @@ private const val POPULAR = "/popular"
 
 private const val UNREADABLE = "markup the source no longer reads"
 
+private const val LIBRARY_QUERY = "FROM libraryView"
+
+private const val ORIGINAL = "archiveofourown"
+
+private const val VARIANT = "archiveofourown-fr"
+
 private fun novel(url: String) = SNovel(url, url.removePrefix("/"))
 
+private fun site(key: String, language: String) = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = key,
+    name = "Archive", language = language, baseUrl = "https://archiveofourown.org", kotlin = "ArchiveOfOurOwn")
+
 /** A source whose listings answer [pages] by number, and fail past them as a site offline would. */
-private class PagedSource(private val pages: Map<Int, NovelsPage>) : CatalogueSource {
+private class PagedSource(private val pages: Map<Int, NovelsPage>, override val id: Long = 1L) : CatalogueSource {
     val requests = mutableListOf<String>()
 
-    override val id = 1L
     override val name = "Paged"
     override val lang = "en"
     override val supportsLatest = true
@@ -94,11 +108,20 @@ class SourcePagingSourceTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun TestScope.pagingOf(source: CatalogueSource, listing: SourceListing) =
-        SourcePagingSource(source, listing, StandardTestDispatcher(testScheduler))
+    private var opened: BrowseRowsFixture? = null
+
+    /** The rows of the test's database, opened by its first paging. */
+    private suspend fun rows(): BrowseRowsFixture =
+        opened ?: BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers")).also { opened = it }
+
+    private suspend fun TestScope.pagingOf(source: CatalogueSource, listing: SourceListing) =
+        SourcePagingSource(source, listing, rows().browsed.networkToLocalNovel, StandardTestDispatcher(testScheduler))
 
     private suspend fun SourcePagingSource.loadPage(key: Int?) =
         load(PagingSource.LoadParams.Refresh(key, PAGE_SIZE, placeholdersEnabled = false))
+
+    private suspend fun TestScope.firstPage(source: CatalogueSource): List<Novel> =
+        (pagingOf(source, SourceListing.Popular).loadPage(null) as PagingSource.LoadResult.Page).data
 
     @Test
     fun eachListingAsksItsOwnPagesFromTheFirst() = runTest {
@@ -154,5 +177,48 @@ class SourcePagingSourceTest {
         assertTrue((results[1] as PagingSource.LoadResult.Error).throwable is NoResultsException)
         assertEquals(listOf("/a"), (results[2] as PagingSource.LoadResult.Page).data.map { it.url })
         assertEquals(3, site.hits(POPULAR))
+    }
+
+    @Test
+    fun aPageIsStoredAsRowsThatANovelListedAgainFinds() = runTest {
+        val source = PagedSource(mapOf(1 to NovelsPage(listOf(novel("/a"), novel("/b")), hasNextPage = false)))
+
+        val first = firstPage(source)
+        val again = firstPage(source)
+
+        assertTrue(first.all { it.id > 0 && !it.favorite })
+        assertEquals(first.map { it.id }, again.map { it.id })
+        assertEquals(listOf("a", "b"), first.map { rows().novels.getNovelById(it.id).title })
+    }
+
+    @Test
+    fun aWorkListedByTwoLanguagesOfAFamilyIsOneRowOfTheFamily() = runTest {
+        val original = HttpSource.generateId(ORIGINAL)
+        val catalog = ExtensionCatalog.EMPTY.copy(revision = 1,
+            sites = listOf(site(ORIGINAL, "en"), site(VARIANT, "fr")), families = mapOf(VARIANT to ORIGINAL))
+        val page = mapOf(1 to NovelsPage(listOf(novel("/works/1")), hasNextPage = false))
+
+        rows().sources.storeCatalog(catalog)
+
+        val french = firstPage(PagedSource(page, id = HttpSource.generateId(VARIANT))).single()
+        val english = firstPage(PagedSource(page, id = original)).single()
+
+        assertEquals(original, french.source)
+        assertEquals(french.id, english.id)
+    }
+
+    @Test
+    fun aPageOfTwentyFiveNovelsRunsTheLibraryAgainOnce() = runTest {
+        val rows = rows()
+        val source = PagedSource(mapOf(1 to NovelsPage(List(PAGE_SIZE) { novel("/n$it") }, hasNextPage = true)))
+
+        rows.library.getLibraryNovelAsFlow().launchIn(backgroundScope)
+        runCurrent()
+
+        val before = rows.fixture.driver.queriesOf(LIBRARY_QUERY)
+
+        assertEquals(PAGE_SIZE, firstPage(source).size)
+        runCurrent()
+        assertEquals(before + 1, rows.fixture.driver.queriesOf(LIBRARY_QUERY))
     }
 }

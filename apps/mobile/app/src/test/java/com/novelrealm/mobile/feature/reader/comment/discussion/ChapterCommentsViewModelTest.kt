@@ -116,7 +116,27 @@ class ChapterCommentsViewModelTest {
     }
 
     @Test
-    fun theTotalIsAskedBesideTheFirstPageAndShowsOnceThePageIs() = runTest {
+    fun theTotalComesWithTheFirstPageAndTheCountIsNeverAskedApart() = runTest {
+        val asked = mutableListOf<String>()
+
+        commentApi.onList = { _, index ->
+            asked += "page"
+            chapterCommentPage(listOf(MyRoot), page = index, totalPages = 1, total = 3)
+        }
+
+        commentApi.onCount = {
+            asked += "count"
+            CommentCountResponse(count)
+        }
+
+        val viewModel = viewModel()
+
+        assertEquals(3L, viewModel.uiState.value.total)
+        assertEquals(listOf("page"), asked)
+    }
+
+    @Test
+    fun aFirstPageWithoutTotalAsksForItOnceThePageArrived() = runTest {
         val asked = mutableListOf<String>()
         val page = CompletableDeferred<Unit>()
 
@@ -134,12 +154,13 @@ class ChapterCommentsViewModelTest {
 
         val viewModel = viewModel()
 
-        assertEquals(setOf("page", "count"), asked.toSet())
+        assertEquals(listOf("page"), asked)
         assertEquals(0L, viewModel.uiState.value.total)
 
         page.complete(Unit)
 
         assertEquals(1L, viewModel.uiState.value.total)
+        assertEquals(listOf("page", "count"), asked)
     }
 
     @Test

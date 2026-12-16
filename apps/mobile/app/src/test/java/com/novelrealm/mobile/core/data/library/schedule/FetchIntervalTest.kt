@@ -20,11 +20,16 @@
  */
 package com.novelrealm.mobile.core.data.library.schedule
 
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.networkNovel
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -220,9 +225,25 @@ class FetchIntervalTest {
         assertEquals(Instant.parse("2020-01-11T00:00:00Z"), window.endInclusive)
     }
 
+    @Test
+    fun anIntervalSetByTheMemberKeepsItsPaceThroughALongSilence() = runTest {
+        val lastUpdate = LocalDate.parse("2019-11-01").atStartOfDay(ZONE).toInstant()
+        val novel = networkNovel().copy(id = 1, fetchInterval = -3,
+            lastUpdate = kotlin.time.Instant.fromEpochMilliseconds(lastUpdate.toEpochMilli()))
+        val interval = FetchInterval(GetChaptersByNovelId(ChapterRepository(DatabaseFixture.open().handler)))
+
+        val update = interval.withFetchInterval(novel, FetchDay(LocalDate.parse("2020-01-02"), ZONE))
+        val afterRelease = interval.withFetchInterval(novel, FetchDay(LocalDate.parse("2020-01-02"), ZONE), true)
+
+        assertEquals(-3, update.fetchInterval)
+        assertEquals(Instant.parse("2020-01-03T00:00:00Z").toEpochMilli(), update.nextUpdate?.toEpochMilliseconds())
+        assertEquals(Instant.parse("2020-01-05T00:00:00Z").toEpochMilli(),
+            afterRelease.nextUpdate?.toEpochMilliseconds())
+    }
+
     private fun nextUpdate(today: String, history: ReleaseHistory, state: FetchPlan = FetchPlan(),
         foundRelease: Boolean = false): LocalDate {
-        val next = FetchInterval.withFetchInterval(state, history, FetchDay(LocalDate.parse(today), ZONE), foundRelease)
+        val next = FetchInterval.plan(state, history, FetchDay(LocalDate.parse(today), ZONE), foundRelease)
 
         return checkNotNull(next.nextUpdate).atZone(ZONE).toLocalDate()
     }

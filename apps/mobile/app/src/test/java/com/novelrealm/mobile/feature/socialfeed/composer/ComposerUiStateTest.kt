@@ -1,11 +1,11 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
-import com.novelrealm.client.model.AnchorNovelResponse
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.ComposerContextResponse
-import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.SuggestedChapter
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitypick.LinkedBook
+import com.novelrealm.mobile.core.data.communitypick.PickChapter
+import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
@@ -27,13 +27,12 @@ import org.junit.Test
 
 class ComposerUiStateTest {
     private val passage = CardPassage("La mer montait.", 3, "Les Marées d'Ardent", null, 12, "La digue")
-    private val novel = AnchorNovelResponse("Auteur", 40, 12, null, 3, "Les Marées d'Ardent")
+    private val novel = PickNovel(3, "Les Marées d'Ardent", null, "Auteur", true, 30, PickChapter(40, "", 12.0))
     private val image = DraftImage("/tmp/a.jpg", 800, 600)
-    private val read = HistoryEntryResponse(chapterId = 90, chapterNumber = 9, chapterTitle = "Le phare",
-        novelCoverImageUrl = "/c.jpg", novelId = 3, novelTitle = "Les Marées d'Ardent", read = true,
-        readAt = "2026-12-06T10:00:00Z", scrollPosition = 0)
-    private val chapter = ChapterResponse(chapterNumber = 14, createdAt = "2026-12-01T00:00:00Z", id = 140, novelId = 3,
-        title = "La tempête", editionId = 3, address = null, publishedAt = null)
+    private val read = novel.copy(cover = "/c.jpg", lastRead = PickChapter(90, "Le phare", 9.0),
+        readAt = kotlin.time.Instant.parse("2026-12-06T10:00:00Z"))
+    private val chapter = PickChapter(140, "La tempête", 14.0)
+    private val link = LinkedBook(serverNovelId = 30, serverEditionId = 33, serverChapterId = 400)
 
     @Test
     fun aCardReplacesTheImagesAndHoldsTheBookToItsChapter() {
@@ -49,7 +48,7 @@ class ComposerUiStateTest {
 
     @Test
     fun theCardOfTheNovelNamesItsChapterOrTheWholeNovel() {
-        val recent = PostDraft().withRecent(read)
+        val recent = PostDraft().withBook(read)
         val card = ComposerUiState(recent).bookCard
 
         assertEquals("Les Marées d'Ardent", card?.title)
@@ -64,25 +63,25 @@ class ComposerUiStateTest {
             ComposerUiState(recent.withChapter(null)).bookCard?.line)
         assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(12)),
             ComposerUiState(PostDraft().withBook(novel)).bookCard?.line)
-        assertTrue(PostDraft().withBook(novel.copy(chapterId = null, chapterNumber = null)).book!!.wholeNovel)
+        assertTrue(PostDraft().withBook(novel.copy(lastRead = null)).book!!.wholeNovel)
     }
 
     @Test
     fun theRequestSendsTheChapterOnlyWhileItVeilsAndNeverABookWithACard() {
-        val anchored = PostDraft(text = "  Enfin  ").withBook(novel).request()
-        val whole = PostDraft(text = "Fini").withBook(novel).withChapter(null).request()
-        val card = PostDraft().withCard(9, passage).request()
+        val anchored = PostDraft(text = "  Enfin  ").withBook(novel).request(link)
+        val whole = PostDraft(text = "Fini").withBook(novel).withChapter(null).request(link)
+        val card = PostDraft().withCard(9, passage).request(link)
         val uploaded = PostDraft().withImages(listOf(image, image.copy(path = "/tmp/b.jpg", mediaId = 31))).request()
 
-        assertEquals(listOf("Enfin", 3L, 40L), listOf(anchored.text, anchored.novelId, anchored.chapterId))
-        assertEquals(listOf(3L, null), listOf(whole.novelId, whole.chapterId))
+        assertEquals(listOf("Enfin", 30L, 400L), listOf(anchored.text, anchored.novelId, anchored.chapterId))
+        assertEquals(listOf(30L, null), listOf(whole.novelId, whole.chapterId))
         assertEquals(listOf(9L, null, null), listOf(card.quoteId, card.novelId, card.text))
         assertEquals(listOf(31L), uploaded.media?.map { it.id })
     }
 
     @Test
     fun nothingIsLinkedUntilTheMemberPicksANovelAndOnlyADeclaredSpoilerSendsTheFlag() {
-        val suggested = SuggestedChapter(40, 12, null, 3, "Les Marées d'Ardent")
+        val suggested = SuggestedChapter(40, 12, null, null, 3, null, "Les Marées d'Ardent")
         val state = ComposerUiState(context = ComposerContextResponse(suggested, null, true, null, true))
         val declared = PostDraft(text = "Le phare !", spoiler = true)
 
@@ -116,7 +115,7 @@ class ComposerUiStateTest {
 
     @Test
     fun oneLineSaysWhoWillSeeThePost() {
-        val chapterLinked = PostDraft().withRecent(read)
+        val chapterLinked = PostDraft().withBook(read)
 
         assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
             ComposerUiState(chapterLinked).audience)
@@ -129,24 +128,21 @@ class ComposerUiStateTest {
     }
 
     @Test
-    fun theSheetListsTheNovelsReadLastOnceEachUntilTheMemberSearches() {
-        val older = read.copy(chapterId = 80, chapterNumber = 8, readAt = "2026-12-05T10:00:00Z")
-        val other = read.copy(novelId = 5, novelTitle = "Shadow Slave", chapterId = 30, chapterNumber = 3)
-        val recent = recentReads(listOf(read, older, other), limit = 6)
-        val listed = ComposerUiState(recent = recent, novels = listOf(novel))
+    fun theSheetListsTheNovelsReadLastUntilTheMemberSearches() {
+        val other = read.copy(novelId = 5, title = "Shadow Slave", lastRead = PickChapter(30, "", 3.0))
+        val listed = ComposerUiState(recent = listOf(read, other), novels = listOf(novel))
 
-        assertEquals(listOf(90L, 30L), recent.map { it.chapterId })
         assertNull(listed.linkable)
         assertEquals(listOf(novel), listed.copy(query = "mar").linkable)
         assertEquals(listOf(novel), listed.copy(recent = emptyList()).linkable)
         assertEquals(UiText.Resource(R.string.feed_novel_chapter_author_line, listOf(12, "Auteur")), foundLine(novel))
-        assertNull(foundLine(novel.copy(author = null, chapterNumber = null)))
+        assertNull(foundLine(novel.copy(author = null, lastRead = null)))
     }
 
     @Test
     fun aReadSaysWhenAndTheChapterListOpensOnTheChapterNamed() {
         val clock = Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC)
-        val chapters = List(10) { chapter.copy(id = it.toLong(), chapterNumber = it + 1) }
+        val chapters = List(10) { chapter.copy(chapterId = it.toLong(), number = it + 1.0) }
 
         val dateFormat = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
 
@@ -160,5 +156,16 @@ class ComposerUiStateTest {
             readLabel("2026-12-02T08:00:00Z", dateFormat, clock))
         assertEquals(6, openingIndex(chapters, current = 7))
         assertEquals(0, openingIndex(chapters, current = null))
+    }
+
+    @Test
+    fun aBookOfThePhoneKeepsItsOwnIdsAndAQuoteTheServers() {
+        val anchored = PostDraft().withBook(novel).withChapter(chapter).book
+        val quoted = PostDraft().withCard(9, passage).book
+
+        assertEquals(listOf(3L, 140L, 30L), listOf(anchored?.localNovelId, anchored?.localChapterId,
+            anchored?.serverNovelId))
+        assertEquals(listOf(0L, null, 3L), listOf(quoted?.localNovelId, quoted?.localChapterId, quoted?.serverNovelId))
+        assertNull(PostDraft(text = "Sans lien").withBook(novel).request().novelId)
     }
 }

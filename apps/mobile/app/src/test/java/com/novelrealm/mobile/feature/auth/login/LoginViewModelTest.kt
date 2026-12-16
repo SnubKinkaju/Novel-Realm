@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.ACCOUNT_DELETED_REASON
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -147,6 +148,19 @@ class LoginViewModelTest {
 
         assertFalse(viewModel.uiState.value.sessionExpired)
         assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun aDeletedAccountIsShownUntilTheUserSubmits() = runTest {
+        session.onAuthenticated(TOKEN, PSEUDO)
+        session.onUnauthorized(ACCOUNT_DELETED_REASON)
+        assertTrue(viewModel.uiState.value.accountDeleted)
+        assertEquals(R.string.error_api_account_deleted, viewModel.uiState.value.expiryNotice)
+
+        viewModel.onAction(LoginAction.Submit(EMAIL, PASSWORD))
+
+        assertFalse(viewModel.uiState.value.accountDeleted)
+        assertFalse(viewModel.uiState.value.showsExpiryNotice)
     }
 
     @Test

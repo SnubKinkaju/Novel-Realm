@@ -1,9 +1,5 @@
 package com.novelrealm.mobile.core.data.chaptercache
 
-import com.novelrealm.mobile.core.data.catalog.chapterResponse
-import com.novelrealm.mobile.core.data.chaptertext.chapterText
-import com.novelrealm.mobile.core.data.sitetext.chikariFirstChapter
-import com.novelrealm.mobile.core.data.source.novel.SChapter
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -11,17 +7,21 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private const val NOVEL = 3L
-private const val EDITION = 9L
-private const val CHAPTER = 12L
+private val CHAPTER = CachedChapter("royalroad", "/fiction/1/chapter/2")
+
+// Quotes, accents, an emoji and line breaks, which the encoding of the cache must keep as they are.
+private val CONTENT = """
+    « Vigie ! » cria-t-elle.
+
+    "Déjà ?" 🌊
+    — Oui.
+""".trimIndent()
 
 class ChapterCacheTest {
 
@@ -40,72 +40,57 @@ class ChapterCacheTest {
 
     @Test
     fun aTextReadsAgainByteForByteUnderItsChapter() = runTest {
-        val listed = chapterResponse(CHAPTER, NOVEL, 2, "La vigie").copy(editionId = EDITION, address = "/n/2")
-        val text = chapterText(listed, chikariFirstChapter())
+        cache().putText(CHAPTER, CONTENT)
 
-        cache().putText(text)
-
-        assertEquals(text, cache().getText(CHAPTER))
-        assertNull(cache().getText(EDITION))
+        assertEquals(CONTENT, cache().getText(CHAPTER))
+        assertNull(cache().getText(CHAPTER.copy(url = "/fiction/1/chapter/3")))
     }
 
     @Test
-    fun aTextWithoutAnEditionIsFoundByItsChapterAlone() = runTest {
-        val text = chapterText(chapterResponse(CHAPTER, NOVEL, 2), "Texte").copy(editionId = null)
+    fun aTextIsSharedByTheLanguagesOfAFamilyButNotByAnotherSite() = runTest {
+        cache().putText(CHAPTER, "Texte")
 
-        cache().putText(text)
-
-        assertEquals("Texte", cache().getText(CHAPTER)?.content)
+        assertEquals("Texte", cache().getText(CachedChapter("royalroad", CHAPTER.url)))
+        assertNull(cache().getText(CachedChapter("scribblehub", CHAPTER.url)))
     }
 
     @Test
     fun aTextKeptInTheBackgroundIsWrittenOnceTheCallerHasMovedOn() = runTest {
         val cache = cache()
 
-        cache.keepText(chapterText(chapterResponse(CHAPTER, NOVEL, 2), "Texte"))
+        cache.keepText(CHAPTER, "Texte")
 
         assertEquals(0, File(folders.entries, "texts").listFiles().orEmpty().size)
 
         runCurrent()
 
-        assertEquals("Texte", cache.getText(CHAPTER)?.content)
+        assertEquals("Texte", cache.getText(CHAPTER))
     }
 
     @Test
     fun aTextIsForgottenADayAfterItWasRead() = runTest {
         val cache = cache()
 
-        cache.putText(chapterText(chapterResponse(CHAPTER, NOVEL, 2), "Texte"))
+        cache.putText(CHAPTER, "Texte")
         time += 1.days.inWholeMilliseconds
 
         assertNull(cache.getText(CHAPTER))
     }
 
     @Test
-    fun aChapterListReadsAgainWithTheMemosOfItsSite() = runTest {
-        val memo = buildJsonObject { put("volume", JsonPrimitive(2)) }
-        val chapters = listOf(SChapter("/n/1", "Un", 1f), SChapter("/n/2.5", "Deux et demi", 2.5f, memo = memo))
-
-        cache().putChapterList(EDITION, chapters)
-
-        assertEquals(chapters, cache().getChapterList(EDITION))
-        assertNull(cache().getChapterList(NOVEL))
-    }
-
-    @Test
-    fun anEntryItCannotReadIsDroppedAndReadsAsAbsent() = runTest {
+    fun aTextItCannotReadIsDroppedAndReadsAsAbsent() = runTest {
         val cache = cache()
 
-        cache.putChapterList(EDITION, listOf(SChapter("/n/1", "Un", 1f)))
-        File(folders.entries, "chapters").listFiles().orEmpty().forEach { it.writeText("{ cut") }
+        cache.putText(CHAPTER, "Texte")
+        File(folders.entries, "texts").listFiles().orEmpty().forEach { it.writeText("{ cut") }
 
-        assertNull(cache.getChapterList(EDITION))
-        assertEquals(0, File(folders.entries, "chapters").listFiles().orEmpty().size)
+        assertNull(cache.getText(CHAPTER))
+        assertEquals(0, File(folders.entries, "texts").listFiles().orEmpty().size)
     }
 
     @Test
     fun theIndexesStayOutsideTheFolderTheSystemClears() = runTest {
-        cache().putText(chapterText(chapterResponse(CHAPTER, NOVEL, 2), "Texte"))
+        cache().putText(CHAPTER, "Texte")
 
         folders.entries.deleteRecursively()
 

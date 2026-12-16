@@ -19,7 +19,8 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 private const val CHAPTER_ID = 7L
 private const val TEXT = "Alpha.\nBravo.\nCharlie."
 private const val ANCHOR_JSON = """{"annotationId":9,"kind":"COMMENT","chapterId":7,"novelId":1,"blockIndex":1,
-"textHash":"a1","prevHash":"b2","nextHash":null,"blockCount":1,"rangeHash":null,"excerpt":"Bravo."}"""
+"textHash":"a1","prevHash":"b2","nextHash":null,"blockCount":1,"rangeHash":null,"excerpt":"Bravo.","novelRef":null,
+"chapterRef":null}"""
 
 class AnchorRepositoryTest {
 

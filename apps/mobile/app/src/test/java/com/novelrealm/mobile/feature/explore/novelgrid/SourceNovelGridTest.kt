@@ -12,12 +12,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
-import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryUiState
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
@@ -34,8 +35,7 @@ private const val FAR_DOWN = 60
 class SourceNovelGridTest {
     @get:Rule val compose = createComposeRule()
 
-    private val display = NovelGridDisplay(BrowseLayout.List, 1, 1, BrowseMembership(mutableStateOf(
-        BrowseLibraryUiState())) {}, { _, _ -> }, null)
+    private val display = NovelGridDisplay(BrowseLayout.List, 1, {}, null)
 
     @Test
     fun aNovelOpenedThenClosedLeavesTheGridWhereTheMemberLeftIt() {
@@ -87,9 +87,14 @@ class SourceNovelGridTest {
     }
 
     /** A listing read anew at each collection: its first frame has no novel yet, as a page still loading. */
-    private fun listing(name: String): Flow<PagingData<SNovel>> =
-        flowOf(PagingData.from((0 until NOVEL_COUNT).map { SNovel("/$name/$it", "$name $it") }))
+    private fun listing(name: String): Flow<PagingData<StateFlow<Novel>>> =
+        flowOf(PagingData.from((0 until NOVEL_COUNT).map { index ->
+            val title = "$name $index"
+
+            MutableStateFlow(networkNovel(title, url = "/$name/$index").copy(id = title.hashCode().toLong()))
+        }))
 
     @Composable
-    private fun Grid(novels: Flow<PagingData<SNovel>>) = SourceNovelGrid(novels.collectAsLazyPagingItems(), display)
+    private fun Grid(novels: Flow<PagingData<StateFlow<Novel>>>) =
+        SourceNovelGrid(novels.collectAsLazyPagingItems(), display)
 }

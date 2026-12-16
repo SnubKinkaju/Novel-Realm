@@ -24,7 +24,8 @@ private val SERVER_PAGE = """
     {"content":[{"id":5,"seq":12,"type":"MENTION","actorId":2,"actorPseudo":"Bob","actorAvatarUrl":null,"novelId":1,
     "novelTitle":"Roman","novelCoverUrl":null,"chapterId":10,"chapterNumber":3,"chapterTitle":"Trois",
     "commentKind":"PASSAGE_COMMENT","commentId":8,"blockIndex":4,"excerpt":"Salut","read":false,
-    "createdAt":"2026-12-01T10:00:00Z","eventCount":1}],"page":0,"size":20,"totalElements":1,"totalPages":1}
+    "createdAt":"2026-12-01T10:00:00Z","eventCount":1,"novelRef":null,"chapterRef":null}],"page":0,"size":20,
+    "totalElements":1,"totalPages":1}
 """.trimIndent()
 
 // The settings of the Json of the app (di/AppContainer).
@@ -179,10 +180,10 @@ class NotificationRepositoryTest {
 
     @Test
     fun aRemoteRefreshPreservesTheLocalReadThatMustReconcileTheShade() = runTest {
-        val api = FakeNotificationApi().apply { onMarkChapterRead = { NotificationReadResponse(1, 0) } }
+        val api = FakeNotificationApi().apply { onMarkCommentRead = { _, _ -> NotificationReadResponse(1, 0) } }
         val repository = notificationRepository(api)
 
-        repository.markChapterRead(7)
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 7)
         repository.refresh()
 
         assertEquals(1L, repository.localReads.value)

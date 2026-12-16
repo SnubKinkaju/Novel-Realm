@@ -49,7 +49,8 @@ private const val FIRST_RESEND_MILLIS = 5_001L
 class ConversationOutboxTest {
     private val chat = DirectConversationResponse(false, 8, null, DirectMemberResponse(null, 2, "Margaux"), false,
         false, ConversationStatus.ACTIVE, 0)
-    private val book = MessageShareResponse(null, null, null, null, 5, "Le Nom du vent", null, null, false, false)
+    private val book =
+        MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)
     private var state = ConversationUiState(chat = chat)
     private val server = FailingServer()
     private val updates = ConversationUpdates({ state }) { state = it(state) }

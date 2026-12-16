@@ -8,16 +8,15 @@ import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.preferences.AccentId
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.preference.settings.UiPreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -45,7 +44,7 @@ class AppRootViewModelTest {
 
     @Test
     fun theRootFollowsTheSessionWhereverItEnds() = runTest {
-        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val viewModel = newViewModel(newPreferences())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertFalse(viewModel.uiState.value.isSignedIn)
 
@@ -58,12 +57,12 @@ class AppRootViewModelTest {
 
     @Test
     fun theWholeAppTakesTheThemeOfThePreferences() = runTest {
-        val preferences = newPreferences(backgroundScope)
+        val preferences = newPreferences()
         val viewModel = newViewModel(preferences)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        preferences.setThemeMode(ThemeMode.DARK)
-        preferences.setAccent(AccentId.AMBER)
+        preferences.themeMode.set(ThemeMode.DARK)
+        preferences.accent.set(AccentId.AMBER)
 
         assertEquals(
             AppRootUiState(isSignedIn = false, themeMode = ThemeMode.DARK, accent = AccentId.AMBER),
@@ -73,7 +72,7 @@ class AppRootViewModelTest {
 
     @Test
     fun signingOutEndsTheSessionEvenWhenTheServerIsUnreachable() = runTest {
-        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val viewModel = newViewModel(newPreferences())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         session.onAuthenticated(TOKEN, PSEUDO)
         logoutFailure = IOException("offline")
@@ -87,7 +86,7 @@ class AppRootViewModelTest {
     // A notification tapped while signed out waits for the sign-in, then opens and is read once there.
     @Test
     fun aTappedNotificationWaitsForTheNavigationThenIsRead() = runTest {
-        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val viewModel = newViewModel(newPreferences())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
@@ -108,7 +107,7 @@ class AppRootViewModelTest {
     fun aNotificationOfTheAppItselfOpensWithoutMarkingAnythingRead() = runTest {
         session.onAuthenticated(TOKEN, PSEUDO, userId = 7L)
 
-        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val viewModel = newViewModel(newPreferences())
         val target = PushTarget(notificationId = LOCAL_NOTIFICATION_ID, novelId = 1, chapterId = 10)
 
         viewModel.onAction(AppRootAction.NotificationOpened(target))
@@ -122,7 +121,7 @@ class AppRootViewModelTest {
         session.onAuthenticated(TOKEN, PSEUDO, userId = 7L)
         notificationApi.onMarkRead = { throw IOException("offline") }
 
-        val viewModel = newViewModel(newPreferences(backgroundScope))
+        val viewModel = newViewModel(newPreferences())
         val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
         viewModel.onAction(AppRootAction.NotificationOpened(target))
 
@@ -142,13 +141,12 @@ class AppRootViewModelTest {
             retries += id to account
         }
 
-    private fun newViewModel(preferences: PreferencesStore) = AppRootViewModel(
+    private fun newViewModel(preferences: UiPreferences) = AppRootViewModel(
         authRepository = AuthRepository(authApi, session),
         sessionStore = session,
-        preferencesStore = preferences,
+        uiPreferences = preferences,
         openedPushRepository = ::openedPushRepository,
     )
 
-    private fun newPreferences(scope: CoroutineScope) =
-        PreferencesStore(InMemorySharedPreferences(), scope) { ApiResult.Success(Unit) }
+    private fun newPreferences() = UiPreferences(InMemoryPreferenceStore())
 }

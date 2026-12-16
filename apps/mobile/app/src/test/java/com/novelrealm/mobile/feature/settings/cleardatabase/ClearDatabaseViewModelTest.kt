@@ -1,0 +1,96 @@
+package com.novelrealm.mobile.feature.settings.cleardatabase
+
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
+import com.novelrealm.mobile.core.data.novel.LibraryRepository
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithNonLibraryNovel
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+class ClearDatabaseViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun theSourcesWithNovelsOutsideTheLibraryAreListedWithTheirCount() = runTest {
+        val fixture = DatabaseFixture.open()
+        val sources = SourceRepository(fixture.handler)
+        val alpha = sources.ensureSource("alpha")
+        val beta = sources.ensureSource("beta")
+
+        fixture.novel("Kept", alpha)
+        fixture.novel("One", alpha, favorite = false)
+        fixture.novel("Two", beta, favorite = false)
+        fixture.novel("Three", beta, favorite = false)
+
+        val model = ClearDatabaseViewModel(GetSourcesWithNonLibraryNovel(LibraryRepository(fixture.handler), sources))
+        val state = model.uiState.first { !it.isLoading }
+
+        assertEquals(listOf("alpha" to 1L, "beta" to 2L), state.items.map { it.source.key to it.count })
+    }
+
+    @Test
+    fun aClearDeletesTheChosenSourceKeepingTheNovelsStartedWhenAsked() = runTest {
+        val fixture = DatabaseFixture.open()
+        val sources = SourceRepository(fixture.handler)
+        val novels = NovelRepository(fixture.handler)
+        val alpha = sources.ensureSource("alpha")
+        val unread = fixture.novel("Unread", alpha, favorite = false)
+        val started = fixture.novel("Started", alpha, favorite = false)
+        val other = fixture.novel("Other", sources.ensureSource("beta"), favorite = false)
+
+        ChapterRepository(fixture.handler).update(ChapterUpdate(fixture.chapters(started.id, 1).single().id) {
+            read = true
+        })
+
+        fixture.driver.execute(null, "UPDATE chapter SET sync_dirty = 0", 0)
+
+        val model = ClearDatabaseViewModel(GetSourcesWithNonLibraryNovel(LibraryRepository(fixture.handler), sources))
+
+        model.uiState.first { !it.isLoading }
+        model.onAction(ClearDatabaseAction.Toggle(alpha))
+        model.onAction(ClearDatabaseAction.ShowConfirmation)
+        model.onAction(ClearDatabaseAction.Clear)
+
+        val done = model.uiState.first { it.notices.isNotEmpty() }
+
+        assertEquals(false to emptySet<Long>(), done.confirming to done.selection)
+        assertNull(novels.getNovelOrNull(unread.id))
+        assertNotNull(novels.getNovelOrNull(started.id))
+        assertNotNull(novels.getNovelOrNull(other.id))
+    }
+
+    @Test
+    fun aRowTheSyncHasYetToPushIsNeverDeleted() = runTest {
+        val fixture = DatabaseFixture.open()
+        val sources = SourceRepository(fixture.handler)
+        val alpha = sources.ensureSource("alpha")
+        val started = fixture.novel("Started", alpha, favorite = false)
+
+        ChapterRepository(fixture.handler).update(ChapterUpdate(fixture.chapters(started.id, 1).single().id) {
+            read = true
+        })
+
+        val model = ClearDatabaseViewModel(GetSourcesWithNonLibraryNovel(LibraryRepository(fixture.handler), sources))
+
+        model.uiState.first { !it.isLoading }
+        model.onAction(ClearDatabaseAction.SetKeepRead(false))
+        model.onAction(ClearDatabaseAction.Toggle(alpha))
+        model.onAction(ClearDatabaseAction.Clear)
+        model.uiState.first { it.notices.isNotEmpty() }
+
+        assertNotNull(NovelRepository(fixture.handler).getNovelOrNull(started.id))
+    }
+}

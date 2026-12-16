@@ -16,6 +16,8 @@ private const val NOVELS_URL = "http://localhost/api/novels"
 private const val LOGIN_URL = "http://localhost/api/auth/login"
 private const val OK = 200
 private const val UNAUTHORIZED = 401
+private const val DELETED_BODY =
+    """{"status":401,"code":"ACCOUNT_DELETED","args":{},"message":"This account was deleted."}"""
 
 class AuthInterceptorTest {
 
@@ -62,6 +64,25 @@ class AuthInterceptorTest {
     }
 
     @Test
+    fun aRefusalPassesItsCodeOnAndLeavesItsBodyToTheCaller() {
+        session.token = TOKEN
+
+        val body = call(NOVELS_URL, ServerStub(code = UNAUTHORIZED, body = DELETED_BODY))
+
+        assertEquals(listOf(ACCOUNT_DELETED_REASON), session.reasons)
+        assertEquals(DELETED_BODY, body)
+    }
+
+    @Test
+    fun aRefusalWithoutBodyPassesNoCode() {
+        session.token = TOKEN
+
+        call(NOVELS_URL, ServerStub(code = UNAUTHORIZED))
+
+        assertEquals(listOf<String?>(null), session.reasons)
+    }
+
+    @Test
     fun refusedTokenReplacedDuringTheCallLeavesTheNewSessionAlone() {
         session.token = TOKEN
 
@@ -99,15 +120,20 @@ class AuthInterceptorTest {
         assertEquals(emptyList<String>(), session.adoptedTokens)
     }
 
-    private fun call(url: String, server: ServerStub) {
+    /** The body the caller reads once the interceptors are done. */
+    private fun call(url: String, server: ServerStub): String {
         val interceptor = AuthInterceptor(
             readToken = { session.token },
             adoptToken = { session.adoptedTokens = session.adoptedTokens + it },
-            onUnauthorized = { session.unauthorizedCount += 1 },
+            onUnauthorized = { reason ->
+                session.unauthorizedCount += 1
+                session.reasons += reason
+            },
         )
 
         val client = OkHttpClient.Builder().addInterceptor(interceptor).addInterceptor(server).build()
-        client.newCall(Request.Builder().url(url).build()).execute().close()
+
+        return client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
     }
 }
 
@@ -115,11 +141,13 @@ private class SessionStub {
     var token: String? = null
     var adoptedTokens: List<String> = emptyList()
     var unauthorizedCount = 0
+    val reasons = mutableListOf<String?>()
 }
 
 /** Answers in place of the network, and keeps the request as it left the interceptors. */
 private class ServerStub(
     private val code: Int = OK,
+    private val body: String = "",
     private val refreshedToken: String? = null,
     private val onReceive: () -> Unit = {},
 ) : Interceptor {
@@ -136,7 +164,7 @@ private class ServerStub(
             .protocol(Protocol.HTTP_1_1)
             .code(code)
             .message("stub")
-            .body("".toResponseBody())
+            .body(body.toResponseBody())
         refreshedToken?.let { response.header(AuthInterceptor.REFRESHED_TOKEN_HEADER, it) }
 
         return response.build()

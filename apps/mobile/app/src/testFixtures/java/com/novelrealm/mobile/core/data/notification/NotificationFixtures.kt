@@ -31,6 +31,8 @@ fun notification(id: Long, read: Boolean = false): NotificationResponse = Notifi
     read = read,
     seq = id,
     type = NotificationType.COMMENT_REPLY,
+    chapterRef = null,
+    novelRef = null,
 )
 
 /** One page of notifications; [totalPages] says whether more follow. */

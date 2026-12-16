@@ -1,13 +1,14 @@
 package com.novelrealm.mobile.core.data.sheetreport
 
-import com.novelrealm.client.model.NovelStatus
 import com.novelrealm.client.model.ReportedChapterResponse
 import com.novelrealm.client.model.SheetChapterRequest
 import com.novelrealm.client.model.SheetReportResponse
-import com.novelrealm.mobile.core.data.source.novel.SChapter
-import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.data.source.sheet.SourceSheet
+import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.networkNovel
 import java.math.BigDecimal
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.contextual
@@ -17,45 +18,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val JANUARY_FIRST_2026 = 1_767_225_600_000L
+private const val OLD_WORK = 7L
 
-private fun sheetOf(novel: SNovel, chapters: List<SChapter> = emptyList()) = SourceSheet("alpha", "en", novel, chapters)
+private fun sheetOf(novel: Novel, chapters: List<Chapter> = emptyList()) = SourceSheet("alpha", "en", novel, chapters)
+
+private fun novel(title: String = "A", cover: String? = null, author: String? = null) =
+    networkNovel(title, url = "/novels/a").copy(thumbnailUrl = cover, author = author)
+
+// The site lists its newest chapter first: the highest source order is the oldest.
+private fun chapter(url: String, order: Long, name: String = url, number: Double = -1.0) =
+    networkChapter(novelId = 1, index = 0).copy(url = url, name = name, chapterNumber = number, sourceOrder = order)
 
 class SheetRequestsTest {
 
     @Test
     fun theFieldsOfTheNovelKeepWithinTheLimitsOfTheServer() {
-        val genres = (1..40).map { "Genre $it" } + listOf(" ", "Genre 1", "G".repeat(120))
-        val novel = SNovel("/novels/a", "T".repeat(300), thumbnailUrl = "http://alpha.example.org/c.jpg", author = " ",
-            status = SNovel.Status.PUBLISHING_FINISHED, description = "D".repeat(10_001), genres = genres)
+        val novel = novel("T".repeat(300), cover = "http://alpha.example.org/c.jpg", author = " ")
 
         val request = sheetOf(novel).requests().single()
 
         assertEquals(255, request.title.length)
         assertNull(request.author)
         assertNull(request.coverUrl)
-        assertEquals(10_000, request.description?.length)
-        assertEquals((1..30).map { "Genre $it" }, request.genres)
-        assertEquals(NovelStatus.COMPLETED, request.status)
+        assertNull(request.joinWorkId)
     }
 
     @Test
-    fun aCoverWithoutSchemeIsAskedInHttpsAndAStatusTheServerDoesNotKnowLeavesItsOwn() {
-        val novel = SNovel("/novels/a", "A", thumbnailUrl = "//alpha.example.org/c.jpg",
-            status = SNovel.Status.ON_HIATUS)
+    fun aCoverWithoutSchemeIsAskedInHttps() {
+        val novel = novel(cover = "//alpha.example.org/c.jpg")
 
         val request = sheetOf(novel).requests().single()
 
         assertEquals("https://alpha.example.org/c.jpg", request.coverUrl)
-        assertNull(request.status)
-        assertNull(request.genres)
         assertEquals(emptyList<SheetChapterRequest>(), request.chapters)
     }
 
     @Test
     fun aChapterGoesOldestFirstItsNumberRoundedToTwoDecimalsAndItsDateAsAnInstant() {
-        val chapters = listOf(SChapter("/c/2", " ", 12.345f), SChapter("/c/1", "One", dateUpload = JANUARY_FIRST_2026))
+        val chapters = listOf(chapter("/c/2", 0, " ", 12.345),
+            chapter("/c/1", 1, "One").copy(dateUpload = Instant.fromEpochMilliseconds(JANUARY_FIRST_2026)))
 
-        val sent = sheetOf(SNovel("/novels/a", "A"), chapters).requests().single().chapters
+        val sent = sheetOf(novel(), chapters).requests().single().chapters
 
         assertEquals(listOf("/c/1", "/c/2"), sent.map { it.address })
         assertNull(sent.first().number)
@@ -67,13 +70,31 @@ class SheetRequestsTest {
 
     @Test
     fun aListPastTheLimitOfAnEditionKeepsItsOldestChaptersInCallsOfTwoThousand() {
-        val chapters = (20_001 downTo 1).map { SChapter("/c/$it", "Chapter $it", it.toFloat()) }
+        val chapters = (20_001 downTo 1).map { chapter("/c/$it", 20_001L - it, "Chapter $it", it.toDouble()) }
 
-        val calls = sheetOf(SNovel("/novels/a", "A"), chapters).requests()
+        val calls = sheetOf(novel(), chapters).requests()
 
         assertEquals(10, calls.size)
         assertTrue(calls.all { it.chapters.size == 2_000 && it.title == "A" })
         assertEquals("/c/20000", calls.last().chapters.last().address)
+    }
+
+    @Test
+    fun theRowsOfThePhoneGoInReadingOrderWhateverOrderTheyComeIn() {
+        val chapters = listOf(chapter("/c/2", 1), chapter("/c/3", 0), chapter("/c/1", 2))
+
+        val sent = sheetOf(novel(), chapters).requests().single().chapters
+
+        assertEquals(listOf("/c/1", "/c/2", "/c/3"), sent.map { it.address })
+    }
+
+    @Test
+    fun aNovelMigratedFromAWorkJoinsItOnEveryCallOfItsReport() {
+        val chapters = (2_001 downTo 1).map { chapter("/c/$it", 2_001L - it) }
+
+        val calls = sheetOf(novel(), chapters).copy(joinWorkId = OLD_WORK).requests()
+
+        assertEquals(listOf(OLD_WORK, OLD_WORK), calls.map { it.joinWorkId })
     }
 
     @Test
@@ -99,5 +120,12 @@ class SheetRequestsTest {
         assertEquals(100L, sheet.chapterIdOf("https://alpha.example.org/c/1"))
         assertEquals(101L, sheet.chapterIdOf("/c/2"))
         assertNull(sheet.chapterIdOf("/c/3"))
+    }
+
+    @Test
+    fun anAddressIsNamedWithoutTheSchemeAndHostTheServerStrips() {
+        assertEquals("/", addressOf("HTTPS://alpha.example.org"))
+        assertEquals("/c/1?page=2", addressOf("http://alpha.example.org/c/1?page=2"))
+        assertEquals("alpha://c/1", addressOf("alpha://c/1"))
     }
 }

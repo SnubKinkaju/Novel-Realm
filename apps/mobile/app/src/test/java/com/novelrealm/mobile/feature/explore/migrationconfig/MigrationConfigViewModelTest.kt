@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.explore.migrationconfig
 import com.novelrealm.mobile.core.data.migration.MigrationTestbed
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,7 +34,7 @@ class MigrationConfigViewModelTest {
     }
 
     private suspend fun TestScope.viewModel(): MigrationConfigViewModel {
-        val model = MigrationConfigViewModel(testbed.candidates, testbed.migrationPreferences)
+        val model = MigrationConfigViewModel(testbed.candidates, testbed.preferences)
 
         runCurrent()
         model.uiState.first { !it.isLoading }
@@ -44,13 +45,13 @@ class MigrationConfigViewModelTest {
     private fun MigrationConfigViewModel.names(selected: Boolean) =
         (if (selected) uiState.value.selected else uiState.value.available).map { it.source.entry.name }
 
-    private fun saved() = testbed.migrationPreferences.sources.value.map { id ->
+    private fun saved() = testbed.preferences.migrationSources.get().map { id ->
         testbed.registry.get(id)?.name
     }
 
     @Test
     fun theSourcesSavedLastComeFirstInTheirOrder() = runTest {
-        started().migrationPreferences.setSources(listOf(testbed.sourceId("Gamma"), testbed.sourceId("Alpha")))
+        started().preferences.migrationSources.set(listOf(testbed.sourceId("Gamma"), testbed.sourceId("Alpha")))
 
         val model = viewModel()
 
@@ -60,11 +61,11 @@ class MigrationConfigViewModelTest {
 
     @Test
     fun aFirstMigrationSelectsThePinnedSourcesElseTheVisibleOnes() = runTest {
-        started().preferences.setSourceHidden(testbed.sourceId("Alpha"), hidden = true)
+        started().preferences.disabledSources += testbed.sourceId("Alpha").toString()
 
         val visible = viewModel().names(selected = true)
 
-        testbed.preferences.setSourcePinned(testbed.sourceId("Gamma"), pinned = true)
+        testbed.preferences.pinnedSources += testbed.sourceId("Gamma").toString()
 
         assertEquals(listOf("Beta", "Gamma"), visible)
         assertEquals(listOf("Gamma"), viewModel().names(selected = true))
@@ -72,7 +73,7 @@ class MigrationConfigViewModelTest {
 
     @Test
     fun theSelectionsAndTheDragAreSavedAsTheyChange() = runTest {
-        started().preferences.setSourceHidden(testbed.sourceId("Beta"), hidden = true)
+        started().preferences.disabledSources += testbed.sourceId("Beta").toString()
 
         val model = viewModel()
 
@@ -101,7 +102,7 @@ class MigrationConfigViewModelTest {
         model.onAction(MigrationConfigAction.ChangeSearch(search))
 
         assertEquals(setOf(MigrationFlag.Categories), model.uiState.value.flags)
-        assertEquals(setOf(MigrationFlag.Categories), testbed.migrationPreferences.flags.value)
-        assertEquals(search, testbed.migrationPreferences.searchSettings.value)
+        assertEquals(setOf(MigrationFlag.Categories), testbed.preferences.migrationFlags.get())
+        assertEquals(search, testbed.preferences.searchSettings())
     }
 }

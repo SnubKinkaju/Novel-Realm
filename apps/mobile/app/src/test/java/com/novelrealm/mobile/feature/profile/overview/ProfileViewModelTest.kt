@@ -10,20 +10,13 @@ import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
-import com.novelrealm.mobile.core.data.preferences.ThemeMode
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,30 +31,27 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 class ProfileViewModelTest {
     @get:Rule val main = MainDispatcherRule()
     private val api = MemberApiFixture()
-    private lateinit var preferences: PreferencesStore
+    private var accountsRead = 0
     private var accountFailure: IOException? = null
     private var accountReply: CompletableDeferred<Unit>? = null
 
     private fun TestScope.profile(vararg arguments: Pair<String, Any?>,
         members: MemberRepository = api.members): ProfileViewModel {
-        preferences = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
-
         val account = FakeProfileApi().apply {
             onMe = {
                 accountReply?.await()
+                accountsRead++
                 accountFailure?.let { throw it }
-                user(id = MEMBER_ID, pseudo = "Noé").copy(preferences = buildJsonObject {
-                    put("themeMode", JsonPrimitive("dark"))
-                })
+                user(id = MEMBER_ID, pseudo = "Noé")
             }
         }
 
         return ProfileViewModel(SavedStateHandle(mapOf(*arguments)), members, api.relationships,
-            userRepository(profileApi = account), preferences)
+            userRepository(profileApi = account))
     }
 
     @Test
-    fun ownerLoadsTheSocialProjectionAndHydratesAccountPreferences() = runTest {
+    fun ownerLoadsTheSocialProjectionOfTheAccount() = runTest {
         api.audience = MemberAudience.OWNER
 
         val page = profile()
@@ -72,7 +62,7 @@ class ProfileViewModelTest {
         assertTrue(page.uiState.value.owner)
         assertFalse(page.uiState.value.loading)
         assertEquals(listOf(MEMBER_ID to false), api.reads)
-        assertEquals(ThemeMode.DARK, preferences.state.value.themeMode)
+        assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
     }
 
     @Test
@@ -246,10 +236,10 @@ class ProfileViewModelTest {
 
         assertEquals(listOf(MEMBER_ID to false), api.reads)
         assertEquals(MEMBER_ID, page.uiState.value.profile?.member?.id)
-        assertNotEquals(ThemeMode.DARK, preferences.state.value.themeMode)
+        assertEquals(0, accountsRead)
 
         accountReply?.complete(Unit)
-        assertEquals(ThemeMode.DARK, preferences.state.value.themeMode)
+        assertEquals(1, accountsRead)
     }
 
     @Test

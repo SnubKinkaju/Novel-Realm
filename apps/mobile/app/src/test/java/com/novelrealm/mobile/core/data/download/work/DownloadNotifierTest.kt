@@ -1,0 +1,70 @@
+package com.novelrealm.mobile.core.data.download.work
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.download.TextSource
+import com.novelrealm.mobile.core.data.download.queue.Download
+import com.novelrealm.mobile.core.data.download.queue.DownloadError
+import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
+import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.testing.SCREENSHOT_SDK
+import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
+class DownloadNotifierTest {
+
+    @Test
+    fun aFailedDownloadOffersToShowItsNovelOnlyWhileAProfileIsOpen() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val novel = networkNovel().copy(id = 7)
+        val download = Download(TextSource(), novel, networkChapter(novel.id, 1).copy(id = 70))
+        val error = DownloadError(DownloadProblem.UNKNOWN, download)
+        var profile: String? = null
+        val notifier = DownloadNotifier(context, MutableStateFlow(listOf(download))) { profile }
+        val manager = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        val show = context.getString(R.string.notification_download_show_novel_label)
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        notifier.onError(error)
+
+        val closed = manager.allNotifications.single().actions.orEmpty().map { it.title.toString() }
+
+        profile = "local"
+        notifier.onError(error)
+
+        val open = manager.allNotifications.single().actions.orEmpty().map { it.title.toString() }
+
+        assertEquals(emptyList<String>(), closed)
+        assertEquals(listOf(show), open)
+    }
+
+    @Test
+    fun aFailedDownloadStaysUntilItIsSwipedAway() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val novel = networkNovel().copy(id = 7)
+        val download = Download(TextSource(), novel, networkChapter(novel.id, 1).copy(id = 70))
+        val notifier = DownloadNotifier(context, MutableStateFlow(listOf(download))) { "local" }
+        val manager = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        notifier.onError(DownloadError(DownloadProblem.UNKNOWN, download))
+
+        val flags = manager.allNotifications.single().flags
+
+        assertEquals(0, flags and Notification.FLAG_AUTO_CANCEL)
+    }
+}

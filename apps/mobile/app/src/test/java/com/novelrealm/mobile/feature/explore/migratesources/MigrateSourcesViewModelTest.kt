@@ -1,9 +1,9 @@
 package com.novelrealm.mobile.feature.explore.migratesources
 
 import com.novelrealm.mobile.core.data.migration.MigrationTestbed
-import com.novelrealm.mobile.core.data.migration.libraryEdition
-import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
-import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
+import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
+import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
+import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -11,12 +11,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.IOException
 
 class MigrateSourcesViewModelTest {
 
@@ -26,58 +23,54 @@ class MigrateSourcesViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private lateinit var testbed: MigrationTestbed
-
+    /** A library of one novel on « alpha » and two on « beta », and the Migrate tab over it. */
     private suspend fun TestScope.viewModel(): MigrateSourcesViewModel {
-        testbed = MigrationTestbed(folder.root, StandardTestDispatcher(testScheduler), backgroundScope)
-        testbed.api.entries = listOf(libraryEdition(1, "One", "beta"), libraryEdition(2, "Two", "alpha"),
-            libraryEdition(3, "Three", "beta"), libraryEdition(4, "Four", "gone"))
-        testbed.start(added = listOf("alpha", "beta"))
+        val testbed = MigrationTestbed(folder.root, StandardTestDispatcher(testScheduler), backgroundScope)
+        val rows = testbed.rows
+        val alpha = rows.sources.ensureSource("alpha")
+        val beta = rows.sources.ensureSource("beta")
+
+        testbed.start()
+        rows.fixture.novel("One", alpha)
+        rows.fixture.novel("Two", beta)
+        rows.fixture.novel("Three", beta)
+        rows.fixture.novel("Browsed", beta, favorite = false)
+
+        val model = MigrateSourcesViewModel(GetSourcesWithFavoriteCount(rows.library, rows.sources,
+            testbed.preferences), SetMigrateSorting(testbed.preferences), testbed.preferences, testbed.extensions.index)
+
         runCurrent()
+        model.uiState.first { !it.isLoading && it.items.isNotEmpty() }
 
-        return MigrateSourcesViewModel(testbed.editions, testbed.extensions.index, testbed.preferences,
-            testbed.migrationPreferences)
+        return model
     }
 
-    private fun MigrateSourcesViewModel.rows() = uiState.value.items.map { Triple(it.name, it.count, it.installed) }
+    private suspend fun MigrateSourcesViewModel.listed(): List<Pair<String, Int>> {
+        val state = uiState.first { !it.isLoading }
 
-    @Test
-    fun theSourcesOfTheLibraryComeWithTheirCountsThoseNotInstalledFirst() = runTest {
-        val model = viewModel()
-
-        model.uiState.first { !it.isLoading }
-
-        assertEquals(listOf(Triple("gone", 1, false), Triple("Alpha", 1, true), Triple("Beta", 2, true)), model.rows())
+        return state.items.map { it.siteKey to it.count }
     }
 
     @Test
-    fun theOrderByCountDescendingIsKeptForTheNextVisit() = runTest {
+    fun theSourcesOfTheLibraryComeWithTheCountOfTheirNovelsByName() = runTest {
         val model = viewModel()
 
-        model.uiState.first { !it.isLoading }
+        assertEquals(listOf("alpha" to 1, "beta" to 2), model.listed())
+    }
+
+    @Test
+    fun theSortingTogglesBetweenTheNameAndTheCountInBothDirections() = runTest {
+        val model = viewModel()
+
         model.onAction(MigrateSourcesAction.ToggleSortMode)
         model.onAction(MigrateSourcesAction.ToggleSortDirection)
-        model.uiState.first { it.sortDirection == MigrationSortDirection.Descending }
+        runCurrent()
 
-        assertEquals(listOf("Beta", "Alpha", "gone"), model.uiState.value.items.map { it.name })
-        assertEquals(MigrationSortMode.Total, testbed.migrationPreferences.sortMode.value)
-        assertEquals(MigrationSortDirection.Descending, testbed.migrationPreferences.sortDirection.value)
-    }
+        assertEquals(listOf("beta" to 2, "alpha" to 1), model.listed())
 
-    @Test
-    fun aFailedReadShowsItsErrorUntilARefreshReadsTheLibrary() = runTest {
-        val model = viewModel().also { testbed.api.onList = { throw IOException("offline") } }
+        model.onAction(MigrateSourcesAction.ToggleSortMode)
+        runCurrent()
 
-        model.onAction(MigrateSourcesAction.Refresh)
-
-        assertNotNull(model.uiState.first { it.error != null }.error)
-
-        testbed.api.onList = { testbed.api.entries }
-        model.onAction(MigrateSourcesAction.Refresh)
-
-        val state = model.uiState.first { it.error == null && it.items.isNotEmpty() }
-
-        assertNull(state.error)
-        assertEquals(3, state.items.size)
+        assertEquals(listOf("beta" to 2, "alpha" to 1), model.listed())
     }
 }

@@ -96,12 +96,12 @@ class InboxUnreadRepositoryTest {
             SocialInboxResponse(emptyList(), null, 9)
         }
 
-        api.onMarkChapterRead = { NotificationReadResponse(0, 2) }
+        api.onMarkCommentRead = { _, _ -> NotificationReadResponse(0, 2) }
 
         val notifications = NotificationRepository(api, repository())
         notifications.unreadCount()
 
-        val result = notifications.markChapterRead(70)
+        val result = notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, 70)
 
         assertEquals(ApiResult.Success(NotificationReadResponse(0, 9)), result)
         assertEquals(9L, notifications.unread.value)
@@ -122,25 +122,26 @@ class InboxUnreadRepositoryTest {
     }
 
     @Test
-    fun readingAChapterClearsOnlyItsNewChapterNoticesAfterTheServerAcceptsTheRead() = runTest {
-        val chapter = older.copy(kind = "NEW_CHAPTER", commentId = null, commentKind = null)
-        val other = chapter.copy(id = "bell-6", chapterId = 71)
-        val reply = older.copy(id = "bell-7")
-        lastPage = listOf(chapter, other, reply)
+    fun readingACommentClearsOnlyItsNoticesAfterTheServerAcceptsTheRead() = runTest {
+        val other = older.copy(id = "bell-6", commentId = requireNotNull(older.commentId) + 1)
+        val reply = older.copy(id = "bell-7", kind = "MENTION", commentId = null, commentKind = null)
+        lastPage = listOf(older, other, reply)
 
         val receipts = repository()
         val notifications = NotificationRepository(api, receipts)
+        val commentId = requireNotNull(older.commentId)
         lastPage.forEach { receipts.markUnread(it.id) }
 
-        api.onMarkChapterRead = { throw IOException("offline") }
-        assertTrue(notifications.markChapterRead(70) is ApiResult.Error)
+        api.onMarkCommentRead = { _, _ -> throw IOException("offline") }
+        assertTrue(notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, commentId) is ApiResult.Error)
         assertEquals(lastPage.map { it.id }.toSet(), store.snapshot().ids)
-        api.onMarkChapterRead = { id ->
-            assertEquals(chapter.chapterId, id)
+        api.onMarkCommentRead = { _, id ->
+            assertEquals(older.commentId, id)
             NotificationReadResponse(0, 0)
         }
 
-        assertEquals(ApiResult.Success(NotificationReadResponse(0, 2)), notifications.markChapterRead(70))
+        assertEquals(ApiResult.Success(NotificationReadResponse(0, 2)),
+            notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, commentId))
         assertEquals(2L, notifications.unread.value)
         assertEquals(listOf(other.id, reply.id), receipts.page(true, null).items.map { it.id })
         assertEquals(setOf(other.id, reply.id), store.snapshot().ids)

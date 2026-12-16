@@ -1,13 +1,18 @@
 package com.novelrealm.mobile.feature.explore.globalsearch
 
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,21 +41,23 @@ class GlobalSearchViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
     private lateinit var extensions: ExtensionsFixture
     private lateinit var repository: GlobalSearchRepository
+    private lateinit var rows: BrowseRowsFixture
 
     private suspend fun TestScope.viewModel(query: String): GlobalSearchViewModel {
         extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
 
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
 
-        repository = GlobalSearchRepository(registry, preferences, StandardTestDispatcher(testScheduler))
+        rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
+        repository = GlobalSearchRepository(registry, preferences, rows.browsed, StandardTestDispatcher(testScheduler))
 
         extensions.index.load()
-        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
+        SITES.forEach { preferences.addedExtensions += it.key }
         runCurrent()
-        preferences.setSourcePinned(registry.getCatalogueSources().first { it.name == "Zeta" }.id, pinned = true)
+        preferences.pinnedSources += registry.getCatalogueSources().first { it.name == "Zeta" }.id.toString()
 
         return GlobalSearchViewModel(repository, SavedStateHandle(mapOf("query" to query)))
     }
@@ -150,7 +157,22 @@ class GlobalSearchViewModelTest {
 
         assertTrue(model.uiState.value.onlyShowHasResults)
         assertTrue(next.uiState.value.onlyShowHasResults)
-        assertTrue(preferences.hasResultsOnly.value)
+        assertTrue(preferences.globalSearchFilterState.get())
+    }
+
+    @Test
+    fun aResultIsDrawnFromItsRowSoThatItShowsTheLibrary() = runTest {
+        val model = viewModel("heavens")
+
+        model.answered()
+
+        val row = (model.uiState.value.items.single().result as SearchItemResult.Success).novels.first()
+        val listed = row.value
+
+        rows.novels.update(NovelUpdate(listed.id) { favoriteAt = Instant.fromEpochMilliseconds(1) })
+
+        assertFalse(listed.favorite)
+        assertTrue(row.first { it.favorite }.id == listed.id)
     }
 }
 

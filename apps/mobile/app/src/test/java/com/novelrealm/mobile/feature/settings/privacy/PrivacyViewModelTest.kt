@@ -8,9 +8,11 @@ import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.library.FakeCategoryApi
-import com.novelrealm.mobile.core.data.library.LibraryScreenApiStub
-import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.SharedShelves
+import com.novelrealm.mobile.core.data.communitypick.readNovel
+import com.novelrealm.mobile.core.data.communitypick.shelf
+import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
@@ -22,11 +24,11 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 
+private const val SHELF = 4L
+
 class PrivacyViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    private val api = LibraryScreenApiStub()
-    private val filing = ShelfFilingRepository(api, api, api, FakeCategoryApi())
     private val users = userRepository(profileApi = FakeProfileApi().apply { onMe = { user(31, "River") } })
     private val initial = SocialPreferencesResponse(privateProfile = false, shareLibrary = false,
         sharedShelfIds = emptyList(), showcaseNovelIds = listOf(12L), showComments = false, showStats = false,
@@ -43,20 +45,31 @@ class PrivacyViewModelTest {
         return MemberRepository(profiles, unusedApi())
     }
 
+    /** The shelves of an empty phone, whose sync [flush] is counted. */
+    private suspend fun shelves(fixture: DatabaseFixture? = null, flush: suspend () -> Unit = {}): SharedShelves {
+        val database = fixture ?: DatabaseFixture.open()
+
+        return SharedShelves(CommunityPickRepository(database.handler), flush)
+    }
+
     @Test
-    fun thePickerLoadsOwnedShelvesWithoutSharingThemOrChangingTheShowcase() = runTest {
+    fun thePickerListsTheShelvesOfThePhoneByTheirServerIdAndSharingKeepsTheShowcase() = runTest {
         val calls = mutableListOf<SocialPreferencesRequest?>()
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.readNovel("Rivière", 2).novel
+        fixture.shelf("À lire", listOf(novel.id), serverId = SHELF)
+
         val model = PrivacyViewModel(members { patch ->
             calls.add(patch)
             initial.copy(shareLibrary = patch?.shareLibrary == true,
                 sharedShelfIds = patch?.sharedShelfIds.orEmpty())
-        }, filing, users)
+        }, users, shelves(fixture))
 
         model.onAction(PrivacyAction.Load(shelves = true))
-        assertEquals(api.shelves, model.uiState.value.shelves)
+        assertEquals(listOf(SHELF to 1L), model.uiState.value.shelves?.map { it.id to it.count })
         assertEquals(initial, model.uiState.value.preferences)
 
-        val choose = SocialPreferencesRequest(shareLibrary = true, sharedShelfIds = listOf(api.shelves.first().id))
+        val choose = SocialPreferencesRequest(shareLibrary = true, sharedShelfIds = listOf(SHELF))
         model.onAction(PrivacyAction.Change(choose))
         assertEquals(listOf(null, choose), calls)
         assertEquals(initial.showcaseNovelIds, model.uiState.value.preferences?.showcaseNovelIds)
@@ -67,7 +80,7 @@ class PrivacyViewModelTest {
         val offline = ApiResult.Error(null, "offline")
         val model = PrivacyViewModel(members {
             if (it == null) initial else throw IOException("offline")
-        }, filing, users)
+        }, users, shelves())
 
         model.onAction(PrivacyAction.Load())
         model.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = true)))
@@ -78,5 +91,19 @@ class PrivacyViewModelTest {
 
         model.onAction(PrivacyAction.Load())
         assertNull(model.uiState.value.error)
+    }
+
+    @Test
+    fun aShelfTheServerDoesNotKnowYetFlushesTheSyncFirstAndStaysOutUntilItHasAnId() = runTest {
+        val fixture = DatabaseFixture.open()
+        var flushes = 0
+        fixture.shelf("Nouvelle", emptyList())
+
+        val model = PrivacyViewModel(members { initial }, users, shelves(fixture) { flushes++ })
+
+        model.onAction(PrivacyAction.Load(shelves = true))
+
+        assertEquals(1, flushes)
+        assertEquals(emptyList<Any>(), model.uiState.value.shelves)
     }
 }

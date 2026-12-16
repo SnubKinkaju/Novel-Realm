@@ -11,9 +11,6 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
-import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
-import com.novelrealm.mobile.feature.reader.chapter.ReaderUiState
-import com.novelrealm.mobile.feature.reader.chapter.readerPhase
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -40,10 +37,12 @@ class ReaderSiteFailureTest {
     private val actions = mutableListOf<ReaderAction>()
 
     private fun show(failure: ReaderSiteFailure) {
-        val state = ReaderUiState(route = ReaderRoute(1L, 2L), isLoading = false, siteFailure = failure)
-
         screen.show {
-            NrScreen(NrFrame.Detail(), NrScreenFeedback(readerPhase(state) { actions += it })) {}
+            val phase = siteFailurePhase(failure, hasContent = false, { actions += ReaderAction.Retry }) { url ->
+                actions += ReaderAction.OpenWebView(url)
+            }
+
+            NrScreen(NrFrame.Detail(), NrScreenFeedback(phase)) {}
         }
     }
 

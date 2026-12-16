@@ -4,19 +4,21 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.novelrealm.mobile.core.data.library.entry.LibraryMembership
-import com.novelrealm.mobile.core.data.migration.FakeLibraryEditionApi
-import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
-import com.novelrealm.mobile.core.data.migration.settings.MigrationPreferencesStore
+import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
+import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
+import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionsViewModel
 import com.novelrealm.mobile.feature.explore.migratesources.MigrateSourcesViewModel
 import com.novelrealm.mobile.feature.explore.sources.SourcesViewModel
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -62,20 +64,18 @@ class ExploreScreenScreenshotTest {
 
     @Test
     fun theSourcesGroupThePinnedOnesAboveTheLanguagesAndTheExtensionsListTheIndex() {
-        val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+        val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
         runBlocking { extensions.index.load() }
-        listOf("brumes", "lumiere", "tidewater", "polyglot").forEach { preferences.setExtensionAdded(it, added = true) }
-        preferences.setSourcePinned(registry.getCatalogueSources().first { it.name == "Tidewater Tales" }.id, true)
+        listOf("brumes", "lumiere", "tidewater", "polyglot").forEach { preferences.addedExtensions += it }
+        preferences.pinnedSources += registry.getCatalogueSources().first { it.name == "Tidewater Tales" }.id.toString()
 
         screenshots.provide(SourcesViewModel::class.java, SourcesViewModel(SourceListRepository(registry, preferences)))
         screenshots.provide(ExtensionsViewModel::class.java,
             ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences)))
-        screenshots.provide(MigrateSourcesViewModel::class.java, MigrateSourcesViewModel(
-            LibraryEditionRepository(FakeLibraryEditionApi(), LibraryMembership({ 1L })), extensions.index, preferences,
-            MigrationPreferencesStore(InMemorySharedPreferences())))
+        screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, extensions))
 
         screenshots.capture("explore-sources", { screenshots.compose.onAllNodes(hasText("Tidewater Tales"))
             .fetchSemanticsNodes().isNotEmpty() }) { ExploreScreen(navigation) }
@@ -87,5 +87,13 @@ class ExploreScreenScreenshotTest {
         screenshots.compose.onAllNodesWithContentDescription("Paramètres")[0].performClick()
 
         assertEquals(listOf("brumes"), details)
+    }
+
+    // The Migrate tab beside the Extensions one is composed with it, on an empty library
+    private fun migrateModel(preferences: SourcePreferences, extensions: ExtensionsFixture): MigrateSourcesViewModel {
+        val handler = runBlocking { DatabaseFixture.open() }.handler
+
+        return MigrateSourcesViewModel(GetSourcesWithFavoriteCount(LibraryRepository(handler),
+            SourceRepository(handler), preferences), SetMigrateSorting(preferences), preferences, extensions.index)
     }
 }

@@ -41,11 +41,11 @@ class ApiResultTest {
 
     @Test
     fun httpErrorsDecodeTheStableReasonAndNamedArgumentsIndependentlyOfTheMessage() = runTest {
-        val body = """{"code":"SHELF_NAME_TAKEN","args":{"name":"Already read"},"extra":true}"""
+        val body = """{"code":"INVALID_PARAMETER","args":{"name":"limit"},"extra":true}"""
         val result = safeApiCall { throw httpError(409, body) }
 
-        assertEquals(ApiResult.Error(409, "Response.error()", reason = "SHELF_NAME_TAKEN",
-            args = mapOf("name" to "Already read")), result)
+        assertEquals(ApiResult.Error(409, "Response.error()", reason = "INVALID_PARAMETER",
+            args = mapOf("name" to "limit")), result)
     }
 
     @Test

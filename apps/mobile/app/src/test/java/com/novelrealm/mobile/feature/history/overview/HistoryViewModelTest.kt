@@ -1,38 +1,46 @@
 package com.novelrealm.mobile.feature.history.overview
 
-import com.novelrealm.mobile.core.data.history.HISTORY_FRESH_MILLIS
-import com.novelrealm.mobile.core.data.history.HiddenReading
-import com.novelrealm.mobile.core.data.history.HistorySnapshotStore
-import com.novelrealm.mobile.core.data.history.HistoryVisibilityStore
-import com.novelrealm.mobile.core.data.library.FakeLibraryEntryApi
-import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
-import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.data.library.libraryEntry
-import com.novelrealm.client.model.HistoryEntryResponse
-import com.novelrealm.client.model.PageResponseHistoryEntryResponse
-import com.novelrealm.mobile.core.data.reading.FakeHistoryApi
-import com.novelrealm.mobile.core.data.reading.HistoryRepository
-import com.novelrealm.mobile.core.data.reading.historyEntry
-import com.novelrealm.mobile.core.data.reading.historyPage
-import com.novelrealm.mobile.testing.MainDispatcherRule
+import app.cash.sqldelight.db.QueryResult
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
+import com.novelrealm.mobile.core.data.history.GetHistory
+import com.novelrealm.mobile.core.data.history.GetNextChapters
+import com.novelrealm.mobile.core.data.history.HistoryRepository
+import com.novelrealm.mobile.core.data.history.HistoryUpdate
+import com.novelrealm.mobile.core.data.history.HistoryWithRelations
+import com.novelrealm.mobile.core.data.history.RemoveHistory
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.novellookup.GetNovel
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.SEED_TIME
+import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import kotlinx.coroutines.CompletableDeferred
+import com.novelrealm.mobile.feature.history.rows.HistoryUiModel
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.IOException
 
-private const val DUNE_ID = 1L
-private const val HYPERION_ID = 2L
-private const val TWO_PAGES = 2
+private const val COUNT = 3
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
@@ -40,320 +48,203 @@ class HistoryViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
-    val folder = TemporaryFolder()
+    /** Two novels of three chapters, the first chapter of « A River » then of « Bright Sea » read, an hour apart. */
+    private class Shelf(val fixture: DatabaseFixture, val river: List<Chapter>, val sea: List<Chapter>,
+        computation: CoroutineDispatcher) {
+        val history = HistoryRepository(fixture.handler)
 
-    private val pages = mutableMapOf<Int, PageResponseHistoryEntryResponse>()
-    private var pending: CompletableDeferred<PageResponseHistoryEntryResponse>? = null
-    private var failing = false
-    private val requestedPages = mutableListOf<Int>()
-    private val clearedNovels = mutableListOf<Long>()
-    private var clearedAll = 0
-
-    private val historyApi = FakeHistoryApi().apply {
-        onList = { page ->
-            requestedPages += page
-            failIfOffline()
-            pending?.await() ?: pages.getValue(page)
+        val viewModel by lazy {
+            HistoryViewModel(GetHistory(history, computation), GetNextChapters(
+                GetChaptersByNovelId(ChapterRepository(fixture.handler)), GetNovel(NovelRepository(fixture.handler)),
+                history), RemoveHistory(history))
         }
 
-        onClearAll = {
-            failIfOffline()
-            clearedAll++
-        }
-
-        onClearNovel = { novelId ->
-            failIfOffline()
-            clearedNovels += novelId
+        suspend fun read(chapter: Chapter, hoursLater: Int) {
+            ChapterRepository(fixture.handler).setRead(listOf(chapter.id), read = true)
+            history.upsertHistory(HistoryUpdate(chapter.id, SEED_TIME + hoursLater.hours, 60))
         }
     }
 
-    private var now = 0L
-    private var readings = 0L
-    private val snapshots by lazy {
-        HistorySnapshotStore(folder.root, { 1L }, Json, UnconfinedTestDispatcher(), { readings }, { now })
+    /** Three chapters of a new novel listed as a site lists them, the newest first, returned in reading order. */
+    private suspend fun DatabaseFixture.readingOrder(title: String): List<Chapter> {
+        val novelId = novel(title).id
+
+        return ChapterListRepository(handler).updateFromRemote(ChapterListChange(added = (1..COUNT).map {
+            networkChapter(novelId, it).copy(sourceOrder = (COUNT - it).toLong())
+        })).sortedBy { it.chapterNumber }
     }
 
-    private val repository = HistoryRepository(historyApi)
-    private val libraryApi = FakeLibraryEntryApi()
-    private val hidden = mutableMapOf<Long, String>()
-    private var canHide = true
-    private var hiddenLoad: CompletableDeferred<Unit>? = null
+    /** The shelf, its view model opened once [prepare] ran on its database. */
+    private suspend fun TestScope.shelf(
+        computation: CoroutineDispatcher = mainDispatcherRule.dispatcher,
+        prepare: DatabaseFixture.() -> Unit = {},
+    ): Shelf {
+        val fixture = DatabaseFixture.open()
+        val shelf = Shelf(fixture, fixture.readingOrder("A River"), fixture.readingOrder("Bright Sea"), computation)
 
-    private val hiddenStore = object : HistoryVisibilityStore {
-        override suspend fun load(): Map<Long, String> {
-            hiddenLoad?.await()
+        shelf.read(shelf.river[0], 0)
+        shelf.read(shelf.sea[0], 1)
+        fixture.prepare()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { shelf.viewModel.uiState.collect {} }
 
-            return hidden.toMap()
-        }
-
-        override suspend fun hide(id: Long, readAt: String): HiddenReading? {
-            if (canHide) hidden[id] = readAt
-
-            return HiddenReading(1, id, readAt).takeIf { canHide }
-        }
-
-        override suspend fun restore(reading: HiddenReading): Boolean {
-            hidden.remove(reading.chapterId, reading.readAt)
-
-            return true
-        }
+        return shelf
     }
 
-    private fun model() = HistoryViewModel(repository, snapshots, LibraryRepository(libraryApi), hiddenStore)
+    private suspend fun HistoryViewModel.readings(predicate: (List<HistoryWithRelations>) -> Boolean) =
+        uiState.first { it.list?.let { rows -> predicate(rows.readings()) } == true }.list.orEmpty().readings()
 
-    private val viewModel by lazy { model() }
+    private fun List<HistoryUiModel>.readings() = filterIsInstance<HistoryUiModel.Item>().map { it.item }
 
-    @Test
-    fun refreshingShowsTheFirstPage() = runTest {
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
+    /** Drops the view History reads, so that reading it fails, and returns the statement that creates it again. */
+    private fun DatabaseFixture.dropHistoryView(): String {
+        val create = driver.executeQuery(null, "SELECT sql FROM sqlite_master WHERE name = 'historyView'", { cursor ->
+            cursor.next()
+            QueryResult.Value(checkNotNull(cursor.getString(0)))
+        }, 0).value
 
-        viewModel.onAction(HistoryAction.Refresh)
-        assertEquals(listOf(entry(DUNE_ID, 10)), viewModel.uiState.value.visibleEntries)
-        assertEquals(emptySet<Long>(), viewModel.uiState.value.libraryIds)
+        driver.execute(null, "DROP VIEW historyView", 0)
+
+        return create
     }
 
     @Test
-    fun theEntriesShownStayWhileTheyReload() = runTest {
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.onAction(HistoryAction.Refresh)
+    fun theRowsAreBuiltOnTheComputationDispatcher() = runTest {
+        val computation = RecordingDispatcher(StandardTestDispatcher(testScheduler))
+        val viewModel = shelf(computation).viewModel
 
-        val reload = CompletableDeferred<PageResponseHistoryEntryResponse>()
-        pending = reload
+        viewModel.readings { it.size == 2 }
 
-        viewModel.onAction(HistoryAction.Refresh)
-
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals(listOf(entry(DUNE_ID, chapterId = 10)), viewModel.uiState.value.entries)
-        reload.complete(page(entry(HYPERION_ID, chapterId = 20), number = 0))
-        assertEquals(listOf(entry(HYPERION_ID, chapterId = 20)), viewModel.uiState.value.entries)
+        assertTrue(computation.dispatches > 0)
     }
 
     @Test
-    fun aFailedRefreshSaysWhy() = runTest {
-        failing = true
+    fun theReadingsAreTheNewestFirstAndTheSearchNarrowsThem() = runTest {
+        val viewModel = shelf().viewModel
 
-        viewModel.onAction(HistoryAction.Refresh)
+        assertEquals(listOf("Bright Sea", "A River"), viewModel.readings { it.size == 2 }.map { it.title })
 
-        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
-        assertFalse(viewModel.uiState.value.isLoading)
+        viewModel.onAction(HistoryAction.Search("BRIGHT"))
+
+        assertEquals(listOf("Bright Sea"), viewModel.readings { it.size == 1 }.map { it.title })
+        assertEquals("BRIGHT", viewModel.uiState.value.searchQuery)
     }
 
     @Test
-    fun theNextPageFollowsTheFirstUntilTheLast() = runTest {
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        pages[1] = page(entry(HYPERION_ID, chapterId = 20), number = 1)
-        viewModel.onAction(HistoryAction.Refresh)
+    fun aReadingResumesAtTheChapterAfterTheOneReadThrough() = runTest {
+        val shelf = shelf()
+        val reading = shelf.viewModel.readings { it.size == 2 }.last()
 
-        viewModel.onAction(HistoryAction.LoadMore)
-        viewModel.onAction(HistoryAction.LoadMore)
+        shelf.viewModel.onAction(HistoryAction.Resume(reading.novelId, reading.chapterId))
 
-        assertEquals(listOf(0, 1), requestedPages)
-        assertEquals(
-            listOf(entry(DUNE_ID, chapterId = 10), entry(HYPERION_ID, chapterId = 20)),
-            viewModel.uiState.value.entries,
-        )
+        assertEquals(shelf.river[1].id, shelf.viewModel.uiState.first { it.openChapterId != null }.openChapterId)
 
-        assertTrue(viewModel.uiState.value.endReached)
+        shelf.viewModel.onAction(HistoryAction.Opened)
+
+        assertNull(shelf.viewModel.uiState.value.openChapterId)
     }
 
     @Test
-    fun returningFromALaterDayReconcilesTheLoadedPagesAndKeepsThatDayAvailable() = runTest {
-        val older = entry(HYPERION_ID, chapterId = 20)
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        pages[1] = page(older, number = 1)
-        viewModel.onAction(HistoryAction.Refresh)
-        viewModel.onAction(HistoryAction.LoadMore)
+    fun aNewTapOnTheTabResumesAtTheChapterAfterTheLastReading() = runTest {
+        val shelf = shelf()
 
-        val newest = entry(DUNE_ID, chapterId = 11)
-        pages[0] = page(newest, number = 0)
-        viewModel.onAction(HistoryAction.Refresh)
+        shelf.viewModel.readings { it.size == 2 }
+        shelf.viewModel.onAction(HistoryAction.ResumeLast)
 
-        assertEquals(listOf(newest, older), viewModel.uiState.value.entries)
-        assertEquals(listOf(0, 1, 0, 1), requestedPages)
-    }
-
-    private fun loadJournal() {
-        pages[0] = historyPage(listOf(entry(DUNE_ID, 10), entry(DUNE_ID, 11), entry(HYPERION_ID, 20)))
-        viewModel.onAction(HistoryAction.Refresh)
+        assertEquals(shelf.sea[1].id, shelf.viewModel.uiState.first { it.openChapterId != null }.openChapterId)
     }
 
     @Test
-    fun cancellingAnEntryLeavesEveryChapterIntact() = runTest {
-        loadJournal()
-        viewModel.onAction(HistoryAction.AskClearEntry(10))
-        assertEquals(HistoryDeletion.Entry(10), viewModel.uiState.value.deletion)
-        viewModel.onAction(HistoryAction.CancelClear)
-        viewModel.onAction(HistoryAction.ConfirmClear())
-        assertEquals(3, viewModel.uiState.value.visibleEntries.size)
-        assertTrue(hidden.isEmpty())
-        assertTrue(clearedNovels.isEmpty())
+    fun aFailedReadIsShownAndTheNextSearchReadsAgain() = runTest {
+        lateinit var create: String
+        val shelf = shelf { create = dropHistoryView() }
+        val failed = shelf.viewModel.uiState.first { it.loadFailed }
+
+        assertNull(failed.list)
+
+        shelf.fixture.driver.execute(null, create, 0)
+        shelf.viewModel.onAction(HistoryAction.Search("river"))
+
+        assertEquals(listOf("A River"), shelf.viewModel.readings { it.size == 1 }.map { it.title })
+        assertFalse(shelf.viewModel.uiState.value.loadFailed)
     }
 
     @Test
-    fun uncheckedRemovalRemembersOnlyThisReadingTime() = runTest {
-        loadJournal()
-        viewModel.onAction(HistoryAction.Hide(10, entry(DUNE_ID, 10).readAt))
+    fun aReadingOfTheLastChapterSaysNoNextChapterWasFound() = runTest {
+        val shelf = shelf()
 
-        val kept = listOf(entry(DUNE_ID, 11), entry(HYPERION_ID, 20))
-        assertEquals(kept, viewModel.uiState.value.visibleEntries)
-        assertEquals(kept, model().uiState.value.visibleEntries)
-        assertTrue(clearedNovels.isEmpty())
-        assertEquals(0, clearedAll)
+        shelf.read(shelf.river[2], 2)
 
-        val reread = entry(DUNE_ID, 10).copy(readAt = "2026-04-02T12:00:00Z")
-        pages[0] = historyPage(listOf(reread) + kept)
-        viewModel.onAction(HistoryAction.Refresh)
+        val reading = shelf.viewModel.readings { list -> list.any { it.chapterId == shelf.river[2].id } }.first()
 
-        val removal = viewModel.uiState.value.removals.single()
-        viewModel.onAction(HistoryAction.Resolve(removal, true))
-        assertEquals(reread, viewModel.uiState.value.visibleEntries.first())
-        assertTrue(hidden.isEmpty())
+        shelf.viewModel.onAction(HistoryAction.Resume(reading.novelId, reading.chapterId))
+
+        val notice = shelf.viewModel.uiState.first { it.notices.isNotEmpty() }.notices.single()
+
+        assertEquals(UiText.Resource(R.string.history_no_next_chapter_message), notice.message)
+        assertNull(shelf.viewModel.uiState.value.openChapterId)
+
+        shelf.viewModel.onAction(HistoryAction.NoticeShown(notice.id))
+
+        assertEquals(emptyList<Any>(), shelf.viewModel.uiState.value.notices)
     }
 
     @Test
-    fun checkedRemovalClearsJustTheSelectedNovel() = runTest {
-        loadJournal()
-        viewModel.onAction(HistoryAction.AskClearEntry(10))
-        viewModel.onAction(HistoryAction.ConfirmClear(wholeNovel = true))
-        assertEquals(listOf(DUNE_ID), clearedNovels)
-        assertEquals(listOf(entry(HYPERION_ID, 20)), viewModel.uiState.value.visibleEntries)
-        assertEquals(0, clearedAll)
+    fun aReadingIsRemovedAloneOrWithItsWholeNovel() = runTest {
+        val shelf = shelf()
+        val sea = shelf.viewModel.readings { it.size == 2 }.first()
+
+        shelf.viewModel.onAction(HistoryAction.ShowDialog(HistoryDialog.Delete(sea)))
+        assertEquals(HistoryDialog.Delete(sea), shelf.viewModel.uiState.value.dialog)
+
+        shelf.viewModel.onAction(HistoryAction.Remove(sea, everything = false))
+
+        assertEquals(listOf("A River"), shelf.viewModel.readings { it.size == 1 }.map { it.title })
+        assertNull(shelf.viewModel.uiState.value.dialog)
+
+        shelf.read(shelf.river[1], 3)
+
+        val river = shelf.viewModel.readings { list -> list.single().chapterId == shelf.river[1].id }.single()
+
+        shelf.viewModel.onAction(HistoryAction.Remove(river, everything = true))
+
+        assertEquals(emptyList<HistoryWithRelations>(), shelf.viewModel.readings { it.isEmpty() })
     }
 
     @Test
-    fun globalRemovalNeedsItsOwnConfirmation() = runTest {
-        loadJournal()
-        viewModel.onAction(HistoryAction.AskClearAll)
-        assertEquals(HistoryDeletion.All, viewModel.uiState.value.deletion)
-        assertEquals(0, clearedAll)
-        viewModel.onAction(HistoryAction.ConfirmClear())
-        viewModel.onAction(HistoryAction.ConfirmClear())
-        assertEquals(1, clearedAll)
-        assertTrue(viewModel.uiState.value.visibleEntries.isEmpty())
-        assertTrue(viewModel.uiState.value.endReached)
+    fun clearingTheHistoryEmptiesItAndSaysSo() = runTest {
+        val shelf = shelf()
+
+        shelf.viewModel.readings { it.size == 2 }
+        shelf.viewModel.onAction(HistoryAction.ShowDialog(HistoryDialog.DeleteAll))
+        shelf.viewModel.onAction(HistoryAction.RemoveAll)
+
+        val cleared = shelf.viewModel.uiState.first { it.list?.isEmpty() == true && it.notices.isNotEmpty() }
+
+        assertEquals(UiText.Resource(R.string.history_cleared_message), cleared.notices.single().message)
+        assertNull(cleared.dialog)
     }
 
     @Test
-    fun aFailedLocalDismissalKeepsTheEntryAndDialog() = runTest {
-        loadJournal()
-        canHide = false
-        viewModel.onAction(HistoryAction.Hide(10, entry(DUNE_ID, 10).readAt))
-        assertEquals(3, viewModel.uiState.value.visibleEntries.size)
-        assertTrue(viewModel.uiState.value.deletion == null)
-        assertFalse(viewModel.uiState.value.deleting)
-        assertTrue(viewModel.uiState.value.error != null)
+    fun aFailedClearingKeepsTheHistoryAndSaysSo() = runTest {
+        val shelf = shelf()
+
+        shelf.viewModel.readings { it.size == 2 }
+        shelf.fixture.driver.execute(null, "DROP TABLE history_clear", 0)
+        shelf.viewModel.onAction(HistoryAction.RemoveAll)
+
+        val failed = shelf.viewModel.uiState.first { it.notices.isNotEmpty() }
+
+        assertEquals(UiText.Resource(R.string.history_clear_failed_message), failed.notices.single().message)
+        assertEquals(2, failed.list.orEmpty().readings().size)
     }
+}
 
-    @Test
-    fun aFailedRemoteRemovalCanBeRetriedInPlace() = runTest {
-        loadJournal()
-        failing = true
-        viewModel.onAction(HistoryAction.AskClearEntry(10))
-        viewModel.onAction(HistoryAction.ConfirmClear(true))
-        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.error)
-        assertEquals(3, viewModel.uiState.value.visibleEntries.size)
-        failing = false
-        viewModel.onAction(HistoryAction.ConfirmClear(true))
-        assertEquals(listOf(DUNE_ID), clearedNovels)
+/** Runs its work on [delegate], counting each dispatch. */
+private class RecordingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+    var dispatches = 0
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        dispatches++
+        delegate.dispatch(context, block)
     }
-
-    @Test
-    fun libraryMembershipIsSharedByAllRowsOfOneNovel() = runTest {
-        val added = mutableListOf<Long>()
-        libraryApi.onList = { listOf(libraryEntry(followedNovel(HYPERION_ID))) }
-        libraryApi.onAdd = {
-            added += it.novelId
-            libraryEntry(followedNovel(it.novelId))
-        }
-
-        loadJournal()
-        assertEquals(setOf(HYPERION_ID), viewModel.uiState.value.libraryIds)
-        viewModel.onAction(HistoryAction.AddToLibrary(DUNE_ID))
-        viewModel.onAction(HistoryAction.AddToLibrary(DUNE_ID))
-        assertEquals(listOf(DUNE_ID), added)
-        assertEquals(setOf(DUNE_ID, HYPERION_ID), viewModel.uiState.value.libraryIds)
-    }
-
-    @Test
-    fun offlineRestorationKeepsThePreviouslyLoadedPage() = runTest {
-        loadJournal()
-
-        val restored = model()
-        restored.onAction(HistoryAction.Disconnected)
-        restored.onAction(HistoryAction.LoadMore)
-        assertTrue(restored.uiState.value.isOffline)
-        assertEquals(3, restored.uiState.value.visibleEntries.size)
-        assertEquals(listOf(0), requestedPages)
-    }
-
-    @Test
-    fun aReturnWithinTheWindowAsksForNoPage() = runTest {
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.onAction(HistoryAction.Resume)
-
-        now += HISTORY_FRESH_MILLIS - 1
-        viewModel.onAction(HistoryAction.Resume)
-        assertEquals(listOf(0), requestedPages)
-
-        now += 1
-        viewModel.onAction(HistoryAction.Resume)
-        assertEquals(listOf(0, 0), requestedPages)
-    }
-
-    @Test
-    fun aReadingRecordedSinceTheLastLoadMakesTheReturnReload() = runTest {
-        pages[0] = page(entry(DUNE_ID, chapterId = 10), number = 0)
-        viewModel.onAction(HistoryAction.Resume)
-
-        readings++
-        viewModel.onAction(HistoryAction.Resume)
-
-        assertEquals(listOf(0, 0), requestedPages)
-    }
-
-    @Test
-    fun aNewVisitDrawsTheLastFirstPageBeforeAskingForIt() = runTest {
-        loadJournal()
-
-        val next = model()
-
-        assertEquals(3, next.uiState.value.visibleEntries.size)
-        assertFalse(next.uiState.value.isLoading)
-        assertEquals(listOf(0), requestedPages)
-    }
-
-    @Test
-    fun aHistoryEmptiedElsewhereStaysEmptyWhenTheServerAnswersBeforeTheDisk() = runTest {
-        snapshots.write(listOf(entry(DUNE_ID, chapterId = 10)))
-
-        val disk = CompletableDeferred<Unit>()
-        hiddenLoad = disk
-        pages[0] = historyPage(emptyList())
-
-        viewModel.onAction(HistoryAction.Resume)
-        disk.complete(Unit)
-
-        assertEquals(emptyList<HistoryEntryResponse>(), viewModel.uiState.value.entries)
-    }
-
-    @Test
-    fun hidingTheOnlyShownReadingOfANovelShowsItsPreviousOne() = runTest {
-        val previous = entry(HYPERION_ID, chapterId = 19).copy(readAt = "2025-12-31T08:30:00Z")
-        historyApi.onNovel = { historyPage(listOf(entry(HYPERION_ID, 20), previous)) }
-        loadJournal()
-
-        viewModel.onAction(HistoryAction.Hide(20, entry(HYPERION_ID, 20).readAt))
-
-        assertEquals(previous, historyMatches(viewModel.uiState.value.visibleEntries, null).last())
-    }
-
-    private fun failIfOffline() {
-        if (failing) throw IOException("timeout")
-    }
-
-    private fun entry(novelId: Long, chapterId: Long) = historyEntry(chapterId = chapterId, novelId = novelId)
-
-    private fun page(vararg entries: HistoryEntryResponse, number: Int) =
-        historyPage(entries.toList(), number = number, totalPages = TWO_PAGES)
 }

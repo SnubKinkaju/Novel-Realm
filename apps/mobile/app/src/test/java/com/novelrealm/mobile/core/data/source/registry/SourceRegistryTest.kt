@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -166,5 +167,21 @@ class SourceRegistryTest {
         }
 
         assertEquals(List(ROUNDS) { 1 }, counts)
+    }
+
+    @Test
+    fun aSiteAskedBeforeTheIndexLoadsIsGivenAsSoonAsTheIndexHasIt() = runTest {
+        val registry = registry(backgroundScope)
+        val asked = backgroundScope.async { registry.awaitSourceOfSite("later") }
+
+        catalog.value = catalogOf(CHIKARI)
+        runCurrent()
+
+        val beforeTheSite = asked.isCompleted
+
+        catalog.value = catalogOf(CHIKARI, CHIKARI.copy(key = "later", name = "Later"))
+        runCurrent()
+
+        assertEquals(false to registry.sourceOfSite("later"), beforeTheSite to asked.await())
     }
 }

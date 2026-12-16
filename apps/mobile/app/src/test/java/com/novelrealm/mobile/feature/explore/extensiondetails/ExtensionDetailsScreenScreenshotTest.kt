@@ -10,13 +10,14 @@ import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -49,14 +50,14 @@ class ExtensionDetailsScreenScreenshotTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val sites = UnconfinedTestDispatcher()
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
 
     private fun provide(key: String): SourceRegistry {
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
         runBlocking { extensions.index.load() }
-        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
+        SITES.forEach { preferences.addedExtensions += it.key }
 
         screenshots.provide(ExtensionDetailsViewModel::class.java, ExtensionDetailsViewModel(
             SavedStateHandle(mapOf("key" to key)), ExtensionListRepository(extensions.index, preferences),
@@ -88,19 +89,19 @@ class ExtensionDetailsScreenScreenshotTest {
         screenshots.compose.onNode(hasText("Français") and isToggleable()).performClick()
         screenshots.compose.waitForIdle()
 
-        val hidden = preferences.hiddenSources.value
+        val hidden = preferences.disabledSources.get()
 
         screenshots.compose.onNodeWithText("Retirer").performClick()
         screenshots.compose.waitUntil { closed }
 
         assertEquals(setOf(lumiere.toString()), hidden)
-        assertEquals(setOf("tidewater"), preferences.addedExtensions.value)
+        assertEquals(setOf("tidewater"), preferences.addedExtensions.get())
     }
 
     @Test
     fun anOrphanedSiteWarnsThatItLeftTheIndex() {
         preferences.rememberExtension("brumes", "Brumes et Lanternes", "fr")
-        preferences.setExtensionAdded("brumes", added = true)
+        preferences.addedExtensions += "brumes"
         provide("brumes")
 
         screenshots.capture("extension-details-orphaned", {

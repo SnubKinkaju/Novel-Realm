@@ -37,15 +37,17 @@ fun chapterComment(id: Long, body: String? = null): ChapterCommentResponse = Cha
     userId = null,
 )
 
-/** One page of threads; [totalPages] says whether more follow. */
+/** One page of threads; [totalPages] says whether more follow, and the first carries the [total] of the chapter. */
 fun chapterCommentPage(
     content: List<ChapterCommentResponse>,
     page: Int = 0,
     totalPages: Int = 1,
+    total: Long? = null,
 ): PageResponseChapterCommentResponse = PageResponseChapterCommentResponse(
     content = content,
     page = page,
     propertySize = content.size,
+    total = total,
     totalElements = content.size.toLong(),
     totalPages = totalPages,
 )

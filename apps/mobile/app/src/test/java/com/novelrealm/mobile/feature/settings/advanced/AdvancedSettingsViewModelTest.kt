@@ -2,14 +2,14 @@ package com.novelrealm.mobile.feature.settings.advanced
 
 import android.content.Context
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.sitenetwork.NetworkSettingsStore
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.File
@@ -32,10 +32,10 @@ class AdvancedSettingsViewModelTest {
 
     private val context: Context = RuntimeEnvironment.getApplication()
 
-    private val settings = NetworkSettingsStore(InMemorySharedPreferences())
+    private val settings = NetworkPreferences(InMemoryPreferenceStore(), isDebugBuild = false)
 
     private val network = SiteNetwork(SiteNetworkConfig(context, File(context.cacheDir, "sites"), null,
-        SiteUserAgent({ 150 }) { settings.settings.value.userAgent }))
+        SiteUserAgent({ 150 }) { settings.defaultUserAgent.get().ifEmpty { null } }))
 
     // Built inside each test, once the rule has given the ViewModels their main dispatcher.
     private val viewModel by lazy {
@@ -62,7 +62,7 @@ class AdvancedSettingsViewModelTest {
         viewModel.onAction(AdvancedSettingsAction.ChooseDoh(DohProvider.GOOGLE))
 
         assertEquals(DohProvider.GOOGLE, state.doh)
-        assertEquals(DohProvider.GOOGLE, settings.settings.value.doh)
+        assertEquals(DohProvider.GOOGLE.id, settings.dohProvider.get())
         assertEquals(listOf(UiText.Resource(R.string.settings_restart_required_message)), notices())
     }
 
@@ -73,7 +73,7 @@ class AdvancedSettingsViewModelTest {
         viewModel.onAction(AdvancedSettingsAction.SetVerboseLogging(true))
 
         assertTrue(state.verboseLogging)
-        assertTrue(settings.settings.value.verboseLogging)
+        assertTrue(settings.verboseLogging.get())
         assertEquals(listOf(UiText.Resource(R.string.settings_restart_required_message)), notices())
     }
 
@@ -96,7 +96,7 @@ class AdvancedSettingsViewModelTest {
         viewModel.onAction(AdvancedSettingsAction.EditUserAgent(" $defaultUserAgent "))
 
         assertFalse(state.customUserAgent)
-        assertEquals(null, settings.settings.value.userAgent)
+        assertFalse(settings.defaultUserAgent.isSet())
     }
 
     @Test

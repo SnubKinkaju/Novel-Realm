@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.session
 
+import com.novelrealm.mobile.core.network.ACCOUNT_DELETED_REASON
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import org.junit.Assert.assertEquals
@@ -201,6 +202,38 @@ class SessionStoreTest {
 
         assertEquals(listOf("7"), deleted)
         assertFalse(session.sessionExpired.value)
+    }
+
+    @Test
+    fun aRefusalThatSaysTheAccountWasDeletedEndsTheSessionAndForgetsTheAccount() {
+        val session = newSession()
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+        session.onUnauthorized(ACCOUNT_DELETED_REASON)
+        session.onUnauthorized(ACCOUNT_DELETED_REASON)
+
+        assertEquals(1, endedSessions)
+        assertEquals(listOf("7"), deleted)
+        assertTrue(session.sessionExpired.value)
+        assertTrue(session.accountDeleted.value)
+        assertFalse(session.isAuthenticated.value)
+    }
+
+    @Test
+    fun anOrdinaryRefusalKeepsWhatTheDeviceHoldsOfTheAccount() {
+        val session = newSession()
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+        session.onUnauthorized("AUTHENTICATION_REQUIRED")
+
+        assertEquals(emptyList<String>(), deleted)
+        assertFalse(session.accountDeleted.value)
+
+        session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
+        session.onUnauthorized(ACCOUNT_DELETED_REASON)
+        session.acknowledgeExpiry()
+
+        assertFalse(session.accountDeleted.value)
     }
 
     private fun newSession() = SessionStore(tokenStore).apply { register(holder) }

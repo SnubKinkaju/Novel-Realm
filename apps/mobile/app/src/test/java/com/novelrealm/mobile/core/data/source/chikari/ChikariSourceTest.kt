@@ -272,6 +272,20 @@ class ChikariSourceTest {
     }
 
     @Test
+    fun aChapterIsNumberedByItsTitleAndAskedByTheSitesNumber() = runTest {
+        val site = SiteStub {
+            SiteAnswer("""{"items":[{"number":866,"title":"Chapter 859"},""" +
+                """{"number":862,"title":"Chapter 858 - Island Survival (3)"},{"number":1,"title":"Prologue"}],""" +
+                """"total":3}""")
+        }
+
+        val chapters = source(site).getChapterList(SNovel(url = "/novels/tale", title = ""))
+
+        assertEquals(listOf("/novels/tale/866" to 859f, "/novels/tale/862" to 858f, "/novels/tale/1" to 0f),
+            chapters.map { it.url to it.chapterNumber })
+    }
+
+    @Test
     fun aLongChapterListIsReadPageAfterPage() = runTest {
         val site = SiteStub { request ->
             when (request.url.queryParameter("offset")) {

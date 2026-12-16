@@ -5,10 +5,10 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.preference.store.Preference
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -58,11 +58,14 @@ class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispa
 
     /** The sources of the sites in [added], built in [scope] as the app builds them, reading through [network]. */
     fun registry(
-        added: StateFlow<Set<String>>,
+        added: Preference<Set<String>>,
         scope: CoroutineScope,
         network: OkHttpClient = site.client,
-    ): SourceRegistry =
-        SourceRegistry(index.catalog, added, SourceFactory(network, File(folder, "filters"), scope), scope)
+    ): SourceRegistry {
+        val factory = SourceFactory(network, File(folder, "filters"), scope)
+
+        return SourceRegistry(index.catalog, added.stateIn(scope), factory, scope)
+    }
 }
 
 private fun bundledFiles(sites: List<TestSite>): Map<String, ByteArray> {

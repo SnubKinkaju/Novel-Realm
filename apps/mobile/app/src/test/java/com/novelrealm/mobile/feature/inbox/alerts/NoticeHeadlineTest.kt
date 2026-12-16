@@ -56,17 +56,14 @@ class NoticeHeadlineTest {
     }
 
     @Test
-    fun aChapterKeepsItsNovelAsContentAndUnknownKindsStayNeutral() {
-        val chapter = inboxNotice("bell-4", KIND_CHAPTER).copy(novelTitle = "Les Marées", chapterNumber = 12)
+    fun aNewChapterFromAnOlderServerAndUnknownKindsStayNeutral() {
+        val chapter = inboxNotice("bell-4", "NEW_CHAPTER").copy(novelTitle = "Les Marées", chapterNumber = 12)
+        val generic = NoticeHeadline(UiText.Resource(R.string.inbox_notice_generic_headline))
 
-        assertEquals(NoticeHeadline(UiText.Raw("Les Marées"), listOf(UiText.Raw("Les Marées"))),
-            single(chapter).headline())
-        assertEquals(NoticePreview.Text(UiText.Resource(R.string.inbox_notice_chapter_number, listOf(12))),
-            chapter.preview())
-        assertEquals(NoticePreview.Text(UiText.Plural(R.plurals.inbox_notice_new_chapters, 3)),
-            chapter.copy(eventCount = 3).preview())
-        assertEquals(NoticeHeadline(UiText.Resource(R.string.inbox_notice_generic_headline)),
-            single(inboxNotice("social-9", "FUTURE")).headline())
+        assertEquals(generic, single(chapter).headline())
+        assertEquals(NoticePreview.None, chapter.preview())
+        assertEquals(NoticePreview.None, chapter.copy(eventCount = 3).preview())
+        assertEquals(generic, single(inboxNotice("social-9", "FUTURE")).headline())
     }
 
     @Test

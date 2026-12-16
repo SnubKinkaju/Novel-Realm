@@ -2,7 +2,9 @@ package com.novelrealm.mobile.testing
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -86,6 +88,13 @@ class ScreenshotRule : TestRule {
     fun record(name: String) {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$SCREENSHOTS/$name.png")
+    }
+
+    /** Shows [content], a dialog or a sheet in a window of its own, then records or compares that window. */
+    fun captureDialog(name: String, content: @Composable NrAppearance.() -> Unit) {
+        show(content = content)
+        compose.waitForIdle()
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("$SCREENSHOTS/$name.png")
     }
 
     private companion object {

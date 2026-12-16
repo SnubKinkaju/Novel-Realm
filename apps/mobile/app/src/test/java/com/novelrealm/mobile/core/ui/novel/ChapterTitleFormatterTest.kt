@@ -1,33 +1,25 @@
 package com.novelrealm.mobile.core.ui.novel
 
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.catalog.chapterDetailResponse
-import com.novelrealm.mobile.core.data.catalog.chapterResponse
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private const val CHAPTER_ID = 11L
-private const val NOVEL_ID = 2L
 private const val CHAPTER_NUMBER = 7
 
 class ChapterTitleFormatterTest {
 
     @Test
     fun chapterWithATitleShowsIt() {
-        assertEquals(UiText.Raw("L'éveil"),
-            chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = "L'éveil").displayTitle)
+        assertEquals(UiText.Raw("L'éveil"), chapterDisplayTitle("L'éveil", 7.0))
     }
 
     @Test
-    fun chapterWithoutTitleShowsItsNumber() {
-        val untitled = chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = "")
-        val blank = chapterDetailResponse(chapterResponse(CHAPTER_ID, NOVEL_ID, CHAPTER_NUMBER, title = " "))
-
-        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), untitled.displayTitle)
-        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), blank.displayTitle)
+    fun chapterWithoutTitleShowsItsNumberWithItsDecimalsOnly() {
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("7")), chapterDisplayTitle("", 7.0))
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("12.5")), chapterDisplayTitle(" ", 12.5))
     }
 
     @Test

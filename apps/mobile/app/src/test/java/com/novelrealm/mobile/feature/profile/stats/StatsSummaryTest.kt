@@ -13,6 +13,8 @@ private const val HOURS = 24
 private const val EVENING = 20
 private const val LATE_NIGHT = 2
 private const val MORNING = 9
+private const val TWO_HOURS_FIVE_MINUTES = 7_500_000L
+private const val UNDER_A_MINUTE = 59_999L
 
 class StatsSummaryTest {
     @Test
@@ -55,6 +57,12 @@ class StatsSummaryTest {
         assertEquals("avril" to 12L, bestMonth(stats, Locale.FRENCH))
     }
 
+    @Test
+    fun theTimeSpentReadingIsInWholeHoursAndTheMinutesPastThem() {
+        assertEquals(2L to 5L, readingTime(TWO_HOURS_FIVE_MINUTES))
+        assertEquals(0L to 0L, readingTime(UNDER_A_MINUTE))
+    }
+
     private fun hours(vararg counts: Pair<Int, Long>): List<Long> {
         val read = counts.toMap()
 
@@ -62,8 +70,8 @@ class StatsSummaryTest {
     }
 
     private fun stats(months: List<StatsMonthResponse>) = MemberStatsResponse(
-        chaptersRead = months.sumOf { it.chapters }, currentStreak = null, days = null, genres = emptyList(),
-        hours = null, longestStreak = null, months = months, novelsCompleted = 0, period = StatsPeriod.YEAR,
-        readingDays = 0, topNovels = emptyList(), year = 2026,
+        chaptersRead = months.sumOf { it.chapters }, currentStreak = null, days = null, hours = null,
+        longestStreak = null, months = months, novelsCompleted = 0, period = StatsPeriod.YEAR, readingDays = 0,
+        readingTimeMs = 0, topNovels = emptyList(), year = 2026,
     )
 }

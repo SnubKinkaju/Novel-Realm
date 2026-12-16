@@ -56,4 +56,14 @@ class HttpCallsTest {
         assertEquals("novels.example", failure?.host)
         assertFalse(failure?.url.isNullOrEmpty())
     }
+
+    @Test
+    fun aPageOfCloudflareInPlaceOfTheSiteIsAChallengeAndNotAnOrdinaryError() = runTest {
+        val blocked = SiteStub { SiteAnswer("<title>Just a moment...</title>", 403, mapOf("Server" to "cloudflare")) }
+        val refused = SiteStub { SiteAnswer("", 403, mapOf("Server" to "nginx")) }
+
+        val failures = listOf(blocked, refused).map { it.client.failure() }
+
+        assertTrue(failures[0] is CloudflareChallengeException && failures[1] is HttpException)
+    }
 }

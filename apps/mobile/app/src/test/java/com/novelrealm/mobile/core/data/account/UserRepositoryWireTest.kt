@@ -6,8 +6,6 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.ServerStub
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -18,8 +16,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 private const val BASE_URL = "http://localhost/"
 private const val JSON_MEDIA_TYPE = "application/json"
 private const val USER_JSON = """{"id":1,"pseudo":"Lia","email":"lia@example.org","bio":null,"avatarUrl":null,
-    "bannerUrl":null,"provider":"GOOGLE","preferences":{"accent":"azure"},"createdAt":"2026-01-01T00:00:00Z",
-    "admin":false,"language":"fr","autoLibraryUpdate":false}"""
+    "bannerUrl":null,"provider":"GOOGLE","createdAt":"2026-01-01T00:00:00Z","admin":false,"language":"fr"}"""
 
 /** The requests the account sends through the generated client, and the answers it reads, checked on the wire. */
 class UserRepositoryWireTest {
@@ -37,21 +34,17 @@ class UserRepositoryWireTest {
     }
 
     @Test
-    fun aProfileUpdateAndAPreferencesUpdateEachSendOnlyTheirFields() = runTest {
+    fun aProfileUpdateSendsOnlyItsFields() = runTest {
         repository.updateProfile(pseudo = "Liane", bio = "")
         assertEquals("""{"bio":"","pseudo":"Liane"}""", server.body())
-
-        repository.updatePreferences(JsonObject(mapOf("accent" to JsonPrimitive("azure"))))
-        assertEquals("""{"preferences":{"accent":"azure"}}""", server.body())
     }
 
     @Test
-    fun theOwnAccountIsReadWithItsProviderAndPreferences() = runTest {
+    fun theOwnAccountIsReadWithItsProviderAndLanguage() = runTest {
         val account = (repository.getMe() as ApiResult.Success).data
 
         assertEquals(AuthProviderType.GOOGLE, account.provider)
         assertEquals("fr", account.language)
-        assertEquals(JsonObject(mapOf("accent" to JsonPrimitive("azure"))), account.preferences)
     }
 
     @Test
