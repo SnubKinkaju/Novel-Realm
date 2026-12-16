@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.activity
 
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.ui.date.parseInstant
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import java.time.ZoneId
@@ -23,7 +24,7 @@ sealed interface ProfileActivityAction {
     data class Load(val first: Boolean) : ProfileActivityAction
     data class Reveal(val id: Long) : ProfileActivityAction
     data class Open(val post: SocialPostResponse) : ProfileActivityAction
-    data class OpenNovel(val novelId: Long) : ProfileActivityAction
+    data class OpenNovel(val novel: CommunityNovel) : ProfileActivityAction
 }
 
 /** The publications grouped by the month they were published in, in the zone of the reader, the newest first. */

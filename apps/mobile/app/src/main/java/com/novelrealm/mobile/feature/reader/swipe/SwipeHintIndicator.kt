@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import kotlin.math.abs
 
 /** Below this share of the threshold the hint stays hidden, so that brushing the screen shows nothing. */
@@ -131,13 +132,14 @@ private fun DrawScope.drawRing(color: Color, sweepAngle: Float, stroke: Float) {
 }
 
 @Composable
-private fun SwipeHintLabel(chapterNumber: Int, goingNext: Boolean, color: Color) {
+private fun SwipeHintLabel(chapterNumber: Double, goingNext: Boolean, color: Color) {
     val arrow = if (goingNext) Icons.AutoMirrored.Filled.KeyboardArrowRight
         else Icons.AutoMirrored.Filled.KeyboardArrowLeft
     CompositionLocalProvider(LocalContentColor provides color) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             NrIcon(NrIconSpec(arrow, size = NrSize.iconInline))
-            NrText(NrTextRole.Meta, chapterNumber.toString())
+
+            if (chapterNumber >= 0) NrText(NrTextRole.Meta, formatChapterNumber(chapterNumber))
         }
     }
 }

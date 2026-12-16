@@ -3,19 +3,26 @@ package com.novelrealm.mobile
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.novelrealm.mobile.app.cardprinter.CardPrinting
 import com.novelrealm.mobile.app.cardprinter.CardPrintingOwner
+import com.novelrealm.mobile.app.notify.display.LOCAL_NOTIFICATION_ID
+import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.notify.display.pushTargetOf
 import com.novelrealm.mobile.app.root.AppRootAction
 import com.novelrealm.mobile.app.root.AppRootScreen
 import com.novelrealm.mobile.app.root.AppRootViewModel
 import com.novelrealm.mobile.core.data.language.AppLocale
+import com.novelrealm.mobile.core.data.libraryupdate.notify.localTargetOf
 import com.novelrealm.mobile.core.ui.startup.FirstDrawGate
 import com.novelrealm.mobile.core.ui.startup.FirstDrawOwner
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
 
@@ -40,6 +47,24 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val reads = app?.appContainer?.startupReads
+
+        // The files the first screens read are read off the main thread as the app starts: the content waits for
+        // them, the splash kept meanwhile, rather than the main thread reading them. A launch normally finds them read.
+        if (reads == null || reads.isDone) {
+            show(savedInstanceState)
+        } else {
+            val held = holdDraws()
+
+            lifecycleScope.launch {
+                reads.await()
+                show(savedInstanceState)
+                held.release()
+            }
+        }
+    }
+
+    private fun show(savedInstanceState: Bundle?) {
         // A recreated activity carries the intent it was started with, whose notification was opened already.
         if (savedInstanceState == null) openNotification(intent)
 
@@ -48,8 +73,33 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
         gate.hold(findViewById(android.R.id.content)) { window.decorView.post { app?.onFirstFrame() } }
     }
 
+    /** Cancels the draws of the window, and so keeps the splash, until the hold is released. */
+    private fun holdDraws(): HeldDraws {
+        val content = findViewById<View>(android.R.id.content)
+        val held = HeldDraws()
+
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (held.released) content.viewTreeObserver.removeOnPreDrawListener(this)
+
+                return held.released
+            }
+        })
+
+        return held
+    }
+
+    private class HeldDraws {
+        var released = false
+            private set
+
+        fun release() {
+            released = true
+        }
+    }
+
     /** A plain launch of a signed-in reader opens on the library, which holds the splash until it can draw. */
-    private fun opensLibrary(intent: Intent): Boolean = pushTargetOf(intent) == null && intent.data == null &&
+    private fun opensLibrary(intent: Intent): Boolean = targetOf(intent) == null && intent.data == null &&
         app?.appContainer?.sessionStore?.isAuthenticated?.value == true
 
     override fun onNewIntent(intent: Intent) {
@@ -73,6 +123,11 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
     }
 
     private fun openNotification(intent: Intent) {
-        pushTargetOf(intent)?.let { target -> rootViewModel.onAction(AppRootAction.OpenNotification(target)) }
+        targetOf(intent)?.let { target -> rootViewModel.onAction(AppRootAction.OpenNotification(target)) }
     }
+
+    // A notification of the library update names its profile: its ids mean nothing in another one.
+    private fun targetOf(intent: Intent): PushTarget? = pushTargetOf(intent) ?: localTargetOf(intent)
+        ?.takeIf { it.profile == app?.appContainer?.database?.profiles?.session?.value?.key?.name }
+        ?.let { PushTarget(LOCAL_NOTIFICATION_ID, it.novelId, it.chapterId, local = true) }
 }

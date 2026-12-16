@@ -1,133 +1,143 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, MangaScreen of app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt.
+// Modified for Novel Realm: the kit's scaffold, the resume bar of the novel page of main in place of the floating
+// button, and the opening traced from the tap to the frame that draws the rows; no download from the bars while the
+// novel's source is missing, as Mihon's stub source.
 package com.novelrealm.mobile.feature.novel.page
 
-import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
-import com.novelrealm.mobile.core.designsystem.frame.NrFrame
-import com.novelrealm.mobile.core.designsystem.frame.NrScreen
-import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
-import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
-import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
+import com.novelrealm.mobile.core.ui.opening.Opening
+import com.novelrealm.mobile.core.ui.opening.ReportOpened
+import com.novelrealm.mobile.feature.novel.bars.NovelBarFacts
 import com.novelrealm.mobile.feature.novel.bars.NovelTopBar
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
-import com.novelrealm.mobile.feature.novel.download.summaryOf
-import com.novelrealm.mobile.feature.novel.filter.ChapterSettingsSheet
-import com.novelrealm.mobile.feature.novel.library.CategoryPickerDialog
-import com.novelrealm.mobile.feature.novel.library.NovelLibraryAction
-import com.novelrealm.mobile.feature.novel.resume.ResumeActions
-import com.novelrealm.mobile.feature.novel.resume.ResumeBar
+import com.novelrealm.mobile.feature.novel.bars.ResumeActions
+import com.novelrealm.mobile.feature.novel.bars.ResumeBar
+import com.novelrealm.mobile.feature.novel.bars.ResumeTarget
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListItem
+import com.novelrealm.mobile.feature.novel.overview.NovelAction
 import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionBar
+import com.novelrealm.mobile.feature.novel.selection.SelectionCommands
+import kotlinx.coroutines.launch
 
 private const val CHAPTER_PANE_SHARE = 0.5f
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Mihon's page of a novel: its bar, its header and chapters under pull-to-refresh, the resume and selection bars. */
 @Composable
-internal fun NovelPage(data: NovelPageData, onAction: (NovelDetailAction) -> Unit,
-    modifier: Modifier = Modifier) {
-    val page = data.page
-    val state = rememberNovelPageState(page.novelId)
-    val back = state.backAction(page)
-    val latest by rememberUpdatedState(data)
-    // Every row takes this callback: one that captured the page would be new at each emission and recompose them all.
-    val act = remember(state, onAction) { { action: NovelDetailAction -> state.dispatch(action, latest, onAction) } }
-    BackHandler(enabled = back != NovelDetailAction.Back) { onAction(back) }
-    SideEffect(page.awaitingChapters, page.filter.isActive, page.searchOpen, page.filtersOpen) {
-        state.restoreList(data)
-    }
+internal fun NovelPage(page: NovelPageInput, modifier: Modifier = Modifier) {
+    val state = page.state
+    val list = rememberLazyListState()
+    val twoPanes = isTabletLayout()
+    val barInset = remember { mutableIntStateOf(0) }
+    val actions = rememberNovelPageActions(page)
 
-    val feedback = novelFeedback(data, act)
+    BackHandler(enabled = state.selection.isNotEmpty()) { page.onAction(NovelAction.SelectAll(false)) }
+    ReportOpened(Opening.Novel, ready = state.listLoaded)
 
-    if (data.opening) {
-        LoadingScreen(modifier)
-    } else if (page.novel == null) {
-        NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.common_novel_label), data.navigation.onBack)),
-            feedback, modifier) {}
-    } else {
-        Scaffold(modifier, bars = ScaffoldBars(topBar = { NovelTopBar(page, data.library, state.list, act) },
-            bottomBar = {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    ReadingBar(data, state, act)
-                    ChapterSelectionBar(data.downloads.summaryOf(page), act)
-                }
-            },
-            snackbarHost = { feedback.notices?.let { NrSnackbarHost(it) } })) { padding ->
-
-            val barInset = with(LocalDensity.current) { padding.calculateTopPadding().roundToPx() }
-            SideEffect { state.barInset = barInset }
-
-            PullRefresh(PullRefreshSpec(page.isRefreshing, !page.selection.isActive, { act(NovelDetailAction.Refresh) },
-                PaddingValues(top = padding.calculateTopPadding()))) {
-                NovelPageBody(data, state.list, padding, act)
-
-                PageError(data, act, Modifier.fillMaxWidth().padding(top = padding.calculateTopPadding()))
+    val novel = state.novel ?: return Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    val downloadable = state.site?.stub != true
+    val bars = ScaffoldBars(
+        topBar = {
+            NovelTopBar(NovelBarFacts(novel, state.site?.webUrl, state.list.filtered, state.selection.size,
+                list.takeUnless { twoPanes }, downloadable), actions.bar, actions.selection) { amount, custom ->
+                page.onAction(NovelAction.DownloadNext(amount, custom))
             }
-        }
-    }
+        },
+        bottomBar = { NovelBottomBar(page, list, { barInset.intValue }, twoPanes) },
+        snackbarHost = {
+            NrSnackbarHost(NrNoticeQueue(state.notices) { id, result ->
+                page.onAction(NovelAction.NoticeDone(id, result))
+            })
+        })
 
-    if (page.filtersOpen) ChapterSettingsSheet(page, act)
+    Scaffold(modifier, bars = bars) { padding ->
+        val inset = with(LocalDensity.current) { padding.calculateTopPadding().roundToPx() }
 
-    if (data.library.picker) CategoryPickerDialog(data.library, { act(NovelDetailAction.Library(it)) },
-        { act(NovelDetailAction.Library(NovelLibraryAction.Dismiss)) })
-}
-
-@Composable
-private fun PageError(data: NovelPageData, act: (NovelDetailAction) -> Unit, modifier: Modifier = Modifier) {
-    val libraryError = data.library.error?.takeUnless { data.library.picker }
-    val message = data.page.listError ?: libraryError ?: return
-    val action = if (data.page.listError != null) NovelDetailAction.DismissListError
-        else NovelDetailAction.Library(NovelLibraryAction.ClearError)
-
-    Surface(modifier, color = MaterialTheme.colorScheme.errorContainer) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(message.resolve(), Modifier.weight(1f).padding(12.dp))
-            TextButton({ act(action) }) { Text(stringResource(R.string.common_close)) }
+        SideEffect { barInset.intValue = inset }
+        PullRefresh(PullRefreshSpec(state.refresh.turning, state.selection.isEmpty() && state.site?.stub == false,
+            { page.onAction(NovelAction.Refresh) }, PaddingValues(top = padding.calculateTopPadding()))) {
+            NovelPageBody(NovelBody(state, list, padding, actions.header, actions.rows), twoPanes)
         }
     }
 }
 
-/** The selection bar takes its place, and search hides it, like Mihon's resume button, which leaves the list still. */
+/** The selection's commands while chapters are selected, Mihon's start or resume button otherwise. */
 @Composable
-private fun ReadingBar(data: NovelPageData, state: NovelPageState, act: (NovelDetailAction) -> Unit) {
-    val page = data.page
-    val target = page.resumeTarget
-    val shown = target != null && !page.selection.isActive && !page.searchOpen
-    val placement = if (usesTwoNovelPanes()) {
+private fun NovelBottomBar(page: NovelPageInput, list: LazyListState, barInset: () -> Int, twoPanes: Boolean) {
+    val state = page.state
+    val selected = remember(state.list, state.selection) { state.list.chapters.filter { it.id in state.selection } }
+    val next = state.list.next
+    val placement = if (twoPanes) {
         Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).fillMaxWidth(CHAPTER_PANE_SHARE)
-    } else Modifier
+    } else {
+        Modifier
+    }
 
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        if (next != null && selected.isEmpty()) {
+            ResumeBar(ResumeTarget(next, state.list.started), ResumeActions({ page.navigation.onOpenChapter(next.id) },
+                rememberLocator(page, list, barInset)), placement)
+        }
+
+        ChapterSelectionBar(selected, state.list.downloadStates, SelectionCommands(
+            onBookmark = { page.onAction(NovelAction.BookmarkSelected(it)) },
+            onMarkRead = { page.onAction(NovelAction.MarkSelectedRead(it)) },
+            onMarkPreviousRead = { page.onAction(NovelAction.MarkPreviousRead) },
+            onDownload = { page.onAction(NovelAction.DownloadSelected) }.takeIf { state.site?.stub != true },
+            onDelete = { page.onAction(NovelAction.DeleteSelected) }))
+    }
+}
+
+/** Scrolls the list to the next chapter, null when the filters hide it. */
+@Composable
+private fun rememberLocator(page: NovelPageInput, list: LazyListState, barInset: () -> Int): (() -> Unit)? {
     val scope = rememberCoroutineScope()
     val glide = !rememberReducedMotion()
+    val items = page.state.list.items
+    val next = page.state.list.next ?: return null
+    val index = items.indexOfFirst { it is ChapterListItem.Item && it.chapter.id == next.id }.takeIf { it >= 0 }
 
-    if (shown) {
-        ResumeBar(target, ResumeActions({ act(NovelDetailAction.OpenChapter(target.chapter.id)) },
-            state.locator(target.chapter, data.chapters, scope, glide)), placement)
-    }
+    return index?.let { { scope.launch { list.locateChapter(it, items.size, barInset(), glide) } } }
+}
+
+/** The actions of the page, built once: rows that took new lambdas at each emission would all compose again. */
+@Composable
+private fun rememberNovelPageActions(page: NovelPageInput): NovelPageActions {
+    val latest by rememberUpdatedState(page)
+
+    return remember { novelPageActions { latest } }
 }

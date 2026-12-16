@@ -1,4 +1,15 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, MangaScreenSmallImpl and MangaScreenLargeImpl of
+// app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt.
+// Modified for Novel Realm: the body of the novel page of main, NovelPageBody, on the phone's rows.
 package com.novelrealm.mobile.feature.novel.page
 
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,53 +25,71 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
-import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
-import com.novelrealm.mobile.feature.novel.chapters.ChapterListHeader
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListContent
-import com.novelrealm.mobile.feature.novel.chapters.chapterListSection
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
-import com.novelrealm.mobile.feature.novel.download.indicationOf
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListEmptyActions
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListHeader
+import com.novelrealm.mobile.feature.novel.chapters.ChapterRowActions
+import com.novelrealm.mobile.feature.novel.chapters.ChapterRowLook
+import com.novelrealm.mobile.feature.novel.chapters.chapterItems
+import com.novelrealm.mobile.feature.novel.header.InfoPlacement
+import com.novelrealm.mobile.feature.novel.header.NovelActionFacts
 import com.novelrealm.mobile.feature.novel.header.NovelActionRow
-import com.novelrealm.mobile.feature.novel.header.NovelDescriptionSection
-import com.novelrealm.mobile.feature.novel.header.NovelHeader
-import com.novelrealm.mobile.feature.novel.header.facts
+import com.novelrealm.mobile.feature.novel.header.NovelActionRowActions
+import com.novelrealm.mobile.feature.novel.header.NovelDescription
+import com.novelrealm.mobile.feature.novel.header.NovelDescriptionActions
+import com.novelrealm.mobile.feature.novel.header.NovelInfoActions
+import com.novelrealm.mobile.feature.novel.header.NovelInfoBox
+import com.novelrealm.mobile.feature.novel.overview.NovelUiState
 
+private val INFO_PANE_MAX = 450.dp
+
+/** What both layouts of the page show, and what their rows and header do. */
+internal class NovelBody(
+    val state: NovelUiState,
+    val list: LazyListState,
+    val padding: PaddingValues,
+    val header: NovelHeaderActions,
+    val rows: NovelRowsActions,
+)
+
+/** What the header of the page does. */
+internal class NovelHeaderActions(
+    val info: NovelInfoActions,
+    val row: NovelActionRowActions,
+    val description: NovelDescriptionActions,
+    val onChapterSettings: () -> Unit,
+)
+
+/** What the chapter rows and an empty list do. */
+internal class NovelRowsActions(val row: ChapterRowActions, val empty: ChapterListEmptyActions)
+
+/** Mihon's page: the header above the chapters on a phone, beside them on a tablet. */
 @Composable
-internal fun NovelPageBody(data: NovelPageData, list: LazyListState, padding: PaddingValues,
-    onAction: (NovelDetailAction) -> Unit) {
+internal fun NovelPageBody(body: NovelBody, twoPanes: Boolean) {
     val direction = LocalLayoutDirection.current
-    val edges = Modifier.fillMaxSize().padding(start = padding.calculateStartPadding(direction),
-        end = padding.calculateEndPadding(direction))
-    val body = NovelBody(data, list, padding, onAction)
+    val edges = Modifier.fillMaxSize().padding(start = body.padding.calculateStartPadding(direction),
+        end = body.padding.calculateEndPadding(direction))
 
-    // Only the two panes of a tablet need the width; a phone's page is not composed again inside its measure.
-    if (usesTwoNovelPanes()) {
-        BoxWithConstraints(edges) { NovelPanes(body, infoWidth = (maxWidth / 2).coerceAtMost(450.dp)) }
+    if (twoPanes) {
+        BoxWithConstraints(edges) { NovelPanes(body, infoWidth = (maxWidth / 2).coerceAtMost(INFO_PANE_MAX)) }
     } else {
-        Row(edges) { ChapterPane(body, embeddedHeader = !data.page.searchOpen) }
+        Row(edges) { ChapterPane(body, embeddedHeader = true) }
     }
 }
 
-/** What both layouts of the page show. */
-private class NovelBody(val data: NovelPageData, val list: LazyListState, val padding: PaddingValues,
-    val onAction: (NovelDetailAction) -> Unit)
-
 @Composable
 private fun NovelPanes(body: NovelBody, infoWidth: Dp) {
-    val showInfo = !body.data.page.searchOpen
-
     Row(Modifier.fillMaxSize()) {
-        if (showInfo) {
-            LazyColumn(Modifier.width(infoWidth),
-                contentPadding = PaddingValues(bottom = body.padding.calculateBottomPadding())) {
-                novelInformation(body.data, body.padding.calculateTopPadding(), wide = true, body.onAction)
-            }
+        LazyColumn(Modifier.width(infoWidth),
+            contentPadding = PaddingValues(bottom = body.padding.calculateBottomPadding())) {
+            novelInformation(body, body.padding.calculateTopPadding(), wide = true)
         }
 
         ChapterPane(body, embeddedHeader = false)
@@ -71,45 +100,50 @@ private fun NovelPanes(body: NovelBody, infoWidth: Dp) {
 private fun RowScope.ChapterPane(body: NovelBody, embeddedHeader: Boolean) {
     val day = rememberLocalDay()
     val top = body.padding.calculateTopPadding()
-    val chapterTop = if (embeddedHeader) 0.dp else top
+    val state = body.state
+    val novel = state.novel ?: return
+    val downloadable = state.site?.stub != true
+    val look = remember(state.selection, state.swipes, day, downloadable) {
+        ChapterRowLook(state.selection, state.swipes, day, downloadable)
+    }
+
+    // The rows read only the novel's chapter settings: a header that changes, its details fetched, leaves them be.
+    val content = remember(novel.id, novel.chapterFlags, state.list, state.refresh.phase, look, body.rows) {
+        ChapterListContent(novel, state.list, state.refresh.phase, look, body.rows.row, body.rows.empty)
+    }
+
+    // The server's list, given whole, has its count at once; a list the site still gives page by page has none yet
+    val growing = remember(state.refresh, state.list) {
+        state.refresh.growing && state.list.chapters.none { it.provisional }
+    }
 
     VerticalFastScroller(body.list, Modifier.weight(1f), topContentPadding = top) {
-        LazyColumn(Modifier.fillMaxSize(), state = body.list, contentPadding = PaddingValues(top = chapterTop,
-            bottom = body.padding.calculateBottomPadding())) {
-            chapterItems(body.data, day, top.takeIf { embeddedHeader }, body.onAction)
+        LazyColumn(Modifier.fillMaxSize(), state = body.list, contentPadding = PaddingValues(
+            top = if (embeddedHeader) 0.dp else top, bottom = body.padding.calculateBottomPadding())) {
+            if (embeddedHeader) novelInformation(body, top, wide = false)
+
+            item("chapter-header", contentType = "chapter-header") {
+                ChapterListHeader(state.list.chapters.size.takeUnless { growing }, state.list.missingCount,
+                    state.selection.isEmpty(), body.header.onChapterSettings)
+            }
+
+            if (state.listLoaded) chapterItems(content)
         }
     }
 }
 
-private fun LazyListScope.novelInformation(data: NovelPageData, top: Dp, wide: Boolean,
-    onAction: (NovelDetailAction) -> Unit) {
-    val novel = data.page.novel ?: return
-    val search = data.navigation.onSearch
-    item("novel") { NovelHeader(novel.facts(data.page.site), top, { search(it, null) }, wide = wide) }
+private fun LazyListScope.novelInformation(body: NovelBody, top: Dp, wide: Boolean) {
+    val state = body.state
+    val novel = state.novel ?: return
+    val facts = NovelActionFacts(novel.favorite, novel.nextUpdate, novel.fetchInterval < 0, state.figures,
+        state.site?.webUrl)
 
-    // Until the library answers, the heart cannot say whether the novel is in it, so it waits disabled.
-    val library = data.library.takeIf { it.loaded } ?: data.library.copy(busy = true)
-    item("actions") { NovelActionRow(novel, library, webView = data.page.site?.webUrl != null, onAction) }
-    item("description") {
-        NovelDescriptionSection(novel, initiallyExpanded = wide) {
-            onAction(NovelDetailAction.SearchGenre(it.name, it.id))
-        }
-    }
-}
-
-private fun LazyListScope.chapterItems(data: NovelPageData, day: LocalDay, metadataInset: Dp?,
-    onAction: (NovelDetailAction) -> Unit) {
-    val page = data.page
-    val chapters = data.chapters
-    metadataInset?.let { novelInformation(data, it, wide = false, onAction) }
-
-    if (page.awaitingChapters) return
-
-    item("chapter-count") {
-        ChapterListHeader(chapters.size, !page.selection.isActive) { onAction(NovelDetailAction.ShowFilters(true)) }
+    item("novel-info", contentType = "novel-info") {
+        NovelInfoBox(novel, state.site, InfoPlacement(top, wide), body.header.info)
     }
 
-    chapterListSection(ChapterListContent(chapters, page.listSummary(chapters.size), day) { chapter, label ->
-        page.rowOf(chapter, label, data.downloads.indicationOf(chapter.id))
-    }, onAction)
+    item("novel-actions", contentType = "novel-actions") { NovelActionRow(facts, body.header.row) }
+    item("novel-description", contentType = "novel-description") {
+        NovelDescription(novel, initiallyExpanded = wide || state.fromSource, body.header.description)
+    }
 }

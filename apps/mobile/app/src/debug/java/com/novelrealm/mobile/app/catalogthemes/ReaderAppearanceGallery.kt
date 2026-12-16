@@ -12,8 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.app.catalog.CatalogFamily
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -32,7 +32,7 @@ internal val ReaderAppearanceGallery =
 private fun NrAppearance.ReaderPaper(onBack: () -> Unit) {
     val appearance = this
 
-    var preferences by remember { mutableStateOf(ReaderPreferences(theme = ReaderTheme.SEPIA)) }
+    var preferences by remember { mutableStateOf(ReaderSettings(theme = ReaderTheme.SEPIA)) }
     var open by rememberSaveable { mutableStateOf(false) }
     Scaffold(bars = ScaffoldBars(topBar = { scroll ->
         AppBar("Papier du lecteur", options = AppBarOptions(navigateUp = onBack, scrollBehavior = scroll, actions = {
@@ -44,5 +44,5 @@ private fun NrAppearance.ReaderPaper(onBack: () -> Unit) {
     }
 
     if (open) appearance.ReaderSettingsSheet(preferences, { preferences = it(preferences) },
-        { preferences = ReaderPreferences.DEFAULT }, { open = false })
+        { preferences = ReaderSettings.DEFAULT }, { open = false })
 }

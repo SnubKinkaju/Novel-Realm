@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.DraftImageEncoder
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
+import com.novelrealm.mobile.core.data.outbox.OutboxSteps
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.FeedTabStore
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
@@ -24,18 +25,19 @@ import retrofit2.Retrofit
 
 /**
  * What the posts of the Fil need: the composer's server, its draft and images on the device, and the outbox that
- * sends a post in the scope of the application, so that leaving the composer never stops it. [cards] gives the server
- * the card of a quote before its post, so that the post shows the card on screen.
+ * sends a post in the scope of the application, so that leaving the composer never stops it. [steps] give the server
+ * the card of a quote before its post, so that the post shows the card on screen, and the server's ids of its book.
  */
 class PublishingGraph internal constructor(
-    context: Context,
+    private val context: Context,
     private val retrofit: Retrofit,
     socialFeed: SocialFeedApi,
     scope: CoroutineScope,
     sessions: SessionStore,
-    private val cards: suspend (Long) -> Unit,
+    private val steps: OutboxSteps,
 ) {
-    private val folder = File(context.filesDir, "composer")
+    // Found on first use, which the start makes off the main thread through the outbox
+    private val folder by lazy { File(context.filesDir, "composer") }
     private val account = { sessions.userId()?.toString() }
 
     val publications by lazy {
@@ -57,6 +59,6 @@ class PublishingGraph internal constructor(
 
     val outbox by lazy {
         PostOutboxRepository(scope, PostDraftStore(folder, account, "outbox"),
-            OutboxServers(repository, publications, cards), sessions.isAuthenticated).also(sessions::register)
+            OutboxServers(repository, publications, steps), sessions.isAuthenticated).also(sessions::register)
     }
 }

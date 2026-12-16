@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.content
 
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 
@@ -9,13 +10,8 @@ import com.novelrealm.mobile.core.data.passage.CardSource
  * one of these to `ProfileTabNavigation.open`, and the shell turns it into the route of the feature that shows it.
  */
 sealed interface ProfileContentNavigation {
-    data class Chapter(val novelId: Long, val chapterId: Long) : ProfileContentNavigation
-
-    /**
-     * A comment in its chapter, where it was written; [block] is the passage of a passage comment, null for a comment
-     * under the chapter.
-     */
-    data class Comment(val chapter: Chapter, val block: Int?, val commentId: Long) : ProfileContentNavigation
+    /** A chapter the community names, at the passage or the comment it asks for, which the root resolves. */
+    data class Chapter(val chapter: CommunityChapter) : ProfileContentNavigation
 
     data class Publication(val postId: Long) : ProfileContentNavigation
 

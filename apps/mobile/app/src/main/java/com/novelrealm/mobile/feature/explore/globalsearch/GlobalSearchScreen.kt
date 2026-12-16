@@ -56,7 +56,6 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
@@ -64,37 +63,30 @@ import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryPanel
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
 
 @Composable
 fun GlobalSearchScreen(navigation: GlobalSearchNavigation, modifier: Modifier = Modifier,
     viewModel: GlobalSearchViewModel = viewModel(factory = GlobalSearchViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    BrowseLibraryPanel { membership ->
-        GlobalSearchContent(state, GlobalSearchLinks(navigation, membership), viewModel::onAction, modifier)
-    }
+    GlobalSearchContent(state, navigation, viewModel::onAction, modifier)
 }
 
-/** Where the search leads, and the place of the novels it found in the library. */
-internal data class GlobalSearchLinks(val navigation: GlobalSearchNavigation, val membership: BrowseMembership)
-
 @Composable
-internal fun GlobalSearchContent(state: GlobalSearchUiState, links: GlobalSearchLinks,
+internal fun GlobalSearchContent(state: GlobalSearchUiState, navigation: GlobalSearchNavigation,
     onAction: (GlobalSearchAction) -> Unit, modifier: Modifier = Modifier) {
-    val navigation = links.navigation
     val query by rememberUpdatedState(state.searchQuery)
-    val results = remember(navigation, links.membership, state.picking) {
+    val results = remember(navigation, state.picking, state.currentSourceId) {
         val openSource: ((Long) -> Unit)? = if (state.picking) null
             else { sourceId -> navigation.onOpenSource(sourceId, query.trim()) }
 
-        ResultLinks(openSource, navigation.onOpenNovel, links.membership)
+        ResultLinks(openSource, navigation.onOpenNovel, navigation.onHoldNovel ?: navigation.onOpenNovel,
+            state.currentSourceId)
     }
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
         GlobalSearchToolbar(state, navigation.onBack, onAction, scroll)
-    }, snackbarHost = { NrSnackbarHost(links.membership.notices) })) { padding ->
+    })) { padding ->
         if (state.noSources) {
             val message = if (state.picking) R.string.explore_global_search_no_targets_empty
                 else R.string.explore_global_search_no_sources_empty

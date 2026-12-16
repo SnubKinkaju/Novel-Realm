@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.pager
 
 import androidx.compose.foundation.layout.PaddingValues
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import kotlinx.coroutines.flow.Flow
 
 data class ProfileTabMember(
@@ -16,7 +17,7 @@ data class ProfileTabMember(
 /** Where a tab leads, and [onChanged], which reads the profile again once a tab changed what its header counts. */
 data class ProfileTabNavigation(
     val open: (Any) -> Unit,
-    val onNovel: (Long) -> Unit,
+    val onNovel: (CommunityNovel) -> Unit,
     val onCustomize: () -> Unit,
     val onChanged: () -> Unit = {},
 )

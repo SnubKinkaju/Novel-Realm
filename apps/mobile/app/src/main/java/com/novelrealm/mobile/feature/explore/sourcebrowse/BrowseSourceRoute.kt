@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.core.data.source.novel.SNovel
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,9 +15,14 @@ data class BrowseSourceRoute(
     val genre: Boolean = false,
 ) : NavKey
 
-/** Where the browse leads: a novel, the page of the server's [knownId] when the server knows it, and its site. */
+/**
+ * Where the browse leads: a novel of the phone's database, the site, the migration of a duplicate to the novel held,
+ * and the categories.
+ */
 data class BrowseSourceNavigation(
     val onBack: () -> Unit,
-    val onOpenNovel: (novel: SNovel, knownId: Long?) -> Unit,
+    val onOpenNovel: (novelId: Long) -> Unit,
     val onOpenWebView: (url: String, title: String) -> Unit,
+    val onMigrate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
+    val onEditCategories: () -> Unit = {},
 )

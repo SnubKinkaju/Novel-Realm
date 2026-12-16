@@ -57,14 +57,14 @@ internal fun NoticeRow(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
             .clickable(role = Role.Button, onClick = events.open)
             .padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            NoticeLeading(group, row.cover, events, ring = fill)
+            NoticeLeading(group, events, ring = fill)
             NoticeText(row, events, Modifier.weight(1f))
         }
     }
 }
 
-/** A row as the list shows it: its notifications, the cover of their novel, and whether a request is being answered. */
-internal data class NoticeRowSpec(val group: NoticeGroup, val cover: String? = null, val answering: Boolean = false)
+/** A row as the list shows it: its notifications, and whether a request is being answered. */
+internal data class NoticeRowSpec(val group: NoticeGroup, val answering: Boolean = false)
 
 @Composable
 private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modifier = Modifier) {

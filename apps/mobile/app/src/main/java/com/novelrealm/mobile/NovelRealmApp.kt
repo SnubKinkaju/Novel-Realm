@@ -3,56 +3,69 @@ package com.novelrealm.mobile
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Intent
 import android.content.res.Configuration as DeviceConfiguration
 import android.os.LocaleList
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
+import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
-import com.novelrealm.mobile.app.libraryupdate.LibraryUpdateComponents
-import com.novelrealm.mobile.app.libraryupdate.LibraryUpdateComponentsOwner
-import com.novelrealm.mobile.app.libraryupdate.LibraryUpdateSources
-import com.novelrealm.mobile.app.libraryupdate.LibraryUpdateSync
-import com.novelrealm.mobile.app.offline.OfflineComponents
-import com.novelrealm.mobile.app.offline.OfflineComponentsOwner
-import com.novelrealm.mobile.app.offline.OfflineSources
 import com.novelrealm.mobile.app.notify.delivery.PushComponents
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.app.notify.delivery.PushSources
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
 import com.novelrealm.mobile.app.notify.direct.MessageVisibility
 import com.novelrealm.mobile.app.notify.display.createPushChannels
-import com.novelrealm.mobile.app.sheetsync.SheetReportWorker
 import com.novelrealm.mobile.app.startup.DeferredStart
+import com.novelrealm.mobile.app.startup.TaskRestart
 import com.novelrealm.mobile.app.startup.enableStrictMode
 import com.novelrealm.mobile.app.startup.warmTextStack
+import com.novelrealm.mobile.core.data.cleanup.CleanupWorker
+import com.novelrealm.mobile.core.data.cover.CoverFetching
+import com.novelrealm.mobile.core.data.cover.NovelCoverFetcher
+import com.novelrealm.mobile.core.data.cover.NovelCoverKeyer
+import com.novelrealm.mobile.core.data.download.manager.DownloadManager
+import com.novelrealm.mobile.core.data.download.manager.Downloads
+import com.novelrealm.mobile.core.data.download.work.DownloadsOwner
+import com.novelrealm.mobile.core.data.download.work.createDownloadChannels
+import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateAction
+import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateOwner
 import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.language.LocalizedContext
 import com.novelrealm.mobile.core.data.language.MemberLanguageSync
+import com.novelrealm.mobile.core.data.seed.SeedReading
+import com.novelrealm.mobile.core.data.seed.SeedReceiver
+import com.novelrealm.mobile.core.data.seed.SeedShelves
+import com.novelrealm.mobile.core.data.seed.SeedStores
+import com.novelrealm.mobile.core.data.seed.SyntheticLibrary
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconFetcher
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconKeyer
-import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
+import com.novelrealm.mobile.core.data.startup.DeferredWorkerFactory
 import com.novelrealm.mobile.core.ui.image.BrokenImageLog
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
-import com.novelrealm.mobile.core.ui.image.LibraryCoverFetcher
-import com.novelrealm.mobile.core.ui.image.LibraryCoverKeyer
+import com.novelrealm.mobile.core.ui.opening.RoutePreparation
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
-import okio.Path.Companion.toOkioPath
 
 private const val CROSSFADE_MILLIS = 300
+
+private const val RELEASE_BUILD = "release"
 
 private const val IMAGE_LOG_TAG = "Images"
 
@@ -63,19 +76,20 @@ private const val RETIRED_LIBRARY_SNAPSHOT = "library-snapshot"
 // coil3_disk_cache.
 private const val RETIRED_IMAGE_CACHE = "image_cache"
 
-// The covers of the library, kept apart from Coil's cache of every image as Mihon keeps its library's in its
-// CoverCache, with Coil's default size; in the files of the app rather than its cache, which Android may empty.
-private const val LIBRARY_COVERS = "library_covers"
-
 // The searches of the server's catalogue, which Explorer no longer has: it searches the sources.
 private const val RETIRED_CATALOGUE_QUERIES = "catalogue-queries"
 
-class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, OfflineComponentsOwner,
-    LibraryUpdateComponentsOwner, Configuration.Provider, SingletonImageLoader.Factory {
+// The files of the stores that Mihon's preference store replaced, its one file holding their settings now.
+private val RETIRED_PREFERENCE_FILES = listOf("library-display", "catalogue-display", "source-preferences",
+    "migration-preferences", "site-network-settings")
+
+class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, DownloadsOwner, LibraryUpdateOwner,
+    Configuration.Provider, SingletonImageLoader.Factory {
     override lateinit var appContainer: AppContainer
         private set
 
     private val visibility = MessageVisibility()
+    private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this)) { restartTask() } }
     private val localized by lazy { LocalizedContext(this) }
     private var locales: LocaleList? = null
     private lateinit var deferredStart: DeferredStart
@@ -84,54 +98,44 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         with(appContainer) {
             PushComponents(
                 context = localized,
-                sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository),
+                sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository) {
+                    sync.onPush(it)
+                },
                 scope = appScope,
                 foreground = { visibility.foreground },
-                onNewChapters = { novelId, count -> offlineComponents.downloadNewChapters(novelId, count) },
             )
         }
     }
 
-    override val offlineComponents: OfflineComponents by lazy {
-        with(appContainer) {
-            val sources = OfflineSources(downloadRepository, downloadSettingsStore, progressRepository,
-                pendingProgressStore, novelRepository, chapterRepository)
+    override val downloadManager: DownloadManager get() = appContainer.downloads.manager
+    override val downloadScope: CoroutineScope get() = appContainer.appScope
 
-            OfflineComponents(localized, sources, appScope)
-        }
-    }
+    override fun onLibraryUpdateAction(action: LibraryUpdateAction) = appContainer.libraryUpdates.onAction(action)
 
-    private val sheetSync by lazy {
-        SheetReportWorker.Sync(localized, appContainer.sheetReports, appContainer.pendingSheets)
-    }
+    private fun syntheticLibrary(): SyntheticLibrary = with(appContainer.database) {
+        val shelves = SeedShelves(sourceRepository, categoryRepository, novelRepository, novelCategoryRepository)
+        val reading = SeedReading(chapterListRepository, chapterRepository, historyRepository)
 
-    override val libraryUpdateComponents: LibraryUpdateComponents by lazy {
-        with(appContainer) {
-            val sources = LibraryUpdateSources(libraryRefreshRepository, libraryUpdateRequests,
-                libraryUpdateSettingsStore, download = offlineComponents::downloadChapters) { novelId, ids ->
-                novelReadingRepository.mark(novelId, ids, enabled = true, bookmark = false)
-            }
-
-            LibraryUpdateComponents(localized, sources, appScope)
-        }
+        SyntheticLibrary(SeedStores(shelves, reading, File(filesDir, Downloads.DOWNLOADS_FOLDER)), SeedReceiver::log)
     }
 
     // The manifest removes the default initializer of WorkManager, which would build the workers by reflection: it
-    // initializes on demand from here, with the factory that gives them what they need.
+    // initializes on demand from here, with the factory that gives them what they need, built with the first worker.
     override val workManagerConfiguration: Configuration
-        get() {
-            val workers = DelegatingWorkerFactory().apply {
-                addFactory(pushComponents.workerFactory)
-                addFactory(offlineComponents.workerFactory)
-                addFactory(sheetSync)
-                addFactory(libraryUpdateComponents.workerFactory)
-                addFactory(MessageDeliveryWorker.Factory(
-                    appContainer.sessionStore, appContainer.conversationRepository,
-                ))
-            }
+        get() = Configuration.Builder().setWorkerFactory(DeferredWorkerFactory(::workerFactory)).build()
 
-            return Configuration.Builder().setWorkerFactory(workers).build()
-        }
+    private fun workerFactory() = DelegatingWorkerFactory().apply {
+        addFactory(pushComponents.workerFactory)
+        addFactory(appContainer.downloads.workerFactory)
+        addFactory(appContainer.sync.workerFactory)
+        addFactory(MessageDeliveryWorker.Factory(
+            appContainer.sessionStore, appContainer.conversationRepository,
+        ))
+
+        addFactory(appContainer.novelPages.workerFactory)
+        appContainer.libraryUpdates.workerFactory.forEach(::addFactory)
+        addFactory(CleanupWorker.Factory { appContainer.cleanup })
+    }
 
     override fun onCreate() {
         enableStrictMode()
@@ -139,37 +143,50 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         AppLocale.applyDefault(this)
         initializeFirebase()
         appContainer = AppContainer(this)
+        registerActivityLifecycleCallbacks(appContainer.foreground)
+        registerActivityLifecycleCallbacks(taskRestart)
+        // The database of the session's profile opens now, its sync built off the main thread; a switch of account
+        // starts the task again, so that no screen of the other profile's rows comes back.
+        appContainer.appScope.launch {
+            appContainer.sync.start(restart = taskRestart::request, closing = { appContainer.libraryUpdates.closing() },
+                joined = ::announceJoined)
+            appContainer.sync.followIndex(appContainer.extensionIndexRepository.catalog)
+            appContainer.sync.followForeground(appContainer.foreground.shown)
+        }
+
+        // The banner themes the first frame, and the theme and the dates come from the preferences: the files of the
+        // first screens are read off the main thread before the activity shows them.
+        appContainer.startupReads
         appContainer.appScope.launch { warmTextStack() }
+        RoutePreparation.register(NovelRoute.preparer(appContainer.appScope, { appContainer.novelPages.page },
+            { appContainer.novelPages.marks }))
         registerActivityLifecycleCallbacks(visibility)
         appContainer.appScope.launch { appContainer.sessionStore.restore() }
-        // As Mihon's PreferencesPreload: the library's last pages are read while the activity starts, not after it.
-        appContainer.librarySnapshotStore.preload(appContainer.appScope)
         // As Mihon's AndroidSourceManager, built on its own scope: the client of the sites, the index and the sources
         // read their files off the main thread, before the first screen asks for them.
         appContainer.appScope.launch { appContainer.sourceRegistry }
-        // The preferences the screens read on the main thread, those of the app and its dates and those of the
-        // migrations, loaded off it first so that no screen waits on the disk.
-        appContainer.appScope.launch { appContainer.migrationPreferencesStore }
-        appContainer.appScope.launch { getSharedPreferences(CalendarDateFormat.STORAGE, MODE_PRIVATE).all }
+        appContainer.appScope.launch { RETIRED_PREFERENCE_FILES.forEach(::deleteSharedPreferences) }
         appContainer.appScope.launch { deleteSharedPreferences(RETIRED_LIBRARY_SNAPSHOT) }
         appContainer.appScope.launch { deleteSharedPreferences(RETIRED_CATALOGUE_QUERIES) }
         appContainer.appScope.launch { File(cacheDir, RETIRED_IMAGE_CACHE).deleteRecursively() }
 
+        // The seed of the benchmarks and the phone checks: a constant comparison, so R8 strips it from the release.
+        if (BuildConfig.BUILD_TYPE != RELEASE_BUILD) {
+            SeedReceiver.register(this, appContainer.appScope, ::syntheticLibrary)
+        }
+
         deferredStart = DeferredStart(appContainer.appScope) {
             pushComponents.start()
-            offlineComponents.start()
-            sheetSync.start(appContainer.appScope)
-            libraryUpdateComponents.start()
             appContainer.appScope.launch { appContainer.extensionIndexRepository.refreshWhenDue() }
+            // The queue of the profile comes back, and the reader's text cache is cleared when the settings ask
+            appContainer.appScope.launch { appContainer.downloads }
+            appContainer.appScope.launch { appContainer.novelPages.followSignIn() }
+            appContainer.libraryUpdates.start()
+            CleanupWorker.enqueue(WorkManager.getInstance(this@NovelRealmApp))
             appContainer.cardDesignRepository.start(appContainer.sessionStore.isAuthenticated)
             with(appContainer) {
                 sessionStore.register(MemberLanguageSync(appScope, appLanguageStore.language) { language ->
                     userRepository.syncLanguage(language)
-                })
-                val serverChoice: suspend () -> Boolean? = { userRepository.getMe().dataOrNull()?.autoLibraryUpdate }
-
-                sessionStore.register(LibraryUpdateSync(appScope, libraryUpdateSettingsStore, serverChoice) {
-                    userRepository.syncAutoLibraryUpdate(it)
                 })
             }
         }
@@ -188,6 +205,21 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
         locales = newConfig.locales
         appContainer.appLanguageStore.refresh()
         createPushChannels(localized)
+        createDownloadChannels(localized)
+        appContainer.libraryUpdates.createChannels()
+    }
+
+    /** Plan 2.12's one line after a first sign-in: the reading of this phone joined the account. */
+    private fun announceJoined() {
+        ContextCompat.getMainExecutor(this).execute {
+            Toast.makeText(localized, R.string.account_first_sign_in_joined, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun restartTask() {
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
     /** The activity drew its first frame: the push and the downloads may start. */
@@ -205,16 +237,22 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
     // verbose logging of the network settings, on by default in a debug build, each image that failed goes to the log,
     // as Mihon's DebugLogger does; as Mihon's, the setting applies from the next start, the loader being built once.
     // The logos of the sites, as Mihon's extension icons, come from the files of the extensions at hand, never from the
-    // network.
+    // network. A novel of the phone's database, or its cover, is fetched as Mihon's covers are, a library novel's
+    // cover kept in the cover cache.
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        val covers = lazy { DiskCache.Builder().directory(filesDir.resolve(LIBRARY_COVERS).toOkioPath()).build() }
+        // The sources are read when a cover is fetched, on Coil's fetcher threads, never while the loader is built.
+        val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) { sourceId ->
+            (appContainer.sourceRegistry.get(sourceId) as? HttpSource)?.headers
+        }
 
         return ImageLoader.Builder(context)
             .components {
+                add(NovelCoverFetcher.novelFactory(covers))
+                add(NovelCoverFetcher.novelCoverFactory(covers))
+                add(NovelCoverKeyer.forNovel())
+                add(NovelCoverKeyer.forNovelCover())
                 add(OkHttpNetworkFetcherFactory(callFactory = { appContainer.imageCalls }))
-                add(LibraryCoverKeyer())
-                add(LibraryCoverFetcher.Factory(covers))
                 add(SiteIconFetcher.Factory { appContainer.extensionIndexRepository.iconBytes(it) })
                 add(SiteIconKeyer())
                 add(DuplicateImageInterceptor())
@@ -224,7 +262,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Off
             .fetcherCoroutineContext(appContainer.network.imageFetches)
             .decoderCoroutineContext(appContainer.network.imageDecodes)
             .apply {
-                if (appContainer.networkSettingsStore.settings.value.verboseLogging) {
+                if (appContainer.networkPreferences.verboseLogging.get()) {
                     eventListener(BrokenImageLog { Log.w(IMAGE_LOG_TAG, it) })
                 }
             }

@@ -51,7 +51,8 @@ data class QuoteTile(
             val content = post.content
             val book = post.book
             val passage = CardPassage(content?.quotedText.orEmpty(), book?.novelId ?: 0, book?.title.orEmpty(),
-                book?.coverImageUrl, book?.chapterNumber ?: 0, book?.chapterTitle.orEmpty(), book?.author)
+                book?.coverImageUrl, book?.chapterNumber ?: 0, book?.chapterTitle.orEmpty(), book?.author,
+                book?.novelRef)
 
             return QuoteTile(post.id, passage, content?.quoteId, post.id, false, post.spoilerHidden, post.spoiler,
                 content?.card?.design?.toCard(), content?.card?.photoUrl)

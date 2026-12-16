@@ -140,7 +140,7 @@ private fun MigrationResult(result: MatchResult, openMatch: () -> Unit, modifier
                 val candidate = result.candidate
 
                 MigrationSideItem(MigrationSide(candidate.novel.title, candidate.novel.thumbnailUrl,
-                    candidate.chapters.size.toLong(), candidate.sourceName, candidate.latestNumber), openMatch,
+                    candidate.chapterCount, candidate.sourceName, candidate.latestNumber?.toFloat()), openMatch,
                     Modifier.fillMaxSize())
             }
         }

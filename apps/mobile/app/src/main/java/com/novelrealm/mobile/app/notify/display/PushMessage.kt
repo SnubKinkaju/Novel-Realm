@@ -3,6 +3,7 @@ package com.novelrealm.mobile.app.notify.display
 import com.novelrealm.client.model.NotificationResponse
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.core.data.communitybook.CommunityRefs
 
 /**
  * A notification as the phone shows it, from the data of a push or from the server on a catch-up. The push carries
@@ -33,6 +34,8 @@ fun pushMessageOf(data: Map<String, String>): PushMessage? {
         commentKind = SourceKind.decode(data["commentKind"]),
         blockIndex = data["blockIndex"]?.toIntOrNull(),
         commentId = data["commentId"]?.toLongOrNull(),
+        novelRef = data["novelRef"]?.takeIf { it.isNotBlank() },
+        chapterRef = data["chapterRef"]?.takeIf { it.isNotBlank() },
     )
 
     return PushMessage(
@@ -42,7 +45,7 @@ fun pushMessageOf(data: Map<String, String>): PushMessage? {
         novelTitle = data["novelTitle"]?.takeIf { it.isNotBlank() },
         chapterNumber = data["chapterNumber"]?.toIntOrNull(),
         eventCount = data["eventCount"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-        target = targetOf(notificationId, type, place),
+        target = targetOf(notificationId, place),
     )
 }
 
@@ -54,6 +57,8 @@ fun pushMessageOf(notification: NotificationResponse): PushMessage {
         commentKind = notification.commentKind,
         blockIndex = notification.blockIndex,
         commentId = notification.commentId,
+        novelRef = CommunityRefs.encode(notification.novelRef),
+        chapterRef = CommunityRefs.encode(notification.chapterRef),
     )
 
     return PushMessage(
@@ -63,6 +68,6 @@ fun pushMessageOf(notification: NotificationResponse): PushMessage {
         novelTitle = notification.novelTitle?.takeIf { it.isNotBlank() },
         chapterNumber = notification.chapterNumber,
         eventCount = notification.eventCount.coerceAtLeast(1),
-        target = targetOf(notification.id, notification.type, place),
+        target = targetOf(notification.id, place),
     )
 }

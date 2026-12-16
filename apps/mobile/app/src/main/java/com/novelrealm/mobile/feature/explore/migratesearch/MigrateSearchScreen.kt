@@ -9,9 +9,9 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/
 // MigrateSearchScreen.kt.
-// Modified for Novel Realm: the content of the global search of the app, without its filter of the sources, with the
-// novels the server knows marked as in the global search; the header of a source opens nothing, where Mihon browses
-// the source.
+// Modified for Novel Realm: the content of the global search of the app, without its filter of the sources; the header
+// of a source opens nothing, where Mihon browses the source; a long press opens the page of a novel, as Mihon's. The
+// screen draws the [MigrateSearchUiState] it is given.
 package com.novelrealm.mobile.feature.explore.migratesearch
 
 import androidx.compose.runtime.Composable
@@ -23,22 +23,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchContent
-import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchLinks
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchNavigation
 import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelDialog
 import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelEvents
 import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelPrompt
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryPanel
 
 @Composable
 fun MigrateSearchScreen(navigation: MigrateSearchNavigation, modifier: Modifier = Modifier,
     viewModel: MigrateSearchViewModel = viewModel(factory = MigrateSearchViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val onAction = viewModel::onAction
-    val search = remember(navigation) {
-        GlobalSearchNavigation(navigation.onBack, onOpenNovel = { sourceId, novel, _ ->
-            onAction(MigrateSearchAction.Pick(sourceId, novel))
-        }, onOpenSource = { _, _ -> })
+
+    MigrateSearchContent(state, viewModel::onAction, navigation, modifier)
+}
+
+@Composable
+internal fun MigrateSearchContent(state: MigrateSearchUiState, onAction: (MigrateSearchAction) -> Unit,
+    navigation: MigrateSearchNavigation, modifier: Modifier = Modifier) {
+    val search = remember(navigation, onAction) {
+        GlobalSearchNavigation(navigation.onBack, onOpenNovel = { novel -> onAction(MigrateSearchAction.Pick(novel)) },
+            onOpenSource = { _, _ -> }, onHoldNovel = { novel -> navigation.onOpenSourceNovel(novel.id) })
     }
 
     SideEffect(state.outcome) {
@@ -49,16 +52,13 @@ fun MigrateSearchScreen(navigation: MigrateSearchNavigation, modifier: Modifier 
         }
     }
 
-    BrowseLibraryPanel { membership ->
-        GlobalSearchContent(state.search, GlobalSearchLinks(search, membership),
-            { onAction(MigrateSearchAction.Search(it)) }, modifier)
-    }
+    GlobalSearchContent(state.search, search, { onAction(MigrateSearchAction.Search(it)) }, modifier)
 
     state.target?.let { target ->
         MigrateNovelDialog(MigrateNovelPrompt(target.flags, target.migrating, target.error?.resolve()),
             MigrateNovelEvents(
                 onToggle = { onAction(MigrateSearchAction.ToggleFlag(it)) },
-                onShow = { navigation.onOpenSourceNovel(target.sourceId, target.novel) },
+                onShow = { navigation.onOpenSourceNovel(target.novel.id) },
                 onMigrate = { onAction(MigrateSearchAction.Migrate(it)) },
                 onDismiss = { onAction(MigrateSearchAction.DismissDialog) },
             ))

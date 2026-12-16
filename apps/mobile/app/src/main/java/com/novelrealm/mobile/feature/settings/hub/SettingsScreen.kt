@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,15 +34,17 @@ import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.settings.preferencePane
+import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.feature.settings.downloads.DownloadShortcutsPanel
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
+import com.novelrealm.mobile.feature.settings.sync.SyncLinePanel
 
 private const val DARK_SURFACE_SHIFT = 0.05f
 private const val LIGHT_SURFACE_SHIFT = 0.02f
 private const val HSL_LENGTH = 3
 private const val LIGHTNESS = 2
 private const val HALF = 0.5f
+private const val SYNC_LINE_KEY = "sync"
 
 /** Mihon's settings: the categories, and on a tablet the one picked shown by [detail] beside them. */
 @Composable
@@ -75,11 +76,7 @@ private fun SettingsList(navigation: SettingsNavigation, modifier: Modifier = Mo
                 stringResource(R.string.settings_search_label), Icons.Rounded.Search), navigation.onSearch) }))
     }), options = ScaffoldOptions(containerColor = container)) { inset ->
         LazyColumn(contentPadding = inset) {
-            item(key = "downloads") {
-                DownloadShortcutsPanel(navigation.onOpenQueue)
-                HorizontalDivider()
-            }
-
+            item(key = SYNC_LINE_KEY) { SyncLinePanel() }
             items(settingsDirectory, key = { it.page.name }) { entry ->
                 CategoryRow(entry, if (twoPane) entry.page == selected else null) { navigation.onOpen(entry.page) }
             }
@@ -98,8 +95,10 @@ private fun CategoryRow(entry: SettingsEntry, selected: Boolean?, onClick: () ->
         false -> Modifier.padding(horizontal = MaterialTheme.padding.small).clip(shape)
     }
 
-    TextPreferenceWidget(stringResource(entry.label), modifier,
-        PreferenceOptions(stringResource(entry.subtitle), entry.icon), onClick)
+    val subtitle = entry.subtitle?.let { stringResource(it) }
+        ?: "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}"
+
+    TextPreferenceWidget(stringResource(entry.label), modifier, PreferenceOptions(subtitle, entry.icon), onClick)
 }
 
 /** Mihon's list panel on a tablet: the surface a little darker in the dark, a little lighter in the light. */

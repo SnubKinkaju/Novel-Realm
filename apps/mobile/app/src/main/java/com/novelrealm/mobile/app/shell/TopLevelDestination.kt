@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.R
@@ -34,7 +35,6 @@ import com.novelrealm.mobile.core.ui.avatar.AccountTabIcon
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.backstack.TabStacks
 import com.novelrealm.mobile.feature.explore.catalog.ExploreRoute
-import com.novelrealm.mobile.feature.library.overview.LibraryRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedRoute
 
@@ -52,8 +52,11 @@ enum class TopLevelDestination(
     Profile(ProfileRoute, R.string.common_profile_title, Icons.Filled.Person, Icons.Outlined.Person),
 }
 
-/** The bar of the shell as a [rail] beside the content of a tablet, and whether [messages] wait unread. */
-internal data class ShellBarStyle(val rail: Boolean = false, val messages: Boolean = false)
+/**
+ * The bar of the shell as a [rail] beside the content of a tablet, whether [messages] wait unread, and the new chapters
+ * not seen yet, [updates], which Mihon counts on its Updates tab.
+ */
+internal data class ShellBarStyle(val rail: Boolean = false, val messages: Boolean = false, val updates: Long = 0L)
 
 /** The Profil tab shows [account]'s avatar in place of its icons, as Instagram does. */
 @Composable
@@ -76,10 +79,12 @@ internal fun ShellNavigationBar(selected: TopLevelDestination, account: AvatarId
 private fun navigationDestination(tab: TopLevelDestination, style: ShellBarStyle, unreadDescription: String,
     avatar: @Composable (Boolean) -> Unit): NavigationDestination<TopLevelDestination> {
     val dot = style.messages && tab == TopLevelDestination.Feed
+    val count = badgeCount(tab, style)
+    val updates = pluralStringResource(R.plurals.app_tab_new_chapters_description, count.toInt(), count.toInt())
+    val description = if (dot) unreadDescription else updates.takeIf { count > 0 }
 
-    return NavigationDestination(tab, stringResource(tab.label), tab.outline, tab.icon,
-        badgeDescription = unreadDescription.takeIf { dot }, dot = dot,
-        picture = avatar.takeIf { tab == TopLevelDestination.Profile })
+    return NavigationDestination(tab, stringResource(tab.label), tab.outline, tab.icon, count = count,
+        badgeDescription = description, dot = dot, picture = avatar.takeIf { tab == TopLevelDestination.Profile })
 }
 
 internal enum class TabMove { Switch, ScrollToTop }
@@ -99,7 +104,7 @@ internal fun TabStacks.navigateToTab(destination: TopLevelDestination) = select(
 /** The tab whose first screen [route] is, if it is one. */
 internal fun tabOf(route: NavKey?): TopLevelDestination? = TopLevelDestination.entries.firstOrNull { it.route == route }
 
-/** The tab the bar shows as current; a library task, pushed over the library, belongs to it. */
+/** The tab the bar shows as current. */
 internal fun selectedTab(route: NavKey?): TopLevelDestination = tabOf(route) ?: TopLevelDestination.Library
 
 internal fun tabDirection(from: NavKey?, to: NavKey?): Int {

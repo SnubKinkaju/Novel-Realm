@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.comments
 
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
@@ -31,7 +32,7 @@ sealed interface ProfileCommentsAction {
     data class Resolve(val noticeId: String, val undo: Boolean) : ProfileCommentsAction
     data object MessageShown : ProfileCommentsAction
     data class Open(val comment: MemberCommentResponse) : ProfileCommentsAction
-    data class OpenNovel(val novelId: Long) : ProfileCommentsAction
+    data class OpenNovel(val novel: CommunityNovel) : ProfileCommentsAction
     data class OpenMember(val memberId: Long) : ProfileCommentsAction
     data object Customize : ProfileCommentsAction
 }

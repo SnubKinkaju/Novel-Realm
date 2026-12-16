@@ -12,16 +12,9 @@ internal sealed interface NoticePreview {
 }
 
 internal fun SocialNoticeResponse.preview(): NoticePreview = when {
-    kind == KIND_CHAPTER -> NoticePreview.Text(chapters())
     kind !in COMMENT_KINDS -> NoticePreview.None
     excerpt.isNullOrBlank() -> if (chapterId != null) NoticePreview.Masked else NoticePreview.None
     else -> NoticePreview.Text(UiText.Raw(excerpt))
-}
-
-private fun SocialNoticeResponse.chapters(): UiText = when {
-    eventCount > 1 -> UiText.Plural(R.plurals.inbox_notice_new_chapters, eventCount)
-    chapterNumber != null -> UiText.Resource(R.string.inbox_notice_chapter_number, listOf(chapterNumber))
-    else -> UiText.Resource(R.string.inbox_notice_new_chapter)
 }
 
 /** Independent place and time parts; the short chapter label is localized at composition. */

@@ -6,7 +6,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.notice.rootNoticePlace
+import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.asRoute
@@ -27,14 +29,16 @@ internal fun rememberSending(): MutableState<SendItem?> =
     rememberSaveable(stateSaver = SendingSaver) { mutableStateOf(null) }
 
 /**
- * A tab of a profile and a post of the Fil ask for the « Envoyer » sheet as they ask for a route; every other target is
- * a route.
+ * A tab of a profile and a post of the Fil ask for the « Envoyer » sheet as they ask for a route, and for a book of the
+ * community, which [books] resolves on the phone's database; every other target is a route.
  */
-internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit) = when (target) {
-    is ProfileContentNavigation.SendTo -> send(SendItem.Share(target.card))
-    is SendItem -> send(target)
-    else -> navigate(target)
-}
+internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit, books: (CommunityBook) -> Unit) =
+    when (target) {
+        is ProfileContentNavigation.SendTo -> send(SendItem.Share(target.card))
+        is SendItem -> send(target)
+        is CommunityBook -> openBook(target, books)
+        else -> navigate(target)
+    }
 
 /**
  * « Envoyer en message » over every route, so that its snackbar stays once the sheet closed and the screen that asked

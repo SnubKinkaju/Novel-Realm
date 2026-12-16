@@ -11,4 +11,5 @@
     <exclude domain="file" path="download-queue.journal" />
     <exclude domain="file" path="messaging" />
     <exclude domain="sharedpref" path="pending-progress.xml" />
+    <exclude domain="database" path="profiles" />
 </full-backup-content>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,7 +149,7 @@ private fun feedEvents(post: SocialPostResponse, revealed: Boolean, hooks: FeedR
 
     return ArticleEvents(
         author = { navigation.member(post.author.id) },
-        book = { post.book?.let { navigation.novel(it.novelId) } },
+        book = { post.book?.let { navigation.novel(CommunityNovel(it.novelId, it.novelRef)) } },
         media = { index -> navigation.media(post, index) },
         reveal = { send(FeedAction.Reveal(post)) },
         react = {

@@ -22,9 +22,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -91,7 +91,7 @@ internal fun ReaderFont.labelResource(): Int = when (this) {
  * follows the font scale set in Android, where dp would drift apart from the text for readers who enlarge it.
  */
 @Composable
-fun rememberReaderStyle(prefs: ReaderPreferences, appearance: NrAppearance = materialAppearance()): ReaderStyle {
+fun rememberReaderStyle(prefs: ReaderSettings, appearance: NrAppearance = materialAppearance()): ReaderStyle {
     val (background, foreground) = readerColors(prefs.theme)
     val paragraphSpacing = with(LocalDensity.current) {
         (prefs.fontSize * prefs.paragraphGap).sp.toDp()
@@ -109,7 +109,7 @@ fun rememberReaderStyle(prefs: ReaderPreferences, appearance: NrAppearance = mat
 
 /** The text as the reader will render it, margin included, the one setting that cannot be judged unseen. */
 @Composable
-fun ReaderPreview(prefs: ReaderPreferences, modifier: Modifier = Modifier) {
+fun ReaderPreview(prefs: ReaderSettings, modifier: Modifier = Modifier) {
     val style = rememberReaderStyle(prefs)
 
     val colors = MaterialTheme.colorScheme

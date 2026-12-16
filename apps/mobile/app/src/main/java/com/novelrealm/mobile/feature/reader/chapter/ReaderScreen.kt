@@ -9,16 +9,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,22 +26,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.passage.CardSource
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
 import com.novelrealm.mobile.feature.reader.page.ChapterPage
 import com.novelrealm.mobile.feature.reader.page.ChapterPageContent
+import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
-import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.page.ReaderAdjacentLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderBackBar
 import com.novelrealm.mobile.feature.reader.page.ReaderBarsContent
@@ -52,13 +51,13 @@ import com.novelrealm.mobile.feature.reader.page.ReaderLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
 import com.novelrealm.mobile.feature.reader.page.Reflow
-import com.novelrealm.mobile.feature.reader.page.opening
 import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBanner
 import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
+import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
@@ -68,6 +67,8 @@ import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeLayout
 import com.novelrealm.mobile.feature.reader.swipe.SwipeDirection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private const val FULL_PERCENT = 100
 
 @Composable
 fun ReaderScreen(
@@ -86,6 +87,7 @@ fun ReaderScreen(
                 is ReaderAction.CreateCard -> navigation.onCreateCard(action.source)
                 is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
                 ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)
+                    ?: uiState.chapter?.let { viewModel.onAction(ReaderAction.CommunityPending) }
                 is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
                 else -> viewModel.onAction(action)
             }
@@ -94,30 +96,33 @@ fun ReaderScreen(
     )
 }
 
+/**
+ * The reader: its page goes by the chapter of the phone's database, which shows at once, and its community by the
+ * server's id of the chapter, which arrives once the server knows the chapter, the page staying where it is.
+ */
 @Composable
 internal fun NrAppearance.ReaderContent(
     uiState: ReaderUiState,
     onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
-    probe: ReaderProbe? = null,
 ) {
     val chapter = uiState.chapter
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
-    val chapterId = chapter?.id ?: NO_CHAPTER_ID
-    val focus = remember(chapterId) { uiState.passageFocus() }
+    val pageKey = chapter?.id ?: NO_CHAPTER_ID
+    val chapterId = uiState.socialChapterId
+    val focus = remember(pageKey, uiState.passage) { uiState.passageFocus() }
 
     QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
-        uiState.cardPassage(text)?.let { passage ->
-            val anchor = range.toRequest(uiState.anchors)
-            onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId, anchor = anchor)))
-        }
-    }) { quote ->
-        val screen = rememberReaderScreenState(chapterId, quote, focus)
-        val scope = rememberCoroutineScope()
-        val onScreenAction: (ReaderAction) -> Unit = { action -> screen.act(action, scope, onAction) }
+        val passage = uiState.cardPassage(text)
 
-        probe?.let { SideEffect { it.onScreen(screen, onScreenAction) } }
-        ReaderSurface(uiState, screen, onScreenAction, modifier)
+        if (chapterId == NO_CHAPTER_ID || passage == null) onAction(ReaderAction.CommunityPending)
+        else onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId,
+            anchor = range.toRequest(uiState.anchors))))
+    }) { quote ->
+        val screen = rememberReaderScreenState(pageKey, quote, focus, chapterId)
+        val scope = rememberCoroutineScope()
+
+        ReaderSurface(uiState, screen, { action -> screen.act(action, scope, onAction) }, modifier)
     }
 }
 
@@ -164,10 +169,10 @@ private fun ReaderFrame(
 ) {
     val phase = readerPhase(uiState, onAction)
     val visible = screen.chrome.barsVisible && !screen.quote.presented
-    val bars = ReaderBarsContent(uiState.book?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
-        chapterSubtitle(uiState), uiState.isFavorite, uiState.hasPrevious, uiState.hasNext,
+    val bars = ReaderBarsContent(uiState.novel?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
+        chapterSubtitle(uiState), uiState.isBookmarked, uiState.hasPrevious, uiState.hasNext,
         MaterialTheme.colorScheme.surface)
-    val saved = if (uiState.isRead) FINISHED_PERCENT else uiState.initialPercent
+    val saved = if (uiState.isRead) FULL_PERCENT else 0
     val bottomVisible = visible && !screen.chrome.pageCovered
     val frame = NrFrame.Immersive(
         background = style.background,
@@ -212,7 +217,9 @@ private fun NrAppearance.ReaderFrameContent(
         appearance.ReaderPageArea(uiState, screen, style, onAction)
     }
 
-    if (screen.quote.presented) QuoteSelectionPanel(screen, uiState.preferences.inTextComments, owner = appearance)
+    if (screen.quote.presented) {
+        QuoteSelectionPanel(screen, uiState.display(style).showInTextComments, owner = appearance)
+    }
 }
 
 private fun readerNotices(uiState: ReaderUiState, onAction: (ReaderAction) -> Unit): NrNoticeQueue {
@@ -246,9 +253,8 @@ private fun NrAppearance.ReaderPageArea(
         },
     ) { offset ->
         ChapterPage(
-            content = ChapterPageContent(chapter, uiState.nextChapter,
-                PageDisplay(style, uiState.preferences.inTextComments, uiState.preferences.inTextReactions),
-                uiState.isRead, uiState.preferences.fullscreen, uiState.opening(screen)),
+            content = ChapterPageContent(chapter, uiState.nextChapter, uiState.display(style), uiState.isRead,
+                uiState.preferences.fullscreen, uiState.opening(screen)),
             screen = screen, onAction = onAction,
             modifier = Modifier.fillMaxSize().then(offset).windowInsetsPadding(readerPageInsets(
                 uiState.preferences.fullscreen)),
@@ -271,28 +277,36 @@ private fun BoxScope.ReaderOverlayPanel(
             onReset = { onAction(ReaderAction.ResetPreferences) }, onDismiss = screen.chrome::closeSettings)
     }
 
-    CommentComposerPanel(screen = screen)
+    // The comments of the chapter are asked for once its end comes near, and only once its community is ready.
+    if (screen.discussionNear && uiState.community.community == Community.READY) CommentComposerPanel(screen = screen)
 
-    val display = PageDisplay(style, uiState.preferences.inTextComments, uiState.preferences.inTextReactions)
-    PassageOverlayPanel(screen, display, onAction)
+    PassageOverlayPanel(screen, uiState.display(style), onAction)
 
     QuoteConfirmationBanner(quote = screen.quote, policy = appearance.motion,
         onCreateCard = { onAction(ReaderAction.CreateCard(CardSource.of(it))) })
 }
 
-/** The card a message carries for the chapter read. */
+/** The card a message carries for the chapter read; none while its community is not ready. */
 private fun ReaderUiState.chapterShare(): MessageShareResponse? {
-    val read = chapter ?: return null
+    val link = community.link.takeIf { community.community == Community.READY }
+    val novelId = link?.serverNovelId ?: return null
 
-    return MessageShareResponse(blockIndex = null, chapterId = read.id, chapterNumber = read.chapterNumber,
-        coverUrl = book?.coverImageUrl, novelId = read.novelId, novelTitle = book?.title.orEmpty(), quoteId = null,
-        quoteText = null, spoiler = false, spoilerHidden = false)
+    return MessageShareResponse(blockIndex = null, chapterId = socialChapterId,
+        chapterNumber = link.serverChapterNumber?.toInt() ?: 0, coverUrl = novel?.cover, novelId = novelId,
+        novelTitle = novel?.title.orEmpty(), quoteId = null, quoteText = null, spoiler = false, spoilerHidden = false,
+        chapterRef = null, novelRef = null)
 }
 
+/** The number of the chapter read and its rank among its novel's chapters, as the bars show them. */
 @Composable
 private fun chapterSubtitle(uiState: ReaderUiState): String {
     val number = uiState.chapter?.chapterNumber ?: return ""
+    val viewer = uiState.viewer?.takeIf { it.count > 0 }
 
-    return if (uiState.position == number) stringResource(R.string.reader_chapter_position_label, number,
-        uiState.chapters.size) else stringResource(R.string.reader_chapter_number_label, number)
+    return when {
+        viewer != null && (number < 0 || viewer.rank.toDouble() == number) ->
+            stringResource(R.string.reader_chapter_position_label, viewer.rank, viewer.count)
+        number >= 0 -> stringResource(R.string.common_chapter_number, formatChapterNumber(number))
+        else -> ""
+    }
 }

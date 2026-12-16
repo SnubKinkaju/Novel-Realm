@@ -14,7 +14,6 @@ import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUi
 import com.novelrealm.mobile.feature.reader.comment.discussion.withNextPage
 import com.novelrealm.mobile.feature.reader.live.followDiscussion
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -52,7 +51,10 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
         }
     }
 
-    /** The first page and the total are asked together, the total shown once the page is. */
+    /**
+     * The first page carries the total of the chapter; a server that sends none is asked for it apart, once the page
+     * arrived.
+     */
     fun load() {
         update { it.copy(isLoading = true, error = null, endReached = false) }
         nextPage = 0
@@ -60,8 +62,6 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
         val request = revision
 
         scope.launch {
-            val total = async { commentRepository.getCount(chapterId) }
-
             when (val result = commentRepository.getComments(chapterId, page = 0, size = COMMENT_PAGE_SIZE)) {
                 is ApiResult.Success -> {
                     nextPage = 1
@@ -69,13 +69,11 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
                         it.copy(isLoading = false, threads = result.data.content, endReached = result.data.isLastPage)
                     }
 
-                    showTotal(request, total.await())
+                    showTotal(request, result.data.total?.let { ApiResult.Success(it) }
+                        ?: commentRepository.getCount(chapterId))
                 }
 
-                is ApiResult.Error -> {
-                    total.cancel()
-                    update { it.copy(isLoading = false, error = result.toUiText()) }
-                }
+                is ApiResult.Error -> update { it.copy(isLoading = false, error = result.toUiText()) }
             }
         }
     }
@@ -132,7 +130,10 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
             if (nextPage != shownPages || revision != request) return@launch
 
             mergePages(pages, current)
-            refreshTotal()
+
+            val total = pages.first().total
+
+            if (total == null) refreshTotal() else showTotal(request, ApiResult.Success(total))
         }
     }
 

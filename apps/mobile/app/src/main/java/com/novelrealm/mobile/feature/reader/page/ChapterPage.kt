@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -30,21 +28,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
-import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.visibility.onContentVisible
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
-import com.novelrealm.mobile.feature.reader.chapter.breakableHeading
-import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 import com.novelrealm.mobile.feature.reader.passage.text.ChapterTextPanel
 import com.novelrealm.mobile.feature.reader.passage.text.wordCount
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
@@ -61,11 +53,18 @@ data class PageDisplay(
     val style: ReaderStyle,
     val showInTextComments: Boolean,
     val showInTextReactions: Boolean,
+    val community: Community = Community.READY,
 )
+
+/**
+ * Where the community of a chapter stands: ready once the chapter has its id on the server, connecting while the
+ * server learns of it, or off when the server will not know it. The text reads alike in the three.
+ */
+enum class Community { READY, CONNECTING, OFF }
 
 data class ChapterPageContent(
     val chapter: ChapterText,
-    val next: ChapterResponse?,
+    val next: Chapter?,
     val display: PageDisplay,
     val isRead: Boolean = false,
     /** Whether the page spreads under the system bars, which sets the room it has. */
@@ -88,10 +87,9 @@ internal fun ChapterPage(
     val style = content.display.style
     val page = screen.page
     val words = remember(content.chapter.content) { wordCount(content.chapter.content) }
-    val type = rememberPageType(style, content.chapter, words, content.fullscreen)
+    val type = rememberPageType(style, content.fullscreen)
     val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
     val cacheWindow = remember { LazyLayoutCacheWindow(AHEAD_SCREENS, BEHIND_SCREENS, true) }
-    val chapterId = content.chapter.id
     val margin = Modifier.padding(horizontal = style.horizontalPadding)
 
     // Before the list is measured, so that its first frame shows the opening place, or after a change of type the
@@ -113,7 +111,6 @@ internal fun ChapterPage(
     ChapterTextPanel(screen = screen, display = content.display) { gestures, paragraph ->
         LazyColumn(
             modifier = modifier
-                .onContentVisible(chapterId) { onAction(ReaderAction.ChapterShown(chapterId)) }
                 .onPlaced { coordinates ->
                     page.coordinates = coordinates
                     page.viewport = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
@@ -159,8 +156,7 @@ internal fun ChapterPage(
 private fun ChapterList.open(opening: PageOpening, topInset: Int) {
     when (opening) {
         PageOpening.Top -> Unit
-        is PageOpening.Saved -> if (opening.countsText) requestScrollTo(opening.percent)
-            else requestScrollTo(pixelAnchor(opening.percent))
+        is PageOpening.Saved -> requestScrollTo(opening.position)
         is PageOpening.Kept -> requestScrollTo(opening.anchor)
         // The text of a passage shows under the top bar, below the gap its item starts with.
         is PageOpening.Passage -> state.requestScrollToItem(item(opening.block.coerceIn(blocks.indices)),
@@ -192,39 +188,24 @@ private fun PinWhileSelected(quote: QuoteSelectionState, index: Int) {
 
 /**
  * The type of the page: the reader's style, its margins, and the room the window leaves the list before the list is
- * first laid out. The heading's height is estimated from its title, for the positions saved before the chapter was a
- * list.
+ * first laid out.
  */
 @Composable
-private fun rememberPageType(style: ReaderStyle, chapter: ChapterText, words: Int, fullscreen: Boolean):
-    PageType {
+private fun rememberPageType(style: ReaderStyle, fullscreen: Boolean): PageType {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val window = LocalWindowInfo.current.containerSize
     val insets = readerPageInsets(fullscreen)
-    val typography = MaterialTheme.typography
 
     return with(density) {
-        val inset = style.horizontalPadding.roundToPx()
         val estimate = IntSize(
             window.width - insets.getLeft(density, direction) - insets.getRight(density, direction),
             window.height - insets.getTop(density) - insets.getBottom(density),
         )
 
-        val title = breakableHeading(chapter.displayTitle.resolve())
-        val headingHeight = remember(measurer, title, estimate.width, inset, words, typography) {
-            val titleStyle = typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-            val width = (estimate.width - 2 * inset).coerceAtLeast(1)
-            val titleHeight = measurer.measure(title, titleStyle, constraints = Constraints.fixedWidth(width))
-                .size.height
-            val meta = if (words > 0) NrSpace.md.toPx() + typography.labelMedium.lineHeight.toPx() else 0f
-
-            (NrSpace.xxl * 2 + NrSpace.md + NrSpace.hair * 3).toPx() + titleHeight + meta
-        }
-
-        PageType(measurer, style.textStyle, inset, style.paragraphSpacing.roundToPx(),
-            lineHeightOf(style.textStyle), estimate, headingHeight)
+        PageType(measurer, style.textStyle, style.horizontalPadding.roundToPx(), style.paragraphSpacing.roundToPx(),
+            lineHeightOf(style.textStyle), estimate)
     }
 }
 

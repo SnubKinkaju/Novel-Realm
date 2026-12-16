@@ -1,21 +1,29 @@
 package com.novelrealm.mobile.feature.auth.login
 
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.auth.form.AuthError
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.feature.auth.form.AuthFormState
 import com.novelrealm.mobile.feature.auth.form.credentialError
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
-/** [sessionExpired] is true when the last session ended on a 401, so that the screen can say why. */
+/**
+ * [sessionExpired] is true when the last session ended on a 401, so that the screen can say why, and [accountDeleted]
+ * when that 401 said the account itself was deleted.
+ */
 data class LoginUiState(
     override val isSubmitting: Boolean = false,
     override val error: UiText? = null,
     val sessionExpired: Boolean = false,
     override val errorField: AuthField? = null,
     override val fieldErrors: Map<AuthField, UiText> = emptyMap(),
+    val accountDeleted: Boolean = false,
 ) : AuthFormState {
 
     override val showsExpiryNotice: Boolean get() = sessionExpired && error == null
+
+    override val expiryNotice: Int
+        get() = if (accountDeleted) R.string.error_api_account_deleted else R.string.error_session_expired_message
 
     fun canSubmit(email: String, password: String): Boolean =
         !isSubmitting && credentialError(email, password) == null

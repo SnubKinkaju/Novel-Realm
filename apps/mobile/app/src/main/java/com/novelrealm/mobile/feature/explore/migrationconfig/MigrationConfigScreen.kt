@@ -8,8 +8,8 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/feature/migration/config/MigrationConfigScreen.kt.
-// Modified for Novel Realm: the rows and the drag of the Nr* kit, with the initial of the source; the order of the
-// selected sources is kept on the drop.
+// Modified for Novel Realm: the rows, the drag and the fast scroller of the Nr* kit, with the initial of the source;
+// the order of the selected sources is kept on the drop.
 package com.novelrealm.mobile.feature.explore.migrationconfig
 
 import androidx.compose.foundation.layout.Box
@@ -58,6 +58,7 @@ import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.core.ui.avatar.SourceIconSize
@@ -150,16 +151,18 @@ private fun SourceList(state: MigrationConfigUiState, list: LazyListState, onAct
         onAction(MigrationConfigAction.Reorder((from - 1).coerceIn(0, last), (to - 1).coerceIn(0, last)))
     }
 
-    LazyColumn(modifier, state = list) {
-        itemsIndexed(reorder.items, key = { _, row -> row.key }) { _, row ->
-            when (row) {
-                is ConfigRow.Header -> Text(stringResource(if (row.selected) R.string.migration_selected_header
-                    else R.string.migration_available_header), Modifier.padding(MaterialTheme.padding.medium)
-                    .reorderableItem(this, reorder, row.key), style = MaterialTheme.typography.bodyMedium)
-                is ConfigRow.Source -> SourceRow(row, SourceRowLook(state.showLanguage,
-                    row.source.selected && selectedCount > 1, reorder),
-                    { onAction(MigrationConfigAction.ToggleSource(row.source.id)) },
-                    Modifier.reorderableItem(this, reorder, row.key))
+    VerticalFastScroller(list, modifier) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            itemsIndexed(reorder.items, key = { _, row -> row.key }) { _, row ->
+                when (row) {
+                    is ConfigRow.Header -> Text(stringResource(if (row.selected) R.string.migration_selected_header
+                        else R.string.migration_available_header), Modifier.padding(MaterialTheme.padding.medium)
+                        .reorderableItem(this, reorder, row.key), style = MaterialTheme.typography.bodyMedium)
+                    is ConfigRow.Source -> SourceRow(row, SourceRowLook(state.showLanguage,
+                        row.source.selected && selectedCount > 1, reorder),
+                        { onAction(MigrationConfigAction.ToggleSource(row.source.id)) },
+                        Modifier.reorderableItem(this, reorder, row.key))
+                }
             }
         }
     }

@@ -17,8 +17,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.client.model.ShowcaseNovelResponse
-import com.novelrealm.mobile.core.data.library.display.LibraryLayout
+import com.novelrealm.client.model.SharedShelfNovelResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.data.communitybook.SiteNovel
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -28,6 +30,7 @@ import com.novelrealm.mobile.core.designsystem.grid.GridArtwork
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
 import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelArtwork
@@ -56,14 +59,14 @@ fun SharedShelfScreen(route: SharedShelfRoute, navigation: SharedShelfNavigation
 }
 
 @Composable
-internal fun SharedShelfContent(state: SharedShelfUiState, padding: PaddingValues, open: (Long) -> Unit,
+internal fun SharedShelfContent(state: SharedShelfUiState, padding: PaddingValues, open: (CommunityBook) -> Unit,
     load: (Boolean) -> Unit) {
     val page = state.page
-    val layout = if (LocalDensity.current.fontScale >= LARGE_TEXT) LibraryLayout.LIST else state.layout
+    val layout = if (LocalDensity.current.fontScale >= LARGE_TEXT) LibraryDisplayMode.List else state.layout
     val columns = when (layout) {
-        LibraryLayout.COMFORTABLE -> 2
-        LibraryLayout.COMPACT, LibraryLayout.COVER_ONLY -> DENSE_COLUMNS
-        LibraryLayout.LIST -> 1
+        LibraryDisplayMode.ComfortableGrid -> 2
+        LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> DENSE_COLUMNS
+        LibraryDisplayMode.List -> 1
     }
 
     if (page.empty) {
@@ -74,8 +77,8 @@ internal fun SharedShelfContent(state: SharedShelfUiState, padding: PaddingValue
     }
 
     LazyLibraryGrid(columns, contentPadding = padding) {
-        items(page.items, key = { it.id }) { book ->
-            ShelfBook(book, layout) { open(book.id) }
+        items(page.items, key = { it.entryId }) { book ->
+            ShelfBook(book, layout) { open(book.communityBook()) }
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -85,23 +88,23 @@ internal fun SharedShelfContent(state: SharedShelfUiState, padding: PaddingValue
 }
 
 @Composable
-private fun ShelfBook(book: ShowcaseNovelResponse, layout: LibraryLayout, open: () -> Unit) {
-    if (layout == LibraryLayout.LIST) {
+private fun ShelfBook(book: SharedShelfNovelResponse, layout: LibraryDisplayMode, open: () -> Unit) {
+    if (layout == LibraryDisplayMode.List) {
         NrNovelCard(NrNovelCardSpec(NovelGridCard(book.title, book.coverImageUrl, book.author),
-            NrNovelLayout.List, artworkKey = book.id.toString()), NovelGridActions(open), Modifier.fillMaxWidth())
+            NrNovelLayout.List, artworkKey = book.entryId.toString()), NovelGridActions(open), Modifier.fillMaxWidth())
 
         return
     }
 
-    val coverOnly = layout == LibraryLayout.COVER_ONLY
+    val coverOnly = layout == LibraryDisplayMode.CoverOnlyGrid
     val art = GridArtwork(title = book.title.takeUnless { coverOnly }, cover = {
         NovelArtwork(book.coverImageUrl, null, Modifier.fillMaxSize(),
-            CoverFrame(shape = MaterialTheme.shapes.extraSmall, artworkKey = book.id.toString()))
+            CoverFrame(shape = MaterialTheme.shapes.extraSmall, artworkKey = book.entryId.toString()))
     })
 
     val selection = GridSelection(false, open, null)
 
-    if (layout == LibraryLayout.COMFORTABLE) {
+    if (layout == LibraryDisplayMode.ComfortableGrid) {
         ComfortableGridItem(art, selection)
     } else {
         val target = if (coverOnly) Modifier.semantics { contentDescription = book.title } else Modifier
@@ -111,3 +114,7 @@ private fun ShelfBook(book: ShowcaseNovelResponse, layout: LibraryLayout, open: 
 
 private const val LARGE_TEXT = 1.8f
 private const val DENSE_COLUMNS = 3
+
+/** The book a tap opens: its work once the catalogue holds it, else the novel at its site and its address. */
+internal fun SharedShelfNovelResponse.communityBook(): CommunityBook =
+    id?.let { CommunityNovel(it, novelRef) } ?: SiteNovel(source, address, title, coverImageUrl)

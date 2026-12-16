@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
@@ -112,7 +111,7 @@ private fun AuthFormState.authNotice(): AuthNotice? {
 
     return when {
         formError != null -> AuthNotice(formError.resolve(), error = true)
-        showsExpiryNotice -> AuthNotice(stringResource(R.string.error_session_expired_message), error = false)
+        showsExpiryNotice -> AuthNotice(stringResource(expiryNotice), error = false)
         else -> null
     }
 }

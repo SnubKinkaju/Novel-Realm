@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.em
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.ShowcaseNovelResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
@@ -86,7 +87,9 @@ internal fun ProfileFavorites(state: ProfileUiState, navigation: ProfileNavigati
             val width = ((maxWidth - NrSpace.md * (MAX_SHOWCASE - 1)) / MAX_SHOWCASE).coerceAtMost(SLOT_MAX_WIDTH)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.md, Alignment.CenterHorizontally)) {
                 profile.showcase.forEach { novel ->
-                    FeaturedNovel(novel, { navigation.onNovel(novel.id) }, Modifier.width(width))
+                    val book = CommunityNovel(novel.id, novel.novelRef)
+
+                    FeaturedNovel(novel, { navigation.onNovel(book) }, Modifier.width(width))
                 }
 
                 if (owner) repeat(MAX_SHOWCASE - profile.showcase.size) { FreeSlot(choose, Modifier.width(width)) }

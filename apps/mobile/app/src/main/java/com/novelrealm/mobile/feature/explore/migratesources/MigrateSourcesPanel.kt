@@ -61,18 +61,19 @@ import kotlinx.coroutines.flow.emptyFlow
 fun MigrateSourcesPanel(navigation: MigrateSourcesNavigation, modifier: Modifier = Modifier,
     viewModel: MigrateSourcesViewModel = viewModel(factory = MigrateSourcesViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onAction = viewModel::onAction
 
-    ReloadEffect(returnsOnly = true) { viewModel.onAction(MigrateSourcesAction.Refresh) }
+    ReloadEffect(returnsOnly = true) { onAction(MigrateSourcesAction.Refresh) }
 
     when {
         state.isLoading -> LoadingScreen(modifier)
         state.error != null && state.isEmpty -> EmptyScreen(checkNotNull(state.error).resolve(), modifier, listOf(
             EmptyScreenCommand(stringResource(R.string.common_retry), Icons.Outlined.Refresh) {
-                viewModel.onAction(MigrateSourcesAction.Refresh)
+                onAction(MigrateSourcesAction.Refresh)
             },
         ))
         state.isEmpty -> EmptyScreen(stringResource(R.string.explore_migrate_library_empty), modifier)
-        else -> MigrateSourceList(state, navigation, viewModel::onAction, modifier)
+        else -> MigrateSourceList(state, navigation, onAction, modifier)
     }
 }
 

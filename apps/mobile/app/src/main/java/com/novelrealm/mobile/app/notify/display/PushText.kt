@@ -18,10 +18,8 @@ internal fun pushTextOf(message: PushMessage): PushText {
         NotificationType.MENTION -> PushText(UiText.Resource(R.string.notification_mention_title,
             listOf(actor)), place)
         NotificationType.REACTION -> PushText(reactionOf(actor, message.eventCount), place)
-        NotificationType.NEW_CHAPTER -> PushText(message.novelTitle?.let(UiText::Raw)
-            ?: UiText.Resource(R.string.notification_new_chapters_title), chaptersOf(message))
-        NotificationType.UNKNOWN_DEFAULT_OPEN_API -> PushText(
-            UiText.Resource(R.string.notification_unknown_title), place)
+        NotificationType.UNKNOWN_DEFAULT_OPEN_API ->
+            PushText(UiText.Resource(R.string.notification_unknown_title), place)
     }
 }
 
@@ -44,17 +42,3 @@ private fun reactionOf(actor: UiText, count: Int): UiText = if (count > 1) {
     val others = count - 1
     UiText.Plural(R.plurals.notification_reaction_others_title, others, listOf(actor, others))
 } else UiText.Resource(R.string.notification_reaction_one_title, listOf(actor))
-
-private fun chaptersOf(message: PushMessage): UiText {
-    val first = message.chapterNumber
-
-    return when {
-        message.eventCount > 1 && first != null -> UiText.Plural(R.plurals.notification_chapters_from_message,
-            message.eventCount, listOf(message.eventCount, UiText.Raw(first.toString())))
-        message.eventCount > 1 -> UiText.Plural(R.plurals.notification_chapters_count_message,
-            message.eventCount)
-        first != null -> UiText.Resource(R.string.notification_chapter_released_message,
-            listOf(UiText.Raw(first.toString())))
-        else -> UiText.Resource(R.string.notification_chapter_new_message)
-    }
-}

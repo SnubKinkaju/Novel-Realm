@@ -32,11 +32,16 @@ import com.novelrealm.mobile.core.ui.settings.PreferencePage
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog
 import com.novelrealm.mobile.feature.account.deletion.dangerZonePreferences
+import com.novelrealm.mobile.feature.account.signout.SignOutAction
+import com.novelrealm.mobile.feature.account.signout.SignOutDialog
+import com.novelrealm.mobile.feature.account.signout.SignOutViewModel
 
 @Composable
 fun AccountScreen(navigation: AccountNavigation, modifier: Modifier = Modifier,
-    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory)) {
+    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
+    signOut: SignOutViewModel = viewModel(factory = SignOutViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val signOutState by signOut.uiState.collectAsStateWithLifecycle()
     var editingProfile by rememberSaveable { mutableStateOf(false) }
     ReloadEffect(returnsOnly = true) {
         if (editingProfile) {
@@ -46,10 +51,12 @@ fun AccountScreen(navigation: AccountNavigation, modifier: Modifier = Modifier,
     }
 
     MoveWhenResumed(state.accountDeleted) { navigation.onAccountDeleted() }
+    MoveWhenResumed(signOutState.done) { navigation.onLogout() }
 
     AccountContent(state, { action ->
         when (action) {
-            AccountAction.Logout -> navigation.onLogout()
+            AccountAction.Logout -> signOut.onAction(SignOutAction.Start(removeData = false))
+            AccountAction.LogoutAndRemove -> signOut.onAction(SignOutAction.Start(removeData = true))
             AccountAction.EditProfile -> {
                 editingProfile = true
                 navigation.onEditProfile()
@@ -57,6 +64,8 @@ fun AccountScreen(navigation: AccountNavigation, modifier: Modifier = Modifier,
             else -> viewModel.onAction(action)
         }
     }, navigation.onBack, modifier)
+
+    SignOutDialog(signOutState, signOut::onAction)
 }
 
 @Composable
@@ -113,7 +122,10 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
 /** The pages the account opens: the change of the password, and the deletion of the account. */
 internal data class AccountLinks(val onPassword: () -> Unit, val onDelete: () -> Unit)
 
-/** The identity of the member, how they sign in and out, then the deletion of the account, once it is loaded. */
+/**
+ * The identity of the member and how they sign in, then the deletion of the account, once it is loaded. Signing out
+ * needs no server: it shows as soon as the account loaded or failed to, so that a phone offline signs out too.
+ */
 @Composable
 internal fun accountPreferences(state: AccountUiState, onAction: (AccountAction) -> Unit, links: AccountLinks):
     List<Preference> {
@@ -133,14 +145,21 @@ internal fun accountPreferences(state: AccountUiState, onAction: (AccountAction)
             Preference.Text(stringResource(R.string.account_change_password_label), PreferenceOptions(
                 stringResource(R.string.account_password_changed_message).takeIf {
                 state.passwordChanged }), visible = !google, onClick = links.onPassword),
+        ), loaded),
+        Preference.Group(stringResource(R.string.account_session_title), listOf(
             Preference.Text(stringResource(R.string.account_sign_out_label),
                 onClick = { onAction(AccountAction.Logout) }),
-        ), loaded),
+            Preference.Text(stringResource(R.string.account_sign_out_remove_label),
+                onClick = { onAction(AccountAction.LogoutAndRemove) }),
+        ), loaded || state.loadError != null),
         dangerZonePreferences(links.onDelete).copy(visible = loaded),
     )
 }
 
-/** A failure to reach the server while the device is [offline] is told by the app's strip, not as the account's. */
+/**
+ * A failure to reach the server while the device is [offline] is told by the app's strip, not as the account's; either
+ * failure leaves the way to sign out on the screen.
+ */
 @Composable
 private fun AccountUiState.feedback(offline: Boolean, action: (AccountAction) -> Unit): NrScreenFeedback {
     val error = loadError
@@ -151,7 +170,7 @@ private fun AccountUiState.feedback(offline: Boolean, action: (AccountAction) ->
             val title = stringResource(titleId)
             val message = NrMessage(title, error.accountMessage().resolve(),
                 NrMessageActionSpec(stringResource(R.string.common_retry), { action(AccountAction.Refresh) }))
-            if (unreached) NrPhase.Offline(message, false) else NrPhase.Error(message)
+            if (unreached) NrPhase.Offline(message, hasContent = true) else NrPhase.Error(message, hasContent = true)
         }
         pseudo.isEmpty() -> NrPhase.Loading(NrSkeletonPattern.Row)
         else -> NrPhase.Content

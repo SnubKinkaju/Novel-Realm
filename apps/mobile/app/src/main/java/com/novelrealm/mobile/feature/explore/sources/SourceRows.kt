@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/browse/SourcesScreen.kt
 // (SourceHeader, SourceItem, SourcePinButton) and components/BaseSourceItem.kt.
 // Modified for Novel Realm: the rows of the Nr* kit, with the initial of the source where Mihon draws the icon of
-// its extension.
+// its extension, and the name of its language under its own, as BaseSourceItem's content.
 package com.novelrealm.mobile.feature.explore.sources
 
 import androidx.compose.foundation.layout.padding
@@ -50,8 +50,10 @@ internal data class SourceRowActions(
 
 @Composable
 internal fun SourceRow(source: SourceEntry, actions: SourceRowActions, modifier: Modifier = Modifier) {
-    NrListRow(NrRowSpec(source.name, onClick = { actions.open(false) }, onLongClick = actions.options), modifier,
-        leading = { SourceIcon(source.name, source.icon) }) {
+    val language = source.lang.takeIf { it.isNotEmpty() }?.let { sourceLanguageName(it) }
+
+    NrListRow(NrRowSpec(source.name, supporting = language, onClick = { actions.open(false) },
+        onLongClick = actions.options), modifier, leading = { SourceIcon(source.name, source.icon) }) {
         if (source.supportsLatest) {
             NrButton(NrButtonSpec(stringResource(R.string.explore_listing_latest_label), NrButtonKind.Text),
                 { actions.open(true) })

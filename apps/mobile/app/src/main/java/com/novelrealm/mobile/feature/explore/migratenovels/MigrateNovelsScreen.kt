@@ -9,22 +9,24 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/manga/
 // MigrateMangaScreen.kt and app/src/main/java/eu/kanade/presentation/manga/components/BaseMangaListItem.kt.
-// Modified for Novel Realm: the covers of the Nr* kit; the button shows while novels are selected.
+// Modified for Novel Realm: the covers of the Nr* kit and its fast scroller; the button shows while novels are
+// selected.
 package com.novelrealm.mobile.feature.explore.migratenovels
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Refresh
@@ -49,6 +51,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
@@ -62,11 +65,18 @@ private val ROW_HEIGHT = 56.dp
 fun MigrateNovelsScreen(navigation: MigrateNovelsNavigation, modifier: Modifier = Modifier,
     viewModel: MigrateNovelsViewModel = viewModel(factory = MigrateNovelsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    MigrateNovelsContent(state, viewModel::onAction, navigation, modifier)
+}
+
+@Composable
+internal fun MigrateNovelsContent(state: MigrateNovelsUiState, onAction: (MigrateNovelsAction) -> Unit,
+    navigation: MigrateNovelsNavigation, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
-    val clear = { viewModel.onAction(MigrateNovelsAction.ClearSelection) }
+    val clear = { onAction(MigrateNovelsAction.ClearSelection) }
 
     BackHandler(enabled = state.selectionMode, onBack = clear)
-    ReloadEffect(returnsOnly = true) { viewModel.onAction(MigrateNovelsAction.Reload) }
+    ReloadEffect(returnsOnly = true) { onAction(MigrateNovelsAction.Reload) }
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
         AppBar(state.sourceName, options = AppBarOptions(navigateUp = if (state.selectionMode) clear
@@ -86,12 +96,12 @@ fun MigrateNovelsScreen(navigation: MigrateNovelsNavigation, modifier: Modifier 
             state.isLoading -> LoadingScreen(Modifier.padding(padding))
             state.error != null -> EmptyScreen(checkNotNull(state.error).resolve(), Modifier.padding(padding), listOf(
                 EmptyScreenCommand(stringResource(R.string.common_retry), Icons.Outlined.Refresh) {
-                    viewModel.onAction(MigrateNovelsAction.Reload)
+                    onAction(MigrateNovelsAction.Reload)
                 },
             ))
             state.isEmpty -> EmptyScreen(stringResource(R.string.migration_novels_empty), Modifier.padding(padding))
             else -> {
-                val toggle = { novelId: Long -> viewModel.onAction(MigrateNovelsAction.ToggleSelection(novelId)) }
+                val toggle = { novelId: Long -> onAction(MigrateNovelsAction.ToggleSelection(novelId)) }
 
                 NovelList(state, list, NovelListEvents(toggle, navigation.onOpenNovel), Modifier.padding(padding))
             }
@@ -105,10 +115,12 @@ private data class NovelListEvents(val onToggle: (novelId: Long) -> Unit, val on
 @Composable
 private fun NovelList(state: MigrateNovelsUiState, list: LazyListState, events: NovelListEvents,
     modifier: Modifier = Modifier) {
-    LazyColumn(modifier, state = list) {
-        items(state.novels, key = { it.id }) { novel ->
-            MigratableNovelRow(novel, novel.id in state.selection, { events.onToggle(novel.id) },
-                { events.onOpen(novel.id) })
+    VerticalFastScroller(list, modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            items(state.novels, key = { it.id }) { novel ->
+                MigratableNovelRow(novel, novel.id in state.selection, { events.onToggle(novel.id) },
+                    { events.onOpen(novel.id) })
+            }
         }
     }
 }

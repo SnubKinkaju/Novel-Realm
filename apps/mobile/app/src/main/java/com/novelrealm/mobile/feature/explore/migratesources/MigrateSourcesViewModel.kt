@@ -9,84 +9,56 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/sources/
 // MigrateSourceViewModel.kt.
-// Modified for Novel Realm: the counts come from the editions of the server's library, grouped by the key of their
-// site, and the names from the index of the extensions; an error shows in the tab rather than in a toast.
+// Modified for Novel Realm: the sources of the phone's library through GetSourcesWithFavoriteCount, named by their row
+// and drawn with the logo of the index; the toggles of the sort as actions.
 package com.novelrealm.mobile.feature.explore.migratesources
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.LibraryNovelEditionResponse
-import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
-import com.novelrealm.mobile.core.data.migration.settings.MigrationPreferencesStore
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
+import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
+import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
+import com.novelrealm.mobile.core.data.sourcedb.StoredSource
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.di.appContainer
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-
-/** The library as the server answered it: its editions, or why it did not. */
-private data class LibraryEditions(
-    val editions: List<LibraryNovelEditionResponse>? = null,
-    val error: ApiResult.Error? = null,
-)
 
 /** Mihon's Migrate tab: the sources of the library with the count of their novels, in the order the member chose. */
 class MigrateSourcesViewModel(
-    private val libraryEditionRepository: LibraryEditionRepository,
+    getSourcesWithFavoriteCount: GetSourcesWithFavoriteCount,
+    private val setMigrateSorting: SetMigrateSorting,
+    private val preferences: SourcePreferences,
     extensionIndexRepository: ExtensionIndexRepository,
-    sourcePreferencesStore: SourcePreferencesStore,
-    private val migrationPreferencesStore: MigrationPreferencesStore,
 ) : ViewModel() {
-    private val library = MutableStateFlow(LibraryEditions())
-    private val settings = combine(migrationPreferencesStore.sortMode, migrationPreferencesStore.sortDirection, ::Pair)
 
-    val uiState: StateFlow<MigrateSourcesUiState> = combine(library, extensionIndexRepository.catalog,
-        sourcePreferencesStore.addedExtensions, settings) { read, catalog, added, (mode, direction) ->
-        MigrateSourcesUiState(isLoading = read.editions == null && read.error == null,
-            items = read.editions.orEmpty().sources(catalog, added).sortedFor(mode, direction),
-            sortMode = mode, sortDirection = direction, error = read.error?.toUiText())
+    val uiState: StateFlow<MigrateSourcesUiState> = combine(getSourcesWithFavoriteCount.subscribe(),
+        extensionIndexRepository.catalog, preferences.migrationSortingMode.changes(),
+        preferences.migrationSortingDirection.changes()) { sources, catalog, mode, direction ->
+        MigrateSourcesUiState(isLoading = false, items = sources.map { it.toLibrarySource(catalog.icons) },
+            sortMode = mode, sortDirection = direction)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MigrateSourcesUiState())
 
-    init {
-        viewModelScope.launch {
-            if (extensionIndexRepository.catalog.value == ExtensionCatalog.EMPTY) extensionIndexRepository.load()
-        }
-
-        load()
-    }
-
     fun onAction(action: MigrateSourcesAction) {
+        val mode = preferences.migrationSortingMode.get()
+        val direction = preferences.migrationSortingDirection.get()
+
         when (action) {
-            MigrateSourcesAction.Refresh -> load()
-            MigrateSourcesAction.ToggleSortMode -> migrationPreferencesStore.setSortMode(
-                if (uiState.value.sortMode == MigrationSortMode.Alphabetical) MigrationSortMode.Total
-                else MigrationSortMode.Alphabetical)
-            MigrateSourcesAction.ToggleSortDirection -> migrationPreferencesStore.setSortDirection(
-                if (uiState.value.sortDirection == MigrationSortDirection.Ascending) MigrationSortDirection.Descending
+            // The list follows the database: nothing to read again
+            MigrateSourcesAction.Refresh -> Unit
+            MigrateSourcesAction.ToggleSortMode -> setMigrateSorting.await(
+                if (mode == MigrationSortMode.Alphabetical) MigrationSortMode.Total else MigrationSortMode.Alphabetical,
+                direction)
+            MigrateSourcesAction.ToggleSortDirection -> setMigrateSorting.await(mode,
+                if (direction == MigrationSortDirection.Ascending) MigrationSortDirection.Descending
                 else MigrationSortDirection.Ascending)
-        }
-    }
-
-    private fun load() {
-        viewModelScope.launch {
-            val read = when (val result = libraryEditionRepository.editions()) {
-                is ApiResult.Success -> LibraryEditions(editions = result.data)
-                is ApiResult.Error -> LibraryEditions(editions = library.value.editions, error = result)
-            }
-
-            library.update { read }
         }
     }
 
@@ -95,18 +67,17 @@ class MigrateSourcesViewModel(
             initializer {
                 val container = appContainer()
 
-                MigrateSourcesViewModel(container.libraryEditionRepository, container.extensionIndexRepository,
-                    container.sourcePreferencesStore, container.migrationPreferencesStore)
+                MigrateSourcesViewModel(container.interactors.getSourcesWithFavoriteCount,
+                    container.interactors.setMigrateSorting, container.sourcePreferences,
+                    container.extensionIndexRepository)
             }
         }
     }
 }
 
-/** The editions grouped by the site of their source, named by the index when it lists the site. */
-private fun List<LibraryNovelEditionResponse>.sources(catalog: ExtensionCatalog, added: Set<String>):
-    List<LibrarySource> =
-    groupBy { it.edition.source }.map { (key, novels) ->
-        val site = catalog.sites.firstOrNull { it.key == key }
+private fun Pair<StoredSource, Long>.toLibrarySource(icons: Map<String, ExtensionIcon>): LibrarySource {
+    val (source, count) = this
 
-        LibrarySource(key, site?.name ?: key, site?.language.orEmpty(), key in added, novels.size, catalog.icons[key])
-    }
+    return LibrarySource(source.key.ifEmpty { source.name }, source.name.ifBlank { source.key }, source.language,
+        source.installed, count.toInt(), icons[source.key])
+}

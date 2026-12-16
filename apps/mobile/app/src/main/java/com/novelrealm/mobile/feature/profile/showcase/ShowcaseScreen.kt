@@ -28,6 +28,7 @@ import com.novelrealm.mobile.core.designsystem.dialog.NrDiscardDialog
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -82,11 +83,17 @@ private fun ShowcaseContent(state: ShowcaseUiState, onAction: (ShowcaseAction) -
 /** A novel picked while every place is taken asks which one it replaces. */
 private fun ShowcaseUiState.replaces(novel: ShowcaseNovelResponse): Boolean = full && novel.id !in selected
 
+/** The feedback of the account, or else the novel picked that the server does not know yet. */
 @Composable
-private fun showcaseFeedback(state: ShowcaseUiState, onAction: (ShowcaseAction) -> Unit): NrScreenFeedback =
-    accountFeedback(state.error, state.books != null) {
+private fun showcaseFeedback(state: ShowcaseUiState, onAction: (ShowcaseAction) -> Unit): NrScreenFeedback {
+    val feedback = accountFeedback(state.error, state.books != null) {
         onAction(if (state.books == null) ShowcaseAction.Load else ShowcaseAction.Save)
     }
+
+    if (!state.unlinked || feedback.banner != null) return feedback
+
+    return feedback.copy(banner = NrMessage(stringResource(R.string.ui_community_link_pending), ""))
+}
 
 @Composable
 private fun ShowcaseList(state: ShowcaseUiState, query: String, onPick: (ShowcaseNovelResponse) -> Unit,

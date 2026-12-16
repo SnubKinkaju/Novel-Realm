@@ -5,4 +5,4 @@ import androidx.annotation.StringRes
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
 
 internal data class SettingsEntry(val page: Page, @StringRes val label: Int, val icon: ImageVector,
-    @StringRes val subtitle: Int)
+    @StringRes val subtitle: Int?)

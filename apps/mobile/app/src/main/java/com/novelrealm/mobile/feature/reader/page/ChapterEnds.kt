@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -27,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
+import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -98,6 +101,13 @@ internal fun ColumnScope.ChapterEndSection(
     Spacer(Modifier.height(NrSpace.xl))
     ChapterNavigation(content, onAction, Modifier.padding(horizontal = inset), owner = content.display.style.appearance)
     Spacer(Modifier.height(NrSpace.xxl))
+
+    if (content.display.community != Community.READY) {
+        CommunityWaiting(content.display, Modifier.padding(horizontal = inset))
+
+        return
+    }
+
     OrphanedCommentsPanel(screen.chapterId, content.display.style.foreground, Modifier.padding(horizontal = inset))
     Box(Modifier.fillMaxWidth().padding(horizontal = inset).onPlaced {
         screen.discussionTop = it.positionInParent().y.toInt()
@@ -105,5 +115,22 @@ internal fun ColumnScope.ChapterEndSection(
         val revealed = screen.focus.discussionComment
         ChapterCommentsPanel(ChapterDiscussion(screen.chapterId, revealed), content.display.style,
             onOpenUser = { onAction(ReaderAction.OpenUser(it)) })
+    }
+}
+
+/**
+ * In place of the discussion of a chapter the server does not know yet: its skeleton while the server learns of it,
+ * a line once the server will not know it. The comments are asked for once the chapter has its id.
+ */
+@Composable
+private fun CommunityWaiting(display: PageDisplay, modifier: Modifier = Modifier) {
+    if (display.community == Community.CONNECTING) {
+        NrSkeleton(NrSkeletonPattern.Row, modifier.fillMaxWidth(), owner = display.style.appearance)
+
+        return
+    }
+
+    CompositionLocalProvider(LocalContentColor provides display.style.foreground.copy(alpha = 0.74f)) {
+        NrText(NrTextRole.Meta, stringResource(R.string.reader_community_off_message), modifier.fillMaxWidth())
     }
 }

@@ -72,7 +72,7 @@ internal fun GalleryScreen(navigation: GalleryNavigation, modifier: Modifier = M
         when {
             action == GalleryAction.Close -> navigation.onBack()
             command == GalleryCommand.SAVE -> save()
-            command == GalleryCommand.NOVEL -> item?.novelId()?.let(navigation.onOpenNovel)
+            command == GalleryCommand.NOVEL -> item?.novel()?.let(navigation.onOpenNovel)
             command == GalleryCommand.EDIT -> (item as? GalleryItem.Card)?.let { navigation.onEdit(it.source()) }
             command == GalleryCommand.SEND -> (item as? GalleryItem.Card)?.let { card ->
                 card.quoteId?.let { navigation.onSendTo(card.passage.messageShare(it)) }

@@ -35,7 +35,6 @@ import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED
-import com.novelrealm.mobile.feature.inbox.alerts.KIND_CHAPTER
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_FOLLOWER
 import com.novelrealm.mobile.feature.inbox.alerts.KIND_REQUEST
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeEvents
@@ -56,7 +55,6 @@ fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
     InboxContent(state, { action ->
         when (action) {
             InboxAction.Back -> navigation.onBack()
-            is InboxAction.OpenNovel -> navigation.onOpenNovel(action.id)
             is InboxAction.OpenMember -> navigation.onOpenMember(action.id)
             is InboxAction.Open -> viewModel.onAction(if (navigation.open(action, state.viewerId)) action
                 else InboxAction.Unavailable)
@@ -67,7 +65,7 @@ fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
 
 /**
  * A comment opens the reader at its place; a follow opens the member, and several new followers the list of the
- * [viewer]'s followers; a chapter the reader, or its novel.
+ * [viewer]'s followers.
  */
 private fun InboxNavigation.open(row: InboxAction.Open, viewer: Long?): Boolean {
     val notice = row.notice
@@ -75,7 +73,6 @@ private fun InboxNavigation.open(row: InboxAction.Open, viewer: Long?): Boolean 
         KIND_FOLLOWER -> viewer?.takeIf { row.ids.size > 1 }?.let { onOpenFollowers(it, row.ids.size) }
             ?: notice.actorId?.let(onOpenMember)
         KIND_ACCEPTED, KIND_REQUEST -> notice.actorId?.let(onOpenMember)
-        KIND_CHAPTER -> notificationDestination(notice)?.let(onOpenChapter) ?: notice.novelId?.let(onOpenNovel)
         else -> notificationDestination(notice)?.let(onOpenChapter)
     }
 
@@ -132,10 +129,9 @@ private fun InboxRows(state: InboxUiState, data: InboxRowsData, onAction: (Inbox
 
     FeedList(page, spec, data.day) { group ->
         val lead = group.lead
-        NoticeRow(NoticeRowSpec(group, state.covers[lead.novelId], lead.id in state.answering), NoticeEvents(
+        NoticeRow(NoticeRowSpec(group, lead.id in state.answering), NoticeEvents(
             open = { onAction(InboxAction.Open(lead, group.ids)) },
             changeRead = { onAction(InboxAction.ChangeRead(group.ids, !group.read)) },
-            openNovel = { onAction(InboxAction.OpenNovel(it)) },
             openMember = { onAction(InboxAction.OpenMember(it)) },
             answer = { onAction(InboxAction.AnswerRequest(lead, it)) },
         ))

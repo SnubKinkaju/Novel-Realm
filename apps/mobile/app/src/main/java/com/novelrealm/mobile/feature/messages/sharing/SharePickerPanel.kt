@@ -63,15 +63,22 @@ internal fun SharePickerPanel(kind: MessageKind, events: SharePickerEvents,
     val back = { if (state.book != null) viewModel.onAction(SharePickerAction.Book(null)) else events.onBack() }
     val choose: (ShareChoice) -> Unit = { row ->
         if (state.kind == MessageKind.CHAPTER && state.book == null && !row.direct) {
-            viewModel.onAction(SharePickerAction.Book(row.card))
-        } else events.onPick(state.kind, row.card)
+            viewModel.onAction(SharePickerAction.Book(row.book))
+        } else viewModel.onAction(SharePickerAction.Pick(row))
     }
 
     SideEffect(kind) {
         if (state.kind != kind || state.rows.isEmpty()) viewModel.onAction(SharePickerAction.Kind(kind))
     }
 
-    val title = state.book?.novelTitle ?: stringResource(shareTitle(kind))
+    SideEffect(state.picked) {
+        state.picked?.let { card ->
+            viewModel.onAction(SharePickerAction.Picked)
+            events.onPick(state.kind, card)
+        }
+    }
+
+    val title = state.book?.title ?: stringResource(shareTitle(kind))
     NrSheet(NrSheetSpec(title, initiallyExpanded = true, allowPartial = false),
         events.onDismiss) {
         Row(Modifier.fillMaxWidth().padding(end = NrSpace.lg), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +104,7 @@ private fun shareTitle(kind: MessageKind) = when (kind) {
 
 private const val LIST_HEIGHT_CELLS = 4
 
-internal fun searchLabel(kind: MessageKind, book: MessageShareResponse?): Int = when {
+internal fun searchLabel(kind: MessageKind, book: ShareBook?): Int = when {
     kind == MessageKind.QUOTE -> com.novelrealm.mobile.R.string.messages_share_search_quote
     book != null -> com.novelrealm.mobile.R.string.messages_share_search_chapter
     else -> com.novelrealm.mobile.R.string.messages_share_search_novel
@@ -125,7 +132,7 @@ private fun ShareList(state: SharePickerUiState, choose: (ShareChoice) -> Unit, 
     // A fixed height: the sheet does not follow its content when it grows after it has opened.
     LazyColumn(Modifier.fillMaxWidth().height(NrSize.gridMin * LIST_HEIGHT_CELLS), list) {
         recentItems(recent, recentLabel, choose)
-        items(state.rows, key = { "row-${it.card.novelId}-${it.card.chapterId}-${it.card.quoteId}" }) {
+        items(state.rows, key = { "row-${it.key}" }) {
             ShareRow(it, choose)
         }
 
@@ -138,7 +145,7 @@ private fun LazyListScope.recentItems(recent: List<ShareChoice>, label: String, 
     if (recent.isEmpty()) return
 
     item(key = "recent") { ListGroupHeader(label) }
-    items(recent, key = { "recent-${it.card.novelId}" }) { ShareRow(it, choose) }
+    items(recent, key = { "recent-${it.key}" }) { ShareRow(it, choose) }
 }
 
 /** The spinner while rows load, the failure and « Réessayer », or « Aucun résultat » when nothing at all is shown. */
@@ -146,7 +153,7 @@ private fun LazyListScope.listStatus(state: SharePickerUiState, noRecent: Boolea
     val error = state.error
 
     when {
-        state.loading -> item(key = "loading") { NrLoadingFooter() }
+        state.loading || state.linking -> item(key = "loading") { NrLoadingFooter() }
         error != null -> item(key = "error") { NrPageError(error.resolve(), retry) }
         state.rows.isEmpty() && noRecent -> item(key = "empty") {
             EmptyContent(stringResource(com.novelrealm.mobile.R.string.messages_share_no_results),
@@ -164,7 +171,7 @@ private fun ShareRow(row: ShareChoice, choose: (ShareChoice) -> Unit) {
         Box(Modifier.width(NrSize.touch - NrSpace.sm).aspectRatio(NrLayout.coverRatio).clip(NrShape.tiny)
             .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(NrSize.iconMeta), colors.onSurfaceVariant)
-            row.card.coverUrl?.let {
+            row.cover?.let {
                 AsyncImage(resolveImageUrl(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             }
         }

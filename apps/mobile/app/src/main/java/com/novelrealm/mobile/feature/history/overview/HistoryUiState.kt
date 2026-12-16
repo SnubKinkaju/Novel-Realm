@@ -1,76 +1,41 @@
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, the State and Dialog of
+// app/src/main/java/eu/kanade/tachiyomi/ui/history/HistoryViewModel.kt.
+// Modified for Novel Realm: the chapter to open and the messages are fields of the state rather than events; the
+// heart opens its own panel; a failed read of the list is a field of the state rather than a message.
 package com.novelrealm.mobile.feature.history.overview
 
-import com.novelrealm.mobile.core.data.history.HiddenReading
-import com.novelrealm.client.model.HistoryEntryResponse
-import com.novelrealm.client.model.PageResponseHistoryEntryResponse
-import java.time.Instant
-import com.novelrealm.mobile.core.designsystem.text.UiText
+import androidx.compose.runtime.Immutable
+import com.novelrealm.mobile.core.data.history.HistoryWithRelations
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.feature.history.rows.HistoryUiModel
 
-sealed interface HistoryDeletion {
-    data object All : HistoryDeletion
-    data class Entry(val chapterId: Long) : HistoryDeletion
-}
-
+@Immutable
 data class HistoryUiState(
-    val isLoading: Boolean = true,
-    val error: UiText? = null,
-    val entries: List<HistoryEntryResponse> = emptyList(),
-    val isLoadingMore: Boolean = false,
-    val endReached: Boolean = false,
-    val isRefreshing: Boolean = false,
-    val isOffline: Boolean = false,
-    val pageError: UiText? = null,
-    val deletion: HistoryDeletion? = null,
-    val deleting: Boolean = false,
-    val removals: List<HiddenReading> = emptyList(),
-    val hidden: Map<Long, String> = emptyMap(),
-    val libraryIds: Set<Long>? = null,
-    val adding: Set<Long> = emptySet(),
-) {
-    internal val visibleEntries: List<HistoryEntryResponse>
-        get() = entries.filterNot { hidden[it.chapterId] == it.readAt }
-
-    internal val canPrefetch: Boolean
-        get() = canLoadMore && pageError == null && error == null
-
-    internal fun canConfirm(wholeNovel: Boolean): Boolean {
-        val serverRequired = wholeNovel || deletion == HistoryDeletion.All
-
-        return !deleting && !(isOffline && serverRequired)
-    }
-
-    internal val canLoadMore: Boolean
-        get() = !isLoading && !isRefreshing && !isLoadingMore && !endReached && !isOffline && !deleting
-}
-
-internal fun HistoryUiState.reloading(): HistoryUiState = copy(
-    isLoading = entries.isEmpty(), isRefreshing = entries.isNotEmpty(), isLoadingMore = false,
-    isOffline = false, error = null, pageError = null,
+    val searchQuery: String? = null,
+    /** Null while the first list loads. */
+    val list: List<HistoryUiModel>? = null,
+    /** Whether the read of the list for the current search failed, which the screen shows in place of the list. */
+    val loadFailed: Boolean = false,
+    val dialog: HistoryDialog? = null,
+    /** The chapter the screen opens, once the next chapter of a tapped reading is found. */
+    val openChapterId: Long? = null,
+    val notices: List<NrNotice> = emptyList(),
 )
 
-/** The page [page] answered, its readings [rows] being every reading the list now holds. */
-internal fun HistoryUiState.pageLoaded(page: PageResponseHistoryEntryResponse,
-    rows: List<HistoryEntryResponse>): HistoryUiState = copy(
-    isLoading = false, isRefreshing = false, isLoadingMore = false, error = null, pageError = null,
-    entries = rows.distinctBy { it.chapterId }, endReached = page.page >= page.totalPages - 1,
-)
+@Immutable
+sealed interface HistoryDialog {
+    data object DeleteAll : HistoryDialog
+    data class Delete(val history: HistoryWithRelations) : HistoryDialog
 
-/** Earlier readings of novels whose latest is hidden, merged in the order of the history. */
-internal fun HistoryUiState.withEarlier(earlier: List<HistoryEntryResponse>): HistoryUiState =
-    if (earlier.isEmpty()) this
-    else copy(entries = (entries + earlier).distinctBy { it.chapterId }.sortedByDescending { Instant.parse(it.readAt) })
-
-/** The page kept on disk, shown until the first answer; it asks for no next page before that answer. */
-internal fun HistoryUiState.restored(page: List<HistoryEntryResponse>): HistoryUiState =
-    if (entries.isNotEmpty() || page.isEmpty()) this else copy(entries = page, isLoading = false, endReached = true)
-
-/** How many novels the list holds: a page of the history counts novels, not readings. */
-internal val HistoryUiState.loadedNovels: Int
-    get() = entries.distinctBy { it.novelId }.size
-
-/** The readings of the first [size] novels, which the next visit draws before the network answers. */
-internal fun HistoryUiState.firstPage(size: Int): List<HistoryEntryResponse> {
-    val novels = entries.asSequence().map { it.novelId }.distinct().take(size).toSet()
-
-    return entries.filter { it.novelId in novels }
+    /** Adding the novel to the library, which may ask for its categories or about a duplicate. */
+    data class Favorite(val novelId: Long) : HistoryDialog
 }

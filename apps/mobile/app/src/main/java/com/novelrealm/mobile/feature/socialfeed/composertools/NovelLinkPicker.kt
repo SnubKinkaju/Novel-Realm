@@ -15,9 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import com.novelrealm.client.model.AnchorNovelResponse
-import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrSearchOptions
@@ -36,16 +35,15 @@ import java.time.Clock
 import java.time.format.DateTimeFormatter
 
 /**
- * What « Lier un roman » lists: the novels read last, null while the history loads, or the novels [found] once the
- * member searches, and the library for a member who read nothing yet.
+ * What « Lier un roman » lists, from the phone: the novels read last, null while they load, or the novels [found] once
+ * the member searches, and the library for a member who read nothing yet.
  */
-data class NovelLinkChoices(val recent: List<HistoryEntryResponse>?, val found: List<AnchorNovelResponse>?)
+data class NovelLinkChoices(val recent: List<PickNovel>?, val found: List<PickNovel>?)
 
 /** What the sheet does: search as the member types, link a novel read lately or one found. */
 data class NovelLinkEvents(
     val search: (String) -> Unit,
-    val pickRecent: (HistoryEntryResponse) -> Unit,
-    val pickNovel: (AnchorNovelResponse) -> Unit,
+    val pickNovel: (PickNovel) -> Unit,
 )
 
 /**
@@ -77,20 +75,20 @@ private fun NovelLinkList(choices: NovelLinkChoices, events: NovelLinkEvents) {
                 NrListRow(NrRowSpec(novel.title, foundLine(novel)?.resolve(),
                     onClick = { events.pickNovel(novel) },
                     clickLabel = stringResource(R.string.feed_link_novel_description)),
-                    leading = { BookThumb(novel.coverImageUrl) })
+                    leading = { BookThumb(novel.cover) })
             }
 
             recent == null -> item { NrSkeleton(NrSkeletonPattern.Row) }
             else -> {
                 item { ListGroupHeader(stringResource(R.string.feed_recently_read_header)) }
                 items(recent, key = { it.novelId }) { read ->
-                    val lastRead = readLabel(read.readAt, rememberDatePatterns().day).resolve()
+                    val lastRead = readLabel(read.readAt.toString(), rememberDatePatterns().day).resolve()
 
-                    NrListRow(NrRowSpec(read.novelTitle,
-                        stringResource(R.string.feed_book_chapter_title, read.chapterNumber, lastRead),
-                        onClick = { events.pickRecent(read) },
+                    NrListRow(NrRowSpec(read.title,
+                        stringResource(R.string.feed_book_chapter_title, read.lastRead?.shownNumber ?: 0, lastRead),
+                        onClick = { events.pickNovel(read) },
                         clickLabel = stringResource(R.string.feed_link_novel_description)),
-                        leading = { BookThumb(read.novelCoverImageUrl) })
+                        leading = { BookThumb(read.cover) })
                 }
             }
         }
@@ -104,12 +102,17 @@ private fun NovelLinkList(choices: NovelLinkChoices, events: NovelLinkEvents) {
 }
 
 /** « Ch. 12 · Auteur » for a novel the member read, the author alone otherwise. */
-internal fun foundLine(novel: AnchorNovelResponse): UiText? = when {
-    novel.chapterNumber != null && novel.author != null -> UiText.Resource(R.string.feed_novel_chapter_author_line,
-        listOf(novel.chapterNumber, novel.author))
-    novel.author != null -> UiText.Raw(novel.author)
-    novel.chapterNumber != null -> UiText.Resource(R.string.feed_book_chapter_number, listOf(novel.chapterNumber))
-    else -> null
+internal fun foundLine(novel: PickNovel): UiText? {
+    val chapter = novel.lastRead?.shownNumber
+    val author = novel.author?.takeIf { it.isNotBlank() }
+
+    return when {
+        chapter != null && author != null -> UiText.Resource(R.string.feed_novel_chapter_author_line,
+            listOf(chapter, author))
+        author != null -> UiText.Raw(author)
+        chapter != null -> UiText.Resource(R.string.feed_book_chapter_number, listOf(chapter))
+        else -> null
+    }
 }
 
 /** « lu il y a 2 h » today, « lu hier », then « lu le 2 déc. ». */

@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.messages.bubble
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,7 +33,10 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
+import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
@@ -53,7 +58,7 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 
 /** What a message shows: a bubble of text, or, without one, an emoji run, a GIF or a shared card. */
 @Composable
-internal fun BubbleBody(item: BubbleItem, events: BubbleEvents) {
+internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, hold: () -> Unit = {}) {
     val msg = item.message
     val share = msg.share
     val post = msg.post
@@ -71,7 +76,7 @@ internal fun BubbleBody(item: BubbleItem, events: BubbleEvents) {
         share != null && veil != null -> HiddenShareCard(share, veil, reveal)
         share != null && msg.kind == MessageKind.QUOTE && !share.quoteText.isNullOrBlank() ->
             events.nav.quoteCard(share, Modifier.width(NrSize.gridMin * 2).clip(MaterialTheme.shapes.large))
-        share != null -> ShareCard(share)
+        share != null -> ShareCard(share, Modifier.shareGestures(item, events, hold))
         msg.gifUrl != null -> MessageGif(msg, item, events)
         isEmojiOnly(msg.text) -> Text(msg.text.orEmpty().trim(),
             style = MaterialTheme.typography.displaySmall)
@@ -160,6 +165,16 @@ private fun DirectMessageResponse.veil(mine: Boolean, revealed: Boolean): NrVeil
         ?: share?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
 
 /** What a tap on a message does: a card opens what it shares, any other message shows its time. */
+/**
+ * A shared book opens on the tap itself: its card waits for no second tap, which would heart the message, and a long
+ * press still holds the message.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.shareGestures(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) = combinedClickable(
+    onLongClick = { if (item.message.id > 0) hold() },
+    onClick = { if (item.message.id > 0) tapMessage(item.message, events) },
+)
+
 internal fun tapMessage(msg: DirectMessageResponse, events: BubbleEvents) {
     val share = msg.share
     val post = msg.post
@@ -169,9 +184,17 @@ internal fun tapMessage(msg: DirectMessageResponse, events: BubbleEvents) {
         share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
         share.spoilerHidden -> events.send(ConversationAction.Reveal(msg.id))
         msg.kind == MessageKind.QUOTE -> events.send(ConversationAction.Anchor(msg.id))
-        share.chapterId != null -> events.nav.onChapter(share.novelId, share.chapterId, null)
-        else -> events.nav.onNovel(share.novelId)
+        else -> openShare(share, events)
     }
+}
+
+/** A shared book opens its chapter, or its novel when the share names no chapter. */
+private fun openShare(share: MessageShareResponse, events: BubbleEvents) {
+    val novel = CommunityNovel(share.novelId, share.novelRef)
+    val chapterId = share.chapterId
+
+    if (chapterId == null) events.nav.onNovel(novel) else events.nav.onChapter(CommunityChapter(novel, chapterId,
+        share.chapterRef))
 }
 
 /** A shared post opens its page; veiled, a tap reveals it; gone, it shows the time as a plain message does. */

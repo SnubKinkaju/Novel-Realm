@@ -1,240 +1,177 @@
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryViewModel.kt.
+// Modified for Novel Realm: manga renamed novel; split as the plan's porting rules say, the pipeline in
+// LibraryPipeline, the selection in LibrarySelection and the changes of a selection in LibraryBatchEdits; one entry
+// for the screen's actions; a removal applied at once with Undo rather than after a dialog; no trackers, downloads or
+// migration until they are ported.
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.ShelfScopeType
-import com.novelrealm.client.model.ShelfSummaryResponse
-import com.novelrealm.mobile.core.data.freshness.Freshness
-import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
-import com.novelrealm.mobile.core.data.library.display.LibrarySnapshotStore
-import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
-import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
-import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
-import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.data.library.shelf.LibraryShelfRepository
+import com.novelrealm.mobile.core.database.driver.SubscriberGate
+import com.novelrealm.mobile.core.database.trace.TraceSection
+import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.library.cache.keepSnapshots
-import com.novelrealm.mobile.feature.library.cache.keepingOnlyOpenTab
-import com.novelrealm.mobile.feature.library.cache.openedOn
-import com.novelrealm.mobile.feature.library.resume.CoverResumes
-import com.novelrealm.mobile.feature.library.selection.LibraryBatchEditor
-import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
-import com.novelrealm.mobile.feature.library.selection.withNotice
-import com.novelrealm.mobile.feature.library.shelves.ShelfWrites
-import com.novelrealm.mobile.feature.library.tabs.missingTabTarget
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
+import com.novelrealm.mobile.feature.library.notice.LibraryNotices
+import com.novelrealm.mobile.feature.library.pipeline.LibraryData
+import com.novelrealm.mobile.feature.library.pipeline.LibraryPipeline
+import com.novelrealm.mobile.feature.library.selection.LibraryBatchEdits
+import com.novelrealm.mobile.feature.library.selection.LibrarySelection
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
-class LibraryViewModel internal constructor(
-    private val library: LibraryBrowseRepository,
-    private val filing: ShelfFilingRepository,
-    private val displayStore: LibraryDisplayStore,
-    private val snapshotStore: LibrarySnapshotStore,
-    private val entries: LibraryRepository,
-    progress: ProgressRepository,
+/**
+ * The library tab: `libraryView` observed once, kept while the tab lives as Mihon's is, and held back while no screen
+ * shows it, so that reading a chapter never queries the library again until the tab shows.
+ */
+class LibraryViewModel(
+    shelfRepository: LibraryShelfRepository,
+    private val libraryPreferences: LibraryPreferences,
+    basePreferences: BasePreferences,
 ) : ViewModel() {
-    private val reader = snapshotStore.currentOwner
-    private val editor = LibraryBatchEditor(library, filing, entries, progress)
-    private val state = MutableStateFlow(LibraryUiState(criteria = displayStore.lastCriteria(),
-        display = displayStore.read()))
-    val uiState: StateFlow<LibraryUiState> = state.asStateFlow()
-    private val covers = CoverResumes(viewModelScope, library.resume) { id, target ->
-        state.update { it.withResumeTarget(id, target) }
-    }
 
-    private val paging = LibraryPaging(viewModelScope, library, displayStore) { transform ->
-        state.updateAndGet(transform)
-    }
+    private val subscriberGate = SubscriberGate()
 
-    private val shelves = ShelfWrites(viewModelScope, filing, { transform -> state.updateAndGet(transform) }) {
-        changed()
-    }
+    private val pipeline = LibraryPipeline(shelfRepository, libraryPreferences, basePreferences)
 
-    /** A pull, a change to the shelves or a new notification, which may announce new chapters, makes it stale. */
-    private val freshness = Freshness()
-    private var unreadNotifications: Long? = null
-    private var refreshJob: Job? = null
-    private var headersJob: Job? = null
+    private val batch = LibraryBatchEdits(shelfRepository)
 
-    init {
-        // Preloaded since the start of the process, the snapshot is usually there already: then this applies it before
-        // the first composition, since the scope's dispatcher runs it at once.
-        viewModelScope.launch {
-            val opened = snapshotStore.read(reader)
-            state.update { it.openedOn(opened) }
-            state.keepSnapshots(snapshotStore, reader, opened)
-        }
-    }
+    private val searchQuery = MutableStateFlow<String?>(null)
+
+    private val selection = MutableStateFlow(LibrarySelection())
+
+    private val dialog = MutableStateFlow<LibraryDialog?>(null)
+
+    private val activeCategoryIndex = MutableStateFlow(libraryPreferences.lastUsedCategory.get())
+
+    private val notices = LibraryNotices(viewModelScope, batch, shelfRepository)
+
+    private val library = pipeline.library(searchQuery)
+        .tracedUntilFirst(TraceSection.LibraryFirst)
+        .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        library,
+        combine(searchQuery, selection, dialog, ::Triple),
+        combine(activeCategoryIndex, pipeline.display(), pipeline.hasActiveFilters(), ::Triple),
+        notices.outcome,
+    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters), outcome ->
+        LibraryUiState(
+            isLoading = library == null,
+            searchQuery = searchQuery,
+            selection = selection.ids,
+            hasActiveFilters = hasActiveFilters,
+            display = display,
+            dialog = dialog,
+            libraryData = library?.data ?: LibraryData(),
+            activeCategoryIndex = activeCategoryIndex,
+            groupedFavorites = library?.groupedFavorites.orEmpty(),
+            notices = outcome.notices,
+            chapterToOpen = outcome.chapterToOpen,
+        )
+    }.stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), LibraryUiState())
 
     fun onAction(action: LibraryAction) {
         when (action) {
-            is LibraryAction.Start -> start(action.unreadNotifications)
-            LibraryAction.Refresh -> refresh(pull = true)
-            is LibraryAction.Browse -> paging.browse(state.value, action.criteria)
-            LibraryAction.LoadMore -> paging.loadMore(state.value)
-            is LibraryAction.VisibleCovers -> covers.show(action.ids)
-            is LibraryAction.SelectScope -> paging.selectScope(state.value, action.invert)
-            is LibraryAction.Select -> state.update { it.select(action.novelId, action.range) }
-            is LibraryAction.ChooseNovels -> {
-                state.update { it.copy(filingShelfId = action.shelfId, selection = emptySet(), rangeAnchor = null) }
-
-                val current = state.value
-                paging.browse(current, current.criteria.copy(scope = ShelfScopeType.ALL, categoryId = null))
-            }
-            LibraryAction.EndSelection -> endSelection()
-            LibraryAction.DismissMessage -> state.update { it.copy(notices = it.notices.drop(1)) }
-            is LibraryAction.ResolveNotice -> resolveNotice(action)
-            is LibraryAction.OpenNovel, is LibraryAction.OpenChapter,
-            LibraryAction.OpenExplore -> Unit
-            else -> edit(action)
+            is LibraryAction.Search -> searchQuery.value = action.query
+            is LibraryAction.ChangePage -> updateActiveCategoryIndex(action.index)
+            is LibraryAction.Selecting -> onSelection(action)
+            LibraryAction.ShowSettings -> dialog.value = LibraryDialog.SettingsSheet
+            LibraryAction.OpenChangeCategory -> openChangeCategoryDialog()
+            LibraryAction.CloseDialog -> dialog.value = null
+            is LibraryAction.SetCategories -> setCategories(action.include, action.exclude)
+            is LibraryAction.MarkRead -> markReadSelection(action.read)
+            LibraryAction.RemoveSelection -> removeSelection()
+            is LibraryAction.NoticeEnded -> notices.end(action.id, action.performed)
+            is LibraryAction.ContinueReading -> notices.continueReading(action.novelId)
+            LibraryAction.ChapterOpened -> notices.chapterOpened()
+            LibraryAction.NothingToPick -> notices.nothingToPick()
         }
     }
 
-    internal suspend fun randomNovel(): Long? {
-        val downloads = state.value.downloads.takeIf { it.filtering }
-
-        return when (val result = library.randomNovel(state.value.criteria, downloads?.let { it::accepts })) {
-            is ApiResult.Success -> result.data
-            is ApiResult.Error -> {
-                state.update { it.withNotice(result.libraryMessage()) }
-                null
-            }
-        }
-    }
-
-    private fun endSelection() {
-        val shelf = state.value.filingShelfId
-        state.update { it.copy(filingShelfId = null, selection = emptySet(), rangeAnchor = null) }
-
-        if (shelf != null && state.value.summary?.categories.orEmpty().any { it.id == shelf }) {
-            val current = state.value
-            paging.browse(current, current.criteria.copy(scope = ShelfScopeType.CATEGORY, categoryId = shelf))
-        }
-    }
-
-    private fun edit(action: LibraryAction) {
+    private fun onSelection(action: LibraryAction.Selecting) {
         when (action) {
-            is LibraryAction.ChangeDisplay -> {
-                displayStore.write(action.display)
-                state.update { it.copy(display = action.display) }
+            is LibraryAction.ToggleSelection -> selection.update { it.toggle(action.categoryId, action.novelId) }
+            is LibraryAction.ToggleRangeSelection -> {
+                val items = uiState.value.getItemsForCategoryId(action.categoryId).map { it.id }
+
+                selection.update { it.toggleRange(action.categoryId, action.novelId, items) }
             }
-            is LibraryAction.ApplyBatch -> apply(action.action)
-            is LibraryAction.ShowDownloads -> state.update { it.withDownloads(action.downloads) }
-            // An update of the library that ended brings new chapters: the library loads again, without the pull.
-            LibraryAction.UpdateFinished -> refresh(pull = false)
-            is LibraryAction.Notify -> state.update { it.withNotice(action.text) }
-            else -> shelves.edit(state.value, action)
+            LibraryAction.SelectAll -> selection.update { it.selectAll(activeItemIds()) }
+            LibraryAction.InvertSelection -> selection.update { it.invert(activeItemIds()) }
+            LibraryAction.ClearSelection -> clearSelection()
         }
     }
 
-    /** A return to the tab reloads the library when it is stale, or when a notification may bring news. */
-    private fun start(unread: Long) {
-        if (unread > (unreadNotifications ?: unread)) freshness.invalidate()
+    private fun updateActiveCategoryIndex(index: Int) {
+        activeCategoryIndex.value = index
 
-        unreadNotifications = unread
-        state.update { it.copy(display = displayStore.read()) }
-
-        if (freshness.fresh) revalidate() else refresh(pull = false)
+        // Coerced here rather than read back from the state, which is derived asynchronously
+        val lastIndex = uiState.value.displayedCategories.lastIndex.coerceAtLeast(0)
+        libraryPreferences.lastUsedCategory.set(index.coerceIn(0, lastIndex))
     }
 
-    /** Within the window only the shelves are asked: a novel added, removed or read elsewhere changes their counts. */
-    private fun revalidate() {
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            val shelves = filing.summary().dataOrNull()
+    private fun activeItemIds(): List<Long> {
+        val state = uiState.value
 
-            if (shelves != null && shelves != state.value.summary) refresh(pull = false)
-        }
+        return state.getItemsForCategoryId(state.activeCategory?.id).map { it.id }
     }
 
-    /**
-     * The shelves, the preference and the remembered tab are asked together, so the grid needs one round trip; a
-     * second page is asked only when the shelves no longer hold the remembered tab. The headers of the covers are asked
-     * again beside them, the novels of the library having perhaps changed, without holding the page.
-     */
-    private fun refresh(pull: Boolean) {
-        refreshJob?.cancel()
-        headersJob?.cancel()
-        covers.refresh()
-        freshness.invalidate()
-        state.update { it.copy(refreshing = pull, display = displayStore.read()) }
-        headersJob = viewModelScope.launch {
-            val headers = entries.coverHeaders()
-
-            state.update { it.copy(coverHeaders = headers) }
-        }
-
-        refreshJob = viewModelScope.launch {
-            val shelves = async { filing.summary() }
-            val preference = async { filing.preference() }
-            val remembered = paging.browse(state.value, state.value.criteria, refresh = true)
-            val summary = shelves.await()
-            state.update { it.withOverview(summary, preference.await()) }
-
-            val moved = retarget(summary.dataOrNull())?.let { paging.browse(state.value, it, refresh = true) }
-            (moved ?: remembered).join()
-
-            if (state.value.error == null && state.value.overviewError == null) freshness.loaded()
-        }
+    private fun clearSelection() {
+        selection.value = LibrarySelection()
     }
 
-    /** The first tab, when the shelves just loaded no longer hold the open one; filing a shelf keeps its scope. */
-    private fun retarget(summary: ShelfSummaryResponse?): LibraryCriteria? =
-        summary?.takeIf { state.value.filingShelfId == null }?.let { missingTabTarget(state.value.criteria, it) }
+    /** The novels selected, read from [selection] rather than the state, which may still hold the previous one. */
+    private fun selectedItems() = selection.value.ids.mapNotNull { uiState.value.libraryData.favoritesById[it] }
 
-    /** A change to the shelves: only the open tab is still trusted, and the library loads again. */
-    private fun changed() {
-        state.update { it.keepingOnlyOpenTab() }
-        refresh(pull = false)
+    private fun openChangeCategoryDialog() {
+        val items = selectedItems()
+        val choices = batch.categoryChoices(items, uiState.value.displayedCategories)
+
+        dialog.value = LibraryDialog.ChangeCategory(items.map { it.id }, choices)
     }
 
-    private fun apply(action: LibrarySelectionAction) {
-        if (state.value.busy) return
+    private fun setCategories(include: List<Long>, exclude: List<Long>) {
+        val moved = (dialog.value as? LibraryDialog.ChangeCategory)?.novelIds.orEmpty()
+        val items = moved.mapNotNull { uiState.value.libraryData.favoritesById[it] }
 
-        val criteria = state.value.criteria
-        val before = state.value.selectedItems
-        state.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            val outcome = editor.applySelection(action, before, criteria)
-            state.update {
-                var ready = it.copy(busy = false, selection = it.selection - outcome.completed,
-                    rangeAnchor = it.rangeAnchor?.takeUnless { anchor -> anchor.novelId in outcome.completed })
-                val receipt = outcome.receipt
-
-                if (receipt.message != null) ready = ready.withNotice(receipt.message, receipt.undo)
-                outcome.error?.let { error -> ready.withNotice(error.libraryMessage()) } ?: ready
-            }
-
-            if (outcome.error == null && state.value.filingShelfId != null) endSelection()
-            changed()
-        }
+        dialog.value = null
+        clearSelection()
+        viewModelScope.launch { batch.setCategories(items, include, exclude) }
     }
 
-    private fun resolveNotice(action: LibraryAction.ResolveNotice) {
-        val notice = state.value.notices.firstOrNull { it.id == action.id } ?: return
-        state.update { current -> current.copy(notices = current.notices - notice) }
+    private fun markReadSelection(read: Boolean) {
+        val ids = selection.value.ids
 
-        if (!action.undo || notice.undo.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch { batch.markRead(ids, read) }
+    }
 
-        viewModelScope.launch {
-            val failures = notice.undo.mapNotNull { editor.undo(it) }
-            failures.firstOrNull()?.let { first ->
-                val retry = failures.mapNotNull { it.retry }
-                state.update { it.withNotice(first.message, retry, retry = true) }
-            }
+    private fun removeSelection() {
+        val items = selectedItems()
 
-            changed()
-        }
+        clearSelection()
+        notices.remove(items)
     }
 
     companion object {
@@ -242,14 +179,8 @@ class LibraryViewModel internal constructor(
             initializer {
                 val container = appContainer()
 
-                LibraryViewModel(
-                    container.libraryBrowseRepository,
-                    container.shelfFilingRepository,
-                    container.libraryDisplayStore,
-                    container.librarySnapshotStore,
-                    container.libraryRepository,
-                    container.progressRepository,
-                )
+                LibraryViewModel(container.library.shelfRepository, container.libraryPreferences,
+                    container.basePreferences)
             }
         }
     }

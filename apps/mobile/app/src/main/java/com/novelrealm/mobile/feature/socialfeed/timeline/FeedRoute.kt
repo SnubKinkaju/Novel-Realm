@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -26,7 +27,7 @@ data class FeedNavigation(
     val readers: () -> Unit,
     val messages: () -> Unit,
     val member: (Long) -> Unit,
-    val novel: (Long) -> Unit,
+    val novel: (CommunityNovel) -> Unit,
     val post: (PostRoute) -> Unit,
     val media: (SocialPostResponse, Int) -> Unit,
     val compose: () -> Unit = {},

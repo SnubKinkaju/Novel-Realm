@@ -12,7 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.novelrealm.client.model.ChapterResponse
+import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
@@ -26,7 +26,7 @@ import com.novelrealm.mobile.core.ui.novel.chapterLine
  * now, which a check marks. A tap names it and closes the sheet.
  */
 @Composable
-fun ChapterPicker(choices: ChapterChoices, pick: (ChapterResponse?) -> Unit, modifier: Modifier = Modifier) {
+fun ChapterPicker(choices: ChapterChoices, pick: (PickChapter?) -> Unit, modifier: Modifier = Modifier) {
     val chapters = choices.chapters
 
     if (chapters == null) {
@@ -44,15 +44,18 @@ fun ChapterPicker(choices: ChapterChoices, pick: (ChapterResponse?) -> Unit, mod
                 trailing = { Picked(choices.current == null) })
         }
 
-        items(chapters, key = { it.id }) { chapter ->
-            NrListRow(NrRowSpec(chapterLine(chapter.title, chapter.chapterNumber, short = true).resolve(),
-                onClick = { pick(chapter) }), trailing = { Picked(chapter.id == choices.current) })
+        items(chapters, key = { it.chapterId }) { chapter ->
+            val number = chapter.shownNumber
+            val line = number?.let { chapterLine(chapter.name, it, short = true).resolve() } ?: chapter.name
+
+            NrListRow(NrRowSpec(line, onClick = { pick(chapter) }),
+                trailing = { Picked(chapter.chapterId == choices.current) })
         }
     }
 }
 
 /** The chapters of the novel named, null while they load, and the chapter named now, null for the whole novel. */
-data class ChapterChoices(val chapters: List<ChapterResponse>?, val current: Long?)
+data class ChapterChoices(val chapters: List<PickChapter>?, val current: Long?)
 
 @Composable
 private fun Picked(picked: Boolean) {
@@ -63,8 +66,8 @@ private fun Picked(picked: Boolean) {
 }
 
 /** The list opens with the chapter named now a few rows down, « Roman entier » being the first row. */
-internal fun openingIndex(chapters: List<ChapterResponse>, current: Long?): Int {
-    val index = chapters.indexOfFirst { it.id == current }
+internal fun openingIndex(chapters: List<PickChapter>, current: Long?): Int {
+    val index = chapters.indexOfFirst { it.chapterId == current }
 
     return if (index < 0) 0 else (index + 1 - ROWS_ABOVE).coerceAtLeast(0)
 }

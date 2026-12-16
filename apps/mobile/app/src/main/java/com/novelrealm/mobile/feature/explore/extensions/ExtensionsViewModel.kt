@@ -9,9 +9,9 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/
 // ExtensionsViewModel.kt.
-// Modified for Novel Realm: a site is added at once, with no download, install step or update, and removed from its
-// details; the search filters a list of a few dozen sites at each key, without Mihon's delay; a failed refresh says so
-// in a notice, where Mihon shows a toast.
+// Modified for Novel Realm: a site is added at once, with no download, install step or update, and removed at once,
+// from its details or a long press; the search filters a list of a few dozen sites at each key, without Mihon's
+// delay; a failed refresh says so in a notice, where Mihon shows a toast.
 package com.novelrealm.mobile.feature.explore.extensions
 
 import androidx.lifecycle.ViewModel
@@ -54,6 +54,7 @@ class ExtensionsViewModel(private val extensionListRepository: ExtensionListRepo
         when (action) {
             is ExtensionsAction.Search -> query.value = action.query
             is ExtensionsAction.Add -> extensionListRepository.setAdded(action.key, added = true)
+            is ExtensionsAction.Remove -> extensionListRepository.setAdded(action.key, added = false)
             ExtensionsAction.Refresh -> refresh()
             is ExtensionsAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
         }

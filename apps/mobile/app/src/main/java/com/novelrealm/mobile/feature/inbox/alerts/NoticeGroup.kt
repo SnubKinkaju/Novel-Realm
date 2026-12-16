@@ -8,7 +8,6 @@ import java.time.ZoneId
 internal const val KIND_REPLY = "COMMENT_REPLY"
 internal const val KIND_MENTION = "MENTION"
 internal const val KIND_REACTION = "REACTION"
-internal const val KIND_CHAPTER = "NEW_CHAPTER"
 internal const val KIND_FOLLOWER = "NEW_FOLLOWER"
 internal const val KIND_REQUEST = "FOLLOW_REQUEST"
 internal const val KIND_ACCEPTED = "FOLLOW_REQUEST_ACCEPTED"

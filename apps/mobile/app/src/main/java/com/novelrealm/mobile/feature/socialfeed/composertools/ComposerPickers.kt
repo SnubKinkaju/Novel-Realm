@@ -1,27 +1,29 @@
 package com.novelrealm.mobile.feature.socialfeed.composertools
 
-import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
-import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.passage.QuoteFilter
+import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.socialfeed.composer.ComposerSheet
 import com.novelrealm.mobile.feature.socialfeed.composer.ComposerUiState
-import com.novelrealm.mobile.feature.socialfeed.composer.recentReads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-private const val RECENT_NOVELS = 6
+/** The novels « Lus récemment » lists. */
+private const val RECENT_NOVELS = 10
 
-/** The sheets of the composer, and what each lists once it opens: the quotes, the novels or the chapters. */
+/**
+ * The sheets of the composer, and what each lists once it opens: the quotes of the server, and the novels and the
+ * chapters of the phone (decision D13), its library, History and every novel opened.
+ */
 internal class ComposerPickers(
     private val scope: CoroutineScope,
-    private val composer: ComposerRepository,
-    private val reading: ComposerReadingRepository,
+    private val picks: CommunityPickRepository,
+    private val quotes: QuoteRepository,
     private val state: StateFlow<ComposerUiState>,
     private val update: ((ComposerUiState) -> ComposerUiState) -> Unit,
 ) {
@@ -43,52 +45,38 @@ internal class ComposerPickers(
         search = scope.launch {
             delay(wait)
 
-            (composer.novels(query) as? ApiResult.Success)?.let { result ->
-                update { it.copy(novels = result.data) }
-            }
+            val novels = picks.novels(query)
+
+            update { it.copy(novels = novels) }
         }
     }
 
-    /** The sheet opens on the novels read last; the library waits behind them for a member without history. */
     private fun openBooks() {
-        val reopened = state.value.query.isNotEmpty()
-
         update { it.copy(query = "") }
-
-        if (state.value.novels.isEmpty() || reopened) searchNovels("", 0)
-
-        if (state.value.recent != null) return
-
         scope.launch {
-            val history = (reading.recentReadings() as? ApiResult.Success)?.data?.content.orEmpty()
+            val novels = picks.novels("")
 
-            update { it.copy(recent = recentReads(history, RECENT_NOVELS)) }
+            update { it.copy(novels = novels, recent = novels.filter { n -> n.readAt != null }.take(RECENT_NOVELS)) }
         }
     }
 
     private fun loadChapters() {
-        val novel = state.value.draft.book?.novelId ?: return
+        val novelId = state.value.draft.book?.localNovelId?.takeIf { it > 0 } ?: return
 
         update { it.copy(chapters = null) }
         scope.launch {
-            val chapters = reading.orderedChapters(novel)
+            val chapters = picks.chapters(novelId)
 
-            update {
-                it.copy(chapters = chapters.orEmpty(), message = UiText.Resource(
-                    R.string.feed_chapter_load_failed_message,
-                ).takeIf {
-                    chapters == null
-                })
-            }
+            update { it.copy(chapters = chapters) }
         }
     }
 
-    /** The member's quotes not published yet, of the novel already named if there is one. */
+    /** The member's quotes not published yet, of the novel already named if the server knows it. */
     private fun loadQuotes() {
         scope.launch {
-            val novel = state.value.draft.book?.novelId.takeIf { state.value.draft.card == null }
+            val novel = state.value.draft.book?.serverNovelId.takeIf { state.value.draft.card == null }
 
-            when (val result = reading.quotes(novel)) {
+            when (val result = quotes.list(QuoteFilter(novelId = novel), 0)) {
                 is ApiResult.Success -> update { page ->
                     page.copy(quotes = result.data.content.filter { it.publishedPostId == null })
                 }

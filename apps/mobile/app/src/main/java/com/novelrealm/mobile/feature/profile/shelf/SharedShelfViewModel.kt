@@ -5,10 +5,10 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.ShowcaseNovelResponse
+import com.novelrealm.client.model.SharedShelfNovelResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
@@ -25,10 +25,10 @@ sealed interface SharedShelfAction {
     data object Returned : SharedShelfAction
 }
 
-class SharedShelfViewModel(memberId: Long, shelfId: Long, members: MemberRepository, display: LibraryDisplayStore) :
+class SharedShelfViewModel(memberId: Long, shelfId: Long, members: MemberRepository, display: LibraryPreferences) :
     ViewModel() {
-    private val layout = display.read().layout
-    private val pager = ProfilePager(viewModelScope, ShowcaseNovelResponse::id) { cursor ->
+    private val layout = display.displayMode.get()
+    private val pager = ProfilePager(viewModelScope, SharedShelfNovelResponse::entryId) { cursor ->
         when (val result = members.shelf(memberId, shelfId, cursor)) {
             is ApiResult.Error -> result
             is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.items, result.data.nextCursor))
@@ -55,7 +55,7 @@ class SharedShelfViewModel(memberId: Long, shelfId: Long, members: MemberReposit
                 val container = appContainer()
                 val route = createSavedStateHandle().toRoute<SharedShelfRoute>()
                 SharedShelfViewModel(route.userId, route.shelfId, container.memberRepository,
-                    container.libraryDisplayStore)
+                    container.libraryPreferences)
             }
         }
     }

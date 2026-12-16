@@ -11,8 +11,8 @@
 // (BrowseSourceContent) and components/BrowseSourceComfortableGrid.kt, BrowseSourceCompactGrid.kt and
 // BrowseSourceList.kt.
 // Modified for Novel Realm: one lazy grid of the kit for the three modes, and the failure of a next page in the
-// footer of the grid, where Mihon shows a snackbar; a next page with nothing ends the list. The server is asked which
-// novels it knows as each page arrives, all of the page at once.
+// footer of the grid, where Mihon shows a snackbar; a next page with nothing ends the list; each card collects its row
+// with the lifecycle of the screen.
 package com.novelrealm.mobile.feature.explore.novelgrid
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,19 +24,17 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.sheetreport.SourcePage
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.browse.NoResultsException
-import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.designsystem.grid.GridSelection
 import com.novelrealm.mobile.core.designsystem.grid.LazyLibraryGrid
 import com.novelrealm.mobile.core.designsystem.grid.LibraryGridLayout
@@ -47,12 +45,10 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.siteerror.siteErrorText
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryAction
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
-import com.novelrealm.mobile.feature.explore.shelving.rememberCover
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-internal fun SourceNovelGrid(novels: LazyPagingItems<SNovel>, display: NovelGridDisplay,
+internal fun SourceNovelGrid(novels: LazyPagingItems<StateFlow<Novel>>, display: NovelGridDisplay,
     modifier: Modifier = Modifier) {
     val refresh = novels.loadState.refresh
     // Saved with the screen, and above the states shown before the first novels, as Mihon's grid: back from a novel or
@@ -62,17 +58,13 @@ internal fun SourceNovelGrid(novels: LazyPagingItems<SNovel>, display: NovelGrid
     when {
         novels.itemCount == 0 && refresh is LoadState.Loading -> LoadingScreen(modifier)
         novels.itemCount == 0 -> EmptyScreen(emptyMessage(refresh), modifier, emptyActions(novels, display))
-        else -> {
-            SideEffect(novels.itemCount) { display.membership.lookUp(display.sourceId, novels.itemSnapshotList) }
-
-            LazyLibraryGrid(LibraryGridLayout(display.layout == BrowseLayout.List, display.columns), grid,
-                modifier.fillMaxSize()) {
-                items(novels.itemCount, key = novels.itemKey { it.url }, contentType = { "novel" }) { index ->
-                    novels[index]?.let { novel -> GridNovel(novel, display) }
-                }
-
-                appendFooter(novels)
+        else -> LazyLibraryGrid(LibraryGridLayout(display.layout == BrowseLayout.List, display.columns), grid,
+            modifier.fillMaxSize()) {
+            items(novels.itemCount, key = novels.itemKey { it.value.id }, contentType = { "novel" }) { index ->
+                novels[index]?.let { novel -> GridNovel(novel, display) }
             }
+
+            appendFooter(novels)
         }
     }
 }
@@ -84,14 +76,15 @@ private fun emptyMessage(refresh: LoadState): String = when {
 }
 
 @Composable
-private fun emptyActions(novels: LazyPagingItems<SNovel>, display: NovelGridDisplay): List<EmptyScreenCommand> =
+private fun emptyActions(novels: LazyPagingItems<StateFlow<Novel>>, display: NovelGridDisplay):
+    List<EmptyScreenCommand> =
     listOfNotNull(
         EmptyScreenCommand(stringResource(R.string.common_retry), Icons.Outlined.Refresh, novels::refresh),
         display.openWebView?.let { EmptyScreenCommand(stringResource(R.string.explore_open_webview_label),
             Icons.Outlined.Public, it) },
     )
 
-private fun LazyGridScope.appendFooter(novels: LazyPagingItems<SNovel>) {
+private fun LazyGridScope.appendFooter(novels: LazyPagingItems<StateFlow<Novel>>) {
     val append = novels.loadState.append
     val failed = append is LoadState.Error && append.error !is NoResultsException
 
@@ -103,34 +96,26 @@ private fun LazyGridScope.appendFooter(novels: LazyPagingItems<SNovel>) {
     }
 }
 
+/** A card, drawn from its row as it is now: Mihon's collected state of a manga of the browse. */
 @Composable
-private fun GridNovel(novel: SNovel, display: NovelGridDisplay) {
-    val membership = display.membership
-    val page = remember(display.sourceId, novel.url) { SourcePage(display.sourceId, novel.url) }
-    val place by membership.rememberCover(page)
-    val look = SourceCoverLook(display.layout, place.known, place.inLibrary, display.headers, place.busy)
-    val hold = { membership.onAction(BrowseLibraryAction.Hold(page, novel)) }
-    val holdLabel = stringResource(if (place.inLibrary) R.string.ui_novel_remove_description
+private fun GridNovel(row: StateFlow<Novel>, display: NovelGridDisplay) {
+    val novel by row.collectAsStateWithLifecycle()
+    val holdLabel = stringResource(if (novel.favorite) R.string.ui_novel_remove_description
         else R.string.ui_novel_add_description)
 
-    SourceCover(novel, look, GridSelection(false, { display.openNovel(novel, place.known?.novelId) }, hold, holdLabel))
+    SourceCover(novel, SourceCoverLook(display.layout),
+        GridSelection(false, { display.openNovel(novel.id) }, { display.holdNovel(novel) }, holdLabel))
 }
 
-/** Asks the server about the novels of [sourceId] loaded so far; those it answered lately are not asked again. */
-internal fun BrowseMembership.lookUp(sourceId: Long, novels: List<SNovel?>) =
-    onAction(BrowseLibraryAction.LookUp(novels.mapNotNull { novel -> novel?.let { SourcePage(sourceId, it.url) } }))
-
 /**
- * How the novels of a site show: the display mode, the covers per row and the [headers] of their covers, their place
- * in the library, and where a novel, the page of the server's novel when it knows it, or the site opens.
+ * How the novels of a site show: the display mode and the covers per row, where a novel or the site opens, and what a
+ * long press does to a novel.
  */
 @Immutable
 internal data class NovelGridDisplay(
     val layout: BrowseLayout,
     val columns: Int,
-    val sourceId: Long,
-    val membership: BrowseMembership,
-    val openNovel: (novel: SNovel, knownId: Long?) -> Unit,
+    val openNovel: (novelId: Long) -> Unit,
     val openWebView: (() -> Unit)?,
-    val headers: Map<String, String> = emptyMap(),
+    val holdNovel: (novel: Novel) -> Unit = {},
 )

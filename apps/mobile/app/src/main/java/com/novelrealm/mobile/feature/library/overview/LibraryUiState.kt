@@ -1,155 +1,93 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryViewModel.kt
+// (State and Dialog).
+// Modified for Novel Realm: manga renamed novel; the display preferences in one value; the notices of the screen and
+// the chapter a resume button found kept in the state, which the screen shows then acknowledges; the title of the bar
+// left for the screen to word.
 package com.novelrealm.mobile.feature.library.overview
 
-import com.novelrealm.client.model.LibraryBrowseResponse
-import com.novelrealm.client.model.LibraryItemResponse
-import com.novelrealm.client.model.ResumeChapter
-import com.novelrealm.client.model.ShelfPreferenceResponse
-import com.novelrealm.client.model.ShelfScopeType
-import com.novelrealm.client.model.ShelfSummaryResponse
-import com.novelrealm.mobile.core.data.library.display.LibraryDisplay
-import com.novelrealm.mobile.core.data.library.entry.LibraryCriteria
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.isConnectionFailure
-import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.error.withoutStatusText
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.feature.library.cache.LibraryTabPage
-import com.novelrealm.mobile.feature.library.cache.keptFor
-import com.novelrealm.mobile.feature.library.download.LibraryDownloadUiState
-import com.novelrealm.mobile.feature.library.selection.LibraryNotice
-import com.novelrealm.mobile.feature.library.tabs.tabKey
+import androidx.compose.runtime.Immutable
+import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
+import com.novelrealm.mobile.feature.library.notice.LibraryNotice
+import com.novelrealm.mobile.feature.library.pipeline.LibraryData
+import com.novelrealm.mobile.feature.library.pipeline.LibraryDisplay
+import com.novelrealm.mobile.feature.library.pipeline.LibraryItem
 
-data class LibraryRangeAnchor(val scope: ShelfScopeType, val categoryId: Long?, val novelId: Long)
-
+@Immutable
 data class LibraryUiState(
-    val criteria: LibraryCriteria = LibraryCriteria(),
-    val summary: ShelfSummaryResponse? = null,
-    val result: LibraryBrowseResponse? = null,
-    val items: List<LibraryItemResponse> = emptyList(),
-    val preference: ShelfPreferenceResponse? = null,
-    val resumeTargets: Map<Long, ResumeChapter> = emptyMap(),
-    val display: LibraryDisplay = LibraryDisplay(),
+    val isLoading: Boolean = true,
+    val searchQuery: String? = null,
     val selection: Set<Long> = emptySet(),
-    val rangeAnchor: LibraryRangeAnchor? = null,
-    val filingShelfId: Long? = null,
-    val busy: Boolean = false,
-    val loading: Boolean = false,
-    val loadingMore: Boolean = false,
-    val overviewError: UiText? = null,
-    val error: UiText? = null,
-    val offline: Boolean = false,
-    val overviewOffline: Boolean = false,
-    val pageError: UiText? = null,
-    val refreshing: Boolean = false,
-    val lastSyncMillis: Long? = null,
-    val writingShelf: Boolean = false,
-    val shelfError: UiText? = null,
+    val hasActiveFilters: Boolean = false,
+    val display: LibraryDisplay = LibraryDisplay(),
+    val dialog: LibraryDialog? = null,
+    val libraryData: LibraryData = LibraryData(),
+    val activeCategoryIndex: Int = 0,
+    val groupedFavorites: Map<Category, List<Long>> = emptyMap(),
     val notices: List<LibraryNotice> = emptyList(),
-    val downloads: LibraryDownloadUiState = LibraryDownloadUiState(),
-    val tabPages: Map<String, LibraryTabPage> = emptyMap(),
-    val coverHeaders: Map<Long, Map<String, String>> = emptyMap(),
+    val chapterToOpen: Long? = null,
 ) {
-    val message: UiText? get() = notices.firstOrNull()?.text
-    val filtered: Boolean get() = criteria.query.isNotBlank() || criteria.status != null || criteria.unread ||
-        criteria.excludeUnread
-    val selecting: Boolean get() = selection.isNotEmpty() || filingShelfId != null
-    val canLoadMore: Boolean
-        get() = !loading && !loadingMore && result.let { it != null && criteria.page + 1 < it.items.totalPages }
+    val displayedCategories: List<Category> = groupedFavorites.keys.toList()
 
-    /** The loaded novels the grid shows, those the « Téléchargés » filter accepts: every selection reads them. */
-    val visibleItems: List<LibraryItemResponse> by lazy { downloads.shown(items) }
+    val coercedActiveCategoryIndex: Int =
+        activeCategoryIndex.coerceIn(0, displayedCategories.lastIndex.coerceAtLeast(0))
 
-    val selectedItems: List<LibraryItemResponse> get() = visibleItems.filter { it.novel.id in selection }
-}
+    val activeCategory: Category? = displayedCategories.getOrNull(coercedActiveCategoryIndex)
 
-/** The library with its downloads: a novel the « Téléchargés » filter now hides leaves the selection. */
-internal fun LibraryUiState.withDownloads(downloads: LibraryDownloadUiState): LibraryUiState =
-    copy(downloads = downloads).keepingVisibleSelection()
+    val isLibraryEmpty: Boolean = libraryData.favorites.isEmpty()
 
-/** The state with its selection and its range anchor kept to the novels the grid shows. */
-internal fun LibraryUiState.keepingVisibleSelection(): LibraryUiState {
-    val visible = visibleItems.mapTo(HashSet()) { it.novel.id }
+    val selectionMode: Boolean = selection.isNotEmpty()
 
-    return copy(selection = selection.filterTo(LinkedHashSet()) { it in visible },
-        rangeAnchor = rangeAnchor?.takeIf { it.novelId in visible })
-}
+    val selectedItems: List<LibraryItem> get() = selection.mapNotNull { libraryData.favoritesById[it] }
 
-/** The shelves and the addition preference just asked, each kept from before when its request failed. */
-internal fun LibraryUiState.withOverview(shelves: ApiResult<ShelfSummaryResponse>,
-    preference: ApiResult<ShelfPreferenceResponse>): LibraryUiState {
-    val failure = listOf(shelves, preference).filterIsInstance<ApiResult.Error>().firstOrNull()
+    /** Mihon's tabs show while asked for, and while a search runs, so that its matches in each category show. */
+    val showPageTabs: Boolean = display.showCategoryTabs || !searchQuery.isNullOrEmpty()
 
-    return copy(
-        summary = shelves.dataOrNull() ?: summary,
-        preference = preference.dataOrNull() ?: this.preference,
-        overviewError = failure?.libraryMessage(),
-        overviewOffline = failure?.isConnectionFailure == true,
-    )
-}
+    /** Mihon hides the row when its only tab would be the default category. */
+    val showTabRow: Boolean = showPageTabs &&
+        (displayedCategories.size > 1 || displayedCategories.firstOrNull()?.isSystemCategory == false)
 
-internal fun LibraryUiState.withResumeTarget(id: Long, target: ResumeChapter?) =
-    copy(resumeTargets = if (target == null) resumeTargets - id else resumeTargets + (id to target))
+    fun getItemsForCategoryId(categoryId: Long?): List<LibraryItem> {
+        val category = displayedCategories.find { it.id == categoryId } ?: return emptyList()
 
-internal fun ApiResult.Error.libraryMessage(): UiText = when {
-    reason == LIBRARY_SELECTION_CHANGED -> UiText.Resource(R.string.library_selection_changed_message)
-    code == null -> withoutStatusText(UiText.Resource(R.string.library_connection_retry_message))
-    else -> toUiText()
-}
-
-internal const val LIBRARY_SELECTION_CHANGED = "library.selection.changed"
-
-internal fun LibraryUiState.select(novelId: Long, range: Boolean = false): LibraryUiState {
-    val anchor = LibraryRangeAnchor(criteria.scope, criteria.categoryId, novelId)
-    val selected = when {
-        range -> rangeTo(novelId)
-        novelId in selection -> selection - novelId
-        else -> selection + novelId
+        return getItemsForCategory(category)
     }
 
-    return copy(selection = selected, rangeAnchor = anchor.takeIf { novelId in selected })
-}
+    fun getItemsForCategory(category: Category): List<LibraryItem> =
+        groupedFavorites[category].orEmpty().mapNotNull { libraryData.favoritesById[it] }
 
-private fun LibraryUiState.rangeTo(novelId: Long): Set<Long> {
-    val ids = visibleItems.map { it.novel.id }
-    val anchor = rangeAnchor?.takeIf {
-        it.scope == criteria.scope && it.categoryId == criteria.categoryId && it.novelId in selection
+    fun getItemCountForCategory(category: Category): Int? =
+        if (display.showNovelCount || !searchQuery.isNullOrEmpty()) groupedFavorites[category]?.size else null
+
+    /** The bar's title: the category shown when no tabs name it, and the count asked for. */
+    fun toolbarTitle(page: Int): LibraryToolbarTitle {
+        val category = displayedCategories.getOrNull(page) ?: return LibraryToolbarTitle()
+        val count = when {
+            !display.showNovelCount -> null
+            !display.showCategoryTabs -> getItemCountForCategory(category)
+            else -> libraryData.favorites.size
+        }
+
+        return LibraryToolbarTitle(category.takeUnless { display.showCategoryTabs }, count)
     }
-
-    val start = ids.indexOf(anchor?.novelId)
-    val end = ids.indexOf(novelId)
-
-    if (start < 0 || end < 0) return selection + novelId
-
-    return selection + ids.subList(minOf(start, end), maxOf(start, end) + 1)
 }
 
-internal fun LibraryUiState.allSelected(): Set<Long> = visibleItems.mapTo(linkedSetOf()) { it.novel.id }
+/** The category the bar names, null for the library's own name, and the count of novels beside it. */
+data class LibraryToolbarTitle(val category: Category? = null, val count: Int? = null)
 
-internal fun LibraryUiState.inverted(): Set<Long> = visibleItems.asSequence().map { it.novel.id }
-    .filterNot { it in selection }.toCollection(linkedSetOf())
+sealed interface LibraryDialog {
+    data object SettingsSheet : LibraryDialog
 
-/**
- * The state while [first] loads. A tab opened again starts from what it last showed; a change of filter or sort on the
- * open tab forgets every kept tab, which answered the old one.
- */
-internal fun LibraryUiState.loadingCriteria(first: LibraryCriteria, same: Boolean): LibraryUiState {
-    val kept = if (same) null else tabPages.keptFor(first)
-    val refiltered = !same && first.tabKey == criteria.tabKey
-
-    return copy(
-        criteria = first,
-        loading = true,
-        loadingMore = false,
-        pageError = null,
-        error = null,
-        offline = false,
-        items = if (same) items else kept?.items.orEmpty(),
-        result = if (same) result else kept?.result,
-        rangeAnchor = rangeAnchor.takeIf { same },
-        selection = if (same) selection else emptySet(),
-        tabPages = if (refiltered) emptyMap() else tabPages,
-    )
+    data class ChangeCategory(val novelIds: List<Long>, val initialSelection: List<CheckboxChoice<Category>>) :
+        LibraryDialog
 }
+

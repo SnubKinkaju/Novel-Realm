@@ -9,8 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/manga/
 // MigrateMangaViewModel.kt.
-// Modified for Novel Realm: the novels are those of the server's library whose edition is on the site, read again on
-// each return to the screen as Mihon's list follows its database; an error shows on the screen rather than in a toast.
+// Modified for Novel Realm: manga renamed novel; the source is named by the key of its site, its novels are the
+// favorites of the phone's database under it; a selection of several novels as the screen offers it.
 package com.novelrealm.mobile.feature.explore.migratenovels
 
 import androidx.lifecycle.SavedStateHandle
@@ -19,66 +19,50 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
-import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.ui.backstack.toRoute
-import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-/** Mihon's novels of a source to migrate: the novels of the library on the site, by title, and those selected. */
+/** Mihon's novels of a source to migrate: the library's novels of the source, by title, and those selected. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MigrateNovelsViewModel(
-    private val libraryEditionRepository: LibraryEditionRepository,
-    private val extensionIndexRepository: ExtensionIndexRepository,
+    getFavorites: GetFavorites,
+    sourceRepository: SourceRepository,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val siteKey = saved.toRoute<MigrateNovelsRoute>().siteKey
-    private val state = MutableStateFlow(MigrateNovelsUiState(sourceName = siteKey))
-    val uiState: StateFlow<MigrateNovelsUiState> = state.asStateFlow()
+    private val selection = MutableStateFlow<Set<Long>>(emptySet())
+    private val source = flow { emit(sourceRepository.getSourceByKey(siteKey)) }
 
-    init {
-        viewModelScope.launch { load() }
-    }
+    val uiState: StateFlow<MigrateNovelsUiState> = combine(source, source.flatMapLatest { stored ->
+        stored?.let { getFavorites.subscribe(it.id) } ?: flowOf(emptyList())
+    }, selection) { stored, favorites, selected ->
+        val novels = favorites.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            .map { MigratableNovel(it.id, it.title, it.thumbnailUrl) }
+
+        MigrateNovelsUiState(isLoading = false, sourceName = stored?.name ?: siteKey, novels = novels,
+            selection = selected.filterTo(HashSet()) { id -> novels.any { it.id == id } })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MigrateNovelsUiState(sourceName = siteKey))
 
     fun onAction(action: MigrateNovelsAction) {
         when (action) {
-            is MigrateNovelsAction.ToggleSelection -> state.update { current ->
-                val selected = action.novelId in current.selection
-
-                current.copy(selection = if (selected) current.selection - action.novelId
-                    else current.selection + action.novelId)
+            is MigrateNovelsAction.ToggleSelection -> selection.update { current ->
+                if (action.novelId in current) current - action.novelId else current + action.novelId
             }
-            MigrateNovelsAction.ClearSelection -> state.update { it.copy(selection = emptySet()) }
-            MigrateNovelsAction.Reload -> {
-                state.update { if (it.error == null) it else it.copy(isLoading = true, error = null) }
-                viewModelScope.launch { load() }
-            }
-        }
-    }
-
-    private suspend fun load() {
-        if (extensionIndexRepository.catalog.value == ExtensionCatalog.EMPTY) extensionIndexRepository.load()
-
-        val name = extensionIndexRepository.catalog.value.sites.firstOrNull { it.key == siteKey }?.name ?: siteKey
-
-        when (val result = libraryEditionRepository.editions()) {
-            is ApiResult.Success -> state.update { current ->
-                val novels = result.data.filter { it.edition.source == siteKey }
-                    .map { MigratableNovel(it.novel.id, it.novel.title, it.novel.coverImageUrl) }
-                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-
-                current.copy(isLoading = false, sourceName = name, novels = novels,
-                    selection = current.selection.filterTo(HashSet()) { id -> novels.any { it.id == id } })
-            }
-            is ApiResult.Error -> state.update {
-                it.copy(isLoading = false, sourceName = name, error = result.toUiText())
-            }
+            MigrateNovelsAction.ClearSelection -> selection.value = emptySet()
+            // The list follows the database: nothing to read again
+            MigrateNovelsAction.Reload -> Unit
         }
     }
 
@@ -87,7 +71,7 @@ class MigrateNovelsViewModel(
             initializer {
                 val container = appContainer()
 
-                MigrateNovelsViewModel(container.libraryEditionRepository, container.extensionIndexRepository,
+                MigrateNovelsViewModel(container.interactors.getFavorites, container.database.sourceRepository,
                     createSavedStateHandle())
             }
         }
