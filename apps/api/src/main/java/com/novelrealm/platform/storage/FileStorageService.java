@@ -129,6 +129,17 @@ public class FileStorageService {
         UploadCleanupListener.afterCommit(() -> UploadCleanupListener.deleteAllOfOwner(root, ownerId));
     }
 
+    /** The stored file at a public path, while it is on disk; a path that leaves the upload directory names none. */
+    public Optional<Path> fileOf(String publicUrl) {
+        if (!publicUrl.startsWith(PUBLIC_PREFIX)) {
+            return Optional.empty();
+        }
+
+        Path target = root.resolve(publicUrl.substring(PUBLIC_PREFIX.length())).normalize();
+
+        return target.startsWith(root) && Files.isRegularFile(target) ? Optional.of(target) : Optional.empty();
+    }
+
     /**
      * Deletes a stored file from its public path. An external URL (a Google picture) or a path that leaves the upload
      * directory is ignored, and so is a disk error: a file left orphaned on disk is better than a failed request.

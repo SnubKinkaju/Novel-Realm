@@ -10,19 +10,18 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/
 // MigrateSearchViewModel.kt and app/src/main/java/mihon/feature/migration/dialog/MigrateMangaDialog.kt
 // (MigrateDialogViewModel.State).
-// Modified for Novel Realm: the target is a novel of a source; the outcome of the search closes the screen through
-// its state.
+// Modified for Novel Realm: the target is a row of the phone a source's search stored; the outcome of the search
+// closes the screen through its state.
 package com.novelrealm.mobile.feature.explore.migratesearch
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
-import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchUiState
 
 /** The novel picked for a single migration, the data to include, and how its move goes. */
 data class MigrateTarget(
-    val sourceId: Long,
-    val novel: SNovel,
+    val novel: Novel,
     val flags: Set<MigrationFlag>,
     val migrating: Boolean = false,
     val error: UiText? = null,

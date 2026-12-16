@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 
@@ -69,10 +70,10 @@ class ReviewServiceIntegrationTest {
                 .param("email", email)
                 .update();
         novelId = jdbc.sql("""
-                        INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                        VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                        INSERT INTO novels (title, author, created_at, updated_at)
+                        VALUES (:title, 'Author', now(), now()) RETURNING id
                         """)
-                .param("slug", "reviews-" + suffix)
+                .param("title", "reviews-" + suffix)
                 .query(Long.class)
                 .single();
     }
@@ -80,7 +81,7 @@ class ReviewServiceIntegrationTest {
     @AfterEach
     void removeReaderAndNovel() {
         jdbc.sql("DELETE FROM users WHERE email = :email").param("email", email).update();
-        jdbc.sql("DELETE FROM novels WHERE slug = :slug").param("slug", "reviews-" + suffix).update();
+        Works.removeByTitle(jdbc, "reviews-" + suffix);
     }
 
     @Test

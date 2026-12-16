@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest(properties = "app.admin-emails=moderator@example.test")
 @AutoConfigureMockMvc
@@ -48,6 +51,9 @@ class SocialPublicationControllerIntegrationTest {
     private static final String COMMUNITY = "/api/social/feed?scope=community";
     private static final String FOLLOWING = "/api/social/feed?scope=following";
     private static final JsonMapper JSON = JsonMapper.shared();
+    // A novel ongoing or completed at its site, as Mihon numbers its status.
+    private static final int ONGOING = 1;
+    private static final int COMPLETED = 2;
 
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
@@ -63,8 +69,8 @@ class SocialPublicationControllerIntegrationTest {
         viewer = member("Viewer");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Marées', 'Writer', '', 'COMPLETED', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Marées', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
@@ -72,8 +78,8 @@ class SocialPublicationControllerIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
+        Works.remove(jdbc, List.of(novel));
     }
 
     @Test
@@ -117,7 +123,7 @@ class SocialPublicationControllerIntegrationTest {
         long chapter = chapter(5);
         var draft = Map.of("chapterId", chapter, "media", List.of(Map.of("id", image.get("id").asLong(), "alt", "Mer")));
         long post = publish(author, "image", draft, 201).get("id").asLong();
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter(1) + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter(1));
         JsonNode veiled = get(viewer, POSTS + "/" + post);
 
         assertThat(veiled.at("/book/novelId").asLong()).isEqualTo(novel);
@@ -167,32 +173,47 @@ class SocialPublicationControllerIntegrationTest {
     }
 
     @Test
-    void theComposerSuggestsTheLastChapterAndOffersTheNovelsRead() throws Exception {
+    void theComposerSuggestsTheLastChapterAndTheNovelFinished() throws Exception {
         long first = chapter(1);
         long last = chapter(2);
-        call(viewer, "PUT", "/api/progress/chapters/" + first + "/finish", null, 204);
-        call(viewer, "PUT", "/api/progress/chapters/" + last + "/finish", null, 204);
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(viewer.id(), rows.edition(novel), Instant.now(), COMPLETED);
+        rows.read(viewer.id(), first);
+        rows.read(viewer.id(), last);
         JsonNode context = get(viewer, "/api/social/composer");
 
         assertThat(context.at("/chapter/chapterId").asLong()).isEqualTo(last);
+        assertThat(context.at("/chapter/chapterRef/address").asString()).isEqualTo("/c/2");
         assertThat(context.at("/finished/novelId").asLong()).isEqualTo(novel);
+        assertThat(context.at("/finished/novelRef/address").asString()).isEqualTo("novel-" + novel);
         assertThat(context.get("imagesAllowed").asBoolean()).isFalse();
-        assertThat(get(viewer, "/api/social/composer/novels").at("/0/chapterNumber").asInt()).isEqualTo(2);
-        assertThat(get(viewer, "/api/social/composer/novels?q=MAREE").at("/0/novelId").asLong()).isEqualTo(novel);
-        assertThat(get(viewer, "/api/social/composer/novels?q=%25").size()).isZero();
     }
 
     @Test
-    void aWorkMergedFromALongerSourceIsFinishedAtTheLastChapterOfItsDefaultEdition() throws Exception {
+    void aNovelItsSiteHasNotCompletedIsNotSuggestedAsFinished() throws Exception {
+        long last = chapter(1);
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(viewer.id(), rows.edition(novel), Instant.now(), ONGOING);
+        rows.read(viewer.id(), last);
+        JsonNode context = get(viewer, "/api/social/composer");
+
+        assertThat(context.at("/chapter/chapterId").asLong()).isEqualTo(last);
+        assertThat(context.at("/finished/novelId").isMissingNode()).isTrue();
+    }
+
+    @Test
+    void aWorkMergedFromALongerSourceIsFinishedAtTheLastChapterOfTheEditionTheMemberReads() throws Exception {
         long last = chapter(1);
         jdbc.sql("""
                 WITH merged AS (
                     INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
                     VALUES (?, 'romans', '/roman/' || ?, 'fr', now()) RETURNING id, novel_id)
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, number, 'Title', '', now(), now() FROM merged, generate_series(1, 3) AS number
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, number, 'Title', now(), '/c/' || number FROM merged, generate_series(1, 3) AS number
                 """).params(novel, novel).update();
-        call(viewer, "PUT", "/api/progress/chapters/" + last + "/finish", null, 204);
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(viewer.id(), rows.edition(novel), Instant.now(), COMPLETED);
+        rows.read(viewer.id(), last);
 
         assertThat(get(viewer, "/api/social/composer").at("/finished/novelId").asLong()).isEqualTo(novel);
     }
@@ -224,10 +245,10 @@ class SocialPublicationControllerIntegrationTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, ?, 'Title', 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, ?, 'Title', now(), '/c/' || ?
                 FROM novel_editions WHERE novel_id = ? RETURNING id
-                """).params(number, novel).query(Long.class).single();
+                """).params(number, number, novel).query(Long.class).single();
     }
 
     private JsonNode get(Member member, String path) throws Exception {

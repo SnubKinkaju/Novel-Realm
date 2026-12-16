@@ -35,5 +35,6 @@ class ActivityArticleTest {
 
     private fun book(chapterNumber: Int? = null, chapterTitle: String? = null, author: String? = null) =
         PostBookResponse(novelId = 1, title = "Shadow Slave", coverImageUrl = null, chapterId = chapterNumber?.toLong(),
-            chapterNumber = chapterNumber, chapterTitle = chapterTitle, author = author)
+            chapterNumber = chapterNumber, chapterTitle = chapterTitle, author = author, chapterRef = null,
+            novelRef = null)
 }

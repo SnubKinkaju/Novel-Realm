@@ -2,6 +2,7 @@ package com.novelrealm.module.messaging.candidate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -17,8 +18,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient.Member;
+import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfiguration.class)
@@ -120,12 +123,10 @@ class MessagingCandidateServiceIntegrationTest {
         long first = novel("First");
         long second = novel("Second");
         long theirsOnly = novel("Theirs");
-        jdbc.sql("""
-                INSERT INTO library_entry(user_id, novel_id, edition_id, status, added_at)
-                SELECT ?, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = ?
-                UNION ALL SELECT ?, novel_id, id, 'PLAN_TO_READ', now() FROM novel_editions WHERE novel_id = ?
-                """)
-                .params(alice.id(), first, alice.id(), second).update();
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(alice.id(), rows.edition(first));
+        rows.library(alice.id(), rows.edition(second));
+        rows.read(alice.id(), firstChapter(first));
         Member reader = api.member("Reader");
         showcase(reader, first, second, theirsOnly);
         Member hidden = api.member("Hidden");
@@ -138,10 +139,13 @@ class MessagingCandidateServiceIntegrationTest {
             assertThat(common.get("count").asLong()).isEqualTo(2);
             assertThat(common.at("/novels/0/id").asLong()).isEqualTo(first);
             assertThat(common.at("/novels/1/title").asString()).isEqualTo("Second");
+            assertThat(common.at("/novels/0/novelRef/novelId").asLong()).isEqualTo(first);
+            assertThat(common.at("/novels/1/novelRef/address").asString()).isEqualTo("novel-" + second);
             assertThat(candidate(hidden).at("/commonNovels/count").asLong()).isZero();
             assertThat(api.get(alice, CANDIDATES + "?q=" + reader.name()).at("/items/0/commonNovels").isNull()).isTrue();
         } finally {
-            jdbc.sql("DELETE FROM novels WHERE id IN (?, ?, ?)").params(first, second, theirsOnly).update();
+            api.clean();
+            Works.remove(jdbc, List.of(first, second, theirsOnly));
         }
     }
 
@@ -152,11 +156,20 @@ class MessagingCandidateServiceIntegrationTest {
         }
     }
 
+    /** The first chapter of the work, which a test marks as read. */
+    private long firstChapter(long novel) {
+        return jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'One', now(), '/c/1' FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(novel).query(Long.class).single();
+    }
+
+
     private long novel(String title) {
         return jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                    VALUES (?, 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, cover_image_url, created_at, updated_at)
+                    VALUES (?, 'Writer', '/cover.jpg', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).param(title).query(Long.class).single();

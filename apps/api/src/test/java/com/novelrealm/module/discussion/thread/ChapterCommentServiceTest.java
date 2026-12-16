@@ -22,7 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
@@ -53,7 +53,7 @@ class ChapterCommentServiceTest {
     private final MentionService mentions = mock(MentionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ChapterCommentService service = new ChapterCommentService(
-            commentRepository, mock(ChapterCatalogService.class), userDirectory,
+            commentRepository, mock(ChapterLookupService.class), userDirectory,
             new ChapterCommentDiscussionService(
                     mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
             events);

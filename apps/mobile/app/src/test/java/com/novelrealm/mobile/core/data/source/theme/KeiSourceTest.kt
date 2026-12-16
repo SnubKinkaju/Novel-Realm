@@ -56,6 +56,7 @@ private class ExampleSource(
     site: SiteDefinition,
     cache: FilterDataCache,
     network: OkHttpClient = OkHttpClient(),
+    override val versionId: Int = 1,
 ) : KeiSource(site, network, cache) {
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
@@ -90,12 +91,19 @@ class KeiSourceTest {
 
     @Test
     fun theIdIsMihonsHashOfTheKeyOfTheSiteSoThatARenameKeepsIt() {
-        val digest = MessageDigest.getInstance("MD5").digest("example/en/1".toByteArray())
+        val digest = MessageDigest.getInstance("MD5").digest("example".toByteArray())
         val mihonId = (0..7).map { digest[it].toLong() and 0xff shl 8 * (7 - it) }.reduce(Long::or) and Long.MAX_VALUE
 
         assertEquals(mihonId, source().id)
         assertEquals(source().id, source(SITE.copy(name = "Example Renamed")).id)
-        assertNotEquals(source().id, source(SITE.copy(language = "fr")).id)
+        assertNotEquals(source().id, source(SITE.copy(key = "example-fr", language = "fr")).id)
+    }
+
+    @Test
+    fun aNewVersionOfTheSourceKeepsItsId() {
+        val cache = FilterDataCache(File(folder.root, "filters.json"), CoroutineScope(Job()))
+
+        assertEquals(source().id, ExampleSource(SITE, cache, versionId = 2).id)
     }
 
     @Test

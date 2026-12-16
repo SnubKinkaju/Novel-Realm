@@ -1,0 +1,133 @@
+-- What the sync reads to push: the rows marked since the last push, found through the partial indexes of the dirty
+-- flags, and the novels they belong to with the family key the server names them by. The made-up library of the
+-- debug seed, whose novels belong to the stub source `seed` and whose shelves' uuids begin with 00000000-5eed-, never
+-- leaves the phone. A row the server refused at its version stays out until it changes again: it is left out here,
+-- before the limit of a batch, so that refused rows never fill a batch and hold back the rows after them. The entities
+-- and keys are those of `sync_rejection`: 'novel' with family|url, 'chapter' with family|url|chapter url.
+
+getDirtyNovelIds:
+SELECT novel.id
+FROM novel
+JOIN source ON source.id = novel.source_id
+WHERE novel.sync_dirty = 1
+AND source.family != 'seed'
+AND NOT EXISTS (
+    SELECT 1 FROM sync_rejection
+    WHERE entity = 'novel'
+    AND entity_key = source.family || '|' || novel.remote_url
+    AND sync_rejection.sync_version = novel.sync_version
+)
+ORDER BY novel.id;
+
+getNovelIdsOfDirtyMemberships:
+SELECT DISTINCT novel.id
+FROM novel_category
+JOIN novel ON novel.id = novel_category.novel_id
+JOIN source ON source.id = novel.source_id
+WHERE novel_category.sync_dirty = 1
+AND source.family != 'seed'
+AND novel_category.category_id NOT IN (SELECT id FROM category WHERE uuid LIKE '00000000-5eed-%')
+AND NOT EXISTS (
+    SELECT 1 FROM sync_rejection
+    WHERE entity = 'novel'
+    AND entity_key = source.family || '|' || novel.remote_url
+    AND sync_rejection.sync_version = novel.sync_version
+);
+
+-- A chapter is pushed when its marks, its position or its reading changed; each part says whether it is marked and
+-- at which version, so that the answer clears only what did not change during the push. The chapters of a refused
+-- novel wait with it.
+getDirtyChapterEntries:
+WITH dirty(id) AS (
+    SELECT id FROM chapter WHERE sync_dirty = 1
+    UNION
+    SELECT chapter_id FROM chapter_position WHERE sync_dirty = 1
+    UNION
+    SELECT chapter_id FROM history WHERE sync_dirty = 1
+)
+SELECT
+    chapter.id,
+    chapter.novel_id,
+    chapter.remote_url,
+    chapter.remote_name,
+    chapter.remote_chapter_number,
+    chapter.user_read,
+    chapter.user_read_modified_at,
+    chapter.user_bookmark,
+    chapter.user_bookmark_modified_at,
+    chapter.user_finished_at,
+    chapter.user_finished_modified_at,
+    chapter.sync_dirty,
+    chapter.sync_version,
+    chapter_position.block,
+    chapter_position.block_offset,
+    chapter_position.modified_at AS position_modified_at,
+    chapter_position.sync_dirty AS position_dirty,
+    chapter_position.sync_version AS position_version,
+    history.id AS history_id,
+    history.read_at,
+    history.read_at_modified_at,
+    history.read_duration_unsynced,
+    history.sync_dirty AS history_dirty,
+    history.sync_version AS history_version
+FROM dirty
+JOIN chapter ON chapter.id = dirty.id
+JOIN novel ON novel.id = chapter.novel_id
+JOIN source ON source.id = novel.source_id
+LEFT JOIN chapter_position ON chapter_position.chapter_id = chapter.id
+LEFT JOIN history ON history.chapter_id = chapter.id
+WHERE source.family != 'seed'
+AND NOT EXISTS (
+    SELECT 1 FROM sync_rejection
+    WHERE entity = 'novel'
+    AND entity_key = source.family || '|' || novel.remote_url
+    AND sync_rejection.sync_version = novel.sync_version
+)
+AND NOT EXISTS (
+    SELECT 1 FROM sync_rejection
+    WHERE entity = 'chapter'
+    AND entity_key = source.family || '|' || novel.remote_url || '|' || chapter.remote_url
+    AND sync_rejection.sync_version = chapter.sync_version
+)
+ORDER BY chapter.novel_id, chapter.id
+LIMIT :limit;
+
+getSyncNovels:
+SELECT
+    novel.id,
+    novel.remote_url,
+    novel.remote_title,
+    novel.remote_author,
+    novel.remote_cover,
+    novel.remote_status,
+    novel.user_favorite_at,
+    novel.user_favorite_modified_at,
+    novel.user_notes,
+    novel.user_notes_modified_at,
+    novel.user_chapter_flags,
+    novel.user_chapter_flags_modified_at,
+    novel.user_moved_to_source,
+    novel.user_moved_to_url,
+    novel.user_moved_modified_at,
+    novel.user_cover,
+    novel.user_cover_modified_at,
+    novel.sync_dirty,
+    novel.sync_version,
+    source.family
+FROM novel
+JOIN source ON source.id = novel.source_id
+WHERE novel.id IN :ids;
+
+getDirtyMembershipsOfNovels:
+SELECT novel_category.*, category.uuid
+FROM novel_category
+JOIN category ON category.id = novel_category.category_id
+WHERE novel_category.sync_dirty = 1
+AND novel_category.novel_id IN :novelIds
+AND category.uuid NOT LIKE '00000000-5eed-%';
+
+-- The custom covers the profile names, whose images the sync brings to this device when they are missing.
+getCustomCovers:
+SELECT DISTINCT user_cover
+FROM novel
+WHERE user_cover IS NOT NULL;

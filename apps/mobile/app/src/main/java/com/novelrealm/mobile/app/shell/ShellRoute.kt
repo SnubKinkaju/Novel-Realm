@@ -14,7 +14,6 @@ import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
 import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
@@ -31,6 +30,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data object ShellRoute : NavKey
+
+/** The first screen of the Library tab, Mihon's library on the phone's database. */
+@Serializable
+data object LibraryRoute : NavKey
 
 /**
  * [onOpen] opens a route of the root navigation full screen over the shell, such as a novel or the inbox.
@@ -50,7 +53,7 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     readers = { open(ReaderSearchRoute()) },
     messages = { open(MailboxRoute()) },
     member = { open(PublicProfileRoute(it)) },
-    novel = { open(NovelDetailRoute(it)) },
+    novel = open,
     post = post,
     media = { publication, index -> GalleryRoute.post(publication, index)?.let(open) },
     compose = { open(ComposerRoute()) },
@@ -67,7 +70,7 @@ internal fun profileNavigation(open: (Any) -> Unit, back: (() -> Unit)? = null) 
     onConversation = { open(ConversationRoute(conversationId = it)) },
     onCustomize = { open(EditProfileRoute) },
     onPreview = { open(PublicProfileRoute(it, preview = true)) },
-    onNovel = { open(NovelDetailRoute(it)) },
+    onNovel = open,
     onBack = back,
 )
 

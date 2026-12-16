@@ -46,4 +46,14 @@ class TopLevelDestinationTest {
         assertFalse(switchesTab(TopLevelDestination.Feed, TopLevelDestination.Feed))
         assertFalse(switchesTab(TopLevelDestination.Library, null))
     }
+
+    @Test
+    fun onlyTheRecentsTabCountsTheNewChapters() {
+        val style = ShellBarStyle(updates = 4)
+
+        val counts = TopLevelDestination.entries.associateWith { badgeCount(it, style) }
+
+        assertEquals(4L, counts.getValue(TopLevelDestination.Recents))
+        assertEquals(0L, counts.filterKeys { it != TopLevelDestination.Recents }.values.sum())
+    }
 }

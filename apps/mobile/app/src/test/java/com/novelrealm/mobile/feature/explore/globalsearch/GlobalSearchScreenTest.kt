@@ -6,8 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryUiState
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -35,14 +33,28 @@ class GlobalSearchScreenTest {
         }
 
         var state by mutableStateOf(GlobalSearchUiState(searchQuery = "mer", items = searches))
-        val membership = BrowseMembership(mutableStateOf(BrowseLibraryUiState())) {}
-        val links = GlobalSearchLinks(GlobalSearchNavigation({}, { _, _, _ -> }, { _, _ -> }), membership)
-        screen.show { GlobalSearchContent(state, links, {}) }
+        val navigation = GlobalSearchNavigation({}, {}, { _, _ -> })
+        screen.show { GlobalSearchContent(state, navigation, {}) }
         screen.compose.onNodeWithText("Source 1").assertIsDisplayed()
 
         state = state.copy(items = searches.drop(1) + searches.first())
         screen.compose.waitForIdle()
 
         screen.compose.onNodeWithText("Source 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSourceOfTheNovelAMigrationSearchesForIsMarked() {
+        val searches = (1..2L).map { id ->
+            SourceSearch(SourceEntry(id, "Source $id", "fr", true, pinned = false),
+                SearchItemResult.Error(IOException("offline")))
+        }
+
+        val state = GlobalSearchUiState(searchQuery = "mer", items = searches, picking = true, currentSourceId = 2)
+        val navigation = GlobalSearchNavigation({}, {}, { _, _ -> })
+        screen.show { GlobalSearchContent(state, navigation, {}) }
+
+        screen.compose.onNodeWithText("Source 1").assertIsDisplayed()
+        screen.compose.onNodeWithText("▶ Source 2").assertIsDisplayed()
     }
 }

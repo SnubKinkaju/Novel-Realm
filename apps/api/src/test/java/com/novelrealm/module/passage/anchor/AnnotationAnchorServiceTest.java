@@ -18,8 +18,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.locator.LocatorServiceTest.FixedLocators;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
@@ -41,28 +42,30 @@ class AnnotationAnchorServiceTest {
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
+    private final FixedLocators locators = new FixedLocators();
     private final AnnotationAnchorService service =
-            new AnnotationAnchorService(annotationRepository, userDirectory, chapterCatalog);
+            new AnnotationAnchorService(annotationRepository, userDirectory, chapterCatalog, locators.service());
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(userDirectory.hiddenFrom(READER_ID)).thenReturn(new HiddenMembersProjection(Set.of(HIDDEN_ID)));
         when(chapterCatalog.requireChapter(CHAPTER_ID))
-                .thenReturn(new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 2, "Chapter", null,
+                .thenReturn(new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 2, "Chapter", "/c/1",
                         Instant.EPOCH));
         when(annotationRepository.isSpoilerOpen(anyLong(), anyLong())).thenReturn(true);
     }
 
     @Test
-    void givesTheAnchorOfACommentAsStoredWithItsExcerpt() {
+    void givesTheAnchorOfACommentAsStoredWithItsExcerptAndItsLocators() {
         PassageAnnotationEntity comment = stored(PassageAnnotationEntity.comment(AUTHOR_ID, ANCHOR, null, "Text"), 12L);
         comment.keepExcerpt("The block");
+        var chapter = locators.chapter(CHAPTER_ID, NOVEL_ID, 70L);
 
         assertThat(service.anchor(EMAIL, 12L, false)).isEqualTo(new AnnotationAnchorResponse(12L,
                 PassageAnnotationKind.COMMENT, CHAPTER_ID, NOVEL_ID, 2, "0123456789abcdef", null, "fedcba9876543210",
-                1, null, "The block"));
+                1, null, "The block", locators.editionOf(CHAPTER_ID), chapter));
     }
 
     @Test

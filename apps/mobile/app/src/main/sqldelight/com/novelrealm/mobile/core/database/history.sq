@@ -1,0 +1,142 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/data/history.sq.
+-- Modified for Novel Realm: manga renamed novel; a removal from History is a stamped NULL that travels; the reading time
+-- not yet sent beside the total; the sync flags and the statements that apply a pulled or echoed value.
+import kotlin.Boolean;
+import kotlin.time.Instant;
+
+CREATE TABLE history(
+    id INTEGER NOT NULL PRIMARY KEY,
+    novel_id INTEGER NOT NULL,
+    chapter_id INTEGER NOT NULL UNIQUE,
+    read_at INTEGER AS Instant,
+    read_at_modified_at INTEGER NOT NULL DEFAULT 0,
+    read_duration INTEGER NOT NULL DEFAULT 0,
+    read_duration_unsynced INTEGER NOT NULL DEFAULT 0,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_version INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(novel_id) REFERENCES novel(id) ON DELETE CASCADE,
+    FOREIGN KEY(chapter_id) REFERENCES chapter(id) ON DELETE CASCADE
+);
+
+CREATE INDEX history_novel_index ON history(novel_id);
+CREATE INDEX history_read_at_index ON history(read_at);
+CREATE INDEX history_sync_dirty_index ON history(novel_id) WHERE sync_dirty = 1;
+
+getHistoryByNovelId:
+SELECT *
+FROM history
+WHERE novel_id = :novelId;
+
+getHistoryByNovelIds:
+SELECT *
+FROM history
+WHERE novel_id IN :novelIds
+ORDER BY novel_id, id;
+
+getReadDuration:
+SELECT coalesce(sum(read_duration), 0)
+FROM history;
+
+-- The write funnel of a reading: the time it happened, stamped, and the session's duration added to the total and to
+-- what the next push sends.
+upsert:
+INSERT INTO history(novel_id, chapter_id, read_at, read_at_modified_at, read_duration, read_duration_unsynced,
+    sync_dirty, sync_version)
+SELECT novel_id, id, :readAt, :stamp, :readDuration, :readDuration, 1, 1
+FROM chapter
+WHERE id = :chapterId
+ON CONFLICT(chapter_id) DO UPDATE SET
+    read_at = excluded.read_at,
+    read_at_modified_at = excluded.read_at_modified_at,
+    read_duration = history.read_duration + excluded.read_duration,
+    read_duration_unsynced = history.read_duration_unsynced + excluded.read_duration_unsynced,
+    sync_dirty = 1,
+    sync_version = history.sync_version + 1;
+
+resetHistoryById:
+UPDATE history
+SET read_at = NULL, read_at_modified_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+-- A clear, made here or pulled, removes every reading stamped before it. The clear itself travels, not these rows.
+applyClearAll:
+UPDATE history
+SET read_at = NULL, read_at_modified_at = :clearedAt
+WHERE read_at IS NOT NULL
+AND read_at_modified_at < :clearedAt;
+
+applyClearNovel:
+UPDATE history
+SET read_at = NULL, read_at_modified_at = :clearedAt
+WHERE novel_id = :novelId
+AND read_at IS NOT NULL
+AND read_at_modified_at < :clearedAt;
+
+-- The tombstones the server already holds, past the time another device may still push a reading they cover.
+removeResettedHistory:
+DELETE FROM history
+WHERE read_at IS NULL
+AND read_at_modified_at < :before
+AND sync_dirty = 0;
+
+getDirtyHistory:
+SELECT *
+FROM history
+WHERE sync_dirty = 1;
+
+clearDirty:
+UPDATE history
+SET sync_dirty = 0
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+subtractSentDuration:
+UPDATE history
+SET read_duration_unsynced = max(0, read_duration_unsynced - :sent)
+WHERE id = :id;
+
+markStampedDirty:
+UPDATE history
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE read_at_modified_at > 0
+OR read_duration_unsynced > 0;
+
+readAtFromSync:
+INSERT INTO history(novel_id, chapter_id, read_at, read_at_modified_at)
+SELECT novel_id, id, :value, :at
+FROM chapter
+WHERE id = :chapterId
+ON CONFLICT(chapter_id) DO UPDATE SET
+    read_at = excluded.read_at,
+    read_at_modified_at = excluded.read_at_modified_at
+WHERE excluded.read_at_modified_at > history.read_at_modified_at
+OR (excluded.read_at_modified_at = history.read_at_modified_at AND history.read_at IS NOT excluded.read_at);
+
+-- The server's total of every device, plus what this one has not sent yet.
+durationFromSync:
+UPDATE history
+SET read_duration = :total + read_duration_unsynced
+WHERE chapter_id = :chapterId;
+
+readAtFromEcho:
+UPDATE history
+SET read_at = :value, read_at_modified_at = :at
+WHERE chapter_id = :chapterId
+AND sync_version = :syncVersion;
+
+-- The readings of a novel's chapters with their numbers and stamps, which a migration record carries.
+getStampedReadings:
+SELECT chapter.id AS chapterId, chapter.remote_chapter_number AS chapterNumber, history.read_at AS readAt,
+    coalesce(history.read_at_modified_at, 0) AS stamp
+FROM chapter
+LEFT JOIN history ON history.chapter_id = chapter.id
+WHERE chapter.novel_id = :novelId;

@@ -1,10 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
 import android.net.Uri
-import com.novelrealm.client.model.AnchorNovelResponse
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.client.model.ComposerContextResponse
-import com.novelrealm.client.model.HistoryEntryResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.R
@@ -12,6 +9,8 @@ import com.novelrealm.mobile.core.data.composer.DraftBook
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.communitypick.PickChapter
+import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.novel.chapterLine
@@ -22,15 +21,16 @@ enum class ComposerSheet { Rules, Book, Cards, Chapter }
 
 /**
  * The composer: the draft, the member's own face and name beside it, whether they accepted the rules and may post
- * images, the sheet open, and what those sheets list: the novels read last ([recent], one row per novel), the novels
- * the [query] finds, the quotes, and the chapters of the novel named. [loaded] once the server answered, so that the
- * field takes the keyboard only after the rules; [closed] once the post left.
+ * images, the sheet open, and what those sheets list, read on the phone (decision D13): the novels read last
+ * ([recent], one row per novel), the novels the [query] finds, the quotes, and the chapters of the novel named.
+ * [loaded] once the server answered, so that the field takes the keyboard only after the rules; [closed] once the
+ * post left.
  */
 data class ComposerUiState(
     val draft: PostDraft = PostDraft(),
     val context: ComposerContextResponse? = null,
     val sheet: ComposerSheet? = null,
-    val novels: List<AnchorNovelResponse> = emptyList(),
+    val novels: List<PickNovel> = emptyList(),
     val quotes: List<QuoteResponse>? = null,
     val encoding: Boolean = false,
     val accepting: Boolean = false,
@@ -38,9 +38,9 @@ data class ComposerUiState(
     val closed: Boolean = false,
     val me: UserResponse? = null,
     val loaded: Boolean = false,
-    val recent: List<HistoryEntryResponse>? = null,
+    val recent: List<PickNovel>? = null,
     val query: String = "",
-    val chapters: List<ChapterResponse>? = null,
+    val chapters: List<PickChapter>? = null,
 ) {
     val canPublish: Boolean get() = draft.canPublish && !encoding && context?.termsAccepted != false
 
@@ -70,7 +70,7 @@ data class ComposerUiState(
     }
 
     /** The novels the sheet lists: those read last while nothing is typed, else those the search finds. */
-    val linkable: List<AnchorNovelResponse>? get() = novels.takeIf { query.isNotBlank() || recent?.isEmpty() == true }
+    val linkable: List<PickNovel>? get() = novels.takeIf { query.isNotBlank() || recent?.isEmpty() == true }
 }
 
 /** « Ch. 9 · Le phare », « Ch. 9 » while its title is unknown, or « Roman entier ». */
@@ -84,12 +84,12 @@ sealed interface ComposerAction {
     data class RemoveImage(val index: Int) : ComposerAction
     data class PickCard(val quote: QuoteResponse) : ComposerAction
     data object RemoveCard : ComposerAction
-    data class PickBook(val novel: AnchorNovelResponse) : ComposerAction
-    data class PickRecent(val read: HistoryEntryResponse) : ComposerAction
+    data class PickBook(val novel: PickNovel) : ComposerAction
     data object RemoveBook : ComposerAction
 
     /** A chapter of the novel named, or null for the whole novel. */
-    data class PickChapter(val chapter: ChapterResponse?) : ComposerAction
+    data class PickChapter(val chapter: com.novelrealm.mobile.core.data.communitypick.PickChapter?) :
+        ComposerAction
     data object ToggleSpoiler : ComposerAction
     data class Open(val sheet: ComposerSheet?) : ComposerAction
     data class SearchNovels(val query: String) : ComposerAction
@@ -102,33 +102,28 @@ sealed interface ComposerAction {
 /** The card of a quote, which replaces any image and fixes the book to the quote's chapter. */
 internal fun PostDraft.withCard(quoteId: Long, passage: CardPassage): PostDraft = copy(
     card = DraftCard(quoteId, passage), images = emptyList(),
-    book = DraftBook(passage.novelId, passage.novel, passage.cover, chapterNumber = passage.chapter, locked = true,
-        chapterTitle = passage.chapterTitle),
+    book = DraftBook(passage.novel, passage.cover, serverNovelId = passage.novelId, chapterNumber = passage.chapter,
+        locked = true, chapterTitle = passage.chapterTitle),
 )
 
 internal fun PostDraft.withoutCard(): PostDraft = copy(card = null, book = book?.copy(locked = false))
 
-/** A novel the search found, at the furthest chapter the member read, or the whole of it when they read none. */
-internal fun PostDraft.withBook(novel: AnchorNovelResponse): PostDraft {
+/** A novel of the phone, at the chapter the member read last, or the whole of it when they read none. */
+internal fun PostDraft.withBook(novel: PickNovel): PostDraft {
     if (card != null) return this
 
-    return copy(book = DraftBook(novel.novelId, novel.title, novel.coverImageUrl, novel.chapterId, novel.chapterNumber,
-        wholeNovel = novel.chapterId == null))
-}
+    val read = novel.lastRead
 
-/** A novel read lately, at the chapter read last. */
-internal fun PostDraft.withRecent(read: HistoryEntryResponse): PostDraft {
-    if (card != null) return this
-
-    return copy(book = DraftBook(read.novelId, read.novelTitle, read.novelCoverImageUrl, read.chapterId,
-        read.chapterNumber, chapterTitle = read.chapterTitle))
+    return copy(book = DraftBook(novel.title, novel.cover, novel.novelId, read?.chapterId, novel.serverNovelId,
+        read?.shownNumber, wholeNovel = read == null, chapterTitle = read?.name))
 }
 
 /** Another chapter of the novel named, or the whole novel when [chapter] is null; a card's book does not move. */
-internal fun PostDraft.withChapter(chapter: ChapterResponse?): PostDraft {
+internal fun PostDraft.withChapter(chapter: PickChapter?): PostDraft {
     val current = book?.takeUnless { it.locked } ?: return this
     val picked = chapter?.let {
-        current.copy(chapterId = it.id, chapterNumber = it.chapterNumber, chapterTitle = it.title, wholeNovel = false)
+        current.copy(localChapterId = it.chapterId, chapterNumber = it.shownNumber, chapterTitle = it.name,
+            wholeNovel = false)
     } ?: current.copy(wholeNovel = true)
 
     return copy(book = picked)
@@ -137,7 +132,3 @@ internal fun PostDraft.withChapter(chapter: ChapterResponse?): PostDraft {
 /** New images after those already there, at most four; they replace a card. */
 internal fun PostDraft.withImages(added: List<DraftImage>): PostDraft =
     copy(images = (images + added).take(PostDraft.MAX_IMAGES), card = null, book = book?.copy(locked = false))
-
-/** The novels of the history, newest first, each once, at the chapter read last. */
-internal fun recentReads(history: List<HistoryEntryResponse>, limit: Int): List<HistoryEntryResponse> =
-    history.distinctBy { it.novelId }.take(limit)

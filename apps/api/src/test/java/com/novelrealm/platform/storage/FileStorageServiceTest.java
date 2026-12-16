@@ -104,6 +104,17 @@ class FileStorageServiceTest {
     }
 
     @Test
+    void aStoredFileIsFoundByItsPublicPathAndNothingOutsideTheUploadsIs() throws IOException {
+        String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        Files.writeString(workspace.resolve("secret.txt"), "keep");
+
+        assertThat(storage.fileOf(publicUrl)).hasValueSatisfying(file -> assertThat(file).hasBinaryContent(PNG));
+        assertThat(storage.fileOf("/uploads/../secret.txt")).isEmpty();
+        assertThat(storage.fileOf("/uploads/avatars/missing.png")).isEmpty();
+        assertThat(storage.fileOf("https://lh3.googleusercontent.com/picture")).isEmpty();
+    }
+
+    @Test
     void deleteIgnoresAnExternalUrlAndAPathOutsideTheUploads() throws IOException {
         Path secret = Files.writeString(workspace.resolve("secret.txt"), "keep");
 

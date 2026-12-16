@@ -53,16 +53,6 @@ class PushTextTest {
     }
 
     @Test
-    fun newChaptersCountTheChaptersOfTheRun() {
-        val chapters = REPLY.copy(type = NotificationType.NEW_CHAPTER, actorPseudo = null, chapterNumber = 12)
-
-        assertEquals(PushText(UiText.Raw("Roman"), UiText.Resource(R.string.notification_chapter_released_message,
-            listOf(UiText.Raw("12")))), pushTextOf(chapters))
-        assertEquals(UiText.Plural(R.plurals.notification_chapters_from_message, 3, listOf(3, UiText.Raw("12"))),
-            pushTextOf(chapters.copy(eventCount = 3)).body)
-    }
-
-    @Test
     fun aKindThisVersionDoesNotKnowGuessesNothing() {
         val unknown = REPLY.copy(type = NotificationType.UNKNOWN_DEFAULT_OPEN_API)
 

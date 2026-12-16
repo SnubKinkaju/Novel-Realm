@@ -50,7 +50,7 @@ class PassageMentionControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void givesTheSuggestionsOfTheBlockForTheQueryAndTheCommentAnswered() {
-        when(participantService.suggest(EMAIL, 4L, AnchorRequest.unhashed(2), "al", 11L)).thenReturn(List.of(
+        when(participantService.suggest(EMAIL, 4L, new AnchorRequest(2, null, null, null), "al", 11L)).thenReturn(List.of(
                 new MentionSuggestionResponse(21L, "Alba", null, ConversationRole.PASSAGE_COMMENTER)));
 
         assertThat(mvc.get().uri("/api/chapters/4/passages/2/mention-suggestions?q=al&replyTo=11"))
@@ -63,7 +63,7 @@ class PassageMentionControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void aBlockOutsideTheChapterIsABadRequest() {
-        when(participantService.suggest(EMAIL, 4L, AnchorRequest.unhashed(7), null, null))
+        when(participantService.suggest(EMAIL, 4L, new AnchorRequest(7, null, null, null), null, null))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThat(mvc.get().uri("/api/chapters/4/passages/7/mention-suggestions"))

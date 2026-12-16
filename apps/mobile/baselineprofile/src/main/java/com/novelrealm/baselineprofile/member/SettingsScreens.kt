@@ -4,7 +4,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
-import com.novelrealm.baselineprofile.journey.await
 import com.novelrealm.baselineprofile.journey.backTo
 import com.novelrealm.baselineprofile.journey.clickUntil
 import java.util.regex.Pattern
@@ -27,8 +26,8 @@ enum class SettingsPage(
     Downloads(By.text("Wi-Fi, suppression, téléchargement automatique"), By.text("Télécharger uniquement en Wi-Fi")),
     Notifications(By.text("Catégories, aperçu des messages"), By.text("Autoriser les notifications")),
     Storage(By.text("Utilisation du stockage, chapitres téléchargés"), By.text("Stockage interne")),
-    Privacy(By.text("Profil privé, visibilité, messages"), By.text("Profil privé"), scrolls = true),
-    Advanced(By.text("Optimisation de la batterie"), By.text("Activité en arrière-plan")),
+    Privacy(By.text("Profil privé, visibilité, messages"), By.text("Profil privé")),
+    Advanced(By.text("Optimisation de la batterie, réseau"), By.text("Activité en arrière-plan")),
     About(By.text("À propos"), By.text("Licences open source")),
 
     BlockedMembers(By.text("Membres bloqués"), BLOCKED_MEMBERS),

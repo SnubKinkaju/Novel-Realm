@@ -22,6 +22,12 @@
         <exclude domain="file" path="messaging" />
         <!-- Progress waiting for the network, which a restore weeks later would send over newer progress. -->
         <exclude domain="sharedpref" path="pending-progress.xml" />
+        <!--
+            The reading databases, one per profile with their -wal and -shm files, in a folder of their own since these
+            rules take no wildcard. A copy restored on top of the server's state would push stale values under the id
+            of a device that no longer exists; the account syncs them back instead.
+        -->
+        <exclude domain="database" path="profiles" />
     </cloud-backup>
     <!--
         The Keystore key does not follow a device-to-device transfer either. A transfer has no quota: the downloads
@@ -31,5 +37,6 @@
         <exclude domain="sharedpref" path="novelrealm_token.xml" />
         <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
         <exclude domain="sharedpref" path="novelrealm_installation.xml" />
+        <exclude domain="database" path="profiles" />
     </device-transfer>
 </data-extraction-rules>

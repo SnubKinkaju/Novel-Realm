@@ -3,6 +3,7 @@ package com.novelrealm.module.social.member;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
@@ -13,11 +14,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.member.MemberProfileResponse.MemberAction;
 import com.novelrealm.module.social.member.MemberProfileResponse.MemberAudience;
 import com.novelrealm.module.social.member.MemberProfileResponse.MemberSection;
 import com.novelrealm.module.social.member.MemberProfileResponse.ProfileTabKind;
+import com.novelrealm.module.social.member.MemberProfileResponse.SharedShelfNovelResponse;
 import com.novelrealm.module.social.member.MemberProfileResponse.SharedShelfResponse;
 import com.novelrealm.module.social.member.MemberProfileResponse.ShowcaseNovelResponse;
 import com.novelrealm.module.social.member.MemberSummaryResponse.MemberRelationStatus;
@@ -33,10 +37,12 @@ class MemberProfileService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final LocatorService locators;
 
-    MemberProfileService(JdbcClient jdbc, SocialAccessService access) {
+    MemberProfileService(JdbcClient jdbc, SocialAccessService access, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
+        this.locators = locators;
     }
 
     MemberProfileResponse profile(String email, long member, boolean preview) {
@@ -136,12 +142,14 @@ class MemberProfileService {
         return jdbc.sql("SELECT count(*) FROM social_post WHERE author_id = ?").param(member).query(Long.class).single();
     }
 
-    CursorPageResponse<ShowcaseNovelResponse> shelf(String email, long member, long shelf, @Nullable String cursor, int limit) {
+    CursorPageResponse<SharedShelfNovelResponse> shelf(String email, long member, long shelf, @Nullable String cursor,
+            int limit) {
         long viewer = access.viewer(email);
         access.requireReadable(viewer, member);
 
         boolean shared = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM social_shared_shelf s JOIN social_preference p ON p.user_id = s.user_id
+                    JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
                     WHERE s.user_id = ? AND s.shelf_id = ? AND p.share_library)
                 """).params(member, shelf).query(Boolean.class).single();
 
@@ -150,28 +158,54 @@ class MemberProfileService {
         }
 
         var rows = jdbc.sql("""
-                SELECT n.id, n.title, n.author, n.cover_image_url FROM category_novel cn JOIN novels n ON n.id = cn.novel_id
-                WHERE cn.user_id = ? AND cn.category_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT ?
+                SELECT mn.id AS row_id, e.novel_id, e.id AS edition_id, mn.title, coalesce(mn.author, '') AS author,
+                    mn.cover_url, mn.source, mn.address
+                FROM member_novel_category x JOIN member_novel mn ON mn.id = x.member_novel_id
+                LEFT JOIN novel_editions e ON e.id = mn.edition_id
+                WHERE x.user_id = ? AND x.category_id = ? AND x.member AND mn.favorite_at IS NOT NULL AND mn.id < ?
+                ORDER BY mn.id DESC LIMIT ?
                 """).params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
-                .query(SHOWCASE_NOVELS).list();
+                .query((r, i) -> new ShelvedNovel(r.getLong("row_id"), r.getObject("novel_id", Long.class),
+                        r.getObject("edition_id", Long.class), r.getString("title"), r.getString("author"),
+                        r.getString("cover_url"), r.getString("source"), r.getString("address")))
+                .list();
 
-        return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
+        var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.rowId()));
+        var located = locators.editions(page.items().stream().map(ShelvedNovel::editionId).filter(Objects::nonNull)
+                .toList());
+
+        return new CursorPageResponse<>(page.items().stream().map(row -> new SharedShelfNovelResponse(row.rowId(),
+                row.novelId(), row.title(), row.author(), row.coverUrl(),
+                row.editionId() == null ? null : located.get(row.editionId()), row.source(), row.address())).toList(),
+                page.nextCursor());
     }
 
     private List<ShowcaseNovelResponse> showcase(long member) {
-        return jdbc.sql("""
-                SELECT n.id, n.title, n.author, n.cover_image_url FROM social_showcase s JOIN novels n ON n.id = s.novel_id
+        return located(jdbc.sql("""
+                SELECT n.id, n.title, n.author, n.cover_image_url, NULL AS novel_ref
+                FROM social_showcase s JOIN novels n ON n.id = s.novel_id
                 WHERE s.user_id = ? ORDER BY s.position
-                """).param(member).query(SHOWCASE_NOVELS).list();
+                """).param(member).query(SHOWCASE_NOVELS).list());
     }
 
+    private List<ShowcaseNovelResponse> located(List<ShowcaseNovelResponse> novels) {
+        LocatorProjection located = locators.locate(novels, ShowcaseNovelResponse::id);
+
+        return novels.stream().map(novel -> novel.located(located)).toList();
+    }
+
+    /**
+     * The shelves the member shares, with the novels of their library filed there: a shelf counts and shows the
+     * snapshots their devices synced, whether the catalogue holds their edition yet or not.
+     */
     private List<SharedShelfResponse> shelves(long member) {
         return jdbc.sql("""
-                SELECT c.id, c.name, count(cn.novel_id) AS novel_count,
-                    (array_remove(array_agg(n.cover_image_url ORDER BY n.id DESC), NULL))[1:4] AS covers
-                FROM social_shared_shelf s JOIN categories c ON c.id = s.shelf_id
-                LEFT JOIN category_novel cn ON cn.category_id = c.id LEFT JOIN novels n ON n.id = cn.novel_id
-                WHERE s.user_id = ? GROUP BY c.id ORDER BY c.position, c.id
+                SELECT c.id, c.name, count(mn.id) AS novel_count,
+                    (array_remove(array_agg(mn.cover_url ORDER BY mn.id DESC), NULL))[1:4] AS covers
+                FROM social_shared_shelf s JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
+                LEFT JOIN member_novel_category x ON x.category_id = c.id AND x.member
+                LEFT JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
+                WHERE s.user_id = ? GROUP BY c.id ORDER BY c.position, c.uuid
                 """).param(member).query((r, i) -> new SharedShelfResponse(r.getLong("id"), r.getString("name"),
                         r.getLong("novel_count"), List.of((String[]) r.getArray("covers").getArray()))).list();
     }
@@ -199,6 +233,10 @@ class MemberProfileService {
 
         return new Known(faces.stream().map(KnownFace::face).toList(), faces.isEmpty() ? 0 : faces.getFirst().total());
     }
+
+    /** A novel of a shared shelf, paged by its row among the member's own; the catalogue may not hold it yet. */
+    private record ShelvedNovel(long rowId, @Nullable Long novelId, @Nullable Long editionId, String title,
+            String author, @Nullable String coverUrl, String source, String address) {}
 
     private record KnownFace(MemberFaceResponse face, long total) {}
 

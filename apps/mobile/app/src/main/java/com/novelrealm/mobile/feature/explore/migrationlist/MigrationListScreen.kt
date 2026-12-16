@@ -9,15 +9,17 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/feature/migration/list/MigrationListScreen.kt and
 // MigrationListScreenContent.kt.
-// Modified for Novel Realm: the bar and the actions of the Nr* kit; the list closes when its ViewModel says it is
-// finished, in place of Mihon's event.
+// Modified for Novel Realm: the bar and the actions of the Nr* kit, and its fast scroller; the list closes when its
+// state says it is finished, in place of Mihon's event.
 package com.novelrealm.mobile.feature.explore.migrationlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.rounded.Check
@@ -43,6 +45,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateAllDialog
@@ -54,7 +57,13 @@ import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrationProgressD
 fun MigrationListScreen(navigation: MigrationListNavigation, modifier: Modifier = Modifier,
     viewModel: MigrationListViewModel = viewModel(factory = MigrationListViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val onAction = viewModel::onAction
+
+    MigrationListContent(state, viewModel::onAction, navigation, modifier)
+}
+
+@Composable
+internal fun MigrationListContent(state: MigrationListUiState, onAction: (MigrationListAction) -> Unit,
+    navigation: MigrationListNavigation, modifier: Modifier = Modifier) {
 
     SideEffect(state.finished) { if (state.finished) navigation.onBack() }
     BackHandler(enabled = state.error == null) { onAction(MigrationListAction.ShowExitDialog) }
@@ -96,16 +105,20 @@ private fun ListActions(state: MigrationListUiState, onAction: (MigrationListAct
 @Composable
 private fun MigrationList(state: MigrationListUiState, navigation: MigrationListNavigation,
     onAction: (MigrationListAction) -> Unit, padding: PaddingValues) {
-    LazyColumn(Modifier.padding(padding).padding(top = MaterialTheme.padding.small)) {
-        items(state.items, key = { it.id }) { item ->
-            val match = (item.result as? MatchResult.Found)?.candidate
+    val list = rememberLazyListState()
 
-            MigrationRow(item, MigrationRowActions(
-                openCurrent = { navigation.onOpenNovel(item.id) },
-                openMatch = { match?.let { navigation.onOpenSourceNovel(it.sourceId, it.novel) } },
-                searchManually = { navigation.onSearchManually(item.id) },
-                onAction = onAction,
-            ), Modifier.animateItem())
+    VerticalFastScroller(list, Modifier.fillMaxSize().padding(padding).padding(top = MaterialTheme.padding.small)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            items(state.items, key = { it.id }) { item ->
+                val match = (item.result as? MatchResult.Found)?.candidate
+
+                MigrationRow(item, MigrationRowActions(
+                    openCurrent = { navigation.onOpenNovel(item.id) },
+                    openMatch = { match?.let { navigation.onOpenSourceNovel(it.novel.id) } },
+                    searchManually = { navigation.onSearchManually(item.id) },
+                    onAction = onAction,
+                ), Modifier.animateItem())
+            }
         }
     }
 }

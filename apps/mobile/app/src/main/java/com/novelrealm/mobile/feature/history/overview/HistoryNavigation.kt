@@ -5,15 +5,18 @@ import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
+/** Where History leads, and what the screen that holds it hands it. */
 data class HistoryNavigation(
-    val onOpenReader: (Long, Long) -> Unit,
-    val onOpenNovel: (Long) -> Unit,
-    val onOpenExplore: () -> Unit,
-    val scrollToTop: Flow<Unit> = emptyFlow(),
+    val onOpenNovel: (novelId: Long) -> Unit,
+    val onOpenChapter: (chapterId: Long) -> Unit,
+    /** The screen of the categories, which the choice of a novel's categories offers to edit. */
+    val onOpenCategories: () -> Unit = {},
+    /** The migration of a novel of the library, which a duplicate offers. */
+    val onMigrate: (novelId: Long) -> Unit = {},
+    /** A new tap on the tab while History is shown, which resumes the next chapter to read, as in Mihon. */
+    val reselect: Flow<Unit> = emptyFlow(),
     /** Receives this list's part of the bar of the screen that holds it: search and clearing, or the open search. */
     val onBar: (NrPageBar) -> Unit = {},
-    /** Whether the list is on screen. A page kept composed beside another loads once it first shows, not before. */
-    val shown: () -> Boolean = { true },
-    /** In the shell, the bell its bar shows. */
+    /** The bell the open search shows, as the bar it replaces does. */
     val bell: () -> NotificationBellSpec? = { null },
 )

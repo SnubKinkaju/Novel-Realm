@@ -16,7 +16,7 @@ private val VIEW_MODEL_REFUSED_IMPORTS =
     listOf("androidx.compose", "android.content.Context", "kotlinx.coroutines.channels")
 private val EVENT_STREAMS = listOf("SharedFlow", "MutableSharedFlow", "Channel")
 private val SHARED_MUTABLE_STATE = listOf("MutableStateFlow", "MutableState")
-private val NEVER_GIVEN_TO_A_COMPOSABLE = listOf("Repository", "Store", "AppContainer")
+private val NEVER_GIVEN_TO_A_COMPOSABLE = listOf("Repository", "Store", "Preferences", "AppContainer")
 
 private val classes: List<KoClassDeclaration> by lazy { productionFiles.flatMap { it.classes(includeNested = true) } }
 
@@ -86,14 +86,25 @@ private fun surfaceProblems(viewModel: KoClassDeclaration): List<String> {
     )
 }
 
+// Mihon's interactors (`GetHistory`, `SetReadStatus`...) are the classes of the data layer that are not values.
+private val interactorNames: Set<String> by lazy {
+    classes.filter { inPackage(it.packagee?.name.orEmpty(), "$ROOT.core.data") && !it.hasDataModifier }
+        .map { it.name }.toSet()
+}
+
+// Mihon's preference classes (`UiPreferences`, `LibraryPreferences`...) are the stores of the member's settings.
 private fun dependencyProblems(viewModel: KoClassDeclaration): List<String> {
     val refused = viewModel.primaryConstructor?.parameters.orEmpty().filterNot { parameter ->
         val type = parameter.typeName
         val isId = parameter.name.endsWith("Id") && type == "Long"
-        type == "SavedStateHandle" || type.endsWith("Repository") || type.endsWith("Store") || isId
+        val isStore = type.endsWith("Store") || type.endsWith("Preferences")
+        type == "SavedStateHandle" || type.endsWith("Repository") || isStore || isId || type in interactorNames
     }
 
-    return refused.map { "takes ${it.name}: ${it.type.name}, not a SavedStateHandle, *Repository, *Store or *Id" }
+    return refused.map {
+        "takes ${it.name}: ${it.type.name}, not a SavedStateHandle, *Repository, *Store, *Preferences, *Id or an " +
+            "interactor of core/data"
+    }
 }
 
 private fun streamProblems(viewModel: KoClassDeclaration): List<String> {
@@ -143,13 +154,16 @@ private fun composableParameterProblems(function: KoFunctionDeclaration): List<S
 private fun KoFileDeclaration.declaresClass(predicate: (KoClassDeclaration) -> Boolean): Boolean =
     classes(includeNested = false).any { it.name == name && predicate(it) }
 
+// Mihon's `PreferenceStore` is the interface its stores implement.
+private fun KoFileDeclaration.declaresInterface(): Boolean = interfaces(includeNested = false).any { it.name == name }
+
 private fun roleProblem(file: KoFileDeclaration): String? {
     val name = file.name
     val classRole = CLASS_FILE_ROLES.any { name.endsWith(it) }
 
     return when {
         name.endsWith("ViewModel") && !file.declaresClass { it.extends("ViewModel") } -> "declares no ViewModel $name"
-        classRole && !file.declaresClass { true } -> "declares no class $name"
+        classRole && !file.declaresClass { true } && !file.declaresInterface() -> "declares no class $name"
         classRole && file.importNames.any { inPackage(it, "androidx.compose") } -> "imports Compose"
         COMPOSABLE_FILE_ROLES.any { name.endsWith(it) } && !file.topLevelComposable(name) ->
             "declares no composable $name"

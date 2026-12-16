@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 /**
  * The spoiler gate of the database on an edition the reports filled: the server numbers its chapters in the order the
@@ -37,8 +38,8 @@ class SheetSpoilerGateTest {
         author = member("author");
         viewer = member("viewer");
         novel = jdbc.sql("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Saga', 'Author', '', 'ONGOING', now(), now()) RETURNING id
+                INSERT INTO novels (title, author, created_at, updated_at)
+                VALUES ('Saga', 'Author', now(), now()) RETURNING id
                 """).query(Long.class).single();
         edition = jdbc.sql("""
                 INSERT INTO novel_editions (novel_id, source, address, language)
@@ -93,8 +94,7 @@ class SheetSpoilerGateTest {
     }
 
     private void read(long chapter) {
-        jdbc.sql("INSERT INTO chapter_progress (user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(viewer, chapter).update();
+        new MemberRows(jdbc).read(viewer, chapter);
     }
 
     private long member(String pseudo) {
@@ -107,10 +107,9 @@ class SheetSpoilerGateTest {
     /** A chapter of the edition at this ordinal, with its number at the site, which a report listed late or not. */
     private long chapter(int ordinal, @Nullable BigDecimal sourceNumber, boolean listedLate) {
         return jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, source_number, listed_late, title, content,
-                                      address, created_at, updated_at)
-                VALUES (:novel, :edition, :ordinal, :number, :late, 'Chapter', '', '/roman/saga/' || :ordinal, now(),
-                        now())
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, source_number, listed_late, title,
+                                      address, created_at)
+                VALUES (:novel, :edition, :ordinal, :number, :late, 'Chapter', '/roman/saga/' || :ordinal, now())
                 RETURNING id
                 """)
                 .param("novel", novel)

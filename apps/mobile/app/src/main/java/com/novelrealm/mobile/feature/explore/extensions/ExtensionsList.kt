@@ -60,6 +60,7 @@ private fun ExtensionRows(items: List<ExtensionListItem>, navigation: Extensions
                     add = { onAction(ExtensionsAction.Add(item.extension.key)) },
                     openDetails = { navigation.onOpenDetails(item.extension.key) },
                     openSite = { url -> navigation.onOpenSite(url, item.extension.name) },
+                    remove = { onAction(ExtensionsAction.Remove(item.extension.key)) },
                 ), Modifier.animateItem())
             }
         }

@@ -1,6 +1,8 @@
 package com.novelrealm.module.notification.device;
 
 import java.time.Instant;
+import java.util.UUID;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -40,11 +42,11 @@ class PushDeviceEntity {
     @Column(name = "reactions_enabled", nullable = false)
     private boolean reactionsEnabled;
 
-    @Column(name = "chapters_enabled", nullable = false)
-    private boolean chaptersEnabled;
-
     @Column(name = "app_version", length = PushDeviceRequest.MAX_VERSION_LENGTH)
     private @Nullable String appVersion;
+
+    @Column(name = "sync_device_id")
+    private @Nullable UUID syncDeviceId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -63,7 +65,6 @@ class PushDeviceEntity {
         return switch (type) {
             case COMMENT_REPLY, MENTION -> socialEnabled;
             case REACTION -> reactionsEnabled;
-            case NEW_CHAPTER -> chaptersEnabled;
         };
     }
 

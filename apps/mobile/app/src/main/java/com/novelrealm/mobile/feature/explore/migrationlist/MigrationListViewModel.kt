@@ -8,9 +8,8 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/feature/migration/list/MigrationListViewModel.kt.
-// Modified for Novel Realm: the novels are entries of the server's library, searched by their title and the
-// alternative titles of their source; a move goes through the server, and a novel whose move failed stays in the
-// list with the reason, where Mihon only logs it.
+// Modified for Novel Realm: manga renamed novel; the novels are rows of the phone's database, searched through the
+// CandidateRepository and moved by MigrateNovelUseCase; no trackers; the progress as a dialog of the state.
 package com.novelrealm.mobile.feature.explore.migrationlist
 
 import androidx.lifecycle.SavedStateHandle
@@ -19,26 +18,21 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.LibraryNovelEditionResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.migration.move.EditionMove
-import com.novelrealm.mobile.core.data.migration.move.EditionMoveRepository
-import com.novelrealm.mobile.core.data.migration.move.LibraryEditionRepository
-import com.novelrealm.mobile.core.data.migration.move.MoveOptions
+import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.search.Candidate
 import com.novelrealm.mobile.core.data.migration.search.CandidateRepository
 import com.novelrealm.mobile.core.data.migration.search.CandidateSearch
 import com.novelrealm.mobile.core.data.migration.search.MigratedNovel
 import com.novelrealm.mobile.core.data.migration.search.MigrationPick
 import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
-import com.novelrealm.mobile.core.data.migration.settings.MigrationPreferencesStore
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
-import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.explore.migrationconfig.searchSettings
+import com.novelrealm.mobile.feature.explore.migratesearch.move
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -60,10 +54,9 @@ private const val PARALLEL_SOURCES = 5
  * migrates or copies them all, or one at a time, or searches one by hand.
  */
 class MigrationListViewModel(
-    private val libraryEditionRepository: LibraryEditionRepository,
     private val candidateRepository: CandidateRepository,
-    private val editionMoveRepository: EditionMoveRepository,
-    private val migrationPreferencesStore: MigrationPreferencesStore,
+    private val migrationNovels: MigrationNovels,
+    private val preferences: SourcePreferences,
     private val migrationPickStore: MigrationPickStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
@@ -90,7 +83,7 @@ class MigrationListViewModel(
                 current.copy(dialog = MigrationListDialog.Migrate(action.copy, current.items.size,
                     current.items.count { it.result == MatchResult.NotFound }))
             }
-            is MigrationListAction.MigrateAll -> migrateAll(keepOld = action.copy)
+            is MigrationListAction.MigrateAll -> migrateAll(copy = action.copy)
             MigrationListAction.CancelMigrate -> migrateJob?.cancel()
             MigrationListAction.ShowExitDialog -> state.update { it.copy(dialog = MigrationListDialog.Exit) }
             MigrationListAction.DismissDialog -> state.update { it.copy(dialog = null) }
@@ -102,29 +95,20 @@ class MigrationListViewModel(
     }
 
     private suspend fun start() {
-        when (val library = libraryEditionRepository.editions()) {
-            is ApiResult.Error -> state.update { it.copy(isLoading = false, error = library.toUiText()) }
-            is ApiResult.Success -> {
-                val entries = route.ids().mapNotNull { id -> library.data.firstOrNull { it.novel.id == id } }
-                val items = coroutineScope { entries.map { async { migrating(it) } }.awaitAll() }
+        val items = coroutineScope { route.ids().map { async { migrating(it) } }.awaitAll() }.filterNotNull()
 
-                state.update { it.copy(isLoading = false, items = items, finished = items.isEmpty()) }
-                runMigrations()
-            }
-        }
+        state.update { it.copy(isLoading = false, items = items, finished = items.isEmpty()) }
+        runMigrations()
     }
 
-    private suspend fun migrating(entry: LibraryNovelEditionResponse): MigratingNovel {
-        val reading = libraryEditionRepository.reading(entry.novel.id).dataOrNull()
-        val novel = MigratedNovel(entry.novel.id, entry.novel.title, entry.edition.source, entry.edition.address)
-
-        return MigratingNovel(novel, entry.novel.coverImageUrl, candidateRepository.siteName(entry.edition.source),
-            reading?.chapterCount ?: entry.edition.chapterCount?.toLong() ?: 0L, reading?.latestNumber?.toFloat())
+    private suspend fun migrating(novelId: Long): MigratingNovel? = migrationNovels.row(novelId)?.let { row ->
+        MigratingNovel(row.migrated, row.novel.thumbnailUrl, row.sourceName, row.chapterCount,
+            row.latestNumber?.toFloat())
     }
 
     private suspend fun runMigrations() {
-        val settings = migrationPreferencesStore.searchSettings.value
-        val sources = migrationPreferencesStore.sources.value
+        val settings = preferences.searchSettings()
+        val sources = preferences.migrationSources.get()
         val mode = CandidateSearch(settings.deepSearch, route.extraQuery.trim().ifEmpty { null })
 
         for (id in state.value.items.map { it.id }) {
@@ -143,8 +127,9 @@ class MigrationListViewModel(
     private fun found(item: MigratingNovel, candidate: Candidate?, settings: MigrationSearchSettings) {
         setResult(item.id, candidate?.let(MatchResult::Found) ?: MatchResult.NotFound)
 
+        val latest = item.latestNumber?.toDouble() ?: 0.0
         val hidden = if (candidate == null) settings.hideUnmatched
-            else settings.hideWithoutUpdates && (candidate.latestNumber ?: 0f) <= (item.latestNumber ?: 0f)
+            else settings.hideWithoutUpdates && (candidate.latestNumber ?: 0.0) <= latest
 
         if (hidden) remove(item.id)
     }
@@ -159,8 +144,7 @@ class MigrationListViewModel(
         searches.remove(pick.novelId)?.cancel()
         setResult(pick.novelId, MatchResult.Searching)
         searches[pick.novelId] = viewModelScope.launch {
-            val candidate = candidateRepository.candidate(pick.sourceId, pick.novel)
-                ?.takeIf { it.chapters.isNotEmpty() }
+            val candidate = candidateRepository.candidate(pick.sourceId, pick.novel)?.takeIf { it.chapterCount > 0 }
 
             if (candidate == null) {
                 setResult(pick.novelId, MatchResult.NotFound, UiText.Resource(R.string.migration_no_chapters_message))
@@ -174,10 +158,10 @@ class MigrationListViewModel(
         val item = state.value.items.firstOrNull { it.id == novelId } ?: return
         val match = item.result as? MatchResult.Found ?: return
 
-        move(item, match.candidate, keepOld = copy)
+        move(item, match.candidate, copy)
     }
 
-    private fun migrateAll(keepOld: Boolean) {
+    private fun migrateAll(copy: Boolean) {
         val job = viewModelScope.launch {
             val items = state.value.items
             var failures = 0
@@ -186,7 +170,7 @@ class MigrationListViewModel(
             items.forEachIndexed { index, item ->
                 val match = item.result as? MatchResult.Found
 
-                if (match != null && !move(item, match.candidate, keepOld)) failures++
+                if (match != null && !move(item, match.candidate, copy)) failures++
 
                 state.update { it.copy(dialog = MigrationListDialog.Progress((index + 1f) / items.size)) }
             }
@@ -199,13 +183,9 @@ class MigrationListViewModel(
     }
 
     /** Moves [item] to [candidate]; on success the novel leaves the list, otherwise it shows why. */
-    private suspend fun move(item: MigratingNovel, candidate: Candidate, keepOld: Boolean): Boolean {
-        val options = MoveOptions(migrationPreferencesStore.flags.value, keepOld)
-        val error = when (val outcome = editionMoveRepository.move(item.id, candidate, options)) {
-            is EditionMove.Moved -> null
-            EditionMove.Unreported -> UiText.Resource(R.string.migration_unreported_message)
-            is EditionMove.Failed -> outcome.error.toUiText()
-        }
+    private suspend fun move(item: MigratingNovel, candidate: Candidate, copy: Boolean): Boolean {
+        val current = migrationNovels.novel(item.id) ?: return false
+        val error = migrationNovels.migrateNovel.move(current, candidate.novel, copy)
 
         if (error == null) remove(item.id) else setResult(item.id, item.result, error)
 
@@ -230,9 +210,8 @@ class MigrationListViewModel(
             initializer {
                 val container = appContainer()
 
-                MigrationListViewModel(container.libraryEditionRepository, container.candidateRepository,
-                    container.editionMoveRepository, container.migrationPreferencesStore, container.migrationPickStore,
-                    createSavedStateHandle())
+                MigrationListViewModel(container.candidateRepository, container.migrations,
+                    container.sourcePreferences, container.migrationPickStore, createSavedStateHandle())
             }
         }
     }
@@ -253,5 +232,5 @@ private suspend fun CandidateRepository.match(novel: MigratedNovel, sources: Lis
         sources.map { source -> async { permits.withPermit { search(novel, titles, source, mode) } } }.awaitAll()
     }
 
-    return candidates.filterNotNull().filter { it.chapters.isNotEmpty() }.maxByOrNull { it.latestNumber ?: 0f }
+    return candidates.filterNotNull().filter { it.chapterCount > 0 }.maxByOrNull { it.latestNumber ?: 0.0 }
 }

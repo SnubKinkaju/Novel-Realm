@@ -8,9 +8,11 @@ import com.novelrealm.mobile.core.sitenetwork.webview.setDefaultSettings
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private const val WEBVIEW_FOLDER = "app_webview"
+private const val USER_AGENT_HEADER = "User-Agent"
 
 /**
  * What the device keeps of the member's visits to the sites, and how the app presents itself to them: the cookies
@@ -27,6 +29,9 @@ class SiteBrowsingStore(
     fun userAgent(): String = network.userAgent.current()
 
     fun defaultUserAgent(): String = network.userAgent.default()
+
+    /** Whether [userAgent] can go in a header: OkHttp refuses a request whose header holds a line break, say. */
+    fun acceptsUserAgent(userAgent: String): Boolean = runCatching { headersOf(USER_AGENT_HEADER, userAgent) }.isSuccess
 
     fun webViewHeaders(url: String): Map<String, String> = network.headers.forWebView(url)
 

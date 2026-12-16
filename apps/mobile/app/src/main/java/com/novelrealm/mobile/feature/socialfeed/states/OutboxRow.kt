@@ -113,6 +113,7 @@ private const val TOO_MANY_REQUESTS = 429
 
 private fun PostFailure.label(): UiText = when (this) {
     PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)
+    PostFailure.Unlinked -> UiText.Resource(R.string.ui_community_link_pending)
     is PostFailure.Request -> error.catalogueText() ?: UiText.Resource(when (error.code) {
         null -> R.string.ui_post_connection_message
         HTTP_CONFLICT -> R.string.ui_post_duplicate_message

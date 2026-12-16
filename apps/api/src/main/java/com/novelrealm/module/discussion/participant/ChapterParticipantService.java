@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.mention.ConversationRole;
@@ -24,13 +24,13 @@ class ChapterParticipantService {
     private static final int MAX_COMMENTERS = 50;
 
     private final ChapterCommentRepository commentRepository;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
     private final MentionSuggestionService mentionSuggestions;
 
     ChapterParticipantService(
             ChapterCommentRepository commentRepository,
-            ChapterCatalogService chapterCatalog,
+            ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
             MentionSuggestionService mentionSuggestions) {
         this.commentRepository = commentRepository;

@@ -9,6 +9,7 @@ interface AuthFormState {
     val errorField: AuthField?
     val fieldErrors: Map<AuthField, UiText>
     val showsExpiryNotice: Boolean get() = false
+    val expiryNotice: Int get() = R.string.error_session_expired_message
 }
 
 internal enum class AuthFormMode(val submitLabel: Int, val switchPrompt: Int, val switchAction: Int) {

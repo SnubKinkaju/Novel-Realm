@@ -1,8 +1,9 @@
 package com.novelrealm.mobile.feature.explore.globalsearch
 
-import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.database.networkNovel
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ private fun search(id: Long, name: String, result: SearchItemResult, pinned: Boo
 
 class GlobalSearchUiStateTest {
 
-    private val found = SearchItemResult.Success(listOf(SNovel("/a", "A")))
+    private val found = SearchItemResult.Success(listOf(MutableStateFlow(networkNovel("A", url = "/a"))))
     private val items = listOf(
         search(1, "Zeta", SearchItemResult.Success(emptyList()), pinned = true),
         search(2, "Brume", SearchItemResult.Loading),

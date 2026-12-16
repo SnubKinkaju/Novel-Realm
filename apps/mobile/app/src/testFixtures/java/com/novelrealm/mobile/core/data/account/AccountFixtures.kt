@@ -14,10 +14,9 @@ fun userRepository(
     mentionApis: FakeMentionApis = FakeMentionApis(),
 ): UserRepository = UserRepository(profileApi, mentionApis, mentionApis)
 
-/** A user signed in with an email, with neither bio, images nor preferences, which a test completes with `copy`. */
+/** A user signed in with an email, with neither bio nor images, which a test completes with `copy`. */
 fun user(id: Long, pseudo: String, email: String? = null): UserResponse = UserResponse(
     admin = false,
-    autoLibraryUpdate = false,
     avatarUrl = null,
     bannerUrl = null,
     bio = null,
@@ -25,7 +24,6 @@ fun user(id: Long, pseudo: String, email: String? = null): UserResponse = UserRe
     email = email,
     id = id,
     language = null,
-    preferences = null,
     provider = AuthProviderType.LOCAL,
     pseudo = pseudo,
 )
@@ -33,7 +31,6 @@ fun user(id: Long, pseudo: String, email: String? = null): UserResponse = UserRe
 /** The answer of a login: the fields of [user] and the token of the session. */
 fun loginResponse(user: UserResponse, token: String): LoginResponse = LoginResponse(
     admin = user.admin,
-    autoLibraryUpdate = user.autoLibraryUpdate,
     avatarUrl = user.avatarUrl,
     bannerUrl = user.bannerUrl,
     bio = user.bio,
@@ -41,7 +38,6 @@ fun loginResponse(user: UserResponse, token: String): LoginResponse = LoginRespo
     email = user.email,
     id = user.id,
     language = user.language,
-    preferences = user.preferences,
     provider = user.provider,
     pseudo = user.pseudo,
     token = token,

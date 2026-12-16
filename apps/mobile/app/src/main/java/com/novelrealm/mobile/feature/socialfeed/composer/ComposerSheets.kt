@@ -51,15 +51,14 @@ internal fun ComposerSheets(state: ComposerUiState, navigation: ComposerNavigati
             stringResource(com.novelrealm.mobile.R.string.feed_link_novel_title), initiallyExpanded = true,
         ), close) {
             NovelLinkPicker(NovelLinkChoices(state.recent, state.linkable), NovelLinkEvents(
-                { send(ComposerAction.SearchNovels(it)) }, { send(ComposerAction.PickRecent(it)) },
-                { send(ComposerAction.PickBook(it)) }))
+                { send(ComposerAction.SearchNovels(it)) }, { send(ComposerAction.PickBook(it)) }))
         }
         ComposerSheet.Chapter -> NrSheet(NrSheetSpec(
             stringResource(com.novelrealm.mobile.R.string.feed_linked_chapter_title), initiallyExpanded = true,
         ), close) {
             val book = state.draft.book
 
-            ChapterPicker(ChapterChoices(state.chapters, book?.chapterId?.takeUnless { book.wholeNovel }),
+            ChapterPicker(ChapterChoices(state.chapters, book?.veilingChapterId),
                 { send(ComposerAction.PickChapter(it)) })
         }
         ComposerSheet.Cards -> NrSheet(NrSheetSpec(

@@ -66,10 +66,10 @@ class PushSessionTest {
         start(this)
 
         pushSession.onAppVisible()
-        channels = ALL_CHANNELS_ON.copy(chapters = false)
+        channels = ALL_CHANNELS_ON.copy(reactions = false)
         pushSession.onAppVisible()
 
-        assertEquals(listOf(true, false), api.registered.map { it.chaptersEnabled })
+        assertEquals(listOf(true, false), api.registered.map { it.reactionsEnabled })
     }
 
     /** Collects the session at once, in the background of the test. */

@@ -35,7 +35,7 @@ class MyCommentsControllerTest {
     void listsTheMessagesOfTheSignedInUserTwentyAtATimeByDefault() {
         MyCommentResponse comment = new MyCommentResponse(MyCommentResponse.Kind.PASSAGE, 10L, "Text", null, null,
                 true, false, 7L, "Blades", null, 4L, 3, "Chapter", 1, "Passage", Instant.EPOCH, "0123456789abcdef",
-                null, "fedcba9876543210");
+                null, "fedcba9876543210", null, null);
         when(myCommentsService.list(EMAIL, 0, 20)).thenReturn(new PageResponse<>(List.of(comment), 0, 20, 1, 1));
 
         assertThat(mvc.get().uri("/api/users/me/comments"))
@@ -47,7 +47,8 @@ class MyCommentsControllerTest {
                                       "chapterNumber": 3, "chapterTitle": "Chapter", "blockIndex": 1,
                                       "passageExcerpt": "Passage", "createdAt": "1970-01-01T00:00:00Z",
                                       "textHash": "0123456789abcdef", "prevHash": null,
-                                      "nextHash": "fedcba9876543210"}],
+                                      "nextHash": "fedcba9876543210", "novelRef": null,
+                                      "chapterRef": null}],
                          "page": 0, "size": 20, "totalElements": 1, "totalPages": 1}
                         """);
     }

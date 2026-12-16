@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a report did to the work and the edition of its sheet.
  *
- * @param created  whether the report created the work and its edition
+ * @param created  whether the report created the edition, and its work unless it joined the one the report named
  * @param added    the chapters the report added to the edition
  * @param chapters the chapters of the report as the edition holds them, each address once: the server id of each
  */

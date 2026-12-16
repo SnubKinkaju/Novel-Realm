@@ -5,7 +5,6 @@ import com.novelrealm.client.model.MemberStatsResponse
 import com.novelrealm.client.model.StatsDayResponse
 import com.novelrealm.mobile.core.designsystem.chart.NrBar
 import com.novelrealm.mobile.core.designsystem.chart.NrHeatmapData
-import com.novelrealm.mobile.core.designsystem.chart.NrShare
 import com.novelrealm.mobile.R
 import java.time.LocalDate
 import java.time.YearMonth
@@ -16,6 +15,8 @@ private const val MORNING_START = 5
 private const val AFTERNOON_START = 12
 private const val EVENING_START = 18
 private const val NIGHT_START = 23
+private const val MILLIS_PER_MINUTE = 60_000L
+private const val MINUTES_PER_HOUR = 60L
 
 /** The four parts of a day a reader reads in, by the hour they start at. */
 internal enum class ReadingMoment(@StringRes val verdict: Int, val hours: IntRange) {
@@ -54,7 +55,12 @@ internal fun calendar(days: List<StatsDayResponse>): NrHeatmapData {
     return NrHeatmapData(days.map { it.chapters }, first.dayOfWeek.value - 1)
 }
 
-internal fun genreShares(stats: MemberStatsResponse): List<NrShare> = stats.genres.map { NrShare(it.name, it.chapters) }
+/** The time spent reading, in whole hours and the minutes past them. */
+internal fun readingTime(milliseconds: Long): Pair<Long, Long> {
+    val minutes = milliseconds / MILLIS_PER_MINUTE
+
+    return minutes / MINUTES_PER_HOUR to minutes % MINUTES_PER_HOUR
+}
 
 /** What the chart of months tells, for a screen reader. */
 internal fun bestMonth(stats: MemberStatsResponse, locale: java.util.Locale): Pair<String, Long>? =

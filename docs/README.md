@@ -31,7 +31,7 @@ The architecture guides explain how the code is organised, from the system as a 
 | [The API contract](architecture/contract.md) | The OpenAPI contract, how it is produced, the two clients generated from it and the check of breaking changes | Explanation |
 | [The data model](architecture/data.md) | The schema and its migrations, the tables each module writes and one entity-relationship diagram per domain | Reference |
 | [Security and privacy](architecture/security.md) | Sessions and tokens, Google sign-in, administrators, sign-in limits, privacy and blocking, reports and moderation, uploads | Explanation |
-| [The Android app](architecture/mobile.md) | The layers and features of the app, its shared core, its dependency container, offline use and cache, the data of each account | Explanation |
+| [The Android app](architecture/mobile.md) | The layers and features of the app, its shared core and reading database, its dependency container, offline use and cache, the data of each account | Explanation |
 | [The web site](architecture/web.md) | The layers and folders of the web site, the path from the contract to a screen, the routes | Explanation |
 | [Glossary](architecture/glossary.md) | The terms of the domain, their French labels in the interface and their names in the code | Reference |
 
@@ -42,16 +42,17 @@ The feature guides follow one part of the product end to end, through the app, t
 | Guide | What it covers | Type |
 |---|---|---|
 | [Reading](features/reading.md) | Chapters and blocks, progress and its sync, passage anchors, the spoiler gate, offline chapters, reader settings | Explanation |
-| [The library](features/library.md) | Library entries and reading statuses, shelves and categories, Updates and new chapters, the Recents tab | Explanation |
+| [The library](features/library.md) | The library on the phone and its shelves, the server's entries and categories, Updates and new chapters, the update of the library, the Recents tab | Explanation |
 | [Comments, reviews and quotes](features/community.md) | Comments under a chapter and on a passage, reactions, votes, mentions, GIFs, reviews, quotes and quote cards | Explanation |
 | [The feed and members](features/social.md) | Posts and the feed, replies, follows and suggestions, public profiles, media, the post outbox | Explanation |
 | [Direct messages](features/messaging.md) | Conversations and requests, sending and the outbox, sharing a post or a quote, the messaging stream, settings and reports | Explanation |
 | [Notifications](features/notifications.md) | The bell, social notices, push notifications, live badges, the catch-up of the app, preferences | Explanation |
-| [Novel ingestion](features/ingestion.md) | How novels are mirrored from their source: discovery, import, maintenance, robustness, the admin endpoints | Explanation |
+| [Novel ingestion](features/ingestion.md) | How novels were mirrored from chikari.moe until the local-first rebuild removed it, and the source the app still reads | Explanation |
 | [Explore](features/explore.md) | The Sources, Extensions and Migrate tabs, the browse of a source and its filters, the global search, the page of a novel read on its site and its report to the server | Explanation |
 | [Migration](features/migration.md) | The move of a novel of the library to another source: the target sources, the search of the candidates on the device, the options of Mihon and the move of the entry on the server | Explanation |
 | [Extensions](features/extensions.md) | The site and theme files of `extensions/`, their index and how the app refreshes it, the sources of the app: Chikari, Wattpad, Archive of Our Own, Royal Road and NovelBin | Explanation |
 | [Sheet reports](features/sheets.md) | How the app tells the server what it read on a source: the report of a sheet and its chapters, the lookup of known novels, the server copy of the index of the extensions | Explanation |
+| [Sync](features/sync.md) | The exchange that keeps a member's library on the server and their other devices, the custom covers, the chapter lists by edition and the locators of novels and chapters, and how the phone runs it | Explanation |
 
 ## Design
 
@@ -84,9 +85,7 @@ The runbooks are the procedures of an operator, each one a sequence of commands 
 | [Upgrade PostgreSQL](runbooks/upgrade-postgresql.md) | Move the database from PostgreSQL 16 to 18, on the server and in the development stack, and go back | How-to guide |
 | [Move to a new server](runbooks/move-to-a-new-server.md) | Move the deployment, its data and its runner to another server | How-to guide |
 | [Rotate the secrets](runbooks/rotate-the-secrets.md) | Replace each secret of `.env` and of GitHub, and what each replacement breaks | How-to guide |
-| [Run the ingestion](runbooks/run-the-ingestion.md) | Import one title, start a full run, follow it, pause or resume the nightly run | How-to guide |
 | [Merge two works](runbooks/merge-two-works.md) | Merge two works of the catalogue that are the same book, through the API | How-to guide |
-| [Remove unconfirmed chapters](runbooks/remove-unconfirmed-chapters.md) | Remove the chapters of an edition that one member alone vouches for, through the API | How-to guide |
 
 ## Decisions
 

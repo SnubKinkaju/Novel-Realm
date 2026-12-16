@@ -147,7 +147,7 @@ function entryOf(path) {
 
   const icon = iconOf(path, file.icon)
 
-  return { ...entry, name: file.name, language: file.language, theme: file.theme, kotlin: file.kotlin, icon }
+  return { ...entry, name: file.name, language: file.language, theme: file.theme, kotlin: file.kotlin, identity: file.identity, icon }
 }
 
 function checkedEntries(folder, previous) {
@@ -177,6 +177,17 @@ const themeKeys = new Set(themes.map((theme) => theme.key))
 
 for (const site of sites.filter((entry) => entry.theme !== undefined && !themeKeys.has(entry.theme))) {
   problems.push(`${site.path}: no theme file themes/${site.theme}.json`)
+}
+
+// A variant names the site of its family, which is its own family: the server and the sync keep a novel under that key.
+const siteKeys = new Map(sites.map((site) => [site.key, site]))
+
+for (const site of sites.filter((entry) => entry.identity !== undefined)) {
+  const family = siteKeys.get(site.identity)
+
+  if (family === undefined || family.identity !== undefined || site.identity === site.key) {
+    problems.push(`${site.path}: identity ${site.identity} must be the key of another site that has no identity`)
+  }
 }
 
 // A logo no site names would ship in the APK for nothing.

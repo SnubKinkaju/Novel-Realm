@@ -9,8 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/manga/components/MangaCover.kt and
 // app/src/main/res/drawable/cover_error.xml (the placeholder and the error cover).
-// Modified for Novel Realm: the frame of the Nr* kit, the headers of a source, the covers kept for the library, and the
-// copy in memory of another size.
+// Modified for Novel Realm: the frame of the Nr* kit, the headers of a source, and the copy in memory of another size;
+// a cover is an address, or the data an image fetcher of the app takes, such as a novel of the phone's database.
 package com.novelrealm.mobile.core.ui.novel
 
 import androidx.compose.foundation.layout.Spacer
@@ -38,32 +38,36 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.imageLoader
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.request.Options
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
 import com.novelrealm.mobile.core.network.resolveImageUrl
-import com.novelrealm.mobile.core.ui.image.LibraryCoverImage
 
 const val COVER_RATIO_BOOK = NrLayout.coverRatio
 const val COVER_RATIO_SQUARE = 1f
 
-/** How a cover is framed, and asked: with the [headers] of its source, and from the covers kept for the [library]. */
+/** How a cover is framed, and asked: with the [headers] of its source. */
 @Immutable
 data class CoverFrame(val ratio: Float = COVER_RATIO_BOOK, val shape: Shape = NrShape.medium,
-    val fallbackTitle: String? = null, val artworkKey: String? = null, val headers: Map<String, String> = emptyMap(),
-    val library: Boolean = false)
+    val fallbackTitle: String? = null, val artworkKey: String? = null, val headers: Map<String, String> = emptyMap())
 
 private val bindings = listOf(Accents.emerald, Accents.azure, Accents.crimson, Accents.amber, Accents.violet)
 
 internal fun coverTone(key: String) = bindings[Math.floorMod(key.hashCode(), bindings.size)].inkLight
 
+/**
+ * The cover [cover]: the address of an image, or what an image fetcher of the app takes, such as a novel of the
+ * phone's database, whose cover is fetched as Mihon's are.
+ */
 @Composable
-fun NovelCover(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
+fun NovelCover(cover: Any?, contentDescription: String?, modifier: Modifier = Modifier,
     frame: CoverFrame = CoverFrame()) {
-    NovelArtwork(coverUrl, contentDescription, modifier.aspectRatio(frame.ratio), frame)
+    NovelArtwork(cover, contentDescription, modifier.aspectRatio(frame.ratio), frame)
 }
 
 /**
@@ -71,9 +75,14 @@ fun NovelCover(coverUrl: String?, contentDescription: String?, modifier: Modifie
  * than nodes under it; with no address, it is the error cover alone.
  */
 @Composable
-internal fun NovelArtwork(coverUrl: String?, contentDescription: String?, modifier: Modifier = Modifier,
+internal fun NovelArtwork(cover: Any?, contentDescription: String?, modifier: Modifier = Modifier,
     frame: CoverFrame = CoverFrame()) {
-    val url = if (coverUrl?.startsWith("android.resource://") == true) coverUrl else resolveImageUrl(coverUrl)
+    val url = when {
+        cover !is String? -> cover
+        cover?.startsWith("android.resource://") == true -> cover
+        else -> resolveImageUrl(cover)
+    }
+
     val brokenImage = rememberVectorPainter(Icons.Filled.BrokenImage)
     val missing = remember(brokenImage) { MissingCoverPainter(brokenImage) }
 
@@ -84,25 +93,25 @@ internal fun NovelArtwork(coverUrl: String?, contentDescription: String?, modifi
     if (url == null) {
         Spacer(clipped.paint(missing))
     } else {
-        CoverImage(rememberCoverRequest(url, frame.headers, frame.library), missing, clipped)
+        CoverImage(rememberCoverRequest(url, frame.headers), missing, clipped)
     }
 }
 
 /**
  * The cover at the size of its place, which draws at once the copy in memory of the same image at another size, such
  * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives. A cover of a site
- * is asked with the [headers] of its source, as Mihon's covers are, such as the Referer a site asks of its images. A
- * cover of the [library] is kept apart from those of the browses, as Mihon keeps the covers of its library.
+ * is asked with the [headers] of its source, as Mihon's covers are, such as the Referer a site asks of its images.
  */
 @Composable
-fun rememberCoverRequest(url: String, headers: Map<String, String> = emptyMap(), library: Boolean = false):
-    ImageRequest {
+fun rememberCoverRequest(url: Any, headers: Map<String, String> = emptyMap()): ImageRequest {
     val context = LocalContext.current.applicationContext
 
-    return remember(context, url, headers, library) {
-        val kept = library && url.startsWith("http")
-        val request = ImageRequest.Builder(context).data(if (kept) LibraryCoverImage(url) else url)
-            .placeholderMemoryCacheKey(url)
+    return remember(context, url, headers) {
+        val request = ImageRequest.Builder(context).data(url)
+        // The key of the copy in memory: the address itself, or what the app's keyer gives the data, as for a novel.
+        val key = if (url is String) url else context.imageLoader.components.key(url, Options(context))
+
+        if (key != null) request.placeholderMemoryCacheKey(key)
 
         if (headers.isNotEmpty()) {
             request.httpHeaders(NetworkHeaders.Builder().apply { headers.forEach { (name, value) -> set(name, value) } }

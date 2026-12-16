@@ -28,7 +28,6 @@ import com.novelrealm.mobile.R
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.client.model.ShelfRowResponse
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.mobile.core.designsystem.preference.CheckboxPreferenceWidget
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
@@ -57,7 +56,7 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
         Column(Modifier.padding(24.dp)) {
             Text(stringResource(R.string.settings_shared_shelves_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(16.dp))
-            ShelfChoices(shelves, selected, ready) { id ->
+            ShelfCheckboxes(shelves, selected, ready) { id ->
                 draft = selected.toggleShelf(id)
             }
 
@@ -74,7 +73,7 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
 
 
 @Composable
-private fun ColumnScope.ShelfChoices(shelves: List<ShelfRowResponse>, selected: Set<Long>,
+private fun ColumnScope.ShelfCheckboxes(shelves: List<ShareableShelf>, selected: Set<Long>,
     enabled: Boolean, toggle: (Long) -> Unit) {
     LazyColumn(Modifier.weight(1f, fill = false)) {
         items(shelves, key = { it.id }) { shelf ->

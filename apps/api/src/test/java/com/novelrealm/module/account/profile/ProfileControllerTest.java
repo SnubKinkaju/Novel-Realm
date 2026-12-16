@@ -41,7 +41,7 @@ class ProfileControllerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final UserResponse OWN = new UserResponse(
-            1L, "Alice", EMAIL, null, true, "Bio", "/uploads/avatars/a.png", null, AuthProviderType.LOCAL, null,
+            1L, "Alice", EMAIL, null, "Bio", "/uploads/avatars/a.png", null, AuthProviderType.LOCAL,
             Instant.parse("2026-01-01T00:00:00Z"), true);
 
     @Autowired
@@ -117,14 +117,15 @@ class ProfileControllerTest {
     }
 
     @Test
-    void theAutomaticLibraryUpdateTravelsInTheProfileUpdateAndItsAnswer() {
-        when(profileService.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, true, null)))
-                .thenReturn(OWN);
+    void theAutomaticLibraryUpdateAnOlderAppStillSendsIsLeftToThePhone() {
+        UpdateProfileRequest withoutTheSetting = new UpdateProfileRequest("Alice", null, null);
+        when(profileService.updateProfile(EMAIL, withoutTheSetting)).thenReturn(OWN);
 
-        assertThat(mvc.patch().uri("/api/users/me").with(user(EMAIL))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"autoLibraryUpdate\":true}"))
+        assertThat(mvc.patch().uri("/api/users/me").with(user(EMAIL)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pseudo\":\"Alice\",\"autoLibraryUpdate\":true}"))
                 .hasStatusOk()
-                .bodyJson().isLenientlyEqualTo("{\"autoLibraryUpdate\":true}");
+                .bodyJson().doesNotHavePath("$.autoLibraryUpdate");
+        verify(profileService).updateProfile(EMAIL, withoutTheSetting);
     }
 
     @Test

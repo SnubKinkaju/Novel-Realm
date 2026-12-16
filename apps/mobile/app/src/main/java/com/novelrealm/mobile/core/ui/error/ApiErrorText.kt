@@ -24,8 +24,8 @@ internal fun pluralText(@PluralsRes id: Int, vararg names: String): ErrorWording
     UiText.Plural(id, counts.last(), counts)
 }
 
-internal val apiErrors = platformErrors + accountErrors + catalogErrors + libraryErrors + readingErrors +
-    reviewErrors + discussionErrors + passageErrors + notificationErrors + socialErrors + messagingErrors
+internal val apiErrors = platformErrors + accountErrors + catalogErrors + reviewErrors + discussionErrors +
+    passageErrors + notificationErrors + socialErrors + messagingErrors + syncErrors
 
 internal fun ApiResult.Error.catalogueText(): UiText? = apiErrors[reason]?.invoke(args)
 

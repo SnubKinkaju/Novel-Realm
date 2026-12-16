@@ -63,10 +63,10 @@ class ApiErrorTextTest {
     fun knownReasonsTakePrecedenceAndUseTypedQuantities() {
         val args = mapOf("max" to "30", "min" to "3")
         val bounded = ApiResult.Error(400, SERVER_MESSAGE, reason = "PSEUDO_LENGTH", args = args)
-        val named = ApiResult.Error(409, SERVER_MESSAGE, reason = "SHELF_NAME_TAKEN", args = mapOf("name" to "%1\$s"))
+        val named = ApiResult.Error(400, SERVER_MESSAGE, reason = "INVALID_PARAMETER", args = mapOf("name" to "%1\$s"))
 
         assertEquals(UiText.Plural(R.plurals.error_api_pseudo_length, 30, listOf(3, 30)), bounded.toUiText())
-        assertEquals(UiText.Resource(R.string.error_api_shelf_name_taken, listOf("%1\$s")),
+        assertEquals(UiText.Resource(R.string.error_api_invalid_parameter, listOf("%1\$s")),
             named.toUiText(HttpMessagePolicy.Sanitized))
         assertEquals(UiText.Resource(R.string.error_api_invalid_credentials),
             ApiResult.Error(UNAUTHORIZED, SERVER_MESSAGE, reason = "INVALID_CREDENTIALS").toUiText())
@@ -80,6 +80,6 @@ class ApiErrorTextTest {
         assertEquals(UiText.Resource(R.string.error_request_failed_message),
             failure.copy(reason = "PASSWORD_TOO_SHORT", args = mapOf("min" to "eight"))
                 .toUiText(HttpMessagePolicy.Sanitized))
-        assertEquals(UiText.Raw(SERVER_MESSAGE), failure.copy(reason = "SHELF_NAME_TAKEN").toUiText())
+        assertEquals(UiText.Raw(SERVER_MESSAGE), failure.copy(reason = "INVALID_PARAMETER").toUiText())
     }
 }

@@ -4,19 +4,14 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.ComposerApi
-import com.novelrealm.client.api.HistoryApi
 import com.novelrealm.client.api.SocialPublicationApi
-import com.novelrealm.client.model.AnchorNovelResponse
 import com.novelrealm.client.model.ComposerContextResponse
 import com.novelrealm.client.model.CreateSocialPostRequest
-import com.novelrealm.client.model.HistoryEntryResponse
-import com.novelrealm.client.model.PageResponseHistoryEntryResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SuggestedChapter
-import com.novelrealm.mobile.core.data.catalog.ChapterRepository
-import com.novelrealm.mobile.core.data.catalog.FakeChapterApi
-import com.novelrealm.mobile.core.data.catalog.chapterResponse
-import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.markRead
+import com.novelrealm.mobile.core.data.communitypick.readNovel
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
@@ -25,13 +20,18 @@ import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.data.reading.HistoryRepository
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,10 +46,12 @@ class ComposerViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val shadow = read(novel = 5, chapter = 3, title = "Shadow Slave", at = "2026-12-05T10:00:00Z")
-    private val tides = read(novel = 3, chapter = 9, title = "Les Marées d'Ardent", at = "2026-12-06T10:00:00Z")
-    private val found = AnchorNovelResponse("Auteur", 400, 40, null, 7, "Kill the Sun")
-    private val queries = mutableListOf<String?>()
+    /** The phone: « Les Marées d'Ardent » read to its chapter 9 lately, « Kill the Sun » to its chapter 40 before. */
+    private val fixture = runBlocking { DatabaseFixture.open() }
+    private val tides = runBlocking { fixture.readNovel("Les Marées d'Ardent", 12, read = 9) }
+    private val sun = runBlocking {
+        fixture.readNovel("Kill the Sun", 45).also { fixture.markRead(it.chapter(40), SEED_TIME - 2.hours) }
+    }
 
     private var offline = false
     private var gate: CompletableDeferred<Unit>? = null
@@ -69,10 +71,14 @@ class ComposerViewModelTest {
         }
     }
 
+    // The queue is written on the main dispatcher of the test, at once, unless a test holds it.
+    private var io: CoroutineContext? = null
+
     private val outbox by lazy {
         PostOutboxRepository(CoroutineScope(dispatcher.dispatcher), PostDraftStore(folder.root, { "A" }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()),
-                SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())))
+                SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())),
+            io = io ?: dispatcher.dispatcher)
     }
 
     private val kept by lazy { PostDraftStore(folder.root, { "A" }, "draft") }
@@ -95,6 +101,22 @@ class ComposerViewModelTest {
         assertTrue(closed)
         assertEquals(listOf("Premier", "Second"), received)
         assertNull(kept.load())
+    }
+
+    @Test
+    fun publishingWritesTheQueueOffTheMainThreadThenCloses() {
+        val held = StandardTestDispatcher()
+
+        io = held
+
+        val model = model()
+        model.onAction(ComposerAction.Write("Ailleurs"))
+        model.onAction(ComposerAction.Publish)
+
+        val beforeTheWrite = outbox.posts.value.size to model.uiState.value.closed
+        held.scheduler.advanceUntilIdle()
+
+        assertEquals((0 to false) to true, beforeTheWrite to model.uiState.value.closed)
     }
 
     @Test
@@ -126,28 +148,25 @@ class ComposerViewModelTest {
     }
 
     @Test
-    fun theSheetListsEachNovelReadLastOnceAndATapLinksItAtTheChapterReadLast() {
+    fun theSheetListsTheNovelsReadLastOnThePhoneAndATapLinksOneAtTheChapterReadLast() {
         val model = model()
 
         model.onAction(ComposerAction.Open(ComposerSheet.Book))
 
         val listed = model.uiState.value
-        model.onAction(ComposerAction.PickRecent(tides))
+        model.onAction(ComposerAction.PickBook(listed.recent.orEmpty().first()))
 
-        assertEquals(listOf(tides, shadow), listed.recent)
+        assertEquals(listOf("Les Marées d'Ardent", "Kill the Sun"), listed.recent?.map { it.title })
 
-        val number = UiText.Resource(R.string.common_chapter_number_short, listOf(9))
-
-        assertNull(listed.linkable)
         assertNull(model.uiState.value.sheet)
-        assertEquals(UiText.Resource(R.string.ui_chapter_title_label, listOf(number, "Le chapitre 9")),
-            model.uiState.value.bookCard?.line)
+        assertEquals(tides.chapter(9).id, model.uiState.value.draft.book?.localChapterId)
+        assertEquals(UiText.Raw("Chapter 9"), model.uiState.value.bookCard?.line)
         assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
             model.uiState.value.audience)
     }
 
     @Test
-    fun aSearchListsTheNovelsFoundAndATapLinksTheFurthestChapterRead() {
+    fun aSearchListsTheNovelsOfThePhoneFoundAndATapLinksTheLastChapterRead() {
         val model = model()
         model.onAction(ComposerAction.Open(ComposerSheet.Book))
 
@@ -155,32 +174,26 @@ class ComposerViewModelTest {
         dispatcher.dispatcher.scheduler.advanceUntilIdle()
 
         val searched = model.uiState.value
-        model.onAction(ComposerAction.PickBook(found))
+        model.onAction(ComposerAction.PickBook(searched.linkable.orEmpty().single()))
 
-        assertEquals(listOf(null, "kill"), queries)
-        assertEquals(listOf(found), searched.linkable)
-        assertEquals(400L, model.uiState.value.draft.book?.chapterId)
-        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(40)),
-            model.uiState.value.bookCard?.line)
+        assertEquals(listOf(sun.novel.id), searched.linkable?.map { it.novelId })
+        assertEquals(sun.novel.id, model.uiState.value.draft.book?.localNovelId)
+        assertEquals(sun.chapter(40).id, model.uiState.value.draft.book?.localChapterId)
+        assertEquals(UiText.Raw("Chapter 40"), model.uiState.value.bookCard?.line)
     }
 
     @Test
-    fun theChapterSheetChangesTheChapterOrWidensThePostToTheWholeNovel() {
+    fun theChapterSheetListsTheChaptersOfThePhoneAndWidensThePostToTheWholeNovel() {
         val model = model()
-        model.onAction(ComposerAction.PickRecent(tides))
+        model.onAction(ComposerAction.Open(ComposerSheet.Book))
+        model.onAction(ComposerAction.PickBook(model.uiState.value.recent.orEmpty().first()))
 
         model.onAction(ComposerAction.Open(ComposerSheet.Chapter))
 
-        val chapters = model.uiState.value.chapters.orEmpty()
-        model.onAction(ComposerAction.PickChapter(chapters[1]))
-
-        val second = model.uiState.value.bookCard?.line
+        val chapters = model.uiState.value.chapters
         model.onAction(ComposerAction.PickChapter(null))
 
-        val number = UiText.Resource(R.string.common_chapter_number_short, listOf(2))
-
-        assertEquals(listOf(1, 2, 3), chapters.map { it.chapterNumber })
-        assertEquals(UiText.Resource(R.string.ui_chapter_title_label, listOf(number, "L'aube")), second)
+        assertEquals((12 downTo 1).map { tides.chapter(it).id }, chapters?.map { it.chapterId })
         assertEquals(UiText.Resource(R.string.ui_chapter_whole_novel_label), model.uiState.value.bookCard?.line)
         assertNull(model.uiState.value.audience)
         assertNull(model.uiState.value.draft.request().chapterId)
@@ -205,38 +218,15 @@ class ComposerViewModelTest {
     private fun model(route: ComposerRoute = ComposerRoute()): ComposerViewModel {
         val composer = object : ComposerApi by unusedApi<ComposerApi>() {
             override suspend fun context() = ComposerContextResponse(
-                SuggestedChapter(90, 9, null, 3, "Les Marées d'Ardent"), null, true, null, true)
+                SuggestedChapter(90, 9, null, null, 3, null, "Les Marées d'Ardent"), null, true, null, true)
 
-            override suspend fun novels(q: String?): List<AnchorNovelResponse> {
-                queries += q
-
-                return if (q == null) emptyList() else listOf(found)
-            }
-        }
-
-        val history = object : HistoryApi by unusedApi<HistoryApi>() {
-            override suspend fun list(novelId: Long?, sort: String?, page: Int?, size: Int?, latest: Boolean?) =
-                PageResponseHistoryEntryResponse(listOf(tides, tides.copy(chapterId = 80, chapterNumber = 8), shadow),
-                    page ?: 0, size ?: 0, 3, 1)
-        }
-
-        val chapters = FakeChapterApi().apply {
-            onFindAllByNovel = { novel ->
-                listOf(chapterResponse(31, novel, 3), chapterResponse(11, novel, 1),
-                    chapterResponse(21, novel, 2, "L'aube"))
-            }
         }
 
         val repository = ComposerRepository(composer, unusedApi())
-        val reading = ComposerReadingRepository(QuoteRepository(unusedApi(), unusedApi()), HistoryRepository(history),
-            ChapterRepository(chapters))
+        val quotes = QuoteRepository(unusedApi(), unusedApi())
 
         val saved = SavedStateHandle(mapOf(ComposerRoute::outboxKey.name to route.outboxKey))
 
-        return ComposerViewModel(saved, repository, kept, outbox, reading)
+        return ComposerViewModel(saved, repository, kept, outbox, quotes, CommunityPickRepository(fixture.handler))
     }
-
-    private fun read(novel: Long, chapter: Int, title: String, at: String) = HistoryEntryResponse(
-        chapterId = novel * 100 + chapter, chapterNumber = chapter, chapterTitle = "Le chapitre $chapter",
-        novelCoverImageUrl = null, novelId = novel, novelTitle = title, read = true, readAt = at, scrollPosition = 0)
 }

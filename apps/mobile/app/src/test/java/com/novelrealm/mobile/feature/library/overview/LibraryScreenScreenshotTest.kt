@@ -1,33 +1,21 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.compose.ui.test.hasText
-import com.novelrealm.client.model.LibraryItemResponse
-import com.novelrealm.client.model.ReadingStatus
-import com.novelrealm.client.model.ShelfRowResponse
-import com.novelrealm.client.model.ShelfSummaryResponse
-import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
-import com.novelrealm.mobile.core.data.download.noDownloads
-import com.novelrealm.mobile.core.data.library.FakeCategoryApi
-import com.novelrealm.mobile.core.data.library.FakeLibraryEntryApi
-import com.novelrealm.mobile.core.data.library.LibraryScreenApiStub
-import com.novelrealm.mobile.core.data.library.NoLibrarySnapshots
-import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
-import com.novelrealm.mobile.core.data.library.entry.LibraryBrowseRepository
-import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
-import com.novelrealm.mobile.core.data.library.followedNovel
-import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateRequestStore
-import com.novelrealm.mobile.core.data.library.shelf.ShelfFilingRepository
-import com.novelrealm.mobile.core.data.reading.FakeChapterProgressApi
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.feature.library.download.LibraryDownloadViewModel
-import com.novelrealm.mobile.feature.library.update.LibraryUpdateViewModel
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.data.category.NewCategory
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.library.LibraryTestbed
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -36,7 +24,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The library on its first shelf: the grid of covers, their unread counts and the tabs of the shelves. */
+private val TITLES = listOf("Brumes et Lanternes", "La Cité des Marées", "Lumière Nocturne", "Aube Fantastique",
+    "Le Dernier Phare", "Sous les Saules")
+
+/** Mihon's library: a grid of covers with their unread counts, its categories as tabs, its list, and empty. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
@@ -44,38 +35,76 @@ class LibraryScreenScreenshotTest {
     @get:Rule val screenshots = ScreenshotRule()
     @get:Rule val folder = TemporaryFolder()
 
-    private val titles = listOf("Les Marées d’Ardent", "La Cité de verre", "Le Sommet rouge", "La Forêt des veilleurs",
-        "Le Palais des cendres", "La Grande Vague")
+    private val dispatcher = UnconfinedTestDispatcher()
 
-    private val api = LibraryScreenApiStub().apply {
-        summary = ShelfSummaryResponse(allCount = 6, categories = listOf(ShelfRowResponse(4, 1, "En cours", 0),
-            ShelfRowResponse(2, 2, "À relire", 1)), shelfVersion = "order", uncategorizedCount = 0,
-            unreadChapters = 31)
-        pages = listOf(titles.mapIndexed { index, title ->
-            val id = index + 1L
+    private val navigation = LibraryNavigation({}, {}, {}, {})
 
-            LibraryItemResponse(addedAt = "2024-10-0${index + 1}T10:00:00Z", categoryIds = listOf(1),
-                membershipVersion = "member", novel = followedNovel(id, title).copy(coverImageUrl = "cover-$id"),
-                readChapters = id * 2, status = ReadingStatus.READING, totalChapters = id * 2 + index * 3)
-        })
+    private fun library(seed: suspend LibraryTestbed.() -> Unit = {}): LibraryViewModel {
+        val testbed = runBlocking {
+            LibraryTestbed(DatabaseFixture.open(), folder.root, dispatcher, CoroutineScope(dispatcher)).apply { seed() }
+        }
+
+        val viewModel = LibraryViewModel(testbed.component.shelfRepository, testbed.libraryPreferences,
+            testbed.basePreferences)
+
+        screenshots.provide(LibraryViewModel::class.java, viewModel)
+
+        return viewModel
+    }
+
+    private suspend fun LibraryTestbed.novels() = TITLES.mapIndexed { index, title ->
+        val novel = fixture.novel(title)
+        val chapters = fixture.chapters(novel.id, 12)
+
+        ChapterRepository(fixture.handler).setRead(chapters.take(index * 2).map { it.id }, read = true)
+        novel
+    }
+
+    private fun shows(text: String) = {
+        screenshots.compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     }
 
     @Test
-    fun theFirstShelfShowsItsCovers() {
-        val browse = LibraryBrowseRepository(api, api, api, api::resume)
-        val library = LibraryViewModel(browse, ShelfFilingRepository(api, api, api, FakeCategoryApi()),
-            LibraryDisplayStore(InMemorySharedPreferences()), NoLibrarySnapshots,
-            LibraryRepository(FakeLibraryEntryApi()), ProgressRepository(FakeChapterProgressApi()))
-        val downloads = LibraryDownloadViewModel(noDownloads(folder.root, Dispatchers.Main,
-            CoroutineScope(Dispatchers.Main)), DownloadSettingsStore(InMemorySharedPreferences()))
+    fun theGridShowsTheCoversWithTheirUnreadCounts() {
+        library { novels() }
 
-        screenshots.provide(LibraryViewModel::class.java, library)
-        screenshots.provide(LibraryDownloadViewModel::class.java, downloads)
-        screenshots.provide(LibraryUpdateViewModel::class.java, LibraryUpdateViewModel(LibraryUpdateRequestStore()))
+        screenshots.capture("library-grid", shows(TITLES.first())) { LibraryScreen(navigation) }
+    }
 
-        screenshots.capture("library", { screenshots.compose.onAllNodes(hasText(titles.first()))
-            .fetchSemanticsNodes().isNotEmpty() }) {
-            LibraryScreen(LibraryNavigation({}, { _, _ -> }, {}, {}), unreadNotifications = 0)
+    @Test
+    fun theCategoriesAreTabsWithTheirCounts() {
+        library {
+            val novels = novels()
+
+            categoryRepository.insertAll(listOf(NewCategory("Été", 0), NewCategory("Hiver", 0)))
+
+            val (summer, winter) = categories().let { it.getValue("Été") to it.getValue("Hiver") }
+
+            novels.take(4).forEach { novelCategoryRepository.setNovelCategories(it.id, listOf(summer.id)) }
+            novels.drop(4).forEach { novelCategoryRepository.setNovelCategories(it.id, listOf(winter.id)) }
+            libraryPreferences.categoryNumberOfItems.set(true)
         }
+
+        screenshots.capture("library-categories", shows("Hiver")) { LibraryScreen(navigation) }
+    }
+
+    @Test
+    fun theListShowsEachNovelOnARowWithItsResumeButton() {
+        library {
+            novels()
+            libraryPreferences.displayMode.set(LibraryDisplayMode.List)
+            libraryPreferences.showContinueReadingButton.set(true)
+        }
+
+        screenshots.capture("library-list", shows(TITLES.last())) { LibraryScreen(navigation) }
+    }
+
+    @Test
+    fun anEmptyLibrarySaysSo() {
+        val viewModel = library()
+
+        screenshots.capture("library-empty", { !viewModel.uiState.value.isLoading }) { LibraryScreen(navigation) }
+
+        assertTrue(viewModel.uiState.value.isLibraryEmpty)
     }
 }

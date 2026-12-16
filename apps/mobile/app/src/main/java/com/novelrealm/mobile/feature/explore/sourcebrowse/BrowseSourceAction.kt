@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.filter.FilterList
+import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 
 sealed interface BrowseSourceAction {
@@ -26,4 +28,19 @@ sealed interface BrowseSourceAction {
 
     /** Back on the screen: the covers per row may have changed in the settings of the library. */
     data object ReadColumns : BrowseSourceAction
+
+    /** Mihon's long press of a cover: [novel], as its row is now, joins the library or leaves it. */
+    data class Hold(val novel: Novel) : BrowseSourceAction
+
+    data class AddDuplicate(val question: FavoriteQuestion.Duplicates) : BrowseSourceAction
+
+    data class ChooseCategories(val question: FavoriteQuestion.Categories, val categoryIds: List<Long>) :
+        BrowseSourceAction
+
+    data object DismissDialog : BrowseSourceAction
+
+    /** The member undid the removal of [novel] from the library. */
+    data class UndoRemoval(val novel: Novel) : BrowseSourceAction
+
+    data object RemovalShown : BrowseSourceAction
 }

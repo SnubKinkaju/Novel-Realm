@@ -17,7 +17,7 @@ import com.novelrealm.mobile.feature.explore.migrationconfig.MigrationConfigScre
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListNavigation
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListRoute
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListScreen
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 
 /**
  * Mihon's migration: the novels of a source, the choice of the target sources, then the list of the novels and their
@@ -25,8 +25,9 @@ import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
  */
 internal fun EntryProviderScope<NavKey>.migrationDestinations(stack: RouteStack) {
     screen<MigrateNovelsRoute>(stack) { nav ->
-        MigrateNovelsScreen(MigrateNovelsNavigation(nav.back, onOpenNovel = { nav.navigate(NovelDetailRoute(it)) },
-            onContinue = { ids -> nav.navigate(MigrationConfigRoute(ids)) }))
+        MigrateNovelsScreen(MigrateNovelsNavigation(nav.back,
+            onOpenNovel = { nav.navigate(NovelRoute(it, fromSource = false)) },
+            onContinue = { nav.navigate(MigrationConfigRoute(it)) }))
     }
 
     screen<MigrationConfigRoute>(stack) { nav ->
@@ -37,15 +38,15 @@ internal fun EntryProviderScope<NavKey>.migrationDestinations(stack: RouteStack)
 
     screen<MigrationListRoute>(stack) { nav ->
         MigrationListScreen(MigrationListNavigation(nav.back,
-            onOpenNovel = { nav.navigate(NovelDetailRoute(it)) },
-            onOpenSourceNovel = { sourceId, novel -> nav.navigate(novel.route(sourceId)) },
-            onSearchManually = { id -> nav.navigate(MigrateSearchRoute(id, fromList = true)) }))
+            onOpenNovel = { nav.navigate(NovelRoute(it, fromSource = false)) },
+            onOpenSourceNovel = { nav.navigate(NovelRoute(it, fromSource = true)) },
+            onSearchManually = { nav.navigate(MigrateSearchRoute(it, fromList = true)) }))
     }
 
     screen<MigrateSearchRoute>(stack) { nav ->
         MigrateSearchScreen(MigrateSearchNavigation(nav.back,
-            onOpenSourceNovel = { sourceId, novel -> nav.navigate(novel.route(sourceId)) },
-            onMigrated = { novelId -> nav.replace(NovelDetailRoute(novelId)) }))
+            onOpenSourceNovel = { nav.navigate(NovelRoute(it, fromSource = true)) },
+            onMigrated = { nav.replace(NovelRoute(it, fromSource = false)) }))
     }
 }
 

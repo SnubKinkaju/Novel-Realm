@@ -74,21 +74,6 @@ class UserRepositoryTest {
     }
 
     @Test
-    fun theChoiceOfTheAutomaticUpdateIsWrittenOnlyWhenTheServerKeepsAnother() = runTest {
-        val written = mutableListOf<Boolean?>()
-        profileApi.onMe = { USER.copy(autoLibraryUpdate = false) }
-        profileApi.onUpdateMe = { request ->
-            written += request.autoLibraryUpdate
-            USER.copy(autoLibraryUpdate = request.autoLibraryUpdate == true)
-        }
-
-        val kept = listOf(repository.syncAutoLibraryUpdate(false), repository.syncAutoLibraryUpdate(true))
-
-        assertEquals(listOf(false, true), kept)
-        assertEquals(listOf<Boolean?>(true), written)
-    }
-
-    @Test
     fun readsOfTheAccountAskedTogetherShareOneRequest() = runTest {
         val answer = CompletableDeferred<Unit>()
         var requests = 0

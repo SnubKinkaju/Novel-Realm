@@ -1,0 +1,136 @@
+package com.novelrealm.mobile.core.data.chaptertext
+
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
+import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
+import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
+import com.novelrealm.mobile.core.data.chaptercache.LoadedText
+import com.novelrealm.mobile.core.data.chaptercache.MissingSourceException
+import com.novelrealm.mobile.core.data.chaptercache.TextRequest
+import com.novelrealm.mobile.core.data.link.LinkReason
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.novellookup.toSChapter
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
+import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.network.ApiErrorKind
+import com.novelrealm.mobile.core.network.ApiResult
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * What the server calls the chapter read and its novel, null until the link lane reported them, and whether the
+ * server refused the novel, whose community then stays off.
+ */
+data class CommunityLink(
+    val serverChapterId: Long? = null,
+    val serverChapterNumber: Long? = null,
+    val serverNovelId: Long? = null,
+    val refused: Boolean = false,
+)
+
+/** The pieces of the reader's repository: the profile's database, its rows, the texts and their preparation. */
+class ReaderSources(
+    val handler: DatabaseHandler,
+    val chapters: ChapterRepository,
+    val novels: NovelRepository,
+    val texts: ChapterTextLoader,
+    val preparation: ChapterPreparation,
+)
+
+/**
+ * What the reader reads, all of it from the phone: the chapter's row, its novel and the novel's chapters, the position
+ * kept for it, the server ids the link lane wrote, and the text, which [ChapterTextLoader] finds. [requestLinkWork]
+ * starts the link lane once a job waits for it.
+ */
+class ReaderRepository(
+    private val sources: ReaderSources,
+    private val requestLinkWork: suspend () -> Unit,
+    private val clock: Clock = Clock.System,
+) {
+
+    private val handler get() = sources.handler
+    private val families = ConcurrentHashMap<Long, String>()
+
+    val preparation: ChapterPreparation get() = sources.preparation
+
+    /** The chapter [chapterId] with the position kept for it, which its row alone does not carry. */
+    suspend fun getChapter(chapterId: Long): Chapter? {
+        val chapter = sources.chapters.getChapterById(chapterId) ?: return null
+        val position = handler.await { chapter_positionQueries.getPosition(chapterId, positionOf).awaitAsOneOrNull() }
+
+        return position?.let { chapter.copy(position = it) } ?: chapter
+    }
+
+    suspend fun getNovel(novelId: Long): Novel? = sources.novels.getNovelOrNull(novelId)
+
+    /** The chapters of [novel] from the first to the last, in the order of the novel's sort, as Mihon's reader. */
+    suspend fun getChapters(novel: Novel): List<Chapter> =
+        sources.chapters.getChaptersByNovelId(novel.id).sortedWith(getChapterSort(novel, sortDescending = false))
+
+    /** The position kept for [chapterId], whoever wrote it: this reader, or another device through the sync. */
+    fun subscribePosition(chapterId: Long): Flow<ChapterPosition?> =
+        handler.subscribeToOneOrNull {
+            chapter_positionQueries.getPosition(chapterId, positionOf)
+        }.distinctUntilChanged()
+
+    /** The server ids of [chapterId] and its novel [novelId], which arrive when the link lane reports the novel. */
+    fun subscribeLink(chapterId: Long, novelId: Long): Flow<CommunityLink> = combine(
+        handler.subscribeToOneOrNull { chapter_linkQueries.getLink(chapterId) },
+        handler.subscribeToOneOrNull { novel_linkQueries.getLink(novelId) },
+        handler.subscribeToOneOrNull { link_jobQueries.getJob(novelId) },
+    ) { chapter, novel, job ->
+        CommunityLink(chapter?.server_chapter_id, chapter?.server_number, novel?.server_novel_id,
+            job?.refused_at != null)
+    }.distinctUntilChanged()
+
+    /** Asks the link lane for the server ids of [novelId] before any other novel, as a community surface needs them. */
+    suspend fun requestLink(novelId: Long) {
+        val now = clock.now().toEpochMilliseconds()
+
+        handler.write { database.link_jobQueries.enqueue(novelId, LinkReason.COMMUNITY.priority, now) }
+        requestLinkWork()
+    }
+
+    /** The family of the site of [novel], which its language variants share and its texts are kept under. */
+    suspend fun familyOf(novel: Novel): String = families[novel.source] ?: handler.await {
+        sourceQueries.findOne(novel.source).awaitAsOneOrNull()?.family
+    }.orEmpty().also { if (it.isNotEmpty()) families[novel.source] = it }
+
+    /** What to ask for the text of [chapter] of [novel]: its address on the site of the novel's family. */
+    suspend fun textRequest(novel: Novel, chapter: Chapter): TextRequest =
+        TextRequest(CachedChapter(familyOf(novel), chapter.url), novel.url, novel.source, chapter.toSChapter())
+
+    /** The text of [request] if the memory holds it, without suspending. */
+    fun peekText(request: TextRequest): String? = sources.texts.peek(request)
+
+    /**
+     * The text of [request], from the memory, the download, the cache or the site, or why none came: the site's
+     * failure as the reader words it, a lost connection, or a source the index no longer lists.
+     */
+    suspend fun loadText(request: TextRequest): ApiResult<LoadedText> {
+        val result = sourceResult { sources.texts.load(request) }
+        val failure = result.exceptionOrNull() ?: return ApiResult.Success(result.getOrThrow())
+
+        return when (failure) {
+            is MissingSourceException -> ApiResult.Error(null, failure.message.orEmpty(), ApiErrorKind.Http,
+                reason = SOURCE_MISSING)
+            is IOException -> failure.toSiteError(sources.texts.pageUrl(request))
+            else -> siteError(SiteFailure.DOWN, sources.texts.pageUrl(request), failure.message)
+        }
+    }
+}
+
+/** Why a text could not come from a site: the index of the extensions lists no source for it. */
+const val SOURCE_MISSING = "SOURCE_MISSING"
+
+private val positionOf = { _: Long, block: Long, blockOffset: Long, _: Long, _: Boolean, _: Long ->
+    ChapterPosition(block, blockOffset)
+}

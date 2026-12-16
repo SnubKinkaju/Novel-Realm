@@ -31,7 +31,7 @@ class NotificationMergeListenerTest {
                 """).query(Long.class).single();
         long bell = jdbc.sql("""
                 INSERT INTO notification (user_id, type, novel_id, created_at)
-                VALUES (?, 'NEW_CHAPTER', ?, now()) RETURNING id
+                VALUES (?, 'COMMENT_REPLY', ?, now()) RETURNING id
                 """).params(member, absorbed).query(Long.class).single();
 
         listener.onWorksMerged(new WorksMergedEvent(kept, absorbed));
@@ -42,8 +42,8 @@ class NotificationMergeListenerTest {
 
     private long work(String slug) {
         return jdbc.sql("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES (?, ?, 'Author', '', 'ONGOING', now(), now()) RETURNING id
-                """).params(slug, slug).query(Long.class).single();
+                INSERT INTO novels (title, author, created_at, updated_at)
+                VALUES (?, 'Author', now(), now()) RETURNING id
+                """).param(slug).query(Long.class).single();
     }
 }

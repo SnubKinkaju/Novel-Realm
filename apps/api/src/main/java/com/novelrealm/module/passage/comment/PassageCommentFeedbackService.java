@@ -18,8 +18,6 @@ import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
-import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
@@ -36,7 +34,6 @@ import com.novelrealm.platform.web.ApiException;
 class PassageCommentFeedbackService {
 
     private final PassageAnnotationRepository annotationRepository;
-    private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final CommentReactionService reactions;
     private final CommentReactorService reactors;
@@ -45,14 +42,12 @@ class PassageCommentFeedbackService {
 
     PassageCommentFeedbackService(
             PassageAnnotationRepository annotationRepository,
-            PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             CommentReactionService reactions,
             CommentReactorService reactors,
             CommentVoteService votes,
             ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
-        this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.reactions = reactions;
         this.reactors = reactors;
@@ -71,7 +66,7 @@ class PassageCommentFeedbackService {
         }
 
         events.publishEvent(new DiscussionChangedEvent(
-                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
+                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, comment.getBlockIndex()));
 
         return after;
     }
@@ -94,7 +89,7 @@ class PassageCommentFeedbackService {
         }
 
         events.publishEvent(new DiscussionChangedEvent(
-                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, anchorService.displayedIndexOf(comment).orElse(null)));
+                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, comment.getBlockIndex()));
 
         return after;
     }
@@ -114,19 +109,15 @@ class PassageCommentFeedbackService {
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
     }
 
-    /** The notification opens the block where the comment stands today, else where it was posted. */
+    /** The notification opens the block where the comment was posted. */
     private void announceReaction(Long readerId, PassageAnnotationEntity comment) {
         if (readerId.equals(comment.getUserId())) {
             return;
         }
 
-        ChapterAnchors anchors = anchorService.anchorsOf(comment.getChapterId());
-        int resolved = anchors.resolve(comment.getBlockIndex(), comment.getTextHash());
-        int blockIndex = resolved == ChapterAnchors.DEAD ? comment.getBlockIndex() : resolved;
-
         MessagePostedEvent reactedTo = new MessagePostedEvent(
-                SourceKind.PASSAGE_COMMENT, comment.getId(), comment.getUserId(), comment.getChapterId(), blockIndex,
-                comment.getBody());
+                SourceKind.PASSAGE_COMMENT, comment.getId(), comment.getUserId(), comment.getChapterId(),
+                comment.getBlockIndex(), comment.getBody());
         events.publishEvent(new ReactionPostedEvent(readerId, reactedTo));
     }
 }

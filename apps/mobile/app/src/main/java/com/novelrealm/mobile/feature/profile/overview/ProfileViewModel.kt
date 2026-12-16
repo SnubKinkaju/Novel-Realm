@@ -14,7 +14,6 @@ import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.di.appContainer
@@ -34,7 +33,6 @@ class ProfileViewModel(
     private val members: MemberRepository,
     private val relationships: RelationshipRepository,
     private val users: UserRepository,
-    private val preferences: PreferencesStore,
     private val directory: MessageDirectoryRepository? = null,
 ) : ViewModel() {
     private val requestedId = handle.get<Long>("userId")
@@ -104,9 +102,7 @@ class ProfileViewModel(
         return members.profile(known, preview)
     }
 
-    private suspend fun account(): ApiResult<UserResponse> = users.getMe().also { account ->
-        if (account is ApiResult.Success) preferences.hydrateAccount(account.data.id, account.data.preferences)
-    }
+    private suspend fun account(): ApiResult<UserResponse> = users.getMe()
 
     private fun finishRead(result: ApiResult<MemberProfileResponse>) {
         state.update { current ->
@@ -158,7 +154,7 @@ class ProfileViewModel(
             initializer {
                 val container = appContainer()
                 ProfileViewModel(createSavedStateHandle(), container.memberRepository, container.relationshipRepository,
-                    container.userRepository, container.preferencesStore, container.messageDirectoryRepository)
+                    container.userRepository, container.messageDirectoryRepository)
             }
         }
     }

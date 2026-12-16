@@ -16,7 +16,6 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
-import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
@@ -27,10 +26,9 @@ import com.novelrealm.platform.web.ApiException;
 
 /**
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
- * when the chapter opens, and the reactions a reader toggles on a block. The anchors resolve on the current text, so
- * that a chapter ingested again shows its marks on the right paragraphs; an anchor whose block is gone points nowhere.
- * The same counts also go out unresolved, one per anchor, for an app that resolves them on its own blocks. The
- * comments and reactions of the members hidden from the reader are not counted.
+ * when the chapter opens, and the reactions a reader toggles on a block. The server holds no text of the chapter, so
+ * an anchor counts at the index it was written at; the same counts also go out one per anchor, for the app to place
+ * on its own blocks. The comments and reactions of the members hidden from the reader are not counted.
  */
 @Service
 class PassageActivityService {
@@ -54,21 +52,23 @@ class PassageActivityService {
     @Transactional(readOnly = true)
     ChapterActivityResponse activity(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
-        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
+        anchorService.requireChapter(chapterId);
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
         List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden);
         List<ReactionTallyProjection> reactions = annotationRepository.tallyReactions(chapterId, userId, hidden);
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
-        long orphanedComments = addComments(anchors, comments, activityByBlock);
-        addReactions(anchors, reactions, activityByBlock);
+        comments.forEach(tally -> activityByBlock.computeIfAbsent(tally.getBlockIndex(), index -> new BlockActivity())
+                .addComments(tally.getTotal()));
+        reactions.forEach(tally -> activityByBlock.computeIfAbsent(tally.getBlockIndex(), index -> new BlockActivity())
+                .addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
 
         return new ChapterActivityResponse(
                 activityByBlock.entrySet().stream()
                         .map(block -> block.getValue().toResponse(block.getKey()))
                         .toList(),
-                orphanedComments,
+                0,
                 activityByPassage(comments, reactions));
     }
 
@@ -76,16 +76,14 @@ class PassageActivityService {
      * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
      * block. The app removes a reaction by the anchor it was stored with, which may name a former text of the block.
      * The toggles of one reader run one after the other: two taps at once would both find nothing to remove, and both
-     * store the emoji. Only the anchor of a new reaction is compared with the server's text.
+     * store the emoji.
      *
-     * @throws ApiException when the app names by its index only a block the server's text does not hold, or the string
-     *         is not an emoji
+     * @throws ApiException when the app sent no hash of the block, or the string is not an emoji
      */
     @Transactional
     PassageReactionResponse react(String email, Long chapterId, ReactToPassageRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
-        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
-        Anchor anchor = anchors.anchorFor(request.anchor());
+        Anchor anchor = anchorService.requireAnchor(chapterId, request.anchor());
         String emoji = EmojiValidator.sanitize(request.emoji())
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
@@ -93,11 +91,10 @@ class PassageActivityService {
 
         List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
                 .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
-                .filter(reaction -> anchors.standsOn(reaction.anchor(), anchor))
+                .filter(reaction -> reaction.anchor().equals(anchor))
                 .toList();
 
         if (onThisBlock.isEmpty()) {
-            anchors.compareWithText(anchor);
             annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
         } else {
             annotationRepository.deleteAll(onThisBlock);
@@ -106,7 +103,7 @@ class PassageActivityService {
         // Counted again from the database, or the chip would jump back under the finger.
         annotationRepository.flush();
 
-        return reactionsOf(anchors, anchor, userId);
+        return reactionsOf(anchor, userId);
     }
 
     /**
@@ -116,26 +113,6 @@ class PassageActivityService {
      */
     private static @Nullable String qualified(@Nullable String stored) {
         return stored == null ? null : EmojiValidator.sanitize(stored).orElse(stored);
-    }
-
-    /** Adds the comments on live passages, and returns how many hang on passages gone from the chapter. */
-    private static long addComments(
-            ChapterAnchors anchors,
-            List<CommentTallyProjection> tallies,
-            Map<Integer, BlockActivity> activityByBlock) {
-        long orphanedComments = 0;
-
-        for (CommentTallyProjection tally : tallies) {
-            int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
-
-            if (blockIndex == ChapterAnchors.DEAD) {
-                orphanedComments += tally.getTotal();
-            } else {
-                activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity()).addComments(tally.getTotal());
-            }
-        }
-
-        return orphanedComments;
     }
 
     /** The counts of each anchor as written, in the order of the blocks, for the app to place. */
@@ -153,29 +130,13 @@ class PassageActivityService {
                 .toList();
     }
 
-    /** Adds the reactions on live passages; those on a passage gone are dropped, having nothing left to read. */
-    private static void addReactions(
-            ChapterAnchors anchors,
-            List<ReactionTallyProjection> tallies,
-            Map<Integer, BlockActivity> activityByBlock) {
-        for (ReactionTallyProjection tally : tallies) {
-            int blockIndex = anchors.resolve(tally.getBlockIndex(), tally.getTextHash());
-
-            if (blockIndex != ChapterAnchors.DEAD) {
-                activityByBlock.computeIfAbsent(blockIndex, index -> new BlockActivity())
-                        .addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0);
-            }
-        }
-    }
-
-    private PassageReactionResponse reactionsOf(ChapterAnchors anchors, Anchor anchor, Long userId) {
+    private PassageReactionResponse reactionsOf(Anchor anchor, Long userId) {
         BlockActivity activity = new BlockActivity();
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
         annotationRepository.tallyReactions(anchor.chapterId(), userId, hidden).stream()
-                .filter(tally -> anchor.textHash().equals(tally.getTextHash()))
-                .filter(tally -> anchors.standsOn(new Anchor(anchor.chapterId(), tally.getBlockIndex(),
-                        tally.getTextHash(), tally.getPrevHash(), tally.getNextHash()), anchor))
+                .filter(tally -> anchor.equals(new Anchor(anchor.chapterId(), tally.getBlockIndex(),
+                        tally.getTextHash(), tally.getPrevHash(), tally.getNextHash())))
                 .forEach(tally -> activity.addReaction(tally.getEmoji(), tally.getTotal(), tally.getMine() > 0));
         return activity.toReactionResponse(anchor);
     }
@@ -223,8 +184,8 @@ class PassageActivityService {
 
             countsByEmoji.merge(emoji, count, Long::sum);
 
-            // Two rows of the reader may land here: two anchors resolving to this block after the chapter was ingested
-            // again, or two forms of one emoji stored before the emojis were qualified.
+            // Two rows of the reader may land here: two anchors written at this index on different texts, or two forms
+            // of one emoji stored before the emojis were qualified.
             if (mine && !myReactions.contains(emoji)) {
                 myReactions.add(emoji);
             }

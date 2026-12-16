@@ -4,13 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
@@ -19,16 +16,17 @@ import com.novelrealm.platform.web.ApiException;
 class QuoteSelectionValidatorTest {
 
     @Test
-    void acceptsTheTextOfSeveralParagraphsAndNoTextAtAll() {
-        assertThatCode(() -> QuoteSelectionValidator.requireQuotable("She drew.\n\n\tHer blade 🌙"))
+    void acceptsTheTextOfSeveralParagraphsWithItsLineBreaksAndTabulations() {
+        String hash = BlockHashes.of("A");
+
+        assertThatCode(() -> QuoteSelectionValidator.sentQuotation(selection(2, 4, "She drew.\n\n\tHer blade 🌙", hash)))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> QuoteSelectionValidator.requireQuotable(null)).doesNotThrowAnyException();
     }
 
     @Test
-    void refusesABlankTextOrOneWithAnotherControlCharacter() {
-        for (String text : new String[]{" \n ", "She\u0000drew", "She\rdrew", "She\u001Bdrew"}) {
-            assertThatThrownBy(() -> QuoteSelectionValidator.requireQuotable(text))
+    void refusesATextWithAnotherControlCharacter() {
+        for (String text : new String[]{"She\u0000drew", "She\rdrew", "She\u001Bdrew"}) {
+            assertThatThrownBy(() -> QuoteSelectionValidator.sentQuotation(selection(2, 2, text, null)))
                     .isInstanceOfSatisfying(ApiException.class, error ->
                             assertThat(error.code()).isEqualTo(PassageErrorKind.QUOTE_TEXT_INVALID));
         }
@@ -36,7 +34,7 @@ class QuoteSelectionValidatorTest {
 
     @Test
     void keepsTheSelectionAsTheAppSentItWhenThereIsNoTextToCutItFrom() {
-        String hash = ChapterCatalogService.hashBlock("A");
+        String hash = BlockHashes.of("A");
 
         assertThat(QuoteSelectionValidator.sentQuotation(selection(2, 2, " She drew. ", null)))
                 .isEqualTo(new Quotation(3, 12, "She drew.", null));
@@ -49,6 +47,9 @@ class QuoteSelectionValidatorTest {
         assertThatThrownBy(() -> QuoteSelectionValidator.sentQuotation(selection(2, 2, null, null)))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.SELECTION_EMPTY));
+        assertThatThrownBy(() -> QuoteSelectionValidator.sentQuotation(selection(2, 2, " \n ", null)))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.SELECTION_EMPTY));
         assertThatThrownBy(() -> QuoteSelectionValidator.sentQuotation(selection(2, 1, "She drew.", null)))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
@@ -57,19 +58,9 @@ class QuoteSelectionValidatorTest {
                         assertThat(error.code()).isEqualTo(PassageErrorKind.ANCHOR_INVALID));
     }
 
-    @Test
-    void hashesARangeFromTheHashesOfItsBlocksPutEndToEnd() {
-        List<String> hashes = QuoteSelectionValidator.blockHashes(List.of("A", "  B   two "));
-
-        assertThat(hashes).containsExactly(ChapterCatalogService.hashBlock("A"), ChapterCatalogService.hashBlock("B two"));
-        assertThat(PassageAnchorService.rangeHash(hashes))
-                .isEqualTo(ChapterCatalogService.hashBlock(hashes.get(0) + hashes.get(1)))
-                .matches("[0-9a-f]{16}");
-    }
-
     private static CreateQuoteRequest selection(
             int first, int last, @Nullable String text, @Nullable String rangeHash) {
-        return new CreateQuoteRequest(first, 3, 12, last, text, ChapterCatalogService.hashBlock("A"), null, null, null,
+        return new CreateQuoteRequest(first, 3, 12, last, text, BlockHashes.of("A"), null, null,
                 rangeHash);
     }
 }

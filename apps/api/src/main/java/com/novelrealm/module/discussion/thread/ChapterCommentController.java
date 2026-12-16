@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
-import com.novelrealm.platform.web.PageResponse;
 
 /**
  * The messages under the chapters. The author is always the signed-in user: no user id travels in a path, so nobody
@@ -45,13 +45,13 @@ class ChapterCommentController {
         this.ownCommentService = ownCommentService;
     }
 
-    /** The threads, replies included; the reader may be anonymous. */
+    /** The threads, replies included, and on the first page the total of the chapter; the reader may be anonymous. */
     @GetMapping("/chapters/{chapterId}/comments")
-    ResponseEntity<PageResponse<ChapterCommentResponse>> list(
+    ResponseEntity<ChapterCommentPageResponse> list(
             @PathVariable Long chapterId, @ModelAttribute ThreadPageRequest request, Authentication authentication) {
         String email = authentication == null ? null : authentication.getName();
 
-        return ResponseEntity.ok(PageResponse.from(threadService.listThreads(email, chapterId, request)));
+        return ResponseEntity.ok(threadService.listThreads(email, chapterId, request));
     }
 
     /** The reader may be anonymous, as for the threads. */

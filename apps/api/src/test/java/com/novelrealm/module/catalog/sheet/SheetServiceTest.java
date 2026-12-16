@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -24,41 +25,52 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.throttle.TooManyAttemptsException;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
-import com.novelrealm.module.catalog.chapter.ChapterIndexService;
 import com.novelrealm.module.catalog.edition.EditionChapterService;
 import com.novelrealm.module.catalog.edition.EditionService;
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
-import com.novelrealm.module.catalog.genre.GenreEntity;
+import com.novelrealm.module.catalog.extension.UnknownSourceException;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
-import com.novelrealm.module.catalog.novel.CatalogImportService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
-import com.novelrealm.module.catalog.novel.NovelStatus;
+import com.novelrealm.module.catalog.sheet.SheetLookupRequest.SheetAddressRequest;
 import com.novelrealm.module.catalog.sheet.SheetReportRequest.SheetChapterRequest;
 import com.novelrealm.module.catalog.sheet.SheetReportResponse.ReportedChapterResponse;
 import com.novelrealm.platform.web.ApiException;
 
+/**
+ * The sheet pipeline on the database: one member's report is enough for a chapter, chapters are only ever added, the
+ * member who created an edition alone rewrites the fields of its work, and the language variants of a site share its
+ * editions under the family key.
+ */
 @DataJpaTest
+@RecordApplicationEvents
 @Import({PostgresContainerConfiguration.class, SheetService.class, SheetValidator.class, SheetEditionService.class,
-        SheetChapterService.class, EditionService.class, EditionChapterService.class, CatalogImportService.class,
-        ChapterCatalogService.class, ChapterIndexService.class, WorkMergeLogService.class, NovelCatalogService.class})
+        SheetChapterService.class, EditionService.class, EditionChapterService.class, WorkMergeLogService.class,
+        NovelCatalogService.class})
 class SheetServiceTest {
 
     static final String EMAIL = "reader@example.com";
     static final String SOURCE = "romans";
+    static final String VARIANT = "romans-be";
     static final String ADDRESS = "/roman/saga";
+
+    private static final Set<String> HOSTS = Set.of("www.romans.example");
 
     @Autowired
     private TestEntityManager entities;
 
     @Autowired
     private SheetService sheets;
+
+    @Autowired
+    private ApplicationEvents events;
 
     @MockitoBean
     private UserDirectoryService directory;
@@ -75,107 +87,165 @@ class SheetServiceTest {
     void signIn() {
         reporterId = member(entities, "reader");
         when(directory.requireIdByEmail(EMAIL)).thenReturn(reporterId);
-        when(extensionIndex.requireSite(SOURCE)).thenReturn(
-                new ExtensionSiteResponse(SOURCE, "fr", Set.of("www.romans.example")));
+        when(extensionIndex.requireSite(SOURCE)).thenReturn(new ExtensionSiteResponse(SOURCE, SOURCE, "fr", HOSTS));
+        when(extensionIndex.requireSite(VARIANT)).thenReturn(new ExtensionSiteResponse(VARIANT, SOURCE, "fr", HOSTS));
+        when(extensionIndex.requireSite("ailleurs")).thenThrow(new UnknownSourceException());
     }
 
     @Test
     void createsTheWorkAndItsEditionOnTheFirstReportOfAPage() {
-        entities.persist(new GenreEntity("Fantasy"));
-        entities.persist(new GenreEntity("Drama"));
         SheetReportRequest report = new SheetReportRequest(SOURCE, "https://www.romans.example/roman/saga", "fr",
-                "Saga", "Author", "A long road", "https://img.example/saga.jpg", NovelStatus.COMPLETED,
-                List.of("Fantasy", "fantasy", " DRAMA ", "Buy cheap watches"), List.of(chapter("1", "Opening", "1")));
+                " Saga ", "Author", "https://www.romans.example/saga.jpg", null,
+                List.of(chapter("1", "Opening", "1")));
 
         SheetReportResponse created = sheets.report(EMAIL, report);
 
         assertThat(created.created()).isTrue();
         assertThat(created.added()).isEqualTo(1);
-        assertThat(row("SELECT slug, title, author, description, cover_image_url, status, source FROM novels "
-                + "WHERE id = :id", created.novelId())).containsExactly(
-                        "saga-romans", "Saga", "Author", "A long road", "https://img.example/saga.jpg", "COMPLETED",
-                        null);
-        assertThat(column("SELECT g.name FROM genres g JOIN novel_genre ng ON ng.genre_id = g.id "
-                + "WHERE ng.novel_id = :id ORDER BY g.name", created.novelId())).containsExactly("Drama", "Fantasy");
-        assertThat(single("SELECT count(*) FROM genres WHERE name ILIKE :id", "buy%")).isEqualTo(0L);
-        assertThat(row("SELECT novel_id, source, address, language, reported_by, chapter_count FROM novel_editions "
-                + "WHERE id = :id", created.editionId())).containsExactly(
-                        created.novelId(), SOURCE, ADDRESS, "fr", reporterId, 1L);
-        assertThat(row("SELECT title, content, address FROM chapters WHERE edition_id = :id", created.editionId()))
-                .containsExactly("Opening", "", "/roman/saga/1");
+        assertThat(row("SELECT title, author, cover_image_url FROM novels WHERE id = :id", created.novelId()))
+                .containsExactly("Saga", "Author", "https://www.romans.example/saga.jpg");
+        assertThat(row("SELECT novel_id, source, address, language, reported_by FROM novel_editions WHERE id = :id",
+                created.editionId())).containsExactly(created.novelId(), SOURCE, ADDRESS, "fr", reporterId);
+        assertThat(row("SELECT title, address, reported_by FROM chapters WHERE edition_id = :id", created.editionId()))
+                .containsExactly("Opening", "/roman/saga/1", reporterId);
     }
 
     @Test
-    void reportingThePageAgainAddsNothingAndAnswersTheSameChapters() {
-        SheetReportRequest report = report(List.of(chapter("1", "Opening", "1"), chapter("2", "Road", "2")));
-        SheetReportResponse first = sheets.report(EMAIL, report);
+    void aSecondMembersReportAddsItsChaptersForEveryoneAndLeavesTheFields() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("1", "Opening", "1"))));
+        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
+        String mallory = otherMember("mallory");
 
-        SheetReportResponse again = sheets.report(EMAIL, report);
+        SheetReportResponse second = sheets.report(mallory, new SheetReportRequest(SOURCE, ADDRESS, "fr", "Slur",
+                "Someone", null, null, List.of(chapter("1", "Opening", "1"), chapter("2", "Road", "2"))));
+
+        assertThat(second.created()).isFalse();
+        assertThat(second.added()).isEqualTo(1);
+        assertThat(row("SELECT title, author FROM novels WHERE id = :id", first.novelId()))
+                .containsExactly("Saga", "Author");
+        assertThat(row("SELECT title, reported_by FROM chapters WHERE address = :id", "/roman/saga/2"))
+                .containsExactly("Road", directory.requireIdByEmail(mallory));
+    }
+
+    @Test
+    void theCreatorsReportRewritesTheFieldsOfTheWorkOnceSixHoursPassed() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of()));
+
+        sheets.report(EMAIL, retitled("Saga, renamed"));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga");
+
+        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
+        sheets.report(EMAIL, retitled("Saga, renamed"));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
+
+        sheets.report(EMAIL, retitled("Saga, again"));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
+    }
+
+    @Test
+    void aReportOfAnEditionAMergeBroughtInLeavesTheFieldsOfItsWork() {
+        SheetReportResponse saga = sheets.report(EMAIL, report(List.of()));
+        SheetReportResponse joined = sheets.report(EMAIL, joining("/roman/saga-bis", saga.novelId()));
+        reportedAgo(joined.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
+
+        sheets.report(EMAIL, new SheetReportRequest(SOURCE, "/roman/saga-bis", "fr", "Other", null, null, null,
+                List.of()));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", saga.novelId())).isEqualTo("Saga");
+    }
+
+    @Test
+    void aFirstReportJoinsTheWorkItNamesAndCreatesOneWhenThatWorkIsGone() {
+        SheetReportResponse saga = sheets.report(EMAIL, report(List.of()));
+
+        SheetReportResponse joined = sheets.report(EMAIL, joining("/roman/saga-bis", saga.novelId()));
+        SheetReportResponse alone = sheets.report(EMAIL, joining("/roman/autre", saga.novelId() + 1_000));
+
+        assertThat(joined.created()).isTrue();
+        assertThat(joined.novelId()).isEqualTo(saga.novelId());
+        assertThat(joined.editionId()).isNotEqualTo(saga.editionId());
+        assertThat(alone.novelId()).isNotIn(saga.novelId(), saga.novelId() + 1_000);
+    }
+
+    @Test
+    void aReportOfAnAddressAnotherWorkHoldsKeepsThatWorkWhateverWorkItNamesToJoin() {
+        SheetReportResponse saga = sheets.report(EMAIL, report(List.of()));
+        SheetReportResponse other = sheets.report(EMAIL, new SheetReportRequest(SOURCE, "/roman/autre", "fr",
+                "Autre", null, null, null, List.of()));
+
+        SheetReportResponse again = sheets.report(EMAIL, joining("/roman/autre", saga.novelId()));
 
         assertThat(again.created()).isFalse();
-        assertThat(again.added()).isZero();
-        assertThat(again.novelId()).isEqualTo(first.novelId());
-        assertThat(again.editionId()).isEqualTo(first.editionId());
-        assertThat(again.chapters()).isEqualTo(first.chapters());
+        assertThat(again.novelId()).isEqualTo(other.novelId());
+        assertThat(again.editionId()).isEqualTo(other.editionId());
     }
 
     @Test
-    void theFirstWriterOfAnAddressWinsWithinAReportAndAcrossReports() {
-        SheetReportResponse first = sheets.report(EMAIL,
-                report(List.of(chapter("1", "Opening", "1"), chapter("1", "Duplicate", "7"))));
+    void aDeltaAddsTheNewChaptersAfterTheLastAndMarksLateANewOneListedBeforeAHeldOne() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"),
+                chapter("3", "Three", "3"))));
+
+        SheetReportResponse delta = sheets.report(EMAIL, report(List.of(chapter("4", "Four", "4"))));
+        SheetReportResponse complete = sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"),
+                chapter("2", "Two", "2"), chapter("3", "Three", "3"), chapter("4", "Four", "4"),
+                chapter("5", "Five", "5"))));
+
+        assertThat(delta.added()).isEqualTo(1);
+        assertThat(complete.added()).isEqualTo(2);
+        assertThat(complete.chapters()).extracting(ReportedChapterResponse::chapterNumber)
+                .containsExactly(1, 4, 2, 3, 5);
+        assertThat(column("SELECT address FROM chapters WHERE edition_id = :id AND listed_late ORDER BY id",
+                first.editionId())).containsExactly("/roman/saga/2");
+    }
+
+    @Test
+    void numbersTheChaptersInTheOrderOfTheReportKeepingTheDecimalsAndTheFirstWriterOfAnAddress() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("1", "Opening", "1"),
+                chapter("1", "Duplicate", "7"), chapter("1-5", "Interlude", "1.5"))));
 
         SheetReportResponse later = sheets.report(EMAIL, report(List.of(chapter("1", "Renamed", "9"))));
 
-        assertThat(first.chapters()).singleElement().satisfies(chapter -> {
-            assertThat(chapter.sourceNumber()).isEqualByComparingTo("1");
-            assertThat(later.chapters()).containsExactly(chapter);
-        });
-
-        assertThat(column("SELECT title FROM chapters WHERE edition_id = :id", first.editionId()))
-                .containsExactly("Opening");
+        assertThat(first.chapters()).extracting(ReportedChapterResponse::sourceNumber)
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("1"), new BigDecimal("1.5"));
+        assertThat(later.chapters()).containsExactly(first.chapters().getFirst());
+        assertThat(column("SELECT title FROM chapters WHERE edition_id = :id ORDER BY chapter_number",
+                first.editionId())).containsExactly("Opening", "Interlude");
     }
 
     @Test
-    void writesTheFieldsOfASheetAgainOnlyOnceSixHoursPassed() {
-        SheetReportResponse first = sheets.report(EMAIL, report(List.of()));
-        sheets.report(EMAIL, retitled("Saga, renamed"));
+    void takesADateOfPublicationToComeAsTheTimeOfTheReport() {
+        SheetReportResponse report = sheets.report(EMAIL, report(List.of(new SheetChapterRequest(ADDRESS + "/1",
+                "One", null, Instant.now().plus(Duration.ofDays(30))))));
 
-        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga");
+        long published = ((Number) single("SELECT CAST(extract(epoch FROM published_at) AS bigint) FROM chapters "
+                + "WHERE edition_id = :id", report.editionId())).longValue();
 
-        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
-        sheets.report(EMAIL, retitled("Saga, renamed"));
-
-        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
-        assertThat(single("SELECT description FROM novels WHERE id = :id", first.novelId())).isEqualTo("Kept");
+        assertThat(published).isLessThan(Instant.now().plus(Duration.ofMinutes(1)).getEpochSecond());
     }
 
     @Test
-    void aMemberWhoDidNotCreateTheSheetRewritesItsFieldsOnlyOnceASecondMemberReportsTheSameChange() {
-        SheetReportResponse first = sheets.report(EMAIL, report(List.of()));
-        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
-        String mallory = otherMember("mallory");
-        String nadia = otherMember("nadia");
+    void refusesAReportThatWouldFillTheEditionPastItsLimit() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("0", "Prologue", "0"))));
+        fill(first, 2, SheetChapterService.MAX_CHAPTERS_PER_EDITION - 1);
 
-        sheets.report(mallory, retitled("Slur"));
-        sheets.report(nadia, retitled("Saga, renamed"));
-        sheets.report(nadia, retitled("Saga, renamed"));
+        SheetReportRequest overflowing = report(List.of(chapter("a", "A", null), chapter("b", "B", null)));
 
-        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga");
-
-        sheets.report(mallory, retitled("Saga, renamed"));
-
-        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
-        assertThat(single("SELECT pending_sheet_change FROM novel_editions WHERE id = :id", first.editionId()))
-                .isNull();
+        assertThatThrownBy(() -> sheets.report(EMAIL, overflowing)).isInstanceOfSatisfying(ApiException.class,
+                refused -> assertThat(refused.code().name()).isEqualTo("EDITION_FULL"));
+        assertThat(sheets.report(EMAIL, report(List.of(chapter("a", "A", null)))).added()).isEqualTo(1);
     }
 
     @Test
-    void refusesTheWorkAReportWouldCreatePastTheLimitOfTheMemberButNotAReportOfAKnownPage() {
+    void refusesTheEditionAReportWouldCreatePastTheLimitOfTheMemberButNotAReportOfAKnownPage() {
         sheets.report(EMAIL, report(List.of(chapter("1", "Opening", "1"))));
         doThrow(new TooManyAttemptsException(Duration.ofMinutes(20)))
                 .when(throttle).requireSheetCreationAllowed(anyLong());
         SheetReportRequest unknownPage = new SheetReportRequest(SOURCE, "/roman/autre", "fr", "Autre", null, null,
-                null, null, null, List.of());
+                null, List.of());
 
         SheetReportResponse known = sheets.report(EMAIL, report(List.of(chapter("2", "Road", "2"))));
 
@@ -209,66 +279,57 @@ class SheetServiceTest {
     }
 
     @Test
-    void refusesAReportThatWouldFillTheEditionPastItsLimit() {
-        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("0", "Prologue", "0"))));
-        entities.getEntityManager().createNativeQuery("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, address, created_at,
-                                      updated_at)
-                SELECT :novel, :edition, n, '', '', '/roman/saga/' || n, now(), now()
-                FROM generate_series(2, :last) AS n
-                """)
-                .setParameter("novel", first.novelId())
-                .setParameter("edition", first.editionId())
-                .setParameter("last", SheetChapterService.MAX_CHAPTERS_PER_EDITION - 1)
-                .executeUpdate();
+    void aVariantOfASiteReportsUnderItsFamilyAndFindsTheEditionOfTheSite() {
+        SheetReportResponse site = sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"))));
 
-        SheetReportRequest overflowing = report(List.of(chapter("a", "A", null), chapter("b", "B", null)));
+        SheetReportResponse variant = sheets.report(EMAIL, new SheetReportRequest(VARIANT, ADDRESS, "fr", "Saga",
+                "Author", null, null, List.of(chapter("1", "One", "1"), chapter("2", "Two", "2"))));
 
-        assertThatThrownBy(() -> sheets.report(EMAIL, overflowing)).isInstanceOfSatisfying(ApiException.class,
-                refused -> assertThat(refused.code().name()).isEqualTo("EDITION_FULL"));
+        assertThat(variant.created()).isFalse();
+        assertThat(variant.editionId()).isEqualTo(site.editionId());
+        assertThat(column("SELECT DISTINCT source FROM novel_editions WHERE novel_id = :id", site.novelId()))
+                .containsExactly(SOURCE);
     }
 
     @Test
-    void theChaptersAnotherMemberAloneAddedLeaveTheRoomOfTheEdition() {
-        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("0", "Prologue", "0"))));
-        long mallory = member(entities, "mallory");
-        fill(first, 2, SheetChapterService.MAX_CHAPTERS_PER_EDITION - 2, null);
-        fill(first, SheetChapterService.MAX_CHAPTERS_PER_EDITION,
-                SheetChapterService.MAX_CHAPTERS_PER_EDITION + SheetChapterService.MAX_UNCONFIRMED_PER_MEMBER - 1,
-                mallory);
+    void tellsWhichPagesAreKnownWithTheFiguresOfTheirWorkUnderTheKeyTheRequestGave() {
+        SheetReportResponse saga = sheets.report(EMAIL, report(List.of()));
+        SheetReportResponse tale = sheets.report(EMAIL, new SheetReportRequest(SOURCE, "/roman/conte", "fr", "Conte",
+                null, null, null, List.of()));
+        long bruno = member(entities, "bruno");
+        rate(reporterId, saga.novelId(), 4);
+        rate(bruno, saga.novelId(), 5);
+        follow(reporterId, saga);
 
-        SheetReportResponse later = sheets.report(EMAIL, report(List.of(chapter("a", "A", null))));
+        List<SheetLookupResponse> known = sheets.lookup(new SheetLookupRequest(List.of(
+                new SheetAddressRequest(SOURCE, ADDRESS), new SheetAddressRequest(VARIANT, ADDRESS),
+                new SheetAddressRequest(SOURCE, " /roman/conte "), new SheetAddressRequest(SOURCE, "/roman/inconnu"),
+                new SheetAddressRequest("ailleurs", ADDRESS), new SheetAddressRequest(SOURCE, ADDRESS))));
 
-        assertThat(later.added()).isEqualTo(1);
+        assertThat(known).containsExactlyInAnyOrder(
+                new SheetLookupResponse(SOURCE, ADDRESS, saga.novelId(), saga.editionId(), 4.5, 2, 1),
+                new SheetLookupResponse(VARIANT, ADDRESS, saga.novelId(), saga.editionId(), 4.5, 2, 1),
+                new SheetLookupResponse(SOURCE, "/roman/conte", tale.novelId(), tale.editionId(), 0, 0, 0));
     }
 
     @Test
-    void refusesAMemberWhoAddsMoreThanTheirShareToAnEditionAnotherMemberCreated() {
-        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("0", "Prologue", "0"))));
-        String mallory = otherMember("mallory");
-        fill(first, 2, SheetChapterService.MAX_UNCONFIRMED_PER_MEMBER + 1, directory.requireIdByEmail(mallory));
+    void tellsTheModulesWhichEditionAndChaptersAReportStoredSoThatTheMembersCopiesLearnTheirIds() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"))));
+        sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"))));
+        SheetReportResponse delta = sheets.report(EMAIL, report(List.of(chapter("1", "One", "1"),
+                chapter("2", "Two", "2"))));
 
-        SheetReportRequest more = report(List.of(chapter("a", "A", null)));
+        List<SheetStoredEvent> stored = events.stream(SheetStoredEvent.class).toList();
 
-        assertThatThrownBy(() -> sheets.report(mallory, more)).isInstanceOfSatisfying(ApiException.class,
-                refused -> assertThat(refused.code().name()).isEqualTo("EDITION_FULL"));
-        assertThat(sheets.report(EMAIL, more).added()).isEqualTo(1);
-    }
-
-    @Test
-    void answersEachChapterOfTheReportUnderItsServerIdNumberedInTheOrderOfTheReport() {
-        SheetReportResponse report = sheets.report(EMAIL, report(List.of(chapter("2", "Two", "2"),
-                chapter("1", "One", "1"))));
-
-        assertThat(report.chapters()).extracting(ReportedChapterResponse::address)
-                .containsExactly("/roman/saga/2", "/roman/saga/1");
-        assertThat(report.chapters()).extracting(ReportedChapterResponse::chapterNumber).containsExactly(1, 2);
-        assertThat(single("SELECT address FROM chapters WHERE id = :id", report.chapters().getFirst().id()))
-                .isEqualTo("/roman/saga/2");
+        assertThat(stored).containsExactly(
+                new SheetStoredEvent(first.novelId(), first.editionId(), SOURCE, ADDRESS, true,
+                        Map.of("/roman/saga/1", first.chapters().getFirst().id())),
+                new SheetStoredEvent(first.novelId(), first.editionId(), SOURCE, ADDRESS, false,
+                        Map.of("/roman/saga/2", delta.chapters().getLast().id())));
     }
 
     static SheetReportRequest report(List<SheetChapterRequest> chapters) {
-        return new SheetReportRequest(SOURCE, ADDRESS, "fr", "Saga", "Author", "Kept", null, null, null, chapters);
+        return new SheetReportRequest(SOURCE, ADDRESS, "fr", "Saga", "Author", null, null, chapters);
     }
 
     static SheetChapterRequest chapter(String slug, String name, @Nullable String number) {
@@ -287,6 +348,10 @@ class SheetServiceTest {
                 .getSingleResult()).longValue();
     }
 
+    private static SheetReportRequest joining(String address, long workId) {
+        return new SheetReportRequest(SOURCE, address, "fr", "Saga", null, null, workId, List.of());
+    }
+
     /** Another member, signed in under the email this answers. */
     private String otherMember(String pseudo) {
         long id = member(entities, pseudo);
@@ -296,24 +361,46 @@ class SheetServiceTest {
         return email;
     }
 
-    /** Chapters of the ordinals from {@code first} to {@code last}, which another member alone vouches for if any. */
-    private void fill(SheetReportResponse edition, int first, int last, @Nullable Long unconfirmedBy) {
+    /** Chapters of the ordinals from {@code first} to {@code last}. */
+    private void fill(SheetReportResponse edition, int first, int last) {
         entities.getEntityManager().createNativeQuery("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, address, unconfirmed_by,
-                                      created_at, updated_at)
-                SELECT :novel, :edition, n, '', '', '/roman/saga/' || n, NULLIF(:member, 0), now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, address, created_at)
+                SELECT :novel, :edition, n, '', '/roman/saga/' || n, now()
                 FROM generate_series(:first, :last) AS n
                 """)
                 .setParameter("novel", edition.novelId())
                 .setParameter("edition", edition.editionId())
-                .setParameter("member", unconfirmedBy == null ? 0L : unconfirmedBy)
                 .setParameter("first", first)
                 .setParameter("last", last)
                 .executeUpdate();
     }
 
+    private void rate(long userId, long novelId, int rating) {
+        entities.getEntityManager()
+                .createNativeQuery("""
+                        INSERT INTO review (user_id, novel_id, rating, created_at, updated_at)
+                        VALUES (:userId, :novelId, :rating, now(), now())
+                        """)
+                .setParameter("userId", userId)
+                .setParameter("novelId", novelId)
+                .setParameter("rating", rating)
+                .executeUpdate();
+    }
+
+    private void follow(long userId, SheetReportResponse edition) {
+        entities.getEntityManager()
+                .createNativeQuery("""
+                        INSERT INTO member_novel (user_id, source, address, title, favorite_at, edition_id, seq)
+                        SELECT :userId, source, address, 'Followed', now(), id, 1 FROM novel_editions
+                        WHERE id = :editionId
+                        """)
+                .setParameter("userId", userId)
+                .setParameter("editionId", edition.editionId())
+                .executeUpdate();
+    }
+
     private SheetReportRequest retitled(String title) {
-        return new SheetReportRequest(SOURCE, ADDRESS, "fr", title, "Author", "", null, null, null, List.of());
+        return new SheetReportRequest(SOURCE, ADDRESS, "fr", title, "Author", null, null, List.of());
     }
 
     private void reportedAgo(long editionId, Duration age) {
@@ -339,13 +426,13 @@ class SheetServiceTest {
         return new ArrayList<>(values);
     }
 
-    private List<Object> row(String sql, Object id) {
+    private List<@Nullable Object> row(String sql, Object id) {
         Object[] values = (Object[]) single(sql, id);
 
-        return Arrays.stream(values).map(SheetServiceTest::plain).toList();
+        return Arrays.stream(values).<@Nullable Object>map(SheetServiceTest::plain).toList();
     }
 
-    private static Object plain(Object value) {
+    private static @Nullable Object plain(@Nullable Object value) {
         return value instanceof Number number && !(value instanceof BigDecimal) ? number.longValue() : value;
     }
 }

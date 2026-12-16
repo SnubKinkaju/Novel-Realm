@@ -16,12 +16,13 @@ import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
 import com.novelrealm.mobile.feature.appearance.language.AppLanguageRoute
-import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
-import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
-import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueNavigation
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueRoute
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueScreen
+import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
+import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
+import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
+import com.novelrealm.mobile.feature.library.category.CategoryRoute
 import com.novelrealm.mobile.feature.messages.settings.messagePrivacyScreen
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
@@ -36,16 +37,21 @@ import com.novelrealm.mobile.feature.settings.about.LicensesRoute
 import com.novelrealm.mobile.feature.settings.about.LicensesScreen
 import com.novelrealm.mobile.feature.settings.advanced.AdvancedSettingsRoute
 import com.novelrealm.mobile.feature.settings.advanced.AdvancedSettingsScreen
+import com.novelrealm.mobile.feature.settings.cleardatabase.ClearDatabaseNavigation
+import com.novelrealm.mobile.feature.settings.cleardatabase.ClearDatabaseRoute
+import com.novelrealm.mobile.feature.settings.cleardatabase.ClearDatabaseScreen
 import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersNavigation
 import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersRoute
 import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersScreen
+import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsNavigation
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsRoute
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsScreen
-import com.novelrealm.mobile.feature.settings.library.LibrarySettingsRoute
-import com.novelrealm.mobile.feature.settings.library.LibrarySettingsScreen
+import com.novelrealm.mobile.feature.settings.library.SettingsLibraryNavigation
+import com.novelrealm.mobile.feature.settings.library.SettingsLibraryRoute
+import com.novelrealm.mobile.feature.settings.library.SettingsLibraryScreen
 import com.novelrealm.mobile.feature.settings.notifications.NotificationSettingsRoute
 import com.novelrealm.mobile.feature.settings.notifications.NotificationSettingsScreen
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyNavigation
@@ -57,6 +63,7 @@ import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesScreen
 import com.novelrealm.mobile.feature.settings.search.SettingsSearchNavigation
 import com.novelrealm.mobile.feature.settings.search.SettingsSearchRoute
 import com.novelrealm.mobile.feature.settings.search.SettingsSearchScreen
+import com.novelrealm.mobile.feature.settings.storage.StorageSettingsNavigation
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsRoute
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 
@@ -67,7 +74,7 @@ private val privacyMessages: @Composable (Boolean?) -> List<Preference> = { list
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
     screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
-            { nav.navigate(SettingsSearchRoute) }, { nav.navigate(DownloadQueueRoute) })
+            { nav.navigate(SettingsSearchRoute) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }
@@ -91,14 +98,19 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
         BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
     }
 
-    screen<LibrarySettingsRoute>(stack) { nav -> LibrarySettingsScreen(nav.back) }
     screen<NotificationSettingsRoute>(stack) { nav -> NotificationSettingsScreen(nav.back) }
-    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.back) }
-    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.back) }
-    screen<AdvancedSettingsRoute>(stack) { nav -> AdvancedSettingsScreen(nav.back) }
+    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.downloadSettings(nav.back)) }
+    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(StorageSettingsNavigation(nav.back)) }
+
     screen<DownloadQueueRoute>(stack) { nav ->
         DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
     }
+
+    screen<AdvancedSettingsRoute>(stack) { nav ->
+        AdvancedSettingsScreen(nav.back, { nav.navigate(ClearDatabaseRoute) })
+    }
+
+    screen<ClearDatabaseRoute>(stack) { nav -> ClearDatabaseScreen(ClearDatabaseNavigation(nav.back)) }
 
     screen<AboutRoute>(stack) { nav ->
         AboutUpdateScreen(nav.back, { nav.navigate(LicensesRoute) })
@@ -120,18 +132,23 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Appearance -> AppearanceScreen(AppearanceNavigation(null) {
             nav.navigate(AppLanguageRoute)
         })
-        SettingsNavigation.Page.Library -> LibrarySettingsScreen(null)
+        SettingsNavigation.Page.Library ->
+            SettingsLibraryScreen(SettingsLibraryNavigation(null) { nav.navigate(CategoryRoute) })
+        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(nav.downloadSettings(null))
+        SettingsNavigation.Page.Storage -> StorageSettingsScreen(StorageSettingsNavigation(null))
+
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
-        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(null)
         SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
             { nav.navigate(EditProfileRoute) }))
         SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null)
-        SettingsNavigation.Page.Storage -> StorageSettingsScreen(null)
         SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null), messages = privacyMessages)
-        SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null)
+        SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null, { nav.navigate(ClearDatabaseRoute) })
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
 }
+
+private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
+    DownloadSettingsNavigation(back) { navigate(DownloadQueueRoute) }
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
     { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
@@ -155,12 +172,12 @@ private fun EntryNavigator.openFound(page: SettingsNavigation.Page, key: String,
 
 private fun SettingsNavigation.Page.route(): NavKey = when (this) {
     SettingsNavigation.Page.Appearance -> AppearanceRoute
-    SettingsNavigation.Page.Library -> LibrarySettingsRoute
-    SettingsNavigation.Page.Reader -> ReaderSettingsRoute
+    SettingsNavigation.Page.Library -> SettingsLibraryRoute
     SettingsNavigation.Page.Downloads -> DownloadSettingsRoute
+    SettingsNavigation.Page.Storage -> StorageSettingsRoute
+    SettingsNavigation.Page.Reader -> ReaderSettingsRoute
     SettingsNavigation.Page.Account -> AccountRoute
     SettingsNavigation.Page.Notifications -> NotificationSettingsRoute
-    SettingsNavigation.Page.Storage -> StorageSettingsRoute
     SettingsNavigation.Page.Privacy -> PrivacyRoute
     SettingsNavigation.Page.Advanced -> AdvancedSettingsRoute
     SettingsNavigation.Page.About -> AboutRoute

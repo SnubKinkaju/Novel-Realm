@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The folder of the APK an update downloads (ReleaseRepository), which the FileProvider of the manifest shares with
-     the installer of Android, and that of the failures of the last update of the library (app/libraryupdate), which a
+     the installer of Android, and that of the failures of the last update of the library (core/data/libraryupdate), which a
      reader of text opens from its notification. -->
 <paths>
     <cache-path name="updates" path="updates/" />

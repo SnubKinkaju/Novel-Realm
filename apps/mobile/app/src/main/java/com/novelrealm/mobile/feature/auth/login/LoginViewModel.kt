@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val EXPIRY_NOTICE = "show-session-expiry"
+private const val DELETION_NOTICE = "show-account-deletion"
 
 /**
  * Signs the user in. Whether the user is signed in belongs to the [SessionStore], which the network layer also updates
@@ -34,21 +35,30 @@ class LoginViewModel(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val mutableUiState = MutableStateFlow(LoginUiState(sessionExpired =
-        expiryNotice(sessionStore.sessionExpired.value, sessionStore.isAuthenticated.value)))
+    private val mutableUiState = MutableStateFlow(LoginUiState(
+        sessionExpired = notice(EXPIRY_NOTICE, sessionStore.sessionExpired.value, sessionStore.isAuthenticated.value),
+        accountDeleted = notice(DELETION_NOTICE, sessionStore.accountDeleted.value, sessionStore.isAuthenticated.value),
+    ))
+
     val uiState: StateFlow<LoginUiState> = mutableUiState.asStateFlow()
 
     init {
-        combine(sessionStore.sessionExpired, sessionStore.isAuthenticated, ::expiryNotice)
-            .onEach { show ->
+        val session = sessionStore
+
+        combine(session.sessionExpired, session.accountDeleted, session.isAuthenticated) { expired, deleted, signedIn ->
+            notice(EXPIRY_NOTICE, expired, signedIn) to notice(DELETION_NOTICE, deleted, signedIn)
+        }
+            .onEach { (show, deleted) ->
                 savedState[EXPIRY_NOTICE] = show
-                mutableUiState.update { it.copy(sessionExpired = show) }
+                savedState[DELETION_NOTICE] = deleted
+                mutableUiState.update { it.copy(sessionExpired = show, accountDeleted = deleted) }
             }
             .launchIn(viewModelScope)
     }
 
-    private fun expiryNotice(expired: Boolean, signedIn: Boolean): Boolean =
-        !signedIn && (expired || savedState.get<Boolean>(EXPIRY_NOTICE) == true)
+    /** A notice the session raised, kept across a recreation of the screen until a session opens. */
+    private fun notice(key: String, raised: Boolean, signedIn: Boolean): Boolean =
+        !signedIn && (raised || savedState.get<Boolean>(key) == true)
 
     fun onAction(action: LoginAction) {
         when (action) {
@@ -77,8 +87,9 @@ class LoginViewModel(
         }
 
         savedState[EXPIRY_NOTICE] = false
+        savedState[DELETION_NOTICE] = false
         sessionStore.acknowledgeExpiry()
-        mutableUiState.update { it.copy(sessionExpired = false).clearError(submitting = true) }
+        mutableUiState.update { it.copy(sessionExpired = false, accountDeleted = false).clearError(submitting = true) }
         viewModelScope.launch {
             val result = authRepository.login(email, password)
             mutableUiState.update { state ->

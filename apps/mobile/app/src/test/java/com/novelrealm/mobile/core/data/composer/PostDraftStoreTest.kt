@@ -18,7 +18,8 @@ class PostDraftStoreTest {
 
     @Test
     fun aDraftComesBackForItsAccountOnly() {
-        val draft = PostDraft(text = "Brouillon", book = DraftBook(3, "Les Marées d'Ardent", chapterNumber = 12))
+        val book = DraftBook("Les Marées d'Ardent", localNovelId = 3, chapterNumber = 12)
+        val draft = PostDraft(text = "Brouillon", book = book)
 
         store.save(draft)
 
@@ -34,7 +35,7 @@ class PostDraftStoreTest {
         val picture = folder.newFile("picture.jpg")
         store.save(PostDraft(images = listOf(DraftImage(picture.path, 10, 10))))
 
-        store.save(PostDraft(book = DraftBook(3, "Les Marées d'Ardent")))
+        store.save(PostDraft(book = DraftBook("Les Marées d'Ardent", localNovelId = 3)))
 
         assertNull(store.load())
         assertFalse(picture.exists())

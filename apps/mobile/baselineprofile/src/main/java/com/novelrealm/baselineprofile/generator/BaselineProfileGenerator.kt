@@ -10,14 +10,13 @@ import org.junit.Test
 
 /**
  * The code of the deferred start, which the app runs once its first frame is drawn, on threads of its own: WorkManager,
- * the push and the downloads that it schedules, and the token of Firebase Cloud Messaging that the push asks for, where
- * FirebaseApp itself starts before the first frame. The journey to the library runs it too, but it belongs in the
- * baseline profile only, which the other journeys fill with it.
+ * the push that it schedules, and the token of Firebase Cloud Messaging that the push asks for, where FirebaseApp itself
+ * starts before the first frame. The journey to the library runs it too, but it belongs in the baseline profile only,
+ * which the other journeys fill with it.
  */
 private val DEFERRED_START = listOf(
     "Landroidx/work/",
     "Lcom/novelrealm/mobile/app/notify/",
-    "Lcom/novelrealm/mobile/app/offline/",
     "Lcom/google/firebase/messaging/",
     "Lcom/google/firebase/installations/",
     "Lcom/google/android/gms/cloudmessaging/",

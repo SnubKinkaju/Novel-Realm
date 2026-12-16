@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.row.NrStickySection
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -78,7 +79,9 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
 
         ActivityTimelineItem(post, place, TimelineEvents(
             onOpen = { onAction(ProfileActivityAction.Open(post)) },
-            onNovel = { post.book?.let { onAction(ProfileActivityAction.OpenNovel(it.novelId)) } },
+            onNovel = {
+                post.book?.let { onAction(ProfileActivityAction.OpenNovel(CommunityNovel(it.novelId, it.novelRef))) }
+            },
             onReveal = { onAction(ProfileActivityAction.Reveal(post.id)) },
         ))
     }

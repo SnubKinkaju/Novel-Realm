@@ -4,33 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.edition.EditionResponse;
-import com.novelrealm.module.catalog.edition.EditionService;
-import com.novelrealm.module.catalog.genre.GenreEntity;
-import com.novelrealm.module.catalog.genre.GenreResponse;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
-import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchCriteria;
-import com.novelrealm.module.catalog.novel.NovelCatalogService.SearchOrder;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, NovelCatalogService.class, EditionService.class,
-        WorkMergeLogService.class})
+@Import({PostgresContainerConfiguration.class, NovelCatalogService.class, WorkMergeLogService.class})
 class NovelCatalogServiceTest {
-
-    private static final PageRequest FIRST_PAGE = PageRequest.of(0, 10);
-    private static final SearchCriteria ALL = new SearchCriteria(null, null, List.of());
 
     @Autowired
     private TestEntityManager entities;
@@ -40,9 +29,11 @@ class NovelCatalogServiceTest {
 
     @Test
     void readsANovelOrFailsWithItsId() {
-        NovelEntity stored = entities.persist(novel("kept", "Kept", NovelStatus.ONGOING));
+        long stored = catalog.create("Kept", "Author", null);
 
-        assertThat(catalog.requireNovel(stored.getId()).title()).isEqualTo("Kept");
+        assertThat(catalog.requireNovel(stored).title()).isEqualTo("Kept");
+        assertThat(catalog.exists(stored)).isTrue();
+        assertThat(catalog.exists(-1L)).isFalse();
         assertThatThrownBy(() -> catalog.requireNovel(-1L))
                 .isInstanceOf(NovelNotFoundException.class)
                 .extracting(exception -> ((NovelNotFoundException) exception).code().name())
@@ -50,80 +41,62 @@ class NovelCatalogServiceTest {
     }
 
     @Test
-    void readsTheNovelsThatExistAmongTheIds() {
-        NovelEntity stored = entities.persist(novel("kept", "Kept", NovelStatus.COMPLETED));
-
-        assertThat(catalog.novelsByIds(List.of(stored.getId(), -1L)))
-                .containsOnlyKeys(stored.getId())
-                .extractingByKey(stored.getId())
-                .extracting(NovelResponse::status)
-                .isEqualTo(NovelStatus.COMPLETED);
-    }
-
-    @Test
-    void searchesInTheOrderAskedAndMapsTheNovels() {
-        entities.persistAndFlush(novel("a", "Alpha", NovelStatus.COMPLETED));
-        entities.persistAndFlush(novel("b", "Beta", NovelStatus.ONGOING));
-
-        Page<NovelResponse> byTitle = catalog.search(ALL, new SearchOrder("title", false), FIRST_PAGE);
-        Page<NovelResponse> oldest = catalog.search(ALL, new SearchOrder("recent", false),
-                FIRST_PAGE.withSort(Sort.by("title").descending()));
-
-        assertThat(byTitle.getContent()).extracting(NovelResponse::title).containsExactly("Alpha", "Beta");
-        assertThat(byTitle.getContent().getFirst().status()).isEqualTo(NovelStatus.COMPLETED);
-        assertThat(oldest.getContent()).extracting(NovelResponse::title).containsExactly("Alpha", "Beta");
-    }
-
-    @Test
-    void searchesTheLoweredWordsAndFiltersTheStatus() {
-        entities.persist(novel("dragon", "The Dragon", NovelStatus.ONGOING));
-        entities.persist(novel("dragon-done", "Dragon Done", NovelStatus.COMPLETED));
-        entities.persist(novel("other", "Other", NovelStatus.ONGOING));
-        var popular = new SearchOrder("popularity", true);
-
-        assertThat(catalog.search(new SearchCriteria("  DRAGON ", NovelStatus.ONGOING, List.of()), popular, FIRST_PAGE)
-                .getContent()).extracting(NovelResponse::title).containsExactly("The Dragon");
-        assertThat(catalog.search(new SearchCriteria(" ", null, List.of()), new SearchOrder("rating", true), FIRST_PAGE)
-                .getTotalElements()).isEqualTo(3);
-    }
-
-    @Test
-    void showsTheNovelWithItsGenresByNameItsRatingAndItsEditions() {
-        GenreEntity romance = entities.persist(new GenreEntity("Romance"));
-        GenreEntity action = entities.persist(new GenreEntity("Action"));
-        NovelEntity novel = novel("saga", "Saga", NovelStatus.ONGOING);
-        novel.setDescription("A long saga");
-        novel.setGenres(Set.of(romance, action));
-        Long novelId = entities.persistFlushFind(novel).getId();
-        edition(novelId, "chikari", "saga");
-        edition(novelId, "legacy", "saga");
+    void createsAWorkAndReadsThoseAmongTheIds() {
+        long stored = catalog.create("Saga", "Author", "https://www.romans.example/saga.jpg");
+        entities.flush();
         entities.clear();
 
-        NovelDetailResponse detail = catalog.detail(novelId);
-
-        assertThat(detail.title()).isEqualTo("Saga");
-        assertThat(detail.description()).isEqualTo("A long saga");
-        assertThat(detail.genres()).extracting(GenreResponse::name).containsExactly("Action", "Romance");
-        assertThat(detail.averageRating()).isZero();
-        assertThat(detail.ratingCount()).isZero();
-        assertThat(detail.editions()).extracting(EditionResponse::source).containsExactly("chikari", "legacy");
+        assertThat(catalog.novelsByIds(List.of(stored, -1L))).containsOnlyKeys(stored)
+                .extractingByKey(stored)
+                .satisfies(novel -> {
+                    assertThat(novel.title()).isEqualTo("Saga");
+                    assertThat(novel.author()).isEqualTo("Author");
+                    assertThat(novel.coverImageUrl()).isEqualTo("https://www.romans.example/saga.jpg");
+                    assertThat(novel.createdAt()).isNotNull();
+                });
     }
 
     @Test
-    void failsToShowAnUnknownNovel() {
-        assertThatThrownBy(() -> catalog.detail(-1L)).isInstanceOf(NovelNotFoundException.class);
+    void rewritesTheFieldsOfASheetAndTellsWhetherAnyChanged() {
+        long stored = catalog.create("Saga", "Author", null);
+
+        assertThat(catalog.rewriteFields(stored, "Saga", "Author", null)).isFalse();
+        assertThat(catalog.rewriteFields(stored, "Saga", "Author", "https://www.romans.example/saga.jpg")).isTrue();
+        assertThat(catalog.requireNovel(stored).coverImageUrl()).isEqualTo("https://www.romans.example/saga.jpg");
+        assertThatThrownBy(() -> catalog.rewriteFields(-1L, "Saga", "Author", null))
+                .isInstanceOf(NovelNotFoundException.class);
     }
 
     @Test
-    void anAbsorbedIdShowsTheWorkItWasMergedIntoAtTheEndOfTheChain() {
-        Long kept = entities.persistFlushFind(novel("kept", "Kept", NovelStatus.ONGOING)).getId();
+    void aSheetWithoutACoverKeepsTheCoverOfTheWork() {
+        long stored = catalog.create("Saga", "Author", "https://www.romans.example/saga.jpg");
+
+        assertThat(catalog.rewriteFields(stored, "Saga", "Author", null)).isFalse();
+        assertThat(catalog.rewriteFields(stored, "Saga II", "Author", null)).isTrue();
+        assertThat(catalog.requireNovel(stored).coverImageUrl()).isEqualTo("https://www.romans.example/saga.jpg");
+        assertThat(catalog.requireNovel(stored).title()).isEqualTo("Saga II");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void createsAWorkOnlyWithinTheTransactionOfTheReport() {
+        assertThatThrownBy(() -> catalog.create("Saga", "Author", null))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void anAbsorbedIdLeadsToTheWorkItWasMergedIntoAtTheEndOfTheChain() {
+        long kept = catalog.create("Kept", "Author", null);
         merged(kept, kept + 1_000);
         merged(kept + 1_000, kept + 2_000);
         entities.clear();
 
-        assertThat(catalog.detail(kept + 2_000).id()).isEqualTo(kept);
-        assertThat(catalog.detail(kept + 1_000).id()).isEqualTo(kept);
-        assertThatThrownBy(() -> catalog.detail(kept + 3_000)).isInstanceOf(NovelNotFoundException.class);
+        assertThat(catalog.requireCurrentNovel(kept + 2_000).id()).isEqualTo(kept);
+        assertThat(catalog.requireCurrentNovel(kept + 1_000).id()).isEqualTo(kept);
+        assertThat(catalog.currentWorkId(kept + 1_000)).contains(kept);
+        assertThat(catalog.currentWorkId(kept + 3_000)).isEmpty();
+        assertThatThrownBy(() -> catalog.requireCurrentNovel(kept + 3_000))
+                .isInstanceOf(NovelNotFoundException.class);
     }
 
     private void merged(Long kept, Long absorbed) {
@@ -134,20 +107,5 @@ class NovelCatalogServiceTest {
                 .setParameter("kept", kept)
                 .setParameter("absorbed", absorbed)
                 .executeUpdate();
-    }
-
-    private void edition(Long novelId, String source, String address) {
-        entities.getEntityManager().createNativeQuery("""
-                        INSERT INTO novel_editions (novel_id, source, address, language)
-                        VALUES (:novel, :source, :address, 'en')
-                        """)
-                .setParameter("novel", novelId)
-                .setParameter("source", source)
-                .setParameter("address", address)
-                .executeUpdate();
-    }
-
-    private static NovelEntity novel(String slug, String title, NovelStatus status) {
-        return new NovelEntity(slug, title, "Author", status);
     }
 }

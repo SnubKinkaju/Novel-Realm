@@ -21,6 +21,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import okhttp3.Cache
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -46,6 +47,7 @@ internal class AppNetwork(
     private val tokenStore: TokenStore,
     private val sessionStore: SessionStore,
     private val cacheDirectory: File,
+    private val beforeGated: Interceptor? = null,
     private val bodyLogRequested: () -> Boolean = { Log.isLoggable(BODY_LOG_TAG, Log.DEBUG) },
 ) {
     val json: Json by lazy {
@@ -74,6 +76,7 @@ internal class AppNetwork(
         transport.newBuilder()
             .cache(Cache(File(cacheDirectory, "network_cache"), HTTP_CACHE_BYTES))
             .addInterceptor(UncaughtExceptionInterceptor())
+            .apply { beforeGated?.let(::addInterceptor) }
             .addInterceptor(LanguageInterceptor())
             .addInterceptor(
                 AuthInterceptor(

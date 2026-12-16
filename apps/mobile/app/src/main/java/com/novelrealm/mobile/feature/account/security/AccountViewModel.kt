@@ -58,7 +58,7 @@ class AccountViewModel(
             AccountAction.Refresh -> load()
             AccountAction.DismissSuccess -> mutableUiState.update { it.copy(passwordChanged = false) }
             AccountAction.DismissDeleteError -> mutableUiState.update { it.copy(deleteError = null) }
-            AccountAction.Logout, AccountAction.EditProfile -> Unit
+            AccountAction.Logout, AccountAction.LogoutAndRemove, AccountAction.EditProfile -> Unit
         }
     }
 

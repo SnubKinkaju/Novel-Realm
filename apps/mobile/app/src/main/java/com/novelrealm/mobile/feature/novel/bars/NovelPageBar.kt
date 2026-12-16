@@ -9,7 +9,7 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/manga/components/MangaToolbar.kt
 // and the alphas of its title and background in app/src/main/java/eu/kanade/presentation/manga/MangaScreen.kt.
-// Modified for Novel Realm: the bar of the Nr* kit, shared by the page of the server's novel and the page of a site's.
+// Modified for Novel Realm: the bar of the Nr* kit.
 package com.novelrealm.mobile.feature.novel.bars
 
 import androidx.compose.animation.core.animateFloatAsState

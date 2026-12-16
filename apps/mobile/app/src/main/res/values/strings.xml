@@ -23,6 +23,8 @@
     <string name="common_report">Report</string>
     <string name="common_edit">Edit</string>
     <string name="common_apply">Apply</string>
+    <!-- Shown when nothing is chosen in a list of several choices. -->
+    <string name="common_none">None</string>
     <string name="common_reset">Reset</string>
     <string name="common_copy">Copy</string>
     <string name="common_send">Send</string>
@@ -260,6 +262,17 @@
     <string name="ui_shelf_choice_empty">You don’t have any shelves yet.</string>
     <string name="ui_shelf_destination_none_label">No shelf</string>
     <string name="ui_shelf_destination_ask_label">Always ask</string>
+    <string name="ui_category_edit_label">Edit shelves</string>
+    <string name="ui_duplicate_title">Possible duplicates</string>
+    <string name="ui_duplicate_message">You have novels in your library with a similar name.\n\nSelect one to migrate from, or add this one anyway.</string>
+    <string name="ui_duplicate_add_label">Add anyway</string>
+    <string name="ui_novel_status_unknown_label">Unknown</string>
+    <string name="ui_novel_status_ongoing_label">Ongoing</string>
+    <string name="ui_novel_status_completed_label">Completed</string>
+    <string name="ui_novel_status_licensed_label">Licensed</string>
+    <string name="ui_novel_status_publishing_finished_label">Publishing finished</string>
+    <string name="ui_novel_status_cancelled_label">Cancelled</string>
+    <string name="ui_novel_status_on_hiatus_label">On hiatus</string>
     <string name="ui_emoji_skin_tone_title">Choose a skin tone</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_reactions_more_description">More reactions</string>
@@ -495,6 +508,8 @@
     <string name="ui_novel_in_library_description">In your library</string>
     <!-- Spoken by TalkBack on the library button. -->
     <string name="ui_novel_remove_description">Remove from library</string>
+    <string name="ui_community_book_unavailable">This book can’t be opened right now.</string>
+    <string name="ui_community_link_pending">Novel Realm doesn’t know this novel yet. Try again in a moment.</string>
     <!-- Spoken by TalkBack on the library button. -->
     <string name="ui_novel_add_description">Add to library</string>
     <string name="ui_comment_copy_text_label">Copy text</string>
@@ -536,6 +551,10 @@
 
     <!-- Spoken by TalkBack on the Feed tab when a direct message is unread. -->
     <string name="app_tab_unread_messages_description">Unread messages</string>
+    <plurals name="app_tab_new_chapters_description">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
     <string name="app_recents_new_chapters_label">New chapters</string>
     <string name="app_recents_history_label">History</string>
     <string name="app_state_offline_label">Offline</string>
@@ -574,7 +593,6 @@
     <string name="notification_direct_post">Shared post</string>
     <!-- Actor label shown when the notification has no member username. -->
     <string name="notification_someone_label">Someone</string>
-    <string name="notification_new_chapters_title">New chapters</string>
     <string name="notification_unknown_title">New notification</string>
     <!-- Title of a push. %1$s: the member’s username. Keep the verb in the present. -->
     <string name="notification_reply_title">%1$s replied to your comment</string>
@@ -591,21 +609,10 @@
         <item quantity="one">%1$s and %2$d other reacted to your comment</item>
         <item quantity="other">%1$s and %2$d others reacted to your comment</item>
     </plurals>
-    <!-- Chapters added in one update. %1$d: chapter count; %2$s: first chapter number. -->
-    <plurals name="notification_chapters_from_message">
-        <item quantity="one">%1$d new chapter, starting with chapter %2$s</item>
-        <item quantity="other">%1$d new chapters, starting with chapter %2$s</item>
-    </plurals>
-    <!-- Chapters added in one update. %1$d: chapter count. -->
-    <plurals name="notification_chapters_count_message">
-        <item quantity="one">%1$d new chapter</item>
-        <item quantity="other">%1$d new chapters</item>
-    </plurals>
-    <!-- %1$s: chapter number. -->
-    <string name="notification_chapter_released_message">Chapter %1$s is out</string>
-    <string name="notification_chapter_new_message">A new chapter is out</string>
     <string name="notification_downloads_channel_title">Downloads</string>
     <string name="notification_download_errors_channel_title">Download errors</string>
+    <string name="notification_link_lane_channel_title">Community links</string>
+    <string name="notification_link_lane_message">Linking your novels with the community</string>
     <string name="notification_download_title">Download</string>
     <string name="notification_download_paused_title">Paused</string>
     <string name="notification_download_paused_message">Download paused</string>
@@ -661,6 +668,9 @@
     <string name="notification_download_no_wifi_message">No Wi-Fi connection available</string>
     <!-- %1$s: chapter number. -->
     <string name="notification_download_chapter_title">Chapter %1$d</string>
+    <string name="notification_download_large_queue_message">Large bulk downloads slow the sites down and may lead them to block the app.</string>
+    <string name="notification_download_no_folder_message">Could not create the download folder</string>
+    <string name="notification_download_no_space_message">Could not download chapters due to low storage space</string>
 
     <!-- account -->
 
@@ -678,7 +688,35 @@
     <string name="account_google_label">Google</string>
     <string name="account_change_password_label">Change password</string>
     <string name="account_password_changed_message">Password changed</string>
+    <string name="account_session_title">Session</string>
+    <string name="account_first_sign_in_joined">Reading from this phone added to your account</string>
     <string name="account_sign_out_label">Sign out</string>
+    <string name="account_sign_out_remove_label">Sign out and remove this phone’s data</string>
+    <string name="account_sign_out_anyway">Sign out anyway</string>
+    <string name="account_sign_out_pending_title">Changes not saved yet</string>
+    <plurals name="account_sign_out_pending_message">
+        <item quantity="one">%1$d change has not reached your account yet. It stays on this phone and goes at your next sign-in.</item>
+        <item quantity="other">%1$d changes have not reached your account yet. They stay on this phone and go at your next sign-in.</item>
+    </plurals>
+    <string name="account_sign_out_remove_title">Remove this phone’s data?</string>
+    <plurals name="account_sign_out_remove_message">
+        <item quantity="one">Your library stays in your account. %1$d change has not reached it yet and will be lost.</item>
+        <item quantity="other">Your library stays in your account. %1$d changes have not reached it yet and will be lost.</item>
+    </plurals>
+    <string name="account_sign_out_remove_empty_message">Your library stays in your account and comes back at your next sign-in.</string>
+    <string name="account_sign_out_remove_confirm">Remove and sign out</string>
+    <string name="settings_sync_title">Sync</string>
+    <string name="settings_sync_last_label">Last sync: %1$s</string>
+    <string name="settings_sync_never_label">Not synced yet</string>
+    <string name="settings_sync_failing_label">last try failed</string>
+    <plurals name="settings_sync_pending_count">
+        <item quantity="one">%1$d change waiting</item>
+        <item quantity="other">%1$d changes waiting</item>
+    </plurals>
+    <plurals name="settings_sync_refused_count">
+        <item quantity="one">%1$d refused</item>
+        <item quantity="other">%1$d refused</item>
+    </plurals>
     <string name="account_offline_title">Offline</string>
     <string name="account_unavailable_title">Account unavailable</string>
     <string name="account_password_current_hint">Current password</string>
@@ -768,6 +806,8 @@
     <string name="download_queue_move_last_label">Move to the bottom</string>
     <string name="download_queue_move_series_down_label">Move series down</string>
     <string name="download_queue_cancel_series_label">Cancel all for this series</string>
+    <!-- The site of the chapter asked the app to wait. %1$s: the time the queue asks again. -->
+    <string name="download_queue_site_wait_message">The site asked to wait · resumes at %1$s</string>
 
     <!-- explore -->
 
@@ -798,7 +838,8 @@
     <string name="explore_hide_source_label">Hide</string>
     <string name="explore_sources_empty">No sources. Add extensions in the Extensions tab.</string>
     <string name="explore_sources_filtered_empty">No source shows. The filter hides them, by language or one by one.</string>
-    <string name="explore_source_missing_message">This source is no longer added. Add its extension again in Explorer.</string>
+    <string name="explore_source_not_installed_message">Source not installed: %1$s</string>
+    <string name="explore_removed_from_library_message">Removed from library</string>
     <string name="explore_open_webview_label">Open in WebView</string>
     <string name="explore_extensions_added_header">Added</string>
     <string name="explore_extension_add_label">Add</string>
@@ -817,6 +858,8 @@
     <string name="explore_extension_details_description">Details</string>
     <string name="explore_extension_details_title">Extension info</string>
     <string name="explore_extension_version_label">Version</string>
+    <!-- The version of a site in its row of the extensions, as « v3 ». -->
+    <string name="explore_extension_version_value">v%1$d</string>
     <string name="explore_extension_language_label">Language</string>
     <!-- Under the content warning of an extension, such as 18+. -->
     <string name="explore_extension_warning_label">Warning</string>
@@ -833,6 +876,8 @@
     <string name="explore_languages_description">Languages</string>
     <string name="explore_global_search_hint">Search every source</string>
     <string name="explore_global_search_all_label">All</string>
+    <!-- The header of the source of the novel a migration searches for, among the sources searched. -->
+    <string name="explore_global_search_current_source">▶ %1$s</string>
     <string name="explore_global_search_has_results_label">Has results</string>
     <string name="explore_global_search_no_sources_empty">No source to search. Pin sources, or search them all.</string>
     <string name="explore_global_search_no_targets_empty">No source to search.</string>
@@ -1063,6 +1108,13 @@
     <string name="history_restore_failed_message">Couldn’t restore this reading.</string>
     <!-- %1$s: the chapter label. %2$s: the reading time. -->
     <string name="history_chapter_time_subtitle">%1$s – %2$s</string>
+    <string name="history_remove_title">Remove</string>
+    <string name="history_remove_message">This will remove the read date of this chapter. Are you sure?</string>
+    <string name="history_cleared_message">History deleted</string>
+    <string name="history_clear_failed_message">Couldn’t clear the history.</string>
+    <!-- Shown when the chapter after a reading cannot be found in the phone's database. -->
+    <string name="history_no_next_chapter_message">Next chapter not found</string>
+    <string name="history_load_failed_message">Couldn’t read the history.</string>
 
     <!-- inbox -->
 
@@ -1088,14 +1140,10 @@
     <string name="inbox_notice_decline_label">Decline</string>
     <!-- Spoken by TalkBack on the decline request button. -->
     <string name="inbox_notice_decline_description">Decline request</string>
-    <!-- Spoken by TalkBack on the novel link. -->
-    <string name="inbox_notice_open_novel_description">Open novel</string>
     <!-- Spoken by TalkBack on the member link. -->
     <string name="inbox_notice_open_profile_description">View profile</string>
     <!-- Fallback actor in a notification headline. -->
     <string name="inbox_notice_someone_name">Someone</string>
-    <!-- Fallback novel label in a notification headline. -->
-    <string name="inbox_notice_novel_fallback">Novel</string>
     <!-- Headline of a reply notification. %1$s is the actor’s name. -->
     <string name="inbox_notice_reply_headline">%1$s replied to your comment</string>
     <!-- Headline of a mention notification. %1$s is the actor’s name. -->
@@ -1123,14 +1171,6 @@
     <!-- Headline of an accepted follow request. %1$s is the actor’s name. -->
     <string name="inbox_notice_accepted_headline">%1$s accepted your follow request</string>
     <string name="inbox_notice_generic_headline">New notification</string>
-    <!-- Preview of new chapters. %1$d is the chapter count. -->
-    <plurals name="inbox_notice_new_chapters">
-        <item quantity="one">%1$d new chapter</item>
-        <item quantity="other">%1$d new chapters</item>
-    </plurals>
-    <!-- Preview of one chapter. %1$d is its number. -->
-    <string name="inbox_notice_chapter_number">Chapter %1$d</string>
-    <string name="inbox_notice_new_chapter">New chapter</string>
     <!-- Compact chapter label in a notification’s location line. %1$d is its number. -->
     <string name="inbox_notice_chapter_short">Ch. %1$d</string>
 
@@ -1187,6 +1227,27 @@
     <string name="library_filter_reading_status_heading">Reading status</string>
     <!-- Filter label, kept short. -->
     <string name="library_filter_downloaded_label">Downloaded</string>
+    <!-- Filter label, kept short. -->
+    <string name="library_filter_started_label">Started</string>
+    <!-- Filter label, kept short. -->
+    <string name="library_filter_bookmarked_label">Bookmarked</string>
+    <!-- Filter label, kept short. -->
+    <string name="library_filter_completed_label">Completed</string>
+    <string name="library_filter_interval_custom_label">Customized fetch interval</string>
+    <!-- Setting label, kept short. -->
+    <string name="library_display_language_label">Language</string>
+    <!-- Button under a library search with no match. The query is in quotes. -->
+    <string name="library_global_search_label">Search “%1$s” in every source</string>
+    <string name="library_no_next_chapter_message">No next chapter</string>
+    <string name="library_random_empty_message">No novel to pick from</string>
+    <!-- Accessibility label of a cover's resume button. The title is in quotes. -->
+    <string name="library_resume_novel_description">Resume “%1$s”</string>
+    <string name="library_shelf_reorder_description">Move shelf</string>
+    <!-- Number of shelves of the library. Keep the count in every form. -->
+    <plurals name="settings_library_shelves_count">
+        <item quantity="one">%1$d shelf</item>
+        <item quantity="other">%1$d shelves</item>
+    </plurals>
     <!-- Tab label, kept short. -->
     <string name="library_sort_label">Sort</string>
     <string name="library_sort_title">Alphabetically</string>
@@ -1583,6 +1644,7 @@
     <string name="novel_chapter_filter_started_label">In progress</string>
     <string name="novel_chapter_filter_read_label">Read</string>
     <string name="novel_chapter_filter_bookmarked_label">Bookmarked</string>
+    <string name="novel_chapter_filter_downloaded_label">Downloaded</string>
     <string name="novel_chapter_swipe_standard_label">Right: read, left: bookmark</string>
     <string name="novel_chapter_swipe_reversed_label">Right: bookmark, left: read</string>
     <string name="novel_chapter_swipe_disabled_label">Disabled</string>
@@ -1645,6 +1707,8 @@
     <!-- Spoken by the control that shows the full novel description. -->
     <string name="novel_description_expand_description">Expand description</string>
     <string name="novel_copy_genre_label">Copy to clipboard</string>
+    <!-- Spoken by the long press of the WebView button of a novel, which copies the address of its page. -->
+    <string name="novel_copy_link_description">Copy the link</string>
     <string name="novel_genre_label">Genre</string>
     <string name="novel_chapter_search_hint">Chapter number or title</string>
     <string name="novel_refresh_label">Refresh</string>
@@ -1656,10 +1720,50 @@
     <string name="novel_mark_previous_as_read_label">Mark previous chapters as read</string>
     <string name="novel_chapters_unavailable_empty">Chapters are unavailable.</string>
     <string name="novel_chapters_empty">No chapters yet.</string>
+    <string name="novel_chapters_loading_label">Loading chapters…</string>
     <string name="novel_chapters_no_matches_empty">No chapters match your search.</string>
     <string name="novel_reset_filters_label">Reset filters</string>
     <string name="novel_reconnect_refresh_message">Reconnect to refresh this novel.</string>
     <string name="novel_unavailable_title">Novel unavailable</string>
+    <string name="novel_resume_label">Resume</string>
+    <string name="novel_status_licensed">Licensed</string>
+    <string name="novel_status_publishing_finished">Publishing finished</string>
+    <string name="novel_status_cancelled">Cancelled</string>
+    <string name="novel_status_on_hiatus">On hiatus</string>
+    <string name="novel_chapter_sort_source_label">By source</string>
+    <string name="novel_chapter_sort_upload_label">By upload date</string>
+    <string name="novel_chapter_settings_library_label">Also apply to all novels in my library</string>
+    <!-- Separator between two chapters whose numbers skip some. Keep the count in every form. -->
+    <plurals name="novel_missing_chapter_count">
+        <item quantity="one">Missing %1$d chapter</item>
+        <item quantity="other">Missing %1$d chapters</item>
+    </plurals>
+    <string name="novel_removed_from_library_message">Removed from library</string>
+    <string name="novel_delete_downloads_message">Delete downloaded chapters?</string>
+    <string name="novel_no_chapters_message">No chapters found</string>
+    <string name="novel_edit_notes_label">Edit notes</string>
+    <string name="novel_notes_placeholder">Enjoyed the part where…</string>
+    <string name="novel_cover_saved_message">Cover saved</string>
+    <string name="novel_cover_save_failed_message">Couldn’t save the cover</string>
+    <string name="novel_cover_share_failed_message">Couldn’t share the cover</string>
+    <string name="novel_cover_edit_label">Edit cover</string>
+    <string name="novel_cover_updated_message">Cover updated</string>
+    <string name="novel_cover_update_failed_message">Couldn’t update the cover</string>
+    <string name="novel_cover_add_first_message">Please add the novel to your library before doing this</string>
+    <string name="novel_interval_title">Smart update</string>
+    <string name="novel_interval_custom_label">Custom update frequency:</string>
+    <!-- %1$s: the days until the next expected chapters. %2$s: the days between two checks. -->
+    <string name="novel_interval_expected_message">New chapters predicted to be released in around %1$s, checking around every %2$s.</string>
+    <string name="novel_interval_expected_none_message">This novel is either completed, or there is no predicted release date.</string>
+    <!-- Shown by the update button when no next update is expected. -->
+    <string name="novel_interval_not_applicable_label">N/A</string>
+    <string name="novel_interval_soon_label">Soon</string>
+    <string name="novel_interval_default_label">Default</string>
+    <!-- A number of days. Keep the count in every form. -->
+    <plurals name="novel_interval_days_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="novel_resume_start_label">Start reading</string>
     <!-- %1$d: the chapter number. -->
     <string name="novel_resume_chapter_label">Resume ch. %1$d</string>
@@ -1691,6 +1795,7 @@
     </plurals>
     <string name="novel_download_custom_label">Custom</string>
     <string name="novel_download_unread_label">Unread</string>
+    <string name="novel_download_bookmarked_label">Bookmarked</string>
     <string name="novel_download_all_label">All</string>
     <string name="novel_download_next_unread_title">Download the next unread chapters</string>
     <string name="novel_download_chapter_count_label">Number of chapters</string>
@@ -1852,11 +1957,15 @@
     <string name="profile_stats_chapters_read">Chapters read</string>
     <string name="profile_stats_novels_completed">Novels completed</string>
     <string name="profile_stats_reading_days">Reading days</string>
+    <string name="profile_stats_time_spent">Time spent reading</string>
+    <!-- %1$d: hours; %2$d: minutes. -->
+    <string name="profile_stats_time_hours">%1$d h %2$d min</string>
+    <!-- %1$d: minutes. -->
+    <string name="profile_stats_time_minutes">%1$d min</string>
     <string name="profile_stats_current_streak">Current streak</string>
     <string name="profile_stats_record">Longest streak</string>
     <string name="profile_stats_each_month">Each month</string>
     <string name="profile_stats_calendar">Calendar</string>
-    <string name="profile_stats_genres">Genres</string>
     <string name="profile_stats_top_novels">Most-read novels</string>
     <string name="profile_stats_reading_moment">Reading time</string>
     <string name="profile_stats_morning">Mostly in the morning</string>
@@ -2114,6 +2223,8 @@
     <string name="reader_phase_unavailable_title">Chapter unavailable</string>
     <!-- Title shown when the chapter has no readable text. -->
     <string name="reader_phase_empty_title">No text</string>
+    <!-- Message shown when the novel's site is no longer in the index of the extensions, so its chapters cannot be read online. -->
+    <string name="reader_source_missing_message">This site is no longer available: only its downloaded chapters open.</string>
     <!-- Title shown when the site of the chapter keeps it for its members or for later. -->
     <string name="reader_site_locked_title">Chapter locked</string>
     <!-- Message below the locked chapter title. -->
@@ -2227,6 +2338,12 @@
     <string name="reader_passage_moved_message">This passage is no longer in the chapter: the text changed since.</string>
     <!-- Above the comments of a passage edited since some of them were written. -->
     <string name="reader_passage_changed_message">This passage changed since some of these comments.</string>
+    <!-- Under a chapter the server will not know, in place of its comments. -->
+    <string name="reader_community_off_message">Discussion unavailable for now.</string>
+    <!-- Notice when a comment, a reaction or a share is asked before the server knows the chapter. -->
+    <string name="reader_community_connecting_notice">The chapter is joining the community: its comments and reactions come in a moment.</string>
+    <!-- Notice when a comment, a reaction or a share is asked on a chapter the server will not know. -->
+    <string name="reader_community_off_notice">Discussion unavailable for now: the server could not add this chapter. Reading goes on.</string>
     <!-- Notice when a shared quote opens a chapter whose text no longer holds its passage. -->
     <string name="reader_quote_moved_notice">The quoted passage is no longer in the chapter: the text changed since.</string>
     <!-- Accessibility description read by TalkBack. -->
@@ -2584,7 +2701,6 @@
     <string name="settings_privacy_title">Security and privacy</string>
     <string name="settings_privacy_summary">Private profile, visibility, messages</string>
     <string name="settings_advanced_summary">Battery optimization, networking</string>
-    <string name="settings_about_summary">Version and open-source licences</string>
     <string name="settings_search_no_results">No results found</string>
     <string name="settings_search_clear_label">Clear</string>
     <string name="settings_search_hint">Search settings</string>
@@ -2629,6 +2745,7 @@
     <string name="settings_library_update_skip_completed_label">Skip novels with “Completed” status</string>
     <string name="settings_library_update_skip_unstarted_label">Skip unstarted novels</string>
     <string name="settings_library_update_predict_label">Predict next release time</string>
+    <string name="settings_library_update_tab_badge_label">Show the count of new chapters on the Recents tab</string>
     <string name="settings_profile_title">Profile</string>
     <string name="settings_private_profile_label">Private profile</string>
     <string name="settings_private_profile_summary">Only approved followers can see your quotes and activity</string>
@@ -2647,6 +2764,37 @@
     <string name="settings_delete_downloads_label">Delete all downloads</string>
     <!-- Storage value. %1$s: used size. -->
     <string name="settings_storage_used_message">Used: %1$s</string>
+    <string name="settings_download_parallel_sources_label">Sources downloaded at once</string>
+    <string name="settings_remove_after_read_label">Automatically delete after reading</string>
+    <string name="settings_remove_after_read_disabled_label">Disabled</string>
+    <string name="settings_remove_after_read_last_label">Last read chapter</string>
+    <string name="settings_remove_after_read_second_label">Second to last read chapter</string>
+    <string name="settings_remove_after_read_third_label">Third to last read chapter</string>
+    <string name="settings_remove_after_read_fourth_label">Fourth to last read chapter</string>
+    <string name="settings_remove_after_read_fifth_label">Fifth to last read chapter</string>
+    <string name="settings_remove_bookmarked_label">Allow deleting bookmarked chapters</string>
+    <string name="settings_remove_excluded_shelves_label">Excluded shelves</string>
+    <string name="settings_download_new_unread_only_label">Only download unread chapters</string>
+    <string name="settings_download_new_shelves_details">Novels on excluded shelves will not be downloaded even if they are also on included shelves.</string>
+    <string name="settings_download_ahead_title">Download ahead</string>
+    <string name="settings_download_ahead_label">Auto download while reading</string>
+    <string name="settings_download_ahead_disabled_label">Disabled</string>
+    <string name="settings_download_ahead_info">Only works if the current chapter and the next one are already downloaded.</string>
+    <string name="settings_chapter_cache_label">Clear chapter cache</string>
+    <!-- Size of the chapter cache. %1$s: the size, such as 2.4 MB. -->
+    <string name="settings_chapter_cache_used_message">Used: %1$s</string>
+    <string name="settings_chapter_cache_auto_clear_label">Clear chapter cache on app launch</string>
+    <!-- After the chapter cache was cleared. %1$d: the files deleted. -->
+    <plurals name="settings_chapter_cache_cleared_message">
+        <item quantity="one">Cache cleared, %1$d file deleted</item>
+        <item quantity="other">Cache cleared, %1$d files deleted</item>
+    </plurals>
+    <string name="settings_downloads_deleted_message">Downloads deleted</string>
+    <!-- Number of downloaded chapters, under the storage gauge. %1$d: the chapters. -->
+    <plurals name="settings_downloaded_chapters_count">
+        <item quantity="one">%1$d chapter downloaded</item>
+        <item quantity="other">%1$d chapters downloaded</item>
+    </plurals>
 
     <!-- updates -->
 
@@ -2656,6 +2804,16 @@
     <string name="updates_bookmarked_state">Bookmarked</string>
     <!-- %1$d: reading progress percentage. -->
     <string name="updates_progress_label"> • %1$d%%</string>
+    <!-- %1$s: how long ago the library was last updated, such as "5 minutes ago". -->
+    <string name="updates_last_updated_message">Library last updated: %1$s</string>
+    <string name="updates_last_updated_never">Never</string>
+    <string name="updates_no_match_empty">No updates match the filters</string>
+    <string name="updates_categories_label">Categories</string>
+    <string name="updates_categories_details">Updates in excluded categories will not be shown even if they are also in any included categories.</string>
+    <string name="updates_filter_downloaded_label">Downloaded</string>
+    <string name="updates_filter_unread_label">Unread</string>
+    <string name="updates_filter_started_label">Started</string>
+    <string name="updates_filter_bookmarked_label">Bookmarked</string>
 
     <!-- error_api -->
 
@@ -2702,6 +2860,7 @@
     <string name="error_api_invalid_selection">The selection is invalid.</string>
     <string name="error_api_request_invalid">Invalid request.</string>
     <string name="error_api_authentication_required">Sign in to continue.</string>
+    <string name="error_api_account_deleted">This account was deleted.</string>
     <string name="error_api_access_forbidden">Access denied.</string>
     <string name="error_api_resource_not_found">Resource not found.</string>
     <string name="error_api_response_not_acceptable">The requested response format is unavailable.</string>
@@ -2749,8 +2908,6 @@
     <string name="error_api_wrong_current_password">The current password is incorrect.</string>
     <string name="error_api_password_managed_by_google">This account uses Google sign-in. Manage your password with Google.</string>
     <string name="error_api_user_not_found">Member not found.</string>
-    <string name="error_api_preferences_not_an_object">Preferences must be a JSON object.</string>
-    <string name="error_api_preferences_too_large">Preferences are too large.</string>
     <!-- %1$d (minutes) is the number of minutes. -->
     <plurals name="error_api_too_many_attempts">
         <item quantity="one">Too many attempts. Try again in %1$d minute.</item>
@@ -2760,34 +2917,21 @@
     <string name="error_api_novel_not_found">No novel was found.</string>
     <string name="error_api_chapter_not_found">No chapter was found.</string>
     <string name="error_api_edition_not_found">No edition was found.</string>
-    <string name="error_api_genre_ids_required">Select at least one genre.</string>
     <string name="error_api_source_unknown">This source is not one of the extensions.</string>
     <string name="error_api_address_not_on_source">The address is not on the site of this source.</string>
     <string name="error_api_source_language_mismatch">This source does not publish in this language.</string>
     <string name="error_api_edition_full">This edition cannot hold more chapters.</string>
-    <string name="error_api_shelf_not_found">No shelf was found.</string>
-    <!-- %1$s (name) is the shelf name. -->
-    <string name="error_api_shelf_name_taken">You already have a shelf named “%1$s”.</string>
-    <string name="error_api_shelf_name_required">Enter a shelf name.</string>
-    <!-- %1$d (max) is the upper bound. -->
-    <plurals name="error_api_shelf_name_too_long">
-        <item quantity="one">The shelf name must be at most %1$d character.</item>
-        <item quantity="other">The shelf name must be at most %1$d characters.</item>
-    </plurals>
-    <string name="error_api_shelf_or_novel_not_found">Shelf or novel not found.</string>
-    <string name="error_api_library_entry_exists">This novel is already in your library.</string>
-    <string name="error_api_library_entry_not_found">This novel is not in your library.</string>
-    <string name="error_api_chapter_map_mismatch">The chapters to carry over do not belong to these two editions.</string>
-    <string name="error_api_status_required">Select a status.</string>
-    <string name="error_api_favorite_exists">This chapter is already in your favorites.</string>
-    <string name="error_api_favorite_not_found">This chapter is not in your favorites.</string>
-    <string name="error_api_duplicate_selection">Duplicate selection.</string>
-    <string name="error_api_followed_novel_not_found">Followed novel not found.</string>
-    <string name="error_api_resume_limit_invalid">Invalid resume limit.</string>
-    <string name="error_api_conflicting_chapter_states">The same chapter cannot be marked both read and unread.</string>
-    <string name="error_api_chapter_outside_novel">The chapter does not belong to this novel.</string>
-    <!-- %1$s (min) is the lower bound. %2$s (max) is the upper bound. -->
-    <string name="error_api_percent_out_of_range">Percentage must be between %1$s and %2$s.</string>
+    <string name="error_api_sync_account_mismatch">This sync was prepared for another account.</string>
+    <!-- %1$s (max) is the number of chapters one sync sends at most. -->
+    <string name="error_api_sync_batch_too_large">A sync sends at most %1$s chapters at once.</string>
+    <string name="error_api_sync_cover_hash_mismatch">The image does not match its hash.</string>
+    <string name="error_api_sync_cover_not_found">No cover was found.</string>
+    <string name="error_api_sync_source_invalid">This source key is not valid.</string>
+    <string name="error_api_sync_address_invalid">This address is not written as its source writes it.</string>
+    <string name="error_api_sync_notes_too_long">These notes are too long.</string>
+    <string name="error_api_sync_quota_reached">Your library has reached its size limit.</string>
+    <string name="error_api_sync_cover_quota_reached">You have reached the maximum number of custom covers.</string>
+    <string name="error_api_sync_preference_invalid">This setting is not valid.</string>
     <string name="error_api_annotation_not_found">Annotation not found.</string>
     <string name="error_api_passage_not_in_chapter">This passage isn’t in this chapter.</string>
     <string name="error_api_selection_empty">The selection can’t be empty.</string>
@@ -3024,4 +3168,20 @@
     <string name="error_api_push_token_too_long">The device token is too long.</string>
     <string name="error_api_app_version_too_long">The app version is too long.</string>
     <string name="error_api_notification_unavailable">This notification is unavailable.</string>
+    <string name="settings_data_title">Data</string>
+    <string name="settings_clear_database_label">Clear database</string>
+    <string name="settings_clear_database_summary">Delete the novels and the history that are not in your library</string>
+    <string name="clear_database_keep_read_label">Keep the novels with read chapters</string>
+    <string name="clear_database_confirm_title">Delete these novels?</string>
+    <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their chapters and their history.</string>
+    <string name="clear_database_done_message">Database cleared</string>
+    <string name="clear_database_empty_title">Nothing to clear</string>
+    <string name="clear_database_empty_message">Every novel on this phone is in your library.</string>
+    <!-- %1$d is the number of novels. -->
+    <plurals name="clear_database_source_count">
+        <item quantity="one">%1$d novel outside the library</item>
+        <item quantity="other">%1$d novels outside the library</item>
+    </plurals>
+    <string name="migration_incomplete_target_message">The whole chapter list of this novel could not be read. Try again later.</string>
+    <string name="migration_source_missing_message">The source of this novel is not installed.</string>
 </resources>

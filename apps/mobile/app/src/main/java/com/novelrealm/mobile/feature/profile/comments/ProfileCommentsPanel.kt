@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
@@ -45,7 +47,7 @@ fun ProfileCommentsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     val onAction: (ProfileCommentsAction) -> Unit = { action ->
         when (action) {
             is ProfileCommentsAction.Open -> navigation.open(destination(action.comment))
-            is ProfileCommentsAction.OpenNovel -> navigation.onNovel(action.novelId)
+            is ProfileCommentsAction.OpenNovel -> navigation.onNovel(action.novel)
             is ProfileCommentsAction.OpenMember -> navigation.open(PublicProfileRoute(action.memberId))
             ProfileCommentsAction.Customize -> navigation.onCustomize()
             else -> viewModel.onAction(action)
@@ -74,10 +76,11 @@ fun ProfileCommentsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
  * open that chapter, and the list hides its text until revealed.
  */
 private fun destination(comment: MemberCommentResponse): ProfileContentNavigation {
-    val chapter = ProfileContentNavigation.Chapter(comment.novelId, comment.chapterId)
+    val chapter = CommunityChapter(CommunityNovel(comment.novelId, comment.novelRef), comment.chapterId,
+        comment.chapterRef)
     val block = comment.blockIndex.takeIf { comment.kind == MemberCommentKind.PASSAGE }
 
-    if (comment.kind == MemberCommentKind.PASSAGE && block == null) return chapter
+    if (comment.kind == MemberCommentKind.PASSAGE && block == null) return ProfileContentNavigation.Chapter(chapter)
 
-    return ProfileContentNavigation.Comment(chapter, block, comment.id)
+    return ProfileContentNavigation.Chapter(chapter.copy(block = block, commentId = comment.id))
 }

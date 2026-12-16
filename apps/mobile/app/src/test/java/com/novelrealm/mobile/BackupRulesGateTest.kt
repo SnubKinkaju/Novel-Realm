@@ -1,7 +1,5 @@
 package com.novelrealm.mobile
 
-import com.novelrealm.mobile.core.data.offline.AccountFolders
-import com.novelrealm.mobile.core.data.session.AccountKey
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -34,15 +32,19 @@ class BackupRulesGateTest {
 
     @Test
     fun theDownloadsTheirQueuesTheMessagesAndThePendingProgressStayOutOfTheCloud() {
-        val folders = AccountFolders(File("files"))
-        val account = AccountKey("7")
         val cloud = excludes("data_extraction_rules.xml", "cloud-backup")
-        val firstFolder = { file: File -> "file:" + file.relativeTo(File("files")).path.substringBefore('/') }
 
-        assertTrue(firstFolder(folders.chapters(account)) in cloud)
-        assertTrue(firstFolder(checkNotNull(folders.queue(account))) in cloud)
+        assertTrue("file:downloads" in cloud)
+        assertTrue("file:download-queues" in cloud)
         assertTrue(cloud.containsAll(setOf("file:download-queue.journal", "file:messaging",
             "sharedpref:pending-progress.xml")))
+    }
+
+    @Test
+    fun noBackupNorTransferCopiesTheReadingDatabases() {
+        assertTrue("database:profiles" in excludes("data_extraction_rules.xml", "cloud-backup"))
+        assertTrue("database:profiles" in excludes("data_extraction_rules.xml", "device-transfer"))
+        assertTrue("database:profiles" in excludes("backup_rules.xml", null))
     }
 
     @Test

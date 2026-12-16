@@ -33,6 +33,11 @@ public record ErrorResponse(int status, String code, Map<String, String> args, S
         return ResponseEntity.status(status).body(new ErrorResponse(status.value(), said));
     }
 
+    /** The body of {@code code}, which takes no argument: for a refusal written before any controller runs. */
+    public static ErrorResponse of(ErrorKind code, MessageSource source, Locale locale) {
+        return new Messages(source, locale).body(code);
+    }
+
     private static Platform statusCode(int status) {
         return switch (HttpStatus.resolve(status)) {
             case BAD_REQUEST -> Platform.REQUEST_INVALID;

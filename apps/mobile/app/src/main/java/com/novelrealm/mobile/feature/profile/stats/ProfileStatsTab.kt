@@ -15,6 +15,7 @@ import com.novelrealm.mobile.R
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.MemberStatsResponse
 import com.novelrealm.client.model.StatsPeriod
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -62,14 +63,13 @@ internal fun ProfileStatsTab(state: ProfileStatsUiState, onAction: (ProfileStats
     }
 }
 
-private fun LazyListScope.sections(stats: MemberStatsResponse, onNovel: (Long) -> Unit) {
+private fun LazyListScope.sections(stats: MemberStatsResponse, onNovel: (CommunityNovel) -> Unit) {
     item(key = "overview") {
         StatsSection(stringResource(R.string.profile_stats_overview_title)) { StatsOverview(stats) }
     }
 
     item(key = "months") { StatsMonths(stats) }
     item(key = "calendar") { StatsCalendar(stats) }
-    item(key = "genres") { StatsGenres(stats) }
     item(key = "novels") { StatsNovels(stats, onNovel) }
     item(key = "moment") { StatsMoment(stats) }
 }

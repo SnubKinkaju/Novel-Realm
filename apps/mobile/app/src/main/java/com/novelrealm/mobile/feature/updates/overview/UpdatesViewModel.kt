@@ -1,199 +1,178 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/updates/UpdatesViewModel.kt.
+// Modified for Novel Realm: manga renamed novel; one onAction for the screen's calls; the marks, bookmarks and
+// downloads of a selection in UpdatesSelectionViewModel; the selection an immutable UpdatesSelection; no
+// excluded-scanlator filter; the state of a queued chapter read again with the list rather than kept apart, a chapter
+// being one text; the library update started by the shell, which says so.
 package com.novelrealm.mobile.feature.updates.overview
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.UpdateEntryResponse
-import com.novelrealm.mobile.core.data.catalog.NovelRepository
-import com.novelrealm.mobile.core.data.download.DownloadRepository
-import com.novelrealm.mobile.core.data.download.DownloadRequest
-import com.novelrealm.mobile.core.data.download.DownloadSettingsStore
-import com.novelrealm.mobile.core.data.freshness.Freshness
-import com.novelrealm.mobile.core.data.reading.NovelReadingRepository
-import com.novelrealm.mobile.core.data.reading.ProgressRepository
-import com.novelrealm.mobile.core.data.updates.UpdatesRepository
-import com.novelrealm.mobile.core.designsystem.gesture.selectedRange
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.HttpMessagePolicy.Sanitized
-import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
+import com.novelrealm.mobile.core.data.category.CategoryFilter
+import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
+import com.novelrealm.mobile.core.data.download.listing.DownloadKey
+import com.novelrealm.mobile.core.data.download.listing.onTap
+import com.novelrealm.mobile.core.data.download.queue.Download
+import com.novelrealm.mobile.core.data.updates.GetUpdates
+import com.novelrealm.mobile.core.data.updates.UpdatesFilter
+import com.novelrealm.mobile.core.database.driver.SubscriberGate
+import com.novelrealm.mobile.core.database.trace.TraceSection
+import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
+import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.updates.UpdatesPreferences
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
+import com.novelrealm.mobile.feature.updates.rows.UpdatesSelection
+import com.novelrealm.mobile.feature.updates.rows.toUpdatesUiModels
 import java.time.ZoneId
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import java.time.ZonedDateTime
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+
+private const val WINDOW_MONTHS = 3L
 
 /**
- * Mihon's Updates tab: the new chapters of the library, each with its download, and what the selection does to them —
- * download, delete, mark read or unread, bookmark. The last updates loaded draw at once from the device, and a return
- * within the window of [Freshness] asks the server nothing.
+ * Updates: the chapters found for the library's novels in the last three months, from the phone's database alone,
+ * each with its state in the downloads. The rows are built on the computation dispatcher of [GetUpdates], off the main
+ * thread.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class UpdatesViewModel(
-    private val updatesRepository: UpdatesRepository,
-    settingsStore: DownloadSettingsStore,
-    private val downloadRepository: DownloadRepository,
-    private val novelRepository: NovelRepository,
-    private val progressRepository: ProgressRepository,
-    private val novelReadingRepository: NovelReadingRepository,
+    getUpdates: GetUpdates,
+    updatesPreferences: UpdatesPreferences,
+    private val libraryPreferences: LibraryPreferences,
+    private val downloads: ChapterDownloads,
 ) : ViewModel() {
-    private val content = MutableStateFlow(UpdatesUiState())
-    /** A pull always asks; a novel or a chapter opened from the list, where it may change, makes it stale. */
-    private val freshness = Freshness()
-    private var refreshJob: Job? = null
 
-    private val restored = viewModelScope.launch {
-        val cached = updatesRepository.cached() ?: return@launch
+    private val computation = getUpdates.computation
 
-        content.update { if (it.entries == null) it.copy(entries = cached) else it }
+    private val subscriberGate = SubscriberGate()
+
+    private val selection = MutableStateFlow(UpdatesSelection())
+
+    private val filterOpen = MutableStateFlow(false)
+
+    private val filterDownloaded = updatesPreferences.filterDownloaded.changes().distinctUntilChanged()
+
+    private val filter: Flow<UpdatesFilter> = combine(
+        updatesPreferences.filterUnread.changes(),
+        updatesPreferences.filterStarted.changes(),
+        updatesPreferences.filterBookmarked.changes(),
+        updatesPreferences.filterIncludedCategories.changes(),
+        updatesPreferences.filterExcludedCategories.changes(),
+    ) { unread, started, bookmarked, included, excluded ->
+        UpdatesFilter(read = unread.toBooleanOrNull()?.not(), started = started.toBooleanOrNull(),
+            bookmarked = bookmarked.toBooleanOrNull(), categories = CategoryFilter(included.toSet(), excluded.toSet()))
+    }.distinctUntilChanged()
+
+    // Mihon's filter of the downloaded chapters runs on the rows, as their states come from the downloads, not the
+    // database.
+    private val updates = combine(
+        filter.flatMapLatest { getUpdates.subscribe(windowStart(), it).distinctUntilChanged() },
+        downloads.changes,
+        filterDownloaded,
+    ) { updates, _, downloaded ->
+        val states = downloads.statesOf(updates.map { DownloadKey(it.chapterId, it.sourceId, it.chapterUrl) })
+
+        updates.map { UpdatesItem(it, downloadState = states[it.chapterId]) }
+            .filter { downloaded.accepts(it.downloadState == Download.State.DOWNLOADED) }
     }
+        .flowOn(computation)
+        .tracedUntilFirst(TraceSection.UpdatesFirst)
+        .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
-    val uiState: StateFlow<UpdatesUiState> = combine(content, downloadRepository.allStatuses,
-        settingsStore.settings) { state, statuses, settings ->
-        state.copy(statuses = statuses, downloadedOnly = settings.downloadedOnly)
-    }.withRows().stateIn(viewModelScope, SharingStarted.Eagerly, UpdatesUiState())
+    val uiState: StateFlow<UpdatesUiState> = combine(
+        updates,
+        selection,
+        filterOpen,
+        combine(filter, filterDownloaded) { chosen, downloaded ->
+            chosen.isActive() || downloaded != TriStateFilter.DISABLED
+        },
+        libraryPreferences.lastUpdatedTimestamp.changes(),
+    ) { updates, selection, filterOpen, hasActiveFilters, lastUpdated ->
+        val items = updates.orEmpty().map { it.copy(selected = it.update.chapterId in selection.ids) }
+
+        UpdatesUiState(isLoading = updates == null, hasActiveFilters = hasActiveFilters, items = items,
+            uiModels = items.toUpdatesUiModels(ZoneId.systemDefault()), lastUpdated = lastUpdated,
+            filterOpen = filterOpen)
+    }
+        .flowOn(computation)
+        .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), UpdatesUiState())
 
     fun onAction(action: UpdatesAction) {
         when (action) {
-            UpdatesAction.Refresh -> refresh(quiet = false)
-            UpdatesAction.Resume -> if (!freshness.fresh) refresh(quiet = true)
-            is UpdatesAction.MessageShown -> content.update { state ->
-                state.copy(notices = state.notices.filterNot { it.id == action.id })
+            is UpdatesAction.Select -> selection.update {
+                it.toggle(order(), action.chapterId, action.selected, action.fromLongPress)
             }
-            is UpdatesAction.Select, UpdatesAction.SelectAll, UpdatesAction.InvertSelection -> select(action)
-            UpdatesAction.ClearSelection -> clearSelection()
-            is UpdatesAction.Download -> onTap(action.chapterId, action.tap)
-            UpdatesAction.DownloadSelected -> selectedThen { download(it.filterNot(uiState.value::isDownloaded)) }
-            UpdatesAction.DeleteSelected -> selectedThen { delete(it.filter(uiState.value::isDownloaded)) }
-            is UpdatesAction.MarkSelectedRead -> selectedThen { markRead(it, action.read) }
-            is UpdatesAction.BookmarkSelected -> selectedThen { bookmark(it, action.bookmarked) }
-            is UpdatesAction.OpenNovel, is UpdatesAction.OpenChapter -> freshness.invalidate()
-        }
-    }
-
-    /** The answer lands after the updates kept on the device, so these never replace a fresher answer. */
-    private fun refresh(quiet: Boolean) {
-        refreshJob?.cancel()
-        content.update { it.reloading(pull = !quiet) }
-        refreshJob = viewModelScope.launch {
-            val result = updatesRepository.recentUpdates()
-            restored.join()
-
-            when (result) {
-                is ApiResult.Success -> {
-                    freshness.loaded()
-                    content.update { it.loaded(result.data) }
-                }
-                is ApiResult.Error -> content.update { it.failed(result.toUiText(Sanitized)) }
+            is UpdatesAction.SelectAll -> selection.update {
+                if (action.selected) it.all(order()) else UpdatesSelection()
             }
-        }
-    }
+            UpdatesAction.InvertSelection -> selection.update { it.invert(order()) }
+            UpdatesAction.ShowFilter -> filterOpen.value = true
+            UpdatesAction.DismissFilter -> filterOpen.value = false
+            UpdatesAction.Seen -> libraryPreferences.newUpdatesCount.set(0)
+            is UpdatesAction.Download -> viewModelScope.launch {
+                val state = uiState.value.items.find { it.update.chapterId == action.chapterId }?.downloadState
 
-    private fun select(action: UpdatesAction) = content.update {
-        val visible = uiState.value.visibleIds
-        val selection = when (action) {
-            is UpdatesAction.Select -> selectedRange(visible, it.selection, action.chapterId, action.extend).toSet()
-            UpdatesAction.InvertSelection -> visible.toSet() - it.selection
-            else -> visible.toSet()
-        }
-
-        it.copy(selection = selection)
-    }
-
-    private fun clearSelection() = content.update { it.copy(selection = emptySet()) }
-
-    /** The actions of the selection end it, as Mihon's do. */
-    private fun selectedThen(apply: (List<UpdateEntryResponse>) -> Unit) {
-        val selected = uiState.value.selected
-
-        clearSelection()
-
-        if (selected.isNotEmpty()) apply(selected)
-    }
-
-    private fun onTap(chapterId: Long, tap: ChapterDownloadTap) {
-        val entry = content.value.entries.orEmpty().firstOrNull { it.chapterId == chapterId } ?: return
-
-        when (tap) {
-            ChapterDownloadTap.START -> download(listOf(entry))
-            ChapterDownloadTap.START_NOW -> download(listOf(entry), first = true)
-            ChapterDownloadTap.CANCEL -> downloadRepository.cancel(listOf(chapterId))
-            ChapterDownloadTap.DELETE -> delete(listOf(entry))
-        }
-    }
-
-    /** The queue keeps each novel's page for reading offline, which it asks the server for once per novel. */
-    private fun download(entries: List<UpdateEntryResponse>, first: Boolean = false) {
-        entries.groupBy { it.novelId }.forEach { (novelId, chapters) ->
-            viewModelScope.launch {
-                val novel = novelRepository.getNovelDetail(novelId).dataOrNull() ?: return@launch
-
-                downloadRepository.enqueue(DownloadRequest(novel, chapters.map { it.toChapter() }), first)
+                downloads.onTap(action.tap, action.chapterId, state)
             }
+            is UpdatesAction.OpenChapter, is UpdatesAction.OpenNovel -> Unit
         }
     }
 
-    private fun delete(entries: List<UpdateEntryResponse>) {
-        entries.groupBy { it.novelId }.forEach { (novelId, chapters) ->
-            downloadRepository.delete(novelId, chapters.map { it.chapterId })
-        }
-    }
-
-    private fun markRead(entries: List<UpdateEntryResponse>, read: Boolean) {
-        val ids = entries.map { it.chapterId }
-
-        viewModelScope.launch {
-            if (progressRepository.markBatch(ids, read) is ApiResult.Success) {
-                change(ids) { it.copy(read = read, scrollPosition = 0) }
-            }
-        }
-    }
-
-    private fun bookmark(entries: List<UpdateEntryResponse>, bookmarked: Boolean) {
-        entries.groupBy { it.novelId }.forEach { (novelId, chapters) ->
-            val ids = chapters.map { it.chapterId }
-
-            viewModelScope.launch {
-                if (novelReadingRepository.mark(novelId, ids, bookmarked, bookmark = true) is ApiResult.Success) {
-                    change(ids) { it.copy(bookmarked = bookmarked) }
-                }
-            }
-        }
-    }
-
-    private fun change(ids: List<Long>, edit: (UpdateEntryResponse) -> UpdateEntryResponse) = content.update { state ->
-        state.copy(entries = state.entries?.map { if (it.chapterId in ids) edit(it) else it })
-    }
+    // The chapters in the order the list shows them; the selection itself is read from its own flow, not from the
+    // rows, which lag behind it
+    private fun order(): List<Long> = uiState.value.items.map { it.update.chapterId }
 
     companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
+        val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
 
-                UpdatesViewModel(container.updatesRepository, container.downloadSettingsStore,
-                    container.downloadRepository, container.novelRepository, container.progressRepository,
-                    container.novelReadingRepository)
+                UpdatesViewModel(container.interactors.getUpdates, container.updatesPreferences,
+                    container.libraryPreferences, container.downloads.listing)
             }
         }
     }
 }
 
-/** The rows of each state, built off the main thread as Mihon's, each keeping the rows of the previous one it can. */
-private fun Flow<UpdatesUiState>.withRows(computation: CoroutineDispatcher = Dispatchers.Default) =
-    scan(UpdatesUiState()) { previous, state -> state.withItems(previous.items, ZoneId.systemDefault()) }
-        .flowOn(computation)
+private fun UpdatesFilter.isActive(): Boolean =
+    read != null || started != null || bookmarked != null || categories.included.isNotEmpty() ||
+        categories.excluded.isNotEmpty()
 
-private val UpdatesUiState.visibleIds: List<Long> get() = visible.map { it.chapterId }
+/** Mihon's applyFilter: whether a row whose state is [state] passes this filter. */
+private fun TriStateFilter.accepts(state: Boolean): Boolean = toBooleanOrNull()?.let { it == state } ?: true
+
+private fun TriStateFilter.toBooleanOrNull(): Boolean? = when (this) {
+    TriStateFilter.DISABLED -> null
+    TriStateFilter.ENABLED_IS -> true
+    TriStateFilter.ENABLED_NOT -> false
+}
+
+/** Mihon's window of the updates: three months back from now, in the phone's calendar. */
+private fun windowStart(): Instant =
+    Instant.fromEpochMilliseconds(ZonedDateTime.now().minusMonths(WINDOW_MONTHS).toInstant().toEpochMilli())

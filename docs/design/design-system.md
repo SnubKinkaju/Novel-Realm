@@ -33,7 +33,7 @@ The account chooses one of six accents. The following table gives the fills and 
 | azure | **Azur** | `#3B82F6` | `#1D4ED8` | `#60A5FA` |
 | violet | **Violet** | `#8B5CF6` | `#6D28D9` | `#A78BFA` |
 
-Crimson is the default. The accent colours the Novel Realm palette, the one the app opens with, and the **Apparence** screen of the settings offers other palettes beside it, taken from Mihon: **Dynamique**, the Material You colours of the wallpaper from Android 12; **À partir de la bannière**, a scheme drawn from the colour of the member's banner; and thirteen fixed schemes, from Catppuccin to Monochrome, in `core/designsystem/colorscheme/`. A **Noir pur** switch turns the dark canvas black. The theme mode, the accent, the palette and the black switch are settings of the account, stored in its `preferences` field, so they follow the member from one device to another.
+Crimson is the default. The accent colours the Novel Realm palette, the one the app opens with, and the **Apparence** screen of the settings offers other palettes beside it, taken from Mihon: **Dynamique**, the Material You colours of the wallpaper from Android 12; **À partir de la bannière**, a scheme drawn from the colour of the member's banner; and thirteen fixed schemes, from Catppuccin to Monochrome, in `core/designsystem/colorscheme/`. A **Noir pur** switch turns the dark canvas black. The theme mode, the accent, the palette and the black switch are synced preferences, which `UiPreferences` keeps under the keys the server knows them by, so that the sync of a profile carries them from one device to another, as [The Android app](../architecture/mobile.md#the-shared-core) explains.
 
 The web site uses the same six accents and the same French labels in `accent.constants.ts`, where the accent setting of the profile overrides `--primary` and `--primary-active` at run time. Its values match the fills of the app, except amber, which the site draws as `#F5B301`, and its light theme serves the sign-in pages while the rest of the site is dark. A reading status carries one colour on the web, the dot of its pill: the accent for **En cours**, blue for **À lire**, green for **Terminé** and gold for **En pause**.
 
@@ -87,7 +87,7 @@ Discrete interactions have distinct tactile feedback in `NrHaptics`: a long pres
 
 ## The reader's ambience
 
-The reader has its own ambience, independent of the theme of the app, and it is a setting of the account like the others. The following table gives the four reader themes of `ReaderTheme` (`core/data/preferences/AppPreferences.kt`) and their colours (`feature/reader/style/ReaderStyle.kt`):
+The reader has its own ambience, independent of the theme of the app, and it is a setting of the account like the others. The following table gives the four reader themes of `ReaderTheme` (`core/preference/reader/ReaderSettings.kt`) and their colours (`feature/reader/style/ReaderStyle.kt`):
 
 | Reader theme | Identifier | Background | Text |
 |---|---|---|---|

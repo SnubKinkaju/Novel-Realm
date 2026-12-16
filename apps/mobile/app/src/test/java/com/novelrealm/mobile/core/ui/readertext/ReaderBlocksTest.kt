@@ -73,11 +73,11 @@ class ReaderBlocksTest {
     fun aResumedChapterWarmsFromTheParagraphItOpensOnThenThoseAboveItFromTheNearest() {
         val blocks = listOf("aaaa", "bbbb", "cccc", "dddd")
 
-        assertEquals(listOf(2, 3, 1, 0), openingOrder(blocks, 50))
+        assertEquals(listOf(2, 3, 1, 0), openingOrder(blocks, 2))
     }
 
     @Test
-    fun aChapterReadToItsEndWarmsFromItsLastParagraph() {
-        assertEquals(listOf(2, 1, 0), openingOrder(listOf("aaaa", "bbbb", "cccc"), 100))
+    fun aParagraphPastTheEndWarmsFromTheLastOne() {
+        assertEquals(listOf(2, 1, 0), openingOrder(listOf("aaaa", "bbbb", "cccc"), 7))
     }
 }

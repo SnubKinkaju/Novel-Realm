@@ -21,7 +21,6 @@ import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
@@ -59,26 +58,21 @@ class PassageCommentService {
     }
 
     /**
-     * Posts the comment on the block the reader displays, or in the thread of the comment it answers. The anchor is the
-     * one the app wrote on the text the member reads, compared with the server's text, and the excerpt is cut from that
-     * text: from the server's when it holds the anchor, else the one the app sent.
+     * Posts the comment on the block the reader displays, or in the thread of the comment it answers. The anchor and the
+     * excerpt are the ones the app wrote on the text the member reads; a reply keeps the excerpt of its thread.
      *
-     * @throws ApiException when the app names by its index only a block the server's text does not hold
+     * @throws ApiException when the app sent no hash of the block
      */
     @Transactional
     PassageCommentResponse comment(String email, Long chapterId, CreatePassageCommentRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
-        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
-        Anchor displayed = anchors.anchorFor(request.anchor());
+        Anchor displayed = anchorService.requireAnchor(chapterId, request.anchor());
         Optional<PassageAnnotationEntity> repliedTo = findReplyTarget(chapterId, request.parentId(), author.id());
         Optional<PassageAnnotationEntity> thread = repliedTo.map(PassageAnnotationEntity::getThreadRoot);
         PassageAnnotationEntity comment = compose(author.id(), thread, displayed, request);
         @Nullable String threadExcerpt = thread.map(PassageAnnotationEntity::getExcerpt).orElse(null);
 
-        comment.keepExcerpt(threadExcerpt != null
-                ? threadExcerpt
-                : anchors.excerptFor(displayed, request.excerpt()));
-        anchors.compareWithText(displayed);
+        comment.keepExcerpt(threadExcerpt != null ? threadExcerpt : PassageAnchorService.excerptOf(request.excerpt()));
 
         PassageAnnotationEntity saved = annotationRepository.save(comment);
 
@@ -102,8 +96,7 @@ class PassageCommentService {
             discussion.forget(withReplies(annotation));
 
             events.publishEvent(new DiscussionChangedEvent(
-                    annotation.getChapterId(), SourceKind.PASSAGE_COMMENT,
-                    anchorService.displayedIndexOf(annotation).orElse(null)));
+                    annotation.getChapterId(), SourceKind.PASSAGE_COMMENT, annotation.getBlockIndex()));
         }
 
         annotationRepository.delete(annotation);

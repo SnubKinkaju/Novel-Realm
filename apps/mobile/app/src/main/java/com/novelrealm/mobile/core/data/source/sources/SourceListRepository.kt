@@ -16,15 +16,17 @@ package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.getAndSet
+import com.novelrealm.mobile.core.preference.store.toggle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** The sources of the extensions the member added, and the choices that filter them: languages, pins, hidden ones. */
-class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferencesStore) {
+class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferences) {
 
     private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
         combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
@@ -34,10 +36,10 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
      * last a second time, marked, to head the list.
      */
     val enabledSources: Flow<List<SourceEntry>> = combine(
-        preferences.pinnedSources,
-        preferences.enabledLanguages,
-        preferences.hiddenSources,
-        preferences.lastUsedSource,
+        preferences.pinnedSources.changes(),
+        preferences.enabledLanguages.changes(),
+        preferences.disabledSources.changes(),
+        preferences.lastUsedSource.changes(),
         sources,
     ) { pinned, languages, hidden, lastUsed, sources ->
         sources.map { (source, icon) -> source.entry(pinned, icon) }
@@ -51,8 +53,8 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
      * last in theirs.
      */
     val languagesWithSources: Flow<Map<String, List<SourceEntry>>> = combine(
-        preferences.enabledLanguages,
-        preferences.hiddenSources,
+        preferences.enabledLanguages.changes(),
+        preferences.disabledSources.changes(),
         sources,
     ) { languages, hidden, sources ->
         sources.map { (source, icon) -> source.entry(emptySet(), icon) }
@@ -65,16 +67,16 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
     /** Whether an added extension gives a source, shown or not: when none shows, the filter hides them all. */
     val hasSources: Flow<Boolean> = registry.sources.map { it.isNotEmpty() }.distinctUntilChanged()
 
-    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages
+    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages.changes()
 
-    val hiddenSources: Flow<Set<String>> = preferences.hiddenSources
+    val hiddenSources: Flow<Set<String>> = preferences.disabledSources.changes()
 
     /**
      * Mihon's `GetExtensionSources`: the sources built from the site file of the extension [key], each with whether
      * the Sources tab shows it, the switch of the details of the extension.
      */
     fun sourcesOf(key: String): Flow<List<ExtensionSource>> =
-        combine(preferences.hiddenSources, sources) { hidden, sources ->
+        combine(preferences.disabledSources.changes(), sources) { hidden, sources ->
             sources.filter { (source, _) -> registry.siteOf(source.id)?.key == key }
                 .map { (source, icon) ->
                     ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden)
@@ -82,17 +84,17 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
         }.distinctUntilChanged()
 
     /** Mihon's « Enable all » and « Disable all » of an extension: shows or hides each of [sourceIds]. */
-    fun setShown(sourceIds: List<Long>, shown: Boolean) =
-        sourceIds.forEach { preferences.setSourceHidden(it, hidden = !shown) }
+    fun setShown(sourceIds: List<Long>, shown: Boolean) {
+        val ids = sourceIds.map(Long::toString).toSet()
 
-    fun togglePin(sourceId: Long) =
-        preferences.setSourcePinned(sourceId, sourceId.toString() !in preferences.pinnedSources.value)
+        preferences.disabledSources.getAndSet { if (shown) it - ids else it + ids }
+    }
 
-    fun toggleHidden(sourceId: Long) =
-        preferences.setSourceHidden(sourceId, sourceId.toString() !in preferences.hiddenSources.value)
+    fun togglePin(sourceId: Long) = preferences.pinnedSources.toggle(sourceId.toString())
 
-    fun toggleLanguage(language: String) =
-        preferences.setLanguageEnabled(language, language !in preferences.enabledLanguages.value)
+    fun toggleHidden(sourceId: Long) = preferences.disabledSources.toggle(sourceId.toString())
+
+    fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 }
 
 private fun CatalogueSource.entry(pinned: Set<String>, icon: ExtensionIcon?) =

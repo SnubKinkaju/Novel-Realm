@@ -5,17 +5,11 @@ import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
-import com.novelrealm.mobile.core.data.preferences.ThemeMode
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,7 +23,6 @@ private const val PICKED = "content://media/picked/1"
 private val ACCOUNT = user(id = 1, pseudo = "Lia", email = "lia@example.org").copy(
     bio = "Lectrice du soir",
     avatarUrl = "/uploads/avatar.png",
-    preferences = buildJsonObject { put("themeMode", JsonPrimitive("dark")) },
 )
 
 class EditProfileViewModelTest {
@@ -40,7 +33,6 @@ class EditProfileViewModelTest {
     private var lastProfileUpdate: UpdateProfileRequest? = null
     private val uploadedImages = mutableListOf<ImageKind>()
     private val deletedImages = mutableListOf<ImageKind>()
-    private lateinit var preferencesStore: PreferencesStore
 
     private val profileApi = FakeProfileApi().apply {
         onMe = { ACCOUNT }
@@ -60,22 +52,19 @@ class EditProfileViewModelTest {
         }
     }
 
-    private fun TestScope.createViewModel(): EditProfileViewModel {
-        preferencesStore = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
-
-        return EditProfileViewModel(userRepository(profileApi = profileApi), preferencesStore)
-    }
+    private fun TestScope.createViewModel(): EditProfileViewModel =
+        EditProfileViewModel(userRepository(profileApi = profileApi))
 
     /** The account loads as the ViewModel starts. */
     private fun TestScope.loadedViewModel(): EditProfileViewModel = createViewModel()
 
     @Test
-    fun refreshSeedsTheDraftWithTheAccountAndAppliesItsPreferences() = runTest {
+    fun refreshSeedsTheDraftWithTheAccount() = runTest {
         val viewModel = loadedViewModel()
 
         assertEquals(ACCOUNT, viewModel.uiState.value.user)
         assertEquals(ProfileDraft(pseudo = "Lia", bio = "Lectrice du soir"), viewModel.uiState.value.draft)
-        assertEquals(ThemeMode.DARK, preferencesStore.state.value.themeMode)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test

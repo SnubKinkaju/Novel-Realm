@@ -30,9 +30,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.MemberStatsResponse
 import com.novelrealm.client.model.StatsNovelResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.chart.NrBarChart
 import com.novelrealm.mobile.core.designsystem.chart.NrHeatmap
-import com.novelrealm.mobile.core.designsystem.chart.NrShareBar
 import com.novelrealm.mobile.core.designsystem.chart.NrStat
 import com.novelrealm.mobile.core.designsystem.chart.NrStatFigure
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -70,6 +70,7 @@ internal fun StatsOverview(stats: MemberStatsResponse) {
         NrStat(stats.chaptersRead.toString(), stringResource(R.string.profile_stats_chapters_read)),
         NrStat(stats.novelsCompleted.toString(), stringResource(R.string.profile_stats_novels_completed)),
         NrStat(stats.readingDays.toString(), stringResource(R.string.profile_stats_reading_days)),
+        NrStat(timeSpent(stats.readingTimeMs), stringResource(R.string.profile_stats_time_spent)),
         stats.currentStreak?.let {
             val count = pluralStringResource(R.plurals.profile_stats_day_count, it.toInt(), it)
             val label = stringResource(R.string.profile_stats_current_streak)
@@ -131,18 +132,21 @@ internal fun StatsCalendar(stats: MemberStatsResponse) {
 }
 
 @Composable
-internal fun StatsGenres(stats: MemberStatsResponse) {
-    if (stats.genres.isEmpty()) return
+private fun timeSpent(milliseconds: Long): String {
+    val (hours, minutes) = readingTime(milliseconds)
 
-    StatsSection(stringResource(R.string.profile_stats_genres)) { NrShareBar(genreShares(stats)) }
+    return if (hours > 0) stringResource(R.string.profile_stats_time_hours, hours, minutes)
+    else stringResource(R.string.profile_stats_time_minutes, minutes)
 }
 
 @Composable
-internal fun StatsNovels(stats: MemberStatsResponse, onNovel: (Long) -> Unit) {
+internal fun StatsNovels(stats: MemberStatsResponse, onNovel: (CommunityNovel) -> Unit) {
     if (stats.topNovels.isEmpty()) return
 
     StatsSection(stringResource(R.string.profile_stats_top_novels)) {
-        stats.topNovels.forEachIndexed { rank, novel -> TopNovel(rank + 1, novel) { onNovel(novel.novelId) } }
+        stats.topNovels.forEachIndexed { rank, novel ->
+            TopNovel(rank + 1, novel) { onNovel(CommunityNovel(novel.novelId, novel.novelRef)) }
+        }
     }
 }
 

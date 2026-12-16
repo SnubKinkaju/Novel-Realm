@@ -1,0 +1,111 @@
+{
+  "about": "The conflict rules of the sync, shared by the server and the app: each vector gives the group stored and the group a device sends, and the group that must result. A stamp is a hybrid logical clock in epoch milliseconds, 0 for a group never set; an equal stamp with another value falls to the device whose id is the greater in its lowercase text form. A stamp more than toleranceMillis ahead of serverNow is lowered to serverNow; when a vector gives serverNow, both stamps are lowered so before the rule, as each was when it reached the server.",
+  "toleranceMillis": 120000,
+  "devices": {
+    "phone": "00000000-0000-4000-8000-00000000000a",
+    "tablet": "00000000-0000-4000-8000-00000000000B"
+  },
+  "vectors": [
+    {
+      "name": "the later stamp wins",
+      "rule": "group",
+      "stored": {"value": "old", "at": 100, "by": "tablet"},
+      "incoming": {"value": "new", "at": 200, "by": "phone"},
+      "expected": {"value": "new", "at": 200}
+    },
+    {
+      "name": "an earlier stamp loses",
+      "rule": "group",
+      "stored": {"value": "kept", "at": 300, "by": "phone"},
+      "incoming": {"value": "late", "at": 200, "by": "tablet"},
+      "expected": {"value": "kept", "at": 300}
+    },
+    {
+      "name": "a group never set never wins",
+      "rule": "group",
+      "stored": {"value": "kept", "at": 300, "by": "phone"},
+      "incoming": {"value": "unset", "at": 0, "by": "tablet"},
+      "expected": {"value": "kept", "at": 300}
+    },
+    {
+      "name": "a group set wins over one never stored",
+      "rule": "group",
+      "stored": null,
+      "incoming": {"value": "first", "at": 1, "by": "phone"},
+      "expected": {"value": "first", "at": 1}
+    },
+    {
+      "name": "an equal stamp falls to the greater device id, written in capitals or not",
+      "rule": "group",
+      "stored": {"value": "phone", "at": 100, "by": "phone"},
+      "incoming": {"value": "tablet", "at": 100, "by": "tablet"},
+      "expected": {"value": "tablet", "at": 100}
+    },
+    {
+      "name": "an equal stamp from the lesser device id loses",
+      "rule": "group",
+      "stored": {"value": "tablet", "at": 100, "by": "tablet"},
+      "incoming": {"value": "phone", "at": 100, "by": "phone"},
+      "expected": {"value": "tablet", "at": 100}
+    },
+    {
+      "name": "an equal stamp against a device the server does not know goes to the incoming value",
+      "rule": "group",
+      "stored": {"value": "unknown", "at": 100, "by": null},
+      "incoming": {"value": "phone", "at": 100, "by": "phone"},
+      "expected": {"value": "phone", "at": 100}
+    },
+    {
+      "name": "the later stamp wins in the library and the earlier entry date stays",
+      "rule": "favorite",
+      "stored": {"addedAt": 10, "at": 100, "by": "phone"},
+      "incoming": {"addedAt": 50, "at": 200, "by": "tablet"},
+      "expected": {"addedAt": 10, "at": 200}
+    },
+    {
+      "name": "a removal from the library wins when it is later",
+      "rule": "favorite",
+      "stored": {"addedAt": 10, "at": 100, "by": "phone"},
+      "incoming": {"addedAt": null, "at": 200, "by": "tablet"},
+      "expected": {"addedAt": null, "at": 200}
+    },
+    {
+      "name": "a reading older than the clear of the history is cleared, stamped with the clear",
+      "rule": "reading",
+      "clearedAt": 200,
+      "stored": null,
+      "incoming": {"readAt": 150, "at": 150, "by": "phone"},
+      "expected": {"readAt": null, "at": 200}
+    },
+    {
+      "name": "a reading after the clear of the history stays",
+      "rule": "reading",
+      "clearedAt": 200,
+      "stored": {"readAt": null, "at": 200, "by": "tablet"},
+      "incoming": {"readAt": 250, "at": 250, "by": "phone"},
+      "expected": {"readAt": 250, "at": 250}
+    },
+    {
+      "name": "a fast clock: a stamp an hour ahead of the server is lowered to its clock",
+      "rule": "clamp",
+      "serverNow": 1000000000,
+      "at": 1003600000,
+      "expected": 1000000000
+    },
+    {
+      "name": "a stamp within the tolerance of the server's clock is kept",
+      "rule": "clamp",
+      "serverNow": 1000000000,
+      "at": 1000120000,
+      "expected": 1000120000
+    },
+    {
+      "name": "a fast clock lowered to the server's clock loses to a later change of a correct clock",
+      "rule": "group",
+      "serverNow": 1000000000,
+      "stored": {"value": "fast", "at": 1003600000, "by": "tablet"},
+      "incoming": {"value": "correct", "at": 1000000500, "by": "phone"},
+      "expected": {"value": "correct", "at": 1000000500}
+    }
+  ]
+}

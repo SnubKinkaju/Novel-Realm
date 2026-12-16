@@ -39,4 +39,4 @@ The tests of the `ingestion` module cover the adapter, the import and the lock, 
 
 ## More information
 
-The Jsoup scraper arrived on 2026-07-10. `db/migrations/2026-08-22_chikari_cover_urls.sql` pointed the covers of the novels stored then to the new site, and the ingestion was rebuilt on chikari.moe on 2026-08-25, with `db/migrations/2026-08-25_chikari_ingestion.sql`. [Novel ingestion](../features/ingestion.md) describes how a run works, and [Run the ingestion](../runbooks/run-the-ingestion.md) how to operate it.
+The Jsoup scraper arrived on 2026-07-10. `db/migrations/2026-08-22_chikari_cover_urls.sql` pointed the covers of the novels stored then to the new site, and the ingestion was rebuilt on chikari.moe on 2026-08-25, with `db/migrations/2026-08-25_chikari_ingestion.sql`. [Novel ingestion](../features/ingestion.md) describes how a run worked.

@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
@@ -67,7 +67,7 @@ class ChapterLiveControllerTest {
     private EventStreamService streams;
 
     @MockitoBean
-    private ChapterCatalogService chapterCatalog;
+    private ChapterLookupService chapterCatalog;
 
     @MockitoBean
     private TokenService tokenService;

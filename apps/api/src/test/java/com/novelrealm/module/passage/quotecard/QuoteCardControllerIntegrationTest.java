@@ -36,6 +36,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 
 @SpringBootTest(properties = "app.upload-dir=build/test-uploads")
 @AutoConfigureMockMvc
@@ -61,16 +62,16 @@ class QuoteCardControllerIntegrationTest {
         stranger = member();
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Tides', 'Iris Vey', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Tides', 'Iris Vey', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         long chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 1, 'The dyke', ?, now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'The dyke', now(), '/c/1'
                 FROM novel_editions WHERE novel_id = ? RETURNING id
-                """).params(QUOTED, novel).query(Long.class).single();
+                """).param(novel).query(Long.class).single();
         quote = jdbc.sql("""
                 INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind,
                     quoted_text, created_at)
@@ -80,7 +81,7 @@ class QuoteCardControllerIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
     }
 

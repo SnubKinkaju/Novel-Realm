@@ -87,9 +87,8 @@ private fun String.selectionOffset(requested: Int, boundary: QuoteBoundary): Int
 }
 
 /**
- * The request that keeps this range as a quote. With the [anchors] of the chapter it also carries what the server
- * checks against its own text: the words selected, cut as it cuts them, the anchor of the first paragraph and, over
- * several paragraphs, the hashes of the last one and of the whole range.
+ * The request that keeps this range as a quote. With the [anchors] of the chapter it also carries what the server keeps
+ * of it: the words selected, the anchor of the first paragraph and, over several paragraphs, the hash of the range.
  */
 internal fun QuoteRange.toRequest(anchors: ChapterAnchors?): CreateQuoteRequest {
     val offsets = CreateQuoteRequest(
@@ -109,15 +108,11 @@ internal fun QuoteRange.toRequest(anchors: ChapterAnchors?): CreateQuoteRequest 
         textHash = anchor.textHash,
         prevHash = anchor.previousHash,
         nextHash = anchor.nextHash,
-        endTextHash = anchors.hashes[end.block].takeIf { several },
         rangeHash = anchors.rangeHashOf(start.block, end.block).takeIf { several },
     )
 }
 
-/**
- * The words of the range as the server cuts them (`QuoteSelectionValidator.QuoteRange.capture`): its paragraphs apart,
- * without the spaces that open or close the selection.
- */
+/** The words of the range, its paragraphs apart, without the spaces that open or close the selection. */
 private fun QuoteRange.quotedText(blocks: List<String>): String = (start.block..end.block).joinToString(
     separator = PARAGRAPH_BREAK,
 ) { index ->

@@ -9,34 +9,40 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceViewModel.kt (State).
-// Modified for Novel Realm: the pages of the listing are part of the state, which the screen collects.
+// Modified for Novel Realm: the pages of the listing are part of the state, which the screen collects, each novel the
+// flow of its row; the question or the notice of a long press too.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import androidx.paging.PagingData
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.browse.SourceListing
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.feature.explore.favorite.FavoritePrompt
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.GridColumns
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 data class BrowseSourceUiState(
     val sourceId: Long,
     val source: BrowsedSource? = null,
-    /** No added extension gives the source any more. */
-    val missing: Boolean = false,
+    /** No added extension gives the source any more: Mihon's stub source, as the phone stored it. */
+    val missing: MissingSource? = null,
     val listing: SourceListing = SourceListing.Popular,
     val filters: FilterList = FilterList(),
     val toolbarQuery: String? = null,
-    val novels: Flow<PagingData<SNovel>> = emptyFlow(),
+    val novels: Flow<PagingData<StateFlow<Novel>>> = emptyFlow(),
     val filtersShown: Boolean = false,
     val layout: BrowseLayout = BrowseLayout.Compact,
     val columns: GridColumns = GridColumns(),
+    val favorite: FavoritePrompt = FavoritePrompt(),
 ) {
     val searching: Boolean get() = listing is SourceListing.Search
 }
 
-/** What the screen shows of the source it browses, and the headers its covers are asked with. */
-data class BrowsedSource(val name: String, val supportsLatest: Boolean, val homeUrl: String?,
-    val coverHeaders: Map<String, String> = emptyMap())
+/** What the screen shows of the source it browses. */
+data class BrowsedSource(val name: String, val supportsLatest: Boolean, val homeUrl: String?)
+
+/** Mihon's StubSource: the [name] of a source whose extension is gone, and its [label], with its language. */
+data class MissingSource(val name: String?, val label: String)

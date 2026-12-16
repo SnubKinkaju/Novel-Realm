@@ -7,13 +7,14 @@ import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.File
@@ -46,7 +47,7 @@ class ExtensionDetailsViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
     private val context: Context = RuntimeEnvironment.getApplication()
     private val network = SiteNetwork(SiteNetworkConfig(context, File(context.cacheDir, "sites"), null,
         SiteUserAgent({ 150 }))).also { it.cookieJar.removeAll() }
@@ -57,7 +58,7 @@ class ExtensionDetailsViewModelTest {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
 
-        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
+        SITES.forEach { preferences.addedExtensions += it.key }
 
         if (load) extensions.index.load()
 
@@ -137,7 +138,7 @@ class ExtensionDetailsViewModelTest {
         model.onAction(ExtensionDetailsAction.Remove)
         runCurrent()
 
-        assertEquals(setOf("zeta"), preferences.addedExtensions.value)
+        assertEquals(setOf("zeta"), preferences.addedExtensions.get())
         assertTrue(model.uiState.value.removed)
     }
 

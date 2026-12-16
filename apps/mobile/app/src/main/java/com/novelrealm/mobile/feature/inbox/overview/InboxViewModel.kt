@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
@@ -30,7 +29,6 @@ import kotlinx.coroutines.withContext
 
 class InboxViewModel(
     private val inboxRepository: InboxRepository,
-    private val novels: NovelRepository,
     private val relationships: RelationshipRepository,
     viewerId: Long? = null,
 ) : ViewModel() {
@@ -38,7 +36,6 @@ class InboxViewModel(
     val uiState: StateFlow<InboxUiState> = state.asStateFlow()
     private val receiptWrites = Mutex()
     private var pageJob: Job? = null
-    private val loadingCovers = mutableSetOf<Long>()
     private var loadedPages = 1
 
     init {
@@ -47,7 +44,7 @@ class InboxViewModel(
 
     fun onAction(action: InboxAction) {
         when (action) {
-            InboxAction.Back, is InboxAction.OpenNovel, is InboxAction.OpenMember -> Unit
+            InboxAction.Back, is InboxAction.OpenMember -> Unit
             InboxAction.Retry -> load()
             InboxAction.LoadMore -> loadMore()
             is InboxAction.ShowUnreadOnly -> filter(action.unreadOnly)
@@ -84,7 +81,6 @@ class InboxViewModel(
                     loadedPages = result.data.depth
                     state.update { it.copy(isLoading = false, offline = false, notifications = page.items,
                         nextCursor = page.nextCursor, unreadCount = page.unreadCount) }
-                    loadCovers(page.items)
                 }
             }
         }
@@ -104,24 +100,9 @@ class InboxViewModel(
                     state.update { it.copy(isLoadingMore = false, nextCursor = result.data.nextCursor,
                         notifications = (it.notifications + result.data.items).distinctBy { row -> row.id },
                         unreadCount = result.data.unreadCount) }
-                    loadCovers(result.data.items)
                 }
                 is ApiResult.Error -> state.update { it.copy(isLoadingMore = false,
                     pageError = result.toUiText(HttpMessagePolicy.Sanitized)) }
-            }
-        }
-    }
-
-    private fun loadCovers(rows: List<SocialNoticeResponse>) {
-        rows.filter { it.kind == "NEW_CHAPTER" }.mapNotNull { it.novelId }.distinct().forEach { id ->
-            if (id !in state.value.covers && loadingCovers.add(id)) viewModelScope.launch {
-                try {
-                    novels.cardBook(id)?.coverImageUrl?.let { url ->
-                        state.update { it.copy(covers = it.covers + (id to url)) }
-                    }
-                } finally {
-                    loadingCovers.remove(id)
-                }
             }
         }
     }
@@ -173,7 +154,7 @@ class InboxViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                InboxViewModel(container.inboxRepository, container.novelRepository, container.relationshipRepository,
+                InboxViewModel(container.inboxRepository, container.relationshipRepository,
                     container.sessionStore.userId())
             }
         }

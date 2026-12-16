@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -25,7 +24,6 @@ import kotlinx.coroutines.launch
  */
 class EditProfileViewModel(
     private val userRepository: UserRepository,
-    private val preferencesStore: PreferencesStore,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(EditProfileUiState())
@@ -54,11 +52,7 @@ class EditProfileViewModel(
             mutableUiState.update { it.copy(error = null) }
 
             when (val account = userRepository.getMe()) {
-                is ApiResult.Success -> {
-                    // The settings saved on the account, from the web as well, prevail over those of the device.
-                    preferencesStore.hydrateAccount(account.data.id, account.data.preferences)
-                    mutableUiState.update { it.withAccount(account.data) }
-                }
+                is ApiResult.Success -> mutableUiState.update { it.withAccount(account.data) }
                 is ApiResult.Error -> mutableUiState.update { it.copy(error = account.toUiText()) }
             }
         }
@@ -122,7 +116,7 @@ class EditProfileViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { EditProfileViewModel(appContainer().userRepository, appContainer().preferencesStore) }
+            initializer { EditProfileViewModel(appContainer().userRepository) }
         }
     }
 }

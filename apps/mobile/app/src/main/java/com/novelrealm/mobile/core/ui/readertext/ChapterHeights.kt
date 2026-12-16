@@ -13,8 +13,6 @@ private const val CALIBRATION_LINES = 3
 /** The share of its last line a paragraph fills, on average. */
 private const val LAST_LINE_SHARE = 0.5f
 
-private const val FULL_PERCENT = 100
-
 /**
  * The heights of the paragraphs of a chapter in its list, estimated from their lengths, for what the list never
  * measures without composing it: [charactersPerLine], [lineHeight] and the gap above each paragraph, [gapAbove].
@@ -57,33 +55,6 @@ class ChapterHeights(
         }
 
         return 0L
-    }
-
-    /**
-     * The place a percentage saved by the reader before it showed a chapter as a list names: the share of the page
-     * scrolled when the chapter was one column under a heading [headingHeight] pixels high, its end at the bottom of a
-     * screen [viewport] pixels high at 100. Null names the top of the chapter.
-     */
-    fun pixelAnchor(percent: Int, headingHeight: Float, viewport: Float): TextAnchor? {
-        val total = headingHeight + blocks.indices.sumOf { itemHeight(it).toDouble() }.toFloat()
-        val target = (total - viewport).coerceAtLeast(0f) * percent.coerceIn(0, FULL_PERCENT) / FULL_PERCENT
-
-        return if (target < headingHeight) null else anchorBelow(target - headingHeight)
-    }
-
-    /** The place [y] pixels below the top of the first paragraph. */
-    private fun anchorBelow(y: Float): TextAnchor {
-        var top = 0f
-
-        for (block in blocks.indices) {
-            val item = itemHeight(block)
-
-            if (top + item > y) return anchorAt(block, y - top - gapAbove(block))
-
-            top += item
-        }
-
-        return TextAnchor(blocks.lastIndex, blocks.last().length)
     }
 }
 

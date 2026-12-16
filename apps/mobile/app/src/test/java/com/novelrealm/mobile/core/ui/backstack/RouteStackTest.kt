@@ -1,6 +1,13 @@
 package com.novelrealm.mobile.core.ui.backstack
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.ui.opening.RoutePreparation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -10,6 +17,9 @@ private data object Start : NavKey
 private data class Page(val id: Long) : NavKey
 
 private data object Search : NavKey
+
+/** The longest a push waits for its screen, as RouteStack sets it. */
+private const val BUDGET_MILLIS = 120L
 
 class RouteStackTest {
 
@@ -77,5 +87,48 @@ class RouteStackTest {
 
         assertEquals("value", kept)
         assertEquals(null, stack.handleOf(1).get<String>("key"))
+    }
+
+    @Test
+    fun aRouteWhoseScreenIsReadAheadOpensOnceItIsRead() = runTest {
+        val read = CompletableDeferred<Any?>()
+        val prepared = preparedStack(read)
+
+        prepared.push(Page(1))
+        runCurrent()
+
+        val whileReading = prepared.routes.toList()
+
+        read.complete(Unit)
+        runCurrent()
+        RoutePreparation.register(null)
+
+        assertEquals(listOf(Start) to listOf(Start, Page(1)), whileReading to prepared.routes)
+    }
+
+    @Test
+    fun aRouteWhoseScreenReadsTooLongOpensAfterTheBudgetUnlessTheMemberWentBack() = runTest {
+        val prepared = preparedStack(CompletableDeferred())
+
+        prepared.push(Page(1))
+        advanceTimeBy(BUDGET_MILLIS + 1)
+
+        val late = prepared.routes.toList()
+
+        prepared.push(Page(2))
+
+        val back = prepared.pop()
+
+        advanceTimeBy(BUDGET_MILLIS + 1)
+        RoutePreparation.register(null)
+
+        assertEquals(Triple(listOf(Start, Page(1)), true, listOf(Start, Page(1))),
+            Triple(late, back, prepared.routes))
+    }
+
+    private fun TestScope.preparedStack(read: Deferred<Any?>): RouteStack {
+        RoutePreparation.register { route -> read.takeIf { route is Page } }
+
+        return RouteStack(mutableListOf(Start), EntryHandles(), backgroundScope)
     }
 }

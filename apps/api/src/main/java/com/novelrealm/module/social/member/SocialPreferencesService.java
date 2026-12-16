@@ -124,7 +124,7 @@ class SocialPreferencesService {
 
         int inserted = jdbc.sql("""
                 INSERT INTO social_shared_shelf(user_id, shelf_id)
-                SELECT user_id, id FROM categories WHERE user_id = :owner AND id IN (:ids)
+                SELECT user_id, id FROM member_category WHERE user_id = :owner AND id IN (:ids) AND deleted_at IS NULL
                 """).param("owner", owner).param("ids", ids).update();
 
         if (inserted != ids.size()) {

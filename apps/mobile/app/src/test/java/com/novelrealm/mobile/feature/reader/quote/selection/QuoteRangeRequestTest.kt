@@ -27,19 +27,19 @@ class QuoteRangeRequestTest {
         assertEquals(anchor.textHash, request.textHash)
         assertEquals(anchor.previousHash, request.prevHash)
         assertEquals(anchor.nextHash, request.nextHash)
-        assertNull(request.endTextHash)
+        assertNull(request.endBlockIndex)
         assertNull(request.rangeHash)
     }
 
     @Test
-    fun aQuoteOverSeveralParagraphsSendsTheHashesOfItsLastParagraphAndOfItsRange() {
+    fun aQuoteOverSeveralParagraphsSendsTheAnchorOfItsFirstParagraphAndTheHashOfItsRange() {
         val request = QuoteRange(QuotePosition(0, 3), QuotePosition(2, 2)).toRequest(anchors)
 
         assertEquals(listOf("pleut.", "Sur la mer.", "Au").joinToString("\n\n"), request.text)
         assertEquals(2, request.endBlockIndex)
         assertEquals(anchors.anchorAt(0).textHash, request.textHash)
         assertNull(request.prevHash)
-        assertEquals(anchors.hashes[2], request.endTextHash)
+        assertEquals(anchors.anchorAt(0).nextHash, request.nextHash)
         assertEquals(anchors.rangeHashOf(0, 2), request.rangeHash)
     }
 

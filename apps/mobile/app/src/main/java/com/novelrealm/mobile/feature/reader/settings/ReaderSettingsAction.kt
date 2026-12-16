@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.feature.reader.settings
 
 import com.novelrealm.client.model.SpoilerMode
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 
 sealed interface ReaderSettingsAction {
-    data class Update(val transform: (ReaderPreferences) -> ReaderPreferences) : ReaderSettingsAction
+    data class Update(val transform: (ReaderSettings) -> ReaderSettings) : ReaderSettingsAction
 
     data object Reset : ReaderSettingsAction
 

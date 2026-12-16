@@ -4,8 +4,8 @@ import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -29,7 +29,7 @@ class ExtensionListRepositoryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
 
     private suspend fun TestScope.repository(): ExtensionListRepository {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
@@ -118,14 +118,13 @@ class ExtensionListRepositoryTest {
     }
 
     @Test
-    fun aRetiredSiteTheMemberHadAddedIsGoneWhileAnotherSiteThatLeftTheIndexStaysObsolete() = runTest {
-        val storage = InMemorySharedPreferences()
+    fun aSiteTheMemberHadAddedThatLeftTheIndexStaysObsoleteUnderItsKey() = runTest {
+        val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
 
-        storage.edit().putStringSet("added_extensions", setOf("zeta", "gone", "scribblehub"))
-            .putString("extension_stub_scribblehub", "en\u001FScribble Hub").apply()
+        preferences.addedExtensions.set(setOf("zeta", "gone"))
 
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
-        val repository = ExtensionListRepository(extensions.index, SourcePreferencesStore(storage, "fr"))
+        val repository = ExtensionListRepository(extensions.index, preferences)
 
         extensions.index.load()
 

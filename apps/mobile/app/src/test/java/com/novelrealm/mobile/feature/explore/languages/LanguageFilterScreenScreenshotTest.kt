@@ -5,9 +5,10 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -42,13 +43,16 @@ class LanguageFilterScreenScreenshotTest {
 
     @Test
     fun anEnabledLanguageListsItsSourcesAndAHiddenOneIsUnchecked() {
-        val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+        val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
         runBlocking { extensions.index.load() }
-        SITES.forEach { preferences.setExtensionAdded(it.key, added = true) }
-        preferences.setSourceHidden(registry.getCatalogueSources().first { it.name == "Lumière Nocturne" }.id, true)
+        SITES.forEach { preferences.addedExtensions += it.key }
+
+        val lumiere = registry.getCatalogueSources().first { it.name == "Lumière Nocturne" }
+
+        preferences.disabledSources += lumiere.id.toString()
 
         val model = LanguageFilterViewModel(SourceListRepository(registry, preferences),
             ExtensionListRepository(extensions.index, preferences), SavedStateHandle(mapOf("sources" to true)))

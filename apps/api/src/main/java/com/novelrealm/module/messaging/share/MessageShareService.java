@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
@@ -23,13 +23,13 @@ import com.novelrealm.platform.web.ApiException;
 public class MessageShareService {
 
     private final NovelCatalogService novels;
-    private final ChapterCatalogService chapters;
+    private final ChapterLookupService chapters;
     private final QuoteService quotes;
     private final MemberProjectionClient projections;
     private final JdbcClient jdbc;
     private final SocialFeedService feed;
 
-    MessageShareService(NovelCatalogService novels, ChapterCatalogService chapters, QuoteService quotes,
+    MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteService quotes,
             MemberProjectionClient projections, JdbcClient jdbc, SocialFeedService feed) {
         this.novels = novels;
         this.chapters = chapters;
@@ -58,7 +58,7 @@ public class MessageShareService {
             var novel = novels.requireNovel(objectId);
 
             return new MessageShareResponse(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null, false,
-                    false);
+                    false, null, null);
         }
 
         var anchor = kind == MessageKind.QUOTE ? quotes.resolveAnchor(sender, objectId) : null;
@@ -68,7 +68,7 @@ public class MessageShareService {
 
         return new MessageShareResponse(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
                 anchor == null ? null : objectId, anchor != null && anchor.alive() ? anchor.blockIndex() : null, excerpt, false,
-                false);
+                false, null, null);
     }
 
     public QuoteAnchorResponse anchor(long owner, @Nullable MessageShareResponse share) {

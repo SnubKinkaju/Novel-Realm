@@ -1,4 +1,5 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0; the badge of an icon hides the
+// placeholder of its icon from accessibility.
 package com.novelrealm.mobile.core.designsystem.badge
 
 import androidx.compose.foundation.background
@@ -16,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -83,10 +85,12 @@ fun Badge(
         ),
     )
 
+    // The placeholder of the icon reads as "\uFFFD" to accessibility and to the tests: the icon says nothing in text.
     Text(
         text = text,
         inlineContent = inlineContent,
         modifier = modifier
+            .clearAndSetSemantics {}
             .background(color)
             .padding(horizontal = 3.dp, vertical = 1.dp),
         color = iconColor,

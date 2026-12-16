@@ -20,7 +20,7 @@ fun ProfileStatsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     val list = rememberLazyListState()
     val onAction: (ProfileStatsAction) -> Unit = { action ->
         when (action) {
-            is ProfileStatsAction.OpenNovel -> args.navigation.onNovel(action.novelId)
+            is ProfileStatsAction.OpenNovel -> args.navigation.onNovel(action.novel)
             else -> viewModel.onAction(action)
         }
     }

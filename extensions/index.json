@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 8,
+  "revision": 9,
   "minAppEngine": 1,
   "userAgentChromeFloor": 149,
   "themes": [
@@ -51,9 +51,9 @@
     {
       "key": "novelbin",
       "path": "sites/en/novelbin.json",
-      "revision": 4,
+      "revision": 5,
       "minAppEngine": 1,
-      "sha256": "c0a5234586217fba42ba8b65a209133558947aa17360ad75275c3ff3e40e4893",
+      "sha256": "0402c8c95f6f75b030b19cb05855e93ccaeba22f2a38cd5d85a29bbab10b5110",
       "name": "NovelBin",
       "language": "en",
       "kotlin": "NovelBin",
@@ -65,9 +65,9 @@
     {
       "key": "royalroad",
       "path": "sites/en/royalroad.json",
-      "revision": 3,
+      "revision": 4,
       "minAppEngine": 1,
-      "sha256": "0923465ce9e584a8bc69af5f9deac3e417a80bd3633c377178219534e60d4446",
+      "sha256": "cbbb9099b40276c3677c385bceffd478144877941d42975a0707713ef4eeb5ba",
       "name": "Royal Road",
       "language": "en",
       "kotlin": "RoyalRoad",
@@ -93,12 +93,13 @@
     {
       "key": "archiveofourown-fr",
       "path": "sites/fr/archiveofourown-fr.json",
-      "revision": 2,
+      "revision": 3,
       "minAppEngine": 1,
-      "sha256": "f6b563a74cc08875b026fead800ac17c69193b62a28470e7e5e6fb3a047538ca",
+      "sha256": "808f2f048a2c75dd0f8144a0ad7f0aa85b45071b07d1add90123a05e93098525",
       "name": "Archive of Our Own",
       "language": "fr",
       "kotlin": "ArchiveOfOurOwn",
+      "identity": "archiveofourown",
       "icon": {
         "path": "icons/archiveofourown.png",
         "sha256": "e1f5d5c6535fc0cc5a227026f55db7729b02e95eb513af745e89f0a24ffb3be7"
@@ -107,12 +108,13 @@
     {
       "key": "wattpad-fr",
       "path": "sites/fr/wattpad-fr.json",
-      "revision": 2,
+      "revision": 3,
       "minAppEngine": 1,
-      "sha256": "b485181f6d9d70be0ae5b931781c7de1a210924a1801a926cad2ae3680dd7077",
+      "sha256": "11da245a93261ed9d59cd79af72bae70c0d1237b421a215a3bd46b41a141034b",
       "name": "Wattpad",
       "language": "fr",
       "kotlin": "Wattpad",
+      "identity": "wattpad",
       "icon": {
         "path": "icons/wattpad.png",
         "sha256": "469de2a52d96e3f5d59d71db0934484e1670e9bb846c58b41bbfb107993551d8"

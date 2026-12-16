@@ -3,7 +3,6 @@ package com.novelrealm.mobile.core.data.account
 import com.novelrealm.client.api.AuthApi
 import com.novelrealm.client.model.LoginRequest
 import com.novelrealm.client.model.RegisterRequest
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
@@ -18,7 +17,6 @@ import com.novelrealm.mobile.core.network.safeApiCall
 class AuthRepository(
     private val authApi: AuthApi,
     private val session: SessionStore,
-    private val preferences: PreferencesStore? = null,
     private val unregisterDevice: suspend () -> Unit = {},
 ) {
 
@@ -27,7 +25,6 @@ class AuthRepository(
 
         return when (val result = safeApiCall { authApi.login(request) }) {
             is ApiResult.Success -> {
-                preferences?.hydrateAccount(result.data.id, result.data.preferences)
                 session.onAuthenticated(result.data.token, result.data.pseudo, result.data.id)
                 ApiResult.Success(Unit)
             }

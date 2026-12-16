@@ -15,9 +15,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,11 +29,11 @@ class ReaderSettingsSheetTest {
 
     @Test
     fun everyReadingPreferenceCanBeChangedAndResetInsideTheSheet() {
-        var preferences by mutableStateOf(ReaderPreferences.DEFAULT)
+        var preferences by mutableStateOf(ReaderSettings.DEFAULT)
         compose.setContent {
             NovelRealmTheme {
                 ReaderSettingsSheet(preferences, { preferences = it(preferences) },
-                    onReset = { preferences = ReaderPreferences.DEFAULT }, onDismiss = {})
+                    onReset = { preferences = ReaderSettings.DEFAULT }, onDismiss = {})
             }
         }
 
@@ -51,7 +51,7 @@ class ReaderSettingsSheetTest {
             compose.onNodeWithText(label).performScrollTo().performClick()
         }
 
-        val expected = ReaderPreferences(fontSize = 22, lineHeight = 2f, paragraphGap = 1.8f,
+        val expected = ReaderSettings(fontSize = 22, lineHeight = 2f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.SEPIA, keepScreenOn = false,
             fullscreen = false, margin = 32, inTextComments = false, inTextReactions = false)
         compose.runOnIdle { assertEquals(expected, preferences) }
@@ -63,7 +63,7 @@ class ReaderSettingsSheetTest {
         assertEquals(sheet.fetchSemanticsNode().boundsInRoot.bottom, reset.fetchSemanticsNode().boundsInRoot.bottom, 1f)
         reset.performClick()
         compose.onNodeWithText(title).assertIsDisplayed()
-        compose.runOnIdle { assertEquals(ReaderPreferences.DEFAULT, preferences) }
+        compose.runOnIdle { assertEquals(ReaderSettings.DEFAULT, preferences) }
     }
 
     private fun changeSlider(resourceId: Int, value: Float) {

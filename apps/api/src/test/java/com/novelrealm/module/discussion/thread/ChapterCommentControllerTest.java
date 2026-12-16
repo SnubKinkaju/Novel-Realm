@@ -26,6 +26,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.web.ApiException;
@@ -116,9 +117,9 @@ class ChapterCommentControllerTest {
 
     @Test
     @WithMockUser(EMAIL)
-    void listsTheThreadsOfAChapterInAPageEnvelope() {
-        when(threadService.listThreads(EMAIL, 4L, new ThreadPageRequest("discussed", 1, 10)))
-                .thenReturn(new PageImpl<>(List.of(COMMENT), PageRequest.of(1, 10), 11));
+    void listsTheThreadsOfAChapterInAPageEnvelopeWithoutATotalPastTheFirstPage() {
+        when(threadService.listThreads(EMAIL, 4L, new ThreadPageRequest("discussed", 1, 10))).thenReturn(
+                ChapterCommentPageResponse.from(new PageImpl<>(List.of(COMMENT), PageRequest.of(1, 10), 11), null));
 
         assertThat(mvc.get().uri("/api/chapters/4/comments").param("sort", "discussed").param("page", "1"))
                 .hasStatus(HttpStatus.OK)
@@ -131,6 +132,17 @@ class ChapterCommentControllerTest {
                                       "myReactions": [], "likes": 2, "dislikes": 0, "myVote": 1, "replies": []}],
                          "page": 1, "size": 10, "totalElements": 11, "totalPages": 2}
                         """);
+    }
+
+    @Test
+    @WithMockUser(EMAIL)
+    void theFirstPageOfThreadsCarriesTheTotalOfTheChapter() {
+        when(threadService.listThreads(EMAIL, 4L, new ThreadPageRequest(null, 0, 10))).thenReturn(
+                ChapterCommentPageResponse.from(new PageImpl<>(List.of(COMMENT), PageRequest.of(0, 10), 1), 3L));
+
+        assertThat(mvc.get().uri("/api/chapters/4/comments"))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().isLenientlyEqualTo("{\"page\": 0, \"totalElements\": 1, \"total\": 3}");
     }
 
     @Test

@@ -8,10 +8,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.data.composer.ComposerReadingRepository
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.network.ApiResult
@@ -30,14 +31,15 @@ import kotlinx.coroutines.launch
  * The composer of the Fil. The draft is the device's, restored at the next opening and saved when the screen leaves;
  * « Publier » hands it to the outbox, which sends it after the composer closed. Opened on a failed post of the
  * outbox, it changes that post where it waits and leaves the kept draft alone. Nothing names a novel until the member
- * picks one.
+ * picks one of the phone, which the outbox names by the server's ids when the post leaves.
  */
 internal class ComposerViewModel(
     saved: SavedStateHandle,
     private val composer: ComposerRepository,
     private val drafts: PostDraftStore,
     private val outbox: PostOutboxRepository,
-    reading: ComposerReadingRepository,
+    quotes: QuoteRepository,
+    picks: CommunityPickRepository,
 ) : ViewModel() {
     private val route = saved.composerRoute()
 
@@ -45,8 +47,9 @@ internal class ComposerViewModel(
     private val editing: String? = route.outboxKey?.takeIf { outbox.held(it) != null }
 
     private val state = MutableStateFlow(ComposerUiState(opening(route)))
+    private var publishing = false
     val uiState: StateFlow<ComposerUiState> = state.asStateFlow()
-    private val pickers = ComposerPickers(viewModelScope, composer, reading, uiState) { transform ->
+    private val pickers = ComposerPickers(viewModelScope, picks, quotes, uiState) { transform ->
         state.update(transform)
     }
 
@@ -76,7 +79,6 @@ internal class ComposerViewModel(
             is ComposerAction.PickCard -> pick { it.withCard(action.quote.id, CardPassage.from(action.quote)) }
             ComposerAction.RemoveCard -> change { it.withoutCard() }
             is ComposerAction.PickBook -> pick { it.withBook(action.novel) }
-            is ComposerAction.PickRecent -> pick { it.withRecent(action.read) }
             ComposerAction.RemoveBook -> change { it.copy(book = null) }
             is ComposerAction.PickChapter -> pick { it.withChapter(action.chapter) }
             ComposerAction.ToggleSpoiler -> change { it.copy(spoiler = !it.spoiler) }
@@ -176,18 +178,24 @@ internal class ComposerViewModel(
         }
     }
 
+    // The queue and the draft are files: they are written off the main thread, the composer closing once they are.
     private fun publish() {
         val current = state.value
 
-        if (!current.canPublish) return
+        if (!current.canPublish || publishing) return
 
         val draft = current.draft.copy(text = current.draft.text.trim())
 
-        if (!outbox.send(draft)) return
+        publishing = true
+        viewModelScope.launch {
+            val queued = outbox.publish(draft) {
+                if (editing == null) drafts.discard(current.draft, keepImages = true)
+            }
 
-        if (editing == null) drafts.discard(current.draft, keepImages = true)
+            publishing = false
 
-        state.update { it.copy(closed = true) }
+            if (queued) state.update { it.copy(closed = true) }
+        }
     }
 
     override fun onCleared() {
@@ -203,8 +211,7 @@ internal class ComposerViewModel(
                 val publishing = container.composer
 
                 ComposerViewModel(createSavedStateHandle(), publishing.repository, publishing.drafts, publishing.outbox,
-                    ComposerReadingRepository(container.quoteRepository, container.historyRepository,
-                        container.chapterRepository))
+                    container.quoteRepository, container.communityBooks.picks)
             }
         }
     }

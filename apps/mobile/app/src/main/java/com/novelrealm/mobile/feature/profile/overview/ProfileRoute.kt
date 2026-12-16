@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.overview
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,7 @@ data class ProfileNavigation(
     val onReaders: (ReadersRequest) -> Unit,
     val onSettings: () -> Unit,
     val onCustomize: () -> Unit,
-    val onNovel: (Long) -> Unit,
+    val onNovel: (CommunityNovel) -> Unit,
     val onBack: (() -> Unit)? = null,
     val onMessage: (Long) -> Unit = {},
     val onConversation: (Long) -> Unit = {},

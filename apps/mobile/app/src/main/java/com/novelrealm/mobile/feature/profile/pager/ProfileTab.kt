@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.pager
 
+import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.ProfileTabKind
 
@@ -14,7 +15,17 @@ enum class ProfileTab(val kind: ProfileTabKind, @androidx.annotation.StringRes v
 /** A tab of the page, and whether only its owner sees it. */
 data class ProfileTabPage(val tab: ProfileTab, val onlyYou: Boolean)
 
-/** The server decides the tabs and their order: the page shows exactly those, so no visitor meets an empty tab. */
-fun MemberProfileResponse.pages(): List<ProfileTabPage> = tabs.mapNotNull { kind ->
-    ProfileTab.entries.firstOrNull { it.kind == kind }?.let { ProfileTabPage(it, kind in ownerOnlyTabs) }
+/**
+ * The server decides the tabs and their order: the page shows exactly those, so no visitor meets an empty tab. The
+ * owner always has their Library, which the server lists only once a shelf is shared, in its place among the kinds.
+ */
+fun MemberProfileResponse.pages(): List<ProfileTabPage> {
+    val ownLibrary = audience == MemberAudience.OWNER && ProfileTabKind.LIBRARY !in tabs
+    val place = tabs.indexOfFirst { it.ordinal > ProfileTabKind.LIBRARY.ordinal }.takeIf { it >= 0 } ?: tabs.size
+    val kinds = if (ownLibrary) tabs.toMutableList().apply { add(place, ProfileTabKind.LIBRARY) } else tabs
+
+    return kinds.mapNotNull { kind ->
+        ProfileTab.entries.firstOrNull { it.kind == kind }
+            ?.let { ProfileTabPage(it, kind in ownerOnlyTabs || kind !in tabs) }
+    }
 }

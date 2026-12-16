@@ -5,8 +5,10 @@ import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The queue of posts sent after the composer closed, in the scope of the application. Each post goes out in turn, in
@@ -32,6 +35,7 @@ class PostOutboxRepository(
     private val drafts: PostDraftStore,
     private val servers: OutboxServers,
     signedIn: Flow<Boolean> = emptyFlow(),
+    private val io: CoroutineContext = Dispatchers.IO,
 ) : SessionScoped {
     private val lock = Any()
 
@@ -73,6 +77,14 @@ class PostOutboxRepository(
         pump()
 
         true
+    }
+
+    /**
+     * As [send], from the composer: the queue is written off the main thread, then [whenQueued] runs there too, for
+     * the composer's own draft.
+     */
+    suspend fun publish(draft: PostDraft, whenQueued: () -> Unit = {}): Boolean = withContext(io) {
+        send(draft).also { queued -> if (queued) whenQueued() }
     }
 
     fun retry(key: String) {

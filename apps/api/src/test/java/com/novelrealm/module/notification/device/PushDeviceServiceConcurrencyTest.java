@@ -79,7 +79,7 @@ class PushDeviceServiceConcurrencyTest {
         CountDownLatch start = new CountDownLatch(1);
         Callable<Void> register = () -> {
             start.await();
-            devices.register(EMAIL, new PushDeviceRequest(TOKEN, true, true, true, true, "1.5.0"));
+            devices.register(EMAIL, new PushDeviceRequest(TOKEN, true, true, true, "1.5.0", null));
 
             return null;
         };

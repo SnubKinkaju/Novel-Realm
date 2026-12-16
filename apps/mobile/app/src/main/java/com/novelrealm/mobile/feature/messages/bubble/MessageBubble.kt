@@ -157,7 +157,7 @@ private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCo
     Box {
         Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else NrSpace.lg + NrSpace.hair)
         .bubbleGestures(gestures)) {
-            BubbleBody(item, events)
+            BubbleBody(item, events, hold)
         }
 
         MessageReactionPill(counts, { events.reactors(msg) }, Modifier.align(

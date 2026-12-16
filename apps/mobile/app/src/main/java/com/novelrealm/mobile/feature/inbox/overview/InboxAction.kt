@@ -4,7 +4,6 @@ import com.novelrealm.client.model.SocialNoticeResponse
 
 sealed interface InboxAction {
     data object Back : InboxAction
-    data class OpenNovel(val id: Long) : InboxAction
     data class OpenMember(val id: Long) : InboxAction
     data object Retry : InboxAction
     data object LoadMore : InboxAction

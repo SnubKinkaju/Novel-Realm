@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.explore.migrationlist
 
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.core.data.source.novel.SNovel
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +19,6 @@ internal fun MigrationListRoute.ids(): List<Long> = novelIds.split(",").mapNotNu
 data class MigrationListNavigation(
     val onBack: () -> Unit,
     val onOpenNovel: (novelId: Long) -> Unit,
-    val onOpenSourceNovel: (sourceId: Long, novel: SNovel) -> Unit,
+    val onOpenSourceNovel: (novelId: Long) -> Unit,
     val onSearchManually: (novelId: Long) -> Unit,
 )

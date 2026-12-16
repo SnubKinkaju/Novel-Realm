@@ -2,23 +2,27 @@ package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import androidx.compose.ui.test.hasText
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.core.data.catalog.CatalogDisplayStore
-import com.novelrealm.mobile.core.data.library.display.LibraryDisplayStore
-import com.novelrealm.mobile.core.data.sheetreport.SheetFirstUseFixture
-import com.novelrealm.mobile.core.data.sheetreport.SheetFixtureContext
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.browse.BrowseFavoriteRepository
+import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
+import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.browse.SourceBrowseRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
-import com.novelrealm.mobile.core.data.source.sheet.SourceNovelRepository
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryViewModel
-import com.novelrealm.mobile.feature.explore.shelving.browseLibraryViewModel
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
+import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
+import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
-import java.io.File
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,7 +34,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The browse of a source: its popular novels in the compact grid, under the listings and the filter. */
+/**
+ * The browse of a source: its popular novels in the compact grid, under the listings and the filter, a novel of the
+ * library dimmed under its badge; and the stub of a source whose extension is gone.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
@@ -42,28 +49,61 @@ class BrowseSourceScreenScreenshotTest {
 
     @Test
     fun thePopularNovelsOfTheSourceFillTheGrid() {
-        val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+        val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
         val extensions = ExtensionsFixture(listOf(TestSite("lumiere", "Lumière Nocturne", "fr")), folder.root,
             sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
         runBlocking { extensions.index.load() }
-        preferences.setExtensionAdded("lumiere", added = true)
+        preferences.addedExtensions += "lumiere"
 
-        val repository = SourceBrowseRepository(registry, extensions.index, preferences, sites)
-        val route = SavedStateHandle(mapOf("sourceId" to registry.sources.value.keys.single()))
+        val sourceId = registry.sources.value.keys.single()
+        val rows = runBlocking { BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers")) }
 
-        val context = SheetFixtureContext(File(folder.root, "sheets"), CoroutineScope(sites), sites)
-        val server = SheetFirstUseFixture(context) { registry.siteOf(it)?.key }
+        // A novel of the page joined the library before: its row is found again, and shows the badge.
+        runBlocking {
+            val kept = rows.browsed.networkToLocalNovel(networkNovel("A Quiet River", sourceId,
+                "/novels/a-quiet-river").copy(thumbnailUrl = "https://alpha.example.org/river.jpg"))
+
+            rows.novels.update(NovelUpdate(kept.id) { favoriteAt = Instant.fromEpochMilliseconds(1) })
+        }
+
+        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+            sites)
+        val route = SavedStateHandle(mapOf("sourceId" to sourceId))
 
         screenshots.provide(BrowseSourceViewModel::class.java, BrowseSourceViewModel(repository,
-            CatalogDisplayStore(InMemorySharedPreferences()), LibraryDisplayStore(InMemorySharedPreferences()), route))
-        screenshots.provide(BrowseLibraryViewModel::class.java,
-            browseLibraryViewModel(server, SourceNovelRepository(repository, registry, sites)))
+            BrowseFavoriteRepository(rows.favorites, sites), preferences, LibraryPreferences(InMemoryPreferenceStore()),
+            route))
 
         screenshots.capture("browse-source", { screenshots.compose.onAllNodes(hasText("A Quiet River"))
             .fetchSemanticsNodes().isNotEmpty() }) {
-            BrowseSourceScreen(BrowseSourceNavigation({}, { _, _ -> }, { _, _ -> }))
+            BrowseSourceScreen(BrowseSourceNavigation({}, {}, { _, _ -> }))
+        }
+    }
+
+    @Test
+    fun aSourceWhoseExtensionIsGoneShowsTheNameThePhoneStored() {
+        val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
+        val extensions = ExtensionsFixture(emptyList(), folder.root, sites)
+        val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
+        val rows = runBlocking { BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers")) }
+        val gone = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "lumiere",
+            name = "Lumière Nocturne", language = "fr", baseUrl = "https://lumiere.example.org", kotlin = "Lumiere")
+
+        runBlocking { rows.sources.storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone))) }
+
+        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+            sites)
+
+        runBlocking { extensions.index.load() }
+        screenshots.provide(BrowseSourceViewModel::class.java, BrowseSourceViewModel(repository,
+            BrowseFavoriteRepository(rows.favorites, sites), preferences, LibraryPreferences(InMemoryPreferenceStore()),
+            SavedStateHandle(mapOf("sourceId" to HttpSource.generateId("lumiere")))))
+
+        screenshots.capture("browse-source-missing", { screenshots.compose
+            .onAllNodes(hasText("Lumière Nocturne (FR)", substring = true)).fetchSemanticsNodes().isNotEmpty() }) {
+            BrowseSourceScreen(BrowseSourceNavigation({}, {}, { _, _ -> }))
         }
     }
 }

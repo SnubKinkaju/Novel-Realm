@@ -18,6 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.ui.readertext.ChapterHeights
 import com.novelrealm.mobile.core.ui.readertext.ChapterOffsets
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
@@ -31,6 +32,10 @@ internal const val HEADING_ITEMS = 1
 private const val FULL_PERCENT = 100
 private const val NO_ANCHOR = -1
 
+/** A position's offset is a share of its paragraph's height in ten-thousandths, from 0 to 9999. */
+private const val OFFSET_SCALE = 10_000L
+private const val LAST_OFFSET = OFFSET_SCALE - 1
+
 /**
  * The type of the page, which lays its paragraphs out: [measurer] measures them as `BasicText` draws them, with
  * [style], between margins of [inset] pixels, each paragraph but the first under a gap of [gap] pixels. [estimate] is
@@ -43,11 +48,7 @@ internal data class PageType(
     val gap: Int,
     val lineHeight: Float,
     val estimate: IntSize,
-    val headingHeight: Float,
 )
-
-/** Where a reading percentage was restored to: it reads back as that percentage until the list moves. */
-internal data class RestoredPercent(val index: Int, val offset: Int, val percent: Int)
 
 /**
  * The chapter as its list shows it: the heading at item 0, one item per paragraph, then the end of the chapter with
@@ -69,13 +70,14 @@ class ChapterList internal constructor(
 
     internal var type by mutableStateOf<PageType?>(null)
 
+    /** Whether the page took its opening place: a list restored after a rotation takes it again. */
+    internal var placed = false
+
     /** The bounds of the list in the window. */
     internal var viewport by mutableStateOf(Rect.Zero)
 
     /** The list as last placed, which turns a touch in it into a point of the window. */
     internal var coordinates: LayoutCoordinates? = null
-
-    internal var restored by mutableStateOf<RestoredPercent?>(null)
 
     private val listSize: IntSize by derivedStateOf { state.layoutInfo.viewportSize }
     private val layouts = arrayOfNulls<TextLayoutResult>(blocks.size)
@@ -171,25 +173,37 @@ class ChapterList internal constructor(
     private fun heights(type: PageType): ChapterHeights =
         chapterHeights(blocks, type.lineHeight, ::gapAbove, ::textLayout)
 
-    /**
-     * The place a percentage saved before names: the share of the page scrolled when the chapter was one column, its
-     * end at the bottom of the screen at 100. Null names the top of the chapter.
-     */
-    internal fun pixelAnchor(percent: Int): TextAnchor? =
-        type?.let { heights(it).pixelAnchor(percent, it.headingHeight, size.height.toFloat()) }
-
     /** The share of the text read, from the first line on screen; 100 once the end of the text shows. */
     val percent: Int by derivedStateOf {
         val layout = state.layoutInfo
         val items = layout.visibleItemsInfo
-        val restored = restored
 
         when {
             items.isEmpty() -> UNMEASURED_PERCENT
-            restored != null && state.firstVisibleItemIndex == restored.index &&
-                state.firstVisibleItemScrollOffset == restored.offset -> restored.percent
             items.any { it.index == endItem && it.offset < layout.viewportEndOffset } -> FULL_PERCENT
             else -> percentOf(topAnchor())
+        }
+    }
+
+    /**
+     * Where the reader is, as the phone keeps it: the paragraph at the top of the screen and how far down it the
+     * screen starts, as a share of its height, which holds on a screen of another width. The start of the chapter
+     * while its heading shows, and the end of its last paragraph once the end of the chapter reaches the top.
+     */
+    internal fun position(): ChapterPosition {
+        val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
+        val block = first?.let { it.index - HEADING_ITEMS }?.takeIf { it >= 0 && blocks.isNotEmpty() }
+        val height = block?.takeIf { it in blocks.indices }?.let { textLayout(it)?.size?.height }?.takeIf { it > 0 }
+
+        return when {
+            first == null || block == null -> ChapterPosition.START
+            first.index >= endItem -> ChapterPosition(blocks.lastIndex.toLong(), LAST_OFFSET)
+            height == null -> ChapterPosition(block.toLong(), 0)
+            else -> {
+                val below = (-first.offset - gapAbove(block)).coerceAtLeast(0)
+
+                ChapterPosition(block.toLong(), (below * OFFSET_SCALE / height).coerceIn(0, LAST_OFFSET))
+            }
         }
     }
 
@@ -244,16 +258,26 @@ class ChapterList internal constructor(
 internal fun ChapterList.requestScrollTo(anchor: TextAnchor?) {
     val (index, offset) = target(anchor)
 
-    restored = null
     state.requestScrollToItem(index, offset)
 }
 
-/** Shows the line of the reading percentage [percent] at the top, so that the page reads it back unchanged. */
-internal fun ChapterList.requestScrollTo(percent: Int) {
-    val (index, offset) = target(anchorAt(percent))
+/** The item and its scroll offset that bring [position] to the top of the list, the heading for the start. */
+internal fun ChapterList.target(position: ChapterPosition): Pair<Int, Int> {
+    if (blocks.isEmpty() || position == ChapterPosition.START) return 0 to 0
+
+    val block = position.block.toInt().coerceIn(blocks.indices)
+    val height = textLayout(block)?.size?.height ?: 0
+    // Rounded up, so that the position reads back unchanged however the height of the paragraph divides.
+    val below = (height * position.blockOffset.coerceIn(0, LAST_OFFSET) + OFFSET_SCALE - 1) / OFFSET_SCALE
+
+    return item(block) to gapAbove(block) + below.toInt()
+}
+
+/** Shows [position] at the top from the next layout, the first one included, so that the page reads it back. */
+internal fun ChapterList.requestScrollTo(position: ChapterPosition) {
+    val (index, offset) = target(position)
 
     state.requestScrollToItem(index, offset)
-    restored = RestoredPercent(index, offset, percent)
 }
 
 /** Whether the discussion under the chapter shows, [discussionTop] being its top in the end of the page. */

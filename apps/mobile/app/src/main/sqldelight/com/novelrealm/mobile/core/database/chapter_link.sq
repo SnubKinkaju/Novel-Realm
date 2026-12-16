@@ -1,0 +1,38 @@
+-- The server's id of a chapter, which the community surfaces call with. It sits apart from chapter, so that the link
+-- lane writes it without waking the chapter list.
+CREATE TABLE chapter_link(
+    chapter_id INTEGER NOT NULL PRIMARY KEY REFERENCES chapter(id) ON DELETE CASCADE,
+    server_chapter_id INTEGER NOT NULL,
+    server_number INTEGER
+);
+
+CREATE INDEX chapter_link_server_index ON chapter_link(server_chapter_id);
+
+getLink:
+SELECT *
+FROM chapter_link
+WHERE chapter_id = :chapterId;
+
+getLinkByServerId:
+SELECT *
+FROM chapter_link
+WHERE server_chapter_id = :serverChapterId;
+
+getLinksByNovelId:
+SELECT chapter_link.*
+FROM chapter_link
+JOIN chapter ON chapter.id = chapter_link.chapter_id
+WHERE chapter.novel_id = :novelId;
+
+getHighestServerChapterId:
+SELECT max(chapter_link.server_chapter_id) AS server_chapter_id
+FROM chapter_link
+JOIN chapter ON chapter.id = chapter_link.chapter_id
+WHERE chapter.novel_id = :novelId;
+
+upsert:
+INSERT INTO chapter_link(chapter_id, server_chapter_id, server_number)
+VALUES (:chapterId, :serverChapterId, :serverNumber)
+ON CONFLICT(chapter_id) DO UPDATE SET
+    server_chapter_id = excluded.server_chapter_id,
+    server_number = excluded.server_number;

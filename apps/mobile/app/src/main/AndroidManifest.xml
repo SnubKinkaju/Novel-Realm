@@ -8,10 +8,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13 and later ask the user before an app shows notifications (app/notify/permission). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- The queue of chapter downloads runs as foreground work, with its progress notification (app/offline). -->
+    <!-- The queue of chapter downloads runs as foreground work, with its progress notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- The queue checks that the network fits its settings before it downloads, as Mihon's (app/offline). -->
+    <!-- The queue checks that the network fits its settings before it downloads, as Mihon's. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- The card editor offers the Instagram story only when the app is installed (feature/quote/sharing). -->
@@ -91,21 +91,21 @@
                 tools:node="remove" />
         </provider>
 
+        <!-- The buttons of the download notifications: pause, resume, cancel everything. -->
+        <receiver
+            android:name=".core.data.download.work.DownloadActionReceiver"
+            android:exported="false" />
+
+        <!-- The buttons of the library update notifications: cancel, mark as read, download. -->
+        <receiver
+            android:name=".core.data.libraryupdate.notify.LibraryUpdateReceiver"
+            android:exported="false" />
+
         <!-- The foreground work of WorkManager downloads chapters: Android 14 asks the type of its service. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-
-        <!-- The Pause, Reprendre and Tout annuler buttons of the download notifications (app/offline). -->
-        <receiver
-            android:name=".app.offline.DownloadActionReceiver"
-            android:exported="false" />
-
-        <!-- The Cancel, Mark as read and Download buttons of the notifications of the library update (app/libraryupdate). -->
-        <receiver
-            android:name=".app.libraryupdate.LibraryUpdateActionReceiver"
-            android:exported="false" />
 
         <provider
             android:name=".core.data.quotecard.CardFileProvider"

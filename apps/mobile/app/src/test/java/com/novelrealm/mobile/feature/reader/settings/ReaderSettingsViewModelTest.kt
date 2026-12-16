@@ -5,12 +5,11 @@ import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
-import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.launch
@@ -50,7 +49,7 @@ class ReaderSettingsViewModelTest {
 
     @Test
     fun theSpoilerSettingShowsTheChoiceOfTheAccountAndSavesANewOne() = runTest {
-        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val store = ReaderPreferences(InMemoryPreferenceStore())
         val model = ReaderSettingsViewModel(store, members(SpoilerMode.ALWAYS))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
@@ -64,7 +63,7 @@ class ReaderSettingsViewModelTest {
 
     @Test
     fun aSpoilerChoiceTheServerRefusesGoesBackToTheLastOne() = runTest {
-        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
+        val store = ReaderPreferences(InMemoryPreferenceStore())
         val model = ReaderSettingsViewModel(store, members(offline = true))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
@@ -76,29 +75,29 @@ class ReaderSettingsViewModelTest {
 
     @Test
     fun undoRestoresTheExactReaderPreferencesIncludingIndependentDiscussionChoices() = runTest {
-        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
-        val before = ReaderPreferences(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
+        val store = ReaderPreferences(InMemoryPreferenceStore())
+        val before = ReaderSettings(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.OLED, keepScreenOn = false,
             fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true)
-        store.updateReader { before }
+        store.set(before)
 
         val model = ReaderSettingsViewModel(store, members())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
         model.onAction(ReaderSettingsAction.Reset)
-        assertEquals(ReaderPreferences.DEFAULT, store.state.value.reader)
+        assertEquals(ReaderSettings.DEFAULT, store.settings())
 
         val id = requireNotNull(model.uiState.value.resetId)
         model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
 
-        assertEquals(before, store.state.value.reader)
+        assertEquals(before, store.settings())
         assertNull(model.uiState.value.resetId)
     }
 
     @Test
     fun undoDeliveredAfterANewPaperSelectionKeepsTheNewChoice() = runTest {
-        val store = PreferencesStore(InMemorySharedPreferences(), backgroundScope) { ApiResult.Success(Unit) }
-        store.updateReader { it.copy(margin = 38) }
+        val store = ReaderPreferences(InMemoryPreferenceStore())
+        store.update { it.copy(margin = 38) }
 
         val model = ReaderSettingsViewModel(store, members())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -106,9 +105,9 @@ class ReaderSettingsViewModelTest {
 
         val id = requireNotNull(model.uiState.value.resetId)
 
-        store.updateReader { it.copy(theme = ReaderTheme.SEPIA) }
+        store.update { it.copy(theme = ReaderTheme.SEPIA) }
         model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
 
-        assertEquals(ReaderPreferences(theme = ReaderTheme.SEPIA), store.state.value.reader)
+        assertEquals(ReaderSettings(theme = ReaderTheme.SEPIA), store.settings())
     }
 }

@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.openapi.generator)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.sqldelight)
 }
 
 // The base URL of the API, set without editing this file. Precedence: -Pnovelrealm.baseUrl, then local.properties
@@ -200,6 +201,20 @@ android {
     }
 }
 
+// The local database of a profile, Mihon's: the tables and queries of src/main/sqldelight become the Kotlin of
+// com.novelrealm.mobile.core.database, generated under build/generated at every build. The 3.38 dialect gives the
+// queries RETURNING and the ON CONFLICT upserts, and the asynchronous API lets the driver run them off the main thread.
+sqldelight {
+    databases {
+        create("Database") {
+            packageName = "com.novelrealm.mobile.core.database"
+            dialect(libs.sqldelight.sqlite.dialect338)
+            srcDirs("src/main/sqldelight")
+            generateAsync = true
+        }
+    }
+}
+
 // The screenshots of the kit and of the main screens, committed so that a change of the toolchain or of the design
 // system shows as a reviewed image diff: `./gradlew :app:recordRoborazziDebug` writes them, and
 // `./gradlew :app:verifyRoborazziDebug` fails on any pixel that moved. A plain testDebugUnitTest renders them only.
@@ -283,6 +298,7 @@ androidComponents {
 
 tasks.withType<Detekt>().configureEach {
     exclude("com/novelrealm/client/**")
+    exclude { it.file.path.contains("/build/generated/sqldelight/") }
 }
 
 // Left out of what detekt reports on, the client must still resolve in its type-resolved analysis: without it, every
@@ -341,6 +357,15 @@ dependencies {
     implementation(libs.string.similarity)
     implementation(libs.kotlinx.serialization.json)
 
+    // The local database: the driver over the bundled SQLite, and the flows and suspending calls of the queries.
+    implementation(libs.sqldelight.androidx.driver)
+    implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.sqldelight.coroutines)
+    implementation(libs.sqldelight.async)
+    // The local backup, Mihon's .tachibk: protobuf messages in a gzip file.
+    implementation(libs.kotlinx.serialization.protobuf)
+    implementation(libs.okio)
+
     // Push notifications: Firebase Cloud Messaging without the google-services plugin, and WorkManager for the catch-up
     // of missed notifications and the polling of a phone without Google Play services.
     implementation(platform(libs.firebase.bom))
@@ -363,6 +388,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     // Without this decoder Coil shows a GIF frozen on its first frame; GifImage.kt builds the requests that use it.
     implementation(libs.coil.gif)
+    // The member's notes of a novel, written in Markdown and rendered as Mihon renders its Markdown.
+    implementation(libs.markdown.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -375,6 +402,8 @@ dependencies {
     testFixturesImplementation(libs.retrofit)
     testFixturesImplementation(libs.okhttp)
     testFixturesImplementation(libs.kotlinx.serialization.json)
+    // The in-memory database of the unit tests, on the JVM's SQLite rather than the phone's.
+    testFixturesImplementation(libs.sqldelight.sqlite.driver)
     // The screenshot rule and application of src/testFixtures render under Robolectric and draw images with Coil.
     testFixturesImplementation(libs.androidx.compose.ui.test.junit4)
     testFixturesImplementation(libs.robolectric)
@@ -382,6 +411,7 @@ dependencies {
     testFixturesImplementation(libs.coil.compose)
     testFixturesImplementation(libs.androidx.core)
     testImplementation(libs.turbine)
+    testImplementation(libs.sqldelight.sqlite.driver)
     // The screenshot tests: their runner and device come from Robolectric, the capture from ScreenshotRule.
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)

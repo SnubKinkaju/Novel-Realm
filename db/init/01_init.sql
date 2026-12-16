@@ -10,8 +10,7 @@
 --  alphabétique. Les CREATE TABLE sont ordonnés selon les dépendances (FK).
 --
 --  Timestamps : created_at/updated_at ne sont posés QUE là où une
---  fonctionnalité ou un audit en a besoin. Les tables de référence (genres)
---  et de jointure pure (novel_genre, category_novel) n'en ont pas.
+--  fonctionnalité ou un audit en a besoin.
 -- =====================================================================
 
 -- ─────────────────────────── Utilisateurs ───────────────────────────
@@ -25,11 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
     bio         TEXT,                                  -- bio courte du profil (nullable)
     avatar_url  VARCHAR(500),                          -- /uploads/avatars/… ou URL Google
     banner_url  VARCHAR(500),                          -- bannière de profil (optionnelle)
-    preferences TEXT,                                  -- préférences JSON (accent, lecteur…)
     language    VARCHAR(16)
                 CONSTRAINT users_language_check CHECK (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
-    -- the member is told of new chapters and the app updates the library (2026-12-14_24_library_news)
-    auto_library_update BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     -- the tokens issued before are refused: set at creation and at each password change (2026-12-08_17_session_validity)
@@ -40,58 +36,29 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
 
 -- ──────────────────────────── Catalogue ─────────────────────────────
+-- The works of the catalogue, permanent anchors of what the members write: the app reads their text from the sources.
 CREATE TABLE IF NOT EXISTS novels (
     id              BIGSERIAL PRIMARY KEY,
-    slug            VARCHAR(255) UNIQUE,               -- identifiant source (scraping) ; clé d'idempotence
     title           VARCHAR(255) NOT NULL,
     author          VARCHAR(255) NOT NULL,
-    description     TEXT NOT NULL,
     cover_image_url VARCHAR(255),
-    status          VARCHAR(20) NOT NULL
-                    CHECK (status IN ('ONGOING', 'COMPLETED')),
-    is_featured     BOOLEAN NOT NULL DEFAULT FALSE,    -- "à la une" sur l'Accueil
-    is_nsfw         BOOLEAN NOT NULL DEFAULT FALSE,    -- contenu adulte (filtrage de découverte)
-    -- Identité SOURCE + signaux de fraîcheur (ingestion V2 chikari, cf.
-    -- db/migrations/2026-08-25_chikari_ingestion.sql et docs/features/ingestion.md).
-    source                 VARCHAR(32),                -- ex. "chikari" ; NULL = roman hérité
-    source_id              BIGINT,                     -- id stable chez la source
-    source_slug            VARCHAR(255),               -- slug chez la source
-    source_chapter_count   INT,                        -- nb de chapitres annoncé (détection de delta)
-    source_latest_number   NUMERIC(10,2),              -- dernier n° annoncé
-    source_last_chapter_at TIMESTAMPTZ,                -- date du dernier chapitre annoncé
-    last_synced_at         TIMESTAMPTZ,                -- dernière synchro réussie
     created_at      TIMESTAMP NOT NULL,
     updated_at      TIMESTAMP NOT NULL
 );
-
--- Un seul roman par (source, source_id) = clé d'idempotence de l'upsert.
--- Index PARTIEL : les romans hérités (source NULL) en sont exemptés.
-CREATE UNIQUE INDEX IF NOT EXISTS novels_source_id_uq
-    ON novels (source, source_id) WHERE source IS NOT NULL;
 
 -- The editions of a work, one per source that publishes it, keyed by the source and the address of the novel there
 -- (2026-12-14_21_works_and_editions): its path on the site, as the app's extension of the source names it, such as
 -- /novels/<slug> on chikari. The source 'legacy' holds the novels stored before the catalogue had a source.
 CREATE TABLE IF NOT EXISTS novel_editions (
     id               BIGSERIAL PRIMARY KEY,
-    novel_id         BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    novel_id         BIGINT NOT NULL REFERENCES novels(id) ON DELETE RESTRICT,
     source           VARCHAR(32) NOT NULL,
     address          VARCHAR(512) NOT NULL,
     language         VARCHAR(16) NOT NULL,
-    chapter_count    INT,
-    latest_number    NUMERIC(10,2),
-    last_chapter_at  TIMESTAMPTZ,
-    last_checked_at  TIMESTAMPTZ,
     reported_by      BIGINT REFERENCES users(id) ON DELETE SET NULL,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_reported_at TIMESTAMPTZ,
     merged_at        TIMESTAMPTZ,                       -- when a merge brought it into its work; null for its own
-    -- A change of the fields of its sheet one member reported, until a second one reports it (2026-12-14_23).
-    pending_sheet_change VARCHAR(64),
-    pending_sheet_by     BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    -- The last member who checked it at its site; last_checked_at moves once two members did within the hour.
-    reported_check_at    TIMESTAMPTZ,
-    reported_check_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT novel_editions_source_address_uq UNIQUE (source, address)
 );
 
@@ -111,156 +78,37 @@ CREATE TABLE IF NOT EXISTS work_merge (
     CONSTRAINT work_merge_two_works_check CHECK (kept_novel_id <> absorbed_novel_id)
 );
 
--- The chapters of an edition. novel_id repeats the work of the edition, which the queries by novel read.
+-- The chapters of an edition, without their text, which the app reads at the address. novel_id repeats the work of the
+-- edition, which the queries by novel read.
 CREATE TABLE IF NOT EXISTS chapters (
     id             BIGSERIAL PRIMARY KEY,
-    novel_id       BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
-    edition_id     BIGINT NOT NULL REFERENCES novel_editions(id) ON DELETE CASCADE,
+    novel_id       BIGINT NOT NULL REFERENCES novels(id) ON DELETE RESTRICT,
+    edition_id     BIGINT NOT NULL REFERENCES novel_editions(id) ON DELETE RESTRICT,
     chapter_number INT NOT NULL,                       -- ordre dans le roman
     title          VARCHAR(255) NOT NULL,
-    content        TEXT NOT NULL,
     source_number  NUMERIC(10,2),                      -- n° réel chez la source (float, ex. 1.5)
-    locked         BOOLEAN NOT NULL DEFAULT FALSE,     -- chapitre premium / verrouillé côté source
-    address        VARCHAR(512),                       -- its path at its source as the app names it, or null
+    address        VARCHAR(512) NOT NULL,              -- its path at its source as the app names it
     published_at   TIMESTAMPTZ,                        -- when the source published it, once reported
-    -- The member whose report alone vouches for it, until another member lists it (2026-12-14_23_sheet_reports).
-    unconfirmed_by BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    -- The member who reported it, for an administrator alone (2026-12-16_26_local_first).
+    reported_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
     -- Added by a report before chapters the edition held: its number comes after chapters it precedes on the site.
     listed_late    BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at     TIMESTAMP NOT NULL,                 -- "derniers chapitres" (Accueil)
-    updated_at     TIMESTAMP NOT NULL,
+    created_at     TIMESTAMP NOT NULL,
     -- The key of a chapter within its edition: two editions of a merged work may hold the same number.
     CONSTRAINT chapters_edition_chapter_uq UNIQUE (edition_id, chapter_number)
 );
 
--- One chapter per address within an edition, the key of the chapters a sheet report adds
--- (2026-12-14_23_sheet_reports); a chapter without an address, as a legacy chapter is, is left out.
+-- One chapter per address within an edition, the key of the chapters a sheet report adds.
 CREATE UNIQUE INDEX IF NOT EXISTS chapters_edition_address_uq
     ON chapters (edition_id, address) WHERE address IS NOT NULL;
 
--- The reads of the chapters of a work, in the order of their numbers.
-CREATE INDEX IF NOT EXISTS idx_chapters_novel_number ON chapters (novel_id, chapter_number);
+-- The chapters of a work, which a merge of works moves.
+CREATE INDEX IF NOT EXISTS idx_chapters_novel ON chapters (novel_id);
 
--- The chapters a member alone vouches for, which the deletion of the member removes.
-CREATE INDEX IF NOT EXISTS idx_chapters_unconfirmed ON chapters (unconfirmed_by) WHERE unconfirmed_by IS NOT NULL;
-
--- Genres : table de référence (Fantasy, Romance, …).
-CREATE TABLE IF NOT EXISTS genres (
-    id    BIGSERIAL PRIMARY KEY,
-    name  VARCHAR(100) NOT NULL UNIQUE
-);
-
--- Jointure M:N  novels ⇄ genres.
-CREATE TABLE IF NOT EXISTS novel_genre (
-    novel_id  BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
-    genre_id  BIGINT NOT NULL REFERENCES genres(id) ON DELETE CASCADE,
-    PRIMARY KEY (novel_id, genre_id)
-);
-
--- ───────────────────────── Bibliothèque perso ───────────────────────
--- Romans suivis par un utilisateur, avec son statut de lecture.
-CREATE TABLE IF NOT EXISTS library_entry (
-    user_id   BIGINT NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-    novel_id  BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
-    edition_id BIGINT NOT NULL REFERENCES novel_editions(id), -- the edition the member reads the novel in
-    status    VARCHAR(20) NOT NULL
-              CHECK (status IN ('PLAN_TO_READ', 'READING', 'COMPLETED', 'PAUSED')), 
-    added_at  TIMESTAMP NOT NULL,                      -- tri "date d'ajout"
-    PRIMARY KEY (user_id, novel_id)
-);
-
--- Les lecteurs d'un roman, prévenus de ses nouveaux chapitres.
-CREATE INDEX IF NOT EXISTS idx_library_entry_novel
-    ON library_entry (novel_id);
-
--- The readers of an edition, told of the chapters reported of it (2026-12-14_24_library_news).
-CREATE INDEX IF NOT EXISTS idx_library_entry_edition
-    ON library_entry (edition_id);
-
--- Étagères créées par l'utilisateur pour ranger sa bibliothèque.
-CREATE SEQUENCE IF NOT EXISTS category_position_seq;
-CREATE TABLE IF NOT EXISTS categories (
-    id       BIGSERIAL PRIMARY KEY,
-    user_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name     VARCHAR(100) NOT NULL,
-    position BIGINT NOT NULL DEFAULT nextval('category_position_seq'),
-    UNIQUE (user_id, name),
-    CONSTRAINT categories_user_id_id_uq UNIQUE (user_id, id),
-    CONSTRAINT categories_position_nonnegative CHECK (position >= 0),
-    CONSTRAINT categories_user_position_uq UNIQUE (user_id, position) DEFERRABLE INITIALLY IMMEDIATE
-);
-ALTER SEQUENCE category_position_seq OWNED BY categories.position;
-
-CREATE TABLE IF NOT EXISTS category_novel (
-    category_id BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-    novel_id    BIGINT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
-    user_id     BIGINT NOT NULL,
-    PRIMARY KEY (category_id, novel_id),
-    CONSTRAINT category_novel_owner_fk FOREIGN KEY (user_id, category_id)
-        REFERENCES categories (user_id, id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_category_novel_entry ON category_novel (user_id, novel_id);
-
-CREATE FUNCTION fill_shelf_member_owner() RETURNS trigger
-        LANGUAGE plpgsql AS $owner$
-        BEGIN
-            SELECT c.user_id INTO NEW.user_id FROM categories c WHERE c.id = NEW.category_id;
-            RETURN NEW;
-        END
-        $owner$;
-CREATE TRIGGER category_novel_fill_owner BEFORE INSERT ON category_novel
-    FOR EACH ROW WHEN (NEW.user_id IS NULL) EXECUTE FUNCTION fill_shelf_member_owner();
-
--- No override means UNCATEGORIZED, also after the configured shelf is deleted.
-CREATE TABLE IF NOT EXISTS library_shelf_preference (
-    user_id bigint PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    mode varchar(8) NOT NULL,
-    category_id bigint,
-    CONSTRAINT library_shelf_preference_mode_ck CHECK (
-        (mode = 'ASK' AND category_id IS NULL) OR (mode = 'CATEGORY' AND category_id IS NOT NULL)),
-    CONSTRAINT library_shelf_preference_owner_fk FOREIGN KEY (user_id, category_id)
-        REFERENCES categories (user_id, id) ON DELETE CASCADE
-);
-
--- ───────────────────────── Progression de lecture ───────────────────
--- État de lecture d'un chapitre pour un utilisateur (lu, position, date).
-CREATE TABLE IF NOT EXISTS chapter_progress (
-    user_id          BIGINT NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
-    chapter_id       BIGINT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
-    is_read          BOOLEAN NOT NULL DEFAULT FALSE,
-    scroll_position  INT NOT NULL DEFAULT 0,            -- reprise dans le chapitre
-    read_at          TIMESTAMP NOT NULL,                -- historique / reprendre / tri
-    last_opened_at    timestamptz,
-    last_finished_at  timestamptz,
-    PRIMARY KEY (user_id, chapter_id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_chapter_progress_opened
-    ON chapter_progress (user_id, last_opened_at DESC, chapter_id DESC)
-    WHERE last_opened_at IS NOT NULL;
-
-CREATE TABLE IF NOT EXISTS chapter_list_view (
-    user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    novel_id bigint REFERENCES novels(id) ON DELETE CASCADE,
-    read_filter varchar(16) CHECK (read_filter IN ('ALL', 'UNREAD', 'IN_PROGRESS', 'READ')),
-    bookmarked_only boolean,
-    sort_by varchar(12) CHECK (sort_by IN ('NUMBER', 'TITLE', 'ADDED_AT')),
-    sort_direction varchar(4) CHECK (sort_direction IN ('ASC', 'DESC')),
-    display_mode varchar(20) CHECK (display_mode IN ('TITLE_AND_NUMBER', 'NUMBER_ONLY')),
-    CONSTRAINT chapter_list_view_scope_uq UNIQUE NULLS NOT DISTINCT (user_id, novel_id),
-    CONSTRAINT chapter_list_view_nonempty_ck CHECK (
-        num_nonnulls(read_filter, bookmarked_only, sort_by, sort_direction, display_mode) > 0
-    )
-);
-
--- ───────────────────────── Favoris de chapitre ──────────────────────
--- Marque-pages : chapitres mis en favori par un utilisateur.
-CREATE TABLE IF NOT EXISTS chapter_favorite (
-    user_id       BIGINT NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
-    chapter_id    BIGINT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
-    favorited_at  TIMESTAMP NOT NULL,                    -- tri "ajoutés récemment"
-    PRIMARY KEY (user_id, chapter_id)
-);
+-- The reads of an edition past a chapter id (POST /api/editions/chapters), and the chapters of a member whose account
+-- goes (2026-12-16_26_local_first).
+CREATE INDEX IF NOT EXISTS idx_chapters_edition_id ON chapters (edition_id, id) WHERE address IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_chapters_reported_by ON chapters (reported_by) WHERE reported_by IS NOT NULL;
 
 -- ──────────────────────── Avis sur un roman ─────────────────────────
 -- Une note (1 à 5 étoiles) + un commentaire facultatif. UN SEUL avis par
@@ -268,7 +116,7 @@ CREATE TABLE IF NOT EXISTS chapter_favorite (
 CREATE TABLE IF NOT EXISTS review (
     id          BIGSERIAL PRIMARY KEY,
     user_id     BIGINT   NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-    novel_id    BIGINT   NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+    novel_id    BIGINT   NOT NULL REFERENCES novels(id) ON DELETE RESTRICT,
     rating      SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
     body        TEXT,                                    -- commentaire (facultatif)
     created_at  TIMESTAMP NOT NULL,
@@ -293,7 +141,7 @@ CREATE INDEX IF NOT EXISTS idx_review_novel_created
 -- liste ; s'il en porte encore, il y reste en « pierre tombale ».
 CREATE TABLE IF NOT EXISTS chapter_comment (
     id          BIGSERIAL PRIMARY KEY,
-    chapter_id  BIGINT NOT NULL REFERENCES chapters(id)     ON DELETE CASCADE,
+    chapter_id  BIGINT NOT NULL REFERENCES chapters(id)     ON DELETE RESTRICT,
     user_id     BIGINT NOT NULL REFERENCES users(id)        ON DELETE CASCADE,
     parent_id   BIGINT          REFERENCES chapter_comment(id) ON DELETE CASCADE,
     body        TEXT NOT NULL,
@@ -341,7 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_chapter_comment_user_created
 -- qu'un bonus, elle sert le bouton « aller au passage ».
 CREATE TABLE IF NOT EXISTS passage_annotation (
     id            BIGSERIAL PRIMARY KEY,
-    chapter_id    BIGINT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    chapter_id    BIGINT NOT NULL REFERENCES chapters(id) ON DELETE RESTRICT,
     user_id       BIGINT NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
     block_index   INT NOT NULL,                            -- position du bloc
     text_hash     VARCHAR(32) NOT NULL,                    -- empreinte du bloc
@@ -547,14 +395,14 @@ CREATE INDEX IF NOT EXISTS idx_gif_favorite_user_added
     ON gif_favorite (user_id, added_at DESC);
 
 -- ──────────────── Notifications (issue #45, §3) ──────────────────────
--- La cloche : réponses à mes commentaires, mentions. Le CHECK réserve
--- NEW_CHAPTER pour l'issue #22, qui se greffera ici sans migration.
+-- La cloche : réponses à mes commentaires, mentions, réactions. The app announces new chapters itself, so the
+-- NEW_CHAPTER type is gone (2026-12-16_26_local_first).
 --
 -- L'extrait est FIGÉ à la création : une notification raconte ce qui
 -- s'est passé, elle survit à la suppression du commentaire d'origine.
 -- comment_id est sans FK (table polymorphe) ; actor/novel/chapter sont
--- nullables ET en cascade : un compte ou un roman supprimé emporte ses
--- notifications, qui n'auraient plus rien à ouvrir.
+-- nullables. A deleted account takes its notifications with it; a work or a chapter is never deleted, and its delete
+-- is refused while a notification names it (2026-12-16_26_local_first).
 -- seq ordonne les notifications et sert de curseur aux clients ; une
 -- notification groupée (les réactions à un commentaire) prend un nouveau
 -- seq quand elle grandit. Détail : db/migrations/2026-12-04_push_notifications.sql
@@ -565,10 +413,10 @@ CREATE TABLE IF NOT EXISTS notification (
     seq           BIGINT NOT NULL DEFAULT nextval('notification_seq'),
     user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type          VARCHAR(30) NOT NULL
-                  CHECK (type IN ('COMMENT_REPLY', 'MENTION', 'NEW_CHAPTER', 'REACTION')),
+                  CHECK (type IN ('COMMENT_REPLY', 'MENTION', 'REACTION')),
     actor_id      BIGINT REFERENCES users(id)    ON DELETE CASCADE,
-    novel_id      BIGINT REFERENCES novels(id)   ON DELETE CASCADE,
-    chapter_id    BIGINT REFERENCES chapters(id) ON DELETE CASCADE,
+    novel_id      BIGINT REFERENCES novels(id)   ON DELETE RESTRICT,
+    chapter_id    BIGINT REFERENCES chapters(id) ON DELETE RESTRICT,
     comment_kind  VARCHAR(20)
                   CHECK (comment_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT')),
     comment_id    BIGINT,
@@ -605,10 +453,11 @@ CREATE TABLE IF NOT EXISTS push_device (
     notifications_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
     social_enabled         BOOLEAN NOT NULL DEFAULT TRUE,   -- réponses et mentions
     reactions_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
-    chapters_enabled       BOOLEAN NOT NULL DEFAULT TRUE,
     app_version            VARCHAR(20),
     created_at             TIMESTAMPTZ NOT NULL,
-    last_seen_at           TIMESTAMPTZ NOT NULL
+    last_seen_at           TIMESTAMPTZ NOT NULL,
+    -- The sync device of the app (2026-12-16_26_local_first), which the sync of its own batch does not ring.
+    sync_device_id         UUID
 );
 
 CREATE INDEX IF NOT EXISTS idx_push_device_user
@@ -621,17 +470,10 @@ CREATE TABLE IF NOT EXISTS social_preference (
     share_library boolean NOT NULL DEFAULT false
 );
 
-CREATE TABLE IF NOT EXISTS social_shared_shelf (
-    user_id bigint NOT NULL,
-    shelf_id bigint NOT NULL,
-    PRIMARY KEY (user_id, shelf_id),
-    FOREIGN KEY (user_id, shelf_id) REFERENCES categories (user_id, id) ON DELETE CASCADE
-);
-
 CREATE TABLE IF NOT EXISTS social_showcase (
     user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     position smallint NOT NULL CHECK (position BETWEEN 1 AND 3),
-    novel_id bigint NOT NULL REFERENCES novels ON DELETE CASCADE,
+    novel_id bigint NOT NULL REFERENCES novels ON DELETE RESTRICT,
     PRIMARY KEY (user_id, position),
     UNIQUE (user_id, novel_id)
 );
@@ -665,8 +507,8 @@ CREATE TABLE IF NOT EXISTS social_post (
     id bigserial PRIMARY KEY,
     author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     kind varchar(16) NOT NULL CONSTRAINT social_post_kind_check CHECK (kind IN ('NOTE', 'QUOTE', 'REVIEW')),
-    novel_id bigint REFERENCES novels ON DELETE CASCADE,
-    chapter_id bigint REFERENCES chapters ON DELETE CASCADE,
+    novel_id bigint REFERENCES novels ON DELETE RESTRICT,
+    chapter_id bigint REFERENCES chapters ON DELETE RESTRICT,
     quote_id bigint REFERENCES passage_annotation ON DELETE CASCADE,
     review_id bigint REFERENCES review ON DELETE CASCADE,
     body text,
@@ -811,30 +653,6 @@ LANGUAGE sql STABLE AS $$
     ))
 $$;
 
--- The one gate of what a member wrote about a chapter: posts, quotes, profile comments, shares and excerpts. It opens to
--- the author and to whoever read that chapter or a later one of its edition: the numbers of two editions of a work
--- never compare. A later chapter is one the edition holds after it in the order of the site, which the server's numbers
--- follow, and whose number at the site, when both have one, is not lower: a chapter a report added late, before
--- chapters already there, opens nothing but itself. Otherwise an item its author marked as a spoiler stays closed, and
--- an unmarked one follows the viewer's mode: open on a novel they have not started in any edition (READING), never
--- open (ALWAYS), always open (NEVER). An item about no chapter is always open.
-CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint, marked boolean) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT chapter IS NULL OR viewer = author
-        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.edition_id = place.edition_id
-            AND later.chapter_number >= place.chapter_number
-            AND (later.id = place.id OR (NOT later.listed_late AND (later.source_number IS NULL
-                OR place.source_number IS NULL OR later.source_number >= place.source_number)))
-            JOIN chapter_progress progress ON progress.chapter_id = later.id AND progress.user_id = viewer
-            WHERE place.id = chapter AND progress.is_read)
-        OR (NOT marked AND CASE coalesce((SELECT spoiler_mode FROM social_preference WHERE user_id = viewer), 'READING')
-            WHEN 'NEVER' THEN true
-            WHEN 'READING' THEN NOT EXISTS (SELECT 1 FROM chapters place JOIN chapters started ON started.novel_id = place.novel_id
-                JOIN chapter_progress progress ON progress.chapter_id = started.id AND progress.user_id = viewer
-                WHERE place.id = chapter AND progress.is_read)
-            ELSE false END)
-$$;
-
 CREATE TABLE IF NOT EXISTS dm_settings (
     user_id bigint PRIMARY KEY REFERENCES users ON DELETE CASCADE,
     audience varchar(12) CHECK (audience IN ('EVERYONE', 'FOLLOWING', 'NOBODY')),
@@ -943,3 +761,226 @@ CREATE TABLE IF NOT EXISTS dm_report (
     FOREIGN KEY (conversation_id, message_id) REFERENCES dm_message (conversation_id, id) ON DELETE CASCADE,
     UNIQUE NULLS NOT DISTINCT (reporter_id, conversation_id, message_id)
 );
+
+-- The sync of a member's reading between their devices (module sync). Every member_* row is named by natural keys,
+-- the family key of its source and its address, a category's uuid, a preference's key, so that nothing the catalogue
+-- does removes or rewrites it; edition_id and chapter_id only cache the catalogue's row at that address. Each value
+-- group carries the stamp of its last change (*_changed_at, a hybrid logical clock in epoch milliseconds, 0 = never
+-- set), which the latest change wins by, and the device whose change of it won last (*_changed_by), which an equal
+-- stamp falls to; a row of one group keeps it in changed_by. seq numbers the rows a member's syncs changed, one after
+-- the other, so that a device pulls what changed after the last seq it saw; member_sync_state holds the last one, and
+-- its row lock serialises the syncs of one member.
+CREATE TABLE IF NOT EXISTS member_sync_state (
+    user_id  bigint PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    last_seq bigint NOT NULL DEFAULT 0
+);
+
+-- The batches applied in the last 14 days, so that a batch sent again after its answer was lost applies once, and
+-- the last one each device saw acknowledged: a device that names a batch the server no longer knows was restored
+-- from a backup and starts over.
+CREATE TABLE IF NOT EXISTS sync_batch (
+    user_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    batch_id   uuid   NOT NULL,
+    device_id  uuid   NOT NULL,
+    applied_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, batch_id)
+);
+
+CREATE INDEX IF NOT EXISTS sync_batch_applied ON sync_batch (applied_at);
+
+CREATE TABLE IF NOT EXISTS sync_device (
+    user_id       bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    device_id     uuid   NOT NULL,
+    last_batch_id uuid   NOT NULL,
+    last_seen_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, device_id)
+);
+
+-- The novels of a member, with the snapshot a shelf shows before the catalogue knows them.
+CREATE TABLE IF NOT EXISTS member_novel (
+    id                       bigserial PRIMARY KEY,
+    user_id                  bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    source                   varchar(32)  NOT NULL,
+    address                  varchar(512) NOT NULL,
+    title                    varchar(255) NOT NULL,
+    author                   varchar(255),
+    cover_url                varchar(500),
+    status                   smallint,
+    favorite_at              timestamptz,
+    favorite_changed_at      bigint NOT NULL DEFAULT 0,
+    notes                    text NOT NULL DEFAULT '',
+    notes_changed_at         bigint NOT NULL DEFAULT 0,
+    chapter_flags            bigint NOT NULL DEFAULT 0,
+    chapter_flags_changed_at bigint NOT NULL DEFAULT 0,
+    moved_to_source          varchar(32),
+    moved_to_address         varchar(512),
+    moved_changed_at         bigint NOT NULL DEFAULT 0,
+    custom_cover             char(64),
+    custom_cover_changed_at  bigint NOT NULL DEFAULT 0,
+    edition_id               bigint REFERENCES novel_editions ON DELETE SET NULL,
+    favorite_changed_by      uuid,
+    notes_changed_by         uuid,
+    chapter_flags_changed_by uuid,
+    moved_changed_by         uuid,
+    custom_cover_changed_by  uuid,
+    seq                      bigint NOT NULL,
+    CONSTRAINT member_novel_address_uq UNIQUE (user_id, source, address)
+);
+
+CREATE INDEX IF NOT EXISTS member_novel_seq ON member_novel (user_id, seq);
+CREATE INDEX IF NOT EXISTS member_novel_edition_in_library ON member_novel (edition_id) WHERE favorite_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS member_novel_edition ON member_novel (edition_id, user_id);
+CREATE INDEX IF NOT EXISTS member_novel_custom_cover ON member_novel (user_id, custom_cover)
+    WHERE custom_cover IS NOT NULL;
+-- The novels the catalogue does not hold yet, which a report that creates their edition links
+-- (2026-12-16_26_local_first).
+CREATE INDEX IF NOT EXISTS member_novel_unlinked ON member_novel (source, address) WHERE edition_id IS NULL;
+
+-- The chapters of a member's novels they marked, positioned, read or finished; read_duration_ms adds the reading
+-- time of every device.
+CREATE TABLE IF NOT EXISTS member_chapter (
+    id                   bigserial PRIMARY KEY,
+    member_novel_id      bigint NOT NULL REFERENCES member_novel ON DELETE CASCADE,
+    user_id              bigint NOT NULL,
+    address              varchar(512) NOT NULL,
+    name                 varchar(255) NOT NULL,
+    number               real NOT NULL,
+    read                 boolean NOT NULL DEFAULT false,
+    read_changed_at      bigint NOT NULL DEFAULT 0,
+    bookmark             boolean NOT NULL DEFAULT false,
+    bookmark_changed_at  bigint NOT NULL DEFAULT 0,
+    finished_at          timestamptz,
+    finished_changed_at  bigint NOT NULL DEFAULT 0,
+    block                int NOT NULL DEFAULT 0,
+    block_offset         int NOT NULL DEFAULT 0,
+    position_changed_at  bigint NOT NULL DEFAULT 0,
+    last_read_at         timestamptz,
+    last_read_changed_at bigint NOT NULL DEFAULT 0,
+    read_duration_ms     bigint NOT NULL DEFAULT 0,
+    chapter_id           bigint REFERENCES chapters ON DELETE SET NULL,
+    read_changed_by      uuid,
+    bookmark_changed_by  uuid,
+    finished_changed_by  uuid,
+    position_changed_by  uuid,
+    last_read_changed_by uuid,
+    seq                  bigint NOT NULL,
+    CONSTRAINT member_chapter_address_uq UNIQUE (member_novel_id, address)
+);
+
+CREATE INDEX IF NOT EXISTS member_chapter_seq ON member_chapter (user_id, seq);
+CREATE INDEX IF NOT EXISTS member_chapter_read ON member_chapter (user_id, chapter_id) WHERE read;
+CREATE INDEX IF NOT EXISTS member_chapter_chapter ON member_chapter (chapter_id) WHERE chapter_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS member_chapter_finished ON member_chapter (user_id, finished_at DESC)
+    WHERE finished_at IS NOT NULL;
+
+-- The categories of a member. A deletion is final; merged_into names the category of the same name it was merged
+-- into, and a category a membership named before its own row arrived waits with an empty name, stamped 0.
+CREATE TABLE IF NOT EXISTS member_category (
+    id                  bigserial PRIMARY KEY,
+    user_id             bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    uuid                uuid NOT NULL,
+    name                varchar(100) NOT NULL,
+    name_changed_at     bigint NOT NULL DEFAULT 0,
+    position            int NOT NULL,
+    position_changed_at bigint NOT NULL DEFAULT 0,
+    flags               bigint NOT NULL DEFAULT 0,
+    flags_changed_at    bigint NOT NULL DEFAULT 0,
+    deleted_at          bigint,
+    merged_into         uuid,
+    name_changed_by     uuid,
+    position_changed_by uuid,
+    flags_changed_by    uuid,
+    seq                 bigint NOT NULL,
+    CONSTRAINT member_category_uuid_uq UNIQUE (user_id, uuid),
+    -- The pair a shared shelf names: one of its member's own categories (2026-12-16_26_local_first).
+    CONSTRAINT member_category_user_id_uq UNIQUE (user_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS member_category_seq ON member_category (user_id, seq);
+
+-- The categories a member shows on their profile; deleting one, or merging it into another, unshares it.
+CREATE TABLE IF NOT EXISTS social_shared_shelf (
+    user_id bigint NOT NULL,
+    shelf_id bigint NOT NULL,
+    PRIMARY KEY (user_id, shelf_id),
+    FOREIGN KEY (user_id, shelf_id) REFERENCES member_category (user_id, id) ON DELETE CASCADE
+);
+
+-- Whether a novel is filed under a category; a removal stays as member = false, so that it reaches every device.
+CREATE TABLE IF NOT EXISTS member_novel_category (
+    member_novel_id bigint NOT NULL REFERENCES member_novel ON DELETE CASCADE,
+    category_id     bigint NOT NULL REFERENCES member_category ON DELETE CASCADE,
+    user_id         bigint NOT NULL,
+    member          boolean NOT NULL,
+    changed_at      bigint NOT NULL,
+    changed_by      uuid,
+    seq             bigint NOT NULL,
+    PRIMARY KEY (member_novel_id, category_id)
+);
+
+CREATE INDEX IF NOT EXISTS member_novel_category_seq ON member_novel_category (user_id, seq);
+CREATE INDEX IF NOT EXISTS member_novel_category_category ON member_novel_category (category_id);
+
+-- The clears of a member's history: every reading stamped before at is cleared, those a device sends late included.
+-- An empty source and address clear the whole history.
+CREATE TABLE IF NOT EXISTS member_history_clear (
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    source  varchar(32)  NOT NULL DEFAULT '',
+    address varchar(512) NOT NULL DEFAULT '',
+    at      bigint NOT NULL,
+    seq     bigint NOT NULL,
+    PRIMARY KEY (user_id, source, address)
+);
+
+CREATE INDEX IF NOT EXISTS member_history_clear_seq ON member_history_clear (user_id, seq);
+
+-- The settings that follow a member between their devices.
+CREATE TABLE IF NOT EXISTS member_preference (
+    user_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    key        varchar(40) NOT NULL,
+    value      jsonb NOT NULL,
+    changed_at bigint NOT NULL,
+    changed_by uuid,
+    seq        bigint NOT NULL,
+    PRIMARY KEY (user_id, key)
+);
+
+CREATE INDEX IF NOT EXISTS member_preference_seq ON member_preference (user_id, seq);
+
+-- The images of a member's custom covers, by the SHA-256 of their bytes, which member_novel.custom_cover names; an
+-- image no novel names any more goes a day after its upload.
+CREATE TABLE IF NOT EXISTS member_cover (
+    user_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    sha256     char(64) NOT NULL,
+    path       varchar(255) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, sha256)
+);
+
+CREATE INDEX IF NOT EXISTS member_cover_created ON member_cover (created_at);
+
+-- The one gate of what a member wrote about a chapter: posts, quotes, profile comments, shares and excerpts. It opens to
+-- the author and to whoever read that chapter or a later one of its edition, as the viewer's synced marks name them by
+-- the id of the catalogue's chapter. A later chapter is one the edition holds after it in the order of the site, which
+-- the server's numbers follow, and whose number at the site, when both have one, is not lower: a chapter a report added
+-- late, before chapters already there, opens nothing but itself. Otherwise an item its author marked as a spoiler stays
+-- closed, and an unmarked one follows the viewer's mode: open on a novel they have not started in any edition of its
+-- work (READING), never open (ALWAYS), always open (NEVER). An item about no chapter is always open.
+CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint, marked boolean) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT chapter IS NULL OR viewer = author
+        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.edition_id = place.edition_id
+            AND later.chapter_number >= place.chapter_number
+            AND (later.id = place.id OR (NOT later.listed_late AND (later.source_number IS NULL
+                OR place.source_number IS NULL OR later.source_number >= place.source_number)))
+            JOIN member_chapter mark ON mark.user_id = viewer AND mark.chapter_id = later.id AND mark.read
+            WHERE place.id = chapter)
+        OR (NOT marked AND CASE coalesce((SELECT spoiler_mode FROM social_preference WHERE user_id = viewer), 'READING')
+            WHEN 'NEVER' THEN true
+            WHEN 'READING' THEN NOT EXISTS (SELECT 1 FROM chapters place
+                JOIN novel_editions edition ON edition.novel_id = place.novel_id
+                JOIN member_novel novel ON novel.edition_id = edition.id AND novel.user_id = viewer
+                JOIN member_chapter mark ON mark.member_novel_id = novel.id AND mark.read
+                WHERE place.id = chapter)
+            ELSE false END)
+$$;

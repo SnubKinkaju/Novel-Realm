@@ -3,6 +3,9 @@ package com.novelrealm.module.notification.device;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,7 +43,8 @@ public class PushDeviceService {
         Long userId = userDirectory.requireIdByEmail(email);
 
         deviceRepository.upsert(userId, request.token(), request.notificationsEnabled(), request.socialEnabled(),
-                request.reactionsEnabled(), request.chaptersEnabled(), request.appVersion(), Instant.now());
+                request.reactionsEnabled(), request.appVersion(),
+                Objects.toString(request.syncDeviceId(), null), Instant.now());
         deviceRepository.deleteAllButLatestSeen(userId, MAX_DEVICES_PER_USER);
     }
 
@@ -68,6 +72,12 @@ public class PushDeviceService {
     @Transactional(readOnly = true)
     public List<String> tokensOf(Long userId) {
         return deviceRepository.findByUserId(userId).stream().map(PushDeviceEntity::getToken).toList();
+    }
+
+    /** The devices of the user but the one the sync names so, which a sync it pushed need not ring. */
+    @Transactional(readOnly = true)
+    public List<String> tokensExcept(Long userId, UUID syncDeviceId) {
+        return deviceRepository.tokensExcept(userId, syncDeviceId);
     }
 
     /** A token that FCM no longer knows: the app was uninstalled, or its data cleared. */

@@ -68,28 +68,9 @@ class LegacyMessagesGateTest {
             PASSWORD_MANAGED_BY_GOOGLE | Ce compte utilise la connexion Google : le mot de passe se gère chez Google
             USER_NOT_FOUND | Aucun utilisateur trouvé
             ADMIN_ONLY | Accès réservé à l’administration.
-            PREFERENCES_NOT_AN_OBJECT | Préférences invalides (objet JSON attendu)
-            PREFERENCES_TOO_LARGE | Préférences trop volumineuses
             TOO_MANY_ATTEMPTS | Trop de tentatives. Réessayez dans {0} minute(s).
             NOVEL_NOT_FOUND | Aucun novel trouvé
             CHAPTER_NOT_FOUND | Aucun chapitre trouvé
-            GENRE_IDS_REQUIRED | Le paramètre genreIds est obligatoire
-            SHELF_NOT_FOUND | Aucune étagère trouvée
-            SHELF_NAME_TAKEN | Vous avez déjà une étagère nommée « {0} »
-            SHELF_NAME_REQUIRED | Le nom de l’étagère est obligatoire
-            SHELF_NAME_TOO_LONG | Le nom ne doit pas dépasser {0} caractères
-            SHELF_OR_NOVEL_NOT_FOUND | Étagère ou roman introuvable.
-            LIBRARY_ENTRY_EXISTS | Ce roman est déjà dans votre bibliothèque
-            LIBRARY_ENTRY_NOT_FOUND | Ce roman n’est pas dans votre bibliothèque
-            STATUS_REQUIRED | Le statut est obligatoire
-            FAVORITE_EXISTS | Ce chapitre est déjà dans vos favoris
-            FAVORITE_NOT_FOUND | Ce chapitre n’est pas dans vos favoris
-            DUPLICATE_SELECTION | Sélection en double.
-            FOLLOWED_NOVEL_NOT_FOUND | Roman suivi introuvable.
-            RESUME_LIMIT_INVALID | Limite de reprise invalide.
-            CONFLICTING_CHAPTER_STATES | Un chapitre ne peut pas être marqué comme lu et non lu à la fois.
-            CHAPTER_OUTSIDE_NOVEL | Le chapitre n’appartient pas à ce roman.
-            PERCENT_OUT_OF_RANGE | Le pourcentage doit être compris entre {0} et {1}
             REVIEW_NOT_FOUND | Vous n’avez pas encore donné d’avis sur ce roman
             REVIEW_TOO_LONG | Le commentaire ne peut pas dépasser {0} caractères
             RATING_OUT_OF_RANGE | La note doit être comprise entre {0} et {1}
@@ -151,9 +132,6 @@ class LegacyMessagesGateTest {
             PUSH_TOKEN_TOO_LONG | Le jeton de l’appareil est trop long
             APP_VERSION_TOO_LONG | La version de l’app est trop longue
             NOTIFICATION_UNAVAILABLE | Notification indisponible.
-            IMPORT_QUEUE_FULL | Trop d’imports en attente. Réessaie quand la file se sera vidée.
-            FULL_SYNC_STARTED | Cycle de synchronisation lancé en arrière-plan (ignoré si un autre est déjà en cours).
-            IMPORT_QUEUED | Import de « {0} » ajouté à la file. Suis la progression ci-dessous.
             COMMUNITY_TERMS_REQUIRED | Acceptez les règles de la communauté pour publier.
             POST_DAILY_LIMIT | Vous avez publié {0} fois aujourd’hui. Réessayez demain.
             IMAGES_NOT_YET_ALLOWED | Les images sont disponibles un jour après la création de votre compte.

@@ -30,7 +30,8 @@ class NoticeRowAccessibilityTest {
     private val notice = SocialNoticeResponse(id = "social-12", seq = 12L, kind = KIND_REQUEST,
         read = false, createdAt = "2026-12-05T08:00:00Z", actorId = 9L, actorPseudo = "Camille", eventCount = 1,
         actorAvatarUrl = null, novelId = null, novelTitle = null, chapterId = null, chapterNumber = null,
-        commentKind = null, commentId = null, blockIndex = null, excerpt = null)
+        commentKind = null, commentId = null, blockIndex = null, excerpt = null, chapterRef = null,
+        novelRef = null)
     private fun unread() = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
         text(R.string.inbox_notice_unread_state))
 

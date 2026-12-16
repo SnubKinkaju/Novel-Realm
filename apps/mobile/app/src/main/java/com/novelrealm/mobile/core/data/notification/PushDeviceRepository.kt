@@ -5,6 +5,7 @@ import com.novelrealm.client.model.PushDeviceRemovalRequest
 import com.novelrealm.client.model.PushDeviceRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import java.util.UUID
 
 sealed interface PushRegistration {
     data object Registered : PushRegistration
@@ -20,7 +21,6 @@ data class DeviceChannels(
     val notificationsEnabled: Boolean,
     val social: Boolean,
     val reactions: Boolean,
-    val chapters: Boolean,
 )
 
 /** This phone as the server knows it, to send it the push notifications of the signed-in account. */
@@ -29,6 +29,7 @@ class PushDeviceRepository(
     private val tokens: PushTokenSource,
     private val store: PushStore,
     private val appVersion: String,
+    private val syncDeviceId: () -> String? = { null },
 ) {
 
     /**
@@ -69,12 +70,12 @@ class PushDeviceRepository(
 
     private suspend fun send(token: String, channels: DeviceChannels): ApiResult<Unit> {
         val request = PushDeviceRequest(
-            chaptersEnabled = channels.chapters,
             notificationsEnabled = channels.notificationsEnabled,
             reactionsEnabled = channels.reactions,
             socialEnabled = channels.social,
             token = token,
             appVersion = appVersion,
+            syncDeviceId = syncDeviceId()?.let(UUID::fromString),
         )
 
         val result = safeApiCall { pushDeviceApi.register(request) }

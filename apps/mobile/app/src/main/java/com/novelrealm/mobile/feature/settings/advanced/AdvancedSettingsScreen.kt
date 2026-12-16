@@ -31,17 +31,21 @@ import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 
 private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com/"
 
-/** What the system does to the app in the background, links to its settings and help, as Mihon's Advanced has. */
-internal data class BackgroundActivity(val optimized: Boolean, val onBattery: () -> Unit, val onHelp: () -> Unit)
+/**
+ * What the system does to the app in the background, links to its settings and help, as Mihon's Advanced has, and
+ * the clean-up of the database, which Mihon's data group opens.
+ */
+internal data class BackgroundActivity(val optimized: Boolean, val onBattery: () -> Unit, val onHelp: () -> Unit,
+    val onClearDatabase: () -> Unit = {})
 
 @Composable
-internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
+internal fun AdvancedSettingsScreen(onBack: (() -> Unit)?, onClearDatabase: () -> Unit, modifier: Modifier = Modifier,
     viewModel: AdvancedSettingsViewModel = viewModel(factory = AdvancedSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val notices = NrNoticeQueue(state.notices) { id, _ -> viewModel.onAction(AdvancedSettingsAction.NoticeShown(id)) }
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_advanced_title), onBack),
-        advancedPreferences(backgroundActivity(), state, viewModel::onAction), modifier,
+        advancedPreferences(backgroundActivity(onClearDatabase), state, viewModel::onAction), modifier,
         NrScreenFeedback(notices = notices))
 }
 
@@ -51,13 +55,16 @@ internal fun advancedSearchScreen(
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    return advancedPreferences(backgroundActivity(), state) {}
+    return advancedPreferences(backgroundActivity {}, state) {}
 }
 
-/** Mihon's order: the background activity, then the network. */
+/** Mihon's order: the verbose logging on its own, then the background activity, the data and the network. */
 @Composable
 internal fun advancedPreferences(background: BackgroundActivity, network: AdvancedSettingsUiState,
     onAction: (AdvancedSettingsAction) -> Unit): List<Preference> = listOf(
+    Preference.Switch(stringResource(R.string.settings_verbose_logging_label), network.verboseLogging,
+        { onAction(AdvancedSettingsAction.SetVerboseLogging(it)) },
+        PreferenceOptions(stringResource(R.string.settings_verbose_logging_summary))),
     Preference.Group(stringResource(R.string.settings_background_activity_title), listOf(
         Preference.Text(stringResource(R.string.settings_disable_battery_optimization_label), PreferenceOptions(
             if (background.optimized) stringResource(R.string.settings_battery_optimization_summary)
@@ -65,6 +72,10 @@ internal fun advancedPreferences(background: BackgroundActivity, network: Advanc
             onClick = background.onBattery),
         Preference.Text(stringResource(R.string.settings_manufacturer_restrictions_title), PreferenceOptions(
             stringResource(R.string.settings_manufacturer_restrictions_message)), onClick = background.onHelp),
+    )),
+    Preference.Group(stringResource(R.string.settings_data_title), listOf(
+        Preference.Text(stringResource(R.string.settings_clear_database_label), PreferenceOptions(
+            stringResource(R.string.settings_clear_database_summary)), onClick = background.onClearDatabase),
     )),
     networkPreferences(network, onAction),
 )
@@ -82,9 +93,6 @@ private fun networkPreferences(state: AdvancedSettingsUiState, onAction: (Advanc
             { onAction(AdvancedSettingsAction.EditUserAgent(it)) }),
         Preference.Text(stringResource(R.string.settings_user_agent_reset_label), visible = state.customUserAgent,
             onClick = { onAction(AdvancedSettingsAction.ResetUserAgent) }),
-        Preference.Switch(stringResource(R.string.settings_verbose_logging_label), state.verboseLogging,
-            { onAction(AdvancedSettingsAction.SetVerboseLogging(it)) },
-            PreferenceOptions(stringResource(R.string.settings_verbose_logging_summary))),
     ))
 
 @Composable
@@ -94,13 +102,14 @@ private fun dohEntries(): Map<DohProvider?, String> =
         DohProvider.entries.associateWith { it.label }
 
 @Composable
-private fun backgroundActivity(): BackgroundActivity {
+private fun backgroundActivity(onClearDatabase: () -> Unit): BackgroundActivity {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     var optimized by remember { mutableStateOf(context.batteryOptimized()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { optimized = context.batteryOptimized() }
 
-    return BackgroundActivity(optimized, { context.openBatterySettings() }, { uri.openUri(DONT_KILL_MY_APP) })
+    return BackgroundActivity(optimized, { context.openBatterySettings() }, { uri.openUri(DONT_KILL_MY_APP) },
+        onClearDatabase)
 }
 
 private fun Context.batteryOptimized(): Boolean =

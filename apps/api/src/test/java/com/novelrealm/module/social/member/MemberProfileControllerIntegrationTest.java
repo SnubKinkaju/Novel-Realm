@@ -28,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,8 +53,8 @@ class MemberProfileControllerIntegrationTest {
         visitor = member("Visitor");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', '/cover.jpg', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, cover_image_url, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '/cover.jpg', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
@@ -61,7 +62,7 @@ class MemberProfileControllerIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
     }
 
@@ -87,6 +88,19 @@ class MemberProfileControllerIntegrationTest {
         assertThat(closed.get("tabs").size()).isZero();
         assertThat(closed.get("memberSince").isNull()).isTrue();
         assertThat(closed.get("postCount").isNull()).isTrue();
+    }
+
+    @Test
+    void theShowcaseLocatesEachNovelAtItsDefaultEdition() throws Exception {
+        jdbc.sql("INSERT INTO social_showcase(user_id, position, novel_id) VALUES (?, 1, ?)").params(owner.id(), novel)
+                .update();
+
+        JsonNode showcase = get(visitor, owner.profile()).get("showcase");
+
+        assertThat(showcase.at("/0/id").asLong()).isEqualTo(novel);
+        assertThat(showcase.at("/0/novelRef/novelId").asLong()).isEqualTo(novel);
+        assertThat(showcase.at("/0/novelRef/address").asString()).isEqualTo("novel-" + novel);
+        assertThat(showcase.at("/0/novelRef/source").asString()).isEqualTo("legacy");
     }
 
     @Test
@@ -121,12 +135,13 @@ class MemberProfileControllerIntegrationTest {
 
     private long quotePost(Member author) {
         long chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
                 SELECT novel_id, id, (SELECT coalesce(max(chapter_number), 0) + 1 FROM chapters WHERE novel_id = ?),
-                    'Title', 'Text', now(), now()
+                'Title', now(),
+                '/c/' || (SELECT coalesce(max(chapter_number), 0) + 1 FROM chapters WHERE novel_id = ?)
                 FROM novel_editions WHERE novel_id = ?
                 RETURNING id
-                """).params(novel, novel).query(Long.class).single();
+                """).params(novel, novel, novel).query(Long.class).single();
         long quote = jdbc.sql("""
                 INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, quoted_text, created_at)
                 VALUES (?, ?, 0, 'hash', 0, 4, 'QUOTE', 'Text', now()) RETURNING id

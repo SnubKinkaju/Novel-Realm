@@ -21,8 +21,12 @@ import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
 fun MultiSelectListPreferenceWidget(title: String, selected: Set<String>, entries: Map<String, String>,
     onChange: (Set<String>) -> Unit) {
     var draft by rememberSaveable { mutableStateOf<List<String>?>(null) }
-    TextPreferenceWidget(title, options = PreferenceOptions(subtitle = entries.filterKeys {
-        it in selected }.values.joinToString()), onPreferenceClick = { draft = selected.toList() })
+
+    val chosen = entries.filterKeys { it in selected }.values.joinToString()
+        .ifEmpty { stringResource(R.string.common_none) }
+
+    TextPreferenceWidget(title, options = PreferenceOptions(subtitle = chosen),
+        onPreferenceClick = { draft = selected.toList() })
     draft?.let { choices ->
         AlertDialog(onDismissRequest = { draft = null }, title = { Text(title) }, text = {
             LazyColumn {

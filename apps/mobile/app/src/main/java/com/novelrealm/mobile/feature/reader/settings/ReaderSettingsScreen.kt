@@ -12,9 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SpoilerMode
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
@@ -22,7 +22,7 @@ import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.settingsitem.SliderSetting as PreferenceSliderSetting
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
-import com.novelrealm.mobile.feature.reader.style.ReaderPreferencesUpdate
+import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
 import com.novelrealm.mobile.feature.reader.style.ReaderSlider
 import com.novelrealm.mobile.feature.reader.style.SliderSetting
@@ -56,7 +56,7 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
     List<Preference> {
     val prefs = state.preferences
     val locale = LocalConfiguration.current.locales[0]
-    val update: ReaderPreferencesUpdate = { onAction(ReaderSettingsAction.Update(it)) }
+    val update: ReaderSettingsUpdate = { onAction(ReaderSettingsAction.Update(it)) }
     val reset = state.resetId
     val size = SliderSetting(stringResource(R.string.reader_settings_text_size_label),
         stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE)
@@ -108,7 +108,7 @@ private fun spoilerModes() = mapOf(
 )
 
 /** A slider of the reader, on the positions of its steps, as the settings draw sliders. */
-private fun slider(setting: SliderSetting, prefs: ReaderPreferences, update: ReaderPreferencesUpdate):
+private fun slider(setting: SliderSetting, prefs: ReaderSettings, update: ReaderSettingsUpdate):
     Preference.Slider {
     val slider = setting.slider
     val intervals = slider.steps + 1

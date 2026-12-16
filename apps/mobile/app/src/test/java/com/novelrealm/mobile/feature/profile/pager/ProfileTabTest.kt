@@ -10,8 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProfileTabTest {
-    private fun profile(tabs: List<ProfileTabKind>, ownerOnly: List<ProfileTabKind> = emptyList()) =
-        MemberProfileResponse(actions = emptyList(), audience = MemberAudience.OWNER, bannerUrl = null,
+    private fun profile(tabs: List<ProfileTabKind>, ownerOnly: List<ProfileTabKind> = emptyList(),
+        audience: MemberAudience = MemberAudience.MEMBERS) =
+        MemberProfileResponse(actions = emptyList(), audience = audience, bannerUrl = null,
             followerCount = 0, followingCount = 0, member = MemberSummaryResponse(avatarUrl = null,
                 bio = null, followsYou = false, id = 1, privateProfile = false, pseudo = "Mira",
                 relation = MemberRelationStatus.SELF), muted = false, privateProfile = false, reported = false,
@@ -29,6 +30,16 @@ class ProfileTabTest {
         assertEquals(listOf(false, false, false, true), pages.map { it.onlyYou })
         assertEquals(listOf(R.string.profile_quotes_tab_label, R.string.profile_comments_tab_label,
             R.string.profile_activity_tab_label, R.string.profile_stats_tab_label), pages.map { it.tab.title })
+    }
+
+    @Test
+    fun theOwnerAlwaysHasTheirLibraryInItsPlaceSeenByThemAlone() {
+        val pages = profile(listOf(ProfileTabKind.QUOTES, ProfileTabKind.COMMENTS, ProfileTabKind.ACTIVITY,
+            ProfileTabKind.STATS), audience = MemberAudience.OWNER).pages()
+
+        assertEquals(listOf(ProfileTab.Quotes, ProfileTab.Comments, ProfileTab.Activity, ProfileTab.Library,
+            ProfileTab.Stats), pages.map { it.tab })
+        assertEquals(listOf(false, false, false, true, false), pages.map { it.onlyYou })
     }
 
     @Test

@@ -1,4 +1,16 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/manga/components/
+// MangaChapterListItem.kt.
+// Modified for Novel Realm: the row of the novel page of main, ChapterLine, on the phone's chapter row; the share of
+// the chapter read in place of Mihon's page number; no download indicator while the novel's source is missing.
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.novelrealm.mobile.feature.novel.chapters
@@ -13,130 +25,178 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
-import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
-import com.novelrealm.mobile.core.data.reading.ChapterProgress
+import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.download.listing.downloadIndication
+import com.novelrealm.mobile.core.data.download.queue.Download
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
-import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
-import com.novelrealm.mobile.core.ui.date.relativeDayLabel
-import com.novelrealm.mobile.core.ui.novel.chapterCountLabel
-import com.novelrealm.mobile.core.ui.novel.displayTitle
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
+import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
-import com.novelrealm.mobile.feature.novel.filter.ChapterSwipeMode
-import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
 
 private const val COMPLETE_PERCENT = 100
+private const val READ_ALPHA = 0.38f
+private const val SECONDARY_ALPHA = 0.78f
+private const val SUBTITLE_SEPARATOR = " · "
+private val UNREAD_DOT_SIZE = 8.dp
 
 /**
- * The date a row shows, Mihon's upload date: when the source published the chapter, else when the server learnt of
- * it, the day a member first read the novel for a source that gives no date.
+ * A chapter as its row shows it: [title] by the novel's display mode, [dateLabel] its upload or fetch day, whether it
+ * is [selected] while a selection is [selectionActive], the swipes of the list, where it stands in the downloads, and
+ * whether it can be [downloadable] at all, which a novel whose source is missing cannot.
  */
-internal val ChapterResponse.shownDate: String get() = publishedAt ?: createdAt
-
 data class ChapterRowUiState(
-    val chapter: ChapterResponse,
-    val progress: ChapterProgress?,
-    val bookmarked: Boolean,
+    val chapter: Chapter,
+    val title: String,
+    val dateLabel: String,
     val selected: Boolean,
-    val selectionActive: Boolean = false,
-    val numberOnly: Boolean = false,
-    val swipes: ChapterSwipeMode = ChapterSwipeMode.STANDARD,
-    val dateLabel: String? = null,
-    /** The download of the chapter; null where the page shows none. */
-    val download: ChapterDownloadIndication? = null,
+    val selectionActive: Boolean,
+    val swipes: ChapterSwipes,
+    val downloadState: Download.State? = null,
+    val downloadable: Boolean = true,
 ) {
-    val read: Boolean get() = progress?.read == true
-    val startedPercent get() = progress?.scrollPosition?.takeIf { !read && it in 1 until COMPLETE_PERCENT }
+    val read: Boolean get() = chapter.read
 
-    internal val listTitle: UiText get() = if (numberOnly) {
-        UiText.Resource(R.string.common_chapter_number, listOf(chapter.chapterNumber))
-    } else chapter.displayTitle
+    /** How far the chapter was read, while it is started and not finished. */
+    val startedPercent: Int? get() {
+        val blocks = chapter.blockCount?.takeIf { it > 0 } ?: return null
+
+        return (chapter.position.block * COMPLETE_PERCENT / blocks).toInt()
+            .takeIf { !read && it in 1 until COMPLETE_PERCENT }
+    }
 }
 
+/** Mihon's two swipes of a chapter row: toward the end of the row, and toward its start. */
+data class ChapterSwipes(val toEnd: ChapterSwipe, val toStart: ChapterSwipe)
+
+/**
+ * What a row does: open its chapter, select it ([fromLongPress] selecting a range, as Mihon), run a swipe, or answer
+ * a tap on its download indicator.
+ */
+data class ChapterRowActions(
+    val onOpen: (Chapter) -> Unit,
+    val onSelect: (chapter: Chapter, selected: Boolean, fromLongPress: Boolean) -> Unit,
+    val onSwipe: (Chapter, ChapterSwipe) -> Unit,
+    val onDownload: (Chapter, ChapterDownloadTap) -> Unit = { _, _ -> },
+)
+
+/** The title a chapter shows under [novel]'s display mode: its name, or its number alone. */
+internal fun Novel.chapterTitle(chapter: Chapter, numberLabel: (String) -> String): String {
+    val byNumber = displayMode == Novel.CHAPTER_DISPLAY_NUMBER && chapter.isRecognizedNumber
+
+    return if (byNumber || chapter.name.isBlank()) numberLabel(chapter.numberText()) else chapter.name
+}
+
+private fun Chapter.numberText(): String =
+    if (chapterNumber % 1.0 == 0.0) chapterNumber.toLong().toString() else chapterNumber.toString()
+
 @Composable
-internal fun ChapterRow(row: ChapterRowUiState, onAction: (NovelDetailAction) -> Unit, modifier: Modifier = Modifier) {
+internal fun ChapterRow(row: ChapterRowUiState, actions: ChapterRowActions, modifier: Modifier = Modifier) {
     val haptics = rememberNrHaptics()
     val readLabel = stringResource(if (row.read) R.string.novel_chapter_read_state else R.string.common_unread_state)
     val bookmarkLabel = stringResource(R.string.novel_chapter_bookmarked_state)
-    val startedPercent = row.startedPercent
+    val progressLabel = row.startedPercent?.let { stringResource(R.string.novel_chapter_progress_state, it) }
+    val stateParts = listOfNotNull(readLabel, bookmarkLabel.takeIf { row.chapter.bookmark }, progressLabel)
+        .joinToString(", ")
     val clickLabel = stringResource(if (row.selectionActive) R.string.common_select
         else R.string.novel_read_chapter_description)
     val longClickLabel = stringResource(if (row.selectionActive) R.string.novel_select_through_description
         else R.string.common_select)
-    val progressLabel = startedPercent?.let { stringResource(R.string.novel_chapter_progress_state, it) }
-    val stateParts = listOfNotNull(readLabel, bookmarkLabel.takeIf { row.bookmarked }, progressLabel).joinToString(", ")
-    val input = modifier.combinedClickable(role = Role.Button,
-        onClickLabel = clickLabel,
-        onClick = { onAction(NovelDetailAction.OpenChapter(row.chapter.id)) },
+    val input = modifier.combinedClickable(role = Role.Button, onClickLabel = clickLabel,
+        onClick = {
+            if (row.selectionActive) {
+                actions.onSelect(row.chapter, !row.selected, false)
+            } else {
+                actions.onOpen(row.chapter)
+            }
+        },
         onLongClickLabel = longClickLabel,
         onLongClick = {
             haptics.longPress()
-            onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.ExtendTo(row.chapter.id)))
+            actions.onSelect(row.chapter, !row.selected, true)
         }).semantics {
-            stateDescription = stateParts
+        stateDescription = stateParts
 
-            if (row.selectionActive) selected = row.selected
-        }
+        if (row.selectionActive) selected = row.selected
+    }
 
-    ChapterSwipeBox(row, onAction, input)
+    ChapterSwipeBox(row, actions, input)
 }
 
 @Composable
-internal fun ChapterLine(row: ChapterRowUiState, onDownload: (ChapterDownloadTap) -> Unit = {}) {
+internal fun ChapterLine(row: ChapterRowUiState, onDownload: (ChapterDownloadTap) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val background = if (row.selected) colors.secondaryContainer else colors.background
-    Row(Modifier.fillMaxWidth().background(background).padding(start = 16.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (row.bookmarked) Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = colors.primary)
-                Text(row.listTitle.resolve(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurface.copy(alpha = if (row.read) ContentAlpha.DISABLED else 1f))
-            }
+    val textAlpha = if (row.read) READ_ALPHA else 1f
 
+    Row(Modifier.fillMaxWidth().background(background).padding(start = NrSpace.lg, end = NrSpace.sm),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = NrSpace.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChapterTitleLine(row, textAlpha)
             ChapterSubtitle(row)
         }
 
-        row.download?.let { status ->
-            ChapterDownloadIndicator(status, !row.selectionActive, onDownload, Modifier.padding(start = 4.dp))
+        if (row.downloadable) {
+            ChapterDownloadIndicator(downloadIndication(row.downloadState), enabled = !row.selectionActive, onDownload)
         }
     }
 }
 
+/** Mihon's title line of a chapter: the unread dot, the bookmark, then the title. */
+@Composable
+private fun ChapterTitleLine(row: ChapterRowUiState, textAlpha: Float) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!row.read) {
+            Icon(Icons.Filled.Circle, null, Modifier.padding(end = NrSpace.xs).size(UNREAD_DOT_SIZE),
+                tint = colors.primary)
+        }
+
+        if (row.chapter.bookmark) {
+            Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = colors.primary)
+        }
+
+        Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurface.copy(alpha = textAlpha))
+    }
+}
+
+/** Mihon's line under a chapter's title: its date, how far it was read, and the group that published it. */
 @Composable
 private fun ChapterSubtitle(row: ChapterRowUiState) {
     val color = MaterialTheme.colorScheme.onSurface
     val style = MaterialTheme.typography.bodySmall
+    val alpha = if (row.read) READ_ALPHA else SECONDARY_ALPHA
+    val scanlator = row.chapter.scanlator?.takeIf { it.isNotBlank() }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val dateColor = color.copy(alpha = if (row.read) ContentAlpha.DISABLED else ContentAlpha.SECONDARY)
-        Text(row.dateLabel ?: relativeDayLabel(row.chapter.shownDate).resolve(), style = style, color = dateColor)
+        Text(row.dateLabel, style = style, color = color.copy(alpha = alpha), maxLines = 1)
+
         row.startedPercent?.let {
             Text(stringResource(R.string.novel_chapter_progress_short, it), style = style,
-                color = color.copy(alpha = ContentAlpha.DISABLED))
+                color = color.copy(alpha = READ_ALPHA), maxLines = 1)
+        }
+
+        scanlator?.let {
+            Text(SUBTITLE_SEPARATOR + it, style = style, color = color.copy(alpha = alpha), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-data class ChapterListSummary(val shown: Int, val total: Int, val filtered: Boolean,
-    val ascending: Boolean, val failed: Boolean) {
-    val countLabel: UiText get() = chapterCountLabel(total, shown.takeIf { filtered })
 }

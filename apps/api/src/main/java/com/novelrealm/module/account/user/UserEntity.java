@@ -56,15 +56,8 @@ public class UserEntity {
 
     private @Nullable String bannerUrl;
 
-    // An opaque JSON object of the clients, such as the accent colour and the reader settings.
-    private @Nullable String preferences;
-
     @Column(length = 16)
     private @Nullable String language;
-
-    // Whether the member is told of the new chapters of their library, which the app also checks in the background.
-    @Column(nullable = false)
-    private boolean autoLibraryUpdate;
 
     protected UserEntity() {}
 
@@ -172,19 +165,4 @@ public class UserEntity {
         this.language = language;
     }
 
-    public boolean isAutoLibraryUpdate() {
-        return autoLibraryUpdate;
-    }
-
-    public void setAutoLibraryUpdate(boolean autoLibraryUpdate) {
-        this.autoLibraryUpdate = autoLibraryUpdate;
-    }
-
-    public @Nullable String getPreferences() {
-        return preferences;
-    }
-
-    public void setPreferences(@Nullable String preferences) {
-        this.preferences = preferences;
-    }
 }

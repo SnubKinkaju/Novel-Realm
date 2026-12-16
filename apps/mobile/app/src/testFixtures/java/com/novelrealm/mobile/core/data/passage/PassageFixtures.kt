@@ -108,6 +108,8 @@ fun quote(id: Long, novelId: Long, chapterId: Long, quotedText: String = ""): Qu
     card = null,
     novelAuthor = null,
     spoiler = false,
+    chapterRef = null,
+    novelRef = null,
 )
 
 fun quotePage(

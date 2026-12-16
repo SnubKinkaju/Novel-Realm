@@ -1,6 +1,5 @@
 /**
- * The notification bell, fed by the events of the discussion and the new chapters of the catalogue, whether the
- * ingestion stored them or a member reported them, the devices of the users, and the push that rings them.
+ * The notification bell, fed by the events of the discussion, the devices of the users, and the push that rings them.
  */
 @ApplicationModule(
     displayName = "Notification",
@@ -11,9 +10,9 @@
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: chapter",
-        "module.catalog :: sheet",
+        "module.catalog :: locator",
         "module.catalog :: merge",
-        "module.library :: entry",
+        "module.sync :: change",
         "platform.web",
         "platform.stream"
     })

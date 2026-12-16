@@ -2,8 +2,13 @@ package com.novelrealm.mobile.app.navigation.inbox
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.core.data.account.MemberListTab
+import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.data.communitybook.CommunityRefs
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.inbox.overview.InboxNavigation
@@ -11,49 +16,45 @@ import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.inbox.overview.InboxScreen
 import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 
-internal fun EntryProviderScope<NavKey>.inboxDestinations(stack: RouteStack) {
+/** The inbox, whose rows open their chapter through [books], resolved on the phone's database. */
+internal fun EntryProviderScope<NavKey>.inboxDestinations(stack: RouteStack, books: (CommunityBook) -> Unit) {
     screen<InboxRoute>(stack) { nav ->
         InboxScreen(InboxNavigation(
             onBack = nav.back,
-            onOpenChapter = { place ->
-                nav.navigate(readerRouteOf(place.novelId, place.chapterId, place.blockIndex, place.commentId))
-            },
+            onOpenChapter = { chapter -> nav.openBook(chapter, books) },
             onOpenMember = { nav.navigate(PublicProfileRoute(it)) },
             onOpenFollowers = { viewer, fresh ->
                 nav.navigate(MemberListsRoute(viewer, tab = MemberListTab.Followers, owner = true, fresh = fresh))
             },
-            onOpenNovel = { nav.navigate(NovelDetailRoute(it)) },
         ))
     }
 }
 
 /**
- * The reader at a comment, highlighted, as the comments of a profile open it: in the « Commentaires » of [block], or
- * in the discussion under the chapter when [block] is null. Without a comment, the chapter opens as from its novel.
+ * Where a tapped push leads: the same places as the rows of the inbox. A book of the community comes back as the
+ * [CommunityBook] its locators name, which the root resolves; one the phone posted itself names its own rows.
  */
-internal fun readerRouteOf(novelId: Long, chapterId: Long, block: Int?, commentId: Long?): ReaderRoute = when {
-    commentId == null -> ReaderRoute(novelId, chapterId)
-    block == null -> ReaderRoute(novelId, chapterId, openComments = true, commentId = commentId)
-    else -> ReaderRoute(novelId, chapterId, block = block, commentId = commentId)
-}
-
-/** Where a tapped push leads: the same places as the rows of the inbox. */
 internal fun routeOf(target: PushTarget): Any {
-    target.conversationId?.let { return ConversationRoute(conversationId = it) }
-
+    val conversationId = target.conversationId
     val novelId = target.novelId
-    val chapterId = target.chapterId
-    val block = target.block
 
     return when {
+        conversationId != null -> ConversationRoute(conversationId = conversationId)
         novelId == null -> InboxRoute
-        chapterId == null -> NovelDetailRoute(novelId)
-        target.commentId != null -> readerRouteOf(novelId, chapterId, block, target.commentId)
-        block != null -> ReaderRoute(novelId, chapterId, block = block)
-        else -> ReaderRoute(novelId, chapterId, openComments = target.openComments)
+        target.local -> target.chapterId?.let(::ReaderRoute) ?: NovelRoute(novelId, fromSource = false)
+        else -> communityBook(target, novelId)
     }
+}
+
+private fun communityBook(target: PushTarget, novelId: Long): CommunityBook {
+    val novel = CommunityNovel(novelId, CommunityRefs.novel(target.novelRef))
+
+    return target.chapterId?.let {
+        CommunityChapter(novel, it, CommunityRefs.chapter(target.chapterRef), block = target.block,
+            commentId = target.commentId, openComments = target.openComments)
+    } ?: novel
 }

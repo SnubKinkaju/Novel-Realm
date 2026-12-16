@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.designsystem.preferencescreen.preferenceKey
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
 import com.novelrealm.mobile.feature.settings.hub.settingsDirectory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,6 +82,7 @@ class SettingsSearchIndexTest {
             R.string.settings_advanced_title, R.string.settings_about_title),
             settingsDirectory.map { it.label })
         assertEquals(Page.entries, settingsDirectory.map { it.page })
-        assertTrue(settingsDirectory.all { it.subtitle > 0 })
+        assertTrue(settingsDirectory.filter { it.page != Page.About }.all { (it.subtitle ?: 0) > 0 })
+        assertNull(settingsDirectory.single { it.page == Page.About }.subtitle)
     }
 }

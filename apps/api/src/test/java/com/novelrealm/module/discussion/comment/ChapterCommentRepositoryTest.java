@@ -154,8 +154,8 @@ class ChapterCommentRepositoryTest {
         comment(otherChapter, null, "2026-12-01T05:00:00Z");
         comment(chapter(insert("""
                 WITH novel AS (
-                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                    VALUES ('other-novel', 'Other', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES ('Other', 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'other-novel', 'en' FROM novel RETURNING novel_id
                 """), 1), null, "2026-12-01T06:00:00Z");
@@ -223,8 +223,8 @@ class ChapterCommentRepositoryTest {
     private long novel() {
         return insert("""
                 WITH novel AS (
-                    INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                    VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES ('Title', 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel', 'en' FROM novel RETURNING novel_id
                 """);
@@ -232,9 +232,8 @@ class ChapterCommentRepositoryTest {
 
     private long chapter(long novelId, int number) {
         return ((Number) entities.getEntityManager().createNativeQuery("""
-                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at,
-                                              updated_at)
-                        SELECT novel_id, id, :number, 'Chapter', 'Text', now(), now()
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                        SELECT novel_id, id, :number, 'Chapter', now(), '/c/' || :number
                         FROM novel_editions WHERE novel_id = :novelId RETURNING id
                         """)
                 .setParameter("novelId", novelId)

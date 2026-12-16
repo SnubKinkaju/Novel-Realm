@@ -33,7 +33,7 @@ internal fun SharedQuoteScreen(card: MessageShareResponse, render: (Resources, C
     val image = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) null else {
         val bitmap by produceState<Bitmap?>(null, card, render, dispatcher) {
             val passage = CardPassage(excerpt, card.novelId, card.novelTitle, card.coverUrl,
-                card.chapterNumber ?: 0, "")
+                card.chapterNumber ?: 0, "", novelRef = card.novelRef)
             value = withContext(dispatcher) {
                 try { render(assets, passage, THUMBNAIL_PIXELS) } catch (_: IOException) { null }
             }

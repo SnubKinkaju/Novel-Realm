@@ -1,0 +1,62 @@
+package com.novelrealm.mobile.core.data.link
+
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.database.SEED_TIME
+import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.novel
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LinkRepositoryTest {
+
+    @Test
+    fun aNovelLinkKeepsItsIdsTheNewestChapterAndItsFigures() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+        val links = LinkRepository(fixture.handler)
+        val figures = NovelFigures(4.5, 12, 40, SEED_TIME)
+
+        assertNull(links.getNovelLink(novel.id))
+
+        links.setNovelIds(novel.id, serverNovelId = 7, serverEditionId = 70)
+        links.advanceKnownChapter(novel.id, 900)
+        links.advanceKnownChapter(novel.id, 800)
+        links.setFigures(novel.id, figures)
+
+        val expected = NovelLink(novel.id, 7, 70, 900, figures)
+
+        assertEquals(expected, links.getNovelLink(novel.id))
+        assertEquals(expected, links.getNovelLinkByServerEdition(70))
+    }
+
+    @Test
+    fun aMergeOnTheServerMovesTheLinksOfTheAbsorbedNovel() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+        val links = LinkRepository(fixture.handler)
+
+        links.setNovelIds(novel.id, serverNovelId = 7, serverEditionId = 70)
+        links.remapServerNovel(absorbed = 7, kept = 3)
+
+        assertEquals(3L, links.getNovelLink(novel.id)?.serverNovelId)
+    }
+
+    @Test
+    fun chapterLinksAreReplacedByTheNewestTheServerGives() = runTest {
+        val fixture = DatabaseFixture.open()
+        val chapters = fixture.chapters(fixture.novel().id, 2)
+        val links = LinkRepository(fixture.handler)
+
+        links.setChapterLinks(chapters.map { ChapterLink(it.id, 100 + it.id, it.id) })
+        links.setChapterLinks(listOf(ChapterLink(chapters[0].id, 555, null)))
+
+        val second = chapters[1].id
+
+        assertEquals(
+            setOf(ChapterLink(chapters[0].id, 555, null), ChapterLink(second, 100 + second, second)),
+            links.getChapterLinks(chapters[0].novelId).toSet(),
+        )
+    }
+}

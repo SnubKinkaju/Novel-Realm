@@ -23,9 +23,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
@@ -45,7 +47,7 @@ class ChapterThreadServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final ChapterThreadService service = new ChapterThreadService(
-            commentRepository, mock(ChapterCatalogService.class), userDirectory,
+            commentRepository, mock(ChapterLookupService.class), userDirectory,
             new ChapterCommentResponseService(
                     userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class)));
 
@@ -70,10 +72,10 @@ class ChapterThreadServiceTest {
         when(reactions.summarize(any(), anyCollection(), any(), any()))
                 .thenReturn(Map.of(10L, new CommentReactionsResponse(10L, List.of(), List.of("🔥"))));
 
-        Page<ChapterCommentResponse> threads =
+        ChapterCommentPageResponse threads =
                 service.listThreads(EMAIL, CHAPTER_ID, new ThreadPageRequest("discussed", 0, 10));
 
-        ChapterCommentResponse root = threads.getContent().getFirst();
+        ChapterCommentResponse root = threads.content().getFirst();
         assertThat(root.deleted()).isTrue();
         assertThat(root.pseudo()).isNull();
         assertThat(root.body()).isNull();
@@ -90,15 +92,47 @@ class ChapterThreadServiceTest {
         when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 50)))
                 .thenReturn(page(comment(10L, READER_ID, null)));
 
-        Page<ChapterCommentResponse> threads =
+        ChapterCommentPageResponse threads =
                 service.listThreads(null, CHAPTER_ID, new ThreadPageRequest(null, -1, 500));
 
-        assertThat(threads.getContent()).singleElement().satisfies(root -> {
+        assertThat(threads.content()).singleElement().satisfies(root -> {
             assertThat(root.mine()).isFalse();
             assertThat(root.edited()).isFalse();
         });
 
         verify(userDirectory, never()).requireIdByEmail(any());
+    }
+
+    @Test
+    void theFirstPageCountsEveryMessageOfTheChapterAndTheNextOnesDoNot() {
+        ChapterCommentEntity root = comment(10L, READER_ID, null);
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 10)))
+                .thenReturn(page(root));
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(1, 10)))
+                .thenReturn(page(root));
+        when(commentRepository.countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter()))
+                .thenReturn(List.of(count(7L)));
+
+        ChapterCommentPageResponse first = service.listThreads(null, CHAPTER_ID, new ThreadPageRequest(null, 0, 10));
+        ChapterCommentPageResponse next = service.listThreads(null, CHAPTER_ID, new ThreadPageRequest(null, 1, 10));
+
+        assertThat(first.total()).isEqualTo(7L);
+        assertThat(next.total()).isNull();
+        verify(commentRepository).countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter());
+    }
+
+    private static ChapterCommentCount count(long messages) {
+        return new ChapterCommentCount() {
+            @Override
+            public Long getChapterId() {
+                return CHAPTER_ID;
+            }
+
+            @Override
+            public long getCount() {
+                return messages;
+            }
+        };
     }
 
     private static Page<ChapterCommentEntity> page(ChapterCommentEntity root) {

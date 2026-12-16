@@ -24,9 +24,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.NullNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
@@ -46,7 +43,6 @@ class ProfileServiceTest {
     private static final String OLD_AVATAR = "/uploads/avatars/old.png";
     private static final String OLD_BANNER = "/uploads/banners/old.png";
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
@@ -83,7 +79,7 @@ class ProfileServiceTest {
         user.setBio("Old bio");
 
         UserResponse response = service.updateProfile(EMAIL,
-                new UpdateProfileRequest("  Alicia  ", "   ", null, null, null));
+                new UpdateProfileRequest("  Alicia  ", "   ", null));
 
         assertThat(response.pseudo()).isEqualTo("Alicia");
         assertThat(response.bio()).isNull();
@@ -92,27 +88,11 @@ class ProfileServiceTest {
     @Test
     void updateLeavesTheAbsentFieldsAsTheyAre() {
         user.setBio("Bio");
-        user.setPreferences("{\"accent\":\"gold\"}");
 
-        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, null, null));
+        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null));
 
         assertThat(response.pseudo()).isEqualTo("Alice");
         assertThat(response.bio()).isEqualTo("Bio");
-        assertThat(response.preferences()).isEqualTo(json("{\"accent\":\"gold\"}"));
-    }
-
-    @Test
-    void theAutomaticLibraryUpdateStartsOffTurnsOnAndOffAndStaysWhenTheRequestLeavesItOut() {
-        assertThat(service.ownProfile(EMAIL).autoLibraryUpdate()).isFalse();
-
-        UserResponse on = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, true, null));
-        UserResponse kept = service.updateProfile(EMAIL, new UpdateProfileRequest("Alicia", null, null, null, null));
-
-        assertThat(on.autoLibraryUpdate()).isTrue();
-        assertThat(kept.autoLibraryUpdate()).isTrue();
-        assertThat(service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, false, null))
-                .autoLibraryUpdate()).isFalse();
-        assertThat(user.isAutoLibraryUpdate()).isFalse();
     }
 
     @Test
@@ -120,7 +100,7 @@ class ProfileServiceTest {
         when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("bob"), any())).thenReturn(true);
 
         assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest(" bob ", null, null, null, null)))
+                new UpdateProfileRequest(" bob ", null, null)))
                 .isInstanceOf(ApiException.class)
                 .extracting(exception -> ((ApiException) exception).code().name())
                 .isEqualTo("PSEUDO_TAKEN");
@@ -132,7 +112,7 @@ class ProfileServiceTest {
         when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("Alice"), any())).thenReturn(true);
 
         UserResponse response = service.updateProfile(EMAIL,
-                new UpdateProfileRequest("Alice", "New bio", null, null, null));
+                new UpdateProfileRequest("Alice", "New bio", null));
 
         assertThat(response.pseudo()).isEqualTo("Alice");
         assertThat(response.bio()).isEqualTo("New bio");
@@ -143,7 +123,7 @@ class ProfileServiceTest {
         when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("ALICE"), any())).thenReturn(true);
 
         UserResponse response = service.updateProfile(EMAIL,
-                new UpdateProfileRequest("ALICE", null, null, null, null));
+                new UpdateProfileRequest("ALICE", null, null));
 
         assertThat(response.pseudo()).isEqualTo("ALICE");
         assertThat(user.getPseudo()).isEqualTo("ALICE");
@@ -152,62 +132,10 @@ class ProfileServiceTest {
     @Test
     void updateRefusesAPseudoTooShortOnceStripped() {
         assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest("  ab  ", null, null, null, null)))
+                new UpdateProfileRequest("  ab  ", null, null)))
                 .isInstanceOf(InvalidProfileFieldException.class)
                 .extracting(exception -> ((InvalidProfileFieldException) exception).code().name())
                 .isEqualTo("PSEUDO_LENGTH");
-    }
-
-    @Test
-    void updateStoresAPreferencesObjectAndClearsThemOnAJsonNull() {
-        UserResponse stored = service.updateProfile(EMAIL,
-                new UpdateProfileRequest(null, null, null, null, json("{\"a\":1}")));
-        assertThat(stored.preferences()).isEqualTo(json("{\"a\":1}"));
-
-        UserResponse cleared = service.updateProfile(EMAIL,
-                new UpdateProfileRequest(null, null, null, null, NullNode.getInstance()));
-        assertThat(cleared.preferences()).isNull();
-        assertThat(user.getPreferences()).isNull();
-    }
-
-    @Test
-    void updateMergesThePreferencesIntoTheStoredOnesSoTheKeysOfAnotherClientStay() {
-        user.setPreferences("""
-                {"accent":"gold","appTheme":"mihon","pureBlack":true,"reader":{"fontSize":18,"keepScreenOn":true}}
-                """);
-
-        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, null,
-                json("{\"accent\":\"azure\",\"reader\":{\"fontSize\":20,\"fg\":null}}")));
-
-        assertThat(response.preferences()).isEqualTo(json("""
-                {"accent":"azure","appTheme":"mihon","pureBlack":true,"reader":{"fontSize":20,"keepScreenOn":true}}
-                """));
-    }
-
-    @Test
-    void updateRemovesAPreferenceKeySetToNull() {
-        user.setPreferences("{\"accent\":\"gold\",\"reader\":{\"fontSize\":18}}");
-
-        UserResponse response = service.updateProfile(EMAIL, new UpdateProfileRequest(null, null, null, null,
-                json("{\"reader\":null}")));
-
-        assertThat(response.preferences()).isEqualTo(json("{\"accent\":\"gold\"}"));
-    }
-
-    @Test
-    void updateRefusesPreferencesThatAreNotAnObjectOrTooLarge() {
-        String tooLarge = "{\"a\":\"" + "x".repeat(ProfileService.PREFERENCES_MAX_LENGTH) + "\"}";
-
-        assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest(null, null, null, null, json("[1]"))))
-                .isInstanceOf(InvalidProfileFieldException.class)
-                .extracting(exception -> ((InvalidProfileFieldException) exception).code().name())
-                .isEqualTo("PREFERENCES_NOT_AN_OBJECT");
-        assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest(null, null, null, null, json(tooLarge))))
-                .isInstanceOf(InvalidProfileFieldException.class)
-                .extracting(exception -> ((InvalidProfileFieldException) exception).code().name())
-                .isEqualTo("PREFERENCES_TOO_LARGE");
     }
 
     @Test
@@ -323,9 +251,5 @@ class ProfileServiceTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(signedIn));
 
         return signedIn;
-    }
-
-    private JsonNode json(String content) {
-        return objectMapper.readTree(content);
     }
 }

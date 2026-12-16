@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -19,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
@@ -111,10 +114,12 @@ public class SocialFeedService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final LocatorService locators;
 
-    SocialFeedService(JdbcClient jdbc, SocialAccessService access) {
+    SocialFeedService(JdbcClient jdbc, SocialAccessService access, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
+        this.locators = locators;
     }
 
     /** « Abonnements » holds the members followed and the viewer's own posts; « Communauté » every readable post. */
@@ -138,8 +143,10 @@ public class SocialFeedService {
     }
 
     public SocialPostResponse post(long viewer, long post, boolean reveal) {
-        return jdbc.sql(PROJECTION + VISIBLE + " AND p.id = :post").param("viewer", viewer).param("reveal", reveal)
+        var found = jdbc.sql(PROJECTION + VISIBLE + " AND p.id = :post").param("viewer", viewer).param("reveal", reveal)
                 .param("post", post).query(SocialFeedService::readPost).optional().orElseThrow(SocialAccessService::unavailable);
+
+        return located(List.of(found)).getFirst();
     }
 
     /** The posts among {@code ids} the viewer may read, by id: one deleted or out of their reach is absent. */
@@ -148,9 +155,10 @@ public class SocialFeedService {
             return Map.of();
         }
 
-        return jdbc.sql(PROJECTION + VISIBLE + " AND p.id IN (:posts)").param("viewer", viewer).param("reveal", reveal)
-                .param("posts", ids).query(SocialFeedService::readPost).stream()
-                .collect(Collectors.toMap(SocialPostResponse::id, Function.identity()));
+        var found = jdbc.sql(PROJECTION + VISIBLE + " AND p.id IN (:posts)").param("viewer", viewer).param("reveal", reveal)
+                .param("posts", ids).query(SocialFeedService::readPost).list();
+
+        return located(found).stream().collect(Collectors.toMap(SocialPostResponse::id, Function.identity()));
     }
 
     SocialPostResponse post(String email, long post, boolean reveal) {
@@ -167,7 +175,20 @@ public class SocialFeedService {
                 .param("limit", CursorPageResponse.limit(limit) + 1)
                 .query(SocialFeedService::readPost).list();
 
-        return CursorPageResponse.from(rows, limit, Function.identity(), FeedCursorRequest::after);
+        var page = CursorPageResponse.from(rows, limit, Function.identity(), FeedCursorRequest::after);
+
+        return new CursorPageResponse<>(located(page.items()), page.nextCursor());
+    }
+
+    /**
+     * The posts with the locators of their books, read in one batch for the page. The chapter of a veiled post is
+     * located too, for the edition it names; its own locator stays out, since it carries its title.
+     */
+    private List<SocialPostResponse> located(List<SocialPostResponse> posts) {
+        List<PostBookResponse> books = posts.stream().map(SocialPostResponse::book).filter(Objects::nonNull).toList();
+        LocatorProjection located = locators.locate(books, PostBookResponse::novelId, PostBookResponse::chapterId);
+
+        return posts.stream().map(post -> post.located(located)).toList();
     }
 
     /** A row of {@link #PROJECTION}: the content when the gate is open, else the veil that keeps its room. */
@@ -206,7 +227,7 @@ public class SocialFeedService {
 
         return new PostBookResponse(novel, row.getString("title"), row.getString("cover"),
                 row.getObject("chapter_id", Long.class), row.getObject("chapter_number", Integer.class),
-                row.getString("chapter_title"), row.getString("novel_author"));
+                row.getString("chapter_title"), row.getString("novel_author"), null, null);
     }
 
     private static @Nullable QuoteCardResponse card(ResultSet row) throws SQLException {

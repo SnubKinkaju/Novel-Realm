@@ -1,221 +1,207 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt.
+// Modified for Novel Realm: manga renamed novel; the screen of a route with its navigation; a removal applied at once
+// with Undo in its notice rather than after a dialog; the shell's bottom bar told of a selection through the tab's
+// link; the download of a selection's chapters not ported yet.
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.client.model.SelectedEntryRequest
-import com.novelrealm.mobile.core.data.library.refresh.LibraryUpdateScope
-import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
-import com.novelrealm.mobile.core.designsystem.frame.NrFrame
-import com.novelrealm.mobile.core.designsystem.frame.NrPhase
-import com.novelrealm.mobile.core.designsystem.frame.NrScreen
-import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
-import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
+import com.novelrealm.mobile.core.ui.category.CategoryOption
+import com.novelrealm.mobile.core.ui.category.ChangeCategoryActions
+import com.novelrealm.mobile.core.ui.category.ChangeCategoryDialog
 import com.novelrealm.mobile.core.ui.selection.TabSelectionEffect
 import com.novelrealm.mobile.core.ui.startup.ReportStartDrawn
-import com.novelrealm.mobile.feature.library.browse.LibraryPager
-import com.novelrealm.mobile.feature.library.browse.LibraryPages
-import com.novelrealm.mobile.feature.library.browse.PageEvent
-import com.novelrealm.mobile.feature.library.browse.libraryFeedback
-import com.novelrealm.mobile.feature.library.download.LibraryDownloadPanel
-import com.novelrealm.mobile.feature.library.update.LibraryUpdateAction
-import com.novelrealm.mobile.feature.library.update.LibraryUpdatePanel
-import com.novelrealm.mobile.feature.library.update.updateScope
-import com.novelrealm.mobile.feature.library.header.LibraryChromeState
+import com.novelrealm.mobile.feature.library.grid.LibraryPageEvent
 import com.novelrealm.mobile.feature.library.header.LibraryHeader
 import com.novelrealm.mobile.feature.library.header.LibraryHeaderActions
-import com.novelrealm.mobile.feature.library.header.rememberLibraryChromeState
-import com.novelrealm.mobile.feature.library.options.LibrarySettingsSheet
-import com.novelrealm.mobile.feature.library.selection.LibrarySelectionAction
+import com.novelrealm.mobile.feature.library.header.LibraryHeaderContent
+import com.novelrealm.mobile.feature.library.header.LibrarySelectionActions
+import com.novelrealm.mobile.feature.library.notice.LibraryNotice
 import com.novelrealm.mobile.feature.library.selection.LibrarySelectionBar
-import com.novelrealm.mobile.feature.library.shelves.CategoryDialog
-import com.novelrealm.mobile.feature.library.shelves.LibraryTask
-import com.novelrealm.mobile.feature.library.shelves.LibraryTaskRoute
-import com.novelrealm.mobile.feature.library.tabs.LibraryTab
-import com.novelrealm.mobile.feature.library.tabs.libraryTabs
-import com.novelrealm.mobile.feature.library.tabs.showsTabRow
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
-
-private const val SEARCH_DELAY = 300L
+import com.novelrealm.mobile.feature.library.selection.LibrarySelectionCommands
+import com.novelrealm.mobile.feature.library.settings.LibrarySettingsPanel
 
 @Composable
-fun LibraryScreen(navigation: LibraryNavigation, unreadNotifications: Long, modifier: Modifier = Modifier) {
-    platformMotion().LibraryScreen(navigation, unreadNotifications, modifier)
-}
-
-@Composable
-internal fun NrMotion.LibraryScreen(navigation: LibraryNavigation, unreadNotifications: Long, modifier: Modifier =
-    Modifier,
+fun LibraryScreen(navigation: LibraryNavigation, modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val unread by rememberUpdatedState(unreadNotifications)
+    val onAction: (LibraryAction) -> Unit = remember(viewModel) { viewModel::onAction }
     val routes by rememberUpdatedState(navigation)
-    TabSelectionEffect(navigation.selection, { state.selecting }) { viewModel.onAction(LibraryAction.EndSelection) }
-    ReloadEffect { viewModel.onAction(LibraryAction.Start(unread)) }
 
-    val scope = rememberCoroutineScope()
+    TabSelectionEffect(navigation.selection, { state.selectionMode }) { onAction(LibraryAction.ClearSelection) }
+    // Lets the start be measured up to the library's covers, not its loading screen
+    ReportStartDrawn(ready = !state.isLoading)
 
-    // The actions read the shelf shown when they run: a read here would recompose the whole screen at each new state.
-    LibraryUpdatePanel({ viewModel.onAction(LibraryAction.Notify(it)) },
-        { viewModel.onAction(LibraryAction.UpdateFinished) }) { update ->
-        LibraryDownloadPanel { downloads, onDownload ->
-            val dispatch: (LibraryAction) -> Unit = remember(viewModel, onDownload, scope, update) {
-                { action ->
-                    when (action) {
-                        LibraryAction.OpenRandom -> {
-                            scope.launch { viewModel.randomNovel()?.let(routes.onOpenNovel) }
-                        }
-                        is LibraryAction.OpenNovel -> routes.onOpenNovel(action.novelId)
-                        is LibraryAction.OpenChapter -> routes.onOpenChapter(action.novelId, action.chapterId)
-                        LibraryAction.OpenExplore -> routes.onOpenExplore()
-                        is LibraryAction.OpenTask -> routes.onTask(LibraryTaskRoute(action.task))
-                        is LibraryAction.Migrate -> {
-                            viewModel.onAction(LibraryAction.EndSelection)
-                            routes.onMigrate(action.novelIds)
-                        }
-                        is LibraryAction.Downloads -> onDownload(action.action)
-                        LibraryAction.Pull -> {
-                            viewModel.onAction(LibraryAction.Refresh)
-                            update(LibraryUpdateAction.Update(state.criteria.updateScope()))
-                        }
-                        LibraryAction.UpdateLibrary -> update(LibraryUpdateAction.Update(LibraryUpdateScope.Library))
-                        LibraryAction.UpdateShelf -> update(LibraryUpdateAction.Update(state.criteria.updateScope()))
-                        else -> viewModel.onAction(action)
-                    }
-                }
+    LaunchedEffect(navigation.reselect) { navigation.reselect.collect { onAction(LibraryAction.ShowSettings) } }
+    SideEffect(state.chapterToOpen) {
+        state.chapterToOpen?.let { chapterId ->
+            onAction(LibraryAction.ChapterOpened)
+            routes.onOpenChapter(chapterId)
+        }
+    }
+
+    BackHandler(enabled = state.selectionMode || state.searchQuery != null) {
+        if (state.selectionMode) onAction(LibraryAction.ClearSelection) else onAction(LibraryAction.Search(null))
+    }
+
+    LibraryFrame(state, navigation, onAction, modifier)
+    LibraryDialogs(state, navigation, onAction)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryFrame(state: LibraryUiState, navigation: LibraryNavigation, onAction: (LibraryAction) -> Unit,
+    modifier: Modifier = Modifier) {
+    val haptics = rememberNrHaptics()
+    val onPage: (LibraryPageEvent) -> Unit = { event ->
+        when (event) {
+            is LibraryPageEvent.Press -> if (state.selectionMode) {
+                onAction(LibraryAction.ToggleSelection(event.category.id, event.novelId))
+            } else {
+                navigation.onOpenNovel(event.novelId)
             }
+            is LibraryPageEvent.Hold -> {
+                onAction(LibraryAction.ToggleRangeSelection(event.category.id, event.novelId))
+                haptics.longPress()
+            }
+            is LibraryPageEvent.Resume -> onAction(LibraryAction.ContinueReading(event.novelId))
+            LibraryPageEvent.GlobalSearch -> navigation.onGlobalSearch(state.searchQuery.orEmpty())
+        }
+    }
 
-            // The view model selects among the novels its downloads show; until it holds these, the frame shows them.
-            SideEffect(downloads) { viewModel.onAction(LibraryAction.ShowDownloads(downloads)) }
-
-            val shown = remember(state, downloads) { state.withDownloads(downloads) }
-            LibraryContent(shown, dispatch, navigation, modifier)
+    Scaffold(modifier, bars = ScaffoldBars(
+        topBar = { scroll ->
+            LibraryHeader(headerContent(state), headerActions(state, navigation, onAction),
+                scroll.takeUnless { state.display.showCategoryTabs })
+        },
+        bottomBar = { LibrarySelectionBar(state.selectionMode, selectionCommands(state, navigation, onAction)) },
+        snackbarHost = { NrSnackbarHost(noticeQueue(state.notices, onAction)) },
+    ), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0))) { padding ->
+        when {
+            state.isLoading -> LoadingScreen(Modifier.padding(padding))
+            state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty ->
+                EmptyScreen(stringResource(R.string.library_empty), Modifier.padding(padding))
+            else -> LibraryContent(state, LibraryContentEvents(onPage, { onAction(LibraryAction.ChangePage(it)) },
+                navigation.onUpdate?.let { update -> { category: Category? -> update(category?.id) } }), padding)
         }
     }
 }
 
-private enum class LibraryOverlay { Settings, Categories }
-
 @Composable
-private fun NrMotion.LibraryContent(state: LibraryUiState, onAction: (LibraryAction) -> Unit,
-    navigation: LibraryNavigation, modifier: Modifier = Modifier) {
-    var overlay by rememberSaveable { mutableStateOf<LibraryOverlay?>(null) }
-    val chrome = rememberLibraryChromeState()
-    val tabs = remember(state.summary) { libraryTabs(state.summary) }
-    val target = tabs.indexOfFirst { it.matches(state.criteria) }.coerceAtLeast(0)
-    // As in Mihon, the bar tints on scroll only with no tab row under it, since the row itself never tints.
-    val tabRow = showsTabRow(tabs, state.display.categoryTabs)
-    val choose: (Int) -> Unit = { index ->
-        state.changeTab(tabs.getOrNull(index))?.let(onAction)
-    }
+private fun LibraryDialogs(state: LibraryUiState, navigation: LibraryNavigation, onAction: (LibraryAction) -> Unit) {
+    val close = { onAction(LibraryAction.CloseDialog) }
 
-    val latest by rememberUpdatedState(state)
-    val onPage: (PageEvent) -> Unit = remember(chrome, onAction) { { event -> chrome.onPage(event, latest, onAction) } }
-
-    SearchSync(chrome, state, onAction)
-
-    BackHandler(enabled = state.selecting || chrome.searching) {
-        if (state.selecting) onAction(LibraryAction.EndSelection) else chrome.closeSearch(state, onAction)
-    }
-
-    Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
-        LibraryHeader(state, chrome.query.takeIf { chrome.searching }, LibraryHeaderActions({ value ->
-            if (value == null) chrome.closeSearch(state, onAction) else {
-                chrome.searching = true
-                chrome.query = value
-            }
-        }, { overlay = LibraryOverlay.Settings }, onAction, navigation.bell), scroll.takeUnless { tabRow })
-    }, bottomBar = {
-        LibrarySelectionBar(state, { overlay = LibraryOverlay.Categories },
-            {
-                val targets = state.selectedItems.map { SelectedEntryRequest(it.membershipVersion, it.novel.id) }
-                onAction(LibraryAction.ApplyBatch(LibrarySelectionAction.Remove(targets)))
-            }, onAction)
-    }), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0))) { outer ->
-        val feedback = libraryFeedback(state, !networkAvailable(), onAction)
-        ReportStartDrawn(ready = feedback.phase !is NrPhase.Loading)
-
-        if (feedback.phase is NrPhase.Loading) {
-            LoadingScreen(Modifier.fillMaxSize().padding(outer))
-        } else NrScreen(NrFrame.Tab(), feedback, Modifier.padding(outer)) { padding ->
-            // Created on the remembered tab, as Mihon's pager is: a cold start never slides in from the first tab.
-            val pager = rememberPagerState(initialPage = target, pageCount = { tabs.size })
-            SyncPages(pager, tabs, target, choose)
-            LibraryPager(LibraryPages(tabs, state, choose, navigation.scrollToTop), pager, onPage,
-                Modifier.fillMaxSize().padding(padding))
-        }
-    }
-
-    val close = { overlay = null }
-
-    when (overlay) {
-        LibraryOverlay.Settings -> LibrarySettingsSheet(state, close, onAction)
-        LibraryOverlay.Categories -> CategoryDialog(state, close, {
-            close()
-            onAction(LibraryAction.OpenTask(LibraryTask.Manage))
-        }, onAction)
+    when (val dialog = state.dialog) {
+        LibraryDialog.SettingsSheet -> LibrarySettingsPanel(state.activeCategory, close)
+        is LibraryDialog.ChangeCategory -> ChangeCategoryDialog(dialog.initialSelection.map { it.toOption() },
+            ChangeCategoryActions(close, {
+                onAction(LibraryAction.ClearSelection)
+                navigation.onEditCategories()
+            }) { include, exclude -> onAction(LibraryAction.SetCategories(include, exclude)) })
         null -> Unit
     }
 }
 
 @Composable
-private fun NrMotion.SyncPages(pager: PagerState, tabs: List<LibraryTab>, target: Int, onSelect: (Int) -> Unit) {
-    val select by rememberUpdatedState(onSelect)
-    val keys = tabs.map { it.key }
-
-    LaunchedEffect(target, keys, this) {
-        if (pager.settledPage != target) {
-            if (this@SyncPages == NrMotion.Full) pager.animateScrollToPage(target) else pager.scrollToPage(target)
-        }
+private fun headerContent(state: LibraryUiState): LibraryHeaderContent {
+    val title = state.toolbarTitle(state.coercedActiveCategoryIndex)
+    val name = when {
+        title.category == null -> stringResource(R.string.common_library_title)
+        title.category.isSystemCategory -> stringResource(R.string.library_default_shelf_label)
+        else -> title.category.name
     }
 
-    LaunchedEffect(pager, keys) { snapshotFlow { pager.settledPage }.drop(1).collect { select(it) } }
+    return LibraryHeaderContent(name, title.count, state.searchQuery, state.hasActiveFilters, state.selection.size)
 }
 
-@Composable
-private fun SearchSync(chrome: LibraryChromeState, state: LibraryUiState, onAction: (LibraryAction) -> Unit) {
-    val criteria by rememberUpdatedState(state.criteria)
-    val send by rememberUpdatedState(onAction)
+private fun headerActions(state: LibraryUiState, navigation: LibraryNavigation, onAction: (LibraryAction) -> Unit) =
+    LibraryHeaderActions(
+        search = { onAction(LibraryAction.Search(it)) },
+        filter = { onAction(LibraryAction.ShowSettings) },
+        openRandom = {
+            val item = state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
 
-    val query = chrome.query
-    LaunchedEffect(query, chrome.searching) {
-        if (chrome.searching && query != criteria.query) {
-            delay(SEARCH_DELAY)
-            send(LibraryAction.Browse(criteria.copy(query = query)))
+            if (item != null) navigation.onOpenNovel(item.id) else onAction(LibraryAction.NothingToPick)
+        },
+        editCategories = navigation.onEditCategories,
+        selection = LibrarySelectionActions({ onAction(LibraryAction.ClearSelection) },
+            { onAction(LibraryAction.SelectAll) }, { onAction(LibraryAction.InvertSelection) }),
+        updateLibrary = navigation.onUpdate?.let { update -> { update(null) } },
+        updateCategory = navigation.onUpdate?.let { update -> { update(state.activeCategory?.id) } },
+        bell = navigation.bell,
+    )
+
+private fun selectionCommands(state: LibraryUiState, navigation: LibraryNavigation,
+    onAction: (LibraryAction) -> Unit) = LibrarySelectionCommands(
+    changeCategories = { onAction(LibraryAction.OpenChangeCategory) },
+    markRead = { onAction(LibraryAction.MarkRead(it)) },
+    migrate = {
+        val ids = state.selection.toList()
+
+        onAction(LibraryAction.ClearSelection)
+        navigation.onMigrate(ids)
+    },
+    remove = { onAction(LibraryAction.RemoveSelection) },
+)
+
+private fun noticeQueue(notices: List<LibraryNotice>, onAction: (LibraryAction) -> Unit) = NrNoticeQueue(
+    notices.map { notice ->
+        when (notice) {
+            is LibraryNotice.Removed -> NrNotice(notice.id,
+                UiText.Plural(R.plurals.library_removed_novels_message, notice.count),
+                UiText.Resource(R.string.common_undo))
+            is LibraryNotice.DeleteDownloads -> NrNotice(notice.id,
+                UiText.Resource(R.string.novel_delete_downloads_message), UiText.Resource(R.string.common_delete))
+            is LibraryNotice.NoNextChapter -> NrNotice(notice.id,
+                UiText.Resource(R.string.library_no_next_chapter_message))
+            is LibraryNotice.NoNovels -> NrNotice(notice.id, UiText.Resource(R.string.library_random_empty_message))
         }
+    },
+) { id, result -> onAction(LibraryAction.NoticeEnded(id, result == NrNoticeResult.Performed)) }
+
+private fun CheckboxChoice<Category>.toOption(): CheckboxChoice<CategoryOption> {
+    val option = CategoryOption(value.id, value.name)
+
+    return when (this) {
+        is CheckboxChoice.State.Checked -> CheckboxChoice.State.Checked(option)
+        is CheckboxChoice.State.None -> CheckboxChoice.State.None(option)
+        is CheckboxChoice.TriState.Include -> CheckboxChoice.TriState.Include(option)
+        is CheckboxChoice.TriState.Exclude -> CheckboxChoice.TriState.Exclude(option)
+        is CheckboxChoice.TriState.None -> CheckboxChoice.TriState.None(option)
     }
-}
-
-
-private fun LibraryUiState.changeTab(tab: LibraryTab?): LibraryAction.Browse? {
-    if (tab == null || selecting || tab.matches(criteria)) return null
-
-    return LibraryAction.Browse(criteria.copy(scope = tab.scope, categoryId = tab.id))
 }

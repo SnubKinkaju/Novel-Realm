@@ -11,16 +11,19 @@ import org.springframework.stereotype.Component;
 
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
+import com.novelrealm.module.catalog.extension.SiteAddressValidator;
+import com.novelrealm.module.catalog.extension.UnknownSourceException;
 import com.novelrealm.module.catalog.failure.CatalogErrorKind;
 import com.novelrealm.module.catalog.sheet.SheetReportRequest.SheetChapterRequest;
 import com.novelrealm.platform.web.ApiException;
 
 /**
  * The checks of a report against the site of its source, beyond the shape its record checks: the source is one of the
- * extensions, publishes in the language reported, and every address is on its site. An address on one of its hosts is
- * kept relative to it, as the app stores it, so that both forms name the same page. The app reads a relative address
- * after the root of the site, as Mihon's sources do: one that does not start with a single slash, or holds a control
- * character, could lead it to another host, as {@code @evil.example/x} after {@code https://site} does.
+ * extensions, publishes in the language reported, and every address is on its site. The source is kept under its
+ * family key, so that the language variants of one site, which share its host and its novels, name one edition. An
+ * address on one of its hosts is kept relative to it, as the app stores it, so that both forms name the same page, and
+ * must then be a path of its site as {@link SiteAddressValidator} says, the rule the sync applies too. A cover is kept
+ * only on a host the source serves its covers from, by the rule of the sync too: every member sees it.
  */
 @Component
 class SheetValidator {
@@ -31,9 +34,6 @@ class SheetValidator {
     private static final String SECURE_SCHEME = "https:";
     private static final String ROOT = "/";
 
-    /** A path from the root of the site: one slash, then anything but a second slash or a backslash. */
-    private static final Pattern SITE_PATH = Pattern.compile("^/(?![/\\\\])\\P{Cntrl}*$");
-
     private final ExtensionIndexService extensionIndex;
 
     SheetValidator(ExtensionIndexService extensionIndex) {
@@ -41,9 +41,10 @@ class SheetValidator {
     }
 
     /**
-     * The report with every address relative to the site of its source.
+     * The report under the family key of its source, with every address relative to the site of its source and its
+     * cover dropped when it is on another host.
      *
-     * @throws com.novelrealm.module.catalog.extension.UnknownSourceException when the index lists no such source
+     * @throws UnknownSourceException when the index lists no such source
      * @throws ApiException {@code SOURCE_LANGUAGE_MISMATCH} when the source does not publish in the language reported,
      *     {@code ADDRESS_NOT_ON_SOURCE} when an address is on another site
      */
@@ -59,9 +60,19 @@ class SheetValidator {
                         chapter.number(), chapter.publishedAt()))
                 .toList();
 
-        return new SheetReportRequest(report.source(), relativeAddress(site, report.address()), report.language(),
-                report.title(), report.author(), report.description(), report.coverUrl(), report.status(),
-                report.genres(), chapters);
+        String cover = SiteAddressValidator.coverOnSite(site, report.coverUrl());
+
+        return new SheetReportRequest(site.family(), relativeAddress(site, report.address()), report.language(),
+                report.title(), report.author(), cover, report.joinWorkId(), chapters);
+    }
+
+    /** The family key of a source, or the key itself when the index does not list it, as a lookup of it finds none. */
+    String familyOf(String source) {
+        try {
+            return extensionIndex.requireSite(source).family();
+        } catch (UnknownSourceException unknown) {
+            return source;
+        }
     }
 
     /**
@@ -88,7 +99,7 @@ class SheetValidator {
     }
 
     private static String sitePath(String path) {
-        if (!SITE_PATH.matcher(path).matches()) {
+        if (!SiteAddressValidator.isSitePath(path)) {
             throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
         }
 

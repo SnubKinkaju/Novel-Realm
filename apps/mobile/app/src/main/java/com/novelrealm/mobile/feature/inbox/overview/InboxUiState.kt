@@ -18,7 +18,6 @@ data class InboxUiState(
     val nextCursor: String? = null,
     val unreadCount: Long = 0,
     val reading: Map<String, Boolean> = emptyMap(),
-    val covers: Map<Long, String> = emptyMap(),
     val readingAll: Boolean = false,
     val notices: List<NrNotice> = emptyList(),
     val pageError: UiText? = null,

@@ -1,12 +1,7 @@
 package com.novelrealm.mobile.app.navigation.explore
 
-import androidx.compose.animation.ContentTransform
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.motion.tabEnter
-import com.novelrealm.mobile.core.designsystem.motion.tabExit
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
@@ -20,33 +15,31 @@ import com.novelrealm.mobile.feature.explore.languages.LanguageFilterNavigation
 import com.novelrealm.mobile.feature.explore.languages.LanguageFilterRoute
 import com.novelrealm.mobile.feature.explore.languages.LanguageFilterScreen
 import com.novelrealm.mobile.feature.explore.migratenovels.MigrateNovelsRoute
+import com.novelrealm.mobile.feature.explore.migratesearch.MigrateSearchRoute
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceNavigation
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceRoute
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceScreen
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailRoute
-import com.novelrealm.mobile.feature.novel.source.SourceNovelNavigation
-import com.novelrealm.mobile.feature.novel.source.SourceNovelRoute
-import com.novelrealm.mobile.feature.novel.source.SourceNovelScreen
-import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
-import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
+import com.novelrealm.mobile.feature.library.category.CategoryRoute
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.webview.page.WebViewRoute
 
 /**
- * The screens Explorer opens over the tabs: a source, the global search, the languages, the details of an extension, a
- * novel of a site. A novel the server knows opens as the server's page.
+ * The screens Explorer opens over the tabs: a source, the global search, the languages, the details of an extension. A
+ * novel of a site opens its page on the phone's database; the migration from a duplicate opens the manual search of the
+ * novel of the library on the target sources.
  */
 internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
     screen<BrowseSourceRoute>(stack) { nav ->
-        val sourceId = nav.route<BrowseSourceRoute>().sourceId
-
         BrowseSourceScreen(BrowseSourceNavigation(nav.back,
-            onOpenNovel = { novel, knownId -> nav.navigate(novel.route(sourceId, knownId)) },
-            onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) }))
+            onOpenNovel = { novelId -> nav.navigate(NovelRoute(novelId, fromSource = true)) },
+            onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
+            onMigrate = { fromNovelId, _ -> nav.navigate(MigrateSearchRoute(fromNovelId)) },
+            onEditCategories = { nav.navigate(CategoryRoute) }))
     }
 
     screen<GlobalSearchRoute>(stack) { nav ->
         GlobalSearchScreen(GlobalSearchNavigation(nav.back,
-            onOpenNovel = { sourceId, novel, knownId -> nav.navigate(novel.route(sourceId, knownId)) },
+            onOpenNovel = { novel -> nav.navigate(NovelRoute(novel.id, fromSource = true)) },
             onOpenSource = { sourceId, query -> nav.navigate(BrowseSourceRoute(sourceId, query = query)) }))
     }
 
@@ -55,31 +48,7 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
         ExtensionDetailsScreen(ExtensionDetailsNavigation(nav.back,
             onOpenSite = { url, name -> nav.navigate(WebViewRoute(url, name)) }))
     }
-
-    screen<SourceNovelRoute>(stack) { nav ->
-        val sourceId = nav.route<SourceNovelRoute>().sourceId
-
-        SourceNovelScreen(SourceNovelNavigation(nav.back,
-            onGlobalSearch = { query -> nav.navigate(GlobalSearchRoute(query)) },
-            onGenre = { genre -> nav.move { searchGenre(sourceId, genre) } },
-            onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
-            onReported = { handover ->
-                nav.move {
-                    pop()
-                    push(handover.request?.routeOf(handover.novelId) ?: NovelDetailRoute(handover.novelId))
-                    handover.chapterId?.let { push(ReaderRoute(handover.novelId, it)) }
-                    handover.sitePage?.let { page -> push(WebViewRoute(page.url, page.title)) }
-
-                    if (handover.rate) push(ReviewsRoute(handover.novelId, edit = true))
-                }
-            }))
-    }
 }
-
-/** The page of a novel read on its site fades into the page of the server's novel that takes its place. */
-internal fun NrMotion.handover(from: NavKey?, to: NavKey?): ContentTransform? =
-    if (from !is SourceNovelRoute || to !is NovelDetailRoute) null
-    else ContentTransform(tabEnter(), tabExit(), sizeTransform = null)
 
 /** The screens the two pages of Explorer open over the shell, through [open]. */
 internal fun exploreNavigation(open: (Any) -> Unit) = ExploreNavigation(
@@ -90,10 +59,6 @@ internal fun exploreNavigation(open: (Any) -> Unit) = ExploreNavigation(
     onMigrateSource = { siteKey -> open(MigrateNovelsRoute(siteKey)) },
     onExtensionDetails = { key -> open(ExtensionDetailsRoute(key)) },
 )
-
-internal fun SNovel.route(sourceId: Long, knownId: Long? = null): NavKey =
-    knownId?.let(::NovelDetailRoute) ?: SourceNovelRoute(sourceId, url, title, thumbnailUrl,
-        memo.takeIf { it.isNotEmpty() }?.toString())
 
 /**
  * Mihon's genre tap: over the browse of the same source, the page closes and that browse searches the genre in its

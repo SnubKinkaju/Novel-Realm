@@ -3,9 +3,11 @@ package com.novelrealm.mobile.feature.quote.gallery.viewer
 import android.content.Intent
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.NovelRefResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.carddesign.toCard
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
@@ -47,6 +49,7 @@ sealed interface GalleryItem {
         val novelId: Long? = null,
         val bookLabel: String? = null,
         val chapterNumber: Int? = null,
+        val novelRef: NovelRefResponse? = null,
     ) : GalleryItem
 }
 
@@ -103,7 +106,8 @@ private fun SocialPostResponse.card(passage: CardPassage): GalleryItem.Card {
 /** The images of a post, named by their author and by their book, « Shadow Slave · Ch. 12 », when it has one. */
 private fun SocialPostResponse.images(): List<GalleryItem> {
     return content?.media.orEmpty().map {
-        GalleryItem.Image(it.url, it.alt, author.pseudo, publishedAt, book?.novelId, book?.title, book?.chapterNumber)
+        GalleryItem.Image(it.url, it.alt, author.pseudo, publishedAt, book?.novelId, book?.title, book?.chapterNumber,
+            book?.novelRef)
     }
 }
 
@@ -115,7 +119,7 @@ data class GalleryNavigation(
     val onBack: () -> Unit,
     val onEdit: (CardSource) -> Unit,
     val onOpenPost: (Long) -> Unit,
-    val onOpenNovel: (Long) -> Unit,
+    val onOpenNovel: (CommunityNovel) -> Unit,
     val onSendTo: (MessageShareResponse) -> Unit = {},
 ) {
     /**

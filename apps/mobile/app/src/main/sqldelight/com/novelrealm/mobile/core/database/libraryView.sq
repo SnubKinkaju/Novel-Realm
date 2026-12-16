@@ -1,0 +1,54 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/view/libraryView.sq.
+-- Modified for Novel Realm: manga renamed novel; no excluded scanlators; the chapters the site stopped listing left out
+-- of the counts, and the categories a novel left or that were deleted out of its list. It reads neither the positions
+-- nor the server ids, so that the reader and the link lane never make the library query again.
+CREATE VIEW libraryView AS
+SELECT
+    N.*,
+    coalesce(C.total, 0) AS totalCount,
+    coalesce(C.readCount, 0) AS readCount,
+    C.latestUpload AS latestUpload,
+    C.fetchedAt AS chapterFetchedAt,
+    (SELECT max(history.read_at) FROM history WHERE history.novel_id = N.id) AS lastRead,
+    coalesce(C.bookmarkCount, 0) AS bookmarkCount,
+    coalesce(NC.categories, '0') AS categories
+FROM novel N
+LEFT JOIN (
+    SELECT
+        chapter.novel_id,
+        count(*) AS total,
+        CAST(sum(chapter.user_read) AS INTEGER) AS readCount,
+        max(chapter.remote_date_upload) AS latestUpload,
+        max(chapter.state_date_fetch) AS fetchedAt,
+        CAST(sum(chapter.user_bookmark) AS INTEGER) AS bookmarkCount
+    FROM chapter
+    WHERE chapter.state_removed_at IS NULL
+    AND chapter.novel_id IN (SELECT id FROM novel WHERE user_favorite_at IS NOT NULL)
+    GROUP BY chapter.novel_id
+) AS C
+ON N.id = C.novel_id
+LEFT JOIN (
+    SELECT novel_category.novel_id, group_concat(novel_category.category_id) AS categories
+    FROM novel_category
+    JOIN category ON category.id = novel_category.category_id
+    WHERE novel_category.member = 1
+    AND category.deleted_at IS NULL
+    AND category.name_modified_at > 0
+    AND novel_category.novel_id IN (SELECT id FROM novel WHERE user_favorite_at IS NOT NULL)
+    GROUP BY novel_category.novel_id
+) AS NC
+ON NC.novel_id = N.id
+WHERE N.user_favorite_at IS NOT NULL;
+
+library:
+SELECT *
+FROM libraryView;

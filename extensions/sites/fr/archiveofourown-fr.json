@@ -1,8 +1,9 @@
 {
   "schema": 1,
-  "revision": 2,
+  "revision": 3,
   "minAppEngine": 1,
   "key": "archiveofourown-fr",
+  "identity": "archiveofourown",
   "name": "Archive of Our Own",
   "language": "fr",
   "baseUrl": "https://archiveofourown.org",

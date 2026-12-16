@@ -35,7 +35,7 @@ class PushNotifier(context: Context) {
 
         if (refused) return
 
-        val channel = channelOf(message.type)
+        val channel = channelOf(message.type) ?: return
 
         manager.notify(message.target.notificationId.toString(), NOTIFICATION_ID, notificationOf(message, channel))
         manager.notify("$SUMMARY_TAG_PREFIX${channel.id}", NOTIFICATION_ID, summaryOf(channel))

@@ -1,0 +1,16 @@
+package com.novelrealm.module.catalog.locator;
+
+import java.math.BigDecimal;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Where a chapter is read, within the edition of the {@link NovelRefResponse} beside it.
+ *
+ * @param address the address of the chapter at the source, relative to its site: its key within the edition
+ * @param number  the number the source gives it, decimals included, null when it gives none
+ * @param ordinal its place in the edition, which the server gives and the spoiler gate compares
+ * @param title   its title at the source, empty when it has none
+ */
+public record ChapterRefResponse(
+        long chapterId, String address, @Nullable BigDecimal number, int ordinal, String title) {}

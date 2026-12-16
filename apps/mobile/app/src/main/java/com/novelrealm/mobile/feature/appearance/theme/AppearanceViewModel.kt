@@ -4,33 +4,34 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
+import com.novelrealm.mobile.core.preference.settings.UiPreferences
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-/** The theme mode and the accent of the app: the root theme observes the same store, so a choice applies at once. */
-class AppearanceViewModel(private val preferencesStore: PreferencesStore) : ViewModel() {
+/** The theme mode and accent of the app: the root theme observes the same preferences, so a choice applies at once. */
+class AppearanceViewModel(private val preferences: UiPreferences) : ViewModel() {
 
-    val uiState: StateFlow<AppearanceUiState> = preferencesStore.state
-        .map { it.toAppearanceUiState() }
-        .stateIn(
+    val uiState: StateFlow<AppearanceUiState> =
+        combine(preferences.appearanceChanges(), preferences.dateFormat.changes()) { appearance, format ->
+            appearance.toAppearanceUiState(format)
+        }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = preferencesStore.state.value.toAppearanceUiState(),
+            initialValue = preferences.appearance().toAppearanceUiState(preferences.dateFormat.get()),
         )
 
     fun onAction(action: AppearanceAction) {
         when (action) {
-            is AppearanceAction.SelectThemeMode -> preferencesStore.setThemeMode(action.mode)
-            is AppearanceAction.SelectDateFormat -> preferencesStore.dateFormat = action.format
-            is AppearanceAction.SelectAccent -> preferencesStore.setAccent(action.accent)
-            is AppearanceAction.SelectAppTheme -> preferencesStore.setTheme(action.theme)
-            is AppearanceAction.SetPureBlack -> preferencesStore.setTheme(pureBlack = action.enabled)
+            is AppearanceAction.SelectThemeMode -> preferences.themeMode.set(action.mode)
+            is AppearanceAction.SelectDateFormat -> preferences.dateFormat.set(action.format)
+            is AppearanceAction.SelectAccent -> preferences.accent.set(action.accent)
+            is AppearanceAction.SelectAppTheme -> preferences.appTheme.set(action.theme)
+            is AppearanceAction.SetPureBlack -> preferences.themeDarkAmoled.set(action.enabled)
             // The screen handles it.
             AppearanceAction.Back -> Unit
         }
@@ -38,7 +39,7 @@ class AppearanceViewModel(private val preferencesStore: PreferencesStore) : View
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { AppearanceViewModel(appContainer().preferencesStore) }
+            initializer { AppearanceViewModel(appContainer().uiPreferences) }
         }
     }
 }

@@ -6,6 +6,9 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 
 /**
@@ -19,14 +22,29 @@ public record SocialPostResponse(long id, SocialPostKind kind, SocialActorRespon
         @Nullable PostVeilResponse veil, boolean mine, boolean takenDown, boolean reacted, long reactionCount,
         long replyCount, @Schema(defaultValue = "false") boolean spoiler) {
 
+    SocialPostResponse located(LocatorProjection locators) {
+        return book == null ? this : new SocialPostResponse(id, kind, author, publishedAt,
+                book.located(locators, !spoilerHidden), spoilerHidden, content, veil, mine, takenDown, reacted,
+                reactionCount, replyCount, spoiler);
+    }
+
     public record SocialActorResponse(long id, String pseudo, @Nullable String avatarUrl) {}
 
     /**
      * The novel a post hangs on, its author, and the chapter that veils it from the readers behind; the chapter's
-     * title, which may give away what happens there, only once the post is open.
+     * title, which may give away what happens there, only once the post is open. {@code novelRef} locates the edition
+     * of the chapter, or the work's default one, at its source; {@code chapterRef} the chapter, which names it with its
+     * title, only once the post is open too, and null for a chapter without an address there.
      */
     public record PostBookResponse(long novelId, String title, @Nullable String coverImageUrl, @Nullable Long chapterId,
-            @Nullable Integer chapterNumber, @Nullable String chapterTitle, @Nullable String author) {}
+            @Nullable Integer chapterNumber, @Nullable String chapterTitle, @Nullable String author,
+            @Nullable NovelRefResponse novelRef, @Nullable ChapterRefResponse chapterRef) {
+
+        PostBookResponse located(LocatorProjection locators, boolean open) {
+            return new PostBookResponse(novelId, title, coverImageUrl, chapterId, chapterNumber, chapterTitle, author,
+                    locators.novel(novelId, chapterId), open ? locators.chapter(chapterId) : null);
+        }
+    }
 
     /**
      * The author's words, the quote or the review the post is about, read live, and its images in order. {@code card}

@@ -35,9 +35,9 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.preferences.ReaderFont
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -68,13 +68,13 @@ private const val MAX_SHEET_FRACTION = 0.78f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate,
+internal fun ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettingsUpdate,
     onReset: () -> Unit, onDismiss: () -> Unit) =
     materialAppearance().ReaderSettingsSheet(prefs, onUpdate, onReset, onDismiss)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate: ReaderPreferencesUpdate,
+internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettingsUpdate,
     onReset: () -> Unit, onDismiss: () -> Unit) {
     val appearance = this
     val title = stringResource(R.string.reader_style_title)
@@ -93,7 +93,7 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderPreferences, onUpdate
                     appearance.ReaderTypography(prefs, onUpdate)
                     ReaderSwitches(prefs, onUpdate)
                     appearance.NrListRow(NrRowSpec(stringResource(R.string.reader_settings_reset_label),
-                        enabled = prefs != ReaderPreferences.DEFAULT, onClick = onReset))
+                        enabled = prefs != ReaderSettings.DEFAULT, onClick = onReset))
                 }
             }
         }
@@ -144,7 +144,7 @@ private fun PaperChoice(theme: ReaderTheme, selected: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun NrAppearance.ReaderTypography(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+private fun NrAppearance.ReaderTypography(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     val locale = LocalConfiguration.current.locales[0]
     ListGroupHeader(stringResource(R.string.reader_settings_font_label))
     NrSegments(NrChoiceGroup(ReaderFont.entries.map { NrChoice(it, stringResource(it.labelResource())) }, prefs.font),
@@ -158,7 +158,7 @@ private fun NrAppearance.ReaderTypography(prefs: ReaderPreferences, update: Read
 }
 
 @Composable
-private fun ReaderSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+private fun ReaderSwitches(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     ListGroupHeader(stringResource(R.string.reader_settings_screen_heading))
     ReaderDisplaySwitches(prefs, update)
     ListGroupHeader(stringResource(R.string.reader_settings_discussions_heading))
@@ -166,13 +166,13 @@ private fun ReaderSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUp
 }
 
 @Composable
-internal fun ReaderJustification(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+internal fun ReaderJustification(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_justify_label), prefs.justify,
         { value -> update { it.copy(justify = value) } })
 }
 
 @Composable
-internal fun ReaderDisplaySwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+internal fun ReaderDisplaySwitches(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_keep_screen_on_label), prefs.keepScreenOn,
         { value -> update { it.copy(keepScreenOn = value) } })
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
@@ -180,7 +180,7 @@ internal fun ReaderDisplaySwitches(prefs: ReaderPreferences, update: ReaderPrefe
 }
 
 @Composable
-internal fun ReaderDiscussionSwitches(prefs: ReaderPreferences, update: ReaderPreferencesUpdate) {
+internal fun ReaderDiscussionSwitches(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_inline_comments_label), prefs.inTextComments,
         { value -> update { it.copy(inTextComments = value) } })
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,

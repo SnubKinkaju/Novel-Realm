@@ -1,17 +1,13 @@
 package com.novelrealm.mobile.feature.explore.globalsearch
 
-import androidx.compose.runtime.mutableStateOf
-import com.novelrealm.mobile.core.data.sheetreport.KnownNovel
-import com.novelrealm.mobile.core.data.sheetreport.SourcePage
-import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryUiState
-import com.novelrealm.mobile.feature.explore.shelving.BrowseMembership
+import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +25,10 @@ class GlobalSearchScreenScreenshotTest {
     @Test
     fun eachSourceShowsWhatItsSearchFound() {
         val novels = listOf("La Mer des brumes", "Marées d’automne", "Le Phare", "Sel et sable")
-            .mapIndexed { index, title -> SNovel("/novels/$index", title, thumbnailUrl = "cover-$index") }
+            .mapIndexed { index, title ->
+                MutableStateFlow(networkNovel(title, url = "/novels/$index").copy(id = index + 1L,
+                    thumbnailUrl = "cover-$index"))
+            }
         val state = GlobalSearchUiState(searchQuery = "mer", items = listOf(
             SourceSearch(SourceEntry(1, "Brumes et Lanternes", "fr", true, pinned = true),
                 SearchItemResult.Success(novels)),
@@ -40,16 +39,10 @@ class GlobalSearchScreenScreenshotTest {
                 SearchItemResult.Success(emptyList())),
         ))
 
-        val library = BrowseLibraryUiState(ids = setOf(2L), known = mapOf(
-            SourcePage(1, "/novels/0") to KnownNovel(1, 10, averageRating = 4.2, ratingCount = 3, readerCount = 12),
-            SourcePage(1, "/novels/1") to KnownNovel(2, 20),
-        ))
-
-        val membership = BrowseMembership(mutableStateOf(library)) {}
-        val links = GlobalSearchLinks(GlobalSearchNavigation({}, { _, _, _ -> }, { _, _ -> }), membership)
+        val navigation = GlobalSearchNavigation({}, {}, { _, _ -> })
 
         screenshots.capture("global-search") {
-            GlobalSearchContent(state, links, {})
+            GlobalSearchContent(state, navigation, {})
         }
     }
 }

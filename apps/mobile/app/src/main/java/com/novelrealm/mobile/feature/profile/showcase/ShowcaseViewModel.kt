@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.ShowcaseNovelResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.data.library.entry.LibraryRepository
+import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
@@ -18,11 +20,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The novels the library of the phone may list at most. */
+private const val LIBRARY_LIMIT = 1_000L
+
+/**
+ * The novels a member shows on their profile, picked among those already shown and the library of the phone (decision
+ * D13). A novel the server does not know yet is linked at once when picked, and joins the selection by its server id.
+ */
 class ShowcaseViewModel(
     private val memberId: Long,
     private val handle: SavedStateHandle,
     private val members: MemberRepository,
-    private val library: LibraryRepository,
+    private val picks: CommunityPickRepository,
+    private val links: AwaitNovelLink,
 ) : ViewModel() {
     private val state = MutableStateFlow(ShowcaseUiState())
     val uiState: StateFlow<ShowcaseUiState> = state.asStateFlow()
@@ -50,44 +60,59 @@ class ShowcaseViewModel(
     }
 
     private suspend fun loadBooks(chosen: List<ShowcaseNovelResponse>) {
-        when (val result = library.getLibrary()) {
-            is ApiResult.Error -> state.update { it.copy(error = result) }
-            is ApiResult.Success -> {
-                val libraryBooks = result.data.map { entry ->
-                    val novel = entry.novel
-                    ShowcaseNovelResponse(author = novel.author, coverImageUrl = novel.coverImageUrl,
-                        id = novel.id, title = novel.title)
-                }
+        val original = chosen.map { it.id }
+        val library = picks.novels("", LIBRARY_LIMIT).filter { it.favorite }.map(::showcaseBook)
+        val books = chosen + library.filter { book -> chosen.none { it.id == book.id } }
+        val selected = handle.get<LongArray>("chosen")?.filter { id -> books.any { it.id == id && id > 0 } }
+            ?: original
 
-                val original = chosen.map { it.id }
-                val books = (chosen + libraryBooks).distinctBy { it.id }
-                val available = books.mapTo(mutableSetOf()) { it.id }
-                val selected = handle.get<LongArray>("chosen")?.filter { it in available } ?: original
-                state.value = ShowcaseUiState(books, original, selected)
-            }
-        }
+        state.value = ShowcaseUiState(books, original, selected)
     }
 
     private fun toggle(id: Long) {
         val current = state.value
 
-        if (current.saving || current.books.orEmpty().none { it.id == id }) return
+        if (current.saving || current.linking != null || current.books.orEmpty().none { it.id == id }) return
 
-        val selected = when {
-            id in current.selected -> current.selected - id
-            current.selected.size < MAX_SHOWCASE -> current.selected + id
-            else -> return
+        when {
+            id < 0 -> link(id) { linked -> toggle(linked) }
+            id in current.selected -> select(current.selected - id)
+            current.selected.size < MAX_SHOWCASE -> select(current.selected + id)
         }
-
-        select(selected)
     }
 
     private fun replace(outgoing: Long, incoming: Long) {
         val current = state.value
 
-        if (current.books.orEmpty().none { it.id == incoming }) return
+        if (current.linking != null || current.books.orEmpty().none { it.id == incoming }) return
+
+        if (incoming < 0) return link(incoming) { linked -> replace(outgoing, linked) }
 
         select(current.selected.replacing(outgoing, incoming))
+    }
+
+    /**
+     * Asks the server's id of the novel of the phone [localId], made negative, then hands it to [then] once the book
+     * carries it.
+     */
+    private fun link(localId: Long, then: (Long) -> Unit) {
+        state.update { it.copy(linking = localId, unlinked = false) }
+        viewModelScope.launch {
+            val serverId = links.await(-localId)?.serverNovelId
+
+            state.update { current ->
+                val books = current.books.orEmpty()
+                val linked = when {
+                    serverId == null -> books
+                    books.any { it.id == serverId } -> books.filter { it.id != localId }
+                    else -> books.map { if (it.id == localId) it.copy(id = serverId) else it }
+                }
+
+                current.copy(books = linked, linking = null, unlinked = serverId == null)
+            }
+
+            serverId?.let(then)
+        }
     }
 
     private fun select(selected: List<Long>) {
@@ -114,9 +139,15 @@ class ShowcaseViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val handle = createSavedStateHandle()
+                val books = appContainer().communityBooks
+
                 ShowcaseViewModel(handle.toRoute<ShowcaseRoute>().userId, handle, appContainer().memberRepository,
-                    appContainer().libraryRepository)
+                    books.picks, books.links)
             }
         }
     }
 }
+
+/** A novel of the library, by the server's id once the link lane gave it, else by its own id made negative. */
+private fun showcaseBook(novel: PickNovel) = ShowcaseNovelResponse(author = novel.author.orEmpty(),
+    coverImageUrl = novel.cover, id = novel.serverNovelId ?: -novel.novelId, novelRef = null, title = novel.title)

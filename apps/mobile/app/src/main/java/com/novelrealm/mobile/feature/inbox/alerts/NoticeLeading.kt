@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
@@ -32,9 +31,6 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
-import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_SQUARE
-import com.novelrealm.mobile.core.ui.novel.CoverFrame
-import com.novelrealm.mobile.core.ui.novel.NovelCover
 
 private val NoticeLeadingSize = NrAvatarSize.list
 private val StackedSize = 28.dp
@@ -43,31 +39,19 @@ private val BadgeIconSize = 11.dp
 private val BadgeRing = 2.dp
 
 /**
- * The leading slot of a row: who acted, or the cover of the novel, with the kind of the event on its corner. The
+ * The leading slot of a row: who acted, with the kind of the event on its corner. The
  * overlapping pieces are cut out of each other by a [ring] of the row's own background, which changes as it is read.
  */
 @Composable
-internal fun NoticeLeading(group: NoticeGroup, cover: String?, events: NoticeEvents, ring: Color) {
+internal fun NoticeLeading(group: NoticeGroup, events: NoticeEvents, ring: Color) {
     Box(Modifier.size(NoticeLeadingSize)) {
         when {
-            group.lead.kind == KIND_CHAPTER -> ChapterCover(group, cover, events.openNovel)
             group.actors.size > 1 -> AvatarStack(group.actors, ring)
             else -> ActorAvatar(group.actors.firstOrNull(), events.openMember)
         }
 
         KindBadge(group.lead.kind, ring)
     }
-}
-
-@Composable
-private fun ChapterCover(group: NoticeGroup, cover: String?, openNovel: (Long) -> Unit) {
-    val novel = group.lead.novelId
-    val openNovelLabel = stringResource(R.string.inbox_notice_open_novel_description)
-    val open = if (novel == null) Modifier else
-        Modifier.clickable(role = Role.Button, onClickLabel = openNovelLabel) { openNovel(novel) }
-
-    NovelCover(cover, group.lead.novelTitle, open.size(NoticeLeadingSize), CoverFrame(COVER_RATIO_SQUARE, NrShape.tiny,
-        fallbackTitle = group.lead.novelTitle, artworkKey = novel?.toString()))
 }
 
 @Composable
@@ -104,6 +88,5 @@ private fun badgeOf(kind: String): Pair<ImageVector, Color> = when (kind) {
     KIND_REACTION -> Icons.Filled.Favorite to Accents.crimson.base
     KIND_FOLLOWER, KIND_REQUEST -> Icons.Filled.PersonAdd to Accents.azure.base
     KIND_ACCEPTED -> Icons.Filled.HowToReg to Accents.azure.base
-    KIND_CHAPTER -> Icons.AutoMirrored.Filled.MenuBook to Accents.emerald.base
     else -> Icons.Filled.Notifications to Accents.amber.base
 }

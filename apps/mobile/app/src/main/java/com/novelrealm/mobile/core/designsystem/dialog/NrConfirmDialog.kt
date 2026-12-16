@@ -54,8 +54,9 @@ data class NrConfirmation(val title: String, val message: String, val confirmLab
     internal val canConfirm get() = enabled && !busy && (requiredText == null || input.text == requiredText)
 }
 
+/** The answers of a confirmation; [onDismiss], a tap beside it or back, is [onCancel] unless the cancel does more. */
 data class NrConfirmEvents(val onConfirm: () -> Unit, val onCancel: () -> Unit,
-    val onInput: (TextFieldValue) -> Unit = {})
+    val onInput: (TextFieldValue) -> Unit = {}, val onDismiss: () -> Unit = onCancel)
 
 @Composable
 fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: Modifier = Modifier,
@@ -68,7 +69,7 @@ fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: M
         }
     }
 
-    Dialog(onDismissRequest = { if (!prompt.busy) events.onCancel() }) {
+    Dialog(onDismissRequest = { if (!prompt.busy) events.onDismiss() }) {
         val focus = remember { FocusRequester() }
         SideEffect(Unit) { focus.requestFocus() }
         NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal),

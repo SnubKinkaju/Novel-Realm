@@ -22,7 +22,7 @@ fun ProfileActivityPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     val onAction: (ProfileActivityAction) -> Unit = { action ->
         when (action) {
             is ProfileActivityAction.Open -> args.navigation.open(ProfileContentNavigation.Publication(action.post.id))
-            is ProfileActivityAction.OpenNovel -> args.navigation.onNovel(action.novelId)
+            is ProfileActivityAction.OpenNovel -> args.navigation.onNovel(action.novel)
             else -> viewModel.onAction(action)
         }
     }

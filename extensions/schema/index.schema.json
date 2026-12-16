@@ -28,6 +28,7 @@
         "language": { "type": "string" },
         "theme": { "type": "string" },
         "kotlin": { "type": "string" },
+        "identity": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "The key of the site whose novels this one shares, from its site file; absent for a site that is its own family." },
         "icon": { "$ref": "#/$defs/icon" }
       }
     },

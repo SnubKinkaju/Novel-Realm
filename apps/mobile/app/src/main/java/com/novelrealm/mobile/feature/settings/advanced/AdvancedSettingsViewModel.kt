@@ -26,10 +26,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.sitenetwork.NetworkSettingsStore
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
+import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.di.appContainer
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,20 +42,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Mihon's Advanced > Network: clearing the cookies and the data of the WebView, the DNS over HTTPS provider and the
- * verbose logging, which apply from the next start of the app, and the user agent of the sites, which applies to the
- * next request.
+ * Mihon's Advanced: the verbose logging and, in its Network group, the DNS over HTTPS provider, which apply from the
+ * next start of the app; the clearing of the cookies and of the WebView's data; and the user agent of the sites,
+ * which applies to the next request.
  */
 internal class AdvancedSettingsViewModel(
-    private val settings: NetworkSettingsStore,
+    private val settings: NetworkPreferences,
     private val browsing: SiteBrowsingStore,
 ) : ViewModel() {
 
     private val notices = MutableStateFlow<List<NrNotice>>(emptyList())
 
-    val uiState: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, notices) { network, shown ->
-        AdvancedSettingsUiState(network.doh, network.userAgent ?: browsing.defaultUserAgent(),
-            network.userAgent != null, network.verboseLogging, shown)
+    val uiState: StateFlow<AdvancedSettingsUiState> = combine(
+        settings.dohProvider.changes(),
+        settings.defaultUserAgent.changes(),
+        settings.verboseLogging.changes(),
+        notices,
+    ) { doh, userAgent, verbose, shown ->
+        AdvancedSettingsUiState(DohProvider.fromId(doh), userAgent.ifEmpty { browsing.defaultUserAgent() },
+            userAgent.isNotEmpty(), verbose, shown)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AdvancedSettingsUiState())
 
     fun onAction(action: AdvancedSettingsAction) {
@@ -64,14 +70,11 @@ internal class AdvancedSettingsViewModel(
                 notify(R.string.settings_cookies_cleared_message)
             }
             AdvancedSettingsAction.ClearWebViewData -> clearWebViewData()
-            is AdvancedSettingsAction.ChooseDoh -> if (action.provider != settings.settings.value.doh) {
-                settings.setDoh(action.provider)
-                notify(R.string.settings_restart_required_message)
-            }
+            is AdvancedSettingsAction.ChooseDoh -> chooseDoh(action.provider)
             is AdvancedSettingsAction.EditUserAgent -> editUserAgent(action.userAgent)
-            AdvancedSettingsAction.ResetUserAgent -> settings.setUserAgent("")
+            AdvancedSettingsAction.ResetUserAgent -> settings.defaultUserAgent.delete()
             is AdvancedSettingsAction.SetVerboseLogging -> {
-                settings.setVerboseLogging(action.on)
+                settings.verboseLogging.set(action.on)
                 notify(R.string.settings_restart_required_message)
             }
             is AdvancedSettingsAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
@@ -84,11 +87,25 @@ internal class AdvancedSettingsViewModel(
         notify(if (cleared) R.string.settings_webview_data_cleared_message else R.string.settings_clear_failed_message)
     }
 
-    // The default typed back is no choice of the member's: it follows the WebView's version from then on.
-    private fun editUserAgent(userAgent: String) {
-        val chosen = if (userAgent.trim() == browsing.defaultUserAgent()) "" else userAgent
+    private fun chooseDoh(provider: DohProvider?) {
+        val id = provider?.id ?: NetworkPreferences.DOH_DISABLED
 
-        if (!settings.setUserAgent(chosen)) notify(R.string.settings_user_agent_invalid_message)
+        if (id == settings.dohProvider.get()) return
+
+        settings.dohProvider.set(id)
+        notify(R.string.settings_restart_required_message)
+    }
+
+    // The default typed back is no choice of the member's: it follows the WebView's version from then on, as a blank
+    // one does. A value no header can carry is refused and the previous one kept.
+    private fun editUserAgent(userAgent: String) {
+        val chosen = userAgent.trim()
+
+        when {
+            chosen.isEmpty() || chosen == browsing.defaultUserAgent() -> settings.defaultUserAgent.delete()
+            browsing.acceptsUserAgent(chosen) -> settings.defaultUserAgent.set(chosen)
+            else -> notify(R.string.settings_user_agent_invalid_message)
+        }
     }
 
     private fun notify(@StringRes message: Int) {
@@ -100,7 +117,7 @@ internal class AdvancedSettingsViewModel(
             initializer {
                 val container = appContainer()
 
-                AdvancedSettingsViewModel(container.networkSettingsStore, container.siteBrowsingStore)
+                AdvancedSettingsViewModel(container.networkPreferences, container.siteBrowsingStore)
             }
         }
     }

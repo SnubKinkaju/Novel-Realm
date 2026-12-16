@@ -1,0 +1,198 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/data/category.sq.
+-- Modified for Novel Realm: a uuid that names the category on every device; an order that two devices may share, ties
+-- sorted by uuid; a stamp per field; a final soft delete; the placeholder a membership creates before its category
+-- arrives; the server's id of a shared shelf; the sync flags and the statements that apply a pulled or echoed value.
+import kotlin.Boolean;
+
+CREATE TABLE category(
+    id INTEGER NOT NULL PRIMARY KEY,
+    uuid TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    name_modified_at INTEGER NOT NULL DEFAULT 0,
+    `order` INTEGER NOT NULL,
+    order_modified_at INTEGER NOT NULL DEFAULT 0,
+    flags INTEGER NOT NULL,
+    flags_modified_at INTEGER NOT NULL DEFAULT 0,
+    deleted_at INTEGER,
+    server_category_id INTEGER,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_version INTEGER NOT NULL DEFAULT 0
+);
+
+-- The system category, Mihon's "Default"
+INSERT OR IGNORE INTO category(id, uuid, name, `order`, flags) VALUES (0, '', '', -1, 0);
+
+CREATE TRIGGER IF NOT EXISTS system_category_delete_trigger BEFORE DELETE
+ON category
+BEGIN SELECT CASE
+    WHEN old.id <= 0 THEN
+        RAISE(ABORT, "System category can't be deleted")
+    END;
+END;
+
+getCategory:
+SELECT *
+FROM category
+WHERE id = :id;
+
+getCategoryByUuid:
+SELECT *
+FROM category
+WHERE uuid = :uuid;
+
+-- What every screen lists: alive, and named, which a placeholder is not until its category arrives.
+getCategories:
+SELECT *
+FROM category
+WHERE deleted_at IS NULL
+AND (id = 0 OR name_modified_at > 0)
+ORDER BY `order`, uuid;
+
+getCategoriesByNovelId:
+SELECT category.*
+FROM category
+JOIN novel_category ON category.id = novel_category.category_id
+WHERE novel_category.novel_id = :novelId
+AND novel_category.member = 1
+AND category.deleted_at IS NULL
+AND category.name_modified_at > 0
+ORDER BY category.`order`, category.uuid;
+
+getCategoriesByNovelIds:
+SELECT novel_category.novel_id, category.*
+FROM category
+JOIN novel_category ON category.id = novel_category.category_id
+WHERE novel_category.novel_id IN :novelIds
+AND novel_category.member = 1
+AND category.deleted_at IS NULL
+AND category.name_modified_at > 0
+ORDER BY novel_category.novel_id, category.`order`, category.uuid;
+
+getUserCategoryIds:
+SELECT id
+FROM category
+WHERE id > 0
+AND deleted_at IS NULL
+ORDER BY `order`, uuid;
+
+-- The write funnel of a new category. The position is taken inside the insert, so two categories created at once
+-- cannot claim the same one.
+insert:
+INSERT INTO category(uuid, name, name_modified_at, `order`, order_modified_at, flags, flags_modified_at, sync_dirty,
+    sync_version)
+SELECT :uuid, :name, :stamp, coalesce(max(`order`), -1) + 1, :stamp, :flags, :stamp, 1, 1
+FROM category
+WHERE deleted_at IS NULL;
+
+-- A category a pulled membership names before the category itself arrives: hidden until it has a name, never pushed.
+insertPlaceholder:
+INSERT INTO category(uuid, name, `order`, flags)
+VALUES (:uuid, '', 0, 0)
+ON CONFLICT(uuid) DO NOTHING;
+
+updateName:
+UPDATE category
+SET name = :name, name_modified_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+updateOrder:
+UPDATE category
+SET `order` = :order, order_modified_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+updateFlags:
+UPDATE category
+SET flags = :flags, flags_modified_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id;
+
+updateAllFlags:
+UPDATE category
+SET flags = :flags, flags_modified_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id > 0
+AND deleted_at IS NULL;
+
+delete:
+UPDATE category
+SET deleted_at = :stamp, sync_dirty = 1, sync_version = sync_version + 1
+WHERE id = :id
+AND id > 0
+AND deleted_at IS NULL;
+
+setServerId:
+UPDATE category
+SET server_category_id = :serverCategoryId
+WHERE uuid = :uuid;
+
+-- The shelves of the debug seed, whose uuids begin with 00000000-5eed-, never leave the phone, as its novels.
+getDirtyCategories:
+SELECT *
+FROM category
+WHERE sync_dirty = 1
+AND id > 0
+AND name_modified_at > 0
+AND uuid NOT LIKE '00000000-5eed-%';
+
+clearDirty:
+UPDATE category
+SET sync_dirty = 0
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+markStampedDirty:
+UPDATE category
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE id > 0
+AND name_modified_at > 0;
+
+nameFromSync:
+UPDATE category
+SET name = :value, name_modified_at = :at
+WHERE uuid = :uuid
+AND (:at > name_modified_at OR (:at = name_modified_at AND name IS NOT :value));
+
+orderFromSync:
+UPDATE category
+SET `order` = :value, order_modified_at = :at
+WHERE uuid = :uuid
+AND (:at > order_modified_at OR (:at = order_modified_at AND `order` IS NOT :value));
+
+flagsFromSync:
+UPDATE category
+SET flags = :value, flags_modified_at = :at
+WHERE uuid = :uuid
+AND (:at > flags_modified_at OR (:at = flags_modified_at AND flags IS NOT :value));
+
+-- A deletion is final: it wins over any later rename, and a second deletion keeps the first time.
+deletedFromSync:
+UPDATE category
+SET deleted_at = :deletedAt
+WHERE uuid = :uuid
+AND id > 0
+AND deleted_at IS NULL;
+
+nameFromEcho:
+UPDATE category
+SET name = :value, name_modified_at = :at
+WHERE uuid = :uuid
+AND sync_version = :syncVersion;
+
+orderFromEcho:
+UPDATE category
+SET `order` = :value, order_modified_at = :at
+WHERE uuid = :uuid
+AND sync_version = :syncVersion;
+
+flagsFromEcho:
+UPDATE category
+SET flags = :value, flags_modified_at = :at
+WHERE uuid = :uuid
+AND sync_version = :syncVersion;

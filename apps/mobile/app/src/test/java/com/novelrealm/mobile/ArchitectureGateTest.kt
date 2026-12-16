@@ -20,7 +20,7 @@ private val ALLOWED = mapOf(
     "core" to emptySet(),
 )
 
-private val CORE_CONCERNS = setOf("network", "sitenetwork", "data", "designsystem", "ui")
+private val CORE_CONCERNS = setOf("network", "sitenetwork", "data", "database", "designsystem", "ui", "preference")
 private val APP_SEES_OF_A_FEATURE = listOf("Route", "Navigation", "Screen")
 private val GENERATED_APIS = listOf("$CLIENT.api", "$CLIENT.infrastructure")
 private val HTTP_LIBRARIES = listOf("retrofit2", "okhttp3")

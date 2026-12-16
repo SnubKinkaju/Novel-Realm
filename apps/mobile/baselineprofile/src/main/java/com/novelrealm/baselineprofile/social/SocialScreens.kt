@@ -8,7 +8,6 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
-import com.novelrealm.baselineprofile.journey.PROFILE_AVATAR
 import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.TARGET_PACKAGE
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
@@ -251,7 +250,7 @@ fun UiDevice.browseMemberLists() {
     clickUntil(MEMBER_ROW, "the members followed") { findObject(FOLLOWING_TAB) }
     flingList("the members followed")
     pressBack()
-    await(PROFILE_AVATAR, "the profile after its member lists")
+    await(PROFILE_QUOTES_TAB, "the profile after its member lists")
 }
 
 private fun UiDevice.flingList(what: String, times: Int = LIST_FLINGS) {

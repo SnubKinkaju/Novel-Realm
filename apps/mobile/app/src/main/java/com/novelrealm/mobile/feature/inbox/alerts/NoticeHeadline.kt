@@ -7,8 +7,6 @@ internal data class NoticeHeadline(val text: UiText, val strong: List<UiText> = 
 
 /** A notice headline is one translated sentence; the actor arguments are styled by range in the screen. */
 internal fun NoticeGroup.headline(): NoticeHeadline {
-    if (lead.kind == KIND_CHAPTER) return chapterHeadline()
-
     val actors = actors.mapNotNull { it.pseudo?.takeIf(String::isNotBlank) }
     val actor = UiText.Resource(R.string.inbox_notice_someone_name)
     val first = actors.firstOrNull()?.let { UiText.Raw(it) } ?: actor
@@ -41,12 +39,5 @@ private fun NoticeGroup.groupedHeadline(first: UiText, resources: GroupedHeadlin
             NoticeHeadline(UiText.Resource(resources.two, listOf(first, second)), listOf(first, second))
         else -> NoticeHeadline(UiText.Plural(resources.many, others, listOf(first, others)), listOf(first))
     }
-}
-
-private fun NoticeGroup.chapterHeadline(): NoticeHeadline {
-    val title = lead.novelTitle?.takeIf(String::isNotBlank)?.let { UiText.Raw(it) }
-        ?: UiText.Resource(R.string.inbox_notice_novel_fallback)
-
-    return NoticeHeadline(title, listOf(title))
 }
 

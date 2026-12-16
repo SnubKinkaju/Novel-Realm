@@ -9,7 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/browse/SourcesScreen.kt
 // (SourceOptionsDialog).
-// Modified for Novel Realm: every source can be hidden, there being no local source.
+// Modified for Novel Realm: every source can be hidden, there being no local source. The title is Mihon's visualName,
+// the name alone for a source without a language.
 package com.novelrealm.mobile.feature.explore.sources
 
 import androidx.compose.foundation.clickable
@@ -30,9 +31,10 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 internal fun SourceOptionsDialog(source: SourceEntry, onAction: (SourcesAction) -> Unit,
     modifier: Modifier = Modifier) {
     val close = { onAction(SourcesAction.CloseOptions) }
+    val title = if (source.lang.isEmpty()) source.name else "${source.name} (${source.lang.uppercase()})"
 
     AlertDialog(onDismissRequest = close, confirmButton = {}, modifier = modifier,
-        title = { NrText(NrTextRole.Title, "${source.name} (${source.lang.uppercase()})") },
+        title = { NrText(NrTextRole.Title, title) },
         text = {
             Column {
                 OptionText(stringResource(if (source.pinned) R.string.explore_unpin_description

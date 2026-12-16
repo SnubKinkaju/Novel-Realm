@@ -20,7 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterNotFoundException;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
@@ -37,7 +37,7 @@ class ChapterParticipantServiceTest {
     private static final long OTHER_CHAPTER_ID = 5L;
 
     private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final MentionSuggestionService mentionSuggestions = mock(MentionSuggestionService.class);
     private final ChapterParticipantService service =

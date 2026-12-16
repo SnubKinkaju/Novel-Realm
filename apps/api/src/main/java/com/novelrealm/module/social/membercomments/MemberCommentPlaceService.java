@@ -3,76 +3,59 @@ package com.novelrealm.module.social.membercomments;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.membercomments.MemberCommentResponse.MemberCommentKind;
 import com.novelrealm.module.social.membercomments.MemberCommentResponse.MemberMentionResponse;
 import com.novelrealm.module.social.membercomments.MemberCommentsService.MemberCommentRow;
 
 /**
  * Finishes a page of comments: the passage a passage comment hangs on, and the mentions of the open comments. A
- * passage comment keeps the start of its block when it is written, and the text of no chapter is read for it; one
- * written before is resolved on the current text of its chapter as the reader does, the texts loading only for the
- * chapters of those comments. On a chapter read on its site, which the server holds no text of, it stands where it was
- * written, without an excerpt.
+ * passage comment stands where it was written, with the start of its block it kept then; the server holds no text of
+ * a chapter, so one written before the excerpts were kept has none.
  */
 @Service
 class MemberCommentPlaceService {
 
-    /** Enough to recognise the paragraph, not to read it again: the length of the excerpt a comment keeps. */
-    private static final int EXCERPT_LENGTH = 150;
-    private static final String ELLIPSIS = "…";
     private static final long NO_ID = -1;
 
-    private final ChapterCatalogService chapters;
     private final JdbcClient jdbc;
+    private final LocatorService locators;
 
-    MemberCommentPlaceService(ChapterCatalogService chapters, JdbcClient jdbc) {
-        this.chapters = chapters;
+    MemberCommentPlaceService(JdbcClient jdbc, LocatorService locators) {
         this.jdbc = jdbc;
+        this.locators = locators;
     }
 
     List<MemberCommentResponse> describe(List<MemberCommentRow> rows) {
-        Map<Long, List<String>> blocks = blocks(rows);
         Map<String, List<MemberMentionResponse>> mentions = mentions(rows);
+        LocatorProjection located = locators.locate(rows.stream().map(MemberCommentRow::place).toList(),
+                MemberCommentRow.Place::novelId, MemberCommentRow.Place::chapterId);
 
-        return rows.stream().map(row -> describe(row, blocks.get(row.place().chapterId()),
-                mentions.getOrDefault(key(row.kind(), row.id()), List.of()))).toList();
+        return rows.stream().map(row -> describe(row, mentions.getOrDefault(key(row.kind(), row.id()), List.of()),
+                located)).toList();
     }
 
-    private static MemberCommentResponse describe(MemberCommentRow row, @Nullable List<String> blocks,
-            List<MemberMentionResponse> mentions) {
+    private static MemberCommentResponse describe(
+            MemberCommentRow row, List<MemberMentionResponse> mentions, LocatorProjection located) {
         var anchor = row.anchor();
-        var passage = anchor.kept() ? new Passage(anchor.storedIndex(), anchor.excerpt()) : resolved(row, blocks);
         var content = row.content();
         var place = row.place();
         var standing = row.standing();
 
         return new MemberCommentResponse(row.id(), row.kind(), place.novelId(), place.novelTitle(), place.coverUrl(),
-                place.chapterId(), place.chapterNumber(), place.chapterTitle(), passage.index(),
-                content == null ? null : passage.excerpt(),
+                place.chapterId(), place.chapterNumber(), place.chapterTitle(), anchor.storedIndex(),
+                content == null ? null : anchor.excerpt(),
                 content == null ? null : content.body(), content == null ? null : content.gifUrl(),
                 content == null ? null : content.gifPreviewUrl(), content == null ? List.of() : mentions,
                 standing.reply(), standing.edited(), standing.likes(), standing.replyCount(), standing.createdAt(),
-                content == null, standing.spoiler(), anchor.hash(), anchor.prevHash(), anchor.nextHash());
-    }
-
-    private Map<Long, List<String>> blocks(List<MemberCommentRow> rows) {
-        List<Long> ids = rows.stream().filter(row -> row.kind() == MemberCommentKind.PASSAGE && !row.anchor().kept())
-                .map(row -> row.place().chapterId()).distinct().toList();
-
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-
-        return chapters.contentsByIds(ids).entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> ChapterCatalogService.splitBlocks(entry.getValue())));
+                content == null, standing.spoiler(), anchor.hash(), anchor.prevHash(), anchor.nextHash(),
+                located.novel(place.novelId(), place.chapterId()), located.chapter(place.chapterId()));
     }
 
     private Map<String, List<MemberMentionResponse>> mentions(List<MemberCommentRow> rows) {
@@ -111,39 +94,5 @@ class MemberCommentPlaceService {
 
     private static String key(MemberCommentKind kind, long id) {
         return kind.name() + ":" + id;
-    }
-
-    /** Where the passage stands in the current text and its start, or nothing for a chapter comment or a passage gone. */
-    private static Passage resolved(MemberCommentRow row, @Nullable List<String> blocks) {
-        var anchor = row.anchor();
-
-        if (row.kind() != MemberCommentKind.PASSAGE || blocks == null || anchor.storedIndex() == null
-                || anchor.hash() == null) {
-            return Passage.NONE;
-        }
-
-        if (blocks.isEmpty()) {
-            return new Passage(anchor.storedIndex(), null);
-        }
-
-        int index = ChapterCatalogService.resolveBlock(blocks, anchor.storedIndex(), anchor.hash()).blockIndex();
-
-        return index < 0 ? Passage.NONE : new Passage(index, excerpt(blocks.get(index)));
-    }
-
-    /** The block a passage comment points at and the start of that block, both null on a chapter comment. */
-    private record Passage(@Nullable Integer index, @Nullable String excerpt) {
-
-        static final Passage NONE = new Passage(null, null);
-    }
-
-    private static String excerpt(String block) {
-        String cleaned = Objects.requireNonNullElse(block, "").strip();
-
-        if (cleaned.length() <= EXCERPT_LENGTH) {
-            return cleaned;
-        }
-
-        return cleaned.substring(0, EXCERPT_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
     }
 }

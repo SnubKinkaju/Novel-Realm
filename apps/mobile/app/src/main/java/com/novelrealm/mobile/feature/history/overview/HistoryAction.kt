@@ -1,21 +1,23 @@
 package com.novelrealm.mobile.feature.history.overview
 
-import com.novelrealm.mobile.core.data.history.HiddenReading
+import com.novelrealm.mobile.core.data.history.HistoryWithRelations
 
 sealed interface HistoryAction {
-    data object OpenExplore : HistoryAction
-    /** The page shows again: it reloads only when what it holds is stale. */
-    data object Resume : HistoryAction
-    data object Refresh : HistoryAction
-    data object Disconnected : HistoryAction
-    data object LoadMore : HistoryAction
-    data object CancelClear : HistoryAction
-    data object AskClearAll : HistoryAction
-    data class Hide(val chapterId: Long, val readAt: String) : HistoryAction
-    data class Resolve(val reading: HiddenReading, val undo: Boolean) : HistoryAction
-    data class AskClearEntry(val chapterId: Long) : HistoryAction
-    data class ConfirmClear(val wholeNovel: Boolean = false) : HistoryAction
-    data class AddToLibrary(val novelId: Long) : HistoryAction
+    /** The query of the search, null once it closes. */
+    data class Search(val query: String?) : HistoryAction
+
+    /** Opens the chapter to read after [chapterId] of [novelId]: itself while it is not read through. */
+    data class Resume(val novelId: Long, val chapterId: Long) : HistoryAction
+
+    /** Opens the chapter to read after the last reading of History, as a new tap on its tab asks. */
+    data object ResumeLast : HistoryAction
+    data object Opened : HistoryAction
     data class OpenNovel(val novelId: Long) : HistoryAction
-    data class OpenReader(val novelId: Long, val chapterId: Long) : HistoryAction
+    data class ShowDialog(val dialog: HistoryDialog) : HistoryAction
+    data object DismissDialog : HistoryAction
+
+    /** Removes [history] from History, or the whole novel when [everything]. */
+    data class Remove(val history: HistoryWithRelations, val everything: Boolean) : HistoryAction
+    data object RemoveAll : HistoryAction
+    data class NoticeShown(val id: String) : HistoryAction
 }

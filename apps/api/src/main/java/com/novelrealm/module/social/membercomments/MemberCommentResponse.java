@@ -5,6 +5,9 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
+
 /**
  * A comment a member wrote under a chapter or on a passage, placed in its novel and chapter for their profile. Past the
  * progress of the viewer it is gated: {@code spoilerHidden} is true and the text, the passage, the GIF and the mentions
@@ -12,7 +15,9 @@ import org.jspecify.annotations.Nullable;
  * {@code spoiler} says its author marked it as a spoiler, which the clients still veil with one tap once it is open.
  * A passage comment quotes the start of its block as kept when it was written, and {@code blockIndex} is the index of
  * the block then, a hint the app resolves with {@code textHash}, {@code prevHash} and {@code nextHash}; one written
- * before its excerpt was kept is placed on the current text of the chapter instead.
+ * before its excerpt was kept quotes nothing. {@code novelRef} locates
+ * the edition of the chapter at its source and {@code chapterRef} the chapter, null for a chapter without an address
+ * there.
  */
 public record MemberCommentResponse(
         long id,
@@ -38,7 +43,9 @@ public record MemberCommentResponse(
         boolean spoiler,
         @Nullable String textHash,
         @Nullable String prevHash,
-        @Nullable String nextHash
+        @Nullable String nextHash,
+        @Nullable NovelRefResponse novelRef,
+        @Nullable ChapterRefResponse chapterRef
 ) {
 
     public enum MemberCommentKind { CHAPTER, PASSAGE }

@@ -18,7 +18,8 @@ class MessagePreviewTest {
     private val peer = DirectMemberResponse(null, 2, "Margaux")
     private val text = PendingMessage.from(MessageDraft("Tu as lu\n\nle  dernier ?")).bubble(1, 2)
     private val chat = DirectConversationResponse(false, 1, text, peer, false, false, ConversationStatus.ACTIVE, 0)
-    private val book = MessageShareResponse(null, 3, 12, null, 5, "Le Nom du vent", null, null, false, false)
+    private val book =
+        MessageShareResponse(null, 3, 12, null, null, 5, null, "Le Nom du vent", null, null, false, false)
 
     @Test
     fun aSharedPostNamesItsAuthorOrSaysItIsGone() {

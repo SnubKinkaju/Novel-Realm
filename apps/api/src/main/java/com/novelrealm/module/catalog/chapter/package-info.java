@@ -1,4 +1,4 @@
-/** The chapters and their blocks: what other modules read of them, and what the ingestion writes. */
+/** The chapters: what other modules read of them, by their permanent ids. */
 @NamedInterface("chapter")
 @NullMarked
 package com.novelrealm.module.catalog.chapter;

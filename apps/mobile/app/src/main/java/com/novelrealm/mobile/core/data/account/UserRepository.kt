@@ -17,7 +17,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -42,9 +41,8 @@ enum class ImageKind(val maxMegabytes: Int) {
 /**
  * The signed-in user's account, and the other users as the mentions suggest them.
  *
- * `PATCH /users/me` tells an absent field from a null one, and a null `preferences` would erase them: a profile update
- * and a preferences update each send only their own fields, the others being left out of the body because they keep
- * their default value.
+ * `PATCH /users/me` leaves an absent field as it is: an update sends only its own fields, the others being left out of
+ * the body because they keep their default value.
  */
 class UserRepository(
     private val profileApi: ProfileApi,
@@ -58,7 +56,7 @@ class UserRepository(
 
     /**
      * The account, as `GET /users/me` answers it. A read asked while another is under way waits for its answer instead
-     * of sending its own: the start of a session reads the account for its language and for its library update at once.
+     * of sending its own: the start of a session may read the account from several places at once.
      */
     suspend fun getMe(): ApiResult<UserResponse> {
         val read = CompletableDeferred<ApiResult<UserResponse>>()
@@ -78,20 +76,6 @@ class UserRepository(
         val account = getMe().dataOrNull() ?: return
 
         if (account.language != language) safeApiCall { profileApi.updateMe(UpdateProfileRequest(language = language)) }
-    }
-
-    /**
-     * Brings the server's `autoLibraryUpdate` to [enabled], when it differs; the answer is the choice the server kept,
-     * null when it could not be read.
-     */
-    suspend fun syncAutoLibraryUpdate(enabled: Boolean): Boolean? {
-        val account = getMe().dataOrNull() ?: return null
-
-        return if (account.autoLibraryUpdate == enabled) enabled else {
-            val written = safeApiCall { profileApi.updateMe(UpdateProfileRequest(autoLibraryUpdate = enabled)) }
-
-            written.dataOrNull()?.autoLibraryUpdate ?: account.autoLibraryUpdate
-        }
     }
 
     /**
@@ -119,10 +103,6 @@ class UserRepository(
     /** A null field is left unchanged by the server, and an empty bio erases it. */
     suspend fun updateProfile(pseudo: String?, bio: String?): ApiResult<UserResponse> =
         safeApiCall { profileApi.updateMe(UpdateProfileRequest(bio = bio, pseudo = pseudo)) }.alsoOwnImages()
-
-    /** The server replaces the preferences as a whole: [preferences] is the complete object, merged by the app. */
-    suspend fun updatePreferences(preferences: JsonObject): ApiResult<UserResponse> =
-        safeApiCall { profileApi.updateMe(UpdateProfileRequest(preferences = preferences)) }
 
     /**
      * The server reads the part named exactly `file` and recognises the format by its first bytes (JPEG, PNG or WebP

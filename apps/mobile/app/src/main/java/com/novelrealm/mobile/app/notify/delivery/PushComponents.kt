@@ -5,7 +5,6 @@ import com.novelrealm.mobile.app.notify.direct.DirectMessageNotifier
 import com.novelrealm.mobile.app.notify.direct.DirectPush
 import com.novelrealm.mobile.app.notify.direct.MessageDeliveryWorker
 import androidx.work.WorkerFactory
-import com.novelrealm.client.model.NotificationType
 import com.novelrealm.mobile.app.notify.catchup.NotificationCatchUp
 import com.novelrealm.mobile.app.notify.catchup.NotificationShade
 import com.novelrealm.mobile.app.notify.catchup.PushScheduler
@@ -22,12 +21,16 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** What the push notifications need of the container, which the application hands over. */
+/**
+ * What the push notifications need of the container, which the application hands over. [sync] takes the server's
+ * `sync` push, which says another device of the account pushed: a pull, never a notification.
+ */
 data class PushSources(
     val session: SessionStore,
     val notifications: NotificationRepository,
     val store: PushStore,
     val devices: PushDeviceRepository,
+    val sync: (Map<String, String>) -> Boolean = { false },
 )
 
 /**
@@ -35,21 +38,20 @@ data class PushSources(
  * messaging service and the workers, which Android creates itself, reach them through [PushComponentsOwner], as a
  * ViewModel factory reaches the container.
  *
- * [foreground] tells whether an activity is visible, which the application follows from its start; [onNewChapters]
- * hears the chapters a push or the catch-up announced, for the downloads to fetch.
+ * [foreground] tells whether an activity is visible, which the application follows from its start.
  */
 class PushComponents(
     context: Context,
     sources: PushSources,
     private val scope: CoroutineScope,
     private val foreground: () -> Boolean,
-    private val onNewChapters: (novelId: Long, count: Int) -> Unit,
 ) {
 
     private val appContext: Context = context
     private val session = sources.session
     private val notifications = sources.notifications
     private val store = sources.store
+    private val sync = sources.sync
     private val notifier = PushNotifier(appContext)
     private val scheduler = PushScheduler(appContext)
     private val direct = DirectMessageNotifier(appContext)
@@ -88,13 +90,7 @@ class PushComponents(
         }
     }
 
-    private fun deliver(message: PushMessage) {
-        notifier.show(message)
-
-        val novelId = message.target.novelId
-
-        if (message.type == NotificationType.NEW_CHAPTER && novelId != null) onNewChapters(novelId, message.eventCount)
-    }
+    private fun deliver(message: PushMessage) = notifier.show(message)
 
     private fun onPushChange() {
         scheduler.reconcileShade()
@@ -102,14 +98,14 @@ class PushComponents(
     }
 
     fun onMessage(data: Map<String, String>) {
-        if (data["payloadType"] != "DIRECT_MESSAGE") {
-            handler.onMessage(data)
-
-            return
+        when {
+            sync(data) -> Unit
+            data["payloadType"] != "DIRECT_MESSAGE" -> handler.onMessage(data)
+            else -> DirectPush.parse(data, session.userId())?.let(::deliverDirect)
         }
+    }
 
-        val push = DirectPush.parse(data, session.userId()) ?: return
-
+    private fun deliverDirect(push: DirectPush) {
         if (!foreground()) direct.show(push)
         MessageDeliveryWorker.enqueue(appContext, push)
     }

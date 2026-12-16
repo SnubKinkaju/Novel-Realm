@@ -818,7 +818,6 @@
     ],
     "cwd": "apps/web",
     "when": [
-      "apps/api/openapi.json",
       "apps/web/src/lib/api/schema.d.ts",
       "apps/web/scripts/generate-api-types.mjs"
     ],

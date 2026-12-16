@@ -6,14 +6,9 @@ import com.novelrealm.baselineprofile.journey.ITERATIONS
 import com.novelrealm.baselineprofile.journey.JourneyRule
 import com.novelrealm.baselineprofile.journey.OpeningSection
 import com.novelrealm.baselineprofile.journey.awaitLibrary
-import com.novelrealm.baselineprofile.journey.awaitNovelPage
-import com.novelrealm.baselineprofile.journey.backToLibrary
 import com.novelrealm.baselineprofile.journey.frameMetric
-import com.novelrealm.baselineprofile.journey.openChapter
-import com.novelrealm.baselineprofile.journey.openFirstNovel
 import com.novelrealm.baselineprofile.journey.openingMetrics
 import com.novelrealm.baselineprofile.journey.openProfile
-import com.novelrealm.baselineprofile.journey.openReaderNovel
 import com.novelrealm.baselineprofile.journey.signInOnce
 import org.junit.Before
 import org.junit.Rule
@@ -32,24 +27,7 @@ class NavigationBenchmark {
     fun signIn() = signInOnce()
 
     @Test
-    fun openNovelFromLibrary() = transition(setup = {}, openingMetrics(OpeningSection.Novel)) {
-        device.openFirstNovel()
-    }
-
-    @Test
-    fun backFromNovel() = transition(setup = { device.openFirstNovel() }) { device.backToLibrary() }
-
-    @Test
     fun openProfile() = transition(setup = {}, openingMetrics(OpeningSection.Profile)) { device.openProfile() }
-
-    @Test
-    fun backFromReader() = transition(setup = {
-        device.openReaderNovel()
-        device.openChapter()
-    }) {
-        device.pressBack()
-        device.awaitNovelPage()
-    }
 
     private fun transition(
         setup: MacrobenchmarkScope.() -> Unit,

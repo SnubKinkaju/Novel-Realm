@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.previewmenu.NrPreviewEvents
@@ -58,7 +59,7 @@ private fun CommentListItem(row: CommentRow, state: ProfileCommentsUiState, onAc
     val comment = row.comment
     val events = CommentEvents(
         onOpen = { onAction(ProfileCommentsAction.Open(comment)) },
-        onNovel = { onAction(ProfileCommentsAction.OpenNovel(comment.novelId)) },
+        onNovel = { onAction(ProfileCommentsAction.OpenNovel(CommunityNovel(comment.novelId, comment.novelRef))) },
         onMember = { onAction(ProfileCommentsAction.OpenMember(it)) },
         onReveal = { onAction(ProfileCommentsAction.Reveal(comment)) },
     )

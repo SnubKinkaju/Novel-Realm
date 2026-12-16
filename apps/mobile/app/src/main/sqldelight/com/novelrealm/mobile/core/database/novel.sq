@@ -1,0 +1,411 @@
+-- Copyright 2015 Javier Tomás
+-- Copyright 2024 Mihon Open Source Project
+--
+-- Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+-- the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-- Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+-- an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+-- specific language governing permissions and limitations under the License.
+--
+-- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/data/manga.sq.
+-- Modified for Novel Realm: manga renamed novel; no reader flags; the alternative titles; a stamp per group of member
+-- columns, the migration record, the hash of a custom cover, the sync flags and the statements that apply a pulled or
+-- echoed value; the time the site list last completed and the time the novel screen last closed.
+import com.novelrealm.mobile.core.data.source.novel.UpdateStrategy;
+import kotlin.Boolean;
+import kotlin.String;
+import kotlin.collections.List;
+import kotlin.time.Instant;
+import kotlinx.serialization.json.JsonObject;
+
+CREATE TABLE novel(
+    id INTEGER NOT NULL PRIMARY KEY,
+    source_id INTEGER NOT NULL,
+    remote_url TEXT NOT NULL,
+    remote_title TEXT NOT NULL,
+    remote_author TEXT,
+    remote_artist TEXT,
+    remote_description TEXT,
+    remote_genre TEXT AS List<String>,
+    remote_alt_titles TEXT AS List<String>,
+    remote_status INTEGER NOT NULL,
+    remote_cover TEXT,
+    remote_update_strategy INTEGER AS UpdateStrategy NOT NULL,
+    remote_memo BLOB AS JsonObject NOT NULL,
+    user_favorite_at INTEGER AS Instant,
+    user_favorite_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_notes TEXT NOT NULL DEFAULT '',
+    user_notes_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_chapter_flags INTEGER NOT NULL,
+    user_chapter_flags_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_moved_to_source TEXT,
+    user_moved_to_url TEXT,
+    user_moved_modified_at INTEGER NOT NULL DEFAULT 0,
+    user_cover TEXT,
+    user_cover_modified_at INTEGER NOT NULL DEFAULT 0,
+    state_chapter_last_update INTEGER AS Instant,
+    state_chapter_next_update INTEGER AS Instant,
+    state_chapter_fetch_interval INTEGER NOT NULL DEFAULT 0,
+    state_chapter_list_complete_at INTEGER AS Instant,
+    state_cover_last_modified INTEGER AS Instant,
+    state_initialized INTEGER AS Boolean NOT NULL DEFAULT 0,
+    state_last_opened_at INTEGER AS Instant,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_version INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(source_id, remote_url)
+);
+
+CREATE INDEX novel_user_favorite_at_index ON novel(user_favorite_at) WHERE user_favorite_at IS NOT NULL;
+CREATE INDEX novel_sync_dirty_index ON novel(id) WHERE sync_dirty = 1;
+
+getNovelById:
+SELECT *
+FROM novel
+WHERE id = :id;
+
+getNovelByUrlAndSource:
+SELECT *
+FROM novel
+WHERE source_id = :sourceId
+AND remote_url = :remoteUrl;
+
+getFavorites:
+SELECT *
+FROM novel
+WHERE user_favorite_at IS NOT NULL;
+
+getFavoriteBySourceId:
+SELECT *
+FROM novel
+WHERE user_favorite_at IS NOT NULL
+AND source_id = :sourceId;
+
+getSourceIdWithFavoriteCount:
+SELECT source_id, count(*) AS novel_count
+FROM novel
+WHERE user_favorite_at IS NOT NULL
+GROUP BY source_id;
+
+getReadNovelNotInLibrary:
+SELECT *
+FROM novel
+WHERE user_favorite_at IS NULL
+AND EXISTS (
+    SELECT 1
+    FROM chapter
+    LEFT JOIN chapter_position ON chapter_position.chapter_id = chapter.id
+    WHERE chapter.novel_id = novel.id
+    AND (chapter.user_read = 1 OR chapter_position.block > 0 OR chapter_position.block_offset > 0)
+);
+
+getDuplicateLibraryNovel:
+SELECT *
+FROM novel
+WHERE user_favorite_at IS NOT NULL
+AND id != :id
+-- A blank title would match every title
+AND trim(:remoteTitle) != ''
+AND lower(remote_title) LIKE '%' || lower(:remoteTitle) || '%';
+
+getUpcomingNovel:
+SELECT *
+FROM novel
+WHERE state_chapter_next_update >= :startOfDay
+AND user_favorite_at IS NOT NULL
+AND remote_status IN :statuses
+AND (
+    :includedEmpty
+    OR EXISTS (
+        SELECT 1 FROM novel_category
+        WHERE novel_category.novel_id = novel.id
+        AND novel_category.member = 1
+        AND novel_category.category_id IN :includedCategories
+    )
+    OR (0 IN :includedCategories AND NOT EXISTS (
+        SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.member = 1)
+    )
+)
+AND (
+    :excludedEmpty
+    OR (
+        NOT EXISTS (
+            SELECT 1 FROM novel_category
+            WHERE novel_category.novel_id = novel.id
+            AND novel_category.member = 1
+            AND novel_category.category_id IN :excludedCategories
+        )
+        AND (
+            0 NOT IN :excludedCategories
+            OR EXISTS (
+                SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.member = 1)
+        )
+    )
+)
+ORDER BY state_chapter_next_update ASC;
+
+getSourceIdsWithNonLibraryNovel:
+SELECT source_id, count(*) AS novel_count
+FROM novel
+WHERE user_favorite_at IS NULL
+GROUP BY source_id;
+
+deleteNonLibraryNovel:
+DELETE FROM novel
+WHERE user_favorite_at IS NULL
+AND source_id IN :sourceIds
+AND sync_dirty = 0
+AND NOT EXISTS (SELECT 1 FROM chapter WHERE chapter.novel_id = novel.id AND chapter.sync_dirty = 1)
+AND NOT EXISTS (SELECT 1 FROM history WHERE history.novel_id = novel.id AND history.sync_dirty = 1)
+AND NOT EXISTS (
+    SELECT 1 FROM chapter_position JOIN chapter ON chapter.id = chapter_position.chapter_id
+    WHERE chapter.novel_id = novel.id AND chapter_position.sync_dirty = 1
+)
+AND NOT EXISTS (SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.sync_dirty = 1)
+AND (
+    :keepReadNovel = 0
+    OR NOT EXISTS (
+        SELECT 1
+        FROM chapter
+        LEFT JOIN chapter_position ON chapter_position.chapter_id = chapter.id
+        WHERE chapter.novel_id = novel.id
+        AND (chapter.user_read = 1 OR chapter_position.block > 0 OR chapter_position.block_offset > 0)
+    )
+);
+
+insertNetworkNovel {
+    -- A new novel is inserted as the source reported it. An existing one takes the fresh details only while it is
+    -- outside the library, so a library novel keeps what the member already has.
+    INSERT INTO novel(
+        source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
+        remote_genre, remote_alt_titles, remote_status, remote_cover, remote_update_strategy, remote_memo,
+        user_chapter_flags, state_initialized
+    )
+    VALUES (
+        :sourceId, :remoteUrl, :remoteTitle, :remoteAuthor, :remoteArtist, :remoteDescription,
+        :remoteGenre, :remoteAltTitles, :remoteStatus, :remoteCover, :remoteUpdateStrategy, :remoteMemo,
+        :userChapterFlags, :stateInitialized
+    )
+    ON CONFLICT(source_id, remote_url) DO UPDATE SET
+        remote_title = CASE WHEN :updateTitle THEN excluded.remote_title ELSE remote_title END,
+        remote_cover = CASE WHEN :updateCover THEN excluded.remote_cover ELSE remote_cover END,
+        remote_author = CASE WHEN :updateDetails THEN excluded.remote_author ELSE remote_author END,
+        remote_artist = CASE WHEN :updateDetails THEN excluded.remote_artist ELSE remote_artist END,
+        remote_description = CASE WHEN :updateDetails THEN excluded.remote_description ELSE remote_description END,
+        remote_genre = CASE WHEN :updateDetails THEN excluded.remote_genre ELSE remote_genre END,
+        remote_alt_titles = CASE WHEN :updateDetails THEN excluded.remote_alt_titles ELSE remote_alt_titles END,
+        remote_status = CASE WHEN :updateDetails THEN excluded.remote_status ELSE remote_status END,
+        remote_update_strategy = CASE
+            WHEN :updateDetails THEN excluded.remote_update_strategy
+            ELSE remote_update_strategy
+        END,
+        remote_memo = excluded.remote_memo,
+        state_initialized = :updateDetails
+    WHERE user_favorite_at IS NULL;
+
+    SELECT *
+    FROM novel
+    WHERE source_id = :sourceId
+    AND remote_url = :remoteUrl;
+}
+
+-- The write funnel of the member's columns: each group set takes the stamp and marks the row for the sync.
+update:
+UPDATE novel SET
+    user_favorite_at = CASE WHEN :favoriteSet THEN :userFavoriteAt ELSE user_favorite_at END,
+    user_favorite_modified_at = CASE WHEN :favoriteSet THEN :stamp ELSE user_favorite_modified_at END,
+    user_notes = CASE WHEN :notesSet THEN :userNotes ELSE user_notes END,
+    user_notes_modified_at = CASE WHEN :notesSet THEN :stamp ELSE user_notes_modified_at END,
+    user_chapter_flags = CASE WHEN :chapterFlagsSet THEN :userChapterFlags ELSE user_chapter_flags END,
+    user_chapter_flags_modified_at = CASE WHEN :chapterFlagsSet THEN :stamp ELSE user_chapter_flags_modified_at END,
+    user_moved_to_source = CASE WHEN :movedSet THEN :userMovedToSource ELSE user_moved_to_source END,
+    user_moved_to_url = CASE WHEN :movedSet THEN :userMovedToUrl ELSE user_moved_to_url END,
+    user_moved_modified_at = CASE WHEN :movedSet THEN :stamp ELSE user_moved_modified_at END,
+    user_cover = CASE WHEN :coverSet THEN :userCover ELSE user_cover END,
+    user_cover_modified_at = CASE WHEN :coverSet THEN :stamp ELSE user_cover_modified_at END,
+    sync_dirty = CASE WHEN :memberSet THEN 1 ELSE sync_dirty END,
+    sync_version = CASE WHEN :memberSet THEN sync_version + 1 ELSE sync_version END
+WHERE id = :id;
+
+updateState:
+UPDATE novel SET
+    state_chapter_last_update = coalesce(:stateChapterLastUpdate, state_chapter_last_update),
+    state_chapter_next_update = coalesce(:stateChapterNextUpdate, state_chapter_next_update),
+    state_chapter_fetch_interval = coalesce(:stateChapterFetchInterval, state_chapter_fetch_interval),
+    state_cover_last_modified = coalesce(:stateCoverLastModified, state_cover_last_modified),
+    state_chapter_list_complete_at = coalesce(:stateChapterListCompleteAt, state_chapter_list_complete_at),
+    state_last_opened_at = coalesce(:stateLastOpenedAt, state_last_opened_at)
+WHERE id = :id;
+
+updateRemote:
+UPDATE novel SET
+    remote_title = coalesce(:remoteTitle, remote_title),
+    remote_author = coalesce(:remoteAuthor, remote_author),
+    remote_artist = coalesce(:remoteArtist, remote_artist),
+    remote_description = coalesce(:remoteDescription, remote_description),
+    remote_genre = coalesce(:remoteGenre, remote_genre),
+    remote_alt_titles = coalesce(:remoteAltTitles, remote_alt_titles),
+    remote_status = :remoteStatus,
+    remote_cover = coalesce(:remoteCover, remote_cover),
+    remote_update_strategy = :remoteUpdateStrategy,
+    remote_memo = :remoteMemo,
+    state_cover_last_modified = coalesce(:stateCoverLastModified, state_cover_last_modified),
+    state_initialized = :stateInitialized
+WHERE id = :id;
+
+getDirtyNovels:
+SELECT *
+FROM novel
+WHERE sync_dirty = 1;
+
+clearDirty:
+UPDATE novel
+SET sync_dirty = 0
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+-- After a reset of the server, every novel the member touched is pushed again.
+markStampedDirty:
+UPDATE novel
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE user_favorite_modified_at > 0
+OR user_notes_modified_at > 0
+OR user_chapter_flags_modified_at > 0
+OR user_moved_modified_at > 0
+OR user_cover_modified_at > 0;
+
+-- The pulled value of a group applies when its stamp is newer, or equal with another value; it never marks the row.
+favoriteFromSync:
+UPDATE novel
+SET user_favorite_at = :value, user_favorite_modified_at = :at
+WHERE id = :id
+AND (:at > user_favorite_modified_at OR (:at = user_favorite_modified_at AND user_favorite_at IS NOT :value));
+
+notesFromSync:
+UPDATE novel
+SET user_notes = :value, user_notes_modified_at = :at
+WHERE id = :id
+AND (:at > user_notes_modified_at OR (:at = user_notes_modified_at AND user_notes IS NOT :value));
+
+chapterFlagsFromSync:
+UPDATE novel
+SET user_chapter_flags = :value, user_chapter_flags_modified_at = :at
+WHERE id = :id
+AND (:at > user_chapter_flags_modified_at OR (:at = user_chapter_flags_modified_at AND user_chapter_flags IS NOT :value));
+
+movedFromSync:
+UPDATE novel
+SET user_moved_to_source = :source, user_moved_to_url = :url, user_moved_modified_at = :at
+WHERE id = :id
+AND (
+    :at > user_moved_modified_at
+    OR (:at = user_moved_modified_at AND (user_moved_to_source IS NOT :source OR user_moved_to_url IS NOT :url))
+);
+
+coverFromSync:
+UPDATE novel
+SET user_cover = :value, user_cover_modified_at = :at
+WHERE id = :id
+AND (:at > user_cover_modified_at OR (:at = user_cover_modified_at AND user_cover IS NOT :value));
+
+-- How many novels of the profile name the custom cover :hash, whose image goes once none does.
+countCustomCover:
+SELECT count(*)
+FROM novel
+WHERE user_cover = :hash;
+
+-- The image of a custom cover arrived from another device: the novels that name it take a new cover time, so that the
+-- image loader asks for their cover again.
+touchCustomCover:
+UPDATE novel
+SET state_cover_last_modified = :now
+WHERE user_cover = :hash;
+
+-- The echo of a push is the server's resolved value: it wins whatever its stamp, unless the row changed since it was
+-- collected.
+favoriteFromEcho:
+UPDATE novel
+SET user_favorite_at = :value, user_favorite_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+notesFromEcho:
+UPDATE novel
+SET user_notes = :value, user_notes_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+chapterFlagsFromEcho:
+UPDATE novel
+SET user_chapter_flags = :value, user_chapter_flags_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+movedFromEcho:
+UPDATE novel
+SET user_moved_to_source = :source, user_moved_to_url = :url, user_moved_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+coverFromEcho:
+UPDATE novel
+SET user_cover = :value, user_cover_modified_at = :at
+WHERE id = :id
+AND sync_version = :syncVersion;
+
+-- A browse row never opened counts from the first clean-up that sees it, so that a row just browsed is never taken.
+stampUnopened:
+UPDATE novel
+SET state_last_opened_at = :now
+WHERE user_favorite_at IS NULL
+AND state_last_opened_at IS NULL;
+
+-- The rows a browse left behind: never in the library, never touched by the member, nothing waiting to be pushed,
+-- nothing read or queued, and not opened since :before.
+getStaleBrowsed:
+SELECT id
+FROM novel
+WHERE user_favorite_at IS NULL
+AND user_favorite_modified_at = 0
+AND user_notes_modified_at = 0
+AND user_chapter_flags_modified_at = 0
+AND user_moved_modified_at = 0
+AND user_cover_modified_at = 0
+AND sync_dirty = 0
+AND state_last_opened_at < :before
+AND NOT EXISTS (SELECT 1 FROM history WHERE history.novel_id = novel.id)
+AND NOT EXISTS (SELECT 1 FROM link_job WHERE link_job.novel_id = novel.id)
+AND NOT EXISTS (SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id)
+AND NOT EXISTS (
+    SELECT 1
+    FROM chapter
+    WHERE chapter.novel_id = novel.id
+    AND (chapter.sync_dirty = 1 OR chapter.user_read_modified_at > 0 OR chapter.user_bookmark_modified_at > 0
+        OR chapter.user_finished_modified_at > 0
+        OR EXISTS (SELECT 1 FROM download_queue WHERE download_queue.chapter_id = chapter.id))
+);
+
+-- Deletes the stale rows of :ids that no change touched since they were read.
+deleteStaleBrowsed:
+DELETE FROM novel
+WHERE id IN :ids
+AND user_favorite_at IS NULL
+AND user_favorite_modified_at = 0
+AND sync_dirty = 0
+AND NOT EXISTS (SELECT 1 FROM history WHERE history.novel_id = novel.id)
+AND NOT EXISTS (SELECT 1 FROM link_job WHERE link_job.novel_id = novel.id)
+AND NOT EXISTS (SELECT 1 FROM chapter WHERE chapter.novel_id = novel.id AND chapter.sync_dirty = 1)
+AND NOT EXISTS (
+    SELECT 1 FROM chapter_position JOIN chapter ON chapter.id = chapter_position.chapter_id
+    WHERE chapter.novel_id = novel.id AND chapter_position.sync_dirty = 1
+)
+AND NOT EXISTS (SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.sync_dirty = 1);
+
+-- The novels moved to another site whose target this device holds with its complete site list, with the stamp of the
+-- move: the marks and readings made on the old novel after it go to the target.
+getMovedNovels:
+SELECT moved.id AS movedId, moved.user_moved_modified_at AS movedAt, target.id AS targetId
+FROM novel moved
+JOIN source ON source.`key` = moved.user_moved_to_source OR source.family = moved.user_moved_to_source
+JOIN novel target ON target.source_id = source.id AND target.remote_url = moved.user_moved_to_url
+WHERE target.state_chapter_list_complete_at IS NOT NULL
+AND target.id != moved.id;

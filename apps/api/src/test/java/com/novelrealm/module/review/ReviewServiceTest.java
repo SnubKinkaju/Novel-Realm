@@ -27,7 +27,6 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.catalog.novel.NovelStatus;
 
 class ReviewServiceTest {
 
@@ -120,7 +119,7 @@ class ReviewServiceTest {
     }
 
     private static NovelResponse novel(long id) {
-        return new NovelResponse(id, "Saga", "Author", "", null, NovelStatus.ONGOING, Instant.EPOCH);
+        return new NovelResponse(id, "Saga", "Author", null, Instant.EPOCH);
     }
 
     private static ReviewRepository.RatingBucket bucket(int rating, long count) {

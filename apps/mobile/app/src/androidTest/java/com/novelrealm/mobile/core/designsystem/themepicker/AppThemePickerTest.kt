@@ -9,8 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -32,8 +32,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.ThemePalette
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -110,7 +110,7 @@ class AppThemePickerTest {
             NovelRealmTheme(NrAppearance(true, AccentPalette.Amber, NrMotion.Instant, choice)) {
                 val scheme = MaterialTheme.colorScheme
                 val tokens = this.colors
-                val paper = rememberReaderStyle(ReaderPreferences(theme = ReaderTheme.SEPIA))
+                val paper = rememberReaderStyle(ReaderSettings(theme = ReaderTheme.SEPIA))
                 SideEffect { colors = listOf(scheme.primary, tokens.accentInk, tokens.canvas, paper.background) }
                 Column { AppThemePicker(choice, { theme = it }, Modifier.testTag("themes"), appearance =
                     this@NovelRealmTheme) }
@@ -127,33 +127,6 @@ class AppThemePickerTest {
         compose.runOnIdle {
             assertEquals(listOf(violet, violet, Color.Black, readerColors(ReaderTheme.SEPIA).first), colors)
         }
-    }
-
-    @Test
-    fun theReaderUsesTheAppPaletteForItsBarsAndSettingsAroundSepiaPaper() {
-        val paper = ReaderPreferences(theme = ReaderTheme.SEPIA, inTextComments = false, inTextReactions = false)
-        val chapter = ChapterText(1L, 1L, 1, "Les marées", "La mer monte.\n\n".repeat(32))
-        val state = ReaderUiState(isLoading = false, chapter = chapter, preferences = paper)
-        val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
-        compose.setContent {
-            NovelRealmTheme(NrAppearance(true, AccentPalette.Crimson, NrMotion.Instant, theme)) {
-                ReaderContent(state, {}, Modifier.testTag("reader"))
-            }
-        }
-
-        val controls = compose.onNodeWithContentDescription("Réglages de lecture")
-        val reader = compose.onNodeWithTag("reader")
-        val viewport = reader.fetchSemanticsNode().boundsInRoot
-        val button = controls.fetchSemanticsNode().boundsInRoot
-        val pixels = reader.captureToImage().toPixelMap()
-        assertEquals(Color.Black, pixels[1, (button.center.y - viewport.top).toInt()])
-        assertEquals(readerColors(ReaderTheme.SEPIA).first, pixels[1, pixels.height / 2])
-
-        controls.performClick()
-
-        val sheet = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Réglages de lecture"))
-        val content = sheet.captureToImage().toPixelMap()
-        assertEquals(Color(0xFF131313), content[1, content.height / 2])
     }
 
     @Test
@@ -182,5 +155,35 @@ class AppThemePickerTest {
         }
 
         compose.runOnIdle { assertEquals(expected, actual) }
+    }
+
+    @Test
+    fun theReaderUsesTheAppPaletteForItsBarsAndSettingsAroundSepiaPaper() {
+        val paper = ReaderSettings(theme = ReaderTheme.SEPIA, inTextComments = false, inTextReactions = false)
+        val chapter = ChapterText(1L, 1L, 1.0, "Les marées", "La mer monte.\n\n".repeat(32))
+        val state = ReaderUiState(isLoading = false, chapter = chapter, preferences = paper)
+        val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            NovelRealmTheme(NrAppearance(true, AccentPalette.Crimson, NrMotion.Instant, theme)) {
+                ReaderContent(state, {}, Modifier.testTag("reader"))
+            }
+        }
+
+        val settings = resources.getString(R.string.reader_bar_settings_description)
+        val controls = compose.onNodeWithContentDescription(settings)
+        val reader = compose.onNodeWithTag("reader")
+        val viewport = reader.fetchSemanticsNode().boundsInRoot
+        val button = controls.fetchSemanticsNode().boundsInRoot
+        val pixels = reader.captureToImage().toPixelMap()
+        assertEquals(Color.Black, pixels[1, (button.center.y - viewport.top).toInt()])
+        assertEquals(readerColors(ReaderTheme.SEPIA).first, pixels[1, pixels.height / 2])
+
+        controls.performClick()
+
+        val title = resources.getString(R.string.reader_style_title)
+        val sheet = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title))
+        val content = sheet.captureToImage().toPixelMap()
+        assertEquals(Color(0xFF131313), content[1, content.height / 2])
     }
 }

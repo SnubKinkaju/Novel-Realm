@@ -5,6 +5,9 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
+
 /**
  * {@code tabs} are the tabs the viewer sees, in their order; {@code ownerOnlyTabs} are those of them members do not
  * see, for the owner only. Everything past the identity is null or empty when the viewer cannot read the profile.
@@ -26,6 +29,23 @@ public record MemberProfileResponse(MemberSummaryResponse member, MemberAudience
     public enum MemberAction { EDIT, SHARE, SETTINGS, FOLLOW, REQUEST_FOLLOW, CANCEL_REQUEST, UNFOLLOW, BLOCK, MUTE, UNMUTE, REPORT }
     public enum ProfileTabKind { QUOTES, COMMENTS, ACTIVITY, LIBRARY, STATS }
 
-    public record ShowcaseNovelResponse(long id, String title, String author, @Nullable String coverImageUrl) {}
+    /** {@code novelRef} locates the showcased work at its source, at its default edition. */
+    public record ShowcaseNovelResponse(long id, String title, String author, @Nullable String coverImageUrl,
+            @Nullable NovelRefResponse novelRef) {
+
+        ShowcaseNovelResponse located(LocatorProjection locators) {
+            return new ShowcaseNovelResponse(id, title, author, coverImageUrl, locators.novel(id));
+        }
+    }
+
     public record SharedShelfResponse(long id, String name, long novelCount, List<String> coverUrls) {}
+
+    /**
+     * A novel of a shared shelf as the member's devices synced it. {@code entryId} names it among the member's own
+     * novels and pages the shelf; {@code id} and {@code novelRef} locate its work at the edition the member reads it
+     * in, once the catalogue holds that edition, and are null before. {@code source} and {@code address} name it at
+     * its site, as the devices do, so that a viewer's phone opens it before the catalogue holds it.
+     */
+    public record SharedShelfNovelResponse(long entryId, @Nullable Long id, String title, String author,
+            @Nullable String coverImageUrl, @Nullable NovelRefResponse novelRef, String source, String address) {}
 }

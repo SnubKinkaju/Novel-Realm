@@ -65,7 +65,8 @@ private val wireJson = Json {
 class SendToViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    private val book = MessageShareResponse(null, null, null, null, 5, "Le Nom du vent", null, null, false, false)
+    private val book =
+        MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)
     private val margaux = Recipient(2, "Margaux", null, conversationId = 8, reach = MessagingReach.OPEN)
     private val kenji = Recipient(3, "Kenji", null, reach = MessagingReach.OPEN)
     private val server = MessagingServer()

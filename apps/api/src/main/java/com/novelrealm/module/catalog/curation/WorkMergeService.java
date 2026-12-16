@@ -9,21 +9,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.edition.EditionService;
 import com.novelrealm.module.catalog.failure.CatalogErrorKind;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.merge.WorkMergeResponse;
 import com.novelrealm.module.catalog.merge.WorksMergedEvent;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
-import com.novelrealm.module.catalog.novel.NovelCatalogService.MergedWorks;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 
 /**
  * The merge of two works by an administrator, in one transaction. The editions of the absorbed work move to the kept
- * work with their chapters, every module moves what it holds of the absorbed work on {@link WorksMergedEvent}, the
- * kept work takes the genres and the source of the absorbed one, whose row goes, and the log keeps the absorbed id,
- * which the reads of a novel follow from then on.
+ * work with their chapters, every module moves what it holds of the absorbed work on {@link WorksMergedEvent}, the row
+ * of the absorbed work goes, and the log keeps the absorbed id, which the reads of a novel follow from then on.
  *
  * <p>Both works are locked before the log is read, so that a merge asked twice at once finds, once the first is done,
  * the merge it repeats rather than a work that is gone.
@@ -35,12 +33,12 @@ class WorkMergeService {
 
     private final NovelCatalogService novels;
     private final EditionService editions;
-    private final ChapterCatalogService chapters;
+    private final ChapterLookupService chapters;
     private final WorkMergeLogService mergeLog;
     private final UserDirectoryService userDirectory;
     private final ApplicationEventPublisher events;
 
-    WorkMergeService(NovelCatalogService novels, EditionService editions, ChapterCatalogService chapters,
+    WorkMergeService(NovelCatalogService novels, EditionService editions, ChapterLookupService chapters,
             WorkMergeLogService mergeLog, UserDirectoryService userDirectory, ApplicationEventPublisher events) {
         this.novels = novels;
         this.editions = editions;
@@ -53,8 +51,7 @@ class WorkMergeService {
     /**
      * Merges the absorbed work into the kept one, or answers the merge that did it already.
      *
-     * @throws WorkMergeRefusedException when the two ids are one, when a merge absorbed either work into another, or
-     *     when the ingestion imports both works
+     * @throws WorkMergeRefusedException when the two ids are one, or when a merge absorbed either work into another
      * @throws NovelNotFoundException    when either work does not exist
      */
     @Transactional
@@ -66,20 +63,14 @@ class WorkMergeService {
             throw new WorkMergeRefusedException(CatalogErrorKind.WORK_MERGE_SAME_WORK);
         }
 
-        Optional<MergedWorks> works = novels.lockForMerge(keptId, absorbedId);
+        Optional<String> absorbedTitle = novels.lockForMerge(keptId, absorbedId);
         Optional<WorkMergeResponse> done = mergeLog.mergeThatAbsorbed(absorbedId);
 
         if (done.isPresent()) {
             return repeated(done.get(), keptId);
         }
 
-        MergedWorks merged = works.orElseThrow(() -> missing(keptId, absorbedId));
-
-        if (merged.bothFromASource()) {
-            throw new WorkMergeRefusedException(CatalogErrorKind.WORK_MERGE_TWO_SOURCES);
-        }
-
-        return apply(adminEmail, keptId, absorbedId, merged.absorbedTitle());
+        return apply(adminEmail, keptId, absorbedId, absorbedTitle.orElseThrow(() -> missing(keptId, absorbedId)));
     }
 
     private WorkMergeResponse apply(String adminEmail, Long keptId, Long absorbedId, String absorbedTitle) {
@@ -88,7 +79,7 @@ class WorkMergeService {
         editions.moveEditions(absorbedId, keptId);
         chapters.moveToWork(absorbedId, keptId);
         events.publishEvent(new WorksMergedEvent(keptId, absorbedId));
-        novels.absorb(keptId, absorbedId);
+        novels.absorb(absorbedId);
 
         log.info("Work {} merged into work {} by user {}.", absorbedId, keptId, adminId);
 

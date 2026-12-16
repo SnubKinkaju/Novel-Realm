@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.quote.gallery.viewer
 import android.content.Intent
 import android.graphics.Bitmap
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.quote.stage.aspect
@@ -51,7 +52,7 @@ internal fun commands(item: GalleryItem?, mine: Boolean, origin: GalleryOrigin):
     item ?: return emptyList()
 
     val card = item as? GalleryItem.Card
-    val novel = item.novelId()
+    val novel = item.novel()
 
     return buildList {
         add(GalleryCommand.SHARE)
@@ -68,9 +69,9 @@ internal fun commands(item: GalleryItem?, mine: Boolean, origin: GalleryOrigin):
 }
 
 /** The novel an item leads to, if any. */
-internal fun GalleryItem.novelId(): Long? = when (this) {
-    is GalleryItem.Card -> passage.novelId.takeIf { it > 0 }
-    is GalleryItem.Image -> novelId
+internal fun GalleryItem.novel(): CommunityNovel? = when (this) {
+    is GalleryItem.Card -> passage.novelId.takeIf { it > 0 }?.let { CommunityNovel(it, passage.novelRef) }
+    is GalleryItem.Image -> novelId?.let { CommunityNovel(it, novelRef) }
 }
 
 /**

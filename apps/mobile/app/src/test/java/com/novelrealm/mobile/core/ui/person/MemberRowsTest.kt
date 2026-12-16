@@ -20,7 +20,7 @@ class MemberRowsTest {
 
     private fun reason(kind: SuggestionKind, count: Long) = SuggestionReasonResponse(faceCount = count,
         faces = listOf(MemberFaceResponse(null, 1, "Marc"), MemberFaceResponse(null, 2, "Ilyas")), kind = kind,
-        novelCount = count, novels = listOf(NovelFaceResponse(null, 9, "Dune")))
+        novelCount = count, novels = listOf(NovelFaceResponse(null, 9, null, "Dune")))
 
     @Test
     fun aFollowerNotFollowedBackGetsFollowBackAndTheViewersOwnRowNoPill() {

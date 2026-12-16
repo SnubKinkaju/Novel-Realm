@@ -30,6 +30,7 @@ internal val platformErrors = mapOf(
     "INVALID_SELECTION" to stringText(R.string.error_api_invalid_selection),
     "REQUEST_INVALID" to stringText(R.string.error_api_request_invalid),
     "AUTHENTICATION_REQUIRED" to stringText(R.string.error_api_authentication_required),
+    "ACCOUNT_DELETED" to stringText(R.string.error_api_account_deleted),
     "ACCESS_FORBIDDEN" to stringText(R.string.error_api_access_forbidden),
     "RESOURCE_NOT_FOUND" to stringText(R.string.error_api_resource_not_found),
     "RESPONSE_NOT_ACCEPTABLE" to stringText(R.string.error_api_response_not_acceptable),

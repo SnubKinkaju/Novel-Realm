@@ -1,11 +1,15 @@
 package com.novelrealm.module.passage.anchor;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
+import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
@@ -22,15 +26,18 @@ class AnnotationAnchorService {
 
     private final PassageAnnotationRepository annotationRepository;
     private final UserDirectoryService userDirectory;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
+    private final LocatorService locators;
 
     AnnotationAnchorService(
             PassageAnnotationRepository annotationRepository,
             UserDirectoryService userDirectory,
-            ChapterCatalogService chapterCatalog) {
+            ChapterLookupService chapterCatalog,
+            LocatorService locators) {
         this.annotationRepository = annotationRepository;
         this.userDirectory = userDirectory;
         this.chapterCatalog = chapterCatalog;
+        this.locators = locators;
     }
 
     /**
@@ -50,9 +57,10 @@ class AnnotationAnchorService {
             throw new ApiException(PassageErrorKind.ANNOTATION_SPOILER_HIDDEN);
         }
 
-        long novelId = chapterCatalog.requireChapter(annotation.getChapterId()).novelId();
+        ChapterResponse chapter = chapterCatalog.requireChapter(annotation.getChapterId());
 
-        return AnnotationAnchorResponse.of(annotation, novelId);
+        return AnnotationAnchorResponse.of(annotation, chapter.novelId(),
+                locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id));
     }
 
     private boolean visible(PassageAnnotationEntity annotation, Long viewerId) {

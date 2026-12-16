@@ -1,0 +1,79 @@
+-- The community cache of a novel: the server's ids and figures. It sits apart from novel, so that the hourly figures
+-- and the link writes never wake the library or the chapter list.
+import kotlin.time.Instant;
+
+CREATE TABLE novel_link(
+    novel_id INTEGER NOT NULL PRIMARY KEY REFERENCES novel(id) ON DELETE CASCADE,
+    server_novel_id INTEGER,
+    server_edition_id INTEGER,
+    server_known_chapter_id INTEGER,
+    server_rating REAL,
+    server_rating_count INTEGER,
+    server_reader_count INTEGER,
+    server_figures_at INTEGER AS Instant
+);
+
+CREATE INDEX novel_link_server_novel_index ON novel_link(server_novel_id) WHERE server_novel_id IS NOT NULL;
+CREATE INDEX novel_link_server_edition_index ON novel_link(server_edition_id) WHERE server_edition_id IS NOT NULL;
+
+getLink:
+SELECT *
+FROM novel_link
+WHERE novel_id = :novelId;
+
+getLinkByServerEdition:
+SELECT *
+FROM novel_link
+WHERE server_edition_id = :serverEditionId;
+
+getLinksByServerNovel:
+SELECT *
+FROM novel_link
+WHERE server_novel_id = :serverNovelId;
+
+upsertIds:
+INSERT INTO novel_link(novel_id, server_novel_id, server_edition_id)
+VALUES (:novelId, :serverNovelId, :serverEditionId)
+ON CONFLICT(novel_id) DO UPDATE SET
+    server_novel_id = excluded.server_novel_id,
+    server_edition_id = excluded.server_edition_id;
+
+-- The high-water mark only moves forward: a late answer never asks the server again for chapters already known.
+advanceKnownChapter:
+UPDATE novel_link
+SET server_known_chapter_id = max(coalesce(server_known_chapter_id, 0), :serverChapterId)
+WHERE novel_id = :novelId;
+
+setFigures:
+UPDATE novel_link
+SET server_rating = :rating,
+    server_rating_count = :ratingCount,
+    server_reader_count = :readerCount,
+    server_figures_at = :figuresAt
+WHERE novel_id = :novelId;
+
+-- An admin merge of two works: the editions keep their ids, only the work they hang under changes.
+remapServerNovel:
+UPDATE novel_link
+SET server_novel_id = :kept
+WHERE server_novel_id = :absorbed;
+
+-- The editions of the library whose news the library update asks the server for, after the newest chapter it told of.
+getLibraryCursors:
+SELECT novel_link.novel_id, novel_link.server_edition_id, novel_link.server_known_chapter_id
+FROM novel_link
+JOIN novel ON novel.id = novel_link.novel_id
+WHERE novel.user_favorite_at IS NOT NULL
+AND novel_link.server_edition_id IS NOT NULL
+AND novel_link.server_known_chapter_id IS NOT NULL;
+
+-- The work of the novel a migration moved to this address: its report joins that work rather than starting another.
+getMovedFromWork:
+SELECT novel_link.server_novel_id
+FROM novel
+JOIN novel_link ON novel_link.novel_id = novel.id
+WHERE novel.user_moved_to_source = :family
+AND novel.user_moved_to_url = :url
+AND novel_link.server_novel_id IS NOT NULL
+ORDER BY novel.user_moved_modified_at DESC
+LIMIT 1;

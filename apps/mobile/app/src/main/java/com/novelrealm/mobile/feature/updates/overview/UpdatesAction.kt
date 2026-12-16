@@ -3,24 +3,19 @@ package com.novelrealm.mobile.feature.updates.overview
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 
 sealed interface UpdatesAction {
-    data object Refresh : UpdatesAction
-
-    /** The list shown again: it refreshes without the pull indicator, which answers the member's own pull. */
-    data object Resume : UpdatesAction
+    data class OpenChapter(val chapterId: Long) : UpdatesAction
     data class OpenNovel(val novelId: Long) : UpdatesAction
-    data class OpenChapter(val novelId: Long, val chapterId: Long) : UpdatesAction
 
-    /** [extend] selects every update between the last one selected and this one, as Mihon's long press. */
-    data class Select(val chapterId: Long, val extend: Boolean = false) : UpdatesAction
-    data object SelectAll : UpdatesAction
+    /** [selected] is what the chapter becomes; a long press also selects the chapters up to the selection. */
+    data class Select(val chapterId: Long, val selected: Boolean, val fromLongPress: Boolean) : UpdatesAction
+    data class SelectAll(val selected: Boolean) : UpdatesAction
     data object InvertSelection : UpdatesAction
-    data object ClearSelection : UpdatesAction
-    data class Download(val chapterId: Long, val tap: ChapterDownloadTap) : UpdatesAction
-    data object DownloadSelected : UpdatesAction
-    data object DeleteSelected : UpdatesAction
-    data class MarkSelectedRead(val read: Boolean) : UpdatesAction
-    data class BookmarkSelected(val bookmarked: Boolean) : UpdatesAction
+    data object ShowFilter : UpdatesAction
+    data object DismissFilter : UpdatesAction
 
-    /** The snackbar of a failed refresh went away. */
-    data class MessageShown(val id: String) : UpdatesAction
+    /** The page is on screen: the count of new chapters the library update announced starts again from zero. */
+    data object Seen : UpdatesAction
+
+    /** A tap on the download indicator of a chapter. */
+    data class Download(val chapterId: Long, val tap: ChapterDownloadTap) : UpdatesAction
 }

@@ -8,12 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
-import java.sql.Types;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +29,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest(properties = "app.admin-emails=" + WorkMergeGateTest.ADMIN)
 @AutoConfigureMockMvc
@@ -39,6 +40,8 @@ class WorkMergeGateTest {
     static final String ADMIN = "curator@merge.test";
     private static final String MERGE = "/api/admin/works/merge";
     private static final JsonMapper JSON = JsonMapper.shared();
+    // A novel completed at its site, as Mihon numbers its status.
+    private static final int COMPLETED = 2;
 
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
@@ -57,14 +60,14 @@ class WorkMergeGateTest {
     @AfterEach
     void clean() {
         jdbc.sql("DELETE FROM work_merge WHERE kept_novel_id IN (:ids)").param("ids", works).update();
-        jdbc.sql("DELETE FROM novels WHERE id IN (:ids)").param("ids", works).update();
+        Works.remove(jdbc, works);
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
     }
 
     @Test
     void theKeptWorkTakesTheEditionsAndChaptersOfTheAbsorbedWorkWhoseIdLeadsToIt() throws Exception {
-        long kept = work("Kept", null);
-        long absorbed = work("Absorbed", null);
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
         List<Long> keptChapters = chapters(kept, 2);
         List<Long> absorbedChapters = chapters(absorbed, 3);
 
@@ -77,60 +80,85 @@ class WorkMergeGateTest {
         assertThat(jdbc.sql("SELECT id FROM chapters WHERE novel_id = ? ORDER BY id").param(kept)
                 .query((row, number) -> row.getLong("id")).list())
                 .containsExactlyElementsOf(concat(keptChapters, absorbedChapters));
-        assertThat(read(get("/api/novels/" + absorbed)).get("id").asLong()).isEqualTo(kept);
-        assertThat(read(get("/api/novels/" + absorbed)).get("editions").size()).isEqualTo(2);
-        assertThat(read(get("/api/chapters/novel/" + absorbed))).extracting(chapter -> chapter.get("id").asLong())
-                .containsExactlyElementsOf(keptChapters);
+        JsonNode locator = read(get("/api/novels/" + absorbed));
+        assertThat(locator.get("novelId").asLong()).isEqualTo(kept);
+        assertThat(locator.get("editionId").asLong())
+                .isEqualTo(count("SELECT id FROM novel_editions WHERE novel_id = ? AND merged_at IS NULL", kept));
+        assertThat(locator.get("title").asString()).isEqualTo("Kept");
+        mvc.perform(get("/api/novels/" + (absorbed + 1_000_000)).with(user(reader))).andExpect(status().isNotFound());
     }
 
     @Test
-    void thePageOfTheNovelByAnAbsorbedIdReadsTheKeptWorkInTheEditionTheReaderFollows() throws Exception {
-        long kept = work("Kept", null);
-        long absorbed = work("Absorbed", null);
-        chapters(kept, 2);
-        List<Long> followed = chapters(absorbed, 3);
+    void theReviewsAndCommentCountsOfAnAbsorbedIdAreThoseOfTheKeptWork() throws Exception {
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
         long readerId = users.getLast();
-        jdbc.sql("""
-                INSERT INTO library_entry (user_id, novel_id, edition_id, status, added_at)
-                SELECT ?, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = ?
-                """).params(readerId, absorbed).update();
-        jdbc.sql("INSERT INTO chapter_progress (user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(readerId, followed.getFirst()).update();
-        jdbc.sql("INSERT INTO chapter_favorite (user_id, chapter_id, favorited_at) VALUES (?, ?, now())")
-                .params(readerId, followed.getLast()).update();
         jdbc.sql("INSERT INTO review (user_id, novel_id, rating, created_at, updated_at) VALUES (?, ?, 4, now(), now())")
                 .params(readerId, absorbed).update();
 
         merge(ADMIN, kept, absorbed, 200);
 
-        JsonNode resume = read(get("/api/progress/novels/" + absorbed + "/resume"));
-        JsonNode summary = read(get("/api/progress/summary"));
-
-        assertThat(resume.get("totalChapters").asInt()).isEqualTo(3);
-        assertThat(resume.get("readChapters").asInt()).isOne();
-        assertThat(summary.valueStream().filter(novel -> novel.get("novelId").asLong() == kept))
-                .singleElement().satisfies(novel -> {
-                    assertThat(novel.get("totalChapters").asLong()).isEqualTo(3);
-                    assertThat(novel.get("readChapters").asLong()).isOne();
-                });
-        assertThat(read(get("/api/progress/novels/" + absorbed)).valueStream()
-                .map(row -> row.get("chapterId").asLong())).containsExactly(followed.getFirst());
-        assertThat(read(get("/api/favorites/novels/" + absorbed)).valueStream()
-                .map(row -> row.get("chapterId").asLong())).containsExactly(followed.getLast());
-        assertThat(read(get("/api/library/" + absorbed)).at("/novel/id").asLong()).isEqualTo(kept);
-        assertThat(read(get("/api/library/" + absorbed)).get("totalChapters").asLong()).isEqualTo(3);
         assertThat(read(get("/api/novels/" + absorbed + "/reviews/summary")).get("count").asLong()).isOne();
         assertThat(read(get("/api/novels/" + absorbed + "/reviews/me")).get("rating").asInt()).isEqualTo(4);
         assertThat(read(get("/api/novels/" + absorbed + "/reviews")).get("content").size()).isOne();
-        assertThat(read(get("/api/reading/novels/" + absorbed + "/chapter-list")).has("effective")).isTrue();
         assertThat(read(get("/api/novels/" + absorbed + "/comment-counts")).isObject()).isTrue();
     }
 
     @Test
+    void theReadingTheMemberSyncedInTheAbsorbedEditionCountsForTheKeptWork() throws Exception {
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
+        chapters(kept, 2);
+        long last = chapters(absorbed, 3).getLast();
+        long absorbedEdition = count("SELECT id FROM novel_editions WHERE novel_id = ?", absorbed);
+        long readerId = users.getLast();
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(readerId, absorbedEdition, Instant.now(), COMPLETED);
+        rows.read(readerId, last);
+
+        merge(ADMIN, kept, absorbed, 200);
+
+        JsonNode absorbedPage = lookup("merge-" + absorbed);
+        JsonNode composer = read(get("/api/social/composer"));
+
+        assertThat(absorbedPage.get("novelId").asLong()).isEqualTo(kept);
+        assertThat(absorbedPage.get("editionId").asLong()).isEqualTo(absorbedEdition);
+        assertThat(absorbedPage.get("readerCount").asLong()).isOne();
+        assertThat(lookup("merge-" + kept).get("readerCount").asLong()).isOne();
+        assertThat(composer.at("/finished/novelId").asLong()).isEqualTo(kept);
+        assertThat(composer.at("/finished/novelRef/editionId").asLong())
+                .isEqualTo(count("SELECT id FROM novel_editions WHERE novel_id = ? AND merged_at IS NULL", kept));
+        assertThat(composer.at("/chapter/novelId").asLong()).isEqualTo(kept);
+        assertThat(composer.at("/chapter/chapterRef/chapterId").asLong()).isEqualTo(last);
+        assertThat(composer.at("/chapter/novelRef/editionId").asLong()).isEqualTo(absorbedEdition);
+    }
+
+    @Test
+    void eachEditionOfTheKeptWorkListsItsOwnChaptersUnderTheIdsThePhonesHoldThemBy() throws Exception {
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
+        List<Long> keptChapters = chapters(kept, 2);
+        List<Long> absorbedChapters = chapters(absorbed, 3);
+        long keptEdition = count("SELECT id FROM novel_editions WHERE novel_id = ?", kept);
+        long absorbedEdition = count("SELECT id FROM novel_editions WHERE novel_id = ?", absorbed);
+
+        merge(ADMIN, kept, absorbed, 200);
+
+        JsonNode listed = read(post("/api/editions/chapters").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"editions\":[{\"editionId\":%d},{\"editionId\":%d}]}"
+                        .formatted(keptEdition, absorbedEdition)));
+
+        assertThat(listed.valueStream().map(edition -> edition.get("editionId").asLong()))
+                .containsExactly(keptEdition, absorbedEdition);
+        assertThat(chapterIds(listed.get(0))).containsExactlyElementsOf(keptChapters);
+        assertThat(chapterIds(listed.get(1))).containsExactlyElementsOf(absorbedChapters);
+    }
+
+    @Test
     void aMergeAskedAgainAnswersTheSameMergeAndAnAbsorbedWorkTakesNoOther() throws Exception {
-        long kept = work("Kept", null);
-        long absorbed = work("Absorbed", null);
-        long other = work("Other", null);
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
+        long other = work("Other");
 
         JsonNode first = merge(ADMIN, kept, absorbed, 200);
 
@@ -142,20 +170,6 @@ class WorkMergeGateTest {
         assertThat(code(merge(ADMIN, other, -1L, 400))).isEqualTo("VALIDATION_FAILED");
         assertThat(code(merge(ADMIN, other, Long.MAX_VALUE, 404))).isEqualTo("NOVEL_NOT_FOUND");
         assertThat(code(merge(reader, other, kept, 403))).isEqualTo("ADMIN_ONLY");
-    }
-
-    @Test
-    void theKeptWorkTakesTheSourceOfTheAbsorbedWorkButTwoWorksOfTheIngestionStayApart() throws Exception {
-        long kept = work("Kept", null);
-        long imported = work("Imported", 9_000_001L);
-        long alsoImported = work("Also imported", 9_000_002L);
-
-        merge(ADMIN, kept, imported, 200);
-
-        assertThat(jdbc.sql("SELECT source_id FROM novels WHERE id = ?").param(kept).query(Long.class).single())
-                .isEqualTo(9_000_001L);
-        assertThat(code(merge(ADMIN, kept, alsoImported, 409))).isEqualTo("WORK_MERGE_TWO_SOURCES");
-        assertThat(count("SELECT count(*) FROM novels WHERE id = ?", alsoImported)).isOne();
     }
 
     private JsonNode merge(String admin, long kept, long absorbed, int expected) throws Exception {
@@ -175,6 +189,15 @@ class WorkMergeGateTest {
         return JSON.readTree(body);
     }
 
+    private JsonNode lookup(String address) throws Exception {
+        return read(post("/api/sheets/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"entries\":[{\"source\":\"legacy\",\"address\":\"%s\"}]}".formatted(address))).get(0);
+    }
+
+    private static List<Long> chapterIds(JsonNode edition) {
+        return edition.get("chapters").valueStream().map(chapter -> chapter.get("id").asLong()).toList();
+    }
+
     private static String code(JsonNode error) {
         return error.get("code").asString();
     }
@@ -190,18 +213,16 @@ class WorkMergeGateTest {
                 .params(pseudo, email).query(Long.class).single());
     }
 
-    /** A work and its edition; a source id makes it a work of the ingestion. */
-    private long work(String title, @Nullable Long sourceId) {
+    /** A work and its edition. */
+    private long work(String title) {
         long id = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels (title, author, description, status, source, source_id, created_at, updated_at)
-                    VALUES (:title, 'Author', '', 'ONGOING', :source, :sourceId, now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES (:title, 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'merge-' || id, 'en' FROM novel RETURNING novel_id
                 """)
                 .param("title", title)
-                .param("source", sourceId == null ? null : "chikari", Types.VARCHAR)
-                .param("sourceId", sourceId, Types.BIGINT)
                 .query(Long.class).single();
         works.add(id);
 
@@ -210,8 +231,8 @@ class WorkMergeGateTest {
 
     private List<Long> chapters(long work, int count) {
         return jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, number, 'Chapter ' || number, 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, number, 'Chapter ' || number, now(), '/c/' || number
                 FROM novel_editions, generate_series(1, ?) AS number WHERE novel_id = ? ORDER BY number RETURNING id
                 """).params(count, work).query((row, number) -> row.getLong("id")).list();
     }

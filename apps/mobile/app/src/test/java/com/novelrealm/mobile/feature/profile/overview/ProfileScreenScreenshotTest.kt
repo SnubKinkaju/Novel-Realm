@@ -62,7 +62,8 @@ class ProfileScreenScreenshotTest {
         socialPost(2, "2024-11-02T18:30:00Z", text = "Fini le tome deux d’une traite, la fin m’a laissée sans voix.")
             .copy(author = author, mine = true, reactionCount = 12,
                 replyCount = 3, book = PostBookResponse(author = "Iris Valen", chapterId = null, chapterNumber = null,
-                    chapterTitle = null, coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent")),
+                    chapterTitle = null, coverImageUrl = "cover", novelId = 1, title = "Les Marées d’Ardent",
+                    chapterRef = null, novelRef = null)),
         socialPost(1, "2024-10-20T09:00:00Z", text = "Quelqu’un a un conseil de lecture pour l’hiver ?")
             .copy(author = author, mine = true),
     )

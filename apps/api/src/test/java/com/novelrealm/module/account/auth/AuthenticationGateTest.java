@@ -36,6 +36,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
@@ -202,13 +203,20 @@ class AuthenticationGateTest {
 
         assertThat(status(delete("/api/users/me"), old)).isEqualTo(204);
 
-        MockHttpServletResponse afterDeletion = perform(get("/api/novels").header("Authorization", "Bearer " + old));
+        MockHttpServletResponse afterDeletion = perform(get("/api/novels").header("Authorization", "Bearer " + old)
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "en"));
 
         assertThat(afterDeletion.getStatus()).isEqualTo(401);
         assertThat(afterDeletion.getHeader(REFRESHED_TOKEN_HEADER)).isNull();
+        assertThat(errorBody(afterDeletion).get("code").asString()).isEqualTo("ACCOUNT_DELETED");
+        assertThat(errorBody(afterDeletion).get("message").asString()).isEqualTo("This account was deleted.");
 
         assertThat(register("Stranger", reader, "stranger-password-1").getStatus()).isEqualTo(201);
-        assertThat(status(get("/api/users/me"), old)).isEqualTo(401);
+
+        MockHttpServletResponse afterReuse = perform(get("/api/users/me").header("Authorization", "Bearer " + old));
+
+        assertThat(afterReuse.getStatus()).isEqualTo(401);
+        assertThat(afterReuse.getContentAsString()).isEmpty();
     }
 
     @Test
@@ -262,6 +270,10 @@ class AuthenticationGateTest {
 
     private int status(MockHttpServletRequestBuilder request, String token) throws Exception {
         return perform(request.header("Authorization", "Bearer " + token)).getStatus();
+    }
+
+    private static JsonNode errorBody(MockHttpServletResponse refusal) throws Exception {
+        return JsonMapper.shared().readTree(refusal.getContentAsString());
     }
 
     private static String token(MockHttpServletResponse login) throws Exception {

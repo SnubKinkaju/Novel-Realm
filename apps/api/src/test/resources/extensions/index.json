@@ -28,7 +28,7 @@
       "path": "sites/fr/romans.json",
       "revision": 2,
       "minAppEngine": 1,
-      "sha256": "bc372d30c2568b9c407c16a97befe4a76178b9b0a793427c76bde8b56f52283d",
+      "sha256": "6900b971f23e71edafcda2813b1eb45a1f951d83fc219afc57c3ccfe0636e2ca",
       "name": "Romans",
       "language": "fr",
       "theme": "madara"
@@ -52,6 +52,17 @@
       "name": "Altered",
       "language": "en",
       "theme": "madara"
+    },
+    {
+      "key": "romans-be",
+      "path": "sites/fr/romans.json",
+      "revision": 1,
+      "minAppEngine": 1,
+      "sha256": "6900b971f23e71edafcda2813b1eb45a1f951d83fc219afc57c3ccfe0636e2ca",
+      "name": "Romans (Belgique)",
+      "language": "fr",
+      "theme": "madara",
+      "identity": "romans"
     },
     {
       "key": "escaping",

@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.outbox
 
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.network.ApiResult
 import java.io.File
@@ -21,7 +22,10 @@ internal interface OutboxTrack {
     fun published(post: SocialPostResponse)
 }
 
-/** Sends one post: its images first, each kept once, then the post under the key of its draft. */
+/**
+ * Sends one post: its images first, each kept once, then the card of its quote, then the server's ids of its book,
+ * and the post under the key of its draft.
+ */
 internal class OutboxDelivery(
     private val draft: PostDraft,
     private val servers: OutboxServers,
@@ -32,13 +36,18 @@ internal class OutboxDelivery(
     suspend fun run() {
         val uploaded = upload()?.takeIf { track.holds() } ?: return
 
-        uploaded.card?.let { servers.cards(it.quoteId) }
+        uploaded.card?.let { servers.steps.cards(it.quoteId) }
 
-        if (track.holds()) publish(uploaded)
+        val book = uploaded.book?.takeIf { uploaded.card == null && it.localNovelId > 0 }
+        val link = book?.let { servers.steps.links(it.localNovelId, it.veilingChapterId) }
+
+        if (book != null && link == null) return track.phase(OutboxPhase.Failed(PostFailure.Unlinked))
+
+        if (track.holds()) publish(uploaded, link)
     }
 
-    private suspend fun publish(post: PostDraft) {
-        when (val result = servers.publications.publishPost(post.key, post.request())) {
+    private suspend fun publish(post: PostDraft, link: LinkedBook?) {
+        when (val result = servers.publications.publishPost(post.key, post.request(link))) {
             is ApiResult.Error -> track.phase(OutboxPhase.Failed(PostFailure.Request(result)))
             is ApiResult.Success -> track.published(result.data)
         }

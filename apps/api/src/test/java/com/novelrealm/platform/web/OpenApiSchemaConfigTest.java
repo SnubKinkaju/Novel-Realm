@@ -2,14 +2,20 @@ package com.novelrealm.platform.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.annotation.Annotation;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.springdoc.core.customizers.PropertyCustomizer;
 import org.springframework.http.MediaType;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -60,6 +66,34 @@ class OpenApiSchemaConfigTest {
     }
 
     @Test
+    void aPropertyLeftOutWhenNullIsNotRequiredAndLosesItsMark() {
+        Schema<?> marked = new IntegerSchema().nullable(true);
+        marked.addExtension(OpenApiSchemaConfig.OMITTED_WHEN_NULL, true);
+        OpenAPI openApi = api(Map.of("PageResponseNoteResponse", new ObjectSchema()
+                .addProperty("page", new IntegerSchema())
+                .addProperty("total", marked)));
+
+        OpenApiSchemaConfig.requireProperties(openApi);
+
+        Schema<?> page = schema(openApi, "PageResponseNoteResponse");
+        assertThat(page.getRequired()).containsExactly("page");
+        assertThat(marked.getExtensions()).isNull();
+    }
+
+    @Test
+    void onlyAPropertyJacksonLeavesOutWhenNullIsMarked() throws NoSuchFieldException {
+        PropertyCustomizer customizer = new OpenApiSchemaConfig().omittedWhenNull();
+        Annotation[] omitted = Counted.class.getDeclaredField("total").getAnnotations();
+        Annotation[] written = Counted.class.getDeclaredField("page").getAnnotations();
+
+        Schema<?> total = customizer.customize(new IntegerSchema(), new AnnotatedType().ctxAnnotations(omitted));
+        Schema<?> page = customizer.customize(new IntegerSchema(), new AnnotatedType().ctxAnnotations(written));
+
+        assertThat(total.getExtensions()).containsEntry(OpenApiSchemaConfig.OMITTED_WHEN_NULL, true);
+        assertThat(page.getExtensions()).isNull();
+    }
+
+    @Test
     void aBodyOnlySentRequiresItsPropertiesThatAreNotNullable() {
         OpenAPI openApi = api(Map.of(
                 "PageResponseNoteResponse", new ObjectSchema().addProperty("page", new IntegerSchema()),
@@ -71,6 +105,9 @@ class OpenApiSchemaConfigTest {
         OpenApiSchemaConfig.requireProperties(openApi);
 
         assertThat(schema(openApi, "AddNoteRequest").getRequired()).containsExactly("novelId");
+    }
+
+    private record Counted(int page, @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long total) {
     }
 
     private static OpenAPI api(Map<String, Schema> schemas) {

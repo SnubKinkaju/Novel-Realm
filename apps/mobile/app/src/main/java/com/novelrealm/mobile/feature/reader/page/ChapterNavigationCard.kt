@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import com.novelrealm.client.model.ChapterResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -32,8 +32,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.novel.displayTitle
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 
 @Composable
 internal fun ChapterNavigation(
@@ -56,7 +56,7 @@ internal fun ChapterNavigation(
 }
 
 @Composable
-private fun NrAppearance.ChapterNavigationCard(chapter: ChapterResponse, onClick: () -> Unit, modifier: Modifier =
+private fun NrAppearance.ChapterNavigationCard(chapter: Chapter, onClick: () -> Unit, modifier: Modifier =
     Modifier) {
     val colors = this.colors
     CompositionLocalProvider(LocalContentColor provides colors.onAccentFill) {

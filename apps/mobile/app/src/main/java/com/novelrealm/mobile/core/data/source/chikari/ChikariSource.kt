@@ -144,9 +144,10 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
 // Started undispatched, each page joins the queue of the gate in its order, whatever the dispatcher. A chapter
 // released meanwhile pushes the oldest past the pages planned: the total of the last answer tells those left.
 private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flow {
+    val list = ChikariChapterList(slug)
     var last = chapterPage(slug, offset = 0)
 
-    emit(last.items.mapNotNull { it.toSChapter(slug) })
+    emit(list.page(last.items))
 
     val pageCount = if (last.items.isEmpty()) 1 else (last.total + CHAPTER_PAGE_SIZE - 1) / CHAPTER_PAGE_SIZE
 
@@ -160,7 +161,7 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
 
         later.forEach { page ->
             last = page.await()
-            emit(last.items.mapNotNull { it.toSChapter(slug) })
+            emit(list.page(last.items))
         }
     }
 
@@ -168,9 +169,11 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
 
     while (last.items.isNotEmpty() && offset < last.total) {
         last = chapterPage(slug, offset)
-        emit(last.items.mapNotNull { it.toSChapter(slug) })
+        emit(list.page(last.items))
         offset += CHAPTER_PAGE_SIZE
     }
+
+    emit(list.end())
 }
 
 private suspend fun ChikariSource.chapterPage(slug: String, offset: Int): ChapterPage {

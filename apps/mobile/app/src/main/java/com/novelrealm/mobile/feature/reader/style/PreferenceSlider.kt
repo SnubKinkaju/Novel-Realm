@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.novelrealm.mobile.core.data.preferences.ReaderPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -15,8 +15,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 @Composable
 internal fun PreferenceSlider(
     setting: SliderSetting,
-    prefs: ReaderPreferences,
-    onUpdate: ReaderPreferencesUpdate,
+    prefs: ReaderSettings,
+    onUpdate: ReaderSettingsUpdate,
 ) {
     val slider = setting.slider
     Column(Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.xs)) {

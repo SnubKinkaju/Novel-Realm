@@ -1,19 +1,26 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, the actions of app/src/main/java/eu/kanade/presentation/manga/components/
+// MangaToolbar.kt.
+// Modified for Novel Realm: the bar of the novel page of main, NovelTopBar, on the phone's novel, with its download
+// menu, hidden while the novel's source is missing.
 package com.novelrealm.mobile.feature.novel.bars
 
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
-import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -25,107 +32,101 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
-import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
-import com.novelrealm.mobile.core.ui.novel.ReadingStatus
+import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailAction
-import com.novelrealm.mobile.feature.novel.detail.NovelDetailUiState
-import com.novelrealm.mobile.feature.novel.library.NovelLibraryAction
-import com.novelrealm.mobile.feature.novel.library.NovelLibraryUiState
-import com.novelrealm.mobile.feature.novel.page.usesTwoNovelPanes
-import com.novelrealm.mobile.feature.novel.selection.ChapterSelectionChange
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
+import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
+import com.novelrealm.mobile.feature.novel.download.DownloadAmount
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** What the bar of a novel's page does; [webUrl] is the page the share sends, when the source tells it. */
+internal class NovelBarActions(
+    val onBack: () -> Unit,
+    val onFilter: () -> Unit,
+    val onRefresh: () -> Unit,
+    val onEditCategories: () -> Unit,
+    val onMigrate: () -> Unit,
+    val onEditNotes: () -> Unit,
+)
+
+/**
+ * What the bar shows: the novel, its page's address, whether its filters hide chapters, how many are selected, and
+ * whether its chapters can be [downloadable], which they cannot while its source is missing, as Mihon's stub source.
+ */
+internal class NovelBarFacts(
+    val novel: Novel,
+    val webUrl: String?,
+    val filtered: Boolean,
+    val selected: Int,
+    val list: LazyListState?,
+    val downloadable: Boolean = true,
+)
+
+/** What the selection bar does to the selection. */
+internal class SelectionBarActions(val onClear: () -> Unit, val onSelectAll: () -> Unit, val onInvert: () -> Unit)
+
+/**
+ * Mihon's one bar: the selection's while chapters are selected, the novel's with its downloads, its filter and its
+ * overflow otherwise. [onDownload] receives a choice of the download menu and the number typed for the custom one.
+ */
 @Composable
-internal fun NovelTopBar(page: NovelDetailUiState, library: NovelLibraryUiState, list: LazyListState,
-    onAction: (NovelDetailAction) -> Unit) {
-    if (page.selection.isActive) {
-        val cancel = { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Clear)) }
-        SelectionAppBar(page.selection.count, cancel) {
-            SelectionScopeActions({ onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.SelectAll)) },
-                onInvert = { onAction(NovelDetailAction.ChangeSelection(ChapterSelectionChange.Invert)) })
+internal fun NovelTopBar(facts: NovelBarFacts, actions: NovelBarActions, selection: SelectionBarActions,
+    onDownload: (DownloadAmount, Int) -> Unit) {
+    if (facts.selected > 0) {
+        SelectionAppBar(facts.selected, selection.onClear) {
+            SelectionScopeActions(selection.onSelectAll, onInvert = selection.onInvert)
         }
 
         return
     }
 
-    if (page.searchOpen) {
-        SearchToolbar(page.filter.query, { query ->
-                onAction(NovelDetailAction.ChangeFilter(page.filter.copy(query = query.orEmpty())))
-            }, options = SearchToolbarOptions(placeholderText = stringResource(R.string.novel_chapter_search_hint),
-                onClickCloseSearch = {
-                onAction(NovelDetailAction.ShowSearch(false)) }))
-        return
-    }
+    val filterColor = if (facts.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current
 
-    val filterColor = if (page.filter.isActive) MaterialTheme.colorScheme.primary else LocalContentColor.current
+    NovelPageBar(facts.novel.title, facts.list, actions.onBack) {
+        if (facts.downloadable) DownloadMenu(onRequest = onDownload)
 
-    val headerList = list.takeUnless { usesTwoNovelPanes() }
-
-    NovelPageBar(page.novel?.title, headerList, { onAction(NovelDetailAction.Back) }) {
-        DownloadMenu { onAction(NovelDetailAction.Download(it)) }
-        IconButton({ onAction(NovelDetailAction.ShowFilters(true)) }) {
+        IconButton(actions.onFilter) {
             Icon(Icons.Outlined.FilterList, stringResource(R.string.common_filter_label), tint = filterColor)
         }
 
-        NovelOverflow(page, library, onAction)
+        NovelOverflow(facts, actions)
     }
 }
 
 @Composable
-private fun NovelOverflow(page: NovelDetailUiState, library: NovelLibraryUiState,
-    onAction: (NovelDetailAction) -> Unit) {
+private fun NovelOverflow(facts: NovelBarFacts, actions: NovelBarActions) {
     var open by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val book = page.novel ?: return
+    val item = @Composable { label: Int, onClick: () -> Unit ->
+        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+            open = false
+            onClick()
+        })
+    }
+
     Box {
-        IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert,
-            stringResource(R.string.common_more_options_description)) }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.novel_refresh_label)) },
-                onClick = { open = false; onAction(NovelDetailAction.Refresh) })
-
-            if (library.inLibrary) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.novel_manage_shelves_label)) }, onClick = {
-                    open = false; onAction(NovelDetailAction.Library(NovelLibraryAction.Manage))
-                })
-
-                DropdownMenuItem(text = { Text(stringResource(R.string.novel_reading_status_label)) },
-                    onClick = { open = false; status = true })
-
-                DropdownMenuItem(text = { Text(stringResource(R.string.migration_migrate_label)) },
-                    onClick = { open = false; onAction(NovelDetailAction.Migrate) })
-            }
-
-            DropdownMenuItem(text = { Text(stringResource(R.string.common_send_in_message)) }, onClick = {
-                open = false; onAction(NovelDetailAction.SendTo)
-            })
-
-            DropdownMenuItem(text = { Text(stringResource(R.string.common_share)) }, onClick = {
-                open = false
-
-                val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, book.title)
-                    .putExtra(Intent.EXTRA_TEXT, listOf(book.title, book.author, book.description)
-                        .filter(String::isNotBlank).joinToString("\n\n"))
-                context.startActivity(Intent.createChooser(share, null))
-            })
-
-            DropdownMenuItem(text = { Text(stringResource(R.string.novel_search_chapter_label)) }, onClick = {
-                open = false; onAction(NovelDetailAction.ShowSearch(true))
-            })
+        IconButton({ open = true }) {
+            Icon(Icons.Outlined.MoreVert, stringResource(R.string.common_more_options_description))
         }
 
-        DropdownMenu(status, { status = false }) {
-            ReadingStatus.entries.forEach { value ->
-                DropdownMenuItem(text = { Text(stringResource(value.label)) },
-                    leadingIcon = { Icon(value.icon, null) },
-                    trailingIcon = { if (library.status == value.id) Icon(Icons.Outlined.Check,
-                        stringResource(R.string.common_selected_state)) },
-                    onClick = { status = false; onAction(NovelDetailAction.Library(NovelLibraryAction
-                        .SelectStatus(value.id))) })
+        DropdownMenu(open, { open = false }) {
+            item(R.string.novel_refresh_label, actions.onRefresh)
+
+            if (facts.novel.favorite) {
+                item(R.string.novel_manage_shelves_label, actions.onEditCategories)
+                item(R.string.migration_migrate_label, actions.onMigrate)
             }
+
+            facts.webUrl?.let { url -> item(R.string.common_share) { context.share(facts.novel.title, url) } }
+            item(R.string.novel_edit_notes_label, actions.onEditNotes)
         }
     }
+}
+
+/** Mihon's share of a manga: its page on the site, through the system's sheet. */
+private fun android.content.Context.share(title: String, url: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title)
+        .putExtra(Intent.EXTRA_TEXT, url)
+
+    startActivity(Intent.createChooser(send, null))
 }

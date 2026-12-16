@@ -2,10 +2,14 @@ package com.novelrealm.mobile.testing
 
 import android.content.SharedPreferences
 
-/** Preferences held in memory, for the tests of what the app stores on the device; edits apply at once. */
+/**
+ * Preferences held in memory, for the tests of what the app stores on the device; edits apply at once, and the
+ * listeners hear of each changed key on the thread that applied it.
+ */
 class InMemorySharedPreferences : SharedPreferences {
 
     private val values = mutableMapOf<String, Any?>()
+    private val listeners = mutableSetOf<SharedPreferences.OnSharedPreferenceChangeListener>()
 
     override fun getAll(): Map<String, *> = values.toMap()
 
@@ -27,11 +31,15 @@ class InMemorySharedPreferences : SharedPreferences {
 
     override fun registerOnSharedPreferenceChangeListener(
         listener: SharedPreferences.OnSharedPreferenceChangeListener,
-    ) = Unit
+    ) {
+        listeners += listener
+    }
 
     override fun unregisterOnSharedPreferenceChangeListener(
         listener: SharedPreferences.OnSharedPreferenceChangeListener,
-    ) = Unit
+    ) {
+        listeners -= listener
+    }
 
     private inline fun <reified T> read(key: String, defaultValue: T): T = values[key] as? T ?: defaultValue
 
@@ -59,6 +67,11 @@ class InMemorySharedPreferences : SharedPreferences {
         override fun commit(): Boolean {
             if (clearFirst) values.clear()
             changes.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+
+            val heard = listeners.toList()
+            val keys = (if (clearFirst) listOf(null) else emptyList()) + changes.keys
+
+            keys.forEach { key -> heard.forEach { it.onSharedPreferenceChanged(this@InMemorySharedPreferences, key) } }
 
             return true
         }

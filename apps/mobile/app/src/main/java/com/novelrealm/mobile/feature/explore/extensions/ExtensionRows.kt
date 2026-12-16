@@ -11,7 +11,8 @@
 // (ExtensionHeader, ExtensionItem, ExtensionItemMetadata and ExtensionItemActions).
 // Modified for Novel Realm: the rows of the Nr* kit; a site is added with Mihon's install button, an added one opens
 // its details with Mihon's settings button, or with its info button when this build cannot read it or it left the
-// index; the metadata says why a site is unavailable or orphaned.
+// index; the metadata says why a site is unavailable or orphaned; a long press adds a site or removes an added one, as
+// Mihon's installs or uninstalls an extension.
 package com.novelrealm.mobile.feature.explore.extensions
 
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.core.ui.avatar.SourceIconSize
+import com.novelrealm.mobile.feature.explore.languages.sourceLanguageName
 
 private const val METADATA_SEPARATOR = " • "
 
@@ -44,16 +46,18 @@ internal fun ExtensionHeader(text: String, modifier: Modifier = Modifier) {
     NrText(NrTextRole.Section, text, modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
 }
 
-/** What a row of a site does: add it, open its details, and open its site. */
+/** What a row of a site does: add it, open its details, open its site, and remove it. */
 internal data class ExtensionRowActions(
     val add: () -> Unit,
     val openDetails: () -> Unit,
     val openSite: (String) -> Unit,
+    val remove: () -> Unit,
 )
 
 /**
  * Mihon's `ExtensionItem`: a tap on an added site opens its details, as its settings button does, and a tap on another
- * site adds it, as its install button does.
+ * site adds it, as its install button does. A long press removes an added site and adds another, as Mihon's long press
+ * uninstalls or installs an extension.
  */
 @Composable
 internal fun ExtensionRow(item: ExtensionListItem.Item, actions: ExtensionRowActions, modifier: Modifier = Modifier) {
@@ -65,8 +69,11 @@ internal fun ExtensionRow(item: ExtensionListItem.Item, actions: ExtensionRowAct
         else -> null
     }
 
+    val onLongClick = if (item.added) actions.remove else onClick
+
     NrListRow(NrRowSpec(extension.name, supporting = metadata.takeIf { it.isNotEmpty() }, onClick = onClick,
-        subdued = extension.unavailable != null || extension.obsolete, minHeight = SourceIconSize.row), modifier,
+        onLongClick = onLongClick, subdued = extension.unavailable != null || extension.obsolete,
+        minHeight = SourceIconSize.row), modifier,
         leading = {
             SourceIcon(extension.name, extension.icon)
         }) {
@@ -93,15 +100,16 @@ private fun ExtensionButton(button: ExtensionButton, item: ExtensionListItem.Ite
 }
 
 /**
- * Plain text for what a site is, as Mihon's metadata line: its language where no header gives it, 18+, why it is
- * unavailable, and whether it left the index.
+ * Plain text for what a site is, in the order of Mihon's metadata line: the name of its language where no header gives
+ * it and its version, then why it is unavailable or whether it left the index, then 18+.
  */
 @Composable
 private fun extensionMetadata(extension: ExtensionItem, showLanguage: Boolean): String = listOfNotNull(
-    extension.language.uppercase().takeIf { showLanguage && it.isNotEmpty() },
-    stringResource(R.string.explore_extension_adult_label).takeIf { extension.adult },
+    extension.language.takeIf { showLanguage && it.isNotEmpty() }?.let { sourceLanguageName(it) },
+    extension.version?.let { stringResource(R.string.explore_extension_version_value, it) },
     extension.unavailable?.let { stringResource(it.label()) },
     stringResource(R.string.explore_extension_obsolete_label).takeIf { extension.obsolete },
+    stringResource(R.string.explore_extension_adult_label).takeIf { extension.adult },
 ).joinToString(METADATA_SEPARATOR)
 
 private fun UnavailableExtension.Reason.label(): Int = when (this) {

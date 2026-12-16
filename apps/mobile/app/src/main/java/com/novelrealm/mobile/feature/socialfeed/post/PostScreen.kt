@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -185,7 +186,7 @@ private fun postEvents(post: SocialPostResponse, page: PostUiState, hooks: PostH
 
     return ArticleEvents(
         author = { feed.member(post.author.id) },
-        book = { post.book?.let { feed.novel(it.novelId) } },
+        book = { post.book?.let { feed.novel(CommunityNovel(it.novelId, it.novelRef)) } },
         media = { index -> feed.media(post, index) },
         reveal = { send(PostAction.Read(post.id, true)) },
         react = {

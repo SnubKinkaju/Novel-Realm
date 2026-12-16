@@ -15,16 +15,18 @@ import com.novelrealm.mobile.feature.settings.notifications.notificationSearchSc
 import com.novelrealm.mobile.feature.settings.privacy.privacySearchScreen
 import com.novelrealm.mobile.feature.settings.storage.storageSearchScreen
 
-/** What a category of the settings lists, as its screen draws it, for the search to read: features own their rows. */
+/**
+ * What a category of the settings lists, as its screen draws it, for the search to read: features own their rows.
+ */
 @Composable
 internal fun settingsPreferences(page: SettingsNavigation.Page): List<Preference> = when (page) {
     SettingsNavigation.Page.Appearance -> appearanceSearchScreen()
     SettingsNavigation.Page.Library -> librarySearchScreen()
-    SettingsNavigation.Page.Reader -> readerSearchScreen()
     SettingsNavigation.Page.Downloads -> downloadSearchScreen()
+    SettingsNavigation.Page.Storage -> storageSearchScreen()
+    SettingsNavigation.Page.Reader -> readerSearchScreen()
     SettingsNavigation.Page.Account -> accountSearchScreen()
     SettingsNavigation.Page.Notifications -> notificationSearchScreen()
-    SettingsNavigation.Page.Storage -> storageSearchScreen()
     SettingsNavigation.Page.Privacy -> privacySearchScreen() + messagePrivacyScreen(null)
     SettingsNavigation.Page.Advanced -> advancedSearchScreen()
     SettingsNavigation.Page.About -> aboutSearchScreen()

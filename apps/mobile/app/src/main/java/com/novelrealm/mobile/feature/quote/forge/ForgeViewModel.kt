@@ -17,7 +17,6 @@ import com.novelrealm.mobile.core.data.cardprint.drafting.apply
 import com.novelrealm.mobile.core.data.cardprint.drafting.settledRewrite
 import com.novelrealm.mobile.core.data.cardprint.export.CardExporter
 import com.novelrealm.mobile.core.data.cardprint.export.INSTAGRAM
-import com.novelrealm.mobile.core.data.catalog.NovelRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.quotecard.CardArchive
@@ -68,7 +67,6 @@ internal class ForgeViewModel(
     private val mediaRepository: CardMediaRepository,
     private val quoteRepository: QuoteRepository,
     private val sessionStore: SessionStore,
-    private val novelRepository: NovelRepository,
     private val cardDesigns: CardDesignRepository,
 ) : ViewModel() {
     private val route = saved.toRoute<ForgeRoute>()
@@ -266,9 +264,9 @@ internal class ForgeViewModel(
 
         viewModelScope.launch {
             val incomplete = passage.novel.isBlank() || (card.signature.author && passage.author == null)
-            val book = if (incomplete) novelRepository.cardBook(passage.novelId) else null
+            val book = passage.novelRef?.takeIf { incomplete }
 
-            book?.let { found -> state.update { it.withBook(found.title, found.author, found.coverImageUrl) } }
+            book?.let { found -> state.update { it.withBook(found.title, null, found.cover) } }
 
             val url = resolveImageUrl(state.value.passage.cover)
             artwork.cover = url?.let { mediaRepository.image(it) }
@@ -306,7 +304,7 @@ internal class ForgeViewModel(
             initializer {
                 val container = appContainer()
                 ForgeViewModel(createSavedStateHandle(), container.cardMediaRepository, container.quoteRepository,
-                    container.sessionStore, container.novelRepository, container.cardDesignRepository)
+                    container.sessionStore, container.cardDesignRepository)
             }
         }
     }

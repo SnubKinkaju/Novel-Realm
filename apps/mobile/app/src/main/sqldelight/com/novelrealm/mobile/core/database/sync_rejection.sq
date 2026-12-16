@@ -1,0 +1,36 @@
+-- The entries the server refused, which the Settings sync line shows. A row resends once it changes again, a retryable
+-- one also when the index of the extensions changes.
+import kotlin.Boolean;
+
+CREATE TABLE sync_rejection(
+    entity TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    retryable INTEGER AS Boolean NOT NULL,
+    sync_version INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY(entity, entity_key)
+);
+
+getRejections:
+SELECT *
+FROM sync_rejection
+ORDER BY at DESC;
+
+countRejections:
+SELECT count(*)
+FROM sync_rejection;
+
+upsert:
+INSERT INTO sync_rejection(entity, entity_key, reason, retryable, sync_version, at)
+VALUES (:entity, :entityKey, :reason, :retryable, :syncVersion, :at)
+ON CONFLICT(entity, entity_key) DO UPDATE SET
+    reason = excluded.reason,
+    retryable = excluded.retryable,
+    sync_version = excluded.sync_version,
+    at = excluded.at;
+
+remove:
+DELETE FROM sync_rejection
+WHERE entity = :entity
+AND entity_key = :entityKey;

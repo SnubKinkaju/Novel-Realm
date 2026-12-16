@@ -47,7 +47,7 @@ class MessageDraftTest {
 
     @Test
     fun aSharedQuoteSendsOnlyItsServerId() {
-        val card = MessageShareResponse(0, 17, 1, null, 5, "Book", 42, "Private passage", false, false)
+        val card = MessageShareResponse(0, 17, 1, null, null, 5, null, "Book", 42, "Private passage", false, false)
         val request = MessageDraft("Unsent @Aline", MessageKind.QUOTE, share = card,
             mentions = listOf(DirectMemberResponse(null, 2, "Aline"))).request(UUID.randomUUID())
 
@@ -71,7 +71,7 @@ class MessageDraftTest {
 
     @Test
     fun anAttachmentWithTextSplitsIntoTheCardThenTheText() {
-        val card = MessageShareResponse(null, null, null, null, 5, "Book", null, null, false, false)
+        val card = MessageShareResponse(null, null, null, null, null, 5, null, "Book", null, null, false, false)
         val mention = DirectMemberResponse(null, 2, "Aline")
         val parts = MessageDraft("Lis @Aline", MessageKind.NOVEL, share = card, mentions = listOf(mention)).split()
 

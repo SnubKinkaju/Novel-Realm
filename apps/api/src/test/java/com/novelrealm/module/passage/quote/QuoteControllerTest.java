@@ -35,12 +35,12 @@ class QuoteControllerTest {
     private static final String EMAIL = "reader@example.com";
     private static final QuoteResponse QUOTE = new QuoteResponse(
             9L, "She drew her blade.", 7L, "Blades", null, 4L, 2, "The duel", Instant.parse("2026-12-01T00:00:00Z"), null,
-            null, "Iris Vey", true);
+            null, "Iris Vey", true, null, null);
     private static final String QUOTE_JSON = """
             {"id": 9, "quotedText": "She drew her blade.", "novelId": 7, "novelTitle": "Blades",
              "novelCoverUrl": null, "chapterId": 4, "chapterNumber": 2, "chapterTitle": "The duel",
              "createdAt": "2026-12-01T00:00:00Z", "publishedPostId": null, "card": null, "novelAuthor": "Iris Vey",
-             "spoiler": true}
+             "spoiler": true, "novelRef": null, "chapterRef": null}
             """;
 
     private static final QuoteService.QuoteCreation CREATED = new QuoteService.QuoteCreation(QUOTE, true);
@@ -104,7 +104,7 @@ class QuoteControllerTest {
     @WithMockUser(EMAIL)
     void passesTheTextAndTheHashesOfAnAppThatHashesItsBlocks() {
         String hash = "0123456789abcdef";
-        CreateQuoteRequest hashed = new CreateQuoteRequest(1, 0, 2, 2, "Her\n\nblade", hash, null, hash, hash, hash);
+        CreateQuoteRequest hashed = new CreateQuoteRequest(1, 0, 2, 2, "Her\n\nblade", hash, null, hash, hash);
         when(quoteService.create(EMAIL, 4L, hashed)).thenReturn(CREATED);
 
         assertThat(mvc.post().uri("/api/chapters/4/quotes")
@@ -183,25 +183,29 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void countsTheQuotesByNovel() {
-        when(collectionService.countsByNovel(EMAIL)).thenReturn(List.of(new NovelQuoteCountResponse(7L, "Blades", 3)));
+        when(collectionService.countsByNovel(EMAIL))
+                .thenReturn(List.of(new NovelQuoteCountResponse(7L, "Blades", 3, null)));
 
         assertThat(mvc.get().uri("/api/me/quotes/counts"))
                 .hasStatus(HttpStatus.OK)
-                .bodyJson().isStrictlyEqualTo("[{\"novelId\": 7, \"novelTitle\": \"Blades\", \"count\": 3}]");
+                .bodyJson().isStrictlyEqualTo(
+                        "[{\"novelId\": 7, \"novelTitle\": \"Blades\", \"count\": 3, \"novelRef\": null}]");
     }
 
     @Test
     @WithMockUser(EMAIL)
     void tellsWhereAQuoteStandsToday() {
         when(quoteService.resolveAnchor(EMAIL, 9L)).thenReturn(
-                new QuoteAnchorResponse(false, -1, 4L, 7L, "0123456789abcdef", null, "fedcba9876543210", 1, null));
+                new QuoteAnchorResponse(false, -1, 4L, 7L, "0123456789abcdef", null, "fedcba9876543210", 1, null,
+                        null, null));
 
         assertThat(mvc.get().uri("/api/quotes/9/anchor"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .isStrictlyEqualTo("{\"alive\": false, \"blockIndex\": -1, \"chapterId\": 4, \"novelId\": 7,"
                         + " \"textHash\": \"0123456789abcdef\", \"prevHash\": null,"
-                        + " \"nextHash\": \"fedcba9876543210\", \"blockCount\": 1, \"rangeHash\": null}");
+                        + " \"nextHash\": \"fedcba9876543210\", \"blockCount\": 1, \"rangeHash\": null,"
+                        + " \"novelRef\": null, \"chapterRef\": null}");
     }
 
     @Test
@@ -248,6 +252,6 @@ class QuoteControllerTest {
 
     private static CreateQuoteRequest selection(
             int blockIndex, int startOffset, int endOffset, @Nullable Integer endBlock) {
-        return new CreateQuoteRequest(blockIndex, startOffset, endOffset, endBlock, null, null, null, null, null, null);
+        return new CreateQuoteRequest(blockIndex, startOffset, endOffset, endBlock, null, null, null, null, null);
     }
 }

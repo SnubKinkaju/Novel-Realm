@@ -1,0 +1,77 @@
+-- How far the member read a chapter: the paragraph at the top of the reader and the share of it scrolled past. It
+-- sits apart from chapter, so that the writes of the reader every two seconds wake neither the library nor the novel.
+import kotlin.Boolean;
+
+CREATE TABLE chapter_position(
+    chapter_id INTEGER NOT NULL PRIMARY KEY REFERENCES chapter(id) ON DELETE CASCADE,
+    block INTEGER NOT NULL,
+    block_offset INTEGER NOT NULL,
+    modified_at INTEGER NOT NULL,
+    sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
+    sync_version INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX chapter_position_sync_dirty_index ON chapter_position(chapter_id) WHERE sync_dirty = 1;
+
+getPosition:
+SELECT *
+FROM chapter_position
+WHERE chapter_id = :chapterId;
+
+-- The write funnel of a position: the stamp, and the mark for the sync.
+set:
+INSERT INTO chapter_position(chapter_id, block, block_offset, modified_at, sync_dirty, sync_version)
+VALUES (:chapterId, :block, :blockOffset, :stamp, 1, 1)
+ON CONFLICT(chapter_id) DO UPDATE SET
+    block = excluded.block,
+    block_offset = excluded.block_offset,
+    modified_at = excluded.modified_at,
+    sync_dirty = 1,
+    sync_version = chapter_position.sync_version + 1;
+
+-- An unread chapter starts again from its beginning: the positions of [chapterIds] that had moved go back to it.
+resetPositions:
+UPDATE chapter_position
+SET block = 0,
+    block_offset = 0,
+    modified_at = :stamp,
+    sync_dirty = 1,
+    sync_version = sync_version + 1
+WHERE chapter_id IN :chapterIds
+AND (block > 0 OR block_offset > 0);
+
+getDirtyPositions:
+SELECT chapter_position.*, chapter.novel_id
+FROM chapter_position
+JOIN chapter ON chapter.id = chapter_position.chapter_id
+WHERE chapter_position.sync_dirty = 1;
+
+clearDirty:
+UPDATE chapter_position
+SET sync_dirty = 0
+WHERE chapter_id = :chapterId
+AND sync_version = :syncVersion;
+
+markStampedDirty:
+UPDATE chapter_position
+SET sync_dirty = 1, sync_version = sync_version + 1
+WHERE modified_at > 0;
+
+fromSync:
+INSERT INTO chapter_position(chapter_id, block, block_offset, modified_at)
+VALUES (:chapterId, :block, :blockOffset, :at)
+ON CONFLICT(chapter_id) DO UPDATE SET
+    block = excluded.block,
+    block_offset = excluded.block_offset,
+    modified_at = excluded.modified_at
+WHERE excluded.modified_at > chapter_position.modified_at
+OR (
+    excluded.modified_at = chapter_position.modified_at
+    AND (excluded.block != chapter_position.block OR excluded.block_offset != chapter_position.block_offset)
+);
+
+fromEcho:
+UPDATE chapter_position
+SET block = :block, block_offset = :blockOffset, modified_at = :at
+WHERE chapter_id = :chapterId
+AND sync_version = :syncVersion;

@@ -1,97 +1,33 @@
-// Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 6770b88, the State of app/src/main/java/eu/kanade/tachiyomi/ui/updates/
+// UpdatesViewModel.kt.
+// Modified for Novel Realm: the rows with their headers built with the state; the time of the last library update and
+// the filter sheet in the state; no delete confirmation until the downloads are ported.
 package com.novelrealm.mobile.feature.updates.overview
 
-import com.novelrealm.client.model.ChapterResponse
-import com.novelrealm.client.model.UpdateEntryResponse
-import com.novelrealm.mobile.core.data.download.ChapterDownloadStatus
-import com.novelrealm.mobile.core.data.download.DownloadPhase
-import com.novelrealm.mobile.core.data.offline.ChapterFiles
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndication
-import com.novelrealm.mobile.core.ui.download.ChapterDownloadPhase
+import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
-import com.novelrealm.mobile.feature.updates.rows.UpdatesItemsInput
-import com.novelrealm.mobile.feature.updates.rows.updatesItems
-import java.time.ZoneId
-import java.util.UUID
+import com.novelrealm.mobile.feature.updates.rows.UpdatesUiModel
 
+@Immutable
 data class UpdatesUiState(
-    /** Null until the first answer of the server. */
-    val entries: List<UpdateEntryResponse>? = null,
-    val error: UiText? = null,
-    val refreshing: Boolean = false,
-    val statuses: Map<Long, ChapterDownloadStatus> = emptyMap(),
-    /** Mihon's « Téléchargés uniquement » keeps only the downloaded chapters here too. */
-    val downloadedOnly: Boolean = false,
-    val selection: Set<Long> = emptySet(),
-    /** The rows the list draws, built from the fields above off the main thread. */
+    val isLoading: Boolean = true,
+    val hasActiveFilters: Boolean = false,
     val items: List<UpdatesItem> = emptyList(),
-    /** A refresh that failed while updates were shown says so here, as Mihon's snackbar. */
-    val notices: List<NrNotice> = emptyList(),
+    /** [items] under the header of their day, as the list draws them. */
+    val uiModels: List<UpdatesUiModel> = emptyList(),
+    /** When the library was last updated, in epoch milliseconds; 0 if never. */
+    val lastUpdated: Long = 0,
+    val filterOpen: Boolean = false,
 ) {
-    val isLoading: Boolean get() = entries == null && error == null
-
-    val visible: List<UpdateEntryResponse> by lazy { entries.orEmpty().filter { !downloadedOnly || isDownloaded(it) } }
-
-    val selected: List<UpdateEntryResponse> get() = visible.filter { it.chapterId in selection }
-
-    val selectionActive: Boolean get() = selection.isNotEmpty()
-
-    fun isDownloaded(entry: UpdateEntryResponse): Boolean = statusOf(entry).state == DownloadPhase.DOWNLOADED
-
-    fun statusOf(entry: UpdateEntryResponse): ChapterDownloadStatus =
-        statuses[entry.chapterId] ?: ChapterDownloadStatus.NotDownloaded
-
-    fun indicationOf(entry: UpdateEntryResponse): ChapterDownloadIndication = statusOf(entry).let {
-        ChapterDownloadIndication(ChapterDownloadPhase.valueOf(it.state.name), it.progress)
-    }
+    val selected: List<UpdatesItem> = items.filter { it.selected }
+    val selectionMode: Boolean = items.any { it.selected }
 }
-
-/** A retry shows the loading screen again, and a pull its indicator, instead of the error that came before. */
-internal fun UpdatesUiState.reloading(pull: Boolean) = copy(error = null, refreshing = pull && entries != null)
-
-internal fun UpdatesUiState.loaded(updates: List<UpdateEntryResponse>): UpdatesUiState {
-    val ids = updates.map { it.chapterId }.toSet()
-
-    return copy(entries = updates, error = null, refreshing = false, selection = selection intersect ids)
-}
-
-/** With updates on screen they stay, and the failure shows in a snackbar; without, it takes the screen. */
-internal fun UpdatesUiState.failed(message: UiText) = if (entries == null) copy(error = message, refreshing = false)
-    else copy(refreshing = false, notices = notices + NrNotice(UUID.randomUUID().toString(), message))
-
-/** The rows of this state, or [previous] itself when they did not change, so the list is left alone. */
-internal fun UpdatesUiState.withItems(previous: List<UpdatesItem>, zone: ZoneId): UpdatesUiState {
-    val built = updatesItems(UpdatesItemsInput(visible, selection, ::indicationOf), zone)
-
-    return copy(items = if (built == previous) previous else built)
-}
-
-/** What Mihon's bottom action menu offers for the selected updates. */
-data class UpdatesSelectionSummary(
-    val bookmark: Boolean,
-    val removeBookmark: Boolean,
-    val markRead: Boolean,
-    val markUnread: Boolean,
-    val download: Boolean,
-    val delete: Boolean,
-)
-
-fun UpdatesUiState.selectionSummary(): UpdatesSelectionSummary {
-    val chosen = selected
-
-    return UpdatesSelectionSummary(
-        bookmark = chosen.any { !it.bookmarked },
-        removeBookmark = chosen.isNotEmpty() && chosen.all { it.bookmarked },
-        markRead = chosen.any { !it.read },
-        markUnread = chosen.any { it.read || it.scrollPosition > 0 },
-        download = chosen.any { !isDownloaded(it) },
-        delete = chosen.any { isDownloaded(it) },
-    )
-}
-
-/** The chapter of an update, as the queue of downloads takes it. */
-fun UpdateEntryResponse.toChapter() = ChapterResponse(id = chapterId, novelId = novelId,
-    chapterNumber = chapterNumber, title = chapterTitle, createdAt = publishedAt,
-    editionId = ChapterFiles.legacyEditionId(novelId), address = null, publishedAt = null)

@@ -16,21 +16,36 @@
  *
  * Ported from Mihon (https://github.com/mihonapp/mihon) at commit 6770b88:
  * domain/src/main/java/tachiyomi/domain/manga/interactor/ReleaseSchedule.kt
- * Modified for Novel Realm.
+ * Modified for Novel Realm: java.time rather than kotlinx-datetime; the release days of a novel's chapters gathered
+ * in a ReleaseHistory, which a test can give without chapters.
  */
 package com.novelrealm.mobile.core.data.library.schedule
 
+import com.novelrealm.mobile.core.data.chapter.Chapter
 import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.time.Instant
 
 /**
- * The days an edition released on, as the device saw them: [uploadDays] as its source dates its chapters, [fetchDays]
- * as the updates of the library found them, and the [chapterCount] of the edition. Mihon reads them from its chapters.
+ * The days a novel released on, as the device saw them: [uploadDays] as its source dates its chapters, [fetchDays] as
+ * the updates of the library found them, and its [chapterCount].
  */
 data class ReleaseHistory(
     val uploadDays: List<LocalDate> = emptyList(),
     val fetchDays: List<LocalDate> = emptyList(),
     val chapterCount: Int = 0,
-)
+) {
+    companion object {
+        fun of(chapters: List<Chapter>, zone: ZoneId): ReleaseHistory = ReleaseHistory(
+            uploadDays = chapters.mapNotNull { it.dateUpload?.dayIn(zone) },
+            fetchDays = chapters.map { it.dateFetch.dayIn(zone) },
+            chapterCount = chapters.size,
+        )
+
+        private fun Instant.dayIn(zone: ZoneId): LocalDate =
+            java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(zone).toLocalDate()
+    }
+}
 
 /** How often an edition releases, and so when to check it for the next release. */
 internal data class ReleaseSchedule(
@@ -41,6 +56,8 @@ internal data class ReleaseSchedule(
     val pattern: ReleasePattern,
     /** Days past the expected day a release can still come, from how late recent ones were. */
     val lateness: Int = 0,
+    /** Whether checks spread out once releases stop coming, which a schedule set by the member does not. */
+    val backsOff: Boolean = true,
     /** Lengths in days of earlier breaks in releases, which a break like a season's end is expected to last again. */
     val pastBreaks: List<Int> = emptyList(),
 ) {
@@ -49,7 +66,7 @@ internal data class ReleaseSchedule(
     fun nextCheck(today: LocalDate): LocalDate {
         val anchor = lastRelease ?: today
         val daysSinceRelease = anchor.daysUntil(today)
-        val isOnBreak = daysSinceRelease > interval * HIATUS_CYCLES
+        val isOnBreak = backsOff && daysSinceRelease > interval * HIATUS_CYCLES
         // Around when earlier breaks ended, this one likely ends too, so the schedule is followed again
         val breakMayEnd = pastBreaks.any { daysSinceRelease in it - interval..it + interval }
 
@@ -114,6 +131,13 @@ internal data class ReleaseSchedule(
         // Three releases in five on the phase are enough to follow it
         private const val ON_PHASE = 3
         private const val OF_RELEASES = 5
+
+        /** A schedule the member set to every [interval] days, counted from [lastRelease]. */
+        fun fixed(interval: Int, lastRelease: LocalDate): ReleaseSchedule {
+            val pattern = ReleasePattern.EveryDays(interval, onSchedule = lastRelease)
+
+            return ReleaseSchedule(interval, lastRelease, pattern, backsOff = false)
+        }
 
         /** Estimates the schedule from the recent release days of [history], by upload date or else fetch date. */
         fun estimate(history: ReleaseHistory, today: LocalDate): ReleaseSchedule {

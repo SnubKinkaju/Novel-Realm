@@ -5,6 +5,12 @@ import okhttp3.Request
 import okhttp3.Response
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
+/** The code of the 401 the API answers to the token of an account deleted since, on another device or the web site. */
+const val ACCOUNT_DELETED_REASON = "ACCOUNT_DELETED"
+
+/** An error body of the API is a few hundred bytes: a longer one is not read to find its code. */
+private const val ERROR_BODY_PEEK = 16_384L
+
 /**
  * Carries the session token on every authenticated call, ends the session when the server refuses it, and adopts the
  * token the server re-issues halfway through its life, so that an active reader is never sent back to the login.
@@ -12,11 +18,12 @@ import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
  * The public `/api/auth/` endpoints are left out: they need no token, and a 401 there means wrong credentials, not an
  * expired session. A 401 for a token the app has replaced in the meantime ends nothing either: a password change
  * refuses the tokens issued before it, and a call that left with the old one may answer after the new one arrived.
+ * [onUnauthorized] receives the code of the refusal, [ACCOUNT_DELETED_REASON] when the account itself is gone.
  */
 class AuthInterceptor(
     private val readToken: () -> String?,
     private val adoptToken: (String) -> Unit,
-    private val onUnauthorized: () -> Unit,
+    private val onUnauthorized: (reason: String?) -> Unit,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -27,7 +34,7 @@ class AuthInterceptor(
 
         val response = chain.proceed(request.withBearer(token))
 
-        if (response.code == HTTP_UNAUTHORIZED && readToken() == token) onUnauthorized()
+        if (response.code == HTTP_UNAUTHORIZED && readToken() == token) onUnauthorized(response.reason())
         adoptRefreshedToken(response, token)
 
         return response
@@ -38,6 +45,8 @@ class AuthInterceptor(
 
         if (!refreshed.isNullOrBlank() && refreshed != currentToken) adoptToken(refreshed)
     }
+
+    private fun Response.reason(): String? = errorCodeOf(peekBody(ERROR_BODY_PEEK).string())
 
     private fun Request.isAuthEndpoint(): Boolean = url.encodedPath.contains(AUTH_PATH)
 

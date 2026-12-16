@@ -3,6 +3,8 @@ package com.novelrealm.module.notification.device;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -21,16 +23,16 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             INSERT INTO push_device (user_id, token, notifications_enabled, social_enabled, reactions_enabled,
-                                     chapters_enabled, app_version, created_at, last_seen_at)
+                                     app_version, sync_device_id, created_at, last_seen_at)
             VALUES (:userId, :token, :notificationsEnabled, :socialEnabled, :reactionsEnabled,
-                    :chaptersEnabled, :appVersion, :now, :now)
+                    :appVersion, CAST(:syncDeviceId AS uuid), :now, :now)
             ON CONFLICT (token) DO UPDATE SET
                 user_id = EXCLUDED.user_id,
                 notifications_enabled = EXCLUDED.notifications_enabled,
                 social_enabled = EXCLUDED.social_enabled,
                 reactions_enabled = EXCLUDED.reactions_enabled,
-                chapters_enabled = EXCLUDED.chapters_enabled,
                 app_version = EXCLUDED.app_version,
+                sync_device_id = COALESCE(EXCLUDED.sync_device_id, push_device.sync_device_id),
                 last_seen_at = EXCLUDED.last_seen_at
             """,
             nativeQuery = true)
@@ -40,8 +42,8 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
             @Param("notificationsEnabled") boolean notificationsEnabled,
             @Param("socialEnabled") boolean socialEnabled,
             @Param("reactionsEnabled") boolean reactionsEnabled,
-            @Param("chaptersEnabled") boolean chaptersEnabled,
             @Param("appVersion") @Nullable String appVersion,
+            @Param("syncDeviceId") @Nullable String syncDeviceId,
             @Param("now") Instant now);
 
     /** Forgets the devices of a user past the most recently seen ones. */
@@ -61,6 +63,13 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
 
     @Query("select d.token from PushDeviceEntity d where d.userId = :userId and d.notificationsEnabled = true")
     List<String> enabledTokens(@Param("userId") Long userId);
+
+    /** Every device of the user but the one the sync names so, which holds the change already. */
+    @Query("""
+            select d.token from PushDeviceEntity d
+            where d.userId = :userId and (d.syncDeviceId is null or d.syncDeviceId <> :syncDeviceId)
+            """)
+    List<String> tokensExcept(@Param("userId") Long userId, @Param("syncDeviceId") UUID syncDeviceId);
 
     @Modifying
     @Query("delete from PushDeviceEntity x where x.token = :token")

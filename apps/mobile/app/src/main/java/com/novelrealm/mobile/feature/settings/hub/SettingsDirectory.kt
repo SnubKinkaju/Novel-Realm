@@ -15,7 +15,10 @@ import androidx.compose.material.icons.rounded.Storage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
 
-/** The main list of the settings, each category with Mihon's summary of what it holds. */
+/**
+ * The main list of the settings, each category with Mihon's summary of what it holds; About has none, its row showing
+ * the name and the version of the app as Mihon's does.
+ */
 internal val settingsDirectory = listOf(
     SettingsEntry(Page.Appearance, R.string.settings_appearance_title, Icons.Rounded.Palette,
         R.string.settings_appearance_summary),
@@ -35,7 +38,7 @@ internal val settingsDirectory = listOf(
         R.string.settings_privacy_summary),
     SettingsEntry(Page.Advanced, R.string.settings_advanced_title, Icons.Rounded.Code,
         R.string.settings_advanced_summary),
-    SettingsEntry(Page.About, R.string.settings_about_title, Icons.Rounded.Info, R.string.settings_about_summary),
+    SettingsEntry(Page.About, R.string.settings_about_title, Icons.Rounded.Info, null),
 )
 
 internal fun settingsEntry(page: Page): SettingsEntry = settingsDirectory.first { it.page == page }

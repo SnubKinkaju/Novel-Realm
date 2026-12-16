@@ -16,43 +16,50 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.novelrealm.mobile.core.data.preferences.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.OpeningTrace
 import com.novelrealm.mobile.feature.reader.page.PageOpening
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
-import com.novelrealm.mobile.feature.reader.page.opening
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
+import com.novelrealm.mobile.feature.reader.page.target
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val POSITION_DEBOUNCE_MILLIS = 600L
 private const val LAYOUT_TIMEOUT_MILLIS = 3000L
 
 @Composable
 internal fun ReaderEffect(
     uiState: ReaderUiState,
     screen: ReaderScreenState,
-    onScrollPercent: (ReaderAction.ScrollPercent) -> Unit,
+    onAction: (ReaderAction) -> Unit,
     dark: Boolean = materialDark(),
 ) {
     val prefs = uiState.preferences
     val lightPaper = prefs.theme == ReaderTheme.LIGHT || prefs.theme == ReaderTheme.SEPIA
     val chromeVisible = screen.chrome.pageCovered || screen.chrome.barsVisible && !screen.quote.presented
+    val send by rememberUpdatedState(onAction)
+
     KeepScreenOnEffect(prefs.keepScreenOn)
     SystemBarsEffect(
         lightBackground = if (chromeVisible) !dark else lightPaper,
         hide = prefs.fullscreen && !screen.chrome.pageCovered && (!screen.chrome.barsVisible || screen.quote.presented),
     )
 
-    ReadingPositionEffect(uiState, screen, onScrollPercent)
+    // Mihon counts the time read between a resume and a pause of the reader.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { send(ReaderAction.Resumed) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { send(ReaderAction.Paused) }
+
+    ReadingPositionEffect(uiState, screen, onAction)
 }
 
 @Composable
@@ -114,19 +121,14 @@ private class ReaderWindowBars(
 
 /**
  * Completes the opening of the page once it shows: the discussion it opens on, which the page measures first; the
- * passage it opens on, highlighted, its thread opened if a comment was asked for. Then follows the reading position.
- * The place itself the page takes in its first frame (`ChapterPage`).
+ * passage it opens on, highlighted, its thread opened if a comment was asked for. Then follows where the member reads,
+ * and moves to a position another device wrote. The place itself the page takes in its first frame (`ChapterPage`).
  */
 @Composable
-private fun ReadingPositionEffect(
-    uiState: ReaderUiState,
-    screen: ReaderScreenState,
-    onScrollPercent: (ReaderAction.ScrollPercent) -> Unit,
-) {
-    val send by rememberUpdatedState(onScrollPercent)
+private fun ReadingPositionEffect(uiState: ReaderUiState, screen: ReaderScreenState, onAction: (ReaderAction) -> Unit) {
+    val send by rememberUpdatedState(onAction)
     val chapter = uiState.chapter
     val view = LocalView.current
-    val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
 
     LaunchedEffect(screen, uiState.isLoading) {
         if (uiState.isLoading || chapter == null || chapter.content.isBlank()) return@LaunchedEffect
@@ -134,23 +136,36 @@ private fun ReadingPositionEffect(
         screen.swipe.reset()
 
         if (!screen.visit.initialized) {
-            when (val opening = uiState.opening(screen)) {
-                PageOpening.Discussion -> screen.scrollToDiscussion()
-                is PageOpening.Passage -> {
-                    screen.chrome.hideBars()
-                    screen.focus.reached()
-                    launch { screen.focus.highlight(opening.block) }
-                }
-                // A passage gone from the text has no place on the page: its thread opens over where the page opens.
-                else -> screen.focus.reached()
-            }
+            val opening = uiState.opening(screen)
 
-            screen.visit.initialized = true
+            if (opening is PageOpening.Passage) launch { screen.focus.highlight(opening.block) }
+
+            screen.open(opening)
             OpeningTrace.endAfterDraw(Opening.Reader, view)
         }
 
-        launch { screen.followReadingPercent() }
-        screen.trackReadingPosition { send(it) }
+        launch { screen.followReading() }
+        screen.trackReadingPosition(chapter.id) { send(it) }
+    }
+
+    // A change of the type that leaves the page as it was, a theme, keeps no line to restore.
+    LaunchedEffect(uiState.preferences, screen) {
+        withFrameNanos { }
+        screen.beforeReflow = null
+    }
+
+    PageMoveEffect(uiState.pulled, screen)
+}
+
+/** Moves the page to a position another device wrote, and to the passage of a quote started off screen. */
+@Composable
+private fun PageMoveEffect(pulled: PulledPosition?, screen: ReaderScreenState) {
+    val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
+
+    LaunchedEffect(screen, pulled) {
+        val (index, offset) = screen.page.target(pulled?.position ?: return@LaunchedEffect)
+
+        screen.page.state.scrollToItem(index, offset)
     }
 
     // A quote started where the page does not show, from the thread of a passage, brings its passage on screen.
@@ -161,12 +176,20 @@ private fun ReadingPositionEffect(
             }
         }
     }
+}
 
-    // A change of the type that leaves the page as it was, a theme, keeps no line to restore.
-    LaunchedEffect(uiState.preferences, screen) {
-        withFrameNanos { }
-        screen.beforeReflow = null
+private suspend fun ReaderScreenState.open(opening: PageOpening) {
+    when (opening) {
+        PageOpening.Discussion -> scrollToDiscussion()
+        is PageOpening.Passage -> {
+            chrome.hideBars()
+            focus.reached()
+        }
+        // A passage gone from the text has no place on the page: its thread opens over where the page opens.
+        else -> focus.reached()
     }
+
+    visit.initialized = true
 }
 
 private suspend fun ReaderScreenState.scrollToDiscussion() {
@@ -178,28 +201,22 @@ private suspend fun ReaderScreenState.scrollToDiscussion() {
     page.state.scrollToItem(page.endItem, top)
 }
 
-private suspend fun ReaderScreenState.followReadingPercent() {
+private suspend fun ReaderScreenState.followReading() {
     var previous = UNMEASURED_PERCENT
 
-    snapshotFlow { percent }.collect { current ->
-        recordReadingPercent(previous, current)
+    snapshotFlow { percent to page.position() }.collect { (current, position) ->
+        recordReading(previous, current, position)
         previous = current
     }
 }
 
-private suspend fun ReaderScreenState.trackReadingPosition(send: (ReaderAction.ScrollPercent) -> Unit) {
-    var lastPartial: Int? = null
-
-    try {
-        snapshotFlow { lastReadingPercent }.collectLatest { value ->
-            if (value == UNMEASURED_PERCENT) return@collectLatest
-
-            lastPartial = value.takeIf { it < FINISHED_PERCENT }
-
-            if (lastPartial != null) delay(POSITION_DEBOUNCE_MILLIS)
-            send(ReaderAction.ScrollPercent(value, chapterId))
-        }
-    } finally {
-        lastPartial?.let { send(ReaderAction.ScrollPercent(it, chapterId, leaving = true)) }
-    }
+/**
+ * Tells where the member reads each time the page settles after they moved it: the reader writes it 2 s later, or at
+ * once at the end of the text, which finishes the chapter.
+ */
+private suspend fun ReaderScreenState.trackReadingPosition(chapterId: Long, send: (ReaderAction) -> Unit) {
+    snapshotFlow { Triple(page.state.isScrollInProgress, lastReadingPercent, lastReadingPosition) }
+        .filter { (scrolling, percent, position) -> !scrolling && percent != UNMEASURED_PERCENT && position != null }
+        .distinctUntilChanged { old, new -> old.second == new.second && old.third == new.third }
+        .collect { (_, percent, position) -> send(ReaderAction.Read(chapterId, checkNotNull(position), percent)) }
 }

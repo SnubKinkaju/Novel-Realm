@@ -53,5 +53,6 @@ class ProfileCommentsUiStateTest {
             gifUrl = null, id = id, kind = kind, likes = 0, mentions = emptyList(), novelCoverUrl = null,
             novelId = 1, novelTitle = "Roman", passageExcerpt = null, reply = false, replyCount = 0,
             spoiler = false, spoilerHidden = false, textHash = null, prevHash = null, nextHash = null,
+            chapterRef = null, novelRef = null,
         )
 }

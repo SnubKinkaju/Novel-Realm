@@ -17,4 +17,6 @@ sealed interface AccountAction {
     data object DismissDeleteError : AccountAction
 
     data object Logout : AccountAction
+
+    data object LogoutAndRemove : AccountAction
 }

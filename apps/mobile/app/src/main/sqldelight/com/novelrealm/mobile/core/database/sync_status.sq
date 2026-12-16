@@ -1,0 +1,37 @@
+-- What the Settings sync line tells: how many changes wait for the next push. A placeholder category is never pushed,
+-- so it never waits, nor does the made-up library of the debug seed, its shelves included, which never leaves the
+-- phone.
+countPending:
+WITH seeded(id) AS (
+    SELECT novel.id FROM novel JOIN source ON source.id = novel.source_id WHERE source.family = 'seed'
+),
+seeded_chapter(id) AS (
+    SELECT chapter.id FROM chapter WHERE chapter.novel_id IN (SELECT id FROM seeded)
+),
+seeded_category(id) AS (
+    SELECT id FROM category WHERE uuid LIKE '00000000-5eed-%'
+)
+SELECT
+    (SELECT count(*) FROM novel WHERE sync_dirty = 1 AND id NOT IN (SELECT id FROM seeded))
+    + (SELECT count(*) FROM chapter WHERE sync_dirty = 1 AND id NOT IN (SELECT id FROM seeded_chapter))
+    + (SELECT count(*) FROM chapter_position WHERE sync_dirty = 1 AND chapter_id NOT IN (SELECT id FROM seeded_chapter))
+    + (SELECT count(*) FROM history WHERE sync_dirty = 1 AND chapter_id NOT IN (SELECT id FROM seeded_chapter))
+    + (SELECT count(*) FROM history_clear WHERE sync_dirty = 1)
+    + (SELECT count(*) FROM category WHERE sync_dirty = 1 AND id > 0 AND name_modified_at > 0
+        AND id NOT IN (SELECT id FROM seeded_category))
+    + (SELECT count(*) FROM novel_category WHERE sync_dirty = 1 AND novel_id NOT IN (SELECT id FROM seeded)
+        AND category_id NOT IN (SELECT id FROM seeded_category))
+    + (SELECT count(*) FROM synced_preference WHERE sync_dirty = 1) AS pending;
+
+getSyncMeta:
+SELECT `key`, value
+FROM meta
+WHERE `key` IN ('last_sync_at', 'last_sync_error');
+
+-- The synced preferences another device set, which the device's store takes: those the member set here and the sync
+-- has not sent yet are the device's already.
+getPulledPreferences:
+SELECT `key`, value
+FROM synced_preference
+WHERE modified_at > 0
+AND sync_dirty = 0;

@@ -17,15 +17,14 @@ class PushDeviceRepositoryTest {
 
     @Test
     fun registeringSendsTheTokenTheChannelsAndTheVersion() = runTest {
-        val channels = ALL_CHANNELS_ON.copy(chapters = false)
+        val channels = ALL_CHANNELS_ON.copy(social = false)
 
         repository.register(channels)
 
         val expected = PushDeviceRequest(
-            chaptersEnabled = false,
             notificationsEnabled = true,
             reactionsEnabled = true,
-            socialEnabled = true,
+            socialEnabled = false,
             token = "token-1",
             appVersion = "1.4.0",
         )

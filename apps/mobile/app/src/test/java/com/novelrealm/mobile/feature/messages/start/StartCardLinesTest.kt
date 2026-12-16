@@ -24,7 +24,8 @@ class StartCardLinesTest {
         blocked = false)
 
     private fun common(count: Long, vararg titles: String) =
-        CommonNovelsResponse(count, titles.mapIndexed { index, title -> CommonNovel(null, index.toLong(), title) })
+        CommonNovelsResponse(count,
+            titles.mapIndexed { index, title -> CommonNovel(null, index.toLong(), null, title) })
 
     @Test
     fun theContextLineJoinsTheRelationTheFollowersAndTheSince() {

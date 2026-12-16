@@ -3,8 +3,9 @@ package com.novelrealm.mobile.feature.explore.extensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.minusAssign
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,7 +28,7 @@ class ExtensionsViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "en")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
 
     private fun TestScope.viewModel(): ExtensionsViewModel {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
@@ -63,11 +64,25 @@ class ExtensionsViewModelTest {
 
         val added = model.rows()
 
-        preferences.setExtensionAdded("zeta", added = false)
+        preferences.addedExtensions -= "zeta"
         runCurrent()
 
         assertEquals(listOf("# added", "Zeta", "# en", "Alpha"), added)
-        assertEquals(emptySet<String>(), preferences.addedExtensions.value)
+        assertEquals(emptySet<String>(), preferences.addedExtensions.get())
+        assertEquals(listOf("# en", "Alpha", "Zeta"), model.rows())
+    }
+
+    @Test
+    fun theLongPressOfAnAddedSiteRemovesItAtOnce() = runTest {
+        val model = viewModel()
+
+        model.refreshed()
+        model.onAction(ExtensionsAction.Add("zeta"))
+        runCurrent()
+        model.onAction(ExtensionsAction.Remove("zeta"))
+        runCurrent()
+
+        assertEquals(emptySet<String>(), preferences.addedExtensions.get())
         assertEquals(listOf("# en", "Alpha", "Zeta"), model.rows())
     }
 

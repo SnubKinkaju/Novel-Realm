@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -18,6 +19,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
@@ -60,12 +63,15 @@ public class DirectMessageQueryService {
     private final UserDirectoryService directory;
     private final MessagingAccessService access;
     private final MessageShareService shares;
+    private final LocatorService locators;
 
-    DirectMessageQueryService(JdbcClient jdbc, UserDirectoryService directory, MessagingAccessService access, MessageShareService shares) {
+    DirectMessageQueryService(JdbcClient jdbc, UserDirectoryService directory, MessagingAccessService access, MessageShareService shares,
+            LocatorService locators) {
         this.jdbc = jdbc;
         this.directory = directory;
         this.access = access;
         this.shares = shares;
+        this.locators = locators;
     }
 
     public DirectMessageResponse one(long viewer, long conversation, long id, boolean reveal) {
@@ -124,16 +130,22 @@ public class DirectMessageQueryService {
 
         var posts = shares.posts(viewer, rows.stream().filter(m -> m.post() != null)
                 .map(m -> new PostShare(m.id(), m.post(), reveal || viewer == m.sender())).toList());
+        LocatorProjection located = locators.locate(rows.stream().map(Row::share).filter(Objects::nonNull).toList(),
+                MessageShareResponse::novelId, MessageShareResponse::chapterId);
 
         return rows.stream().map(m -> {
             boolean mine = viewer == m.sender();
 
             return new DirectMessageResponse(m.id(), m.conversation(), m.sender(), mine ? m.client() : null, m.kind(),
                     m.text(), m.gif().url(), m.gif().previewUrl(), GifAttachment.favoriteKey(m.gif().url(), m.gif().id()),
-                    m.gif().width(), m.gif().height(), shares.visible(viewer, m.sender(), m.share(), reveal), posts.get(m.id()), m.reply(),
+                    m.gif().width(), m.gif().height(), shares.visible(viewer, m.sender(), located(m.share(), located), reveal), posts.get(m.id()), m.reply(),
                     mentions.getOrDefault(m.id(), List.of()),
                     reactions.getOrDefault(m.id(), List.of()), m.created(), m.edited(), m.removed(), m.status());
         }).toList();
+    }
+
+    private static @Nullable MessageShareResponse located(@Nullable MessageShareResponse share, LocatorProjection located) {
+        return share == null ? null : share.located(located);
     }
 
     private Map<Long, List<DirectMemberResponse>> mentions(long viewer, Collection<Long> ids) {
@@ -158,7 +170,7 @@ public class DirectMessageQueryService {
         var novel = r.getObject("novel_id", Long.class);
         var share = novel == null ? null : new MessageShareResponse(novel, r.getString("novel_title"), r.getString("cover_url"),
                 r.getObject("chapter_id", Long.class), r.getObject("chapter_number", Integer.class), r.getObject("quote_id", Long.class),
-                r.getObject("block_index", Integer.class), r.getString("quote_text"), false, false);
+                r.getObject("block_index", Integer.class), r.getString("quote_text"), false, false, null, null);
         var replyId = r.getObject("reply_id", Long.class);
         var reply = replyId == null ? null : new ReplyResponse(replyId, r.getLong("reply_sender"), MessageKind.valueOf(r.getString("reply_kind")),
                 r.getString("reply_excerpt"), r.getBoolean("reply_removed"));

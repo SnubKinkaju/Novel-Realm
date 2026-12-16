@@ -8,14 +8,11 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/data/cache/ChapterCache.kt.
-// Modified for Novel Realm: the texts of chapters in place of the images, keyed by the server's id of the chapter, the
-// chapter lists of the sites in place of the page lists, keyed by the edition, and the folders given rather than read
-// from a Context.
+// Modified for Novel Realm: the texts of chapters in place of the images, keyed by the family of the novel's site and
+// the chapter's address rather than by the novel's id, which belongs to one profile, and the folders given rather than
+// read from a Context.
 package com.novelrealm.mobile.core.data.chaptercache
 
-import com.novelrealm.mobile.core.data.chaptertext.ChapterText
-import com.novelrealm.mobile.core.data.source.novel.EMPTY_MEMO
-import com.novelrealm.mobile.core.data.source.novel.SChapter
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.days
@@ -24,26 +21,31 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 private val cacheJson = Json { ignoreUnknownKeys = true }
 
 /** Where the entries of the cache go, [entries], which the system may clear, and their indexes, [indexes]. */
 data class CacheFolders(val entries: File, val indexes: File)
 
+/** A chapter of a site: the family of the site, which its language variants share, and its address there. */
+data class CachedChapter(val familyKey: String, val url: String)
+
+/** A text as the cache keeps it, with the address it is of: an entry of another chapter reads as absent. */
+@Serializable
+private data class CachedText(val familyKey: String, val url: String, val text: String)
+
 /**
- * The texts of the chapters read online, and the chapter lists of the sites they were found in.
+ * The texts of the chapters read online.
  *
  * A text lasts a day, as Mihon keeps the images of a chapter, so that opening a chapter again does not ask its site
- * again. A chapter list lasts a day too, where Mihon keeps a page list an hour: the address of a chapter does not
- * rotate as the address of an image does, and a chapter the list lacks has the list read again.
+ * again.
  *
- * A text is keyed by the server's id of its chapter alone, as Mihon keys a page list by its chapter: the reader finds a
- * text kept here before it knows the edition of the chapter, which only the list of the novel says.
+ * A text is keyed by its chapter's address on the site of its family, as Mihon keys a page list by its chapter: every
+ * profile of the phone finds it, whatever local id the chapter has there.
  */
 class ChapterCache(
     folders: CacheFolders,
@@ -56,27 +58,19 @@ class ChapterCache(
         File(folders.entries, "texts"), File(folders.indexes, "texts.index"), 1.days, scope, dispatcher, clock,
     )
 
-    private val chapterLists = TtlDiskCache(
-        File(folders.entries, "chapters"), File(folders.indexes, "chapters.index"), 1.days, scope, dispatcher, clock,
-    )
+    suspend fun getText(chapter: CachedChapter): String? =
+        texts.read(textKey(chapter), serializer<CachedText>())?.takeIf { it.matches(chapter) }?.text
 
-    suspend fun getText(chapterId: Long): ChapterText? = texts.read(textKey(chapterId), ChapterText.serializer())
-
-    suspend fun putText(text: ChapterText) = texts.write(textKey(text.id), ChapterText.serializer(), text)
+    suspend fun putText(chapter: CachedChapter, text: String) =
+        texts.write(textKey(chapter), serializer<CachedText>(), CachedText(chapter.familyKey, chapter.url, text))
 
     /**
      * Keeps [text] in the background, as Mihon writes the pages it read once they show: the reader does not wait for
      * the text to be encoded and written.
      */
-    fun keepText(text: ChapterText) {
-        scope.launch(dispatcher) { putText(text) }
+    fun keepText(chapter: CachedChapter, text: String) {
+        scope.launch(dispatcher) { putText(chapter, text) }
     }
-
-    suspend fun getChapterList(editionId: Long): List<SChapter>? =
-        chapterLists.read(editionId.toString(), listSerializer)?.map(CachedChapter::toSChapter)
-
-    suspend fun putChapterList(editionId: Long, chapters: List<SChapter>) =
-        chapterLists.write(editionId.toString(), listSerializer, chapters.map(::CachedChapter))
 
     private suspend fun <T> TtlDiskCache.read(key: String, serializer: KSerializer<T>): T? {
         val file = get(key) ?: return null
@@ -102,24 +96,7 @@ class ChapterCache(
         }
     }
 
-    private fun textKey(chapterId: Long) = "chapter/$chapterId"
-
-    private companion object {
-        val listSerializer: KSerializer<List<CachedChapter>> = ListSerializer(CachedChapter.serializer())
-    }
+    private fun textKey(chapter: CachedChapter) = "chapter/${chapter.familyKey}/${chapter.url}"
 }
 
-/** A chapter of a site's list as the cache keeps it. */
-@Serializable
-private data class CachedChapter(
-    val url: String,
-    val name: String,
-    val chapterNumber: Float,
-    val dateUpload: Long = 0,
-    val memo: JsonObject = EMPTY_MEMO,
-) {
-    constructor(chapter: SChapter) : this(chapter.url, chapter.name, chapter.chapterNumber, chapter.dateUpload,
-        chapter.memo)
-
-    fun toSChapter() = SChapter(url, name, chapterNumber, dateUpload = dateUpload, memo = memo)
-}
+private fun CachedText.matches(chapter: CachedChapter) = familyKey == chapter.familyKey && url == chapter.url

@@ -104,6 +104,18 @@ class ReaderScreenStateTest {
         assertEquals(100, progressFromScroll(previous = 88, current = 100, inDiscussion = false))
     }
 
+    @Test
+    fun theScreenMadeAgainWhenTheCommunityArrivesLeavesThePageWhereItWas() {
+        val screen = screenState(listOf("Premier.", "Second."))
+
+        screen.placed = true
+
+        val linked = ReaderScreenState(ChapterKeys(CHAPTER_ID, chapterId = 512), screen.quote, screen.chrome,
+            screen.page, screen.swipe, PassageFocus())
+
+        assertTrue(linked.placed)
+    }
+
     private fun screenState(blocks: List<String>): ReaderScreenState {
         val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(FakeQuoteApi(), unusedApi()),
             AnchorRepository(FakeAnnotationAnchorApi()))
@@ -114,7 +126,7 @@ class ReaderScreenStateTest {
         }
 
         return ReaderScreenState(
-            chapterId = CHAPTER_ID,
+            keys = ChapterKeys(CHAPTER_ID),
             quote = quote,
             chrome = ReaderChromeState(),
             page = ChapterList(LazyListState(), blocks),

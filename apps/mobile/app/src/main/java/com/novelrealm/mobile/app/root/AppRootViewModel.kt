@@ -17,11 +17,11 @@ import com.novelrealm.mobile.app.notify.display.writeTo
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
-import com.novelrealm.mobile.core.data.preferences.AppPreferences
 import com.novelrealm.mobile.core.data.preferences.OwnBanner
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
-import com.novelrealm.mobile.core.data.preferences.PreferencesStore
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.preference.settings.AppAppearance
+import com.novelrealm.mobile.core.preference.settings.UiPreferences
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,7 +45,7 @@ private const val PENDING_TARGET = "pending-notification"
 class AppRootViewModel(
     private val authRepository: AuthRepository,
     private val sessionStore: SessionStore,
-    preferencesStore: PreferencesStore,
+    uiPreferences: UiPreferences,
     openedPushRepository: () -> OpenedPushRepository,
     private val ownBannerStore: OwnBannerStore? = null,
     private val users: UserRepository? = null,
@@ -57,11 +57,12 @@ class AppRootViewModel(
     private val banner = ownBannerStore?.banner ?: MutableStateFlow(OwnBanner())
 
     val uiState: StateFlow<AppRootUiState> =
-        combine(sessionStore.isAuthenticated, preferencesStore.state, pendingTarget, banner, sessionStore::rootState)
+        combine(sessionStore.isAuthenticated, uiPreferences.appearanceChanges(), pendingTarget, banner,
+            sessionStore::rootState)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                initialValue = sessionStore.rootState(sessionStore.isAuthenticated.value, preferencesStore.state.value,
+                initialValue = sessionStore.rootState(sessionStore.isAuthenticated.value, uiPreferences.appearance(),
                     null, banner.value),
             )
 
@@ -106,7 +107,7 @@ class AppRootViewModel(
                 AppRootViewModel(
                     authRepository = container.authRepository,
                     sessionStore = container.sessionStore,
-                    preferencesStore = container.preferencesStore,
+                    uiPreferences = container.uiPreferences,
                     openedPushRepository = { application.pushComponents.openedPushRepository },
                     ownBannerStore = container.ownBannerStore,
                     users = container.userRepository,
@@ -116,12 +117,12 @@ class AppRootViewModel(
     }
 }
 
-private fun SessionStore.rootState(isSignedIn: Boolean, preferences: AppPreferences,
+private fun SessionStore.rootState(isSignedIn: Boolean, appearance: AppAppearance,
     pendingTarget: PushTarget?, banner: OwnBanner) = AppRootUiState(
     isSignedIn = isSignedIn,
-    themeMode = preferences.themeMode,
-    accent = preferences.accent,
-    themeChoice = preferences.themeChoice,
+    themeMode = appearance.themeMode,
+    accent = appearance.accent,
+    themeChoice = appearance.themeChoice,
     pendingTarget = pendingTarget?.takeIf { it.conversationId == null || it.recipientId != null &&
         it.recipientId == userId() },
     accountId = if (isSignedIn) userId() else null,

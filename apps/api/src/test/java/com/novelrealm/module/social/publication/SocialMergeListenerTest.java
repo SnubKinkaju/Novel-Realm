@@ -79,8 +79,8 @@ class SocialMergeListenerTest {
 
     private long work(String slug) {
         return jdbc.sql("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES (?, ?, 'Author', '', 'ONGOING', now(), now()) RETURNING id
-                """).params(slug, slug).query(Long.class).single();
+                INSERT INTO novels (title, author, created_at, updated_at)
+                VALUES (?, 'Author', now(), now()) RETURNING id
+                """).param(slug).query(Long.class).single();
     }
 }

@@ -1,0 +1,35 @@
+-- The reading done signed out joins an account by Mihon's restore rules, which only add: what the member removed while
+-- signed out never saw the account's state, so its stamp goes back to 0, the stamp of a value never set, which loses
+-- to every value the account holds and is never pushed. A clear of History made signed out tidied this phone only.
+
+forgetUnfavorites:
+UPDATE novel
+SET user_favorite_modified_at = 0
+WHERE user_favorite_at IS NULL;
+
+forgetUnreads:
+UPDATE chapter
+SET user_read_modified_at = 0
+WHERE user_read = 0;
+
+forgetUnbookmarks:
+UPDATE chapter
+SET user_bookmark_modified_at = 0
+WHERE user_bookmark = 0;
+
+forgetRemovedReadings:
+UPDATE history
+SET read_at_modified_at = 0
+WHERE read_at IS NULL;
+
+forgetLeftMemberships:
+DELETE FROM novel_category
+WHERE member = 0;
+
+forgetDeletedCategories:
+DELETE FROM category
+WHERE deleted_at IS NOT NULL
+AND id > 0;
+
+forgetClears:
+DELETE FROM history_clear;

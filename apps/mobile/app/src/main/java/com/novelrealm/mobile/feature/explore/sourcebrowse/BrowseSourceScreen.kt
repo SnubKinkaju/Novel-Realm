@@ -8,9 +8,11 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
-// BrowseSourceScreen.kt and app/src/main/java/eu/kanade/presentation/browse/components/BrowseSourceToolbar.kt.
-// Modified for Novel Realm: the bar, the chips and the sheet of the Nr* kit; the WebView is an action of the bar, and
-// a long press adds a novel to the library through the report of its sheet.
+// BrowseSourceScreen.kt, app/src/main/java/eu/kanade/presentation/browse/components/BrowseSourceToolbar.kt and
+// app/src/main/java/eu/kanade/presentation/browse/BrowseSourceScreen.kt (MissingSourceScreen).
+// Modified for Novel Realm: the bar, the chips and the sheet of the Nr* kit; the WebView is an action of the bar; the
+// removal of a novel from the library is undone from a notice, where Mihon asks first; the bar keeps its back arrow and
+// title while the source loads or is missing, without the search or the display mode Mihon's bar has then neither.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import android.content.res.Configuration
@@ -46,6 +48,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
@@ -58,10 +61,12 @@ import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
+import com.novelrealm.mobile.feature.explore.favorite.FavoriteDialog
+import com.novelrealm.mobile.feature.explore.favorite.FavoriteEvents
+import com.novelrealm.mobile.feature.explore.favorite.removalNotices
 import com.novelrealm.mobile.feature.explore.novelgrid.DisplayMenu
 import com.novelrealm.mobile.feature.explore.novelgrid.NovelGridDisplay
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceNovelGrid
-import com.novelrealm.mobile.feature.explore.shelving.BrowseLibraryPanel
 import com.novelrealm.mobile.feature.explore.sourcefilter.SourceFilterEvents
 import com.novelrealm.mobile.feature.explore.sourcefilter.SourceFilterSheet
 
@@ -75,24 +80,42 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
     val source = state.source
     val openWebView = source?.homeUrl?.let { url -> { navigation.onOpenWebView(url, source.name) } }
     val onAction = viewModel::onAction
+    val haptics = rememberNrHaptics()
 
     ReloadEffect(returnsOnly = true) { onAction(BrowseSourceAction.ReadColumns) }
 
-    BrowseLibraryPanel { membership ->
-        val bar: @Composable (TopAppBarScrollBehavior) -> Unit = { scroll ->
-            BrowseSourceBar(state, BrowseSourceBarActions(navigation.onBack, openWebView, onAction), scroll)
-        }
+    val bar: @Composable (TopAppBarScrollBehavior) -> Unit = { scroll ->
+        BrowseSourceBar(state, BrowseSourceBarActions(navigation.onBack, openWebView, onAction), scroll)
+    }
 
-        Scaffold(modifier, bars = ScaffoldBars(bar, snackbarHost = { NrSnackbarHost(membership.notices) })) { padding ->
-            when {
-                state.missing -> EmptyScreen(stringResource(R.string.explore_source_missing_message),
-                    Modifier.padding(padding))
-                source == null -> LoadingScreen(Modifier.padding(padding))
-                else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
-                    state.sourceId, membership, navigation.onOpenNovel, openWebView, source.coverHeaders),
-                    Modifier.padding(padding))
-            }
+    val notices = removalNotices(state.favorite, undo = { state.favorite.removed?.let {
+        onAction(BrowseSourceAction.UndoRemoval(it))
+    } }, shown = { onAction(BrowseSourceAction.RemovalShown) })
+
+    Scaffold(modifier, bars = ScaffoldBars(bar, snackbarHost = { NrSnackbarHost(notices) })) { padding ->
+        val missing = state.missing
+
+        when {
+            missing != null -> EmptyScreen(stringResource(R.string.explore_source_not_installed_message,
+                missing.label), Modifier.padding(padding))
+            source == null -> LoadingScreen(Modifier.padding(padding))
+            else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
+                navigation.onOpenNovel, openWebView) { novel ->
+                haptics.longPress()
+                onAction(BrowseSourceAction.Hold(novel))
+            }, Modifier.padding(padding))
         }
+    }
+
+    state.favorite.question?.let { question ->
+        FavoriteDialog(question, FavoriteEvents(
+            onAddDuplicate = { onAction(BrowseSourceAction.AddDuplicate(it)) },
+            onChoose = { asked, ids -> onAction(BrowseSourceAction.ChooseCategories(asked, ids)) },
+            onDismiss = { onAction(BrowseSourceAction.DismissDialog) },
+            onOpenNovel = navigation.onOpenNovel,
+            onMigrate = navigation.onMigrate,
+            onEditCategories = navigation.onEditCategories,
+        ))
     }
 
     if (state.filtersShown) {
@@ -117,13 +140,14 @@ private data class BrowseSourceBarActions(
 private fun BrowseSourceBar(state: BrowseSourceUiState, actions: BrowseSourceBarActions,
     scroll: TopAppBarScrollBehavior) {
     val onAction = actions.onAction
+    val browsable = state.source != null
 
     Column {
         SearchToolbar(state.toolbarQuery, { onAction(BrowseSourceAction.ChangeQuery(it)) },
-            options = SearchToolbarOptions(titleContent = { AppBarTitle(state.source?.name) },
-                navigateUp = actions.onBack, onSearch = { onAction(BrowseSourceAction.Search(it)) },
-                scrollBehavior = scroll, actions = {
-                    DisplayMenu(state.layout) { onAction(BrowseSourceAction.SetLayout(it)) }
+            options = SearchToolbarOptions(titleContent = { AppBarTitle(state.source?.name ?: state.missing?.name) },
+                navigateUp = actions.onBack, searchEnabled = browsable,
+                onSearch = { onAction(BrowseSourceAction.Search(it)) }, scrollBehavior = scroll, actions = {
+                    if (browsable) DisplayMenu(state.layout) { onAction(BrowseSourceAction.SetLayout(it)) }
                     actions.openWebView?.let { open ->
                         NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_open_webview_label),
                             Icons.Outlined.Public), open)

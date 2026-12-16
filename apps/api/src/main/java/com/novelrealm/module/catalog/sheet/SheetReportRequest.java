@@ -10,11 +10,10 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import org.jspecify.annotations.Nullable;
-
-import com.novelrealm.module.catalog.novel.NovelStatus;
 
 /**
  * The sheet of a novel as the app read it on a source, with the chapters it listed. A report may carry the whole list
@@ -24,10 +23,9 @@ import com.novelrealm.module.catalog.novel.NovelStatus;
  * @param address     the address of the novel at the source, relative to its site or on one of its hosts
  * @param language    the language the source publishes the novel in, a BCP 47 tag such as {@code en}
  * @param author      null or blank when the source names no author
- * @param description null or blank when the source gives none
  * @param coverUrl    an https address, null when the source has no cover
- * @param status      null when the source does not say
- * @param genres      null or empty when the source gives none
+ * @param joinWorkId  the work a page nobody reported yet joins as one of its editions, rather than a work of its own:
+ *                    the work the member migrated from; null for any other report, and ignored once the page is known
  */
 public record SheetReportRequest(
         @NotBlank @Size(max = 32) @Pattern(regexp = SOURCE_KEY) String source,
@@ -35,10 +33,8 @@ public record SheetReportRequest(
         @NotBlank @Size(max = 16) @Pattern(regexp = LANGUAGE_TAG) String language,
         @NotBlank @Size(max = 255) String title,
         @Nullable @Size(max = 255) String author,
-        @Nullable @Size(max = 10_000) String description,
         @Nullable @Size(max = 255) @Pattern(regexp = SECURE_ADDRESS) String coverUrl,
-        @Nullable NovelStatus status,
-        @Nullable @Size(max = 30) List<@NotBlank @Size(max = 100) String> genres,
+        @Nullable @Positive Long joinWorkId,
         @NotNull @Size(max = 2_000) List<@NotNull @Valid SheetChapterRequest> chapters) {
 
     static final String SOURCE_KEY = "^[a-z0-9][a-z0-9-]*$";

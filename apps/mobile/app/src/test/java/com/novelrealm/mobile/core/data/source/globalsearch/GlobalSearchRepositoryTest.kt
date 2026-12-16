@@ -4,10 +4,13 @@ import com.novelrealm.mobile.core.data.source.CachingSite
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.RECORDED_SLUG
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.preference.SourcePreferencesStore
+import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.recorded
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.preference.store.plusAssign
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -28,8 +31,15 @@ class GlobalSearchRepositoryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val preferences = SourcePreferencesStore(InMemorySharedPreferences(), deviceLanguage = "fr")
+    private val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
     private lateinit var extensions: ExtensionsFixture
+    private var opened: BrowseRowsFixture? = null
+
+    private suspend fun rows(): BrowseRowsFixture =
+        opened ?: BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers")).also { opened = it }
+
+    private suspend fun TestScope.repository(registry: SourceRegistry) =
+        GlobalSearchRepository(registry, preferences, rows().browsed, StandardTestDispatcher(testScheduler))
 
     private suspend fun TestScope.registry(sites: List<TestSite> = SITES, cached: CachingSite? = null): SourceRegistry {
         extensions = ExtensionsFixture(sites, folder.root, StandardTestDispatcher(testScheduler))
@@ -38,7 +48,7 @@ class GlobalSearchRepositoryTest {
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope, network)
 
         extensions.index.load()
-        sites.forEach { preferences.setExtensionAdded(it.key, added = true) }
+        sites.forEach { preferences.addedExtensions += it.key }
         runCurrent()
 
         return registry
@@ -46,10 +56,10 @@ class GlobalSearchRepositoryTest {
 
     @Test
     fun theSourcesOfTheEnabledLanguagesAreSearchedThePinnedOnesFirst() = runTest {
-        val repository = GlobalSearchRepository(registry(), preferences, StandardTestDispatcher(testScheduler))
+        val repository = repository(registry())
         val zeta = repository.sources(pinnedOnly = false).first { it.name == "Zeta" }
 
-        preferences.setSourcePinned(zeta.id, pinned = true)
+        preferences.pinnedSources += zeta.id.toString()
 
         assertEquals(listOf("Zeta", "Alpha", "Lumière"), repository.sources(pinnedOnly = false).map { it.name })
         assertEquals(listOf("Zeta"), repository.sources(pinnedOnly = true).map { it.name })
@@ -57,7 +67,7 @@ class GlobalSearchRepositoryTest {
 
     @Test
     fun aSearchReadsTheFirstPageOfTheSourceWithItsDefaultFilters() = runTest {
-        val repository = GlobalSearchRepository(registry(), preferences, StandardTestDispatcher(testScheduler))
+        val repository = repository(registry())
         val alpha = repository.sources(pinnedOnly = false).first { it.name == "Alpha" }
 
         val novels = repository.search(alpha.id, "heavens")
@@ -78,7 +88,7 @@ class GlobalSearchRepositoryTest {
         site.answer = { path -> if (path == SERIES) answers.first() else recorded("chikari/genres.json") }
 
         val registry = registry(listOf(TestSite("cached", "Cached", baseUrl = site.baseUrl)), site)
-        val repository = GlobalSearchRepository(registry, preferences, StandardTestDispatcher(testScheduler))
+        val repository = repository(registry)
         val cached = repository.sources(pinnedOnly = false).single()
 
         val results = site.use {
@@ -89,5 +99,18 @@ class GlobalSearchRepositoryTest {
         assertEquals(emptyList<String>(), results[1].getOrThrow().map { it.url })
         assertEquals(listOf("/novels/$RECORDED_SLUG", "/novels/a-quiet-river"), results[2].getOrThrow().map { it.url })
         assertEquals(3, site.hits(SERIES))
+    }
+
+    @Test
+    fun aResultIsTheRowOfThePhoneThatTheSameNovelFoundAgainFinds() = runTest {
+        val repository = repository(registry())
+        val alpha = repository.sources(pinnedOnly = false).first { it.name == "Alpha" }
+
+        val first = repository.search(alpha.id, "heavens")
+        val again = repository.search(alpha.id, "heavens")
+
+        assertTrue(first.all { it.id > 0 && it.source == alpha.id })
+        assertEquals(first.map { it.id }, again.map { it.id })
+        assertEquals(first.map { it.title }, first.map { rows().novels.getNovelById(it.id).title })
     }
 }

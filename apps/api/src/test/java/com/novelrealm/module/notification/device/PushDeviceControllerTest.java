@@ -26,7 +26,7 @@ class PushDeviceControllerTest {
     private static final String EMAIL = "alice@example.com";
     private static final String DEVICE = """
             {"token": "abc", "notificationsEnabled": true, "socialEnabled": true, "reactionsEnabled": false,
-             "chaptersEnabled": true, "appVersion": "1.5.0"}
+             "appVersion": "1.5.0"}
             """;
 
     @Autowired
@@ -58,7 +58,7 @@ class PushDeviceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(DEVICE))
                 .hasStatus(HttpStatus.NO_CONTENT);
 
-        verify(deviceService).register(EMAIL, new PushDeviceRequest("abc", true, true, false, true, "1.5.0"));
+        verify(deviceService).register(EMAIL, new PushDeviceRequest("abc", true, true, false, "1.5.0", null));
     }
 
     @Test

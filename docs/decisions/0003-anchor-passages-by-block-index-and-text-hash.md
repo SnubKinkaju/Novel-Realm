@@ -21,7 +21,7 @@ Members react to a passage of a chapter, comment on it and quote it, and each of
 
 Chosen option: "the index of the block with a hash of its text", because the hash recognises the paragraph wherever it moved. The copy keeps a quote readable even when its paragraph is gone.
 
-A block is a non-blank line of the chapter, stripped of its surrounding spaces, and the API (`ChapterCatalogService.splitBlocks`) and the app (`readerBlocks`) split a chapter the same way. Each row of `passage_annotation` stores `block_index` and `text_hash`. The hash is the first 16 hexadecimal characters of the SHA-256 of the block, with its runs of spaces collapsed so that a reformatting of the source keeps the anchor. To place an anchor in the current version, the API tries the stored index, then the neighbours up to five blocks away on either side, then the whole chapter.
+A block is a non-blank line of the chapter, stripped of its surrounding spaces, and the API (`ChapterTextService.splitBlocks`) and the app (`readerBlocks`) split a chapter the same way. Each row of `passage_annotation` stores `block_index` and `text_hash`. The hash is the first 16 hexadecimal characters of the SHA-256 of the block, with its runs of spaces collapsed so that a reformatting of the source keeps the anchor. To place an anchor in the current version, the API tries the stored index, then the neighbours up to five blocks away on either side, then the whole chapter.
 
 When the hash matches nowhere, the anchor is dead, and the annotation hangs nowhere rather than on the wrong paragraph. The reader counts the passage comments it lost (`orphanedComments`) and shows them at the end of the chapter (`OrphanedCommentsPanel`). A quote also copies its text into `quoted_text` when it is taken, and a quote over several paragraphs adds `end_block_index` and `quote_range_hash`.
 
@@ -36,7 +36,7 @@ When the hash matches nowhere, the anchor is dead, and the annotation hangs nowh
 
 ### Confirmation
 
-`ChapterCatalogServiceBlocksTest` and `PassageAnchorServiceTest` cover the split, the hash and the resolution of an anchor.
+`ChapterTextServiceBlocksTest` and `PassageAnchorServiceTest` cover the split, the hash and the resolution of an anchor.
 
 ## More information
 

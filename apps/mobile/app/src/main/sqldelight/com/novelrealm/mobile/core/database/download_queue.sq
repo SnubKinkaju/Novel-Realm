@@ -1,0 +1,30 @@
+-- Mihon's DownloadStore, as a table: the queue belongs to the profile, as its database does.
+CREATE TABLE download_queue(
+    chapter_id INTEGER NOT NULL PRIMARY KEY REFERENCES chapter(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+);
+
+getQueue:
+SELECT download_queue.chapter_id, chapter.novel_id
+FROM download_queue
+JOIN chapter ON chapter.id = download_queue.chapter_id
+ORDER BY download_queue.position;
+
+enqueue:
+INSERT INTO download_queue(chapter_id, position)
+SELECT :chapterId, coalesce(max(position), -1) + 1
+FROM download_queue
+WHERE 1 = 1
+ON CONFLICT(chapter_id) DO NOTHING;
+
+setPosition:
+UPDATE download_queue
+SET position = :position
+WHERE chapter_id = :chapterId;
+
+remove:
+DELETE FROM download_queue
+WHERE chapter_id IN :chapterIds;
+
+clear:
+DELETE FROM download_queue;

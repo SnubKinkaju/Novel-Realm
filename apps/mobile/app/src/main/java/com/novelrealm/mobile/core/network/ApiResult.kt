@@ -73,6 +73,10 @@ private val errorJson = Json {
     coerceInputValues = true
 }
 
+/** The `code` of an error body of the API, or null when [text] is not one. */
+internal fun errorCodeOf(text: String): String? =
+    runCatching { errorJson.decodeFromString<ApiErrorBody>(text).code }.getOrNull()
+
 /**
  * Runs a Retrofit call and turns the ways it fails into an [ApiResult.Error]: the server answered with an error status
  * ([HttpException]), the network failed ([IOException]), the body did not match its DTO (a `SerializationException`,

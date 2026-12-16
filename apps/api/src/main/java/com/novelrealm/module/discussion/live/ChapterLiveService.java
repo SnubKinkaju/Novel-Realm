@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterNotFoundException;
 import com.novelrealm.platform.stream.EventStreamService;
 
@@ -28,10 +28,10 @@ class ChapterLiveService {
     private static final int ANY_NUMBER = Integer.MAX_VALUE;
 
     private final EventStreamService streams;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
 
-    ChapterLiveService(EventStreamService streams, ChapterCatalogService chapterCatalog,
+    ChapterLiveService(EventStreamService streams, ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory) {
         this.streams = streams;
         this.chapterCatalog = chapterCatalog;

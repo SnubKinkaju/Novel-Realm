@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.reader.gif.picker
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,6 +28,13 @@ internal fun GifPickerPanel(visible: Boolean, onPick: (GifResponse) -> Unit, onC
     if (visible) AdaptiveSheet(onClose) {
         GifPickerContentPanel(onPick, Modifier.fillMaxHeight(SHEET_HEIGHT))
     }
+}
+
+/** The same picker over a conversation, which the messages open through the navigation of the app. */
+@NonRestartableComposable
+@Composable
+internal fun BoxScope.MessageGifPickerScreen(visible: Boolean, pick: (GifResponse) -> Unit, close: () -> Unit) {
+    GifPickerPanel(visible, pick, close)
 }
 
 @Composable

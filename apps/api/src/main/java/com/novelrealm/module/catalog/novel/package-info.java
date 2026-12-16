@@ -1,4 +1,4 @@
-/** The novels: what other modules read of them, and what the ingestion writes. */
+/** The works: what other modules read of them, and what the sheet reports write. */
 @NamedInterface("novel")
 @NullMarked
 package com.novelrealm.module.catalog.novel;

@@ -1,37 +1,18 @@
 package com.novelrealm.mobile.core.data.chaptertext
 
-import com.novelrealm.client.model.ChapterDetailResponse
-import com.novelrealm.client.model.ChapterResponse
-import kotlinx.serialization.Serializable
+import com.novelrealm.mobile.core.data.chapter.Chapter
 
 /**
- * The text of a chapter as the reader shows it and a download keeps it, whichever place it was read from: the site of
- * its edition or the server. Its fields bear the names of the server's chapter, so that the downloads written before
- * it, which hold the server's chapter, read as one; those name no edition, and are of the first edition of the novel.
+ * The text of a chapter of the phone's database as the reader shows it: [id] is the local id of the chapter, and
+ * [chapterNumber] the number the phone recognized in its name, -1 when it read none.
  */
-@Serializable
 data class ChapterText(
     val id: Long,
     val novelId: Long,
-    val chapterNumber: Int,
+    val chapterNumber: Double,
     val title: String,
     val content: String,
-    val createdAt: String = "",
-    val editionId: Long? = null,
-    val address: String? = null,
 )
 
-fun ChapterDetailResponse.toChapterText(): ChapterText =
-    ChapterText(id, novelId, chapterNumber, title, content, createdAt)
-
-/** [chapter] with the text [content], read from the site or the server. */
-fun chapterText(chapter: ChapterResponse, content: String): ChapterText = ChapterText(
-    id = chapter.id,
-    novelId = chapter.novelId,
-    chapterNumber = chapter.chapterNumber,
-    title = chapter.title,
-    content = content,
-    createdAt = chapter.createdAt,
-    editionId = chapter.editionId,
-    address = chapter.address,
-)
+/** [this] chapter with the text [content], read from its download, the cache or its site. */
+fun Chapter.withText(content: String): ChapterText = ChapterText(id, novelId, chapterNumber, name, content)

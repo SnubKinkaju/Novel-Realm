@@ -65,7 +65,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void givesTheThreadOfABlock() {
-        when(threadService.thread(EMAIL, 4L, AnchorRequest.unhashed(2))).thenReturn(List.of(COMMENT));
+        when(threadService.thread(EMAIL, 4L, new AnchorRequest(2, null, null, null))).thenReturn(List.of(COMMENT));
 
         assertThat(mvc.get().uri("/api/chapters/4/passages/2/comments"))
                 .hasStatus(HttpStatus.OK)
