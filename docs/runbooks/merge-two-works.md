@@ -4,7 +4,7 @@ This guide shows you how to merge two works of the catalogue that are the same b
 
 ## Before you start
 
-The merge endpoint answers only to the accounts whose email `ADMIN_EMAILS` lists. Make yourself an administrator as [Run the ingestion](run-the-ingestion.md#before-you-start) shows, then sign in to get a token. In the development stack the API answers on http://localhost:8080; on the server, use `http://127.0.0.1:8080` from the server itself:
+The merge endpoint answers only to the accounts whose email `ADMIN_EMAILS` lists. Make yourself an administrator first: add your email to `ADMIN_EMAILS` in `.env`, comma-separated from the others, then recreate the API so that it reads the list, with `mise stack:up` in the development stack, which `mise stack:restart-api` would not do, or by deploying the running release again on the server, as [Rotate the secrets](rotate-the-secrets.md#before-you-start) shows. The list is compared without regard to case. Then sign in to get a token. In the development stack the API answers on http://localhost:8080; on the server, use `http://127.0.0.1:8080` from the server itself:
 
 ```bash
 curl -s -X POST http://localhost:8080/api/auth/login \
@@ -18,16 +18,15 @@ curl -s -X POST http://localhost:8080/api/auth/login \
 
 ## Choose the kept work
 
-Find the two ids with the search of the catalogue, then read each work:
+Find the two ids among the works whose title matches, then read each work. In the development stack, `docker compose exec postgres psql` reads the database; on the server, run the same command from `~/novelrealm` with `-p novelrealm` after `docker compose`:
 
 ```bash
-curl -s 'http://localhost:8080/api/novels?q=shadow' -H 'Authorization: Bearer <token>'
-curl -s http://localhost:8080/api/novels/<id> -H 'Authorization: Bearer <token>'
+docker compose exec postgres psql -U novelrealm -d novelrealm -c \
+  "SELECT id, title, author FROM novels WHERE title ILIKE '%shadow%' ORDER BY id"
+curl -s http://localhost:8080/api/novels/<id>/detail -H 'Authorization: Bearer <token>'
 ```
 
-The detail of a work lists its editions. Choose as the kept work the one whose title, author, description, cover and status should stay, since the absorbed work gives only its editions, its genres and, when the kept work has none, its source. The editions of the kept work stay first, so the kept work's default edition, the one a new member of the library reads in, does not change.
-
-The ingestion follows one source address per work. When both works are imported from a source, the API refuses the merge, since the ingestion could no longer follow one of them.
+The detail of a work lists its editions. Choose as the kept work the one whose title, author, description, cover and status should stay, since the absorbed work gives only its editions, with their chapters. The editions of the kept work stay first, so the kept work's default edition, the one a new member of the library reads in, does not change.
 
 ## Merge
 
@@ -51,7 +50,6 @@ Asking for the same merge again is safe: the API answers the merge already done,
 | `403` | `ADMIN_ONLY` | The account is not in `ADMIN_EMAILS`. |
 | `404` | `NOVEL_NOT_FOUND` | One of the two works does not exist. |
 | `409` | `WORK_ABSORBED` | A merge already absorbed one of the two works into another work. Merge into the work it went to instead. |
-| `409` | `WORK_MERGE_TWO_SOURCES` | Both works are imported from a source. |
 
 ## What the merge moves
 
@@ -68,7 +66,7 @@ Each part of the API moves what it holds of the absorbed work in the same transa
 | Posts and notifications | They name the kept work. |
 | Messages | A shared book keeps the absorbed id, which leads to the kept work. |
 
-The reads of a work by id follow an absorbed id to the kept work: `GET /api/novels/<absorbed id>` answers the kept work, and `GET /api/chapters/novel/<absorbed id>` its chapter list, so an old link or a message still opens the book.
+The reads of a work by id follow an absorbed id to the kept work: `GET /api/novels/<absorbed id>` answers the kept work, its reviews and the counts of its comments, so an old link or a message still opens the book.
 
 ## Check the result
 

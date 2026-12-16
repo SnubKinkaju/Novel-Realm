@@ -6,7 +6,7 @@ The **Fil** tab (the feed) is where members share what they read: a few words ab
 
 A post is a row of `social_post`: the author's words, up to 1,000 characters, and at most one attachment, which is a quote, a review or one to four images. The server derives the kind of the post from its attachment, `NOTE`, `QUOTE` or `REVIEW`, and a check constraint of the table ties each kind to what it must carry. A post may name its book, a novel or one of its chapters. A quote post always hangs on the chapter of its quote and a review post on its novel, so that a card or a review never shows without its book. The author may declare the post a spoiler, and a post whose quote is marked as a spoiler counts as one too.
 
-A member publishes once they accepted the community rules (`PUT /api/me/community-terms`), and then at most 20 posts and 40 images a day. An account younger than a day may not attach images, so that a fresh account cannot flood the feed with pictures (`PublicationLimitService`). The composer helps anchor a post: `GET /api/social/composer` and `GET /api/social/composer/novels` offer the novels of the member with the furthest chapter they read of each.
+A member publishes once they accepted the community rules (`PUT /api/me/community-terms`), and then at most 20 posts and 40 images a day. An account younger than a day may not attach images, so that a fresh account cannot flood the feed with pictures (`PublicationLimitService`). The composer helps anchor a post: `GET /api/social/composer` suggests the last chapter the member read and the novel they finished, and the pickers of the app offer the novels of the phone's library.
 
 `POST /api/social/posts` publishes a post under an `Idempotency-Key` header, the key of the draft on the device. The API keeps a receipt of each key in `social_post_receipt`, with a fingerprint of the request, so that a retry after a lost answer returns the post already published instead of a second one. A key replayed with another content answers `409`, and a key whose post was deleted since answers `410`. [The post outbox](#the-post-outbox) shows how the app relies on this.
 
@@ -28,11 +28,11 @@ A follow is a row of `social_follow` from a follower to a followed member, with 
 
 The search of members (`GET /api/members/search`) folds case and accents, so that `theo` finds `Théo`. It ranks the exact pseudos first, then the prefixes, then the members the viewer follows, then those who follow the viewer. In the app, the search icon of the Fil's bar opens it, with a follow button on each result; Explorer searches novels only. A profile also lists its followers, the members it follows and the followers the viewer knows.
 
-The suggestions of readers to follow are computed on read by `MemberSuggestionService`, with no table of results. A member is suggested for the strongest of four reasons. Their public library shares novels with the viewer's, members the viewer follows follow them, they follow the viewer, or they were recently active. Each suggestion shows its reason with up to three novels or faces, and the list stops at the hundredth rank, past which a suggestion says little. Shared novels count only when the viewer may read the member, so that a private profile is never suggested through its books. A dismissed suggestion is stored in `social_suggestion_dismissal` and comes back if the member undoes it.
+The suggestions of readers to follow are computed on read by `MemberSuggestionService`, with no table of results. A member is suggested for the strongest of four reasons. Their shared categories hold novels of the viewer's library, each weighing more while the viewer reads it, members the viewer follows follow them, they follow the viewer, or they were recently active. Each suggestion shows its reason with up to three novels or faces, and the list stops at the hundredth rank, past which a suggestion says little. Shared novels count only when the viewer may read the member, so that a private profile is never suggested through its books. A dismissed suggestion is stored in `social_suggestion_dismissal` and comes back if the member undoes it.
 
 ## Public profiles
 
-`GET /api/members/{id}/profile` returns what a visitor sees of a member: their header, up to three novels in their showcase (`social_showcase`), the shelves they chose to share (`social_shared_shelf`), a pinned post, which can only be one of their own published quotes, and their accent colour. A private profile shows all of this to its followers only. Its owner sets these choices through `PATCH /api/me/social-preferences`, kept in `social_preference`, which also holds the spoiler mode of the member.
+`GET /api/members/{id}/profile` returns what a visitor sees of a member: their header, up to three novels in their showcase (`social_showcase`), the categories of their synced library they chose to share (`social_shared_shelf`), each with the novels of their library filed there, those the catalogue holds located at the edition the member reads them in, and the others shown by the snapshot their devices synced with the source and the address, by which a visitor's phone opens them before a report links them, a pinned post, which can only be one of their own published quotes, and their accent colour. A private profile shows all of this to its followers only. Its owner sets these choices through `PATCH /api/me/social-preferences`, kept in `social_preference`, which also holds the spoiler mode of the member.
 
 The server decides the tabs of a profile and their order, and the app shows exactly those, so that no visitor meets an empty tab. The following table gives them:
 
@@ -44,7 +44,7 @@ The server decides the tabs of a profile and their order, and the app shows exac
 | `LIBRARY` | **Bibliothèque** | everyone who may read the profile, when the owner shares at least one shelf |
 | `STATS` | **Stats** | its owner, and visitors when the owner turned `show_stats` on |
 
-The comments of a profile come from `GET /api/members/{id}/comments`, which merges the comments under chapters and on passages by date and passes each through the spoiler gate. The stats come from `GET /api/members/{id}/stats` for a period and the time zone of the viewer: the chapters read, the novels completed, the reading days, the months of the period and the genres. They are computed from the chapters the member finished, each dated by its last finished reading; the streaks, the calendar and the hours of reading are given to the owner only.
+The comments of a profile come from `GET /api/members/{id}/comments`, which merges the comments under chapters and on passages by date and passes each through the spoiler gate. The stats come from `GET /api/members/{id}/stats` for a period and the time zone of the viewer: the chapters read, the novels completed, the reading days, the time spent reading (`readingTimeMs`) and the months of the period. They are computed from the chapters the member's devices synced as read, each dated by its last finished reading, else its last reading, else the time it was marked read; the time spent reading adds the `read_duration_ms` every device synced for the chapters dated in the period, a chapter started but not read included, dated then by its last reading; a chapter of a novel the catalogue does not hold yet counts, but brings no work or completion, and a novel is completed once an edition the member reads it in is read to its last chapter the catalogue holds; the streaks, the calendar and the hours of reading are given to the owner only.
 
 ## Media
 
@@ -54,14 +54,14 @@ An image can lose its post: the composer was closed before publishing, or the po
 
 ## The post outbox
 
-Publishing from a phone means uploading several images on an unreliable network, and a member who pressed **Publier** (publish) expects the post to arrive. The app therefore hands the post to `PostOutboxRepository`, which sends it in the scope of the application, after the composer has closed. The draft is saved on the device first, in `PostDraftStore`, and stays there until the server has the post. Each image uploaded records its media id in the draft, so that a retry never uploads it twice. The post goes out under the key of its draft, which the idempotency of [Posts and the feed](#posts-and-the-feed) turns into at most one post.
+Publishing from a phone means uploading several images on an unreliable network, and a member who pressed **Publier** (publish) expects the post to arrive. The app therefore hands the post to `PostOutboxRepository`, which sends it in the scope of the application, after the composer has closed. The draft is saved on the device first, in `PostDraftStore`, and stays there until the server has the post. Each image uploaded records its media id in the draft, so that a retry never uploads it twice. The post goes out under the key of its draft, which the idempotency of [Posts and the feed](#posts-and-the-feed) turns into at most one post. The composer picks the book of a post among the novels and chapters of the phone, and the draft keeps their local ids: just before it publishes, the outbox flushes the sync, then asks the server's ids of the novel and of its chapter through the link lane, expedited, as [Sync](sync.md#locators) explains. A novel the server cannot link yet keeps the post in the outbox for a retry, and a draft saved before this change loses its book rather than naming a novel by an id the server never gave.
 
 The following diagram shows a post with images, from the composer to the feed:
 
 ```mermaid
 sequenceDiagram
   accTitle: Delivery of a post through the outbox
-  accDescr: The outbox saves the draft, uploads each image not yet uploaded, gives the server the quote card it lacks, then publishes under the key of the draft. A failure keeps the draft for a retry under the same key.
+  accDescr: The outbox saves the draft, uploads each image not yet uploaded, gives the server the quote card it lacks, flushes the sync and asks the server ids of the book, then publishes under the key of the draft. A failure keeps the draft for a retry under the same key.
   actor Member
   participant Composer
   participant Outbox as PostOutboxRepository
@@ -77,6 +77,10 @@ sequenceDiagram
   end
   opt The post carries a quote card the server lacks
     Outbox->>API: PUT /api/quotes/{quoteId}/card
+  end
+  opt The post names a novel of the phone
+    Outbox->>API: Sync flush, then the expedited link of the novel
+    API-->>Outbox: The server ids of the novel and its chapter
   end
   Outbox->>API: POST /api/social/posts with the Idempotency-Key of the draft
   alt Published

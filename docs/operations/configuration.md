@@ -1,6 +1,6 @@
 # Configuration
 
-This is the reference of how the Novel Realm stack is configured: its services and ports, the Compose files, the volumes, every environment variable, the Spring settings of the API, the ingestion settings and the build settings of the Android app and of the web site. The [README](../../README.md) says how to start the stack, and [Get started with Novel Realm](../contributing/getting-started.md) walks through a first run; this page says what each setting does and, where it is not obvious, why.
+This is the reference of how the Novel Realm stack is configured: its services and ports, the Compose files, the volumes, every environment variable, the Spring settings of the API and the build settings of the Android app and of the web site. The [README](../../README.md) says how to start the stack, and [Get started with Novel Realm](../contributing/getting-started.md) walks through a first run; this page says what each setting does and, where it is not obvious, why.
 
 ## The stack at a glance
 
@@ -109,8 +109,7 @@ The following table lists the variables that `.env` sets, uncommented or comment
 | `FRONTEND_URL` | `http://localhost:5173` | API (`app.frontend-url`) | The public address of the web site, without a trailing slash: the links of the emails point to it, and the Google sign-in redirects to its `/profil` page. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | empty | `cloudflared` | Token of the Cloudflare tunnel; see [The Cloudflare tunnel](#the-cloudflare-tunnel). |
 | `JWT_COOKIE_SECURE`, `JWT_COOKIE_SAMESITE`, `JWT_COOKIE_NAME`, `JWT_EXPIRATION_SECONDS` | see [Set by Compose or left to their defaults](#set-by-compose-or-left-to-their-defaults) | API (`app.jwt`) | The session cookie of the web site and the lifetime of a token, commented out in `.env.example`. |
-| `ADMIN_EMAILS` | empty | API (`app.admin-emails`) | Comma-separated emails allowed on the ingestion endpoints and the admin page of the web site. Empty means nobody. [Security and privacy](../architecture/security.md#administrators) explains the allow-list. |
-| `INGESTION_ENABLED` | `false` in Compose, `true` in `application.yml` | API | Turns the nightly ingestion on or off; see [Ingestion settings](#ingestion-settings). |
+| `ADMIN_EMAILS` | empty | API (`app.admin-emails`) | Comma-separated emails allowed on the admin endpoints, such as the merge of two works. Empty means nobody. [Security and privacy](../architecture/security.md#administrators) explains the allow-list. |
 | `APP_MINIMUM_VERSION` | empty | API (`app.release.minimum-version`) | The oldest version of the app the server still serves, such as `1.3.0`: an older app asks its user to update before going on. Empty serves every version, and the app only suggests the update. See [The update prompt of the app](deployment.md#the-update-prompt-of-the-app). |
 | `FIREBASE_CREDENTIALS_BASE64` | empty | API (`app.push.credentials-base64`) | The JSON key of the service account of the Firebase project, in base64 on one line, with which the API sends push notifications through FCM. Empty sends none, and the bell works as before. The key comes from the Firebase console, under Project settings, Service accounts, Generate new private key; `base64 -w0 <key>.json` encodes it. |
 | `DB_PASSWORD` | `novelrealm` | `postgres` and API | Password of the database user `novelrealm`. PostgreSQL reads it only when it creates its data volume, so changing it later takes an `ALTER USER` in psql, as [Rotate the secrets](../runbooks/rotate-the-secrets.md) shows. |
@@ -135,9 +134,7 @@ The following table lists the variables that Compose sets, or that keep the defa
 | `UPLOAD_DIR` | `uploads` | Folder of the uploaded files, relative to the working directory of the API (`/app` in the container). |
 | `NOVELREALM_VERSION` | none | The deployed server version. Older deployments also use it as the app version. |
 | `NOVELREALM_APP_VERSION` | `NOVELREALM_VERSION` when empty | The published APK version advertised by the API. Deploy supplies it through the release Compose override. |
-| `INGESTION_CRON` and the other `INGESTION_*` variables | see [Ingestion settings](#ingestion-settings) | The pace and the source of the ingestion. Compose does not pass them: to change one in the stack, add it to the `environment` of `api`. |
-| `PASSAGE_VERIFY_HASHES`, `PASSAGE_BACKFILL_ANCHORS` | `true` | The check of the passage hashes the app sends, and the backfill of the anchors at start, described in [Passage anchor settings](#passage-anchor-settings). Compose does not pass them either. |
-| `EXTENSIONS_INDEX_URL` | the `extensions/index.json` of the `main` branch on GitHub | Where the API reads the index of the extensions, described in [Extensions index settings](#extensions-index-settings). Compose does not pass it either. |
+| `EXTENSIONS_INDEX_URL` | the `extensions/index.json` of the `main` branch on GitHub | Where the API reads the index of the extensions, described in [Extensions index settings](#extensions-index-settings). Compose does not pass it. |
 | `VITE_USE_POLLING` | `true` in development | Makes Vite poll the files, since file events do not always cross a Docker bind mount. |
 | `VITE_API_URL` | `http://localhost:8080` in `apps/web/.env.development`, empty in `apps/web/.env.production` | Base address of the API for the web site. Empty in production, so that the bundle calls `/api/` on its own origin and nginx relays it: the same bundle works from any address. |
 
@@ -173,36 +170,6 @@ The following table lists the variables that the tasks of `tools/tasks/` read:
 | `app.klipy.base-url`, `spring.mail.host` | `https://api.klipy.com/api/v1`, `smtp.gmail.com` | Fixed in the file, not variables. |
 
 The security chain leaves `/api/auth/**`, `GET /api/releases/latest`, the OAuth endpoints, `/uploads/**` and, where it is served, `/v3/api-docs/**` public, and CORS accepts `http://localhost:5173` with credentials for the web site of the development stack. [Security and privacy](../architecture/security.md) explains the sessions, the public endpoints and CORS.
-
-## Ingestion settings
-
-The block `novelrealm.ingestion` of `application.yml` sets the pace and the source of the ingestion, and `app.admin-emails` names who may run it by hand. Each value can be overridden by its environment variable, without a rebuild. The following table lists them:
-
-| Property | Variable | Default | Role |
-|---|---|---|---|
-| `enabled` | `INGESTION_ENABLED` | `true` (`false` in the Docker stack) | Turns the scheduled run on or off. The admin endpoints work either way. |
-| `cron` | `INGESTION_CRON` | `0 0 3 * * *` | When the scheduled run starts (Spring cron: second, minute, hour, day, month, weekday). |
-| `delay-ms` | `INGESTION_DELAY_MS` | `500` | Pause after each chapter, in milliseconds. |
-| `catalog-page-size` | `INGESTION_CATALOG_PAGE_SIZE` | `24` | Titles per catalogue page during discovery. |
-| `discovery-cap` | `INGESTION_DISCOVERY_CAP` | `100` | New titles imported per run at most. |
-| `skip-nsfw` | `INGESTION_SKIP_NSFW` | `true` | Discovery leaves out the titles marked NSFW. |
-| `max-retries` | `INGESTION_MAX_RETRIES` | `3` | Retries of a request on 429, 5xx or a network error. |
-| `source.base-url` | `INGESTION_SOURCE_BASE_URL` | `https://chikari.moe` | Address of the source. |
-| `source.user-agent` | `INGESTION_SOURCE_USER_AGENT` | a desktop Chrome User-Agent | User-Agent sent to the source. |
-| `app.admin-emails` | `ADMIN_EMAILS` | empty | Comma-separated emails allowed to call the admin endpoints. |
-
-Of these variables, the base Compose file passes `INGESTION_ENABLED` and `ADMIN_EMAILS` only. [Novel ingestion](../features/ingestion.md) explains what a run does, and [Run the ingestion](../runbooks/run-the-ingestion.md) how to start and follow one.
-
-## Passage anchor settings
-
-The block `novelrealm.passage` of `application.yml` governs the anchors of the comments, reactions and quotes on a paragraph, which [Reading](../features/reading.md#passage-anchors) explains. Each value can be overridden by its environment variable, which Compose does not pass: to change one in the stack, add it to the `environment` of `api`. The following table lists them:
-
-| Property | Variable | Default | Role |
-|---|---|---|---|
-| `verify-hashes` | `PASSAGE_VERIFY_HASHES` | `true` | Compares the hashes of what the app writes with those of the text of the chapter, and logs what differs and a quote whose text differs. It never refuses: the app may read a text the site moved or edited since, and the row keeps the anchor the app wrote. Off, the API compares nothing and stores the anchor all the same. |
-| `backfill-anchors` | `PASSAGE_BACKFILL_ANCHORS` | `true` (`false` in the tests) | Fills, at every start, the neighbours of the reactions, comments, quotes and highlights written before the anchors kept them, and the excerpt of the comments. The job is idempotent: a row it filled is not read again. |
-
-The API has no metrics registry, so the `passage` module counts in its log, each kind of line numbered since the start. A paragraph the app hashed that the server's text holds at another index or between other neighbours writes `Passage anchor drift #n on chapter c block b: fields` at the level `INFO`: the site moved or edited the text around it, which is expected. A paragraph the server's text holds nowhere writes the warning `Passage hash mismatch #n on chapter c block b: fields`; a quote whose text differs writes `Passage text difference #n`, and the backfill ends with `Passage anchor backfill: n annotations filled.` A count of mismatches that grows means that the app and the server no longer split or hash a chapter alike, or that sites rewrite their chapters: the purge of the texts waits on it.
 
 ## Extensions index settings
 

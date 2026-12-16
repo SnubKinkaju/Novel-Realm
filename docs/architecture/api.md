@@ -8,30 +8,28 @@ The API is one Spring Boot application, built into one jar and backed by one dat
 
 A package is a module, or a library, when its `package-info.java` carries `@ApplicationModule`, since the application sets `spring.modulith.detection-strategy: explicitly-annotated`. The annotation lists in `allowedDependencies` the modules, named interfaces and libraries the package uses. The same file carries jSpecify `@NullMarked`, so that nothing in the package is nullable unless it says so. The check `api-packages` (rule `api-modules-and-libraries`), `ModularityGateTest` and the reviewer rules `backend-modules-and-libraries` and `backend-null-marked` hold this layout.
 
-The following table lists the thirteen business modules and what each owns, as their sub-packages show it:
+The following table lists the eleven business modules and what each owns, as their sub-packages show it:
 
 | Module | What it owns |
 |---|---|
 | `account` | Accounts, registration and sign-in with a password or Google, the profile and its images, the sign-in limits, the admin allow-list and the directory through which other modules read members. |
 | `activity` | The "my comments" page: everything a member wrote under chapters and on passages, in one list. |
-| `catalog` | Novels, the editions that publish them, chapters and their blocks of text, genres, the browsing and search of the catalogue, the rating sort, the sheets members report from the sources and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the last two. |
+| `catalog` | The works, the editions that publish them and their chapters, which members' sheet reports alone add and nothing deletes, the chapter lists the app reads by edition, the locators that say where a work and a chapter stand at their source, the merge of two works and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the sheets and the index, [Sync](../features/sync.md) the chapter lists and the locators. |
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions and their suggestions, the GIF search proxy and the favourite GIFs, and the live stream of a chapter. |
-| `ingestion` | The mirror of novels and chapters from their source, on a schedule and from the admin endpoints. [Novel ingestion](../features/ingestion.md) describes it. |
-| `library` | Library entries and their reading statuses, shelves with their order, memberships and preferences, the batch actions on a selection, what is new for the editions of a library before the app reads their sources, and the move of an entry to another edition. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
 | `notification` | The bell and its read state, the notices of follows, the push devices and the push through FCM, and the stream of the bell. |
 | `passage` | Passage annotations anchored on a block of a chapter: comments, reactions, quotes and quote cards. |
-| `reading` | Chapter progress, marks and reading dates, favourite chapters, the history, the stats, the Updates list and the place to resume a novel. |
 | `release` | The release the server runs and the address of its APK, which the update prompt of the app reads. |
 | `review` | Reviews and ratings of novels. |
 | `social` | The feed and its posts, replies and reactions, the composer, follows and suggestions, public profiles with their stats and comments, media and their purge, privacy, blocks and reports. |
+| `sync` | The exchange through which the phone keeps a member's library, history, categories and preferences on the server and on their other devices, and the images of their custom covers. [Sync](../features/sync.md) describes it. |
 
 The following table lists the five libraries:
 
 | Library | What it provides |
 |---|---|
-| `platform.web` | The error bodies and the generic exception handler, the page envelopes `PageResponse` and `CursorPageResponse`, CORS, the check of the text of every request, the `RevalidationFilter` of HTTP caching and the configuration of the OpenAPI description. |
-| `platform.security` | The security filter chain, the JWT and its cookie, password hashing and `SessionValidityPort`, through which `account.user` says from when the tokens of a subject are accepted. |
+| `platform.web` | The error bodies and the generic exception handler, the page envelopes `PageResponse` and `CursorPageResponse`, CORS, the check of the text of every request and the configuration of the OpenAPI description. |
+| `platform.security` | The security filter chain, the JWT and its cookie, password hashing and `SessionValidityPort`, through which `account.user` says from when the tokens of a subject are accepted. It writes the body of the `401` of a deleted account's token with the error bodies of `platform.web`. |
 | `platform.storage` | The uploaded images on disk: their format read from their bytes, their re-encoding, their public path under `/uploads/` and their cleanup when a transaction ends. |
 | `platform.mail` | Sending mail. |
 | `platform.stream` | The streams of server-sent events open on the instance, grouped by topic, with their heartbeat and the threads that write to them. |
@@ -52,15 +50,13 @@ flowchart LR
     module_activity["activity"]
     module_catalog["catalog"]
     module_discussion["discussion"]
-    module_ingestion["ingestion"]
-    module_library["library"]
     module_messaging["messaging"]
     module_notification["notification"]
     module_passage["passage"]
-    module_reading["reading"]
     module_release["release"]
     module_review["review"]
     module_social["social"]
+    module_sync["sync"]
   end
   subgraph libraries["platform"]
     platform_mail["platform.mail"]
@@ -73,47 +69,44 @@ flowchart LR
   module_account --> platform_security
   module_account --> platform_storage
   module_activity -- "directory" --> module_account
-  module_activity -- "chapter, novel" --> module_catalog
+  module_activity -- "chapter, locator, novel" --> module_catalog
   module_activity -- "authored" --> module_discussion
   module_activity -- "authored" --> module_passage
   module_catalog -- "admin, directory, throttle" --> module_account
   module_discussion -- "directory" --> module_account
   module_discussion -- "chapter, novel" --> module_catalog
   module_discussion --> platform_stream
-  module_ingestion -- "admin" --> module_account
-  module_ingestion -- "chapter, edition, novel" --> module_catalog
-  module_library -- "directory" --> module_account
-  module_library -- "edition, merge, novel" --> module_catalog
   module_messaging -- "admin, directory" --> module_account
-  module_messaging -- "chapter, novel" --> module_catalog
+  module_messaging -- "chapter, locator, novel" --> module_catalog
   module_messaging -- "message" --> module_discussion
   module_messaging -- "quote, quotecard" --> module_passage
   module_messaging -- "feed" --> module_social
   module_messaging --> platform_stream
   module_notification -- "directory" --> module_account
-  module_notification -- "chapter, merge, novel, sheet" --> module_catalog
+  module_notification -- "chapter, locator, merge, novel" --> module_catalog
   module_notification -- "message" --> module_discussion
-  module_notification -- "entry" --> module_library
   module_notification -- "delivery" --> module_messaging
   module_notification -- "follow" --> module_social
+  module_notification -- "change" --> module_sync
   module_notification --> platform_stream
   module_passage -- "directory" --> module_account
-  module_passage -- "chapter, novel" --> module_catalog
+  module_passage -- "chapter, locator, novel" --> module_catalog
   module_passage -- "live, mention, message, reaction, vote" --> module_discussion
   module_passage --> platform_storage
-  module_reading -- "directory" --> module_account
-  module_reading -- "chapter, edition, merge, novel" --> module_catalog
-  module_reading -- "entry, migration" --> module_library
   module_review -- "directory" --> module_account
   module_review -- "merge, novel" --> module_catalog
   module_social -- "admin, directory" --> module_account
-  module_social -- "chapter, merge" --> module_catalog
+  module_social -- "chapter, locator, merge" --> module_catalog
   module_social -- "quote, quotecard" --> module_passage
+  module_social -- "change" --> module_sync
   module_social --> platform_storage
+  module_sync -- "directory" --> module_account
+  module_sync -- "extension, sheet" --> module_catalog
+  module_sync --> platform_storage
 ```
 <!-- module-graph:end -->
 
-An arrow goes from the module that uses to the module or library it uses, labelled with the named interfaces it reaches; an arrow without a label reaches a whole library. Every module but `ingestion` and `release` also declares `platform.web`, and so does `platform.storage`: those arrows are left out to keep the graph readable. `account` depends on no other module and `catalog` on `account` alone, for the directory of members and the limits of the sheet reports; every other module but `release` reaches both and `release` depends on nothing at all. With eighteen nodes the graph is larger than the other diagrams of the guides, since it is the component view of the whole API.
+An arrow goes from the module that uses to the module or library it uses, labelled with the named interfaces it reaches; an arrow without a label reaches a whole library. Every module but `release` also declares `platform.web`, and so does `platform.storage`: those arrows are left out to keep the graph readable. `account` depends on no other module and `catalog` on `account` alone, for the directory of members and the limits of the sheet reports and of the chapter lists; every other module but `release` reaches both, `sync` only for the directory and the index of the extensions, against which it checks the covers of the novels it keeps, and `release` depends on nothing at all. With eighteen nodes the graph is larger than the other diagrams of the guides, since it is the component view of the whole API.
 
 The graph is the one the code declares, not a drawing. `ModuleGraphGateTest` reads the modules with Spring Modulith and fails when the block between the two `module-graph` markers of this page differs from their declarations, and `mise api:module-graph` writes the block again. `ModularityGateTest` fails when the code reaches beyond what a module declares, cycles included. Both tests run with every test of the API, in `mise api:test` and in the API job of CI.
 
@@ -124,7 +117,7 @@ The graph is the one the code declares, not a drawing. `ModuleGraphGateTest` rea
 
 A small module is one package that holds the files of its subject side by side: the controller, the service, the Spring Data repository, the entity, the request and response records, the exceptions and the exception handler. `review` and `release` are built this way. A larger module is split into sub-feature packages, one per subject, such as `catalog.novel`, `catalog.chapter`, `discussion.reaction` or `account.profile`, and its root then holds only its `package-info.java`.
 
-A file is named after its subject and its role, such as `ReviewController`, `ReviewService`, `ReviewRepository` or `ReviewResponse`, and a response record builds itself with a static factory, such as `ReviewResponse.from(...)`. Two external systems sit behind a port and an adapter, so that their module never reads their protocol: the source of the novels behind `SourcePort` and `ChikariSourceAdapter`, and the push behind `PushPort` and `FcmPushAdapter`, or `NoopPushAdapter` when the server has no Firebase key. `SessionValidityPort` of `platform.security`, implemented by `SessionValidityAdapter` of `account.user`, uses the same shape to let a library ask a module.
+A file is named after its subject and its role, such as `ReviewController`, `ReviewService`, `ReviewRepository` or `ReviewResponse`, and a response record builds itself with a static factory, such as `ReviewResponse.from(...)`. An external system sits behind a port and an adapter, so that its module never reads its protocol: the push behind `PushPort` and `FcmPushAdapter`, or `NoopPushAdapter` when the server has no Firebase key. `SessionValidityPort` of `platform.security`, implemented by `SessionValidityAdapter` of `account.user`, uses the same shape to let a library ask a module.
 
 The check `api-packages` (rules `api-twelve-files-per-package`, `api-files-or-packages-not-both`, `api-no-layer-folder` and `api-no-bucket-package`) and the check `jvm-naming` (rule `api-files-name-their-role`, whose role words are the `--role-suffixes` option of the check) hold this structure. So do the tests `noPackageIsALayerFolder`, `noFieldIsInjected` and `aControllerNeverDependsOnARepository` of `ArchitectureGateTest`, and the reviewer rules `backend-profile-fits`, `backend-responsibilities` and `backend-typing-reviewed`.
 
@@ -132,7 +125,7 @@ Nullness is checked when the code compiles. Error Prone runs inside javac with N
 
 ## Between modules
 
-A module reaches another through what that module exposes: the package of a single-package module, or a sub-feature package that carries `@NamedInterface("<name>")` in its own `package-info.java`, such as `catalog :: novel`, `account :: directory` or `discussion :: authored`. A named interface holds the service others call and the records it returns, and other modules refer to rows by their ID. Each table is written by one module; a query that needs the table of another module reads it in SQL, as the rating sort of `catalog` reads the reviews of `review`. `ModularityGateTest` holds the named interfaces each module declares, the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest` what they expose and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits` the rest.
+A module reaches another through what that module exposes: the package of a single-package module, or a sub-feature package that carries `@NamedInterface("<name>")` in its own `package-info.java`, such as `catalog :: novel`, `account :: directory` or `discussion :: authored`. A named interface holds the service others call and the records it returns, and other modules refer to rows by their ID. Each table is written by one module; a query that needs the table of another module reads it in SQL, as the sheet lookup of `catalog` reads the ratings of `review`. `ModularityGateTest` holds the named interfaces each module declares, the tests `theApiOfAModuleNeverExposesAnEntityOrARepository` and `theSubFeaturesOfAModuleHaveNoCycle` of `ArchitectureGateTest` what they expose and the reviewer rules `backend-modules-and-libraries` and `backend-profile-fits` the rest.
 
 When a fact of one module causes work in another, the module that owns the fact publishes a Spring application event and the other module listens. The events stay in memory: there is no registry of publications, and a listener that waits for the commit runs once the transaction of the fact succeeds. The record [Publish events in memory and keep outboxes on the client](../decisions/0009-publish-events-in-memory-and-keep-outboxes-on-the-client.md) explains why the reliability of delivery sits in the outboxes of the app instead.
 
@@ -143,8 +136,7 @@ The following table lists every event, who publishes it and when, who listens an
 | `ReplyPostedEvent` | `discussion.thread` and `passage.comment` | A reply is posted: one event for the author of the thread and one for the author of the message it answers. | `notification.bell`, which writes a `COMMENT_REPLY`. | In the transaction |
 | `MentionPostedEvent` | `discussion.thread` and `passage.comment` | A message mentions someone not already told of it as a reply. | `notification.bell`, which writes a `MENTION`. | In the transaction |
 | `ReactionPostedEvent` | `discussion.comment` and `passage.comment` | A reader puts an emoji, or a vote for, on the message of someone else; removing one, and a vote against, publish nothing. | `notification.bell`, which writes a `REACTION` or grows the unread one of that message. | In the transaction |
-| `ChaptersAddedEvent` | `catalog.chapter`, called once per novel at the end of its import by the ingestion | A run stored chapters of a novel that had some already, never on its first import. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader whose library entry is `READING` or `PLAN_TO_READ` and who turned the automatic update of the library on. | In the transaction |
-| `ChaptersReportedEvent` | `catalog.sheet` | A sheet report added chapters past the latest one of an edition that had chapters, 20 at most, with the member who reported them. | `notification.bell`, which writes a `NEW_CHAPTER` for each reader of that edition whose library entry is `READING` or `PLAN_TO_READ` and who turned the automatic update of the library on, the reporter excepted. | In the transaction |
+| `SheetStoredEvent` | `catalog.sheet` | A sheet report created an edition or added chapters to one, with the source, the address and the id of each chapter it added. | `sync`, which writes those ids into the copies of the members that name the edition or its chapters by their address. | In the transaction |
 | `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, which rings the devices, and `notification.stream`. | After the commit |
 | `NotificationReadEvent` | `notification.bell` | A notification, or the whole bell, is marked read. | `notification.stream`, and `notification.push`, which sends the devices a silent message so that they clear the notifications read elsewhere. | After the commit |
 | `DiscussionChangedEvent` | `discussion.thread`, `discussion.comment` and `passage.comment` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes. | `discussion.live`, which tells the readers of the chapter. | After the commit |
@@ -174,9 +166,7 @@ In the production stack, the nginx of the web container passes `/api/notificatio
 
 ## HTTP caching
 
-Most responses of the API leave with the `no-store` that the security chain writes, but the chapters and the page of a novel are kept by the clients and revalidated. `RevalidationFilter` of `platform.web` gives the responses of the paths it is built with a weak ETag and `Cache-Control: max-age=0, private`, and answers `304` without a body to a request whose `If-None-Match` names that ETag. The server still builds the response; only the transfer is saved. A response stale from the start is revalidated at each use. Yet a client that cannot reach the server may still show it, which is how the app shows a novel and its chapters offline.
-
-Two configurations of `catalog` build the filter. `ChapterRevalidationConfig` covers `GET /api/chapters/{id}` and the chapter lists `GET /api/chapters/novel/{novelId}` and `GET /api/editions/{editionId}/chapters`, which weigh hundreds of kilobytes for a long novel. The list of an edition is cut from the list of its novel and carries the ETag of that list, which changes whenever a chapter of the novel does. `NovelRevalidationConfig` covers `GET /api/novels/{id}`, whose numeric path keeps the searches beside it out of the cache. The filter leaves alone a response that sets a cookie, such as one that renews the token, since a client that revalidated it later would receive a stale token. It also leaves alone every path it was not built with, because it holds the whole body until it is written and would stop the events of a stream. `RevalidationFilterTest` covers these cases.
+Every response of the API leaves with the `no-store` that the security chain writes. The app keeps the chapter lists it reads in its own database and asks only for the chapters past the last one it holds, as [Sync](../features/sync.md) explains, so the server neither tags nor revalidates them.
 
 ## Scheduled work
 
@@ -185,11 +175,10 @@ Two configurations of `catalog` build the filter. `ChapterRevalidationConfig` co
 | Job | Where | When | What it does |
 |---|---|---|---|
 | Heartbeat of the streams | `platform.stream`, `EventStreamService` | Every 25 seconds | Sends `:ping` to every open stream, from the threads of the streams. |
-| Nightly ingestion | `ingestion.job`, `IngestionScheduler` | `novelrealm.ingestion.cron`, 03:00 by default, when `novelrealm.ingestion.enabled` is true | Hands a full run to the single thread of the ingestion, whose queue holds 50 tasks; the run is skipped when the queue is full. |
 | Purge of push devices | `notification.device`, `PushDeviceJob` | 04:40 every day | Forgets the devices that have not opened the app for 60 days. |
 | Purge of orphan media | `social.media`, `MediaOrphanJob` | Minute 20 of every hour | Deletes the images no post carries a day after their upload, and their files once the deletion commits. |
 
-The Compose stack turns the nightly ingestion off unless `INGESTION_ENABLED` is true, as [Configuration](../operations/configuration.md#ingestion-settings) explains. The pushes run on two threads of their own, apart from the scheduler, so the request that posts a message never waits for FCM.
+The pushes run on two threads of their own, apart from the scheduler, so the request that posts a message never waits for FCM.
 
 ## Contracts with the clients and the database
 
@@ -217,4 +206,4 @@ A gate test covers no single class. The five that hold the structure of the API 
 | `OpenApiContractGateTest` | The committed `apps/api/openapi.json` is what the controllers produce, every route is described and every operation id is unique and names its controller. |
 | `EventStreamGateTest` | A stream of server-sent events, on a real server, sends its headers at once, delivers its event and ends without a security error, with the token of the app and with the cookie of the web site. |
 
-The gate tests of one subject sit in the package of their module and run a whole flow on the database: `AuthenticationGateTest` and `EmailCaseGateTest` in `account.auth`, `DiscussionRestrictionGateTest` in `discussion.thread`, `ShelfWorkflowGateTest` in `library`, `NovelReadingGateTest` in `reading.progress` and `MediaFilesGateTest` in `social.media`. [apps/api/README.md](../../apps/api/README.md#tests) gives the commands that run them, one module at a time included. The Weaver check `api-contract` runs `OpenApiContractGateTest` when an agent ends a task that changed the API; the other gate tests run with every test, in `mise api:test` and in CI.
+The gate tests of one subject sit in the package of their module and run a whole flow on the database: `AuthenticationGateTest` and `EmailCaseGateTest` in `account.auth`, `DiscussionRestrictionGateTest` in `discussion.thread`, `LocalFirstDataGateTest` in `sync.link` and `MediaFilesGateTest` in `social.media`. [apps/api/README.md](../../apps/api/README.md#tests) gives the commands that run them, one module at a time included. The Weaver check `api-contract` runs `OpenApiContractGateTest` when an agent ends a task that changed the API; the other gate tests run with every test, in `mise api:test` and in CI.

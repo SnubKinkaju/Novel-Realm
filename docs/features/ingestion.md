@@ -1,11 +1,14 @@
 # Novel ingestion
 
+> [!IMPORTANT]
+> The local-first rebuild removed the ingestion from the API: the members' sheet reports are now the only way novels and chapters enter the catalogue, as [Sheet reports](sheets.md) explains. This page keeps the description of chikari.moe, which the source of the app reads, and records what the ingestion wrote into the tables, whose columns stay until a later migration drops them.
+
 Novel Realm fills its catalogue from [chikari.moe](https://chikari.moe), through the public JSON API of that site. The ingestion runs inside the API, as a scheduled job and as admin endpoints, with no separate worker, no scraper and no extra dependency. A scheduled run, at 03:00 every day by default, first discovers the titles the database does not hold yet, then updates the chapters of the titles it already holds. An administrator can also import one title at once, follow the import live or start a full run by hand, from the admin page of the web site (`apps/web/src/features/ingestion`). Every step is idempotent, so that a run interrupted halfway is picked up by the next one. A source that fails never brings the API down: the failure is logged, and the next run tries again.
 
 > [!NOTE]
 > Novel Realm ships no content of its own. The ingestion mirrors a third-party source that the operator chooses to connect: respect its terms and the rights of authors, as the [README](../../README.md) of the repository says.
 
-This page explains how the ingestion works and how it is built. [Record 0005](../decisions/0005-keep-a-local-copy-of-the-novels-of-one-source.md) explains why the catalogue is a local copy of one source, its settings are in [Configuration](../operations/configuration.md#ingestion-settings), and [Run the ingestion](../runbooks/run-the-ingestion.md) shows how to start and follow a run.
+This page explains how the ingestion works and how it is built. [Record 0005](../decisions/0005-keep-a-local-copy-of-the-novels-of-one-source.md) explains why the catalogue is a local copy of one source, while its settings, its endpoints and the guide to run it went with the module.
 
 ## The source
 
@@ -24,7 +27,7 @@ A few facts of this API shape the design. A novel has a stable numeric `id` and 
 
 The ingestion names a novel and its chapters as the Chikari source of the app does, so that a page the app reports and a page the ingestion stored meet on one edition. The address of a novel is the path of its page, `/novels/<slug>`, and that of a chapter is `/novels/<slug>/<number>`, with the number as the site writes it, without trailing zeros: `2.00` becomes `2`, and `2.50` becomes `2.5`. `SourcePort.novelAddress` and `SourcePort.chapterAddress` give them, so that the form stays with the adapter of the source. An edition stored already keeps its address, and the migration `2026-12-14_21_works_and_editions.sql` gave this form to the editions and chapters of chikari stored before.
 
-The ingestion stays the authority on the chapters of the works it imports, edition by edition. A member who reads such a novel on its site and reports it adds no chapter, numbers nothing and leaves the freshness signals alone, which maintenance reads to decide whether a novel changed, as [Sheet reports](sheets.md#a-source-the-ingestion-imports) explains. A page of the source the ingestion has not imported, such as an adult novel its discovery leaves out, takes its chapters from the reports, and so does a novel members reported with its chapters before the ingestion adopted it: the ingestion then writes the fields of the work and stores none of its chapters.
+The ingestion stays the authority on the chapters of the works it imports, edition by edition. A member who reads such a novel on its site and reports it adds no chapter, numbers nothing and leaves the freshness signals alone, which maintenance reads to decide whether a novel changed, as [Sheet reports](sheets.md) explains. A page of the source the ingestion has not imported, such as an adult novel its discovery leaves out, takes its chapters from the reports, and so does a novel members reported with its chapters before the ingestion adopted it: the ingestion then writes the fields of the work and stores none of its chapters.
 
 ## How a run works
 

@@ -57,7 +57,7 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 
 | Tab | Label | Route | What it holds |
 |---|---|---|---|
-| Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with the library tasks (manage, file, filters, display, destination) that open inside the shell through `LibraryTaskRoute`. |
+| Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with Mihon's sheet of its filters, its order and its display. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
 | Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the sites of the index and the sources the library reads its novels through. |
 | Feed | **Fil** | `FeedRoute` | The feed of posts; its bar opens the search for readers and the messages, its publish button the composer, and a dot on the tab marks unread messages. |
@@ -73,14 +73,12 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 
 | Screen | Route | Opened from |
 |---|---|---|
-| Novel | `NovelDetailRoute` | A cover in the library, Recents, a post or a profile, and the novel of a site once the server keeps it |
+| Novel | `NovelRoute` | A cover in the library, Recents, a post or a profile, and, with `fromSource`, in the browse of a source or in the global search |
 | Reader | `ReaderRoute` | A novel, the continue action of the library, Recents, or a notification about a chapter or a comment |
 | Reviews | `ReviewsRoute` | A novel |
-| Search by term or genre | `NovelLookupRoute` | A term or a genre on the page of a novel |
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
 | Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |
 | Languages | `LanguageFilterRoute` | The bar of either page of Explorer |
-| Novel of a site | `SourceNovelRoute` | A cover in the browse of a source or in the global search |
 | Novels of a source to migrate | `MigrateNovelsRoute` | A source of the Migrate page of Explorer |
 | Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |
 | Migration list | `MigrationListRoute` | The target sources of several novels, in place of their screen |
