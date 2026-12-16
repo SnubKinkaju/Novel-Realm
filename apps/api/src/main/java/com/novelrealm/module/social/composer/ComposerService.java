@@ -1,14 +1,16 @@
 package com.novelrealm.module.social.composer;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.PublicationLimitService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.composer.ComposerContextResponse.SuggestedChapter;
@@ -19,63 +21,37 @@ import com.novelrealm.module.social.composer.ComposerContextResponse.SuggestedQu
 @Transactional(readOnly = true)
 class ComposerService {
 
-    static final int NOVELS = 20;
-
-    /** The furthest chapter a member read of a novel, which the anchor sheet offers on each row. */
-    private static final String FURTHEST = """
-            LEFT JOIN LATERAL (SELECT c.id, c.chapter_number FROM chapter_progress cp JOIN chapters c ON c.id = cp.chapter_id
-                WHERE cp.user_id = :viewer AND cp.is_read AND c.novel_id = n.id
-                ORDER BY c.chapter_number DESC LIMIT 1) furthest ON true
-            """;
-
-    // The mapper query(AnchorNovelResponse.class) uses, typed without the null of a single column.
-    private static final RowMapper<AnchorNovelResponse> ANCHOR_NOVELS =
-            new SimplePropertyRowMapper<>(AnchorNovelResponse.class);
+    /** The status of a novel its site completed, as the app's sources write it (Mihon's {@code SManga.COMPLETED}). */
+    static final int COMPLETED = 2;
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final PublicationLimitService limits;
+    private final LocatorService locators;
 
-    ComposerService(JdbcClient jdbc, SocialAccessService access, PublicationLimitService limits) {
+    ComposerService(JdbcClient jdbc, SocialAccessService access, PublicationLimitService limits, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
         this.limits = limits;
+        this.locators = locators;
     }
 
     ComposerContextResponse context(String email) {
         long viewer = access.viewer(email);
+        SuggestedChapter chapter = chapter(viewer);
+        SuggestedQuote quote = quote(viewer);
+        SuggestedNovel finished = finished(viewer);
+        List<Book> books = Stream.of(
+                        chapter == null ? null : new Book(chapter.novelId(), chapter.chapterId()),
+                        quote == null ? null : new Book(quote.novelId(), quote.chapterId()),
+                        finished == null ? null : new Book(finished.novelId(), null))
+                .filter(Objects::nonNull)
+                .toList();
+        LocatorProjection located = locators.locate(books, Book::novelId, Book::chapterId);
 
-        return new ComposerContextResponse(limits.termsAccepted(viewer), limits.imagesAllowed(viewer), chapter(viewer),
-                quote(viewer), finished(viewer));
-    }
-
-    List<AnchorNovelResponse> novels(String email, @Nullable String query) {
-        long viewer = access.viewer(email);
-        String term = query == null ? "" : query.strip();
-
-        if (term.isEmpty()) {
-            return jdbc.sql("""
-                    SELECT n.id AS novel_id, n.title, n.author, n.cover_image_url, furthest.id AS chapter_id,
-                        furthest.chapter_number
-                    FROM novels n
-                    """ + FURTHEST + """
-                    WHERE EXISTS (SELECT 1 FROM library_entry WHERE user_id = :viewer AND novel_id = n.id)
-                       OR furthest.id IS NOT NULL
-                    ORDER BY (SELECT max(cp.read_at) FROM chapter_progress cp JOIN chapters c ON c.id = cp.chapter_id
-                        WHERE cp.user_id = :viewer AND c.novel_id = n.id) DESC NULLS LAST, n.title
-                    LIMIT :limit
-                    """).param("viewer", viewer).param("limit", NOVELS).query(ANCHOR_NOVELS).list();
-        }
-
-        return jdbc.sql("""
-                SELECT n.id AS novel_id, n.title, n.author, n.cover_image_url, furthest.id AS chapter_id, furthest.chapter_number
-                FROM novels n
-                """ + FURTHEST + """
-                WHERE lower(regexp_replace(normalize(n.title, NFD), '[\\u0300-\\u036f]', '', 'g'))
-                    LIKE '%' || lower(regexp_replace(normalize(CAST(:term AS text), NFD), '[\\u0300-\\u036f]', '', 'g')) || '%'
-                ORDER BY furthest.id IS NULL, n.title LIMIT :limit
-                """).param("viewer", viewer).param("term", escape(term)).param("limit", NOVELS)
-                .query(ANCHOR_NOVELS).list();
+        return new ComposerContextResponse(limits.termsAccepted(viewer), limits.imagesAllowed(viewer),
+                chapter == null ? null : chapter.located(located), quote == null ? null : quote.located(located),
+                finished == null ? null : finished.located(located));
     }
 
     @Transactional
@@ -88,22 +64,27 @@ class ComposerService {
                 """).param(viewer).update();
     }
 
-    /** A suggestion that led to a post in the last week is not offered again. */
+    /**
+     * The chapter the member finished or read last within two days, among those their sync linked to the catalogue. A
+     * suggestion that led to a post in the last week is not offered again.
+     */
     private @Nullable SuggestedChapter chapter(long viewer) {
         return jdbc.sql("""
-                SELECT n.id AS novel_id, n.title AS novel_title, n.cover_image_url, c.id AS chapter_id, c.chapter_number
-                FROM chapter_progress cp JOIN chapters c ON c.id = cp.chapter_id JOIN novels n ON n.id = c.novel_id
-                WHERE cp.user_id = ? AND cp.is_read AND cp.read_at > now() - interval '48 hours'
-                  AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.author_id = cp.user_id AND p.chapter_id = c.id
+                SELECT n.id AS novel_id, n.title AS novel_title, n.cover_image_url, c.id AS chapter_id, c.chapter_number,
+                    NULL AS novel_ref, NULL AS chapter_ref
+                FROM member_chapter mc JOIN chapters c ON c.id = mc.chapter_id JOIN novels n ON n.id = c.novel_id
+                WHERE mc.user_id = ? AND mc.read
+                  AND (mc.finished_at > now() - interval '48 hours' OR mc.last_read_at > now() - interval '48 hours')
+                  AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.author_id = mc.user_id AND p.chapter_id = c.id
                       AND p.published_at > now() - interval '7 days')
-                ORDER BY cp.read_at DESC LIMIT 1
+                ORDER BY greatest(mc.finished_at, mc.last_read_at) DESC, mc.id DESC LIMIT 1
                 """).param(viewer).query(SuggestedChapter.class).optional().orElse(null);
     }
 
     private @Nullable SuggestedQuote quote(long viewer) {
         return jdbc.sql("""
                 SELECT q.id AS quote_id, n.id AS novel_id, n.title AS novel_title, n.cover_image_url, c.id AS chapter_id,
-                    c.chapter_number, c.title AS chapter_title, q.quoted_text
+                    c.chapter_number, c.title AS chapter_title, q.quoted_text, NULL AS novel_ref, NULL AS chapter_ref
                 FROM passage_annotation q JOIN chapters c ON c.id = q.chapter_id JOIN novels n ON n.id = c.novel_id
                 WHERE q.user_id = ? AND q.kind = 'QUOTE' AND q.quoted_text IS NOT NULL
                   AND q.created_at > now() - interval '7 days'
@@ -113,28 +94,24 @@ class ComposerService {
     }
 
     /**
-     * A completed novel whose last chapter the member read this week: the last of the edition they follow it through,
-     * else of its default edition, a work merged from two sources holding the chapters of both.
+     * A novel its site says is completed, in the status the member's snapshot carries, whose last chapter the member
+     * read this week: the last chapter of the edition they read it in.
      */
     private @Nullable SuggestedNovel finished(long viewer) {
         return jdbc.sql("""
-                SELECT n.id AS novel_id, n.title AS novel_title, n.cover_image_url
-                FROM novels n JOIN chapters last ON last.novel_id = n.id
-                JOIN chapter_progress cp ON cp.chapter_id = last.id AND cp.user_id = ? AND cp.is_read
-                WHERE n.status = 'COMPLETED' AND cp.read_at > now() - interval '7 days'
-                  AND last.edition_id = coalesce(
-                      (SELECT le.edition_id FROM library_entry le WHERE le.user_id = cp.user_id AND le.novel_id = n.id),
-                      (SELECT e.id FROM novel_editions e WHERE e.novel_id = n.id
-                       ORDER BY e.merged_at ASC NULLS FIRST, e.id LIMIT 1))
-                  AND last.chapter_number =
-                      (SELECT max(chapter_number) FROM chapters WHERE edition_id = last.edition_id)
-                  AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.author_id = cp.user_id AND p.novel_id = n.id
+                SELECT n.id AS novel_id, n.title AS novel_title, n.cover_image_url, NULL AS novel_ref
+                FROM member_novel mn
+                JOIN novel_editions e ON e.id = mn.edition_id JOIN novels n ON n.id = e.novel_id
+                JOIN chapters last ON last.edition_id = e.id
+                    AND last.chapter_number = (SELECT max(chapter_number) FROM chapters WHERE edition_id = e.id)
+                JOIN member_chapter mc ON mc.member_novel_id = mn.id AND mc.chapter_id = last.id AND mc.read
+                WHERE mn.user_id = ? AND mn.status = ?
+                  AND greatest(mc.finished_at, mc.last_read_at) > now() - interval '7 days'
+                  AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.author_id = mn.user_id AND p.novel_id = n.id
                       AND p.published_at > now() - interval '7 days')
-                ORDER BY cp.read_at DESC LIMIT 1
-                """).param(viewer).query(SuggestedNovel.class).optional().orElse(null);
+                ORDER BY greatest(mc.finished_at, mc.last_read_at) DESC LIMIT 1
+                """).params(viewer, COMPLETED).query(SuggestedNovel.class).optional().orElse(null);
     }
 
-    private static String escape(String term) {
-        return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-    }
+    private record Book(long novelId, @Nullable Long chapterId) {}
 }

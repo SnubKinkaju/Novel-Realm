@@ -19,7 +19,7 @@ import com.novelrealm.platform.web.ApiException;
 class SheetValidatorTest {
 
     private static final ExtensionSiteResponse ROMANS =
-            new ExtensionSiteResponse("romans", "fr", Set.of("www.romans.example", "romans-miroir.example"));
+            new ExtensionSiteResponse("romans", "romans", "fr", Set.of("www.romans.example", "romans-miroir.example"));
 
     private final ExtensionIndexService extensionIndex = mock(ExtensionIndexService.class);
     private final SheetValidator validator = new SheetValidator(extensionIndex);
@@ -34,6 +34,49 @@ class SheetValidatorTest {
         assertThat(validated.address()).isEqualTo("/roman/saga/");
         assertThat(validated.chapters()).extracting(SheetChapterRequest::address)
                 .containsExactly("/roman/saga/1?page=2#top");
+    }
+
+    @Test
+    void keepsAReportOfALanguageVariantUnderTheFamilyOfItsSite() {
+        when(extensionIndex.requireSite("romans-be"))
+                .thenReturn(new ExtensionSiteResponse("romans-be", "romans", "fr", ROMANS.hosts()));
+
+        SheetReportRequest validated = validator.validated(report("romans-be", "fr", "/roman/saga", "/roman/saga/1"));
+
+        assertThat(validated.source()).isEqualTo("romans");
+        assertThat(validator.familyOf("romans-be")).isEqualTo("romans");
+    }
+
+    @Test
+    void looksUpASourceTheIndexDoesNotListUnderItsOwnKey() {
+        when(extensionIndex.requireSite("legacy")).thenThrow(new UnknownSourceException());
+
+        assertThat(validator.familyOf("legacy")).isEqualTo("legacy");
+    }
+
+    @Test
+    void keepsACoverOnAHostOfTheSourceAndDropsOneElsewhere() {
+        when(extensionIndex.requireSite("romans")).thenReturn(ROMANS);
+
+        SheetReportRequest onSite = validator.validated(covered("https://romans-miroir.example/covers/saga.jpg"));
+        SheetReportRequest elsewhere = validator.validated(covered("https://img.example/saga.jpg"));
+
+        assertThat(onSite.coverUrl()).isEqualTo("https://romans-miroir.example/covers/saga.jpg");
+        assertThat(elsewhere.coverUrl()).isNull();
+    }
+
+    @Test
+    void keepsACoverOnASubdomainOrAHostOfTheCoversOfTheSourceAsTheSyncDoes() {
+        when(extensionIndex.requireSite("romans")).thenReturn(new ExtensionSiteResponse("romans", "romans", "fr",
+                ROMANS.hosts(), Set.of("www.romanscdn.example")));
+
+        SheetReportRequest subdomain = validator.validated(covered("https://images.romans.example/saga.jpg"));
+        SheetReportRequest cdn = validator.validated(covered("https://www.romanscdn.example/covers/saga.webp"));
+        SheetReportRequest lookalike = validator.validated(covered("https://evilromans.example/saga.jpg"));
+
+        assertThat(subdomain.coverUrl()).isEqualTo("https://images.romans.example/saga.jpg");
+        assertThat(cdn.coverUrl()).isEqualTo("https://www.romanscdn.example/covers/saga.webp");
+        assertThat(lookalike.coverUrl()).isNull();
     }
 
     @Test
@@ -100,7 +143,7 @@ class SheetValidatorTest {
     @Test
     void acceptsEveryLanguageOfASiteOfSeveral() {
         when(extensionIndex.requireSite("polyglot"))
-                .thenReturn(new ExtensionSiteResponse("polyglot", "all", Set.of("polyglot.example")));
+                .thenReturn(new ExtensionSiteResponse("polyglot", "polyglot", "all", Set.of("polyglot.example")));
 
         SheetReportRequest validated = validator.validated(report("polyglot", "pt-BR", "/saga", "/saga/1"));
 
@@ -115,8 +158,12 @@ class SheetValidatorTest {
         assertThatThrownBy(() -> validator.validated(report)).isInstanceOf(UnknownSourceException.class);
     }
 
+    private static SheetReportRequest covered(String cover) {
+        return new SheetReportRequest("romans", "/roman/saga", "fr", "Saga", null, cover, null, List.of());
+    }
+
     private static SheetReportRequest report(String source, String language, String address, String chapter) {
-        return new SheetReportRequest(source, address, language, "Saga", null, null, null, null, null,
+        return new SheetReportRequest(source, address, language, "Saga", null, null, null,
                 List.of(new SheetChapterRequest(chapter, "One", null, null)));
     }
 }

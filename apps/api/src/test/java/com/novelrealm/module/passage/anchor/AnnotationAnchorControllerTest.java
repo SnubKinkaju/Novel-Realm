@@ -46,14 +46,15 @@ class AnnotationAnchorControllerTest {
     void givesTheStoredAnchorOfAnAnnotation() {
         when(anchorService.anchor(EMAIL, 12L, false)).thenReturn(new AnnotationAnchorResponse(12L,
                 PassageAnnotationKind.COMMENT, 4L, 7L, 3, "0123456789abcdef", null, "fedcba9876543210", 1, null,
-                "The block"));
+                "The block", null, null));
 
         assertThat(mvc.get().uri("/api/passages/annotations/12/anchor"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         {"annotationId": 12, "kind": "COMMENT", "chapterId": 4, "novelId": 7, "blockIndex": 3,
                          "textHash": "0123456789abcdef", "prevHash": null, "nextHash": "fedcba9876543210",
-                         "blockCount": 1, "rangeHash": null, "excerpt": "The block"}
+                         "blockCount": 1, "rangeHash": null, "excerpt": "The block", "novelRef": null,
+                         "chapterRef": null}
                         """);
     }
 
@@ -63,7 +64,8 @@ class AnnotationAnchorControllerTest {
         when(anchorService.anchor(EMAIL, 12L, false))
                 .thenThrow(new ApiException(PassageErrorKind.ANNOTATION_SPOILER_HIDDEN));
         when(anchorService.anchor(EMAIL, 12L, true)).thenReturn(new AnnotationAnchorResponse(12L,
-                PassageAnnotationKind.REACTION, 4L, 7L, 3, "0123456789abcdef", null, null, 1, null, null));
+                PassageAnnotationKind.REACTION, 4L, 7L, 3, "0123456789abcdef", null, null, 1, null, null, null,
+                null));
 
         assertThat(mvc.get().uri("/api/passages/annotations/12/anchor"))
                 .hasStatus(HttpStatus.FORBIDDEN)

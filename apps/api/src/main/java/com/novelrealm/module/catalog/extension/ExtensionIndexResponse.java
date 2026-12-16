@@ -17,6 +17,8 @@ record ExtensionIndexResponse(List<IndexedSite> sites) {
      * @param path     the file, relative to the index, such as {@code sites/en/chikari.json}
      * @param sha256   the digest of its bytes, null when the index gives none
      * @param language the language the index gives, null when it gives none
+     * @param family   the key of the site whose novels this one shares, such as {@code archiveofourown} for
+     *                 {@code archiveofourown-fr}: the {@code identity} of the entry, or its own key
      */
-    record IndexedSite(String key, String path, @Nullable String sha256, @Nullable String language) {}
+    record IndexedSite(String key, String path, @Nullable String sha256, @Nullable String language, String family) {}
 }

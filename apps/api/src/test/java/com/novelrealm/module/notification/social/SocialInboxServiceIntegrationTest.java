@@ -26,6 +26,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,21 +52,21 @@ class SocialInboxServiceIntegrationTest {
         neighbour = member("voisin" + UUID.randomUUID().toString().substring(0, 8) + "@example.test");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Book', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 1, 'Title', 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Title', now(), '/c/1'
                 FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
     }
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", List.of(reader, neighbour)).update();
     }
 
@@ -85,8 +87,7 @@ class SocialInboxServiceIntegrationTest {
     void aReadChapterShowsTheTextUnlessItsMessageIsMarkedAsASpoiler() throws Exception {
         mention("CHAPTER_COMMENT", chapterComment(false), null, "Quel chapitre");
         mention("CHAPTER_COMMENT", chapterComment(true), null, "Le traître est le capitaine");
-        jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(reader, chapter).update();
+        new MemberRows(jdbc).read(reader, chapter);
 
         JsonNode items = inbox().get("items");
 
@@ -146,15 +147,31 @@ class SocialInboxServiceIntegrationTest {
         assertThat(dated).isAfter(Instant.now().minus(1, ChronoUnit.HOURS));
     }
 
+    @Test
+    void aNoticeLocatesTheEditionOfItsChapterAndTheChapterInTheInboxAsInTheBell() throws Exception {
+        jdbc.sql("UPDATE chapters SET address = '/chapter/1' WHERE id = ?").param(chapter).update();
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "Quel chapitre");
+
+        JsonNode notice = inbox().at("/items/0");
+        String bell = mvc.perform(get("/api/notifications").with(user(readerEmail))).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(notice.at("/novelRef/novelId").asLong()).isEqualTo(novel);
+        assertThat(notice.at("/novelRef/address").asString()).isEqualTo("novel-" + novel);
+        assertThat(notice.at("/chapterRef/chapterId").asLong()).isEqualTo(chapter);
+        assertThat(notice.at("/chapterRef/address").asString()).isEqualTo("/chapter/1");
+        assertThat(JsonMapper.shared().readTree(bell).at("/content/0/chapterRef")).isEqualTo(notice.get("chapterRef"));
+        assertThat(JsonMapper.shared().readTree(bell).at("/content/0/novelRef")).isEqualTo(notice.get("novelRef"));
+    }
+
     /** The reader starts the novel with a prologue before the chapter of the fixtures, which stays unread. */
     private void readPrologue() {
         long prologue = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 0, 'Prologue', 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 0, 'Prologue', now(), '/c/0'
                 FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
-        jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(reader, prologue).update();
+        new MemberRows(jdbc).read(reader, prologue);
     }
 
     private long member(String email) {

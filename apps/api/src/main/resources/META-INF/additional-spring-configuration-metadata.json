@@ -43,12 +43,6 @@
       "name": "app.admin-emails",
       "type": "java.lang.String",
       "description": "The emails allowed to call the admin endpoints, comma-separated. Empty means nobody."
-    },
-    {
-      "name": "novelrealm.ingestion.cron",
-      "type": "java.lang.String",
-      "description": "The schedule of the ingestion run, as a Spring cron expression.",
-      "defaultValue": "0 0 3 * * *"
     }
   ]
 }

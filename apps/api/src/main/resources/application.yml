@@ -5,10 +5,9 @@ spring:
   messages:
     basename: >-
       i18n/platform/messages, i18n/account/messages, i18n/activity/messages,
-      i18n/catalog/messages, i18n/discussion/messages, i18n/ingestion/messages,
-      i18n/library/messages, i18n/messaging/messages, i18n/notification/messages,
-      i18n/passage/messages, i18n/reading/messages, i18n/release/messages,
-      i18n/review/messages, i18n/social/messages
+      i18n/catalog/messages, i18n/discussion/messages, i18n/messaging/messages,
+      i18n/notification/messages, i18n/passage/messages, i18n/release/messages,
+      i18n/review/messages, i18n/social/messages, i18n/sync/messages
     fallback-to-system-locale: false
     always-use-message-format: true
     encoding: UTF-8
@@ -42,9 +41,8 @@ spring:
       ddl-auto: none
     open-in-view: false
 
-  # The scheduled jobs of every module (the heartbeat of the streams, the purges, the nightly ingestion) share this
-  # scheduler. The ingestion hands its run to a thread of its own; the second thread keeps one slow job from holding
-  # back the heartbeat.
+  # The scheduled jobs of every module (the heartbeat of the streams, the purges) share this scheduler; the second
+  # thread keeps one slow job from holding back the heartbeat.
   task:
     scheduling:
       pool:
@@ -101,12 +99,12 @@ app:
     cookie-secure: ${JWT_COOKIE_SECURE:false}             # docker-compose.yml passes true, its dev overlay false
     cookie-same-site: ${JWT_COOKIE_SAMESITE:Lax}          # the web client reaches the API on its own origin
 
-  # The limits of the sign-in, the registration, the check of the current password, and the sheet reports of a member
-  # with the works and the chapters they add (module account.throttle): so many attempts per key within a window opened
-  # by the first one, over which the API answers 429 with Retry-After; the attempts of sheet-chapters-per-member are
-  # chapters. A successful sign-in or password check clears the failures of its email or account. Past the welcome-mail
-  # cap, accounts are still created, without the mail. A library update reports each novel it checks, so the reports
-  # stand well above a library.
+  # The limits of the sign-in, the registration, the check of the current password, the sheet reports of a member with
+  # the works and the chapters they add, and the chapter lists a member reads (module account.throttle): so many
+  # attempts per key within a window opened by the first one, over which the API answers 429 with Retry-After; the
+  # attempts of sheet-chapters-per-member are chapters. A successful sign-in or password check clears the failures of
+  # its email or account. Past the welcome-mail cap, accounts are still created, without the mail. A library update
+  # reports each novel it checks, so the reports stand well above a library.
   auth:
     throttle:
       login-failures-per-email:
@@ -133,6 +131,9 @@ app:
       sheet-chapters-per-member:
         attempts: 60000
         window: 1h
+      chapter-lists-per-member:
+        attempts: 600
+        window: 1h
 
   # Server-only releases keep the previous APK. Older deployments supplied only the server version.
   # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/operations/deployment.md.
@@ -154,27 +155,7 @@ app:
     api-key: ${KLIPY_API_KEY:}
     base-url: https://api.klipy.com/api/v1
 
-# The scheduled mirror of the light novels of chikari.moe, through its JSON API. See docs/features/ingestion.md.
 novelrealm:
-  ingestion:
-    enabled: ${INGESTION_ENABLED:true}            # turns the scheduled run off
-    cron: ${INGESTION_CRON:0 0 3 * * *}            # 03:00 every day
-    delay-ms: ${INGESTION_DELAY_MS:500}            # the pause between two chapters
-    catalog-page-size: ${INGESTION_CATALOG_PAGE_SIZE:24}
-    discovery-cap: ${INGESTION_DISCOVERY_CAP:100}  # the most new titles a run imports
-    skip-nsfw: ${INGESTION_SKIP_NSFW:true}         # discovery leaves the adult titles out
-    max-retries: ${INGESTION_MAX_RETRIES:3}        # retries on 429, 5xx and timeouts
-    source:
-      base-url: ${INGESTION_SOURCE_BASE_URL:https://chikari.moe}
-      user-agent: ${INGESTION_SOURCE_USER_AGENT:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36}
-
-  # The passage anchors. While the server holds the text of the chapters, it checks the hashes the app sends against
-  # it, and fills at its start the neighbours and excerpts of the anchors written before they were kept. See
-  # docs/operations/configuration.md.
-  passage:
-    verify-hashes: ${PASSAGE_VERIFY_HASHES:true}       # a hash that differs from the text answers 422
-    backfill-anchors: ${PASSAGE_BACKFILL_ANCHORS:true}  # idempotent: a row filled is not read again
-
   # The index of the extensions, which the app reads too: the sources a sheet report may name, and the hosts of their
   # sites. The server keeps a copy for an hour. A local stack can read the repository's own file with a file: address.
   # See docs/operations/configuration.md.

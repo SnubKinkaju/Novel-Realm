@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -31,13 +31,10 @@ import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
-import com.novelrealm.module.passage.annotation.PassageHashValidator;
-import com.novelrealm.module.passage.annotation.PassageProperties;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
@@ -51,16 +48,13 @@ class PassageCommentFeedbackServiceTest {
     private static final String COMMENTED_BLOCK = "The bridge fell.";
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentReactorService reactors = mock(CommentReactorService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final PassageAnchorService anchorService =
-            new PassageAnchorService(chapterCatalog, new PassageHashValidator(new PassageProperties(true, false)));
     private final PassageCommentFeedbackService service = new PassageCommentFeedbackService(
-            annotationRepository, anchorService, userDirectory, reactions, reactors, votes, events);
+            annotationRepository, userDirectory, reactions, reactors, votes, events);
 
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
@@ -100,8 +94,8 @@ class PassageCommentFeedbackServiceTest {
     }
 
     @Test
-    void tellsTheAuthorOfAnEmojiPutOnTheBlockWhereTheCommentStandsToday() {
-        signInOnACommentStoredAtBlock(0, "Intro.\nA new first line.\n" + COMMENTED_BLOCK);
+    void tellsTheAuthorOfAnEmojiPutOnTheBlockWhereTheCommentWasWritten() {
+        signInOnACommentStoredAtBlock(2);
         when(reactions.toggle(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, "🔥"))
                 .thenReturn(new CommentReactionsResponse(COMMENT_ID, List.of(), List.of("🔥")));
 
@@ -113,8 +107,8 @@ class PassageCommentFeedbackServiceTest {
     }
 
     @Test
-    void tellsTheAuthorOfAVoteForAtTheStoredBlockOnceItsTextIsGone() {
-        signInOnACommentStoredAtBlock(1, "Another text altogether.");
+    void tellsTheAuthorOfAVoteForAtTheStoredBlock() {
+        signInOnACommentStoredAtBlock(1);
         when(votes.vote(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, 1))
                 .thenReturn(new CommentVotesResponse(COMMENT_ID, 1, 0, 1));
 
@@ -122,12 +116,12 @@ class PassageCommentFeedbackServiceTest {
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID,
                 new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, COMMENT_ID, AUTHOR_ID, CHAPTER_ID, 1, "Text")));
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, null));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 1));
     }
 
     @Test
     void tellsNobodyOfAVoteRemovedOrAgainst() {
-        signInOnACommentStoredAtBlock(0, COMMENTED_BLOCK);
+        signInOnACommentStoredAtBlock(0);
         when(votes.vote(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, 1))
                 .thenReturn(CommentVotesResponse.none(COMMENT_ID));
         when(votes.vote(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, -1))
@@ -140,13 +134,12 @@ class PassageCommentFeedbackServiceTest {
         verify(events, times(2)).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
     }
 
-    private void signInOnACommentStoredAtBlock(int blockIndex, String chapterContent) {
-        Anchor stored = new Anchor(CHAPTER_ID, blockIndex, ChapterCatalogService.hashBlock(COMMENTED_BLOCK), null, null);
+    private void signInOnACommentStoredAtBlock(int blockIndex) {
+        Anchor stored = new Anchor(CHAPTER_ID, blockIndex, BlockHashes.of(COMMENTED_BLOCK), null, null);
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(AUTHOR_ID, stored, null, "Text");
         ReflectionTestUtils.setField(comment, "id", COMMENT_ID);
         when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
-        when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn(chapterContent);
     }
 }

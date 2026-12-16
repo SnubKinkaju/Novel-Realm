@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 /**
  * The spoiler gate of the database on a work a merge gave two editions: a chapter read opens what is said of the
@@ -34,8 +35,8 @@ class MergedWorkSpoilerGateTest {
         author = member("author");
         viewer = member("viewer");
         long work = jdbc.sql("""
-                INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                VALUES ('Work', 'Author', '', 'ONGOING', now(), now()) RETURNING id
+                INSERT INTO novels (title, author, created_at, updated_at)
+                VALUES ('Work', 'Author', now(), now()) RETURNING id
                 """).query(Long.class).single();
         own = chapters(work, "own");
         merged = chapters(work, "merged");
@@ -71,8 +72,7 @@ class MergedWorkSpoilerGateTest {
     }
 
     private void read(long chapter) {
-        jdbc.sql("INSERT INTO chapter_progress (user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(viewer, chapter).update();
+        new MemberRows(jdbc).read(viewer, chapter);
     }
 
     private long member(String pseudo) {
@@ -88,8 +88,8 @@ class MergedWorkSpoilerGateTest {
                 WITH edition AS (
                     INSERT INTO novel_editions (novel_id, source, address, language)
                     VALUES (?, 'legacy', ?, 'en') RETURNING id, novel_id)
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, number, 'Chapter', 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, number, 'Chapter', now(), '/c/' || number
                 FROM edition, generate_series(1, 3) AS number ORDER BY number RETURNING id
                 """).params(work, address + work).query((row, number) -> row.getLong("id")).list();
     }

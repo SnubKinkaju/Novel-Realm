@@ -21,9 +21,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -35,8 +36,6 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
-import com.novelrealm.module.passage.annotation.PassageHashValidator;
-import com.novelrealm.module.passage.annotation.PassageProperties;
 import com.novelrealm.platform.web.ApiException;
 
 class PassageCommentServiceTest {
@@ -47,24 +46,23 @@ class PassageCommentServiceTest {
     private static final long MENTIONED_ID = 9L;
     private static final long CHAPTER_ID = 4L;
     private static final long SAVED_ID = 20L;
-    private static final String FIRST_HASH = ChapterCatalogService.hashBlock("First");
-    private static final String SECOND_HASH = ChapterCatalogService.hashBlock("Second");
+    private static final String FIRST_HASH = BlockHashes.of("First");
+    private static final String SECOND_HASH = BlockHashes.of("Second");
     private static final Anchor ROOT_ANCHOR = new Anchor(CHAPTER_ID, 0, FIRST_HASH, null, null);
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageCommentDiscussionService discussion = mock(PassageCommentDiscussionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final PassageHashValidator hashValidator = new PassageHashValidator(new PassageProperties(true, false));
     private final PassageCommentService service = new PassageCommentService(annotationRepository,
-            new PassageAnchorService(chapterCatalog, hashValidator), userDirectory, discussion, events);
+            new PassageAnchorService(chapterCatalog), userDirectory, discussion, events);
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
-        when(chapterCatalog.requireContent(CHAPTER_ID)).thenReturn("First\nSecond");
+        when(chapterCatalog.exists(CHAPTER_ID)).thenReturn(true);
         when(annotationRepository.save(any())).thenAnswer(call -> withId(call.getArgument(0), SAVED_ID));
     }
 
@@ -99,38 +97,25 @@ class PassageCommentServiceTest {
     }
 
     @Test
-    void keepsTheNeighboursAndTheExcerptOfTheBlockFromTheText() {
+    void keepsTheAnchorAndTheExcerptTheAppWroteOnTheTextItShows() {
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
-        service.comment(EMAIL, CHAPTER_ID, hashed(SECOND_HASH, FIRST_HASH, "Second, as the app cut it"));
+        service.comment(EMAIL, CHAPTER_ID, hashed(SECOND_HASH, FIRST_HASH, " Second, as the app cut it "));
 
         verify(annotationRepository).save(saved.capture());
         assertThat(saved.getValue().anchor()).isEqualTo(new Anchor(CHAPTER_ID, 1, SECOND_HASH, FIRST_HASH, null));
-        assertThat(saved.getValue().getExcerpt()).isEqualTo("Second");
+        assertThat(saved.getValue().getExcerpt()).isEqualTo("Second, as the app cut it");
     }
 
     @Test
-    void keepsTheAnchorAndTheExcerptOfACommentWrittenOnAnotherTextAndReportsIt() {
-        ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
+    void refusesACommentWithoutTheHashOfItsBlockSinceTheServerHoldsNoTextToFindIt() {
+        CreatePassageCommentRequest unhashed = new CreatePassageCommentRequest(
+                1, "Hi", null, null, List.of(), null, null, null, null, null, null, null, null, null);
 
-        service.comment(EMAIL, CHAPTER_ID, hashed(FIRST_HASH, null, "First, as the site now has it"));
-
-        verify(annotationRepository).save(saved.capture());
-        assertThat(saved.getValue().anchor()).isEqualTo(new Anchor(CHAPTER_ID, 1, FIRST_HASH, null, null));
-        assertThat(saved.getValue().getExcerpt()).isEqualTo("First, as the site now has it");
-        assertThat(hashValidator.drifts()).isEqualTo(1);
-        assertThat(hashValidator.mismatches()).isZero();
-    }
-
-    @Test
-    void countsACommentWhoseBlockTheTextHoldsNowhereAsAMismatch() {
-        String rewritten = ChapterCatalogService.hashBlock("Second, rewritten");
-
-        service.comment(EMAIL, CHAPTER_ID, hashed(rewritten, FIRST_HASH, "Second, rewritten"));
-
-        verify(annotationRepository).save(any());
-        assertThat(hashValidator.mismatches()).isEqualTo(1);
-        assertThat(hashValidator.drifts()).isZero();
+        assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, unhashed))
+                .isInstanceOfSatisfying(ApiException.class, error ->
+                        assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
+        verify(annotationRepository, never()).save(any());
     }
 
     @Test
@@ -222,7 +207,7 @@ class PassageCommentServiceTest {
 
     private static CreatePassageCommentRequest request(String body, @Nullable Long parentId) {
         return new CreatePassageCommentRequest(1, body, null, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, SECOND_HASH, FIRST_HASH, null, null);
     }
 
     private static CreatePassageCommentRequest hashed(String textHash, @Nullable String prevHash, String excerpt) {

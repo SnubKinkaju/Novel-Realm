@@ -28,11 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageConfig;
-import com.novelrealm.module.passage.annotation.PassageHashValidator;
 
 /**
  * Toggles that commit, each in a transaction of its own as in production: the test runs outside the rolled-back
@@ -40,7 +40,7 @@ import com.novelrealm.module.passage.annotation.PassageHashValidator;
  */
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, PassageActivityService.class, PassageAnchorService.class,
-        PassageHashValidator.class, PassageConfig.class, UserDirectoryService.class})
+        UserDirectoryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PassageActivityServiceIntegrationTest {
 
@@ -49,7 +49,8 @@ class PassageActivityServiceIntegrationTest {
     /** The heart without its emoji presentation selector, as the validator let it be stored before. */
     private static final String BARE_HEART = "\u2764";
     /** The first and the last blocks hold the same text, as a repeated scene separator does. */
-    private static final String TWIN_CONTENT = "Twin line\nOther line\nTwin line";
+    private static final String TWIN = BlockHashes.of("Twin line");
+    private static final String OTHER = BlockHashes.of("Other line");
     /** Odd, so that toggles run one after the other leave the emoji on the block. */
     private static final int TOGGLES = 7;
 
@@ -60,7 +61,7 @@ class PassageActivityServiceIntegrationTest {
     private DataSource dataSource;
 
     @MockitoBean
-    private ChapterCatalogService chapterCatalog;
+    private ChapterLookupService chapterCatalog;
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
     private final String email = "reactor-" + suffix + "@probe.test";
@@ -79,25 +80,24 @@ class PassageActivityServiceIntegrationTest {
                 .update();
         chapterId = jdbc.sql("""
                         WITH novel AS (
-                            INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                            VALUES (:slug, 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id),
+                            INSERT INTO novels (title, author, created_at, updated_at)
+                            VALUES (:title, 'Author', now(), now()) RETURNING id),
                         edition AS (
                             INSERT INTO novel_editions (novel_id, source, address, language)
                             SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id, id)
-                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                        SELECT novel_id, id, 1, 'Chapter', :content, now(), now() FROM edition RETURNING id
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                        SELECT novel_id, id, 1, 'Chapter', now(), '/c/1' FROM edition RETURNING id
                         """)
-                .param("slug", "reactions-" + suffix)
-                .param("content", TWIN_CONTENT)
+                .param("title", "reactions-" + suffix)
                 .query(Long.class)
                 .single();
-        when(chapterCatalog.requireContent(chapterId)).thenReturn(TWIN_CONTENT);
+        when(chapterCatalog.exists(chapterId)).thenReturn(true);
     }
 
     @AfterEach
     void removeReaderAndNovel() {
         jdbc.sql("DELETE FROM users WHERE email = :email").param("email", email).update();
-        jdbc.sql("DELETE FROM novels WHERE slug = :slug").param("slug", "reactions-" + suffix).update();
+        Works.removeByTitle(jdbc, "reactions-" + suffix);
     }
 
     @Test
@@ -116,12 +116,14 @@ class PassageActivityServiceIntegrationTest {
     @Test
     void aToggleRemovesTheBareFormOfTheEmojiStoredBeforeTheEmojisWereQualified() {
         jdbc.sql("""
-                        INSERT INTO passage_annotation (chapter_id, user_id, block_index, text_hash, start_offset,
-                            end_offset, kind, emoji, created_at)
-                        SELECT :chapter, id, 0, :hash, 0, 0, 'REACTION', :emoji, now() FROM users WHERE email = :email
+                        INSERT INTO passage_annotation (chapter_id, user_id, block_index, text_hash, next_hash,
+                            start_offset, end_offset, kind, emoji, created_at)
+                        SELECT :chapter, id, 0, :hash, :next, 0, 0, 'REACTION', :emoji, now()
+                        FROM users WHERE email = :email
                         """)
                 .param("chapter", chapterId)
-                .param("hash", ChapterCatalogService.hashBlock("Twin line"))
+                .param("hash", TWIN)
+                .param("next", OTHER)
                 .param("emoji", BARE_HEART)
                 .param("email", email)
                 .update();
@@ -161,7 +163,10 @@ class PassageActivityServiceIntegrationTest {
                 .single()).isZero();
     }
 
+    /** A reaction on a block of the chapter "Twin line", "Other line", "Twin line", as the app anchors it. */
     private static ReactToPassageRequest reaction(int blockIndex, String emoji) {
-        return new ReactToPassageRequest(blockIndex, emoji, null, null, null);
+        return blockIndex == 0
+                ? new ReactToPassageRequest(blockIndex, emoji, TWIN, null, OTHER)
+                : new ReactToPassageRequest(blockIndex, emoji, TWIN, OTHER, null);
     }
 }

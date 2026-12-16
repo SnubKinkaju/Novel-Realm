@@ -24,9 +24,9 @@ import com.novelrealm.platform.web.ErrorKind;
 
 class ExtensionIndexServiceTest {
 
-    private static final IndexedSite CHIKARI = new IndexedSite("chikari", "sites/en/chikari.json", "aa", "en");
+    private static final IndexedSite CHIKARI = new IndexedSite("chikari", "sites/en/chikari.json", "aa", "en", "chikari");
     private static final ExtensionSiteResponse CHIKARI_SITE =
-            new ExtensionSiteResponse("chikari", "en", Set.of("chikari.moe"));
+            new ExtensionSiteResponse("chikari", "chikari", "en", Set.of("chikari.moe"));
 
     private final ExtensionIndexClient client = mock(ExtensionIndexClient.class);
     private final SteppedClock clock = new SteppedClock();
@@ -59,8 +59,8 @@ class ExtensionIndexServiceTest {
     void readsASiteFileAgainWhenItsDigestChanged() throws IOException {
         listed(CHIKARI);
         index.requireSite("chikari");
-        IndexedSite changed = new IndexedSite("chikari", CHIKARI.path(), "bb", "en");
-        ExtensionSiteResponse moved = new ExtensionSiteResponse("chikari", "en", Set.of("chikari.example"));
+        IndexedSite changed = new IndexedSite("chikari", CHIKARI.path(), "bb", "en", "chikari");
+        ExtensionSiteResponse moved = new ExtensionSiteResponse("chikari", "chikari", "en", Set.of("chikari.example"));
         when(client.readIndex()).thenReturn(new ExtensionIndexResponse(List.of(changed)));
         when(client.readSite(changed)).thenReturn(moved);
 
@@ -90,7 +90,7 @@ class ExtensionIndexServiceTest {
     void keepsTheLastGoodCopyOfASiteWhoseNewFileCannotBeRead() throws IOException {
         listed(CHIKARI);
         index.requireSite("chikari");
-        IndexedSite changed = new IndexedSite("chikari", CHIKARI.path(), "bb", "en");
+        IndexedSite changed = new IndexedSite("chikari", CHIKARI.path(), "bb", "en", "chikari");
         when(client.readIndex()).thenReturn(new ExtensionIndexResponse(List.of(changed)));
         when(client.readSite(changed)).thenThrow(new IOException("digest"));
 

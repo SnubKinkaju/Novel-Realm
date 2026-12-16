@@ -34,7 +34,7 @@ class PassageParticipantServiceTest {
     private static final long READER_ID = 1L;
     private static final long CHAPTER_ID = 4L;
     private static final int BLOCK_INDEX = 2;
-    private static final AnchorRequest BLOCK = AnchorRequest.unhashed(BLOCK_INDEX);
+    private static final AnchorRequest BLOCK = new AnchorRequest(BLOCK_INDEX, null, null, null);
     private static final Anchor ANCHOR = new Anchor(CHAPTER_ID, BLOCK_INDEX, "hash", null, null);
 
     private final PassageThreadService threadService = mock(PassageThreadService.class);
@@ -95,7 +95,7 @@ class PassageParticipantServiceTest {
 
     @Test
     void aBlockOutsideTheChapterIsRefused() {
-        AnchorRequest outside = AnchorRequest.unhashed(7);
+        AnchorRequest outside = new AnchorRequest(7, null, null, null);
         when(threadService.commentsOf(CHAPTER_ID, outside, HiddenMembersProjection.none()))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 

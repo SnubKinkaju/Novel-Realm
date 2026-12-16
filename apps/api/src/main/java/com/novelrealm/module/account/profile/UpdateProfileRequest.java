@@ -8,18 +8,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
 import org.jspecify.annotations.Nullable;
-import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
 
 /**
  * The body of {@code PATCH /api/users/me}, a partial update: an absent field is left as it is, an empty bio clears the
- * bio. {@code preferences} is an opaque JSON object of the clients (accent, theme, reader settings), merged into
- * the stored one as a JSON merge patch: absent leaves them, a key set to {@code null} removes that key, an explicit
- * {@code null} clears them all.
- *
- * @param autoLibraryUpdate turns the automatic update of the library on or off, which also decides whether the member
- *                          is told of new chapters
+ * bio.
  */
 record UpdateProfileRequest(
         @Size(min = 3, max = 30, message = "{PSEUDO_LENGTH}")
@@ -30,12 +24,7 @@ record UpdateProfileRequest(
 
         @Schema(description = "Member language tag. Omitting it or sending null preserves the current language.",
                 maxLength = UpdateProfileRequest.MAX_LANGUAGE_LENGTH, pattern = UpdateProfileRequest.TAG_PATTERN)
-        @Nullable String language,
-
-        @Schema(description = "Automatic library update. Omitting it or sending null preserves the current choice.")
-        @Nullable Boolean autoLibraryUpdate,
-
-        @Nullable JsonNode preferences
+        @Nullable String language
 ) {
     static final int MAX_LANGUAGE_LENGTH = 16;
     static final String TAG_PATTERN = "^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8})*$";

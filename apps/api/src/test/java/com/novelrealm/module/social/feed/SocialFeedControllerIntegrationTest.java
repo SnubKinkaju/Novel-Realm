@@ -30,6 +30,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest(properties = "app.admin-emails=safety@example.test")
 @AutoConfigureMockMvc
@@ -59,8 +61,8 @@ class SocialFeedControllerIntegrationTest {
         neighbor = member("Neighbor");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, cover_image_url, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', '/cover-spoiler.jpg', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, cover_image_url, created_at, updated_at)
+                    VALUES ('Book', 'Writer', '/cover-spoiler.jpg', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
@@ -71,8 +73,8 @@ class SocialFeedControllerIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
+        Works.remove(jdbc, List.of(novel));
     }
 
     @Test
@@ -80,11 +82,8 @@ class SocialFeedControllerIntegrationTest {
         long shared = shelf(author, "Shared");
         long secret = shelf(author, "Secret");
         long foreign = shelf(viewer, "Other");
-        jdbc.sql("""
-                INSERT INTO library_entry(user_id, novel_id, edition_id, status, added_at)
-                SELECT ?, novel_id, id, 'READING', now() FROM novel_editions WHERE novel_id = ?
-                """).params(author.id(), novel).update();
-        jdbc.sql("INSERT INTO category_novel(user_id, category_id, novel_id) VALUES (?, ?, ?)").params(author.id(), shared, novel).update();
+        MemberRows rows = new MemberRows(jdbc);
+        rows.file(author.id(), rows.library(author.id(), rows.edition(novel)), shared);
 
         assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
         assertThat(get(viewer, author.profile()).get("sharedShelves").size()).isZero();
@@ -92,7 +91,26 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(viewer, author.profile()).get("sharedShelves").toString()).contains("Shared").doesNotContain("Secret");
         String shelves = "/api/members/" + author.id() + "/shelves/";
         assertThat(get(viewer, shelves + shared + "/novels").at("/items/0/id").asLong()).isEqualTo(novel);
+        assertThat(get(viewer, shelves + shared + "/novels").at("/items/0/novelRef/address").asString())
+                .isEqualTo("novel-" + novel);
         call(viewer, "GET", shelves + secret + "/novels", null, 404);
+        long unlinked = jdbc.sql("""
+                INSERT INTO member_novel (user_id, source, address, title, cover_url, favorite_at, seq)
+                VALUES (?, 'romans', '/roman/unlinked', 'Not reported yet', 'https://romans.example/c.jpg', now(), 900)
+                RETURNING id
+                """).param(author.id()).query(Long.class).single();
+        rows.file(author.id(), unlinked, shared);
+        JsonNode page = get(viewer, shelves + shared + "/novels");
+        assertThat(page.at("/items/0/entryId").asLong()).isEqualTo(unlinked);
+        assertThat(page.at("/items/0/title").asString()).isEqualTo("Not reported yet");
+        assertThat(page.at("/items/0/id").isNull()).isTrue();
+        assertThat(page.at("/items/0/novelRef").isNull()).isTrue();
+        assertThat(page.at("/items/0/source").asString() + page.at("/items/0/address").asString())
+                .isEqualTo("romans/roman/unlinked");
+        assertThat(page.at("/items/1/id").asLong()).isEqualTo(novel);
+        assertThat(get(viewer, author.profile()).at("/sharedShelves/0/novelCount").asLong()).isEqualTo(2);
+        assertThat(get(viewer, author.profile()).at("/sharedShelves/0/coverUrls/0").asString())
+                .isEqualTo("https://romans.example/c.jpg");
         call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true, "sharedShelfIds", List.of(foreign)), 400);
         assertThat(get(viewer, author.profile()).get("audience").asString()).isEqualTo("MEMBERS");
 
@@ -346,7 +364,7 @@ class SocialFeedControllerIntegrationTest {
         String path = POSTS + "/" + post.get("id").asLong();
         call(viewer, "DELETE", path, null, 204);
         call(author, "POST", path + "/replies", Map.of("body", "Revealing reply"), 201);
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter);
 
         JsonNode masked = get(viewer, path);
         assertThat(masked.get("content").isNull()).isTrue();
@@ -357,7 +375,7 @@ class SocialFeedControllerIntegrationTest {
         call(viewer, "GET", path + "/replies", null, 403);
         assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/quotedText").asString()).isEqualTo("Secret passage");
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter(20) + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter(20));
         assertThat(get(viewer, path).at("/content/text").asString()).isEqualTo("Caption");
         assertThat(get(viewer, path + "/replies").at("/items/0/body").asString()).isEqualTo("Revealing reply");
         call(viewer, "PUT", path + "/reaction", null, 200);
@@ -408,7 +426,7 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(author, path).get("spoilerHidden").asBoolean()).isFalse();
         assertThat(get(author, "/api/me/quotes").at("/content/0/spoiler").asBoolean()).isTrue();
         assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/quotedText").asString()).isEqualTo("Secret passage");
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter(13) + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter(13));
         JsonNode read = get(viewer, path);
         assertThat(read.get("spoilerHidden").asBoolean()).isFalse();
         assertThat(read.get("spoiler").asBoolean()).isTrue();
@@ -426,7 +444,7 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
         assertThat(get(viewer, PREFERENCES).get("spoilers").asString()).isEqualTo("ALWAYS");
         call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "NEVER"), 200);
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter);
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isFalse();
         call(author, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
@@ -471,10 +489,28 @@ class SocialFeedControllerIntegrationTest {
         assertThat(veiled.toString()).doesNotContain("lighthouse");
         assertThat(get(viewer, plain).get("spoiler").asBoolean()).isFalse();
         assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/text").asString()).isEqualTo(words);
-        call(viewer, "PUT", "/api/progress/chapters/" + chapter + "/finish", null, 204);
+        new MemberRows(jdbc).read(viewer.id(), chapter);
         JsonNode read = get(viewer, path);
         assertThat(read.get("spoilerHidden").asBoolean()).isFalse();
         assertThat(read.get("spoiler").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aPostLocatesTheEditionOfItsChapterAlwaysAndTheChapterOnlyOnceOpen() throws Exception {
+        jdbc.sql("UPDATE chapters SET address = '/chapter/1' WHERE id = ?").param(chapter).update();
+        String path = POSTS + "/" + publish(author, "located", Map.of("novelId", novel, "chapterId", chapter, "text",
+                "The twist", "spoiler", true), 201).get("id").asLong();
+
+        JsonNode veiled = get(viewer, path);
+        JsonNode open = get(author, path);
+
+        assertThat(veiled.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(veiled.at("/book/novelRef/novelId").asLong()).isEqualTo(novel);
+        assertThat(veiled.at("/book/novelRef/address").asString()).isEqualTo("novel-" + novel);
+        assertThat(veiled.at("/book/chapterRef").isNull()).isTrue();
+        assertThat(open.at("/book/novelRef")).isEqualTo(veiled.at("/book/novelRef"));
+        assertThat(open.at("/book/chapterRef/address").asString()).isEqualTo("/chapter/1");
+        assertThat(open.at("/book/chapterRef/title").asString()).isEqualTo("Title");
     }
 
     @Test
@@ -523,14 +559,14 @@ class SocialFeedControllerIntegrationTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters(novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, ?, 'Title', 'Secret passage', now(), now() FROM novel_editions WHERE novel_id = ?
+                INSERT INTO chapters(novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, ?, 'Title', now(), '/c/' || ? FROM novel_editions WHERE novel_id = ?
                 RETURNING id
-                """).params(number, novel).query(Long.class).single();
+                """).params(number, number, novel).query(Long.class).single();
     }
 
     private long shelf(Member member, String name) {
-        return jdbc.sql("INSERT INTO categories(user_id, name) VALUES (?, ?) RETURNING id").params(member.id(), name).query(Long.class).single();
+        return new MemberRows(jdbc).category(member.id(), name);
     }
 
     private long privateQuote(long place) {

@@ -62,13 +62,4 @@ record AuthoredCommentProjection(
                 comment.excerpt(),
                 comment.createdAt());
     }
-
-    boolean onPassage() {
-        return kind == MyCommentResponse.Kind.PASSAGE;
-    }
-
-    /** A passage comment whose excerpt was not kept, which only the text of its chapter can place and quote. */
-    boolean needsText() {
-        return onPassage() && storedExcerpt == null;
-    }
 }

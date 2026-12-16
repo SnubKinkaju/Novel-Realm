@@ -2,6 +2,9 @@ package com.novelrealm.module.passage.anchor;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
@@ -14,6 +17,8 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
  * blocks before and after it, absent at the ends of the chapter and on annotations written before the anchors kept
  * them. A quote covers {@code blockCount} blocks, with the hash of its range when they are several; {@code excerpt}
  * is the start of the block a comment hangs on, when it was kept.
+ * {@code novelRef} locates the edition of the chapter at its source and {@code chapterRef} the chapter, null for a
+ * chapter without an address there.
  */
 record AnnotationAnchorResponse(
         long annotationId,
@@ -26,15 +31,18 @@ record AnnotationAnchorResponse(
         @Nullable String nextHash,
         int blockCount,
         @Nullable String rangeHash,
-        @Nullable String excerpt
+        @Nullable String excerpt,
+        @Nullable NovelRefResponse novelRef,
+        @Nullable ChapterRefResponse chapterRef
 ) {
-    static AnnotationAnchorResponse of(PassageAnnotationEntity annotation, long novelId) {
+    static AnnotationAnchorResponse of(PassageAnnotationEntity annotation, long novelId, LocatorProjection located) {
         Anchor anchor = annotation.anchor();
         QuoteSpan span = annotation.getQuoteSpan();
         int blockCount = span == null ? 1 : span.endBlockIndex() - anchor.blockIndex() + 1;
 
         return new AnnotationAnchorResponse(annotation.getId(), annotation.getKind(), anchor.chapterId(), novelId,
                 anchor.blockIndex(), anchor.textHash(), anchor.prevHash(), anchor.nextHash(), blockCount,
-                span == null ? null : span.hash(), annotation.getExcerpt());
+                span == null ? null : span.hash(), annotation.getExcerpt(), located.novel(novelId, anchor.chapterId()),
+                located.chapter(anchor.chapterId()));
     }
 }

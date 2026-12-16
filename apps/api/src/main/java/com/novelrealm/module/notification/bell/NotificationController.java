@@ -67,11 +67,6 @@ class NotificationController {
         return notificationService.unreadIds(authentication.getName(), ids);
     }
 
-    @PostMapping("/chapters/{chapterId}/read")
-    NotificationReadResponse markChapterRead(@PathVariable Long chapterId, Authentication authentication) {
-        return notificationService.markChapterRead(authentication.getName(), chapterId);
-    }
-
     @PostMapping("/comments/{kind}/{commentId}/read")
     NotificationReadResponse markCommentRead(@PathVariable SourceKind kind, @PathVariable Long commentId,
             Authentication authentication) {

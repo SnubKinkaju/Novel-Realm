@@ -12,9 +12,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.novelrealm.module.account.throttle.ThrottleProperties.Limit;
 
 /**
- * Bounds the password guesses, the accounts one client creates, and the sheets one member reports with the works and
- * the chapters those reports add: a fixed window per key, opened by its first attempt, counted in memory. The counters
- * belong to the single API container and start again when it restarts.
+ * Bounds the password guesses, the accounts one client creates, the sheets one member reports with the works and the
+ * chapters those reports add, and the chapter lists one member reads: a fixed window per key, opened by its first
+ * attempt, counted in memory. The counters belong to the single API container and start again when it restarts.
  *
  * <p>The address of a client is the {@value #CLIENT_ADDRESS_HEADER} header that Cloudflare writes over whatever the
  * client sent. {@code getRemoteAddr()} cannot be trusted behind it: the {@code framework} strategy of
@@ -110,6 +110,16 @@ public class AttemptThrottleService {
     }
 
     /**
+     * Counts a read of the chapter lists of editions by this member: a library update asks once for every novel it
+     * follows, and a novel page once when it opens or is refreshed.
+     *
+     * @throws TooManyAttemptsException when this member read too many lists in the window
+     */
+    public void requireChapterListAllowed(long memberId) {
+        countWithinLimit(Kind.CHAPTER_LIST_MEMBER, String.valueOf(memberId));
+    }
+
+    /**
      * Counts a welcome mail against the cap of every account together, which keeps the mailbox of the project from
      * being suspended for sending in bulk.
      */
@@ -164,6 +174,7 @@ public class AttemptThrottleService {
             case SHEET_REPORT_MEMBER -> limits.sheetReportsPerMember();
             case SHEET_CREATION_MEMBER -> limits.sheetCreationsPerMember();
             case SHEET_CHAPTERS_MEMBER -> limits.sheetChaptersPerMember();
+            case CHAPTER_LIST_MEMBER -> limits.chapterListsPerMember();
         };
     }
 
@@ -175,7 +186,7 @@ public class AttemptThrottleService {
 
     private enum Kind {
         LOGIN_EMAIL, LOGIN_ADDRESS, REGISTRATION_ADDRESS, PASSWORD_ACCOUNT, WELCOME_MAIL, SHEET_REPORT_MEMBER,
-        SHEET_CREATION_MEMBER, SHEET_CHAPTERS_MEMBER
+        SHEET_CREATION_MEMBER, SHEET_CHAPTERS_MEMBER, CHAPTER_LIST_MEMBER
     }
 
     private record Key(Kind kind, String subject) {}

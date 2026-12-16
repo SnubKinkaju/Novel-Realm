@@ -36,7 +36,7 @@ class NotificationControllerTest {
     private static final String EMAIL = "alice@example.com";
     private static final NotificationResponse REPLY = new NotificationResponse(
             5L, 41L, NotificationType.COMMENT_REPLY, 2L, "Bob", null, 3L, "Le roman", null, 4L, 7, "Le pont",
-            SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, false, Instant.parse("2026-01-01T00:00:00Z"));
+            SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, false, Instant.parse("2026-01-01T00:00:00Z"), null, null);
 
     @Autowired
     private MockMvcTester mvc;
@@ -78,7 +78,7 @@ class NotificationControllerTest {
                             "chapterId": 4, "chapterNumber": 7, "chapterTitle": "Le pont",
                             "commentKind": "PASSAGE_COMMENT", "commentId": 9, "blockIndex": 12,
                             "excerpt": "Bien vu", "eventCount": 1, "read": false,
-                            "createdAt": "2026-01-01T00:00:00Z"
+                            "createdAt": "2026-01-01T00:00:00Z", "novelRef": null, "chapterRef": null
                           }],
                           "page": 1, "size": 5, "totalElements": 6, "totalPages": 2
                         }
@@ -134,12 +134,11 @@ class NotificationControllerTest {
         assertThat(mvc.post().uri(path)).hasStatus(HttpStatus.UNAUTHORIZED);
         when(notificationService.markCommentRead(EMAIL, SourceKind.PASSAGE_COMMENT, 9L))
                 .thenReturn(new NotificationReadResponse(2, 3));
-        when(notificationService.markChapterRead(EMAIL, 4L)).thenReturn(new NotificationReadResponse(0, 3));
 
         assertThat(mvc.post().uri(path).with(user(EMAIL))).hasStatusOk()
                 .bodyJson().isStrictlyEqualTo("{\"marked\":2,\"unreadCount\":3}");
-        assertThat(mvc.post().uri("/api/notifications/chapters/4/read").with(user(EMAIL))).hasStatusOk()
-                .bodyJson().isStrictlyEqualTo("{\"marked\":0,\"unreadCount\":3}");
+        assertThat(mvc.post().uri("/api/notifications/chapters/4/read").with(user(EMAIL)))
+                .hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test

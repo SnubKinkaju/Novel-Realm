@@ -18,8 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
@@ -43,22 +45,25 @@ class QuoteCollectionService {
     private static final List<String> LIKE_WILDCARDS = List.of("%", "_");
 
     private final QuoteRepository quoteRepository;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final NovelCatalogService novelCatalog;
     private final UserDirectoryService userDirectory;
     private final QuoteCardService quoteCards;
+    private final LocatorService locators;
 
     QuoteCollectionService(
             QuoteRepository quoteRepository,
-            ChapterCatalogService chapterCatalog,
+            ChapterLookupService chapterCatalog,
             NovelCatalogService novelCatalog,
             UserDirectoryService userDirectory,
-            QuoteCardService quoteCards) {
+            QuoteCardService quoteCards,
+            LocatorService locators) {
         this.quoteRepository = quoteRepository;
         this.chapterCatalog = chapterCatalog;
         this.novelCatalog = novelCatalog;
         this.userDirectory = userDirectory;
         this.quoteCards = quoteCards;
+        this.locators = locators;
     }
 
     @Transactional(readOnly = true)
@@ -74,10 +79,11 @@ class QuoteCollectionService {
                 chapters.values().stream().map(ChapterResponse::novelId).distinct().toList());
         Map<Long, Long> publications = publications(userId, quotes);
         Map<Long, QuoteCardResponse> cards = quoteCards.cards(quotes.map(PassageAnnotationEntity::getId).toList());
+        LocatorProjection located = locators.locate(chapters.values(), ChapterResponse::novelId, ChapterResponse::id);
 
         return quotes.map(quote -> {
             ChapterResponse chapter = Objects.requireNonNull(chapters.get(quote.getChapterId()));
-            var place = new QuotePlace(chapter, Objects.requireNonNull(novels.get(chapter.novelId())));
+            var place = new QuotePlace(chapter, Objects.requireNonNull(novels.get(chapter.novelId())), located);
 
             return QuoteResponse.from(quote, place, publications.get(quote.getId()), cards.get(quote.getId()));
         });
@@ -106,10 +112,12 @@ class QuoteCollectionService {
                 count -> Objects.requireNonNull(chapters.get(count.getChapterId())).novelId(),
                 Collectors.summingLong(ChapterQuoteCountProjection::getCount)));
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(countsByNovel.keySet());
+        LocatorProjection located = locators.locate(countsByNovel.keySet(), novelId -> novelId);
 
         return countsByNovel.entrySet().stream()
                 .map(count -> new NovelQuoteCountResponse(
-                        count.getKey(), Objects.requireNonNull(novels.get(count.getKey())).title(), count.getValue()))
+                        count.getKey(), Objects.requireNonNull(novels.get(count.getKey())).title(), count.getValue(),
+                        located.novel(count.getKey())))
                 .sorted(Comparator.comparingLong(NovelQuoteCountResponse::count).reversed()
                         .thenComparing(NovelQuoteCountResponse::novelId))
                 .toList();

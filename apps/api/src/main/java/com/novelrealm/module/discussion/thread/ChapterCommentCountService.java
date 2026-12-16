@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
@@ -23,13 +23,13 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository.Chapter
 class ChapterCommentCountService {
 
     private final ChapterCommentRepository commentRepository;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final NovelCatalogService novelCatalog;
     private final UserDirectoryService userDirectory;
 
     ChapterCommentCountService(
             ChapterCommentRepository commentRepository,
-            ChapterCatalogService chapterCatalog,
+            ChapterLookupService chapterCatalog,
             NovelCatalogService novelCatalog,
             UserDirectoryService userDirectory) {
         this.commentRepository = commentRepository;

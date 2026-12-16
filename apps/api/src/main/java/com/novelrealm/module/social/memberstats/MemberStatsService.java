@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -23,28 +22,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsDayResponse;
-import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsGenreResponse;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsMonthResponse;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsNovelResponse;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsPeriod;
 
 /**
- * The stats of a member over a period, from the chapters they finished and the novels these belong to, each reading
- * dated in the zone of the viewer. A chapter is dated by its last finished reading, else by its last activity, which
- * the table keeps without a zone, in UTC.
+ * The stats of a member over a period, from the chapters their devices synced as read or spent time on and the novels
+ * these belong to, each dated in the zone of the viewer. A chapter is dated by its last finished reading, else by its
+ * last reading, else by the time it was marked read, or, unread, by the time its reading was last stamped. The reading
+ * time adds what every device spent on the chapters dated in the period. A novel the catalogue does not hold yet counts
+ * its chapters, but no work or completion.
  */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class MemberStatsService {
 
-    private static final String READ_NOVELS = """
-            SELECT DISTINCT ch.novel_id FROM chapter_progress cp JOIN chapters ch ON ch.id = cp.chapter_id
-            WHERE cp.user_id = :member AND cp.is_read
-            """;
-
-    private static final int TOP_GENRES = 6;
     private static final int TOP_NOVELS = 3;
     private static final int CALENDAR_DAYS = 182;
     private static final int MONTHS = 12;
@@ -52,10 +47,12 @@ class MemberStatsService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final LocatorService locators;
 
-    MemberStatsService(JdbcClient jdbc, SocialAccessService access) {
+    MemberStatsService(JdbcClient jdbc, SocialAccessService access, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
+        this.locators = locators;
     }
 
     MemberStatsResponse stats(String email, MemberStatsRequest request) {
@@ -63,7 +60,9 @@ class MemberStatsService {
         var zone = request.zone();
         var scope = new Scope(request.period(), zone, LocalDate.now(zone), viewer == request.member());
 
-        return compute(readings(request.member()), library(request.member()), scope);
+        MemberStatsResponse stats = compute(readings(request.member()), library(request.member()), scope);
+
+        return stats.located(locators.locate(stats.topNovels(), StatsNovelResponse::novelId));
     }
 
     /** Who reads: the caller, or nobody in particular for the preview of one's own profile as members see it. */
@@ -90,64 +89,62 @@ class MemberStatsService {
 
     private List<Reading> readings(long member) {
         return jdbc.sql("""
-                SELECT ch.novel_id, coalesce(cp.last_finished_at, cp.read_at AT TIME ZONE 'UTC') AS read_time
-                FROM chapter_progress cp JOIN chapters ch ON ch.id = cp.chapter_id
-                WHERE cp.user_id = :member AND cp.is_read
+                SELECT e.novel_id, mc.read, mc.read_duration_ms,
+                       coalesce(mc.finished_at, mc.last_read_at, to_timestamp(
+                           CASE WHEN mc.read THEN mc.read_changed_at ELSE mc.last_read_changed_at END / 1000.0)) AS read_time
+                FROM member_chapter mc JOIN member_novel mn ON mn.id = mc.member_novel_id
+                LEFT JOIN novel_editions e ON e.id = mn.edition_id
+                WHERE mc.user_id = :member AND (mc.read OR mc.read_duration_ms > 0)
                 """).param("member", member)
-                .query((row, index) -> new Reading(row.getLong("novel_id"),
-                        row.getObject("read_time", OffsetDateTime.class).toInstant()))
+                .query((row, index) -> new Reading(row.getObject("novel_id", Long.class),
+                        row.getObject("read_time", OffsetDateTime.class).toInstant(), row.getBoolean("read"),
+                        row.getLong("read_duration_ms")))
                 .list();
     }
 
     private Library library(long member) {
-        // A work merged from two sources holds the chapters of both: it is finished once the edition the member follows
-        // it through, else its default one, is read to its end.
+        // A work merged from two sources holds an edition of each: it is finished once an edition the member reads it
+        // in is read to its last chapter the catalogue holds.
         Map<Long, Novel> novels = jdbc.sql("""
-                SELECT n.id, n.title, n.cover_image_url,
-                       count(c.id) > 0 AND count(c.id) = count(p.chapter_id) AS finished
-                FROM novels n
-                CROSS JOIN LATERAL (SELECT coalesce(
-                    (SELECT le.edition_id FROM library_entry le WHERE le.user_id = :member AND le.novel_id = n.id),
-                    (SELECT e.id FROM novel_editions e WHERE e.novel_id = n.id
-                     ORDER BY e.merged_at ASC NULLS FIRST, e.id LIMIT 1)) AS id) edition
-                LEFT JOIN chapters c ON c.edition_id = edition.id
-                LEFT JOIN chapter_progress p ON p.chapter_id = c.id AND p.user_id = :member AND p.is_read
-                WHERE n.id IN (%s)
+                SELECT n.id, n.title, n.cover_image_url, bool_or(edition.total > 0 AND edition.read = edition.total) AS finished
+                FROM member_novel mn
+                JOIN novel_editions e ON e.id = mn.edition_id JOIN novels n ON n.id = e.novel_id
+                CROSS JOIN LATERAL (SELECT (SELECT count(*) FROM chapters c WHERE c.edition_id = e.id) AS total,
+                    (SELECT count(*) FROM member_chapter mc JOIN chapters c ON c.id = mc.chapter_id AND c.edition_id = e.id
+                     WHERE mc.member_novel_id = mn.id AND mc.read) AS read) edition
+                WHERE mn.user_id = :member
+                  AND EXISTS (SELECT 1 FROM member_chapter mc WHERE mc.member_novel_id = mn.id AND mc.read)
                 GROUP BY n.id, n.title, n.cover_image_url
-                """.formatted(READ_NOVELS)).param("member", member)
+                """).param("member", member)
                 .query((row, index) -> Map.entry(row.getLong("id"),
                         new Novel(row.getString("title"), row.getString("cover_image_url"),
                                 row.getBoolean("finished"))))
                 .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        Map<Long, List<Genre>> genres = jdbc.sql("""
-                SELECT ng.novel_id, g.id, g.name FROM novel_genre ng JOIN genres g ON g.id = ng.genre_id
-                WHERE ng.novel_id IN (%s)
-                """.formatted(READ_NOVELS)).param("member", member)
-                .query((row, index) -> Map.entry(row.getLong("novel_id"), new Genre(row.getLong("id"), row.getString("name"))))
-                .list().stream().collect(Collectors.groupingBy(Map.Entry::getKey,
-                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
 
-        return new Library(novels, genres);
+        return new Library(novels);
     }
 
     /** The stats of the period of {@code scope}, from every reading of the member. */
     static MemberStatsResponse compute(List<Reading> readings, Library library, Scope scope) {
-        List<Read> all = readings.stream().map(r -> new Read(r.novelId(), LocalDateTime.ofInstant(r.time(), scope.zone())))
-                .toList();
+        List<Read> dated = readings.stream().map(r -> new Read(r.novelId(),
+                LocalDateTime.ofInstant(r.time(), scope.zone()), r.read(), r.durationMs())).toList();
+        List<Read> all = dated.stream().filter(Read::read).toList();
         List<Read> period = all.stream().filter(read -> scope.covers(read.time())).toList();
         Set<LocalDate> days = period.stream().map(read -> read.time().toLocalDate()).collect(Collectors.toCollection(TreeSet::new));
+        long readingTime = dated.stream().filter(read -> scope.covers(read.time())).mapToLong(Read::durationMs).sum();
         boolean owner = scope.owner();
 
         return new MemberStatsResponse(scope.period(), scope.period() == StatsPeriod.YEAR ? scope.today().getYear() : null,
-                period.size(), completed(all, library, scope), days.size(),
+                period.size(), completed(all, library, scope), days.size(), readingTime,
                 owner ? currentStreak(all, scope.today()) : null, owner ? longestStreak(days) : null,
                 months(all, scope), owner ? calendar(all, scope.today()) : null, owner ? hours(period) : null,
-                genres(period, library), topNovels(period, library));
+                topNovels(period, library));
     }
 
     /** The novels whose every chapter is read, the last of them within the period. */
     private static long completed(List<Read> all, Library library, Scope scope) {
-        Map<Long, List<Read>> byNovel = all.stream().collect(Collectors.groupingBy(Read::novelId));
+        Map<Long, List<Read>> byNovel = all.stream().filter(read -> read.novelId() != null)
+                .collect(Collectors.groupingBy(read -> Objects.requireNonNull(read.novelId())));
 
         return byNovel.entrySet().stream().filter(entry -> {
             Novel novel = library.novels().get(entry.getKey());
@@ -212,20 +209,9 @@ class MemberStatsService {
         return LongStream.of(counts).boxed().toList();
     }
 
-    private static List<StatsGenreResponse> genres(List<Read> period, Library library) {
-        Map<Genre, Long> counts = period.stream()
-                .flatMap(read -> library.genres().getOrDefault(read.novelId(), List.of()).stream())
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
-
-        return counts.entrySet().stream()
-                .sorted(Map.Entry.<Genre, Long>comparingByValue().reversed()
-                        .thenComparing(entry -> entry.getKey().name()))
-                .limit(TOP_GENRES)
-                .map(entry -> new StatsGenreResponse(entry.getKey().id(), entry.getKey().name(), entry.getValue())).toList();
-    }
-
     private static List<StatsNovelResponse> topNovels(List<Read> period, Library library) {
-        Map<Long, Long> counts = period.stream().collect(Collectors.groupingBy(Read::novelId, Collectors.counting()));
+        Map<Long, Long> counts = period.stream().filter(read -> read.novelId() != null)
+                .collect(Collectors.groupingBy(read -> Objects.requireNonNull(read.novelId()), Collectors.counting()));
 
         return counts.entrySet().stream()
                 .filter(entry -> library.novels().containsKey(entry.getKey()))
@@ -234,19 +220,21 @@ class MemberStatsService {
                 .map(entry -> {
                     Novel novel = Objects.requireNonNull(library.novels().get(entry.getKey()));
 
-                    return new StatsNovelResponse(entry.getKey(), novel.title(), novel.coverUrl(), entry.getValue());
+                    return new StatsNovelResponse(entry.getKey(), novel.title(), novel.coverUrl(), entry.getValue(), null);
                 }).toList();
     }
 
-    record Reading(long novelId, Instant time) {}
-
-    record Genre(long id, String name) {}
+    /**
+     * A chapter read, or unread with time spent on it, of the work the catalogue holds its novel in, none while it
+     * holds it nowhere, with the time every device spent reading it.
+     */
+    record Reading(@Nullable Long novelId, Instant time, boolean read, long durationMs) {}
 
     /** A novel read, {@code finished} once every chapter of the edition the member reads it in is read. */
     record Novel(String title, @Nullable String coverUrl, boolean finished) {}
 
-    /** What the readings refer to: the novels read, whether each is finished, and their genres. */
-    record Library(Map<Long, Novel> novels, Map<Long, List<Genre>> genres) {}
+    /** What the readings refer to: the novels read, and whether each is finished. */
+    record Library(Map<Long, Novel> novels) {}
 
     record Scope(StatsPeriod period, ZoneId zone, LocalDate today, boolean owner) {
 
@@ -255,5 +243,5 @@ class MemberStatsService {
         }
     }
 
-    private record Read(long novelId, LocalDateTime time) {}
+    private record Read(@Nullable Long novelId, LocalDateTime time, boolean read, long durationMs) {}
 }

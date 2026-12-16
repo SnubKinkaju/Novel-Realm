@@ -7,6 +7,7 @@
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: chapter",
+        "module.catalog :: locator",
         "platform.web"
     })
 @NullMarked

@@ -59,7 +59,8 @@ class ExtensionIndexClient {
     }
 
     /**
-     * The site files the index lists; an entry without a key or with a path out of {@code sites/} is left out.
+     * The site files the index lists; an entry without a key or with a path out of {@code sites/} is left out. The
+     * optional {@code identity} of an entry names the site whose novels it shares, as a language variant does.
      *
      * @throws IOException when the index cannot be read or holds no list of sites
      */
@@ -73,8 +74,10 @@ class ExtensionIndexClient {
         List<IndexedSite> listed = new ArrayList<>();
 
         for (JsonNode site : sites) {
-            IndexedSite entry = new IndexedSite(site.path("key").asString(""), site.path("path").asString(""),
-                    blankToNull(site.path("sha256").asString("")), blankToNull(site.path("language").asString("")));
+            String key = site.path("key").asString("");
+            IndexedSite entry = new IndexedSite(key, site.path("path").asString(""),
+                    blankToNull(site.path("sha256").asString("")), blankToNull(site.path("language").asString("")),
+                    Objects.requireNonNullElse(blankToNull(site.path("identity").asString("")), key));
 
             if (entry.key().isBlank() || !SITE_PATH.matcher(entry.path()).matches()) {
                 log.warn("Entry of the index of the extensions skipped: key '{}', path '{}'.", entry.key(), entry.path());
@@ -96,16 +99,11 @@ class ExtensionIndexClient {
         requireDigest(entry, bytes);
         JsonNode site = tree(bytes);
         Set<String> hosts = new LinkedHashSet<>();
+        Set<String> coverHosts = new LinkedHashSet<>();
 
         hosts.add(requireHttpsHost(site.path("baseUrl").asString(""), entry));
-
-        for (JsonNode mirror : site.path("mirrors")) {
-            String host = httpsHost(mirror.asString(""));
-
-            if (host != null) {
-                hosts.add(host);
-            }
-        }
+        addHttpsHosts(site.path("mirrors"), hosts);
+        addHttpsHosts(site.path("coverHosts"), coverHosts);
 
         String language = blankToNull(site.path("language").asString(""));
 
@@ -113,7 +111,17 @@ class ExtensionIndexClient {
             language = Objects.requireNonNullElse(entry.language(), "");
         }
 
-        return new ExtensionSiteResponse(entry.key(), language, hosts);
+        return new ExtensionSiteResponse(entry.key(), entry.family(), language, hosts, coverHosts);
+    }
+
+    private static void addHttpsHosts(JsonNode addresses, Set<String> hosts) {
+        for (JsonNode address : addresses) {
+            String host = httpsHost(address.asString(""));
+
+            if (host != null) {
+                hosts.add(host);
+            }
+        }
     }
 
     private static byte[] read(Resource resource) throws IOException {

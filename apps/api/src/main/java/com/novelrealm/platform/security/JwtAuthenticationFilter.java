@@ -67,7 +67,8 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /**
      * An invalid or expired token, or one whose session ended, leaves the request anonymous, which the security chain
-     * answers with a 401, and is not renewed.
+     * answers with a 401, and is not renewed. The token of a deleted account marks the request for
+     * {@link ApiEntryPointAdapter}, which says so in the body of that 401.
      */
     private void authenticate(String token, HttpServletRequest request, HttpServletResponse response) {
         try {
@@ -81,6 +82,10 @@ class JwtAuthenticationFilter extends OncePerRequestFilter {
             slideExpiry(jwt, response);
         } catch (JwtException exception) {
             SecurityContextHolder.clearContext();
+
+            if (SessionJwtValidator.accountDeleted(exception)) {
+                request.setAttribute(ApiEntryPointAdapter.ACCOUNT_DELETED, true);
+            }
         }
     }
 

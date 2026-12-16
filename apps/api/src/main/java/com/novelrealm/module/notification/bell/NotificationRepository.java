@@ -71,13 +71,6 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Modifying
     @Query("""
             update NotificationEntity x set x.read = true
-            where x.userId = :userId and x.read = false and x.type = NEW_CHAPTER and x.chapterId = :chapterId
-            """)
-    int markChapterRead(@Param("userId") Long userId, @Param("chapterId") Long chapterId);
-
-    @Modifying
-    @Query("""
-            update NotificationEntity x set x.read = true
             where x.userId = :userId and x.read = false and x.commentKind = :kind and x.commentId = :commentId
             """)
     int markCommentRead(@Param("userId") Long userId, @Param("kind") SourceKind kind,
@@ -137,7 +130,7 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             + NotificationService.OPEN_EXCERPT, nativeQuery = true)
     List<Long> findOpenExcerpts(@Param("viewer") Long viewer, @Param("ids") Collection<Long> ids);
 
-    /** Read in SQL from the catalog table: the chapter of the catalog loads the whole text of the chapter. */
+    /** Read in SQL from the catalog table, for the few columns the bell shows. */
     @Query(value = """
             SELECT c.id AS "id", c.chapter_number AS "chapterNumber", c.title AS "title"
             FROM chapters c

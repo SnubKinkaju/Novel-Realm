@@ -34,8 +34,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.messaging.delivery.MessagingPushService;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.messaging.delivery.DirectPushEvent;
+import com.novelrealm.module.messaging.delivery.MessagingPushService;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfiguration.class)
@@ -355,27 +358,27 @@ class DirectConversationControllerIntegrationTest {
     void shareCardsUseAnOwnedQuoteAndTheSpoilerGateOfTheRecipient() throws Exception {
         long novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Book', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
 
         try {
             long chapter = jdbc.sql("""
-                    INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                    SELECT novel_id, id, 1, 'Chapter', 'Secret passage', now(), now()
+                    INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                    SELECT novel_id, id, 1, 'Chapter', now(), '/c/1'
                     FROM novel_editions WHERE novel_id = ? RETURNING id
                     """).param(novel).query(Long.class).single();
             long opening = jdbc.sql("""
-                    INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                    SELECT novel_id, id, 0, 'Prologue', 'Opening', now(), now()
+                    INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                    SELECT novel_id, id, 0, 'Prologue', now(), '/c/0'
                     FROM novel_editions WHERE novel_id = ? RETURNING id
                     """).param(novel).query(Long.class).single();
-            jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                    .params(bob.id(), opening).update();
+            new MemberRows(jdbc).read(bob.id(), opening);
             long quote = call(alice, "POST", "/api/chapters/" + chapter + "/quotes",
-                    Map.of("blockIndex", 0, "startOffset", 0, "endOffset", 6), 201).get("id").asLong();
+                    Map.of("blockIndex", 0, "startOffset", 0, "endOffset", 6, "text", "Secret",
+                            "textHash", BlockHashes.of("Secret line")), 201).get("id").asLong();
             long chat = active();
             String messages = CHATS + "/" + chat + "/messages";
             var book = call(alice, "POST", messages, share("NOVEL", novel), 201);
@@ -392,7 +395,7 @@ class DirectConversationControllerIntegrationTest {
             assertThat(get(bob, target + "?reveal=true").at("/share/quoteText").asString()).isEqualTo("Secret");
             assertThat(get(bob, target + "/anchor?reveal=true").get("blockIndex").asInt()).isZero();
             call(bob, "POST", messages, share("QUOTE", quote), 404);
-            call(bob, "PUT", "/api/progress/chapters/" + chapter, Map.of("read", true), 200);
+            new MemberRows(jdbc).read(bob.id(), chapter);
             assertThat(get(bob, target).at("/share/quoteText").asString()).isEqualTo("Secret");
             assertThat(get(bob, target + "/anchor").get("chapterId").asLong()).isEqualTo(chapter);
             call(alice, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
@@ -401,7 +404,7 @@ class DirectConversationControllerIntegrationTest {
             call(alice, "DELETE", target + "/everyone", null, 204);
             call(bob, "GET", target + "/anchor?reveal=true", null, 404);
         } finally {
-            jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+            Works.remove(jdbc, List.of(novel));
         }
     }
 

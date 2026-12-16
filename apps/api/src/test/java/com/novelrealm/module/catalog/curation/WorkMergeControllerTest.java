@@ -79,7 +79,7 @@ class WorkMergeControllerTest {
     @WithMockUser(ADMIN)
     void answersARefusedMergeWithItsCode() {
         when(mergeService.merge(ADMIN, SAGA_INTO_TALE))
-                .thenThrow(new WorkMergeRefusedException(CatalogErrorKind.WORK_MERGE_TWO_SOURCES));
+                .thenThrow(new WorkMergeRefusedException(CatalogErrorKind.WORK_ABSORBED));
 
         assertThat(mvc.post().uri(MERGE).with(csrf())
                         .header("Accept-Language", "en")
@@ -87,8 +87,7 @@ class WorkMergeControllerTest {
                         .content("{\"keptNovelId\":4,\"absorbedNovelId\":9}"))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"code": "WORK_MERGE_TWO_SOURCES",
-                         "message": "Both works are imported from a source, and the import can follow only one of them."}
+                        {"code": "WORK_ABSORBED", "message": "This work was merged into another one."}
                         """);
     }
 

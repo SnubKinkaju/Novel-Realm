@@ -79,14 +79,14 @@ class EventStreamGateTest {
                 """, EMAIL);
         novelId = Objects.requireNonNull(jdbc.queryForObject("""
                 WITH novel AS (
-                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                    VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES ('Novel', 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, Long.class));
         chapterId = Objects.requireNonNull(jdbc.queryForObject("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now() FROM novel_editions WHERE novel_id = ?
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Chapter', now(), '/c/1' FROM novel_editions WHERE novel_id = ?
                 RETURNING id
                 """, Long.class, novelId));
     }
@@ -95,6 +95,7 @@ class EventStreamGateTest {
     @AfterEach
     void removeTheChapterAndTheReader() {
         jdbc.update("DELETE FROM chapters WHERE id = ?", chapterId);
+        jdbc.update("DELETE FROM novel_editions WHERE novel_id = ?", novelId);
         jdbc.update("DELETE FROM novels WHERE id = ?", novelId);
         jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
     }

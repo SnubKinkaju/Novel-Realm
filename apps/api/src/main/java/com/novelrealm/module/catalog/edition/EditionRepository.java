@@ -20,14 +20,9 @@ interface EditionRepository extends JpaRepository<EditionEntity, Long> {
     int moveToWork(@Param("absorbed") Long absorbedNovelId, @Param("kept") Long keptNovelId,
             @Param("mergedAt") Instant mergedAt);
 
-    Optional<EditionEntity> findFirstByNovelIdAndSourceOrderByIdAsc(Long novelId, String source);
-
     Optional<EditionEntity> findBySourceAndAddress(String source, String address);
 
-    /**
-     * Waits for the lock of an address of a source, held until the transaction ends. The two-key form of the advisory
-     * locks keeps these apart from the one-key lock of the ingestion.
-     */
+    /** Waits for the lock of an address of a source, held until the transaction ends. */
     @Query(value = """
             SELECT count(*) FROM (SELECT pg_advisory_xact_lock(:space, hashtext(CAST(:source AS text) || ' '
                                                                                || CAST(:address AS text)))) AS held
@@ -40,7 +35,9 @@ interface EditionRepository extends JpaRepository<EditionEntity, Long> {
                    (SELECT coalesce(avg(CAST(r.rating AS double precision)), 0)
                     FROM review r WHERE r.novel_id = e.novel_id) AS rating,
                    (SELECT count(*) FROM review r WHERE r.novel_id = e.novel_id) AS ratings,
-                   (SELECT count(*) FROM library_entry l WHERE l.novel_id = e.novel_id) AS readers
+                   (SELECT count(DISTINCT m.user_id) FROM novel_editions w
+                    JOIN member_novel m ON m.edition_id = w.id AND m.favorite_at IS NOT NULL
+                    WHERE w.novel_id = e.novel_id) AS readers
             FROM novel_editions e
             JOIN unnest(CAST(:sources AS text[]), CAST(:addresses AS text[])) AS k(source, address)
               ON e.source = k.source AND e.address = k.address

@@ -1,6 +1,5 @@
 package com.novelrealm.module.passage.annotation;
 
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -9,10 +8,9 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.platform.web.ApiException;
 
 /**
- * The paragraph a reaction, a comment or a quote hangs on, as the app names it: the index it displays and, from an app
- * that computes them, the hashes of the paragraph, of the one before it and of the one after it. An app that sends no
- * hash leaves them to the server, which computes them from the text of the chapter. The first paragraph has no
- * {@code prevHash} and the last no {@code nextHash}.
+ * The paragraph a reaction, a comment or a quote hangs on, as the app names it: the index it displays and the hashes of
+ * the paragraph, of the one before it and of the one after it, computed on the text the member reads. The first
+ * paragraph has no {@code prevHash} and the last no {@code nextHash}.
  */
 public record AnchorRequest(
         int blockIndex,
@@ -35,16 +33,18 @@ public record AnchorRequest(
         }
     }
 
-    /** The paragraph at this index, its hashes left to the server. */
-    public static AnchorRequest unhashed(int blockIndex) {
-        return new AnchorRequest(blockIndex, null, null, null);
-    }
+    /**
+     * The anchor as the app wrote it on this chapter.
+     *
+     * @throws ApiException {@code PASSAGE_NOT_IN_CHAPTER} when it sent no hash: the server has no text to find the
+     *         paragraph in from its index alone
+     */
+    public Anchor anchorIn(Long chapterId) {
+        if (textHash == null) {
+            throw new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
+        }
 
-    /** The anchor as the app wrote it, empty when it sent no hash. */
-    public Optional<Anchor> sentAnchor(Long chapterId) {
-        return textHash == null
-                ? Optional.empty()
-                : Optional.of(new Anchor(chapterId, blockIndex, textHash, prevHash, nextHash));
+        return new Anchor(chapterId, blockIndex, textHash, prevHash, nextHash);
     }
 
     private static boolean wellFormed(@Nullable String hash) {

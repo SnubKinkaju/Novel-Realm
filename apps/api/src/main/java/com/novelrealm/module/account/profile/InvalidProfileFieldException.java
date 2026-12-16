@@ -1,7 +1,7 @@
 package com.novelrealm.module.account.profile;
 
 /**
- * A profile field is invalid once cleaned: a pseudo out of bounds, preferences that are not a JSON object or too large.
+ * A profile field is invalid once cleaned: a pseudo out of bounds, or a language tag of another shape.
  */
 class InvalidProfileFieldException extends com.novelrealm.platform.web.ApiException {
 

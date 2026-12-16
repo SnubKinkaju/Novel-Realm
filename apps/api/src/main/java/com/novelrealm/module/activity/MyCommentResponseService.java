@@ -5,34 +5,33 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 
 /**
  * Places the messages of a page of the feed in their novel and chapter, in one batch per kind, and quotes the passage
- * a passage comment hangs on: without it, the message reads out of context. A passage comment keeps the start of its
- * block when it is written, and the text of no chapter is read for it. One written before is placed as it was: the
- * texts load for its chapter only, and its anchor resolves on the current text, as the reader does. On a chapter read
- * on its site, which the server holds no text of, it stands where it was written, without an excerpt.
+ * a passage comment hangs on: without it, the message reads out of context. A passage comment stands where it was
+ * written, with the start of its block it kept then; the server holds no text of a chapter, so one written before the
+ * excerpts were kept has none.
  */
 @Service
 class MyCommentResponseService {
 
-    /** Enough to recognise the paragraph, not to read it again: the length of the excerpt a comment keeps. */
-    private static final int EXCERPT_LENGTH = 150;
-    private static final String ELLIPSIS = "…";
-
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final NovelCatalogService novelCatalog;
+    private final LocatorService locators;
 
-    MyCommentResponseService(ChapterCatalogService chapterCatalog, NovelCatalogService novelCatalog) {
+    MyCommentResponseService(
+            ChapterLookupService chapterCatalog, NovelCatalogService novelCatalog, LocatorService locators) {
         this.chapterCatalog = chapterCatalog;
         this.novelCatalog = novelCatalog;
+        this.locators = locators;
     }
 
     /** The responses of these messages, in their order; a message whose chapter is gone meanwhile is left out. */
@@ -41,7 +40,8 @@ class MyCommentResponseService {
                 comments.stream().map(AuthoredCommentProjection::chapterId).collect(Collectors.toSet()));
         Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(
                 chapters.values().stream().map(ChapterResponse::novelId).collect(Collectors.toSet()));
-        Places places = new Places(chapters, novels, blocksOfPassageChapters(comments));
+        LocatorProjection located = locators.locate(chapters.values(), ChapterResponse::novelId, ChapterResponse::id);
+        Places places = new Places(chapters, novels, located);
 
         return comments.stream()
                 .filter(comment -> places.contain(comment.chapterId()))
@@ -49,37 +49,8 @@ class MyCommentResponseService {
                 .toList();
     }
 
-    private Map<Long, List<String>> blocksOfPassageChapters(List<AuthoredCommentProjection> comments) {
-        List<Long> chapterIds = comments.stream()
-                .filter(AuthoredCommentProjection::needsText)
-                .map(AuthoredCommentProjection::chapterId)
-                .distinct()
-                .toList();
-        if (chapterIds.isEmpty()) {
-            return Map.of();
-        }
-
-        return chapterCatalog.contentsByIds(chapterIds).entrySet().stream()
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey, content -> ChapterCatalogService.splitBlocks(content.getValue())));
-    }
-
-    private static String excerptOf(@Nullable String block) {
-        String cleaned = Objects.requireNonNullElse(block, "").strip();
-
-        if (cleaned.length() <= EXCERPT_LENGTH) {
-            return cleaned;
-        }
-
-        return cleaned.substring(0, EXCERPT_LENGTH - ELLIPSIS.length()) + ELLIPSIS;
-    }
-
-    /** The block a passage comment points at and the start of that block, both null on a chapter comment. */
-    private record Passage(@Nullable Integer blockIndex, @Nullable String excerpt) {
-    }
-
     private record Places(
-            Map<Long, ChapterResponse> chapters, Map<Long, NovelResponse> novels, Map<Long, List<String>> blocks) {
+            Map<Long, ChapterResponse> chapters, Map<Long, NovelResponse> novels, LocatorProjection located) {
 
         boolean contain(Long chapterId) {
             ChapterResponse chapter = chapters.get(chapterId);
@@ -90,9 +61,6 @@ class MyCommentResponseService {
         MyCommentResponse describe(AuthoredCommentProjection comment) {
             ChapterResponse chapter = Objects.requireNonNull(chapters.get(comment.chapterId()));
             NovelResponse novel = Objects.requireNonNull(novels.get(chapter.novelId()));
-            Passage passage = comment.needsText()
-                    ? resolvedPassage(comment, blocks.get(comment.chapterId()))
-                    : new Passage(comment.storedBlockIndex(), comment.storedExcerpt());
 
             return new MyCommentResponse(
                     comment.kind(),
@@ -108,41 +76,14 @@ class MyCommentResponseService {
                     chapter.id(),
                     chapter.chapterNumber(),
                     chapter.title(),
-                    passage.blockIndex(),
-                    passage.excerpt(),
+                    comment.storedBlockIndex(),
+                    comment.storedExcerpt(),
                     comment.createdAt(),
                     comment.storedTextHash(),
                     comment.storedPrevHash(),
-                    comment.storedNextHash());
-        }
-
-        /** Where the passage stands in the current text, and its start, or nothing for a passage gone. */
-        private static Passage resolvedPassage(
-                AuthoredCommentProjection comment, @Nullable List<String> chapterBlocks) {
-            if (chapterBlocks != null && chapterBlocks.isEmpty()) {
-                return new Passage(comment.storedBlockIndex(), null);
-            }
-
-            Integer blockIndex = resolvedBlockIndex(comment, chapterBlocks);
-
-            return chapterBlocks == null || blockIndex == null
-                    ? new Passage(null, null)
-                    : new Passage(blockIndex, excerptOf(chapterBlocks.get(blockIndex)));
-        }
-
-        /** Where the passage stands in the current text, or null for a chapter comment or a passage gone. */
-        private static @Nullable Integer resolvedBlockIndex(
-                AuthoredCommentProjection comment, @Nullable List<String> chapterBlocks) {
-            Integer storedIndex = comment.storedBlockIndex();
-
-            if (!comment.onPassage() || chapterBlocks == null || storedIndex == null) {
-                return null;
-            }
-
-            int index = ChapterCatalogService
-                    .resolveBlock(chapterBlocks, storedIndex, comment.storedTextHash())
-                    .blockIndex();
-            return index < 0 ? null : index;
+                    comment.storedNextHash(),
+                    located.novel(novel.id(), chapter.id()),
+                    located.chapter(chapter.id()));
         }
     }
 }

@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -49,16 +51,19 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
+    private final LocatorService locators;
     private final ApplicationEventPublisher events;
 
     NotificationService(
             NotificationRepository notificationRepository,
             UserDirectoryService userDirectory,
             NovelCatalogService novelCatalog,
+            LocatorService locators,
             ApplicationEventPublisher events) {
         this.notificationRepository = notificationRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
+        this.locators = locators;
         this.events = events;
     }
 
@@ -118,14 +123,6 @@ public class NotificationService {
     @Transactional(readOnly = true)
     List<Long> unreadIds(String email, List<Long> ids) {
         return notificationRepository.findUnreadIds(userDirectory.requireIdByEmail(email), ids);
-    }
-
-    @Transactional
-    NotificationReadResponse markChapterRead(String email, Long chapterId) {
-        Long userId = lockBell(email);
-        int marked = notificationRepository.markChapterRead(userId, chapterId);
-
-        return readResult(userId, marked);
     }
 
     @Transactional
@@ -194,7 +191,8 @@ public class NotificationService {
         return new PageLabels(
                 actorIds.isEmpty() ? Map.of() : userDirectory.cardsByIds(actorIds),
                 novelIds.isEmpty() ? Map.of() : novelCatalog.novelsByIds(novelIds),
-                chapterIds.isEmpty() ? Map.of() : chapterTitlesByIds(chapterIds), openExcerpts);
+                chapterIds.isEmpty() ? Map.of() : chapterTitlesByIds(chapterIds), openExcerpts,
+                locators.locate(notifications, NotificationEntity::getNovelId, NotificationEntity::getChapterId));
     }
 
     private Map<Long, ChapterTitleProjection> chapterTitlesByIds(Collection<Long> chapterIds) {
@@ -215,7 +213,8 @@ public class NotificationService {
             Map<Long, UserCardProjection> actors,
             Map<Long, NovelResponse> novels,
             Map<Long, ChapterTitleProjection> chapters,
-            Set<Long> openExcerpts) {
+            Set<Long> openExcerpts,
+            LocatorProjection located) {
 
         NotificationResponse describe(NotificationEntity notification) {
             Optional<UserCardProjection> actor = find(actors, notification.getActorId());
@@ -241,7 +240,9 @@ public class NotificationService {
                     openExcerpts.contains(notification.getId()) ? notification.getExcerpt() : null,
                     notification.getEventCount(),
                     notification.isRead(),
-                    notification.getCreatedAt());
+                    notification.getCreatedAt(),
+                    novel.isPresent() ? located.novel(notification.getNovelId(), notification.getChapterId()) : null,
+                    chapter.isPresent() ? located.chapter(notification.getChapterId()) : null);
         }
 
         private static <T> Optional<T> find(Map<Long, T> labels, @Nullable Long id) {

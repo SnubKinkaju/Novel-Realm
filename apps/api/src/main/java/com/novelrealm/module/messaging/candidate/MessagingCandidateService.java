@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.candidate.MessagingCandidateResponse.MessagingReach;
 import com.novelrealm.module.messaging.conversation.ConversationService;
@@ -45,13 +46,22 @@ public class MessagingCandidateService {
     /** The novels the viewer reads that the member shows in public, as the suggestions of readers count them. */
     private static final String COMMON_NOVELS = """
             WITH mine AS (
-                SELECT novel_id, CASE status WHEN 'READING' THEN 3 WHEN 'COMPLETED' THEN 2 ELSE 1 END AS weight
-                FROM library_entry WHERE user_id = :viewer
+                SELECT e.novel_id, max(CASE WHEN r.latest > now() - interval '30 days' THEN 3
+                    WHEN r.latest IS NOT NULL THEN 2 ELSE 1 END) AS weight
+                FROM member_novel mn JOIN novel_editions e ON e.id = mn.edition_id
+                LEFT JOIN LATERAL (SELECT max(coalesce(mc.finished_at, mc.last_read_at,
+                        to_timestamp(mc.read_changed_at / 1000.0))) AS latest
+                    FROM member_chapter mc WHERE mc.member_novel_id = mn.id AND mc.read) r ON true
+                WHERE mn.user_id = :viewer AND mn.favorite_at IS NOT NULL
+                GROUP BY e.novel_id
             ),
             theirs AS (
-                SELECT cn.novel_id FROM social_shared_shelf s
+                SELECT e.novel_id FROM social_shared_shelf s
                     JOIN social_preference p ON p.user_id = s.user_id AND p.share_library
-                    JOIN category_novel cn ON cn.category_id = s.shelf_id
+                    JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
+                    JOIN member_novel_category x ON x.category_id = c.id AND x.member
+                    JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
+                    JOIN novel_editions e ON e.id = mn.edition_id
                 WHERE s.user_id = :member
                 UNION SELECT novel_id FROM social_showcase WHERE user_id = :member
                 UNION SELECT novel_id FROM review WHERE user_id = :member
@@ -68,9 +78,11 @@ public class MessagingCandidateService {
     private static final int COMMON_SHOWN = 3;
 
     private final JdbcClient jdbc;
+    private final LocatorService locators;
 
-    MessagingCandidateService(JdbcClient jdbc) {
+    MessagingCandidateService(JdbcClient jdbc, LocatorService locators) {
         this.jdbc = jdbc;
+        this.locators = locators;
     }
 
     @Transactional(readOnly = true)
@@ -110,13 +122,18 @@ public class MessagingCandidateService {
     private CommonNovelsResponse commonNovels(long viewer, long member) {
         var rows = jdbc.sql(COMMON_NOVELS).param("viewer", viewer).param("member", member).param("shown", COMMON_SHOWN)
                 .query((r, i) -> new CommonRow(new CommonNovelsResponse.CommonNovel(r.getLong("id"), r.getString("title"),
-                        r.getString("cover_url")), r.getLong("total"))).list();
+                        r.getString("cover_url"), null), r.getLong("total"))).list();
 
         if (rows.isEmpty()) {
             return CommonNovelsResponse.NONE;
         }
 
-        return new CommonNovelsResponse(rows.getFirst().total(), rows.stream().map(CommonRow::novel).toList());
+        var located = locators.locate(rows, row -> row.novel().id());
+
+        return new CommonNovelsResponse(rows.getFirst().total(), rows.stream().map(CommonRow::novel)
+                .map(novel -> new CommonNovelsResponse.CommonNovel(novel.id(), novel.title(), novel.coverUrl(),
+                        located.novel(novel.id())))
+                .toList());
     }
 
     private static MessagingCandidateResponse candidate(ResultSet r) throws SQLException {

@@ -138,12 +138,7 @@ class MemberCommentsService {
 
         /** The anchor of a passage comment as stored, with the start of its block when it was kept. */
         record Anchor(@Nullable Integer storedIndex, @Nullable String hash, @Nullable String prevHash,
-                @Nullable String nextHash, @Nullable String excerpt) {
-
-            boolean kept() {
-                return excerpt != null;
-            }
-        }
+                @Nullable String nextHash, @Nullable String excerpt) {}
 
         record Content(@Nullable String body, @Nullable String gifUrl, @Nullable String gifPreviewUrl) {}
 

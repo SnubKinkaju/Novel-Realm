@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import tools.jackson.databind.json.JsonMapper;
+
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
 import com.novelrealm.module.notification.bell.NotificationResponse;
@@ -34,6 +39,10 @@ class PushDispatchListenerTest {
 
     private static final long RECIPIENT = 1L;
     private static final long NOTIFICATION = 5L;
+    private static final NovelRefResponse NOVEL_REF =
+            new NovelRefResponse(3L, 30L, "royalroad", "/fiction/30", "en", "Le roman", null);
+    private static final ChapterRefResponse CHAPTER_REF =
+            new ChapterRefResponse(4L, "/fiction/30/chapter/4", new BigDecimal("7.5"), 7, "Le pont");
     private static final NotificationCreatedEvent REPLY =
             new NotificationCreatedEvent(NOTIFICATION, RECIPIENT, NotificationType.COMMENT_REPLY);
 
@@ -95,16 +104,15 @@ class PushDispatchListenerTest {
     }
 
     @Test
-    void newChaptersWaitForTheDeviceToBeAwake() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.NEW_CHAPTER)).thenReturn(List.of("a"));
-        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.NEW_CHAPTER)));
+    void thePushLocatesTheNovelAndTheChapterAsTheBellDoes() {
+        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
-        listener.onCreated(new NotificationCreatedEvent(NOTIFICATION, RECIPIENT, NotificationType.NEW_CHAPTER));
+        listener.onCreated(REPLY);
 
-        assertThat(sent).singleElement().satisfies(request -> {
-            assertThat(request.urgent()).isFalse();
-            assertThat(request.collapseKey()).isEqualTo(PushDispatchListener.CHAPTERS);
-        });
+        Map<String, String> data = sent.getFirst().data();
+        assertThat(JsonMapper.shared().readValue(data.get("novelRef"), NovelRefResponse.class)).isEqualTo(NOVEL_REF);
+        assertThat(JsonMapper.shared().readValue(data.get("chapterRef"), ChapterRefResponse.class)).isEqualTo(CHAPTER_REF);
     }
 
     @Test
@@ -206,6 +214,6 @@ class PushDispatchListenerTest {
 
     private static NotificationResponse notification(NotificationType type, boolean read) {
         return new NotificationResponse(NOTIFICATION, 41L, type, 2L, "Bob", null, 3L, "Le roman", "/cover.png", 4L, 7,
-                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, read, Instant.EPOCH);
+                "Le pont", SourceKind.PASSAGE_COMMENT, 9L, 12, "Bien vu", 1, read, Instant.EPOCH, NOVEL_REF, CHAPTER_REF);
     }
 }

@@ -89,16 +89,16 @@ class SheetControllerTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            source   | "Romans"                             | source              | INVALID_FORMAT
-            source   | ""                                   | source              | FIELD_REQUIRED
-            address  | " "                                  | address             | FIELD_REQUIRED
-            language | "french"                             | language            | INVALID_FORMAT
-            title    | " "                                  | title               | FIELD_REQUIRED
-            coverUrl | "http://img.example/a.jpg"           | coverUrl            | INVALID_FORMAT
-            genres   | [" "]                                | genres[0]           | FIELD_REQUIRED
-            chapters | null                                 | chapters            | FIELD_REQUIRED
-            chapters | [{"address": ""}]                    | chapters[0].address | FIELD_REQUIRED
-            chapters | [{"address": "a", "number": -1}]     | chapters[0].number  | VALUE_TOO_SMALL
+            source     | "Romans"                           | source              | INVALID_FORMAT
+            source     | ""                                 | source              | FIELD_REQUIRED
+            address    | " "                                | address             | FIELD_REQUIRED
+            language   | "french"                           | language            | INVALID_FORMAT
+            title      | " "                                | title               | FIELD_REQUIRED
+            coverUrl   | "http://img.example/a.jpg"         | coverUrl            | INVALID_FORMAT
+            joinWorkId | 0                                  | joinWorkId          | INVALID_ID
+            chapters   | null                               | chapters            | FIELD_REQUIRED
+            chapters   | [{"address": ""}]                  | chapters[0].address | FIELD_REQUIRED
+            chapters   | [{"address": "a", "number": -1}]   | chapters[0].number  | VALUE_TOO_SMALL
             """)
     void refusesAReportOutOfShape(String field, String value, String path, String code) {
         String report = report(Map.of(field, value));

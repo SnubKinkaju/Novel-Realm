@@ -22,7 +22,7 @@ class ExtensionIndexClientTest {
         ExtensionIndexResponse index = client.readIndex();
 
         assertThat(index.sites()).extracting(IndexedSite::key)
-                .containsExactly("chikari", "romans", "polyglot", "altered");
+                .containsExactly("chikari", "romans", "polyglot", "altered", "romans-be");
         assertThat(index.sites().getFirst().path()).isEqualTo("sites/en/chikari.json");
     }
 
@@ -30,7 +30,17 @@ class ExtensionIndexClientTest {
     void readsASiteFileRelativeToTheIndexWithTheHostOfItsBaseAddress() throws IOException {
         ExtensionSiteResponse chikari = client.readSite(entry("chikari"));
 
-        assertThat(chikari).isEqualTo(new ExtensionSiteResponse("chikari", "en", Set.of("chikari.moe")));
+        assertThat(chikari).isEqualTo(new ExtensionSiteResponse("chikari", "chikari", "en", Set.of("chikari.moe")));
+    }
+
+    @Test
+    void keysAVariantSiteUnderTheFamilyItsIdentityNames() throws IOException {
+        ExtensionSiteResponse variant = client.readSite(entry("romans-be"));
+        ExtensionSiteResponse romans = client.readSite(entry("romans"));
+
+        assertThat(variant.key()).isEqualTo("romans-be");
+        assertThat(variant.family()).isEqualTo("romans");
+        assertThat(romans.family()).isEqualTo("romans");
     }
 
     @Test
@@ -39,6 +49,16 @@ class ExtensionIndexClientTest {
 
         assertThat(romans.language()).isEqualTo("fr");
         assertThat(romans.hosts()).containsExactlyInAnyOrder("www.romans.example", "romans-miroir.example");
+    }
+
+    @Test
+    void readsTheHttpsHostsOfTheCoversOfASiteApartFromItsHosts() throws IOException {
+        ExtensionSiteResponse romans = client.readSite(entry("romans"));
+        ExtensionSiteResponse chikari = client.readSite(entry("chikari"));
+
+        assertThat(romans.coverHosts()).containsExactly("www.romanscdn.example");
+        assertThat(romans.hosts()).doesNotContain("www.romanscdn.example");
+        assertThat(chikari.coverHosts()).isEmpty();
     }
 
     @Test

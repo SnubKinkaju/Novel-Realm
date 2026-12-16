@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,12 +73,12 @@ class PushDeviceServiceTest {
         devices.register(ALICE, request(TOKEN, true, false));
 
         assertThat(devices.tokensShowing(alice, NotificationType.MENTION)).isEmpty();
-        assertThat(devices.tokensShowing(alice, NotificationType.NEW_CHAPTER)).containsExactly(TOKEN);
+        assertThat(devices.tokensShowing(alice, NotificationType.REACTION)).containsExactly(TOKEN);
     }
 
     @Test
     void theReactionsRingOnTheirOwnChannel() {
-        devices.register(ALICE, new PushDeviceRequest(TOKEN, true, true, false, true, "1.5.0"));
+        devices.register(ALICE, new PushDeviceRequest(TOKEN, true, true, false, "1.5.0", null));
 
         assertThat(devices.tokensShowing(alice, NotificationType.REACTION)).isEmpty();
         assertThat(devices.tokensShowing(alice, NotificationType.COMMENT_REPLY)).containsExactly(TOKEN);
@@ -140,8 +141,23 @@ class PushDeviceServiceTest {
         assertThat(deviceRepository.findByToken("recent")).isPresent();
     }
 
+    @Test
+    void aSyncRingsEveryDeviceButTheOneThatPushedItAndARegistrationWithoutSyncKeepsItsId() {
+        UUID phone = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+        UUID tablet = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+        devices.register(ALICE, new PushDeviceRequest(TOKEN, false, true, true, "1.5.0", phone));
+        devices.register(ALICE, new PushDeviceRequest("tablet", true, true, true, "1.5.0", tablet));
+        devices.register(ALICE, request("old-app", true, true));
+
+        devices.register(ALICE, request(TOKEN, false, true));
+
+        assertThat(devices.tokensExcept(alice, phone)).containsExactlyInAnyOrder("tablet", "old-app");
+        assertThat(devices.tokensExcept(alice, tablet)).containsExactlyInAnyOrder(TOKEN, "old-app");
+        assertThat(devices.tokensExcept(bob, phone)).isEmpty();
+    }
+
     private static PushDeviceRequest request(String token, boolean notificationsEnabled, boolean socialEnabled) {
-        return new PushDeviceRequest(token, notificationsEnabled, socialEnabled, true, true, "1.5.0");
+        return new PushDeviceRequest(token, notificationsEnabled, socialEnabled, true, "1.5.0", null);
     }
 
     private long insertUser(String pseudo) {

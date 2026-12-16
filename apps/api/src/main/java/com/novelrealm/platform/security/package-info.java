@@ -1,5 +1,5 @@
 /** The security filter chain, the tokens and their cookie. */
-@ApplicationModule(displayName = "Security", allowedDependencies = {})
+@ApplicationModule(displayName = "Security", allowedDependencies = "platform.web")
 @NullMarked
 package com.novelrealm.platform.security;
 

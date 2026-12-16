@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -24,8 +26,10 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 
 class JwtAuthenticationFilterTest {
 
@@ -90,6 +94,20 @@ class JwtAuthenticationFilterTest {
 
         assertThat(signedIn()).isNull();
         assertThat(chain.getRequest()).isSameAs(request);
+        assertThat(request.getAttribute(ApiEntryPointAdapter.ACCOUNT_DELETED)).isNull();
+    }
+
+    @Test
+    void theTokenOfADeletedAccountMarksTheRequestForTheEntryPoint() throws ServletException, IOException {
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN);
+        OAuth2Error deleted = new SessionJwtValidator(subject -> Optional.empty())
+                .validate(token(Instant.now())).getErrors().iterator().next();
+        when(jwtService.decode(TOKEN)).thenThrow(new JwtValidationException("refused", List.of(deleted)));
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(signedIn()).isNull();
+        assertThat(request.getAttribute(ApiEntryPointAdapter.ACCOUNT_DELETED)).isEqualTo(true);
     }
 
     private static @Nullable Authentication signedIn() {

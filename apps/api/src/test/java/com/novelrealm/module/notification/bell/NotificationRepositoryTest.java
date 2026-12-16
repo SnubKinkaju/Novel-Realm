@@ -170,17 +170,11 @@ class NotificationRepositoryTest {
         long foreign = notify(other);
         MessagePostedEvent passage = new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, 1L, actor, chapter, 0, "Hi");
         long mention = entities.persistAndFlush(new NotificationEntity(NotificationType.MENTION, recipient, novel, passage)).getId();
-        long publication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, chapter, 2)).getId();
-        long adjacent = insertChapter(4, "Next");
-        long nextPublication = entities.persistAndFlush(NotificationEntity.newChapters(recipient, novel, adjacent, 1)).getId();
-        List<Long> posted = List.of(reply, group, foreign, mention, publication, nextPublication, -1L);
+        List<Long> posted = List.of(reply, group, foreign, mention, -1L);
 
         assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isEqualTo(2);
         assertThat(notifications.markCommentRead(recipient, SourceKind.CHAPTER_COMMENT, 1L)).isZero();
-        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, publication, nextPublication);
-        assertThat(notifications.markChapterRead(recipient, chapter)).isEqualTo(1);
-        assertThat(notifications.markChapterRead(recipient, chapter)).isZero();
-        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactlyInAnyOrder(mention, nextPublication);
+        assertThat(notifications.findUnreadIds(recipient, posted)).containsExactly(mention);
         assertThat(notifications.findUnreadIds(other, posted)).containsExactly(foreign);
     }
 
@@ -248,8 +242,8 @@ class NotificationRepositoryTest {
     private long insertNovel() {
         return insert("""
                 WITH novel AS (
-                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                    VALUES ('Novel', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES ('Novel', 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """, Map.of());
@@ -257,8 +251,8 @@ class NotificationRepositoryTest {
 
     private long insertChapter(int number, String title) {
         return insert("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, :number, :title, 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, :number, :title, now(), '/c/' || :number
                 FROM novel_editions WHERE novel_id = :novelId RETURNING id
                 """, Map.of("novelId", novel, "number", number, "title", title));
     }

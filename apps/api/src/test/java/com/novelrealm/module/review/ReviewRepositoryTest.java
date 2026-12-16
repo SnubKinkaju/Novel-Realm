@@ -86,8 +86,8 @@ class ReviewRepositoryTest {
 
     private long novel(String slug) {
         return insert("""
-                INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                VALUES (:name, 'Title ' || :name, 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id
+                INSERT INTO novels (title, author, created_at, updated_at)
+                VALUES ('Title ' || :name, 'Author', now(), now()) RETURNING id
                 """, slug);
     }
 

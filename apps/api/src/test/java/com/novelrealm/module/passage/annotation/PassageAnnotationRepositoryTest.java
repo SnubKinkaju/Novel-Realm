@@ -247,13 +247,13 @@ class PassageAnnotationRepositoryTest {
     private long chapter() {
         return ((Number) entities.getEntityManager().createNativeQuery("""
                         WITH novel AS (
-                            INSERT INTO novels (slug, title, author, description, status, created_at, updated_at)
-                            VALUES ('novel', 'Title', 'Author', 'Description', 'ONGOING', now(), now()) RETURNING id),
+                            INSERT INTO novels (title, author, created_at, updated_at)
+                            VALUES ('Title', 'Author', now(), now()) RETURNING id),
                         edition AS (
                             INSERT INTO novel_editions (novel_id, source, address, language)
                             SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id, id)
-                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                        SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now() FROM edition RETURNING id
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                        SELECT novel_id, id, 1, 'Chapter', now(), '/c/1' FROM edition RETURNING id
                         """)
                 .getSingleResult()).longValue();
     }

@@ -59,7 +59,8 @@ class EmailCaseGateTest {
 
         String ownerToken = token(login(OWNER, "owner-password-1"));
 
-        assertThat(status(get("/api/admin/ingestion/status"), ownerToken)).isEqualTo(200);
+        assertThat(status(post("/api/admin/works/merge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"keptNovelId\": 1, \"absorbedNovelId\": 1}"), ownerToken)).isEqualTo(400);
     }
 
     @Test

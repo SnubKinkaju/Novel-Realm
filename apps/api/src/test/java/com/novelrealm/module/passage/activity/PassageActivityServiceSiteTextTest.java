@@ -15,22 +15,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository.ReactionTallyProjection;
-import com.novelrealm.module.passage.annotation.PassageHashValidator;
-import com.novelrealm.module.passage.annotation.PassageProperties;
 
 /**
- * The reactions of a member reading a chapter on its site, whose text the server holds not, or holds as it was before
- * the site moved or edited it: the app removes a reaction by the anchor it was stored with, and adds one with the
- * anchor of the text the member reads.
+ * The reactions of a member reading a chapter on its site, whose text the server never holds, which the site may have
+ * moved or edited since a reaction was stored: the app removes a reaction by the anchor it was stored with, and adds
+ * one with the anchor of the text the member reads.
  */
 class PassageActivityServiceSiteTextTest {
 
@@ -39,25 +38,24 @@ class PassageActivityServiceSiteTextTest {
     private static final long SITE_CHAPTER_ID = 4L;
     private static final long HELD_CHAPTER_ID = 5L;
     private static final String HEART = "❤️";
-    private static final String BEFORE = ChapterCatalogService.hashBlock("Before.");
-    private static final String TYPO = ChapterCatalogService.hashBlock("She waved, smilling.");
-    private static final String FIXED = ChapterCatalogService.hashBlock("She waved, smiling.");
-    private static final String AFTER = ChapterCatalogService.hashBlock("After.");
+    private static final String BEFORE = BlockHashes.of("Before.");
+    private static final String TYPO = BlockHashes.of("She waved, smilling.");
+    private static final String FIXED = BlockHashes.of("She waved, smiling.");
+    private static final String AFTER = BlockHashes.of("After.");
     private static final Collection<Long> NOBODY = HiddenMembersProjection.none().asParameter();
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final PassageHashValidator hashValidator = new PassageHashValidator(new PassageProperties(true, false));
     private final PassageActivityService service = new PassageActivityService(
-            annotationRepository, new PassageAnchorService(chapterCatalog, hashValidator), userDirectory);
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory);
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(userDirectory.hiddenFrom(READER_ID)).thenReturn(HiddenMembersProjection.none());
-        when(chapterCatalog.requireContent(SITE_CHAPTER_ID)).thenReturn("");
-        when(chapterCatalog.requireContent(HELD_CHAPTER_ID)).thenReturn("Before.\nShe waved, smilling.\nAfter.");
+        when(chapterCatalog.exists(SITE_CHAPTER_ID)).thenReturn(true);
+        when(chapterCatalog.exists(HELD_CHAPTER_ID)).thenReturn(true);
     }
 
     @Test
@@ -92,7 +90,7 @@ class PassageActivityServiceSiteTextTest {
     }
 
     @Test
-    void answersWithTheReactionAddedOnATextTheSiteMovedSinceTheServerTookIt() {
+    void storesTheReactionAtTheIndexTheAppSentOnATextTheSiteMoved() {
         Anchor shifted = new Anchor(HELD_CHAPTER_ID, 2, TYPO, BEFORE, AFTER);
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
         when(annotationRepository.findReactions(shifted, READER_ID)).thenReturn(List.of());
@@ -104,12 +102,12 @@ class PassageActivityServiceSiteTextTest {
         verify(annotationRepository).save(saved.capture());
         assertThat(saved.getValue().anchor()).isEqualTo(shifted);
         assertThat(response.myReactions()).containsExactly(HEART);
-        assertThat(hashValidator.drifts()).isEqualTo(1);
+        assertThat(response.blockIndex()).isEqualTo(2);
     }
 
     @Test
     void addsTheReactionOfALineOfARunOfIdenticalLinesWithoutRemovingTheOneOnAnotherLine() {
-        String ding = ChapterCatalogService.hashBlock("[Ding!]");
+        String ding = BlockHashes.of("[Ding!]");
         Anchor third = new Anchor(SITE_CHAPTER_ID, 3, ding, ding, ding);
         Anchor first = new Anchor(SITE_CHAPTER_ID, 1, ding, ding, ding);
         when(annotationRepository.findReactions(first, READER_ID))
@@ -125,7 +123,7 @@ class PassageActivityServiceSiteTextTest {
     }
 
     @Test
-    void comparesNothingWhenItRemovesAReactionOfAnotherText() {
+    void removesAReactionOfAnotherTextWithoutStoringOne() {
         Anchor rewritten = new Anchor(HELD_CHAPTER_ID, 1, FIXED, BEFORE, AFTER);
         when(annotationRepository.findReactions(rewritten, READER_ID))
                 .thenReturn(List.of(PassageAnnotationEntity.reaction(READER_ID, rewritten, HEART)));
@@ -133,8 +131,7 @@ class PassageActivityServiceSiteTextTest {
         service.react(EMAIL, HELD_CHAPTER_ID, request(rewritten));
 
         verify(annotationRepository).deleteAll(any());
-        assertThat(hashValidator.mismatches()).isZero();
-        assertThat(hashValidator.drifts()).isZero();
+        verify(annotationRepository, never()).save(any());
     }
 
     private static ReactToPassageRequest request(Anchor anchor) {

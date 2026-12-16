@@ -1,12 +1,17 @@
 package com.novelrealm.module.social.feed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -16,9 +21,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 /**
@@ -31,13 +39,17 @@ class SocialFeedServiceTest {
 
     private static final int STRANGERS = 40;
     private static final int POSTS_PER_STRANGER = 3;
+    private static final int BOOKS = 6;
     private static final Instant START = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(1, ChronoUnit.DAYS);
 
     @Autowired private SocialFeedService feed;
     @Autowired private JdbcClient jdbc;
     @Autowired private TransactionTemplate transactions;
+    @MockitoSpyBean private LocatorService locators;
 
     private final List<Long> users = new ArrayList<>();
+    private final List<Long> novels = new ArrayList<>();
+    private long viewer;
     private String viewerEmail;
     private long olderFollowed;
     private long own;
@@ -45,7 +57,7 @@ class SocialFeedServiceTest {
 
     @BeforeEach
     void prepare() {
-        long viewer = member();
+        viewer = member();
         long followed = member();
         long requested = member();
         viewerEmail = jdbc.sql("SELECT email FROM users WHERE id = ?").param(viewer).query(String.class).single();
@@ -71,6 +83,24 @@ class SocialFeedServiceTest {
     @AfterEach
     void clean() {
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
+        Works.remove(jdbc, novels);
+    }
+
+    @Test
+    void aPageOfPostsOnManyBooksLocatesThemInOneBatch() {
+        for (int book = 0; book < BOOKS; book++) {
+            long chapter = chapterOfANewBook(book);
+            jdbc.sql("""
+                    INSERT INTO social_post(author_id, kind, body, novel_id, chapter_id, published_at)
+                    SELECT ?, 'NOTE', 'On a book', novel_id, id, now() FROM chapters WHERE id = ?
+                    """).params(viewer, chapter).update();
+        }
+
+        CursorPageResponse<SocialPostResponse> page = feed.feed(viewerEmail, "following", null, 20);
+
+        assertThat(page.items()).filteredOn(post -> post.book() != null).hasSize(BOOKS)
+                .allSatisfy(post -> assertThat(Objects.requireNonNull(post.book()).chapterRef()).isNotNull());
+        verify(locators, times(1)).locate(anyCollection(), any(), any());
     }
 
     @Test
@@ -109,6 +139,22 @@ class SocialFeedServiceTest {
         users.add(id);
 
         return id;
+    }
+
+    private long chapterOfANewBook(int book) {
+        long novel = jdbc.sql("""
+                INSERT INTO novels(title, author, created_at, updated_at)
+                VALUES (?, 'Writer', now(), now()) RETURNING id
+                """).param("Book " + book).query(Long.class).single();
+        novels.add(novel);
+
+        return jdbc.sql("""
+                WITH edition AS (
+                    INSERT INTO novel_editions (novel_id, source, address, language)
+                    VALUES (?, 'legacy', 'feed-' || ?, 'en') RETURNING id, novel_id)
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, address, created_at)
+                SELECT novel_id, id, 1, 'One', '/chapter/1', now() FROM edition RETURNING id
+                """).params(novel, novel).query(Long.class).single();
     }
 
     private long post(long author, int minute) {

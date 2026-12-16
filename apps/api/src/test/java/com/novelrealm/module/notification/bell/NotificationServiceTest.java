@@ -30,9 +30,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.locator.LocatorServiceTest.FixedLocators;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
@@ -64,11 +64,14 @@ class NotificationServiceTest {
     @Mock
     private ApplicationEventPublisher events;
 
+    private final FixedLocators locators = new FixedLocators();
+
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService(notificationRepository, userDirectory, novelCatalog, events);
+        service = new NotificationService(notificationRepository, userDirectory, novelCatalog, locators.service(),
+                events);
         lenient().when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(USER_ID);
     }
 
@@ -77,10 +80,10 @@ class NotificationServiceTest {
         bellOf(notification("Bien vu"));
         when(userDirectory.cardsByIds(anyCollection()))
                 .thenReturn(Map.of(ACTOR_ID, new UserCardProjection(ACTOR_ID, "Bob", "/uploads/avatars/bob.png")));
-        when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(
-                NOVEL_ID, "Le roman", "Author", "Description", "/cover.png", NovelStatus.ONGOING, Instant.EPOCH)));
+        when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(NOVEL_ID, new NovelResponse(NOVEL_ID, "Le roman", "Author", "/cover.png", Instant.EPOCH)));
         when(notificationRepository.findChapterTitles(anyCollection()))
                 .thenReturn(List.of(new ChapterTitle(CHAPTER_ID, 7, "Le pont")));
+        var chapter = locators.chapter(CHAPTER_ID, NOVEL_ID, 30L);
 
         NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
 
@@ -97,6 +100,9 @@ class NotificationServiceTest {
         assertThat(line.commentKind()).isEqualTo(SourceKind.CHAPTER_COMMENT);
         assertThat(line.excerpt()).isEqualTo("Bien vu");
         assertThat(line.read()).isFalse();
+        assertThat(line.novelRef()).isEqualTo(locators.editionOf(CHAPTER_ID));
+        assertThat(line.chapterRef()).isEqualTo(chapter);
+        assertThat(locators.lookups()).isOne();
     }
 
     @Test
@@ -112,6 +118,8 @@ class NotificationServiceTest {
         assertThat(line.actorPseudo()).isNull();
         assertThat(line.novelTitle()).isNull();
         assertThat(line.chapterTitle()).isNull();
+        assertThat(line.novelRef()).isNull();
+        assertThat(line.chapterRef()).isNull();
         assertThat(line.excerpt()).isEqualTo("Bien vu");
     }
 
@@ -201,11 +209,11 @@ class NotificationServiceTest {
         NotificationEntity notification = notification("Hello");
         notification.markRead();
         when(notificationRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.of(notification));
-        when(notificationRepository.countByUserIdAndReadFalse(USER_ID)).thenReturn(2L);
 
         service.markRead(EMAIL, 9L);
         service.markAllRead(EMAIL);
-        assertThat(service.markChapterRead(EMAIL, CHAPTER_ID)).isEqualTo(new NotificationReadResponse(0, 2L));
+
+        assertThat(notification.isRead()).isTrue();
         verifyNoInteractions(events);
     }
 

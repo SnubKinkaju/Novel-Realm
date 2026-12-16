@@ -1,6 +1,6 @@
 /**
- * Novels, their editions and chapters, genres, chapter blocks, the sheets members report from the sources, and the
- * merges of works by the administrators.
+ * Novels, their editions and chapters without their text, the sheets members report from the sources, and the merges
+ * of works by the administrators.
  */
 @ApplicationModule(
     displayName = "Catalog",

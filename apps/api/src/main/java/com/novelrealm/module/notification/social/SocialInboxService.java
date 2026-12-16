@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.notification.bell.NotificationErrorKind;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.social.SocialInboxResponse.SocialNoticeResponse;
@@ -38,11 +39,13 @@ class SocialInboxService {
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
     private final NotificationService bell;
+    private final LocatorService locators;
 
-    SocialInboxService(JdbcClient jdbc, UserDirectoryService directory, NotificationService bell) {
+    SocialInboxService(JdbcClient jdbc, UserDirectoryService directory, NotificationService bell, LocatorService locators) {
         this.jdbc = jdbc;
         this.directory = directory;
         this.bell = bell;
+        this.locators = locators;
     }
 
     /**
@@ -56,16 +59,18 @@ class SocialInboxService {
         var rows = jdbc.sql(ENTRIES + """
                 SELECT e.id, e.seq, e.kind, e.is_read AS read, e.created_at, e.actor_id, u.pseudo AS actor_pseudo, u.avatar_url AS actor_avatar_url,
                     e.novel_id, n.title AS novel_title, e.chapter_id, c.chapter_number, e.comment_kind, e.comment_id, e.block_index,
-                    e.excerpt, e.event_count
+                    e.excerpt, e.event_count, NULL AS novel_ref, NULL AS chapter_ref
                 FROM entries e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN novels n ON n.id = e.novel_id
                 LEFT JOIN chapters c ON c.id = e.chapter_id
                 WHERE e.seq < :before AND (NOT :unread OR NOT e.is_read) ORDER BY e.seq DESC LIMIT :limit
                 """).param("viewer", viewer).param("before", CursorPageResponse.before(cursor)).param("unread", unreadOnly)
                 .param("limit", CursorPageResponse.limit(limit) + 1).query(NOTICES).list();
         var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.seq()));
+        var located = locators.locate(page.items(), SocialNoticeResponse::novelId, SocialNoticeResponse::chapterId);
         long unread = jdbc.sql(ENTRIES + "SELECT count(*) FROM entries WHERE NOT is_read").param("viewer", viewer).query(Long.class).single();
 
-        return new SocialInboxResponse(page.items(), page.nextCursor(), unread);
+        return new SocialInboxResponse(page.items().stream().map(item -> item.located(located)).toList(), page.nextCursor(),
+                unread);
     }
 
     @Transactional

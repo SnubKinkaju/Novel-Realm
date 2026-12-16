@@ -29,6 +29,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 
 /**
  * What a block and a mute hide in the discussions of a chapter and of its passages, read and written through the API
@@ -41,6 +43,8 @@ class DiscussionRestrictionGateTest {
 
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final String FIRE = "🔥";
+    /** The hash of the block the passages stand on, as the app sends it. */
+    private static final String HASH = BlockHashes.of("The opening line");
 
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
@@ -61,14 +65,14 @@ class DiscussionRestrictionGateTest {
         carol = member("Carol");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Book', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 1, 'Title', 'First line' || chr(10) || 'Second line', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Title', now(), '/c/1'
                 FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
 
@@ -79,12 +83,13 @@ class DiscussionRestrictionGateTest {
         call(bob, "PUT", "/api/comments/" + aliceRoot + "/reactions", Map.of("emoji", FIRE), 200);
         call(bob, "PUT", "/api/comments/" + aliceRoot + "/vote", Map.of("value", 1), 200);
         passageComment(bob);
-        call(bob, "PUT", "/api/chapters/" + chapter + "/passages/reactions", Map.of("blockIndex", 0, "emoji", FIRE), 200);
+        call(bob, "PUT", "/api/chapters/" + chapter + "/passages/reactions",
+                Map.of("blockIndex", 0, "textHash", HASH, "emoji", FIRE), 200);
     }
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
     }
 
@@ -153,11 +158,12 @@ class DiscussionRestrictionGateTest {
     }
 
     private void passageComment(Member author) throws Exception {
-        call(author, "POST", "/api/chapters/" + chapter + "/passages/comments", Map.of("blockIndex", 0, "body", "Note"), 201);
+        call(author, "POST", "/api/chapters/" + chapter + "/passages/comments",
+                Map.of("blockIndex", 0, "textHash", HASH, "body", "Note"), 201);
     }
 
     private String passage() {
-        return "/api/chapters/" + chapter + "/passages/0/comments";
+        return "/api/chapters/" + chapter + "/passages/0/comments?hash=" + HASH;
     }
 
     private JsonNode threads(Member reader) throws Exception {

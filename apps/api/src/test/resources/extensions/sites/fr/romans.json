@@ -7,6 +7,7 @@
   "language": "fr",
   "baseUrl": "https://www.romans.example",
   "mirrors": ["https://romans-miroir.example", "http://romans-ancien.example"],
+  "coverHosts": ["https://www.romanscdn.example", "http://images.romans-ancien.example"],
   "theme": "madara",
   "overrides": { "useNewChapterEndpoint": true }
 }

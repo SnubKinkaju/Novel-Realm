@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
@@ -28,7 +29,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 
 /**
  * A chapter the app reads on its site, which the server holds no text of: reactions, comments and quotes hang on the
@@ -40,9 +42,9 @@ import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
 class SiteChapterAnnotationGateTest {
 
     private static final JsonMapper JSON = JsonMapper.shared();
-    private static final String LINE = ChapterCatalogService.hashBlock("She drew her blade.");
-    private static final String BEFORE = ChapterCatalogService.hashBlock("The night fell.");
-    private static final String AFTER = ChapterCatalogService.hashBlock("Steel rang.");
+    private static final String LINE = BlockHashes.of("She drew her blade.");
+    private static final String BEFORE = BlockHashes.of("The night fell.");
+    private static final String AFTER = BlockHashes.of("Steel rang.");
     private static final String ANCHOR = """
             "blockIndex": 7, "textHash": "%s", "prevHash": "%s", "nextHash": "%s"
             """.formatted(LINE, BEFORE, AFTER).strip();
@@ -64,22 +66,21 @@ class SiteChapterAnnotationGateTest {
                 .params(pseudo, reader).query(Long.class).single();
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels (title, author, description, status, created_at, updated_at)
-                    VALUES ('Saga', 'Author', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels (title, author, created_at, updated_at)
+                    VALUES ('Saga', 'Author', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'romans', '/roman/' || id, 'fr' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
         chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, source_number, address, title, content,
-                                      created_at, updated_at)
-                SELECT novel_id, id, 1, 1, address || '/1', 'One', '', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, source_number, address, title, created_at)
+                SELECT novel_id, id, 1, 1, address || '/1', 'One', now()
                 FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
     }
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id = ?").param(readerId).update();
     }
 

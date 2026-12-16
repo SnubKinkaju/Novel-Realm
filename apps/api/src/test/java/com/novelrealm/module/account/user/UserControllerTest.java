@@ -27,7 +27,7 @@ class UserControllerTest {
 
     private static final String EMAIL = "alice@example.com";
     private static final UserResponse BOB = new UserResponse(
-            2L, "Bob", null, null, null, "Bio", null, null, AuthProviderType.LOCAL, null,
+            2L, "Bob", null, null, "Bio", null, null, AuthProviderType.LOCAL,
             Instant.parse("2026-01-01T00:00:00Z"), false);
 
     @Autowired

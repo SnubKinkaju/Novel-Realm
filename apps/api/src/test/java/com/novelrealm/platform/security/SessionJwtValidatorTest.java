@@ -7,7 +7,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 
 class SessionJwtValidatorTest {
 
@@ -55,9 +58,24 @@ class SessionJwtValidatorTest {
     }
 
     @Test
-    void theTokenOfAnAddressNoAccountHoldsIsRefused() {
-        assertThat(validator.validate(token("gone@example.com", Instant.parse("2026-12-07T08:00:00Z"))).hasErrors())
-                .isTrue();
+    void theTokenOfAnAddressNoAccountHoldsIsRefusedAsTheTokenOfADeletedAccount() {
+        Jwt orphan = token("gone@example.com", Instant.parse("2026-12-07T08:00:00Z"));
+        OAuth2TokenValidatorResult result = validator.validate(orphan);
+
+        assertThat(result.hasErrors()).isTrue();
+        assertThat(SessionJwtValidator.accountDeleted(refusal(result))).isTrue();
+    }
+
+    @Test
+    void aSessionEndedByItsAccountIsNotTakenForADeletedAccount() {
+        OAuth2TokenValidatorResult result = validator.validate(token(EMAIL, Instant.parse("2026-12-06T11:59:59Z")));
+
+        assertThat(SessionJwtValidator.accountDeleted(refusal(result))).isFalse();
+        assertThat(SessionJwtValidator.accountDeleted(new BadJwtException("malformed"))).isFalse();
+    }
+
+    private static JwtValidationException refusal(OAuth2TokenValidatorResult result) {
+        return new JwtValidationException("refused", result.getErrors());
     }
 
     private static Jwt stamped(Jwt token, Instant sessionsValidFrom) {

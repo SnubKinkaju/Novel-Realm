@@ -58,11 +58,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query(value = "SELECT social_blocked(:member, :other)", nativeQuery = true)
     boolean blocked(@Param("member") Long member, @Param("other") Long other);
 
-    /** The ids come as one array rather than a parameter each, since the readers of a novel may be many. */
-    @Query(value = "SELECT id FROM users WHERE auto_library_update AND id = ANY(CAST(:ids AS bigint[])) ORDER BY id",
-            nativeQuery = true)
-    List<Long> findAutoLibraryUpdaters(@Param("ids") Long[] ids);
-
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
         String pattern = query.strip()
                 .replace("\\", "\\\\")

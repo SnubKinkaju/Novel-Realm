@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.novelrealm.module.social.member.MemberProfileResponse.ShowcaseNovelResponse;
+import com.novelrealm.module.social.member.MemberProfileResponse.SharedShelfNovelResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @RestController
@@ -35,7 +35,7 @@ class MemberProfileController {
     }
 
     @GetMapping("/members/{id}/shelves/{shelfId}/novels")
-    CursorPageResponse<ShowcaseNovelResponse> shelfNovels(@PathVariable long id, @PathVariable long shelfId,
+    CursorPageResponse<SharedShelfNovelResponse> shelfNovels(@PathVariable long id, @PathVariable long shelfId,
             @RequestParam(required = false) @Nullable String cursor, @RequestParam(defaultValue = "20") int limit, Authentication auth) {
         return profiles.shelf(auth.getName(), id, shelfId, cursor, limit);
     }

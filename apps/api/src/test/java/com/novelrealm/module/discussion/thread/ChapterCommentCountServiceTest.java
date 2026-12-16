@@ -18,11 +18,10 @@ import org.junit.jupiter.api.Test;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.catalog.novel.NovelStatus;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 
@@ -38,7 +37,7 @@ class ChapterCommentCountServiceTest {
     private static final HiddenMembersProjection BLOCKED = new HiddenMembersProjection(Set.of(9L));
 
     private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
-    private final ChapterCatalogService chapterCatalog = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ChapterCommentCountService service =
@@ -103,7 +102,7 @@ class ChapterCommentCountServiceTest {
     }
 
     private static NovelResponse novel(long id) {
-        return new NovelResponse(id, "Saga", "Author", "", null, NovelStatus.ONGOING, Instant.EPOCH);
+        return new NovelResponse(id, "Saga", "Author", null, Instant.EPOCH);
     }
 
     private static ChapterCommentCount count(long chapterId, long count) {

@@ -2,6 +2,7 @@ package com.novelrealm.module.messaging.share;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -19,8 +20,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient.Member;
+import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresContainerConfiguration.class)
@@ -45,8 +47,8 @@ class MessageShareServiceIntegrationTest {
         carol = api.member("Carol");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Book', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
@@ -57,7 +59,7 @@ class MessageShareServiceIntegrationTest {
     @AfterEach
     void clean() {
         api.clean();
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
     }
 
     @Test
@@ -118,8 +120,8 @@ class MessageShareServiceIntegrationTest {
     @Test
     void aVeiledPostStaysVeiledForTheRecipientUntilRevealed() throws Exception {
         long chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, 1, 'Chapter', 'Text', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Chapter', now(), '/c/1'
                 FROM novel_editions WHERE novel_id = ? RETURNING id
                 """).param(novel).query(Long.class).single();
         long post = post(carol, "La fin", chapter);
@@ -150,6 +152,29 @@ class MessageShareServiceIntegrationTest {
         assertThat(seen.at("/post/spoiler").asBoolean()).isTrue();
         assertThat(seen.at("/post/excerpt").asString()).isEqualTo("Elle survit");
         assertThat(message(bob, plain, "").at("/post/spoiler").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aSharedChapterLocatesItsEditionAndItselfAndAVeiledOneItsEditionAlone() throws Exception {
+        long edition = jdbc.sql("SELECT id FROM novel_editions WHERE novel_id = ?").param(novel).query(Long.class).single();
+        long chapter = jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, address, created_at)
+                VALUES (?, ?, 1, 'The duel', '/chapter/1', now()) RETURNING id
+                """).params(novel, edition).query(Long.class).single();
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "CHAPTER", "objectId", chapter);
+        long id = api.call(alice, "POST", messages, body, 201).get("id").asLong();
+        api.call(bob, "PATCH", "/api/me/social-preferences", Map.of("spoilers", "ALWAYS"), 200);
+
+        var sent = message(alice, id, "");
+        var veiled = message(bob, id, "");
+
+        assertThat(sent.at("/share/novelRef/editionId").asLong()).isEqualTo(edition);
+        assertThat(sent.at("/share/novelRef/address").asString()).isEqualTo("novel-" + novel);
+        assertThat(sent.at("/share/chapterRef/chapterId").asLong()).isEqualTo(chapter);
+        assertThat(sent.at("/share/chapterRef/address").asString()).isEqualTo("/chapter/1");
+        assertThat(veiled.at("/share/spoilerHidden").asBoolean()).isTrue();
+        assertThat(veiled.at("/share/novelRef/editionId").asLong()).isEqualTo(edition);
+        assertThat(veiled.at("/share/chapterRef").isNull()).isTrue();
     }
 
     private long post(Member author, String body, @Nullable Long chapter) {

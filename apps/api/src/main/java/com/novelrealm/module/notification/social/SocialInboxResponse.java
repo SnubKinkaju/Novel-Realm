@@ -5,12 +5,28 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
+
 public record SocialInboxResponse(List<SocialNoticeResponse> items, @Nullable String nextCursor, long unreadCount) {
 
-    /** Keep kind open-ended so older clients can skip unfamiliar notices. */
+    /**
+     * Keep kind open-ended so older clients can skip unfamiliar notices. {@code novelRef} locates the edition of the
+     * chapter, or the work's default one, at its source, and {@code chapterRef} the chapter, null for a chapter without
+     * an address there.
+     */
     public record SocialNoticeResponse(String id, long seq, String kind, boolean read, Instant createdAt,
             @Nullable Long actorId, @Nullable String actorPseudo, @Nullable String actorAvatarUrl,
             @Nullable Long novelId, @Nullable String novelTitle, @Nullable Long chapterId, @Nullable Integer chapterNumber,
             @Nullable String commentKind, @Nullable Long commentId, @Nullable Integer blockIndex,
-            @Nullable String excerpt, int eventCount) {}
+            @Nullable String excerpt, int eventCount, @Nullable NovelRefResponse novelRef,
+            @Nullable ChapterRefResponse chapterRef) {
+
+        SocialNoticeResponse located(LocatorProjection locators) {
+            return new SocialNoticeResponse(id, seq, kind, read, createdAt, actorId, actorPseudo, actorAvatarUrl, novelId,
+                    novelTitle, chapterId, chapterNumber, commentKind, commentId, blockIndex, excerpt, eventCount,
+                    locators.novel(novelId, chapterId), locators.chapter(chapterId));
+        }
+    }
 }

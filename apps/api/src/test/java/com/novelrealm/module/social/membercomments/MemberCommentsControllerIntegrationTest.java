@@ -24,7 +24,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,8 +54,8 @@ class MemberCommentsControllerIntegrationTest {
         viewer = member("Viewer");
         novel = jdbc.sql("""
                 WITH novel AS (
-                    INSERT INTO novels(title, author, description, status, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '', 'ONGOING', now(), now()) RETURNING id)
+                    INSERT INTO novels(title, author, created_at, updated_at)
+                    VALUES ('Book', 'Writer', now(), now()) RETURNING id)
                 INSERT INTO novel_editions (novel_id, source, address, language)
                 SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
                 """).query(Long.class).single();
@@ -62,7 +65,7 @@ class MemberCommentsControllerIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.sql("DELETE FROM novels WHERE id = ?").param(novel).update();
+        Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
     }
 
@@ -78,6 +81,22 @@ class MemberCommentsControllerIntegrationTest {
         assertThat(call(viewer, author.comments(), 200).get("items").size()).isEqualTo(1);
         jdbc.sql("UPDATE social_preference SET private_profile = true WHERE user_id = ?").param(author.id()).update();
         call(viewer, author.comments(), 404);
+    }
+
+    @Test
+    void eachCommentLocatesTheEditionOfItsChapterAndTheChapter() throws Exception {
+        jdbc.sql("UPDATE chapters SET address = '/chapter/' || chapter_number WHERE id IN (?, ?)").params(first, second)
+                .update();
+        chapterComment(first, "First", "2026-12-01 10:00:00");
+        chapterComment(second, "Second", "2026-12-02 10:00:00");
+
+        JsonNode items = call(author, author.comments(), 200).get("items");
+
+        assertThat(items.at("/0/chapterRef/chapterId").asLong()).isEqualTo(second);
+        assertThat(items.at("/0/chapterRef/address").asString()).isEqualTo("/chapter/2");
+        assertThat(items.at("/1/chapterRef/address").asString()).isEqualTo("/chapter/1");
+        assertThat(items.at("/1/novelRef/novelId").asLong()).isEqualTo(novel);
+        assertThat(items.at("/1/novelRef/address").asString()).isEqualTo("novel-" + novel);
     }
 
     @Test
@@ -103,7 +122,7 @@ class MemberCommentsControllerIntegrationTest {
     @Test
     void aPassageCommentQuotesTheExcerptItKeptWithItsStoredAnchor() throws Exception {
         long comment = passageComment(first, "A line", "2026-12-02 10:00:00");
-        String closing = com.novelrealm.module.catalog.chapter.ChapterCatalogService.hashBlock("Closing line");
+        String closing = BlockHashes.of("Closing line");
         jdbc.sql("UPDATE passage_annotation SET block_index = 5, next_hash = ?, excerpt = 'Kept start' WHERE id = ?")
                 .params(closing, comment).update();
         showComments(true);
@@ -192,8 +211,7 @@ class MemberCommentsControllerIntegrationTest {
     }
 
     private void read(Member member, long chapter) {
-        jdbc.sql("INSERT INTO chapter_progress(user_id, chapter_id, is_read, read_at) VALUES (?, ?, true, now())")
-                .params(member.id(), chapter).update();
+        new MemberRows(jdbc).read(member.id(), chapter);
     }
 
     private long chapterComment(long chapter, String body, String at) {
@@ -206,10 +224,9 @@ class MemberCommentsControllerIntegrationTest {
     private long passageComment(long chapter, String body, String at) {
         return jdbc.sql("""
                 INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind,
-                    body, is_private, created_at)
-                VALUES (?, ?, 0, ?, 0, 0, 'COMMENT', ?, false, cast(? AS timestamp)) RETURNING id
-                """).params(chapter, author.id(), com.novelrealm.module.catalog.chapter.ChapterCatalogService.hashBlock("Opening line"),
-                        body, at).query(Long.class).single();
+                    body, excerpt, is_private, created_at)
+                VALUES (?, ?, 0, ?, 0, 0, 'COMMENT', ?, 'Opening line', false, cast(? AS timestamp)) RETURNING id
+                """).params(chapter, author.id(), BlockHashes.of("Opening line"), body, at).query(Long.class).single();
     }
 
     private Member member(String name) {
@@ -224,10 +241,10 @@ class MemberCommentsControllerIntegrationTest {
 
     private long chapter(int number) {
         return jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, content, created_at, updated_at)
-                SELECT novel_id, id, ?, 'Title', 'Opening line' || chr(10) || 'Closing line', now(), now()
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, ?, 'Title', now(), '/c/' || ?
                 FROM novel_editions WHERE novel_id = ? RETURNING id
-                """).params(number, novel).query(Long.class).single();
+                """).params(number, number, novel).query(Long.class).single();
     }
 
     private JsonNode call(Member member, String path, int expected) throws Exception {

@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
 import com.novelrealm.module.notification.bell.NotificationResponse;
 import com.novelrealm.module.notification.bell.NotificationService;
@@ -25,7 +27,8 @@ import com.novelrealm.module.notification.read.NotificationReadEvent;
  * posted the message never waits for FCM, and a message rolled back rings nobody.
  *
  * <p>The message carries what the app needs to show the notification without asking the server: the actor's pseudo
- * and the novel's title, never the text of the message, which stays on the server.
+ * and the novel's title, never the text of the message, which stays on the server. The locators of the novel and the
+ * chapter travel as the JSON of the bell's, so the app opens them among its own rows.
  */
 @Component
 class PushDispatchListener {
@@ -33,7 +36,6 @@ class PushDispatchListener {
     private static final Logger log = LoggerFactory.getLogger(PushDispatchListener.class);
 
     static final String SOCIAL = "social";
-    static final String CHAPTERS = "chapters";
     private static final String READ_SYNC = "notification-read";
 
     private final NotificationService notificationService;
@@ -85,25 +87,16 @@ class PushDispatchListener {
         notificationService.find(event.notificationId()).filter(notification -> !notification.read()).ifPresent(notification -> {
             Map<String, String> data = dataOf(event.recipientId(), notification);
             boolean urgent = isUrgent(event.type());
-            String collapseKey = collapseKeyOf(event.type());
 
-            tokens.forEach(token -> send(new PushRequest(token, data, urgent, collapseKey)));
+            tokens.forEach(token -> send(new PushRequest(token, data, urgent, SOCIAL)));
         });
     }
 
-    /** A reply or a mention wakes the device at once; a reaction or new chapters wait until it is awake. */
+    /** A reply or a mention wakes the device at once; a reaction waits until it is awake. */
     static boolean isUrgent(NotificationType type) {
         return switch (type) {
             case COMMENT_REPLY, MENTION -> true;
-            case REACTION, NEW_CHAPTER -> false;
-        };
-    }
-
-    /** One key per category, within the four FCM keeps per device: the reactions share the key of the social ones. */
-    static String collapseKeyOf(NotificationType type) {
-        return switch (type) {
-            case COMMENT_REPLY, MENTION, REACTION -> SOCIAL;
-            case NEW_CHAPTER -> CHAPTERS;
+            case REACTION -> false;
         };
     }
 
@@ -138,8 +131,14 @@ class PushDispatchListener {
         putIfPresent(data, "commentId", notification.commentId());
         putIfPresent(data, "blockIndex", notification.blockIndex());
         data.put("eventCount", Integer.toString(notification.eventCount()));
+        putIfPresent(data, "novelRef", json(notification.novelRef()));
+        putIfPresent(data, "chapterRef", json(notification.chapterRef()));
 
         return data;
+    }
+
+    private static @Nullable String json(@Nullable Object locator) {
+        return locator == null ? null : JsonMapper.shared().writeValueAsString(locator);
     }
 
     private static void putIfPresent(Map<String, String> data, String key, @Nullable Object value) {

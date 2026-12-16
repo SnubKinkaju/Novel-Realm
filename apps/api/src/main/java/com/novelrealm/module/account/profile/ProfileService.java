@@ -2,17 +2,11 @@ package com.novelrealm.module.account.profile;
 
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
@@ -32,7 +26,6 @@ class ProfileService {
 
     static final int PSEUDO_MIN_LENGTH = 3;
     static final int PSEUDO_MAX_LENGTH = 30;
-    static final int PREFERENCES_MAX_LENGTH = 20_000;
 
 
     private final UserRepository userRepository;
@@ -62,23 +55,15 @@ class ProfileService {
         return ownResponse(ownUser(email));
     }
 
-    /**
-     * Applies the fields the request carries and leaves the others; an empty bio clears the bio. The row is locked when
-     * the preferences change, so that two devices saving at once both see their keys merged.
-     */
+    /** Applies the fields the request carries and leaves the others; an empty bio clears the bio. */
     @Transactional
     UserResponse updateProfile(String email, UpdateProfileRequest request) {
-        requireObjectOrNull(request.preferences());
-        UserEntity user = request.preferences() == null ? ownUser(email) : lockedOwnUser(email);
+        UserEntity user = ownUser(email);
 
         String language = request.validatedLanguage();
 
         if (language != null) {
             user.setLanguage(language);
-        }
-
-        if (request.autoLibraryUpdate() != null) {
-            user.setAutoLibraryUpdate(request.autoLibraryUpdate());
         }
 
         if (request.pseudo() != null) {
@@ -88,10 +73,6 @@ class ProfileService {
         if (request.bio() != null) {
             String bio = request.bio().strip();
             user.setBio(bio.isEmpty() ? null : bio);
-        }
-
-        if (request.preferences() != null) {
-            user.setPreferences(storedPreferences(user.getPreferences(), request.preferences()));
         }
 
         return ownResponse(user);
@@ -183,12 +164,6 @@ class ProfileService {
         return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
     }
 
-    private static void requireObjectOrNull(@Nullable JsonNode preferences) {
-        if (preferences != null && !preferences.isNull() && !preferences.isObject()) {
-            throw new InvalidProfileFieldException(AccountErrorKind.PREFERENCES_NOT_AN_OBJECT);
-        }
-    }
-
     /**
      * The pseudo {@code pseudo}, unless another member goes by it, whatever its case. The member's own pseudo, or a
      * change of its case, stays free: accounts created before the check may share one, and each profile edit sends it.
@@ -212,55 +187,5 @@ class ProfileService {
         }
 
         return cleaned;
-    }
-
-    /**
-     * The stored preferences with the request merged in, as a JSON merge patch (RFC 7396) does: each client sends the
-     * keys it knows, and the keys another client wrote stay. An explicit JSON {@code null} clears the preferences.
-     */
-    private static @Nullable String storedPreferences(@Nullable String stored, JsonNode preferences) {
-        if (preferences.isNull()) {
-            return null;
-        }
-
-        String serialized = mergePatch(parsed(stored), preferences).toString();
-
-        if (serialized.length() > PREFERENCES_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(AccountErrorKind.PREFERENCES_TOO_LARGE);
-        }
-
-        return serialized;
-    }
-
-    /** An object merges key by key, recursively; a {@code null} removes its key; any other value replaces the target. */
-    private static JsonNode mergePatch(@Nullable JsonNode target, JsonNode patch) {
-        if (!patch.isObject()) {
-            return patch;
-        }
-
-        ObjectNode merged = target instanceof ObjectNode object ? object.deepCopy() : JsonNodeFactory.instance.objectNode();
-
-        for (Map.Entry<String, JsonNode> entry : patch.properties()) {
-            if (entry.getValue().isNull()) {
-                merged.remove(entry.getKey());
-            } else {
-                merged.set(entry.getKey(), mergePatch(merged.get(entry.getKey()), entry.getValue()));
-            }
-        }
-
-        return merged;
-    }
-
-    /** Stored preferences that are not readable are replaced, as if there were none. */
-    private static @Nullable JsonNode parsed(@Nullable String stored) {
-        if (stored == null || stored.isBlank()) {
-            return null;
-        }
-
-        try {
-            return JsonMapper.shared().readTree(stored);
-        } catch (JacksonException exception) {
-            return null;
-        }
     }
 }

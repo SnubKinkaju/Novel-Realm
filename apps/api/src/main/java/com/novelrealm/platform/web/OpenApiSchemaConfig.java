@@ -11,8 +11,11 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.PropertyCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverters;
@@ -33,6 +36,9 @@ class OpenApiSchemaConfig {
 
     static final String SCHEMA_REFERENCE = "#/components/schemas/";
 
+    /** Set on a property while the description is built, read and removed by {@link #requireProperties}. */
+    static final String OMITTED_WHEN_NULL = "x-omitted-when-null";
+
     private static final List<Class<?>> ERROR_BODIES = List.of(ErrorResponse.class, ValidationErrorResponse.class);
 
     @Bean
@@ -44,6 +50,22 @@ class OpenApiSchemaConfig {
                     .forEach(components::addSchemas));
             describeErrorCodes(components);
             requireProperties(openApi);
+        };
+    }
+
+    /** Marks the properties Jackson leaves out when they are null: no client can count on them. */
+    @Bean
+    PropertyCustomizer omittedWhenNull() {
+        return (property, type) -> {
+            boolean omitted = type.getCtxAnnotations() != null && Stream.of(type.getCtxAnnotations())
+                    .anyMatch(annotation -> annotation instanceof JsonInclude include
+                            && include.value() == JsonInclude.Include.NON_NULL);
+
+            if (property != null && omitted) {
+                property.addExtension(OMITTED_WHEN_NULL, true);
+            }
+
+            return property;
         };
     }
 
@@ -61,7 +83,8 @@ class OpenApiSchemaConfig {
 
     /**
      * A property is required when the client can count on it. Every property of a body the API answers is: Jackson
-     * writes the null ones too. A body only the client sends requires its properties that are not nullable.
+     * writes the null ones too, unless the property says it leaves them out. A body only the client sends requires its
+     * properties that are not nullable.
      */
     static void requireProperties(OpenAPI openApi) {
         Map<String, Schema> schemas = openApi.getComponents().getSchemas();
@@ -77,13 +100,31 @@ class OpenApiSchemaConfig {
 
             List<String> alreadyRequired = Objects.requireNonNullElse(schema.getRequired(), List.of());
             List<String> required = properties.entrySet().stream()
+                    .filter(property -> !omittedWhenNull(property.getValue()))
                     .filter(property -> answered.contains(name)
                             || alreadyRequired.contains(property.getKey())
                             || !Boolean.TRUE.equals(property.getValue().getNullable()))
                     .map(Map.Entry::getKey)
                     .toList();
             schema.setRequired(required.isEmpty() ? null : new ArrayList<>(required));
+            properties.values().forEach(OpenApiSchemaConfig::forgetOmission);
         });
+    }
+
+    private static boolean omittedWhenNull(Schema<?> property) {
+        return property.getExtensions() != null && property.getExtensions().containsKey(OMITTED_WHEN_NULL);
+    }
+
+    private static void forgetOmission(Schema<?> property) {
+        if (!omittedWhenNull(property)) {
+            return;
+        }
+
+        property.getExtensions().remove(OMITTED_WHEN_NULL);
+
+        if (property.getExtensions().isEmpty()) {
+            property.setExtensions(null);
+        }
     }
 
     private static Stream<Schema> answeredSchemas(OpenAPI openApi) {

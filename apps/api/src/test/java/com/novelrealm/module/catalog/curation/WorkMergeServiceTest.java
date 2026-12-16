@@ -19,13 +19,12 @@ import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.edition.EditionService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.merge.WorkMergeResponse;
 import com.novelrealm.module.catalog.merge.WorksMergedEvent;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
-import com.novelrealm.module.catalog.novel.NovelCatalogService.MergedWorks;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
 import com.novelrealm.platform.web.ApiException;
 
@@ -42,7 +41,7 @@ class WorkMergeServiceTest {
 
     private final NovelCatalogService novels = mock(NovelCatalogService.class);
     private final EditionService editions = mock(EditionService.class);
-    private final ChapterCatalogService chapters = mock(ChapterCatalogService.class);
+    private final ChapterLookupService chapters = mock(ChapterLookupService.class);
     private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
@@ -51,7 +50,7 @@ class WorkMergeServiceTest {
 
     @Test
     void movesTheEditionsThenTheChaptersThenWhatTheModulesHoldBeforeTheAbsorbedRowGoesAndTheLogKeepsIt() {
-        when(novels.lockForMerge(KEPT, ABSORBED)).thenReturn(Optional.of(new MergedWorks("Saga", false)));
+        when(novels.lockForMerge(KEPT, ABSORBED)).thenReturn(Optional.of("Saga"));
         when(userDirectory.requireIdByEmail(ADMIN)).thenReturn(ADMIN_ID);
         when(mergeLog.record(KEPT, ABSORBED, "Saga", ADMIN_ID)).thenReturn(DONE);
 
@@ -62,7 +61,7 @@ class WorkMergeServiceTest {
         order.verify(editions).moveEditions(ABSORBED, KEPT);
         order.verify(chapters).moveToWork(ABSORBED, KEPT);
         order.verify(events).publishEvent(new WorksMergedEvent(KEPT, ABSORBED));
-        order.verify(novels).absorb(KEPT, ABSORBED);
+        order.verify(novels).absorb(ABSORBED);
         order.verify(mergeLog).record(KEPT, ABSORBED, "Saga", ADMIN_ID);
     }
 
@@ -73,7 +72,7 @@ class WorkMergeServiceTest {
 
         assertThat(service.merge(ADMIN, REQUEST)).isEqualTo(DONE);
 
-        verify(novels, never()).absorb(anyLong(), anyLong());
+        verify(novels, never()).absorb(anyLong());
         verify(events, never()).publishEvent(any(Object.class));
     }
 
@@ -91,15 +90,6 @@ class WorkMergeServiceTest {
 
         assertThat(codeOf(new WorkMergeRequest(OTHER, ABSORBED))).isEqualTo("WORK_ABSORBED");
         assertThat(codeOf(new WorkMergeRequest(ABSORBED, OTHER))).isEqualTo("WORK_ABSORBED");
-    }
-
-    @Test
-    void refusesTwoWorksOfTheIngestion() {
-        when(novels.lockForMerge(KEPT, ABSORBED)).thenReturn(Optional.of(new MergedWorks("Saga", true)));
-
-        assertThat(codeOf(REQUEST)).isEqualTo("WORK_MERGE_TWO_SOURCES");
-
-        verify(editions, never()).moveEditions(anyLong(), anyLong());
     }
 
     @Test

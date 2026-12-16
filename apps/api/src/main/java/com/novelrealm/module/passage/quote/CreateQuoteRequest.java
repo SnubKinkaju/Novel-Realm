@@ -13,10 +13,8 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 /**
  * A selection the reader keeps: from {@code startOffset} in block {@code blockIndex} to {@code endOffset} in block
  * {@code endBlockIndex}, or in the same block when it is absent. UTF-16 offsets are block-local and the end is
- * exclusive. An app that hashes its blocks also sends the text it selected, the hashes of the first block and of its
- * neighbours, the hash of the last block and the hash of the range, made of the hashes of its blocks
- * ({@code endTextHash} and {@code rangeHash} for a selection over several blocks only). While the server holds the
- * text of the chapter, it cuts the quote there itself and checks what the app sent against it.
+ * exclusive. The app also sends the text it selected, the hashes of the first block and of its neighbours, and for a
+ * selection over several blocks the hash of the range, made of the hashes of its blocks.
  */
 record CreateQuoteRequest(
         @NotNull(message = "{BLOCK_REQUIRED}")
@@ -45,9 +43,6 @@ record CreateQuoteRequest(
 
         @Pattern(regexp = AnchorRequest.HASH_PATTERN, message = "{ANCHOR_INVALID}")
         @Nullable String nextHash,
-
-        @Pattern(regexp = AnchorRequest.HASH_PATTERN, message = "{ANCHOR_INVALID}")
-        @Nullable String endTextHash,
 
         @Pattern(regexp = AnchorRequest.HASH_PATTERN, message = "{ANCHOR_INVALID}")
         @Nullable String rangeHash

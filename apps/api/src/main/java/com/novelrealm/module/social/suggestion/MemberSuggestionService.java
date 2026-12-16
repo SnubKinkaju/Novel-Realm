@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.MemberFaceResponse;
@@ -27,7 +28,8 @@ import com.novelrealm.platform.web.CursorPageResponse;
 /**
  * The members suggested to a viewer, computed on read. Every signal is read for the viewer {@code :viewer}; the shared
  * novels and the recent acts of a member count only when the viewer can read that member, so a private profile is
- * never suggested through its books.
+ * never suggested through its books. A novel of the viewer's library weighs more while they read it: most when they
+ * read a chapter of it within the month, less when they read one before, least when they read none.
  */
 @Service
 class MemberSuggestionService {
@@ -37,14 +39,23 @@ class MemberSuggestionService {
 
     private static final String SIGNALS = """
             mine AS (
-                SELECT novel_id, CASE status WHEN 'READING' THEN 3 WHEN 'COMPLETED' THEN 2 ELSE 1 END AS weight
-                FROM library_entry WHERE user_id = :viewer
+                SELECT e.novel_id, max(CASE WHEN r.latest > now() - interval '30 days' THEN 3
+                    WHEN r.latest IS NOT NULL THEN 2 ELSE 1 END) AS weight
+                FROM member_novel mn JOIN novel_editions e ON e.id = mn.edition_id
+                LEFT JOIN LATERAL (SELECT max(coalesce(mc.finished_at, mc.last_read_at,
+                        to_timestamp(mc.read_changed_at / 1000.0))) AS latest
+                    FROM member_chapter mc WHERE mc.member_novel_id = mn.id AND mc.read) r ON true
+                WHERE mn.user_id = :viewer AND mn.favorite_at IS NOT NULL
+                GROUP BY e.novel_id
             ),
             public_novels AS (
-                SELECT cn.user_id, cn.novel_id FROM social_shared_shelf s
+                SELECT x.user_id, e.novel_id FROM social_shared_shelf s
                     JOIN social_preference p ON p.user_id = s.user_id AND p.share_library
-                    JOIN category_novel cn ON cn.category_id = s.shelf_id
-                WHERE cn.novel_id IN (SELECT novel_id FROM mine)
+                    JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
+                    JOIN member_novel_category x ON x.category_id = c.id AND x.member
+                    JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
+                    JOIN novel_editions e ON e.id = mn.edition_id
+                WHERE e.novel_id IN (SELECT novel_id FROM mine)
                 UNION SELECT user_id, novel_id FROM social_showcase WHERE novel_id IN (SELECT novel_id FROM mine)
                 UNION SELECT user_id, novel_id FROM review WHERE novel_id IN (SELECT novel_id FROM mine)
                 UNION SELECT c.user_id, ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
@@ -128,10 +139,12 @@ class MemberSuggestionService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final LocatorService locators;
 
-    MemberSuggestionService(JdbcClient jdbc, SocialAccessService access) {
+    MemberSuggestionService(JdbcClient jdbc, SocialAccessService access, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
+        this.locators = locators;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -186,9 +199,12 @@ class MemberSuggestionService {
     }
 
     private List<MemberSuggestionResponse> responses(List<Candidate> rows) {
-        var novels = byId(rows.stream().flatMap(row -> row.novels().stream()).collect(Collectors.toSet()),
-                "SELECT id, title, cover_image_url AS cover_url FROM novels WHERE id IN (:ids)", NovelFaceResponse.class,
+        var titled = byId(rows.stream().flatMap(row -> row.novels().stream()).collect(Collectors.toSet()),
+                "SELECT id, title, cover_image_url AS cover_url, NULL AS novel_ref FROM novels WHERE id IN (:ids)", NovelFaceResponse.class,
                 NovelFaceResponse::id);
+        var located = locators.locate(titled.keySet(), novel -> novel);
+        var novels = titled.values().stream().map(novel -> novel.located(located))
+                .collect(Collectors.toMap(NovelFaceResponse::id, Function.identity()));
         var faces = byId(rows.stream().flatMap(row -> row.faces().stream()).collect(Collectors.toSet()),
                 "SELECT id, pseudo, avatar_url FROM users WHERE id IN (:ids)", MemberFaceResponse.class, MemberFaceResponse::id);
 

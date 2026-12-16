@@ -8,9 +8,7 @@ public record NovelResponse(
         Long id,
         String title,
         String author,
-        String description,
         @Nullable String coverImageUrl,
-        NovelStatus status,
         Instant createdAt) {
 
     static NovelResponse from(NovelEntity novel) {
@@ -18,9 +16,7 @@ public record NovelResponse(
                 novel.getId(),
                 novel.getTitle(),
                 novel.getAuthor(),
-                novel.getDescription(),
                 novel.getCoverUrl(),
-                novel.getStatus(),
                 novel.getCreatedAt());
     }
 }

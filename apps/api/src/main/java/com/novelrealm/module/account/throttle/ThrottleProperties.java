@@ -17,7 +17,8 @@ record ThrottleProperties(
         Limit welcomeMails,
         Limit sheetReportsPerMember,
         Limit sheetCreationsPerMember,
-        Limit sheetChaptersPerMember
+        Limit sheetChaptersPerMember,
+        Limit chapterListsPerMember
 ) {
 
     /** For {@code sheetChaptersPerMember}, the attempts are the chapters the reports add. */

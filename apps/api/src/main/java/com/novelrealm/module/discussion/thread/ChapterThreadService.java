@@ -15,14 +15,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterCatalogService;
+import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 
 /**
- * The threads under a chapter: a page of roots, with the live replies of the whole page loaded in one query. The
- * messages, reactions and votes of the members hidden from the reader are left out.
+ * The threads under a chapter: a page of roots, with the live replies of the whole page loaded in one query, and on the
+ * first page the number of live messages of the chapter, which the reader shows with them. The messages, reactions and
+ * votes of the members hidden from the reader are left out, of the threads as of the number.
  */
 @Service
 class ChapterThreadService {
@@ -30,13 +33,13 @@ class ChapterThreadService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final ChapterCommentRepository commentRepository;
-    private final ChapterCatalogService chapterCatalog;
+    private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
     private final ChapterCommentResponseService responses;
 
     ChapterThreadService(
             ChapterCommentRepository commentRepository,
-            ChapterCatalogService chapterCatalog,
+            ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
             ChapterCommentResponseService responses) {
         this.commentRepository = commentRepository;
@@ -47,7 +50,7 @@ class ChapterThreadService {
 
     /** @param email the signed-in reader, or null for an anonymous one, whose messages are then never marked */
     @Transactional(readOnly = true)
-    Page<ChapterCommentResponse> listThreads(@Nullable String email, Long chapterId, ThreadPageRequest request) {
+    ChapterCommentPageResponse listThreads(@Nullable String email, Long chapterId, ThreadPageRequest request) {
         chapterCatalog.requireChapter(chapterId);
         Pageable pageable = PageRequest.of(Math.max(request.page(), 0), Math.clamp(request.size(), 1, MAX_PAGE_SIZE));
         Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
@@ -59,7 +62,16 @@ class ChapterThreadService {
 
         List<ChapterCommentResponse> threads =
                 responses.threads(roots.getContent(), repliesOf(roots.getContent(), hidden), readerId, hidden);
-        return new PageImpl<>(threads, pageable, roots.getTotalElements());
+        Long total = pageable.getPageNumber() == 0 ? totalOf(chapterId, hidden) : null;
+
+        return ChapterCommentPageResponse.from(new PageImpl<>(threads, pageable, roots.getTotalElements()), total);
+    }
+
+    /** As the count of the chapter's messages tells it apart: replies included, hidden members left out. */
+    private long totalOf(Long chapterId, HiddenMembersProjection hidden) {
+        return commentRepository.countByChapters(List.of(chapterId), hidden.asParameter()).stream()
+                .mapToLong(ChapterCommentCount::getCount)
+                .sum();
     }
 
     private Map<Long, List<ChapterCommentEntity>> repliesOf(

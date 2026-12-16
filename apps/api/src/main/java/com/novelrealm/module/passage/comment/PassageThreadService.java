@@ -9,8 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.passage.annotation.AnchorRequest;
-import com.novelrealm.module.passage.annotation.PassageAnchorService;
-import com.novelrealm.module.passage.annotation.PassageAnchorService.ChapterAnchors;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
@@ -20,17 +18,14 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 class PassageThreadService {
 
     private final PassageAnnotationRepository annotationRepository;
-    private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
     private final PassageCommentResponseService responses;
 
     PassageThreadService(
             PassageAnnotationRepository annotationRepository,
-            PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             PassageCommentResponseService responses) {
         this.annotationRepository = annotationRepository;
-        this.anchorService = anchorService;
         this.userDirectory = userDirectory;
         this.responses = responses;
     }
@@ -48,35 +43,25 @@ class PassageThreadService {
     }
 
     /**
-     * The comments of a passage, oldest first. An app that names the passage by its hash names it as stored: the index
-     * it was written at and its neighbours, a neighbour it leaves out being one the block does not have, at an end of
-     * the chapter. It gets the comments written there with that hash and those neighbours, without the text being read,
-     * which tells apart identical blocks, even a run of identical lines whose neighbours are identical too. A comment
-     * that knows no neighbour, written before the anchors kept them, needs the index alone. An app that names the block
-     * by its index only gets the comments that resolve to it on the current text, those of an identical block elsewhere
-     * in the chapter set aside.
+     * The comments of a passage, oldest first. The app names the passage as stored: the index it was written at, its
+     * hash and its neighbours, a neighbour it leaves out being one the block does not have, at an end of the chapter. It
+     * gets the comments written there with that hash and those neighbours, which tells apart identical blocks, even a
+     * run of identical lines whose neighbours are identical too. A comment that knows no neighbour, written before the
+     * anchors kept them, needs the index alone.
+     *
+     * @throws com.novelrealm.platform.web.ApiException when the app sent no hash of the block
      */
     @Transactional(readOnly = true)
     List<PassageAnnotationEntity> commentsOf(Long chapterId, AnchorRequest passage, HiddenMembersProjection hidden) {
-        String textHash = passage.textHash();
+        Anchor named = passage.anchorIn(chapterId);
 
-        if (textHash != null) {
-            return annotationRepository.findThread(chapterId, textHash, hidden.asParameter()).stream()
-                    .filter(comment -> comment.getBlockIndex() == passage.blockIndex())
-                    .filter(comment -> neighboursMatch(comment.anchor(), passage))
-                    .toList();
-        }
-
-        ChapterAnchors anchors = anchorService.anchorsOf(chapterId);
-        String displayedHash = anchors.requireAnchor(passage.blockIndex()).textHash();
-
-        return annotationRepository.findThread(chapterId, displayedHash, hidden.asParameter()).stream()
-                .filter(comment -> anchors.resolvesTo(
-                        comment.getBlockIndex(), comment.getTextHash(), passage.blockIndex()))
+        return annotationRepository.findThread(chapterId, named.textHash(), hidden.asParameter()).stream()
+                .filter(comment -> comment.getBlockIndex() == named.blockIndex())
+                .filter(comment -> neighboursMatch(comment.anchor(), named))
                 .toList();
     }
 
-    private static boolean neighboursMatch(Anchor stored, AnchorRequest named) {
+    private static boolean neighboursMatch(Anchor stored, Anchor named) {
         boolean writtenBefore = stored.prevHash() == null && stored.nextHash() == null;
 
         return writtenBefore || (Objects.equals(stored.prevHash(), named.prevHash())

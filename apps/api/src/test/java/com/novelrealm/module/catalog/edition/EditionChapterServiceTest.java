@@ -7,8 +7,13 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -16,154 +21,155 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.edition.EditionNewsProjection.NewChapter;
+import com.novelrealm.module.catalog.edition.EditionChapterService.EditionExtent;
+import com.novelrealm.module.catalog.edition.EditionChapterService.ListedChapter;
+import com.novelrealm.module.catalog.edition.EditionService.SourceAddress;
 
-@DataJpaTest
-@Import({PostgresContainerConfiguration.class, EditionChapterService.class})
+@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@Import({PostgresContainerConfiguration.class, EditionChapterService.class, EditionService.class})
 class EditionChapterServiceTest {
 
     private static final Instant PUBLISHED = Instant.parse("2026-12-14T08:00:00Z");
-
-    /** A member who reported nothing. */
-    private static final long NOBODY = -1L;
 
     @Autowired
     private TestEntityManager entities;
 
     @Autowired
-    private EditionRepository editions;
+    private EditionService editions;
 
     @Autowired
     private EditionChapterService editionChapters;
 
+    private long reporter;
+
+    @BeforeEach
+    void signIn() {
+        reporter = EditionRepositoryTest.member(entities, "reader");
+    }
+
     @Test
-    void theNewsOfAnEditionAreItsChaptersAfterTheLastOneTheAppHoldsWithWhatItsSourceShowed() {
-        EditionEntity edition = edition("saga");
-        edition.setFreshness(new SourceFreshnessProjection(4, new BigDecimal("3.50"), PUBLISHED));
-        Instant checked = Instant.parse("2026-12-14T09:00:00Z");
-        edition.setLastCheckedAt(checked);
-        chapters(edition, 4);
+    void storesTheReportedChaptersWithoutTextUnderTheirReporterAndKeepsTheFirstWriterOfAnAddress() {
+        EditionResponse edition = edition("saga");
 
-        EditionNewsProjection news = editionChapters.newsOf(NOBODY, Map.of(edition.getId(), 2), 10).getFirst();
+        List<EditionChapterProjection> stored = chapters(edition, 2);
+        List<EditionChapterProjection> again = editionChapters.insert(edition.novelId(), edition.id(),
+                List.of(new ReportedChapterRequest(3, "Other", null, "/saga/1", null, true)), reporter);
+        entities.flush();
 
-        assertThat(news.editionId()).isEqualTo(edition.getId());
-        assertThat(news.freshness().chapterCount()).isEqualTo(4);
-        assertThat(news.lastCheckedAt()).isEqualTo(checked);
-        assertThat(news.truncated()).isFalse();
-        assertThat(news.chapters()).extracting(NewChapter::chapterNumber).containsExactly(3, 4);
-        assertThat(news.chapters().getFirst()).satisfies(chapter -> {
-            assertThat(chapter.sourceNumber()).isEqualByComparingTo("2.5");
-            assertThat(chapter.title()).isEqualTo("Chapter 3");
-            assertThat(chapter.address()).isEqualTo("/saga/3");
+        assertThat(stored).extracting(EditionChapterProjection::address).containsExactly("/saga/1", "/saga/2");
+        assertThat(stored.getFirst().sourceNumber()).isEqualByComparingTo("0.5");
+        assertThat(again).isEmpty();
+        assertThat(entities.getEntityManager()
+                .createNativeQuery("SELECT title, reported_by, listed_late, published_at IS NOT NULL "
+                        + "FROM chapters WHERE id = :id")
+                .setParameter("id", stored.getFirst().id())
+                .getSingleResult()).isEqualTo(new Object[] {"Chapter 1", reporter, false, true});
+    }
+
+    @Test
+    void readsTheChaptersAtTheAddressesAskedAndTheExtentOfTheEdition() {
+        EditionResponse edition = edition("saga");
+        EditionResponse empty = edition("empty");
+        List<EditionChapterProjection> stored = chapters(edition, 3);
+
+        Map<String, EditionChapterProjection> held = editionChapters.chaptersAt(edition.id(),
+                List.of("/saga/3", "/saga/9", "/saga/1"));
+
+        assertThat(held).isEqualTo(stored.stream().filter(chapter -> !chapter.address().equals("/saga/2"))
+                .collect(Collectors.toMap(EditionChapterProjection::address, Function.identity())));
+        assertThat(editionChapters.chaptersAt(edition.id(), List.of())).isEmpty();
+        assertThat(editionChapters.extentOf(edition.id())).isEqualTo(new EditionExtent(3, 3));
+        assertThat(editionChapters.extentOf(empty.id())).isEqualTo(new EditionExtent(0, 0));
+    }
+
+    @Test
+    void theChaptersAfterAnIdAreTheNextOnesByIdWithTheTimeTheyWereStored() {
+        EditionResponse edition = edition("saga");
+        List<Long> ids = chapters(edition, 3).stream().map(EditionChapterProjection::id).sorted().toList();
+        Map<Long, Long> asked = new LinkedHashMap<>();
+        asked.put(edition.id(), ids.getFirst());
+        asked.put(-1L, 0L);
+
+        List<ListedChapter> listed = editionChapters.chaptersAfterIds(asked, 10, 10);
+
+        assertThat(listed).extracting(ListedChapter::id).containsExactly(ids.get(1), ids.get(2));
+        assertThat(listed.getFirst()).satisfies(chapter -> {
+            assertThat(chapter.editionId()).isEqualTo(edition.id());
+            assertThat(chapter.ordinal()).isEqualTo(2);
+            assertThat(chapter.number()).isEqualByComparingTo("1.5");
+            assertThat(chapter.address()).isEqualTo("/saga/2");
             assertThat(chapter.publishedAt()).isEqualTo(PUBLISHED);
-        });
-    }
-
-    @Test
-    void theNewsCutTheChaptersAtTheLimitAndSaySoWhenTheAppHoldsNone() {
-        EditionEntity edition = edition("long");
-        chapters(edition, 3);
-
-        EditionNewsProjection news =
-                editionChapters.newsOf(NOBODY, Map.of(edition.getId(), Integer.MIN_VALUE), 2).getFirst();
-
-        assertThat(news.chapters()).extracting(NewChapter::chapterNumber).containsExactly(1, 2);
-        assertThat(news.truncated()).isTrue();
-    }
-
-    @Test
-    void theNewsFollowTheOrderAskedLeaveAnUnknownEditionOutAndAnswerAnEditionWithNothingNew() {
-        EditionEntity first = edition("first");
-        EditionEntity second = edition("second");
-        chapters(first, 2);
-        Map<Long, Integer> asked = new LinkedHashMap<>();
-        asked.put(second.getId(), 0);
-        asked.put(-1L, 0);
-        asked.put(first.getId(), 2);
-
-        List<EditionNewsProjection> news = editionChapters.newsOf(NOBODY, asked, 10);
-
-        assertThat(news).extracting(EditionNewsProjection::editionId).containsExactly(second.getId(), first.getId());
-        assertThat(news).allSatisfy(edition -> assertThat(edition.chapters()).isEmpty());
-        assertThat(editionChapters.newsOf(NOBODY, Map.of(), 10)).isEmpty();
-    }
-
-    @Test
-    void aChapterAnotherMemberAloneVouchesForIsNoNewsTillConfirmedAndAnAdministratorMayRemoveIt() {
-        EditionEntity edition = edition("saga");
-        chapters(edition, 2);
-        long mallory = member("mallory");
-        long nadia = member("nadia");
-        List<EditionChapterProjection> made = editionChapters.addReportedChapters(edition.getNovelId(), edition.getId(),
-                List.of(new ReportedChapterRequest(3, "Made up", null, "/saga/3", PUBLISHED, false)), mallory);
-        entities.flush();
-
-        assertThat(chaptersInNews(nadia, edition)).containsExactly(1, 2);
-        assertThat(chaptersInNews(mallory, edition)).containsExactly(1, 2, 3);
-        assertThat(made).singleElement().satisfies(chapter -> {
-            assertThat(chapter.unconfirmedBy()).isEqualTo(mallory);
-            assertThat(chapter.confirmed()).isFalse();
+            assertThat(chapter.reportedAt()).isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
         });
 
-        assertThat(editionChapters.removeUnconfirmedChapters(edition.getId())).isEqualTo(1);
-        assertThat(editionChapters.chaptersOf(edition.getId())).extracting(EditionChapterProjection::chapterNumber)
-                .containsExactly(1, 2);
+        assertThat(editionChapters.chaptersAfterIds(Map.of(edition.id(), 0L), 1, 10)).extracting(ListedChapter::id)
+                .containsExactly(ids.getFirst());
+        assertThat(editionChapters.chaptersAfterIds(Map.of(), 10, 10)).isEmpty();
     }
 
     @Test
-    void aConfirmedChapterReachesEveryMemberAndARevisedOneStandsOnItsNewMember() {
-        EditionEntity edition = edition("saga");
-        long mallory = member("mallory");
-        long nadia = member("nadia");
-        List<EditionChapterProjection> made = editionChapters.addReportedChapters(edition.getNovelId(), edition.getId(),
-                List.of(new ReportedChapterRequest(1, "Made up", null, "/saga/1", PUBLISHED, true),
-                        new ReportedChapterRequest(2, "Two", BigDecimal.TWO, "/saga/2", PUBLISHED, false)), mallory);
+    void theChaptersOfSeveralEditionsComeInTheOrderAskedUpToTheTotal() {
+        EditionResponse saga = edition("saga");
+        EditionResponse epic = edition("epic");
+        List<Long> first = chapters(saga, 3).stream().map(EditionChapterProjection::id).sorted().toList();
+        List<Long> second = chapters(epic, 3).stream().map(EditionChapterProjection::id).sorted().toList();
+        Map<Long, Long> asked = new LinkedHashMap<>();
+        asked.put(epic.id(), 0L);
+        asked.put(saga.id(), 0L);
 
-        editionChapters.confirmReportedChapters(edition.getId(), List.of(made.get(1).id()));
-        editionChapters.reviseReportedChapters(edition.getId(), Map.of(made.getFirst().id(),
-                new ReportedChapterRequest(1, "One", BigDecimal.ONE, "/saga/1", null, false)), nadia);
-        entities.flush();
+        List<ListedChapter> listed = editionChapters.chaptersAfterIds(asked, 10, 4);
 
-        assertThat(editionChapters.chaptersOf(edition.getId())).containsExactlyInAnyOrder(
-                new EditionChapterProjection(made.getFirst().id(), 1, "One", new BigDecimal("1.00"), "/saga/1", nadia,
-                        true),
-                new EditionChapterProjection(made.get(1).id(), 2, "Two", new BigDecimal("2.00"), "/saga/2", null,
-                        false));
+        assertThat(listed).extracting(ListedChapter::id)
+                .containsExactly(second.get(0), second.get(1), second.get(2), first.get(0));
     }
 
-    private List<Integer> chaptersInNews(long memberId, EditionEntity edition) {
-        return editionChapters.newsOf(memberId, Map.of(edition.getId(), 0), 10).getFirst().chapters().stream()
-                .map(NewChapter::chapterNumber)
-                .toList();
-    }
-
-    private long member(String pseudo) {
-        return ((Number) entities.getEntityManager()
-                .createNativeQuery("""
-                        INSERT INTO users (pseudo, email, provider, created_at, updated_at)
-                        VALUES (:pseudo, :pseudo || '@example.com', 'LOCAL', now(), now()) RETURNING id
+    @Test
+    void readsTwoHundredEditionsInOneStatement() {
+        EditionResponse first = edition("saga");
+        entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO novel_editions (novel_id, source, address, language, created_at)
+                        SELECT :novel, 'romans', '/many/' || n, 'fr', now() FROM generate_series(1, 199) AS n
                         """)
-                .setParameter("pseudo", pseudo)
-                .getSingleResult()).longValue();
+                .setParameter("novel", first.novelId())
+                .executeUpdate();
+        entities.getEntityManager().createNativeQuery("""
+                        INSERT INTO chapters (novel_id, edition_id, chapter_number, title, address, created_at)
+                        SELECT novel_id, id, n, 'Chapter ' || n, address || '/' || n, now()
+                        FROM novel_editions, generate_series(1, 2) AS n WHERE novel_id = :novel
+                        """)
+                .setParameter("novel", first.novelId())
+                .executeUpdate();
+        Map<Long, Long> asked = editions.editionsOf(first.novelId()).stream()
+                .collect(Collectors.toMap(EditionResponse::id, edition -> 0L));
+        Statistics statistics = entities.getEntityManager().getEntityManagerFactory().unwrap(SessionFactory.class)
+                .getStatistics();
+        statistics.clear();
+
+        List<ListedChapter> listed = editionChapters.chaptersAfterIds(asked, 1, 1_000);
+
+        assertThat(asked).hasSize(200);
+        assertThat(statistics.getPrepareStatementCount()).isOne();
+        assertThat(listed).hasSize(200).extracting(ListedChapter::ordinal).containsOnly(1);
     }
 
-    private EditionEntity edition(String slug) {
+    private EditionResponse edition(String slug) {
         long novelId = EditionRepositoryTest.novel(entities, slug);
 
-        return editions.saveAndFlush(new EditionEntity(novelId, "romans", "/" + slug, "fr"));
+        return editions.create(novelId, new SourceAddress("romans", "/" + slug, "fr"), reporter);
     }
 
     /** Chapters 1 to {@code count} of the edition, the source numbering each one less a half. */
-    private void chapters(EditionEntity edition, int count) {
-        editionChapters.addReportedChapters(edition.getNovelId(), edition.getId(), IntStream.rangeClosed(1, count)
-                .mapToObj(number -> new ReportedChapterRequest(number, "Chapter " + number,
-                        BigDecimal.valueOf(number).subtract(new BigDecimal("0.5")), "/" + slug(edition) + "/" + number,
-                        PUBLISHED, false))
-                .toList(), null);
+    private List<EditionChapterProjection> chapters(EditionResponse edition, int count) {
         entities.flush();
-    }
+        List<EditionChapterProjection> stored = editionChapters.insert(edition.novelId(), edition.id(),
+                IntStream.rangeClosed(1, count)
+                        .mapToObj(number -> new ReportedChapterRequest(number, "Chapter " + number,
+                                BigDecimal.valueOf(number).subtract(new BigDecimal("0.5")),
+                                edition.address() + "/" + number, PUBLISHED, false))
+                        .toList(),
+                reporter);
+        entities.flush();
 
-    private static String slug(EditionEntity edition) {
-        return edition.getAddress().substring(1);
+        return stored;
     }
 }

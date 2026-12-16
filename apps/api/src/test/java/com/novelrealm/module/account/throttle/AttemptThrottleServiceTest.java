@@ -30,7 +30,8 @@ class AttemptThrottleServiceTest {
             new Limit(2, Duration.ofHours(1)),
             new Limit(2, Duration.ofHours(1)),
             new Limit(1, Duration.ofHours(1)),
-            new Limit(100, Duration.ofHours(1))), clock);
+            new Limit(100, Duration.ofHours(1)),
+            new Limit(2, Duration.ofHours(1))), clock);
 
     @Test
     void aMemberReportsSheetsUpToTheLimitWithinTheHourThenAgainOnceItCloses() {
@@ -68,6 +69,20 @@ class AttemptThrottleServiceTest {
         clock.advance(Duration.ofHours(1));
 
         assertThatCode(() -> throttle.requireSheetChaptersAllowed(MEMBER_ID, 100)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aMemberReadsChapterListsUpToTheLimitWithinTheHourThenAgainOnceItCloses() {
+        throttle.requireChapterListAllowed(MEMBER_ID);
+        throttle.requireChapterListAllowed(MEMBER_ID);
+
+        assertThatThrownBy(() -> throttle.requireChapterListAllowed(MEMBER_ID))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThatCode(() -> throttle.requireChapterListAllowed(MEMBER_ID + 1)).doesNotThrowAnyException();
+
+        clock.advance(Duration.ofHours(1));
+
+        assertThatCode(() -> throttle.requireChapterListAllowed(MEMBER_ID)).doesNotThrowAnyException();
     }
 
     @Test

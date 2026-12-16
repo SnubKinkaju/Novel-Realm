@@ -5,10 +5,15 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.locator.LocatorProjection;
+import com.novelrealm.module.catalog.locator.NovelRefResponse;
+
 /**
  * The reading of a member over a period, for the stats of their profile. A chapter counts once, at its latest reading:
- * {@code chapter_progress} keeps one row per chapter, not a log. The streaks, the calendar and the hours are the
+ * {@code member_chapter} keeps one row per chapter, not a log. The streaks, the calendar and the hours are the
  * member's own: they are null for everyone else.
+ *
+ * @param readingTimeMs the time the member's devices spent reading the chapters dated in the period, in milliseconds
  */
 public record MemberStatsResponse(
         StatsPeriod period,
@@ -16,14 +21,20 @@ public record MemberStatsResponse(
         long chaptersRead,
         long novelsCompleted,
         long readingDays,
+        long readingTimeMs,
         @Nullable Long currentStreak,
         @Nullable Long longestStreak,
         List<StatsMonthResponse> months,
         @Nullable List<StatsDayResponse> days,
         @Nullable List<Long> hours,
-        List<StatsGenreResponse> genres,
         List<StatsNovelResponse> topNovels
 ) {
+
+    MemberStatsResponse located(LocatorProjection locators) {
+        return new MemberStatsResponse(period, year, chaptersRead, novelsCompleted, readingDays, readingTimeMs,
+                currentStreak, longestStreak, months, days, hours,
+                topNovels.stream().map(novel -> novel.located(locators)).toList());
+    }
 
     public enum StatsPeriod { YEAR, ALL }
 
@@ -32,7 +43,12 @@ public record MemberStatsResponse(
 
     public record StatsDayResponse(LocalDate date, long chapters) {}
 
-    public record StatsGenreResponse(long genreId, String name, long chapters) {}
+    /** {@code novelRef} locates the default edition of the novel at its source. */
+    public record StatsNovelResponse(long novelId, String title, @Nullable String coverImageUrl, long chapters,
+            @Nullable NovelRefResponse novelRef) {
 
-    public record StatsNovelResponse(long novelId, String title, @Nullable String coverImageUrl, long chapters) {}
+        StatsNovelResponse located(LocatorProjection locators) {
+            return new StatsNovelResponse(novelId, title, coverImageUrl, chapters, locators.novel(novelId));
+        }
+    }
 }
