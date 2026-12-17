@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.explore.languages
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -75,5 +76,27 @@ class LanguageFilterViewModelTest {
 
         assertEquals(listOf("en:true", "fr:false"), model.summary())
         assertEquals(false, model.uiState.value.sources)
+    }
+
+    @Test
+    fun sourcesAndExtensionsShareRatingsAndKeepTheLibraryChoiceSeparate() = runTest {
+        val sources = viewModel(sources = true)
+
+        sources.onAction(LanguageFilterAction.ToggleHideInLibrary)
+        sources.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
+        runCurrent()
+
+        val extensions = viewModel(sources = false)
+
+        runCurrent()
+
+        assertEquals(true, sources.uiState.value.hideInLibraryItems)
+        assertEquals(setOf(ContentRating.ADULT), extensions.uiState.value.hiddenRatings)
+
+        extensions.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
+        runCurrent()
+
+        assertEquals(emptySet<ContentRating>(), sources.uiState.value.hiddenRatings)
+        assertEquals(true, preferences.hideInLibraryItems.get())
     }
 }

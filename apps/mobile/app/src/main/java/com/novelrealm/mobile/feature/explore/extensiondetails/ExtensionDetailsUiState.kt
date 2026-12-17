@@ -17,7 +17,6 @@ package com.novelrealm.mobile.feature.explore.extensiondetails
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.sources.ExtensionSource
 import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 
 /**
  * The details of an extension: [removed] is Mihon's uninstalled state, once the member removed it, which closes the
@@ -30,7 +29,6 @@ data class ExtensionDetailsUiState(
     val extension: ExtensionItem? = null,
     val sources: List<ExtensionSource> = emptyList(),
     val labelAsName: Boolean = false,
-    val notices: List<NrNotice> = emptyList(),
 )
 
 /**

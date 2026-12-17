@@ -1,14 +1,15 @@
 package com.novelrealm.mobile.feature.explore.languages
 
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
 
 data class LanguageFilterUiState(
     val sources: Boolean = false,
     val isLoading: Boolean = true,
     val groups: List<LanguageGroup> = emptyList(),
-) {
-    val isEmpty: Boolean get() = groups.isEmpty()
-}
+    val hiddenRatings: Set<ContentRating> = emptySet(),
+    val hideInLibraryItems: Boolean = false,
+)
 
 /** A language and whether Explorer shows it; under an enabled language, its sources and whether each is shown. */
 data class LanguageGroup(val language: String, val enabled: Boolean, val sources: List<LanguageSource> = emptyList())

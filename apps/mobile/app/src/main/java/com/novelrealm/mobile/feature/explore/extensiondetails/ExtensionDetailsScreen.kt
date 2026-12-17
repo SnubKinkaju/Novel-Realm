@@ -46,7 +46,6 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preference.TogglePreference
@@ -69,7 +68,7 @@ fun ExtensionDetailsScreen(navigation: ExtensionDetailsNavigation, modifier: Mod
         if (extension != null) DetailsActions(extension, state.sources.isNotEmpty(), navigation, onAction)
     }
 
-    NrScreen(NrFrame.Detail(bar), detailsFeedback(state, onAction), modifier) { padding ->
+    NrScreen(NrFrame.Detail(bar), detailsFeedback(state), modifier) { padding ->
         if (extension != null) {
             LazyColumn(contentPadding = padding) {
                 item(key = "header", contentType = "header") {
@@ -124,12 +123,10 @@ private fun SourceSwitch(source: ExtensionSource, labelAsName: Boolean, onToggle
 }
 
 @Composable
-private fun detailsFeedback(state: ExtensionDetailsUiState, onAction: (ExtensionDetailsAction) -> Unit):
-    NrScreenFeedback {
-    val notices = NrNoticeQueue(state.notices) { id, _ -> onAction(ExtensionDetailsAction.NoticeShown(id)) }
+private fun detailsFeedback(state: ExtensionDetailsUiState): NrScreenFeedback {
     val phase = if (state.extension == null) NrPhase.Loading() else NrPhase.Content
 
-    return NrScreenFeedback(phase = phase, banner = state.extension?.let { notLoadedWarning(it) }, notices = notices)
+    return NrScreenFeedback(phase = phase, banner = state.extension?.let { notLoadedWarning(it) })
 }
 
 /** Mihon's warning of an obsolete extension, and the reason an extension is not loaded. */

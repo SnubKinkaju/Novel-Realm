@@ -4,6 +4,7 @@ import com.novelrealm.mobile.core.data.source.CachingSite
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.RECORDED_SLUG
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.recorded
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
@@ -112,5 +113,18 @@ class GlobalSearchRepositoryTest {
         assertTrue(first.all { it.id > 0 && it.source == alpha.id })
         assertEquals(first.map { it.id }, again.map { it.id })
         assertEquals(first.map { it.title }, first.map { rows().novels.getNovelById(it.id).title })
+    }
+
+    @Test
+    fun globalSearchSkipsHiddenRatingsEvenForPinnedSources() = runTest {
+        val sites = listOf(TestSite("mixed", "Mixed", adult = true), TestSite("safe", "Safe"))
+        val repository = repository(registry(sites))
+        val mixed = repository.sources(pinnedOnly = false).first { it.name == "Mixed" }
+
+        preferences.pinnedSources += mixed.id.toString()
+        preferences.hiddenRatings += ContentRating.MIXED
+
+        assertEquals(listOf("Safe"), repository.sources(pinnedOnly = false).map { it.name })
+        assertTrue(repository.sources(pinnedOnly = true).isEmpty())
     }
 }

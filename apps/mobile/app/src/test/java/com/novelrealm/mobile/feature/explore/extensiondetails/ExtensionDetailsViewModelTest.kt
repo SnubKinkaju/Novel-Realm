@@ -2,13 +2,11 @@ package com.novelrealm.mobile.feature.explore.extensiondetails
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
@@ -143,19 +141,18 @@ class ExtensionDetailsViewModelTest {
     }
 
     @Test
-    fun clearingTheCookiesClearsThoseOfTheSiteAndSaysSo() = runTest {
+    fun clearingCookiesAffectsOnlyTheSelectedSite() = runTest {
         val model = viewModel()
         val alpha = "https://alpha.example.org/".toHttpUrl()
         val zeta = "https://zeta.example.org/".toHttpUrl()
 
         listOf(alpha, zeta).forEach { network.cookieJar.saveFromResponse(it, listOfNotNull(Cookie.parse(it, "a=b"))) }
         runCurrent()
+        assertEquals(listOf("b"), network.cookieJar.get(alpha).map { it.value })
         model.onAction(ExtensionDetailsAction.ClearCookies)
         runCurrent()
 
         assertTrue(network.cookieJar.get(alpha).all { it.value.isBlank() })
         assertEquals(listOf("b"), network.cookieJar.get(zeta).map { it.value })
-        assertEquals(listOf(UiText.Resource(R.string.explore_extension_cookies_cleared_message)),
-            model.uiState.value.notices.map { it.message })
     }
 }

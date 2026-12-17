@@ -15,6 +15,7 @@
 package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -31,6 +32,15 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
     private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
         combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
 
+    val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatingChanges
+
+    val hideInLibraryItems: Flow<Boolean> = preferences.hideInLibraryItems.changes()
+
+    private val ratedSources = combine(sources, hiddenRatings) { entries, hidden ->
+        if (hidden.isEmpty()) entries
+        else entries.filterNot { (source, _) -> registry.siteOf(source.id)?.contentRating in hidden }
+    }
+
     /**
      * Mihon's `GetEnabledSources`: the sources of the enabled languages that are not hidden, by name, and the one used
      * last a second time, marked, to head the list.
@@ -40,7 +50,7 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
         preferences.enabledLanguages.changes(),
         preferences.disabledSources.changes(),
         preferences.lastUsedSource.changes(),
-        sources,
+        ratedSources,
     ) { pinned, languages, hidden, lastUsed, sources ->
         sources.map { (source, icon) -> source.entry(pinned, icon) }
             .filter { it.lang in languages && it.id.toString() !in hidden }
@@ -89,6 +99,10 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
 
         preferences.disabledSources.getAndSet { if (shown) it - ids else it + ids }
     }
+
+    fun toggleRating(rating: ContentRating) = preferences.hiddenRatings.toggle(rating)
+
+    fun toggleHideInLibrary() = preferences.hideInLibraryItems.toggle()
 
     fun togglePin(sourceId: Long) = preferences.pinnedSources.toggle(sourceId.toString())
 

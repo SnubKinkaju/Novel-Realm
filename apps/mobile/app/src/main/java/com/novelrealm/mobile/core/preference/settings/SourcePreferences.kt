@@ -16,12 +16,20 @@ package com.novelrealm.mobile.core.preference.settings
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
+import com.novelrealm.mobile.core.data.session.AccountKey
+import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.preference.store.Preference
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
 import com.novelrealm.mobile.core.preference.store.getEnum
+import com.novelrealm.mobile.core.preference.store.getEnumSet
 import com.novelrealm.mobile.core.preference.store.getLongArray
 import java.util.Locale
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 
 private const val STUB_PREFIX = "extension_stub_"
 private const val STUB_SEPARATOR = '\u001F'
@@ -36,7 +44,7 @@ data class ExtensionStub(val key: String, val name: String, val language: String
 class SourcePreferences(
     private val preferenceStore: PreferenceStore,
     deviceLanguage: String = Locale.getDefault().language,
-) {
+) : SessionScoped {
 
     val sourceDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
         "pref_display_mode_catalogue",
@@ -48,6 +56,15 @@ class SourcePreferences(
     /** As Mihon's default: the sites of several languages, English, and the language of the device. */
     val enabledLanguages: Preference<Set<String>> =
         preferenceStore.getStringSet("source_languages", setOf(ALL_LANGUAGES, "en", deviceLanguage))
+
+    private val ratingPreference = MutableStateFlow(ratings("local"))
+
+    val hiddenRatings: Preference<Set<ContentRating>> get() = ratingPreference.value
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val hiddenRatingChanges: Flow<Set<ContentRating>> = ratingPreference.flatMapLatest { it.changes() }
+
+    val hideInLibraryItems: Preference<Boolean> = preferenceStore.getBoolean("browse_hide_in_library_items", false)
 
     /** The keys of the site files the member added, Mihon's installed extensions. */
     val addedExtensions: Preference<Set<String>> = preferenceStore.getStringSet("added_extensions", emptySet())
@@ -104,6 +121,31 @@ class SourcePreferences(
 
         if (stub.get() != value) stub.set(value)
     }
+
+    override fun onSessionStarted(account: AccountKey) {
+        val current = ratings(account.name)
+        val former = account.alias?.let(::ratings)
+
+        if (former != null && former.isSet()) {
+            if (!current.isSet()) current.set(former.get())
+
+            former.delete()
+        }
+
+        ratingPreference.value = current
+    }
+
+    override fun onSessionEnded() {
+        ratingPreference.value = ratings("local")
+    }
+
+    override fun onAccountDeleted(account: AccountKey) {
+        ratings(account.name).delete()
+        account.alias?.let { ratings(it).delete() }
+    }
+
+    private fun ratings(profile: String): Preference<Set<ContentRating>> =
+        preferenceStore.getEnumSet(Preference.privateKey("hidden_content_ratings.$profile"), emptySet())
 
     private fun stub(key: String): Preference<String> =
         preferenceStore.getString(Preference.appStateKey(STUB_PREFIX + key), "")

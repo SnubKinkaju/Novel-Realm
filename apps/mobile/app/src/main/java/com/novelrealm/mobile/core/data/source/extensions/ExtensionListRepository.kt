@@ -42,8 +42,9 @@ class ExtensionListRepository(
     val addedExtensions: Flow<Set<String>> = preferences.addedExtensions.changes()
 
     val extensions: Flow<Extensions> =
-        combine(enabledLanguages, addedExtensions, index.catalog) { languages, added, catalog ->
-            val items = catalog.items()
+        combine(enabledLanguages, addedExtensions, index.catalog, preferences.hiddenRatingChanges) {
+                languages, added, catalog, hidden ->
+            val items = catalog.items(added, hidden)
             val (mine, others) = items.partition { it.key in added }
 
             Extensions((mine + obsolete(added, items, catalog)).sortedWith(byName),
@@ -74,8 +75,9 @@ class ExtensionListRepository(
     suspend fun refresh(): Boolean = index.refresh() != IndexRefresh.FAILED
 }
 
-private fun ExtensionCatalog.items(): List<ExtensionItem> = sites.map { it.item(icons[it.key]) } +
-    unavailable.filter { it.language != null }.map { it.item(icons[it.key]) }
+private fun ExtensionCatalog.items(added: Set<String> = emptySet(), hidden: Set<ContentRating> = emptySet()) =
+    sites.filter { it.key in added || it.contentRating !in hidden }.map { it.item(icons[it.key]) } +
+        unavailable.filter { it.language != null }.map { it.item(icons[it.key]) }
 
 private fun SiteDefinition.item(icon: ExtensionIcon?) =
     ExtensionItem(key, name, language, baseUrl, adult = contentRating != ContentRating.SAFE, icon = icon,

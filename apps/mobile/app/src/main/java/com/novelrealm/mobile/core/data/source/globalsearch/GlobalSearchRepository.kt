@@ -49,10 +49,12 @@ class GlobalSearchRepository(
     fun sources(pinnedOnly: Boolean): List<SourceEntry> {
         val languages = preferences.enabledLanguages.get()
         val hidden = preferences.disabledSources.get()
+        val hiddenRatings = preferences.hiddenRatings.get()
         val pinned = preferences.pinnedSources.get()
 
         return registry.getCatalogueSources()
             .filter { it.lang in languages && it.id.toString() !in hidden }
+            .filterNot { hiddenRatings.isNotEmpty() && registry.siteOf(it.id)?.contentRating in hiddenRatings }
             .map { SourceEntry(it.id, it.name, it.lang, it.supportsLatest, pinned = it.id.toString() in pinned) }
             .filter { !pinnedOnly || it.pinned }
             .sortedWith(compareBy({ !it.pinned }, { "${it.name.lowercase()} (${it.lang})" }))

@@ -11,7 +11,7 @@
 // ExtensionsViewModel.kt.
 // Modified for Novel Realm: a site is added at once, with no download, install step or update, and removed at once,
 // from its details or a long press; the search filters a list of a few dozen sites at each key, without Mihon's
-// delay; a failed refresh says so in a notice, where Mihon shows a toast.
+// delay; a failed refresh shows a toast.
 package com.novelrealm.mobile.feature.explore.extensions
 
 import androidx.lifecycle.ViewModel

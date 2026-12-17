@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The languages Explorer shows, and in the Sources mode the sources it hides. */
@@ -44,12 +43,19 @@ class LanguageFilterViewModel(
         combine(extensionListRepository.languages, extensionListRepository.enabledLanguages, ::languageGroups)
     }
 
-    val uiState: StateFlow<LanguageFilterUiState> = groups.map { current ->
-        LanguageFilterUiState(sources, isLoading = false, groups = current)
+    val uiState: StateFlow<LanguageFilterUiState> = combine(
+        groups,
+        sourceListRepository.hiddenRatings,
+        sourceListRepository.hideInLibraryItems,
+    ) { current, hidden, hideInLibrary ->
+        LanguageFilterUiState(sources, isLoading = false, groups = current, hiddenRatings = hidden,
+            hideInLibraryItems = hideInLibrary)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LanguageFilterUiState(sources))
 
     fun onAction(action: LanguageFilterAction) {
         when (action) {
+            is LanguageFilterAction.ToggleRating -> sourceListRepository.toggleRating(action.rating)
+            LanguageFilterAction.ToggleHideInLibrary -> sourceListRepository.toggleHideInLibrary()
             is LanguageFilterAction.ToggleLanguage -> sourceListRepository.toggleLanguage(action.language)
             is LanguageFilterAction.ToggleSource -> sourceListRepository.toggleHidden(action.sourceId)
         }

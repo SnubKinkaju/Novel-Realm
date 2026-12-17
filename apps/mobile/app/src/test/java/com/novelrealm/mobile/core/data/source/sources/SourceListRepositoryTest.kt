@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -102,6 +103,21 @@ class SourceListRepositoryTest {
 
         assertEquals(mapOf("Alpha" to logo, "Lumière" to logo, "Zeta" to null), listed)
         assertEquals(listed + ("Tokyo" to null), byLanguage)
+    }
+
+    @Test
+    fun hidingARatingKeepsItsSourcesAvailableInSettings() = runTest {
+        val repository = repository()
+
+        repository.toggleRating(ContentRating.SAFE)
+
+        assertEquals(emptyList<SourceEntry>(), repository.enabledSources.first())
+        assertEquals(listOf("Alpha", "Zeta"), repository.languagesWithSources.first().getValue("en").map { it.name })
+        assertEquals(true, repository.sourcesOf("alpha").first().single().enabled)
+
+        repository.toggleRating(ContentRating.SAFE)
+
+        assertEquals(listOf("Alpha", "Lumière", "Zeta"), repository.enabledSources.first().map { it.name })
     }
 }
 

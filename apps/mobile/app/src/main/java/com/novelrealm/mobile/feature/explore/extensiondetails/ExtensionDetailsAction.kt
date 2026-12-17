@@ -11,6 +11,4 @@ sealed interface ExtensionDetailsAction {
     data class SetAllSources(val enabled: Boolean) : ExtensionDetailsAction
 
     data object ClearCookies : ExtensionDetailsAction
-
-    data class NoticeShown(val id: String) : ExtensionDetailsAction
 }
